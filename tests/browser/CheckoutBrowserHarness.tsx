@@ -6,7 +6,7 @@ import { cartKey } from "../../lib/cart";
 import type { CartItem, Catalog, Language } from "../../lib/types";
 import { useDineInCheckout } from "../../features/storefront/useDineInCheckout";
 import { postBrowserTestSubmission } from "./checkout-test-transport";
-import DishPhoto from "../../components/ui/DishPhoto";
+import DishPhoto from "../../components/client/shared/DishPhoto";
 
 const language: Language = "en";
 const catalog: Catalog = {

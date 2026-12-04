@@ -12,6 +12,7 @@ import {
   Table2,
 } from "lucide-react";
 import { useAdmin } from "../../../features/admin/AdminProvider";
+import { cn } from "cn";
 import AdminAccount from "../auth/AdminAccount";
 
 const routes = [
@@ -49,26 +50,55 @@ export default function AdminSidebar({
   const { user, catalog, t } = useAdmin();
 
   return (
-    <aside className={`admin-sidebar ${open ? "admin-sidebar-open" : ""}`}>
-      <Link className="admin-logo" href="/">
+    <aside
+      className={cn(
+        "flex flex-col gap-7 p-[25px_20px] sticky top-0 h-screen [@media(max-width:1150px)]:px-4",
+        open
+          ? "[@media(max-width:900px)]:fixed [@media(max-width:900px)]:inset-x-0 [@media(max-width:900px)]:top-16 [@media(max-width:900px)]:bottom-0 [@media(max-width:900px)]:w-full [@media(max-width:900px)]:h-[calc(100dvh-64px)] [@media(max-width:900px)]:z-60 [@media(max-width:900px)]:bg-admin-paper [@media(max-width:900px)]:p-6.25"
+          : "[@media(max-width:900px)]:hidden",
+      )}
+    >
+      <Link
+        className={cn(
+          "flex items-center gap-2 text-[1.5rem] font-semibold tracking-[-1px] [&>svg]:text-admin-accent",
+          open && "[@media(max-width:900px)]:hidden",
+        )}
+        href="/"
+      >
         <Coffee size={25} strokeWidth={1.6} />
-        Click Menu<span className="admin-logo-dot">.</span>
+        Click Menu<span className="-ms-1.75 text-admin-accent">.</span>
       </Link>
-      <div className="admin-workspace">
-        <span className="admin-workspace-symbol" aria-hidden="true">
+      <div
+        className={cn(
+          "flex items-center gap-2.5 mt-3.25",
+          open && "[@media(max-width:900px)]:mt-0",
+        )}
+      >
+        <span
+          className="bg-admin-accent text-admin-on-accent size-9 rounded-[8px] grid place-items-center font-serif text-[1rem] font-semibold tracking-[0.02em] shrink-0"
+          aria-hidden="true"
+        >
           {initials(catalog.settings.name)}
         </span>
         <div>
-          <strong>{catalog.settings.name}</strong>
-          <span>{user ? t.yourRestaurant : t.demoRestaurant}</span>
+          <strong className="block text-[0.8125rem]">
+            {catalog.settings.name}
+          </strong>
+          <span className="block text-[0.8125rem] text-admin-muted mt-0.5">
+            {user ? t.yourRestaurant : t.demoRestaurant}
+          </span>
         </div>
       </div>
-      <nav aria-label={t.ownerNavigation}>
+      <nav aria-label={t.ownerNavigation} className="grid gap-1">
         {routes.map(({ href, key, icon: Icon }) => (
           <Link
             key={href}
             href={href}
-            className={pathname === href ? "active" : ""}
+            className={cn(
+              "bg-transparent border-0 rounded-[6px] h-10.5 p-[0_11px] flex items-center gap-2.75 text-start text-admin-muted [&>svg:last-child]:ms-auto [&>svg:last-child]:invisible hover:text-admin-ink rtl:[&>svg.lucide-chevron-right]:-scale-x-100",
+              pathname === href &&
+                "text-admin-ink bg-admin-active [&>svg:last-child]:visible",
+            )}
             aria-current={pathname === href ? "page" : undefined}
             onClick={onNavigate}
           >
@@ -88,8 +118,13 @@ export default function AdminSidebar({
           </Link>
         ))}
       </nav>
-      <div className="admin-sidebar-bottom">
-        <a href="/menu" target="_blank" rel="noopener noreferrer">
+      <div className="mt-auto">
+        <a
+          className="flex items-center justify-between text-[0.8125rem] mb-6.5"
+          href="/menu"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           {t.viewCustomerMenu} <ArrowUpRight size={17} />
         </a>
         <AdminAccount />

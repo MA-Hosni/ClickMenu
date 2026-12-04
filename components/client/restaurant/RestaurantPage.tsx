@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
+import { cn } from "cn";
 import type { Catalog, Language, MenuItem } from "../../../lib/types";
 import { useStorefront } from "../../../features/storefront/useStorefront";
 import { useDineInCheckout } from "../../../features/storefront/useDineInCheckout";
@@ -90,14 +91,20 @@ export default function RestaurantPage({
         language={storefront.language}
       />
       {dineInMode && (storefront.cart.length > 0 || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0) && !cartOpen && (
-        <button className="floating-cart" onClick={() => setCartOpen(true)}>
-          {storefront.cart.length > 0 && <span className="cart-count">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
+        <button
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-4.25 bg-primary text-primary-foreground py-3 pr-5 pl-3 border border-primary-edge rounded-[50px] min-w-90 text-[0.875rem] shadow-[0_5px_25px_var(--shadow-color)] active:translate-y-px [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:w-[90%] [@media(max-width:760px)]:max-w-105 [@media(max-width:760px)]:bottom-4 [@media(max-width:760px)]:gap-3 [@media(max-width:760px)]:text-[0.8125rem] print:hidden"
+          onClick={() => setCartOpen(true)}
+        >
+          {storefront.cart.length > 0 && <span className="flex items-center justify-center size-7.75 rounded-full bg-primary-veil">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
           <span>{dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
           <ArrowRight size={19} />
         </button>
       )}
       <div
-        className={`toast ${storefront.notice ? "visible" : ""}`}
+        className={cn(
+          "fixed bottom-25 left-1/2 -translate-x-1/2 translate-y-2.5 z-15 bg-inverse text-on-inverse rounded-[30px] px-5 py-3 flex items-center gap-2.5 text-[1rem] opacity-0 pointer-events-none whitespace-nowrap [transition:opacity_var(--dur-standard)_var(--ease-out),transform_var(--dur-standard)_var(--ease-out)] [@media(max-width:760px)]:max-w-[92%] [@media(max-width:760px)]:whitespace-normal [@media(max-width:760px)]:w-max print:hidden",
+          storefront.notice ? "opacity-100 translate-y-0" : "",
+        )}
         role="status"
         aria-live="polite"
       >

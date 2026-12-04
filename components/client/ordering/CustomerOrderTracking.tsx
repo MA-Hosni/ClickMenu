@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { cn } from "cn";
 import {
   fetchCustomerOrderTrackingStatus,
   forgetTrackingCapability,
@@ -159,53 +160,68 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
   }
 
   return (
-    <main className="customer-tracking-page">
-      <header className="customer-tracking-header">
-        <Link className="brand" href="/">The Hood</Link>
-        <Link className="text-link" href="/menu">{t.menu}</Link>
+    <main className="mx-auto min-h-screen w-[min(760px,90%)] pt-6 pb-18">
+      <header className="flex items-center justify-between border-b border-border pb-5">
+        <Link
+          className="inline-flex min-h-11 items-center gap-2.25 whitespace-nowrap font-serif text-[1.875rem] font-semibold tracking-[-0.04em] [@media(max-width:1100px)]:text-[1.625rem] [@media(max-width:760px)]:gap-0.5 [@media(max-width:760px)]:text-[1.375rem] [@media(min-width:0px)_and_(max-width:350px)]:text-[1.25rem] arabic:tracking-[normal] arabic:leading-[1.35]"
+          href="/"
+        >
+          The Hood
+        </Link>
+        <Link className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" href="/menu">{t.menu}</Link>
       </header>
-      <section className="customer-tracking-card" aria-live="polite">
+      <section className="mx-auto mt-[clamp(48px,10vh,100px)] w-[min(560px,100%)] rounded-[16px] border border-border bg-card p-[clamp(24px,6vw,48px)] shadow-[0_18px_52px_var(--shadow-color)]" aria-live="polite">
         <p className="eyebrow">{t.trackingEyebrow}</p>
-        <h1>{t.trackingTitle}</h1>
+        <h1 className="mt-2 mb-6.5 text-[clamp(2rem,7vw,3.25rem)] leading-[1.05]">{t.trackingTitle}</h1>
         {status ? (
           <>
-            <p className="customer-tracking-reference">
-              {t.trackingReference}: <strong>#{status.orderReference}</strong>
+            <p className="flex justify-between gap-5 border-b border-border py-3.5">
+              {t.trackingReference}: <strong className="tracking-[0.08em]">#{status.orderReference}</strong>
             </p>
-            <p className="customer-tracking-current">
+            <p className="flex justify-between gap-5 border-b border-border py-3.5">
               <span>{t.trackingCurrentStatus}</span>
-              <strong>{statusLabel}</strong>
+              <strong className="text-end">{statusLabel}</strong>
             </p>
             {status.status === "rejected" || status.status === "cancelled" ? (
-              <p className="customer-tracking-terminal">{t[STATUS_LABEL[language][status.status]]}</p>
+              <p className="my-6 rounded-lg border-s-4 border-s-primary bg-surface-warm p-4">{t[STATUS_LABEL[language][status.status]]}</p>
             ) : (
-              <ol className="customer-tracking-steps" aria-label={t.trackingProgress}>
+              <ol className="my-5.5 grid list-none gap-0 p-0" aria-label={t.trackingProgress}>
                 {steps.map((step, index) => (
                   <li
                     key={step.status}
-                    className={index < activeStep ? "complete" : index === activeStep ? "current" : ""}
+                    className={cn(
+                      "flex min-h-10.5 items-center gap-3 text-muted-foreground",
+                      index < activeStep && "text-foreground",
+                      index === activeStep && "text-foreground font-bold",
+                    )}
                     aria-current={index === activeStep ? "step" : undefined}
                   >
-                    <span aria-hidden="true" />
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-3 rounded-full border-2 border-input bg-background",
+                        (index < activeStep || index === activeStep) && "border-primary bg-primary",
+                      )}
+                    />
                     {step.label}
                   </li>
                 ))}
               </ol>
             )}
             {formattedUpdatedAt && (
-              <p className="customer-tracking-updated">
+              <p className="mt-4.5 mb-5.5 text-[0.875rem] text-muted-foreground">
                 {t.trackingLastUpdated}: <time dateTime={updatedAt?.toISOString()}>{formattedUpdatedAt}</time>
               </p>
             )}
-            <div className="tracking-link-actions">
-              <button className="button secondary" type="button" onClick={() => void saveOrShareTrackingLink(false)}>{t.trackingCopyLink}</button>
-              <button className="button secondary" type="button" onClick={() => void saveOrShareTrackingLink(true)}>{t.trackingShareLink}</button>
-              <button className="text-link" type="button" onClick={forgetOrder}>{t.trackingForgetOrder}</button>
+            <div className="flex flex-wrap gap-2.5">
+              <button className="inline-flex min-h-12.5 flex-[1_1_150px] items-center justify-center gap-6 rounded-[30px] border border-border bg-transparent px-6 py-3.25 text-[0.9375rem] font-medium hover:bg-card [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" type="button" onClick={() => void saveOrShareTrackingLink(false)}>{t.trackingCopyLink}</button>
+              <button className="inline-flex min-h-12.5 flex-[1_1_150px] items-center justify-center gap-6 rounded-[30px] border border-border bg-transparent px-6 py-3.25 text-[0.9375rem] font-medium hover:bg-card [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" type="button" onClick={() => void saveOrShareTrackingLink(true)}>{t.trackingShareLink}</button>
+              <button className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" type="button" onClick={forgetOrder}>{t.trackingForgetOrder}</button>
             </div>
-            <p className="dine-private-note">{t.trackingRecoveryScope}</p>
+            <p className="text-[0.86rem] leading-normal text-muted-foreground">{t.trackingRecoveryScope}</p>
           </>
         ) : unavailable ? (
-          <p role="alert" className="customer-tracking-error">
+          <p role="alert" className="text-destructive">
             {token ? t.trackingUnavailable : t.trackingLinkMissing}
           </p>
         ) : (
@@ -213,7 +229,7 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
         )}
         {linkActionMessage && <p role="status">{linkActionMessage}</p>}
         <button
-          className="button primary full-width"
+          className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5"
           type="button"
           disabled={!tokenResolved || refreshing}
           onClick={() => void refresh()}
@@ -221,7 +237,7 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
           {refreshing ? t.trackingRefreshing : t.trackingRefresh}
         </button>
         {status && isTerminalCustomerOrderStatus(status.status) && (
-          <p className="customer-tracking-terminal-note">{t.trackingTerminalNote}</p>
+          <p className="mt-4.5 mb-5.5 text-[0.875rem] text-muted-foreground">{t.trackingTerminalNote}</p>
         )}
       </section>
     </main>

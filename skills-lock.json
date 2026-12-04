@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "frontend-design": {
+      "commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "karpathy-guidelines": {
+      "commit": "2c606141936f1eeef17fa3043a72095b4765b9c2",
+      "computedHash": "e64131803b0a34b8c39afc11338a74f8305cf8f69f750620bdf6cb38f6865c52",
+      "skillPath": "skills/karpathy-guidelines/SKILL.md",
+      "source": "multica-ai/andrej-karpathy-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

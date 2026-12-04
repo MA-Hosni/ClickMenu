@@ -40,10 +40,10 @@ async function ResolvedTableMenu({
   });
   if (!data) {
     return (
-      <main className="table-qr-unavailable" role="alert">
+      <main className="grid min-h-[60vh] content-center items-center justify-items-center gap-3 px-6 py-12 text-center" role="alert">
         <p className="eyebrow">The Hood</p>
         <h1>This table QR link is unavailable</h1>
-        <p>Ask restaurant staff for the current QR code for your table.</p>
+        <p className="text-muted-foreground">Ask restaurant staff for the current QR code for your table.</p>
       </main>
     );
   }

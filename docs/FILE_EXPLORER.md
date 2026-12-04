@@ -64,9 +64,9 @@ This guide points to current entry points and domain modules. Only App Router sp
 
 ## Shared styling and utilities
 
-- app/globals.css contains storefront styles and the generic sheet primitive rules.
-- app/admin/admin.css contains admin styles.
-- components/ui/ contains generic primitives. `components/ui/sheet.tsx` carries its own `ui-sheet-*` class names because this project compiles plain CSS only; Tailwind is installed but no utility is ever generated, so a utility class in a component would be an inert no-op.
+- app/globals.css is the single stylesheet: Tailwind CSS v4 imports, the `@theme inline` token map, the light/dark semantic variables, the font faces, the minimal global base layer, and the few custom rules that drive state machines (the scroll reveal, the category-tab scroll fade, the dialog and sheet motion).
+- Component styling lives in the components themselves as Tailwind utilities that read those semantic tokens (`bg-background`, `text-admin-muted`, …). The dashboard keeps its own `admin-*` palette so the two never collapse into one token.
+- components/ui/ contains generic primitives, including `components/ui/sheet.tsx`, the generic side sheet the order drawer is built on.
 - lib/text.ts selects localized strings; lib/utils.ts contains shared utilities.
 - hooks/ contains generic hooks, including viewport detection.
 

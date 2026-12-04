@@ -20,6 +20,22 @@ import type { DineInOrderDetailState } from "../../../features/admin/dine-in-ord
 import { formatDineInTotal, parseDineInCreatedAt } from "../../../features/admin/dine-in-orders-list";
 import { requiresDineInDestructiveConfirmation } from "../../../features/admin/dine-in-order-card-actions";
 
+/** The status colour of an order, matching the board. */
+const STATUS_TEXT: Record<DineInOrderStatus, string> = {
+  pending: "text-admin-attention-ink",
+  confirmed: "text-admin-accent",
+  preparing: "text-admin-on",
+  completed: "text-admin-muted",
+  rejected: "text-admin-off",
+  cancelled: "text-admin-off",
+};
+
+const DESTRUCTIVE_BUTTON =
+  "inline-flex items-center justify-center gap-2 min-h-[44px] px-[14px] py-[9px] border border-admin-error rounded-[6px] bg-admin-error text-white cursor-pointer hover:brightness-[0.92]";
+
+const SECONDARY_BUTTON =
+  "inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-[44px] px-[14px] py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink";
+
 export default function DineInOrderDetailDrawer({
   orderId,
   latestListStatus,
@@ -62,38 +78,49 @@ export default function DineInOrderDetailDrawer({
 
   return (
     <SheetContent
-      className="admin-dine-order-detail-drawer"
+      className="w-[min(34rem,100vw)]! max-w-screen! h-dvh! p-0! overflow-hidden border-admin-line! bg-admin-surface! text-admin-ink font-sans text-[0.875rem] leading-normal"
       side="right"
       showCloseButton={false}
       dir={language === "ar" ? "rtl" : "ltr"}
       lang={language}
     >
-      <SheetHeader className="admin-dine-order-detail-header">
+      <SheetHeader className="flex-none flex-row items-start justify-between gap-4.5 pt-6 pr-7 pb-4.5 pl-7 border-b border-admin-line">
         <div>
-          <SheetTitle className="admin-dine-order-detail-title">
+          <SheetTitle className="m-0 text-admin-ink font-sans text-[1.25rem] font-semibold">
             {detail
               ? t.dineInOrderDetailTitle(detail.orderId.slice(0, 8).toUpperCase())
               : t.dineInOrderDetailHeading}
           </SheetTitle>
-          <SheetDescription className="admin-dine-order-detail-description">
+          <SheetDescription className="mt-1.25 text-admin-muted">
             {t.dineInOrderDetailDescription}
           </SheetDescription>
         </div>
         <SheetClose asChild>
-          <button type="button" className="admin-dine-order-detail-close" aria-label={t.dineInOrderClose}>
+          <button
+            type="button"
+            className="flex-none size-11 border-admin-control bg-admin-surface text-admin-ink"
+            aria-label={t.dineInOrderClose}
+          >
             <X size={20} aria-hidden="true" />
           </button>
         </SheetClose>
       </SheetHeader>
 
       {state.loading && (
-        <p className="admin-dine-order-detail-message" role="status">{t.dineInOrderDetailLoading}</p>
+        <p className="m-0 py-6 px-7 text-admin-muted" role="status">{t.dineInOrderDetailLoading}</p>
       )}
 
       {state.error && (
-        <div className="admin-message admin-message-error admin-dine-order-detail-error" role="alert">
-          <p>{t.dineInOrderDetailError}</p>
-          <button type="button" onClick={() => void controller.retry()}>
+        <div
+          className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 text-[0.8125rem] my-5 mx-7"
+          role="alert"
+        >
+          <p className="m-0 text-admin-error">{t.dineInOrderDetailError}</p>
+          <button
+            className="flex min-h-10 items-center gap-1.25 p-0 border-0 bg-transparent underline"
+            type="button"
+            onClick={() => void controller.retry()}
+          >
             <RefreshCw size={14} aria-hidden="true" />
             {t.dineInOrderDetailRetry}
           </button>
@@ -101,11 +128,21 @@ export default function DineInOrderDetailDrawer({
       )}
 
       {state.statusError && (
-        <div className="admin-message admin-message-error admin-dine-order-status-message" role="alert">
-          <p>{t.dineInOrderUpdateErrors[state.statusError]}</p>
-          {state.statusError === "unauthorized" && <a href="/admin/login">{t.dineInOrderSignInAgain}</a>}
+        <div
+          className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 text-[0.8125rem] mt-3 mx-7 mb-0"
+          role="alert"
+        >
+          <p className="m-0 text-admin-error">{t.dineInOrderUpdateErrors[state.statusError]}</p>
+          {state.statusError === "unauthorized" && (
+            <a className="inline-block ms-2.5" href="/admin/login">{t.dineInOrderSignInAgain}</a>
+          )}
           {(state.statusError === "unavailable" || state.statusError === "network" || state.statusError === "unexpected") && (
-            <button type="button" onClick={() => void refreshStatus()} disabled={state.loading}>
+            <button
+              className="flex min-h-10 items-center gap-1.25 p-0 border-0 bg-transparent underline"
+              type="button"
+              onClick={() => void refreshStatus()}
+              disabled={state.loading}
+            >
               {t.dineInOrderRefreshStatus}
             </button>
           )}
@@ -113,25 +150,25 @@ export default function DineInOrderDetailDrawer({
       )}
 
       {state.statusUpdated && detail && (
-        <p className="admin-dine-order-status-notice" role="status">
+        <p className="mt-3 mx-7 mb-0 text-admin-ink" role="status">
           {t.dineInOrderUpdated(t.dineInStatus[detail.status])}
         </p>
       )}
 
       {detail && createdAt && (
-        <div className="admin-dine-order-detail-body">
-          <dl className="admin-dine-order-detail-summary">
-            <div>
-              <dt>{t.dineInOrderTableLabel}</dt>
-              <dd>{t.dineInTable(detail.tableLabel)}</dd>
+        <div className="min-h-0 overflow-y-auto pt-5 pr-7 pb-7.5 pl-7 overscroll-contain">
+          <dl className="grid grid-cols-2 gap-x-4.5 gap-y-3.5 m-0">
+            <div className="min-w-0">
+              <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderTableLabel}</dt>
+              <dd className="mt-0.75 mb-0 wrap-break-word font-medium">{t.dineInTable(detail.tableLabel)}</dd>
             </div>
-            <div>
-              <dt>{t.dineInOrderCustomerLabel}</dt>
-              <dd>{detail.customerName?.trim() || t.dineInOrderNotProvided}</dd>
+            <div className="min-w-0">
+              <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderCustomerLabel}</dt>
+              <dd className="mt-0.75 mb-0 wrap-break-word font-medium">{detail.customerName?.trim() || t.dineInOrderNotProvided}</dd>
             </div>
-            <div>
-              <dt>{t.dineInOrderDateLabel}</dt>
-              <dd>
+            <div className="min-w-0">
+              <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderDateLabel}</dt>
+              <dd className="mt-0.75 mb-0 wrap-break-word font-medium">
                 <time dateTime={createdAt.toISOString()}>
                   {new Intl.DateTimeFormat(locale, {
                     weekday: "long", year: "numeric", month: "short", day: "numeric",
@@ -140,46 +177,74 @@ export default function DineInOrderDetailDrawer({
                 </time>
               </dd>
             </div>
-            <div>
-              <dt>{t.dineInOrderStatusLabel}</dt>
-              <dd><span className={`admin-dine-order-status ${detail.status}`}>{t.dineInStatus[detail.status]}</span></dd>
+            <div className="min-w-0">
+              <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderStatusLabel}</dt>
+              <dd className="mt-0.75 mb-0 wrap-break-word font-medium">
+                <span className={`text-[0.75rem] font-semibold whitespace-nowrap ${STATUS_TEXT[detail.status]}`}>
+                  {t.dineInStatus[detail.status]}
+                </span>
+              </dd>
             </div>
-            <div>
-              <dt>{t.dineInOrderNotesLabel}</dt>
-              <dd className="admin-dine-order-notes">{detail.customerNotes?.trim() || t.dineInOrderNotProvided}</dd>
+            <div className="min-w-0">
+              <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderNotesLabel}</dt>
+              <dd className="mt-2.5 mb-0 text-admin-muted whitespace-pre-wrap">{detail.customerNotes?.trim() || t.dineInOrderNotProvided}</dd>
             </div>
           </dl>
 
           {listStatusChanged && (
-            <p className="admin-dine-order-detail-status-changed" role="status">
+            <p className="flex flex-wrap items-center gap-2.5 mt-4.5 mb-0" role="status">
               {t.dineInOrderStatusChanged}
-              <button type="button" className="admin-secondary" onClick={() => void controller.retry()} disabled={state.loading}>
+              <button
+                type="button"
+                className={SECONDARY_BUTTON}
+                onClick={() => void controller.retry()}
+                disabled={state.loading}
+              >
                 {t.dineInOrderRefreshDetails}
               </button>
             </p>
           )}
 
           {getDineInOrderStatusActions(detail.status).length > 0 && (
-            <section className="admin-dine-order-actions" aria-labelledby="dine-in-order-actions-heading" aria-busy={state.statusUpdating}>
-              <h3 id="dine-in-order-actions-heading">{t.dineInOrderActionsHeading}</h3>
-              <div>
+            <section className="mt-5.5" aria-labelledby="dine-in-order-actions-heading" aria-busy={state.statusUpdating}>
+              <h3 id="dine-in-order-actions-heading" className="mt-0 mb-2.5 text-[1rem]">{t.dineInOrderActionsHeading}</h3>
+              <div className="flex flex-wrap gap-2">
                 {getDineInOrderStatusActions(detail.status).map((targetStatus) => {
                   const destructive = requiresDineInDestructiveConfirmation(targetStatus);
                   if (confirmTarget === targetStatus) return (
-                    <div className="admin-dine-order-destructive-confirm" role="group" key={targetStatus} aria-label={targetStatus === "rejected" ? t.dineInRejectConfirmPrompt : t.dineInCancelConfirmPrompt}>
-                      <p>{targetStatus === "rejected" ? t.dineInRejectConfirmPrompt : t.dineInCancelConfirmPrompt}</p>
-                      <button type="button" className="admin-destructive" onClick={() => void updateStatus(targetStatus)} disabled={state.statusUpdating || state.loading}>
+                    <div
+                      className="flex flex-wrap items-center gap-2 w-full p-3 border border-admin-error rounded-[8px] bg-[color-mix(in_srgb,var(--admin-error)_5%,var(--admin-surface))]"
+                      role="group"
+                      key={targetStatus}
+                      aria-label={targetStatus === "rejected" ? t.dineInRejectConfirmPrompt : t.dineInCancelConfirmPrompt}
+                    >
+                      <p className="flex-[1_0_100%] mb-0.5 text-admin-ink">
+                        {targetStatus === "rejected" ? t.dineInRejectConfirmPrompt : t.dineInCancelConfirmPrompt}
+                      </p>
+                      <button
+                        type="button"
+                        className={DESTRUCTIVE_BUTTON}
+                        onClick={() => void updateStatus(targetStatus)}
+                        disabled={state.statusUpdating || state.loading}
+                      >
                         <X size={16} aria-hidden="true" />
                         {targetStatus === "rejected" ? t.dineInRejectConfirmed : t.dineInCancelConfirmed}
                       </button>
-                      <button type="button" className="admin-secondary" onClick={() => setConfirmTarget(null)} disabled={state.statusUpdating || state.loading}>{t.dineInKeepOrder}</button>
+                      <button
+                        type="button"
+                        className={SECONDARY_BUTTON}
+                        onClick={() => setConfirmTarget(null)}
+                        disabled={state.statusUpdating || state.loading}
+                      >
+                        {t.dineInKeepOrder}
+                      </button>
                     </div>
                   );
                   return (
                     <button
                       type="button"
                       key={targetStatus}
-                      className={destructive ? "admin-destructive" : "admin-secondary"}
+                      className={destructive ? DESTRUCTIVE_BUTTON : SECONDARY_BUTTON}
                       onClick={() => destructive ? setConfirmTarget(targetStatus) : void updateStatus(targetStatus)}
                       disabled={state.statusUpdating || state.loading ||
                         (!!state.statusError && state.statusError !== "conflict")}
@@ -195,30 +260,32 @@ export default function DineInOrderDetailDrawer({
             </section>
           )}
 
-          <h3 className="admin-dine-order-detail-items-heading">{t.dineInOrderItemsHeading}</h3>
-          <ol className="admin-dine-order-detail-items">
+          <h3 className="mt-6.5 mb-2 text-[1rem] font-semibold">{t.dineInOrderItemsHeading}</h3>
+          <ol className="m-0 p-0 list-none">
             {detail.items.map((item) => (
-              <li key={item.lineNumber}>
-                <div className="admin-dine-order-detail-item-heading">
-                  <strong>{item.productName}</strong>
-                  <span>{t.dineInOrderQuantity(item.quantity)}</span>
+              <li key={item.lineNumber} className="py-3.75 border-b border-admin-line">
+                <div className="flex items-baseline justify-between gap-3">
+                  <strong className="min-w-0 wrap-break-word">{item.productName}</strong>
+                  <span className="text-admin-muted text-end">{t.dineInOrderQuantity(item.quantity)}</span>
                 </div>
-                <dl className="admin-dine-order-detail-prices">
-                  <div>
-                    <dt>{t.dineInOrderUnitPrice}</dt>
-                    <dd>{formatDineInTotal(item.unitPriceMillimes, language)}</dd>
+                <dl className="flex items-baseline justify-between gap-4.5 mt-2.5 mb-0">
+                  <div className="flex-[1_1_50%] min-w-0">
+                    <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderUnitPrice}</dt>
+                    <dd className="mt-0.75 mb-0 wrap-break-word">{formatDineInTotal(item.unitPriceMillimes, language)}</dd>
                   </div>
-                  <div>
-                    <dt>{t.dineInOrderLineTotal}</dt>
-                    <dd>{formatDineInTotal(item.lineTotalMillimes, language)}</dd>
+                  <div className="flex-[1_1_50%] min-w-0 flex-col items-end">
+                    <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderLineTotal}</dt>
+                    <dd className="mt-0.75 mb-0 wrap-break-word">{formatDineInTotal(item.lineTotalMillimes, language)}</dd>
                   </div>
                 </dl>
                 {item.options.length > 0 && (
-                  <ul className="admin-dine-order-detail-options">
+                  <ul className="grid gap-1.25 mt-2.5 ps-3.5 border-s-2 border-admin-line">
                     {item.options.map((option) => (
-                      <li key={option.id}>
-                        <span>{option.name}</span>
-                        <span>{t.dineInOrderOptionAdjustment(formatDineInTotal(option.priceAdjustmentMillimes, language))}</span>
+                      <li key={option.id} className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 wrap-break-word">{option.name}</span>
+                        <span className="text-admin-muted text-end">
+                          {t.dineInOrderOptionAdjustment(formatDineInTotal(option.priceAdjustmentMillimes, language))}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -227,14 +294,14 @@ export default function DineInOrderDetailDrawer({
             ))}
           </ol>
 
-          <dl className="admin-dine-order-detail-totals">
-            <div>
-              <dt>{t.dineInOrderSubtotal}</dt>
-              <dd>{formatDineInTotal(detail.subtotalMillimes, language)}</dd>
+          <dl className="grid gap-2.5 mt-4.5 mb-0">
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderSubtotal}</dt>
+              <dd className="mt-0.75 mb-0 wrap-break-word">{formatDineInTotal(detail.subtotalMillimes, language)}</dd>
             </div>
-            <div>
-              <dt>{t.dineInOrderTotal}</dt>
-              <dd>{formatDineInTotal(detail.totalMillimes, language)}</dd>
+            <div className="flex items-baseline justify-between gap-3 pt-2.5 border-t border-admin-line text-[1rem] font-semibold">
+              <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderTotal}</dt>
+              <dd className="mt-0.75 mb-0 wrap-break-word">{formatDineInTotal(detail.totalMillimes, language)}</dd>
             </div>
           </dl>
         </div>

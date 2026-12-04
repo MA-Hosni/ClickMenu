@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { cn } from "cn";
 
 export default function MenuCategoryNavigation({
   categories,
@@ -40,7 +41,7 @@ export default function MenuCategoryNavigation({
 
   return (
     <div
-      className="category-tabs"
+      className="flex gap-2 overflow-x-auto py-1.25 pb-4.5 scrollbar-none [&::-webkit-scrollbar]:hidden [@media(max-width:760px)]:gap-px [@media(max-width:760px)]:pb-4 [@media(max-width:760px)]:pe-[5.55vw] [@media(max-width:760px)]:me-[-5.55vw]"
       aria-label={label}
       ref={tabsRef}
       data-more-start={tabsMore.start || undefined}
@@ -59,7 +60,12 @@ export default function MenuCategoryNavigation({
               inline: "nearest",
             });
           }}
-          className={activeCategory === category.id ? "active" : ""}
+          className={cn(
+            "shrink-0 rounded-[30px] border-0 bg-transparent px-5.25 py-2.75 min-h-11 text-[0.9375rem] [@media(max-width:760px)]:px-4 [@media(max-width:760px)]:py-2.5 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0",
+            activeCategory === category.id
+              ? "bg-primary text-primary-foreground"
+              : "hover:bg-card",
+          )}
         >
           {category.label}
         </button>

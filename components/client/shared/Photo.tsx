@@ -1,1 +1,1 @@
-export { default } from "../../ui/DishPhoto";
+export { default } from "./DishPhoto";

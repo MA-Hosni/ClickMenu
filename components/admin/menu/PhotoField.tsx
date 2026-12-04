@@ -72,12 +72,12 @@ export default function PhotoField({
   }
 
   return (
-    <div className="admin-field admin-photo-field">
-      <span>{t.photo}</span>
-      <div className="admin-photo-actions">
+    <div className="block text-[0.8125rem] font-medium mb-5">
+      <span className="block">{t.photo}</span>
+      <div className="flex flex-wrap items-center gap-[8px_18px] mt-2">
         <button
           type="button"
-          className="admin-secondary"
+          className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
           onClick={() => input.current?.click()}
           disabled={uploading}
         >
@@ -86,7 +86,7 @@ export default function PhotoField({
         </button>
         <button
           type="button"
-          className="admin-text-button"
+          className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
           onClick={() => setShowLink((open) => !open)}
           aria-expanded={showLink}
         >
@@ -96,7 +96,7 @@ export default function PhotoField({
         {value && (
           <button
             type="button"
-            className="admin-text-button"
+            className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
             onClick={() => onChange(null)}
           >
             {t.removePhoto}
@@ -115,6 +115,7 @@ export default function PhotoField({
       />
       {showLink && (
         <input
+          className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
           aria-label={t.photoLink}
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value || null)}
@@ -122,11 +123,13 @@ export default function PhotoField({
         />
       )}
       {error ? (
-        <small className="admin-error" role="alert">
+        <small className="block text-[0.8125rem] font-normal leading-normal mt-2 text-admin-error" role="alert">
           {error}
         </small>
       ) : (
-        <small>{t.photoHint}</small>
+        <small className="block text-admin-muted text-[0.8125rem] font-normal leading-normal mt-2">
+          {t.photoHint}
+        </small>
       )}
     </div>
   );

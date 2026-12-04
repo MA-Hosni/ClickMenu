@@ -21,20 +21,21 @@ export default function AdminHeader({
   const { uiLanguage, setDashboardLanguage, t } = useAdmin();
 
   return (
-    <header className="admin-topbar">
+    <header className="h-16 flex items-center justify-between p-[0_34px_0_25px] text-admin-muted text-[0.8125rem] [@media(max-width:900px)]:p-[0_22px] [@media(max-width:900px)]:justify-start [@media(max-width:900px)]:gap-3 [@media(max-width:640px)]:p-[0_15px]!">
       <button
         type="button"
-        className="admin-nav-toggle"
+        className="hidden bg-none border-0 [@media(max-width:900px)]:grid [@media(max-width:900px)]:place-items-center [@media(max-width:900px)]:size-11"
         onClick={onNavigationToggle}
         aria-label={navigationOpen ? t.closeNavigation : t.openNavigation}
         aria-expanded={navigationOpen}
       >
         {navigationOpen ? <X size={20} /> : <LayoutList size={20} />}
       </button>
-      <span>{t.workspace}</span>
-      <label className="admin-ui-language">
+      <span className="[@media(max-width:900px)]:hidden">{t.workspace}</span>
+      <label className="ms-auto me-4">
         <span className="sr-only">{t.dashboardLanguage}</span>
         <select
+          className="min-h-11 border-0 bg-none text-inherit text-[0.8125rem] cursor-pointer"
           value={uiLanguage}
           onChange={(event) =>
             setDashboardLanguage(event.target.value as Language)
@@ -47,7 +48,10 @@ export default function AdminHeader({
           ))}
         </select>
       </label>
-      <Link href="/">
+      <Link
+        className="flex gap-2 items-center min-h-11 [@media(max-width:900px)]:ms-0"
+        href="/"
+      >
         {t.backToCafe} <ArrowUpRight size={14} />
       </Link>
     </header>

@@ -1,6 +1,7 @@
 export default function RestaurantBrand() {
   return (
     <svg
+      className="shrink-0 [@media(max-width:760px)]:w-8.25 [@media(max-width:760px)]:h-8.25 [@media(min-width:0px)_and_(max-width:350px)]:w-6.75"
       width="42"
       height="42"
       viewBox="0 0 48 48"

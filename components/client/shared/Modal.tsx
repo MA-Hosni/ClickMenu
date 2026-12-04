@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { cn } from "cn";
 
 export default function Modal({
   open,
@@ -23,18 +24,18 @@ export default function Modal({
     if (!element) return;
     if (open && !element.open) {
       element.showModal();
-      element.querySelector<HTMLElement>(".modal-inside")?.focus();
+      element.querySelector<HTMLElement>("[data-modal-inner]")?.focus();
     } else if (!open && element.open) {
-      element.classList.add("closing");
+      element.setAttribute("data-closing", "");
       const finish = () => {
-        element.classList.remove("closing");
+        element.removeAttribute("data-closing");
         if (element.open) element.close();
       };
       const timer = setTimeout(finish, 220);
       element.addEventListener("animationend", finish, { once: true });
       return () => {
         clearTimeout(timer);
-        element.classList.remove("closing");
+        element.removeAttribute("data-closing");
       };
     }
     if (open) {
@@ -50,7 +51,14 @@ export default function Modal({
     <dialog
       ref={ref}
       aria-label={label}
-      className={drawer ? "modal cart-modal" : "modal item-modal"}
+      data-modal=""
+      data-drawer={drawer ? "" : undefined}
+      className={cn(
+        "border-0 bg-background p-0 text-foreground max-h-[92svh] overscroll-contain backdrop:bg-scrim dark:shadow-[inset_0_1px_0_#ffffff0f]",
+        drawer
+          ? "fixed inset-y-0 right-0 left-auto m-0 h-svh max-h-svh w-[min(500px,100%)] rounded-none"
+          : "w-[min(520px,calc(100%-28px))] rounded-[6px]",
+      )}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -59,7 +67,7 @@ export default function Modal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="modal-inside" tabIndex={-1}>
+      <div data-modal-inner tabIndex={-1} className="focus:outline-none">
         {children}
       </div>
     </dialog>

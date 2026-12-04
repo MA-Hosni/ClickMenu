@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { RefreshCw, Volume2, VolumeX } from "lucide-react";
+import { cn } from "cn";
 import { Sheet } from "../../ui/sheet";
 import DineInOrderDetailDrawer from "./DineInOrderDetailDrawer";
 import DineInOrderTicket from "./DineInOrderTicket";
@@ -197,19 +198,33 @@ export default function DineInOrdersPanel() {
 
   return (
     <Sheet open={selectedOrderId !== null} onOpenChange={(open) => { if (!open) setSelectedOrderId(null); }}>
-      <section className="admin-dine-orders" aria-label={t.dineInOrdersHeading}>
+      <section aria-label={t.dineInOrdersHeading}>
         <DineInOrdersSummary summary={summary} />
         {summaryError && (
-          <p className="admin-dine-orders-summary-error" role="status">{t.dineInSummaryUnavailable}</p>
+          <p
+            className="mt-2 mb-0 py-2.25 px-3 border-s-[3px] border-admin-attention-ink bg-admin-quiet-bg text-admin-muted text-[0.8125rem]"
+            role="status"
+          >
+            {t.dineInSummaryUnavailable}
+          </p>
         )}
 
-        <div className="admin-dine-orders-toolbar">
-          <div className="admin-order-view-tabs" role="group" aria-label={t.dineInOrdersViews}>
+        <div className="flex items-center justify-between gap-5 mt-5 mb-0 border-b border-admin-line [@media(max-width:700px)]:items-stretch [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:gap-0">
+          <div
+            className="flex flex-wrap items-center gap-3.5 [@media(max-width:700px)]:gap-3 [@media(max-width:700px)]:justify-between"
+            role="group"
+            aria-label={t.dineInOrdersViews}
+          >
             {(["in_progress", "finished", "all"] as const).map((tab) => (
               <button
                 type="button"
                 aria-pressed={state.view === tab}
-                className={state.view === tab ? "active" : ""}
+                className={cn(
+                  "min-h-11 px-1 py-2 border-0 border-b-2 border-transparent bg-transparent text-admin-muted focus-visible:outline-offset-2",
+                  state.view === tab
+                    ? "border-b-admin-accent text-admin-ink font-semibold"
+                    : "hover:text-admin-ink",
+                )}
                 key={tab}
                 onClick={() => { void controller.setView(tab); }}
               >
@@ -217,28 +232,47 @@ export default function DineInOrdersPanel() {
               </button>
             ))}
           </div>
-          <div className="admin-dine-orders-toolbar-actions">
-            <div className="admin-dine-orders-scope" role="group" aria-label={t.dineInScopeLabel}>
+          <div className="flex flex-wrap items-center gap-3.5 [@media(max-width:700px)]:justify-start [@media(max-width:700px)]:gap-2 [@media(max-width:700px)]:pt-2.5 [@media(max-width:700px)]:pb-2">
+            <div
+              className="inline-flex gap-0.5 p-0.5 border border-admin-line rounded-[7px] bg-admin-quiet-bg"
+              role="group"
+              aria-label={t.dineInScopeLabel}
+            >
               {(["all", "today"] as const).map((scope) => (
                 <button
                   type="button"
                   key={scope}
                   aria-pressed={state.scope === scope}
-                  className={state.scope === scope ? "active" : ""}
+                  className={cn(
+                    "min-h-8.5 px-2.75 py-1 border-0 rounded-[5px] bg-transparent text-admin-muted text-[0.75rem] font-medium focus-visible:outline-offset-2",
+                    state.scope === scope
+                      ? "bg-admin-surface text-admin-ink shadow-[0_1px_2px_rgb(37_43_32/10%)]"
+                      : undefined,
+                  )}
                   onClick={() => { void controller.setScope(scope); }}
                 >
                   {scope === "today" ? t.dineInScopeToday : t.dineInScopeAllTime}
                 </button>
               ))}
             </div>
-            <span className="admin-dine-orders-checked">
+            <span className="text-admin-muted text-[0.75rem] whitespace-nowrap [@media(max-width:700px)]:w-full">
               {checkedAt ? t.dineInChecked(checkedAt) : t.dineInCheckedNever}
             </span>
-            <button type="button" className="admin-secondary" aria-pressed={soundEnabled} onClick={toggleSound}>
+            <button
+              type="button"
+              className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
+              aria-pressed={soundEnabled}
+              onClick={toggleSound}
+            >
               {soundEnabled ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
               {soundEnabled ? t.dineInSoundOn : t.dineInSoundOff}
             </button>
-            <button type="button" className="admin-secondary admin-dine-orders-refresh" onClick={() => void refreshAll()} disabled={busy}>
+            <button
+              type="button"
+              className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
+              onClick={() => void refreshAll()}
+              disabled={busy}
+            >
               <RefreshCw size={16} aria-hidden="true" />
               {state.refreshing || state.backgroundRefreshing ? t.dineInOrdersRefreshing : t.dineInOrdersRefresh}
             </button>
@@ -246,25 +280,41 @@ export default function DineInOrdersPanel() {
         </div>
 
         {state.backgroundRefreshFailed && !state.error && (
-          <p className="admin-dine-orders-stale" role="status">{t.dineInRefreshFailed}</p>
+          <p
+            className="mt-3 mb-0 py-2.25 px-3 border-s-[3px] border-admin-attention-ink bg-admin-quiet-bg text-admin-muted text-[0.8125rem]"
+            role="status"
+          >
+            {t.dineInRefreshFailed}
+          </p>
         )}
 
         {state.loading && !state.orders.length && (
-          <p className="admin-dine-orders-message" role="status">{t.dineInOrdersLoading}</p>
+          <p className="mt-4 mb-0 py-5 px-4 border border-admin-line rounded-[9px] bg-admin-surface text-admin-muted" role="status">
+            {t.dineInOrdersLoading}
+          </p>
         )}
 
         {state.error && (
-          <div className="admin-message admin-message-error" role="alert">
-            <p>{t.dineInOrdersError}</p>
-            <button type="button" onClick={() => void refreshAll()} disabled={busy}>{t.dineInOrdersRetry}</button>
+          <div className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 mb-4.5 text-[0.8125rem]" role="alert">
+            <p className="m-0 text-admin-error">{t.dineInOrdersError}</p>
+            <button
+              className="flex items-center gap-1.25 p-0 border-0 bg-transparent underline focus-visible:outline-offset-2"
+              type="button"
+              onClick={() => void refreshAll()}
+              disabled={busy}
+            >
+              {t.dineInOrdersRetry}
+            </button>
           </div>
         )}
 
         {!busy && !state.error && state.orders.length === 0 && (
-          <div className="admin-empty" role="status"><p>{t.dineInOrdersEmpty}</p></div>
+          <div className="mt-4 py-6 px-4.5 border border-dashed border-admin-control rounded-[9px] text-admin-muted text-center" role="status">
+            <p className="m-0 mb-2.5">{t.dineInOrdersEmpty}</p>
+          </div>
         )}
 
-        <ol className="admin-order-list admin-dine-orders-list">
+        <ol className="mt-1 mb-0 p-0 list-none">
           {state.orders.map((order) => (
             <DineInOrderTicket
               key={order.orderId}
@@ -280,14 +330,26 @@ export default function DineInOrdersPanel() {
         </ol>
 
         {state.loadMoreError && (
-          <div className="admin-message admin-message-error" role="alert">
-            <p>{t.dineInOrdersMoreError}</p>
-            <button type="button" onClick={() => void controller.loadMore()} disabled={state.loadingMore}>{t.dineInOrdersRetry}</button>
+          <div className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 mb-4.5 text-[0.8125rem]" role="alert">
+            <p className="m-0 text-admin-error">{t.dineInOrdersMoreError}</p>
+            <button
+              className="flex items-center gap-1.25 p-0 border-0 bg-transparent underline focus-visible:outline-offset-2"
+              type="button"
+              onClick={() => void controller.loadMore()}
+              disabled={state.loadingMore}
+            >
+              {t.dineInOrdersRetry}
+            </button>
           </div>
         )}
 
         {state.nextCursor && !state.loadMoreError && (
-          <button type="button" className="admin-secondary admin-dine-orders-more" onClick={() => void controller.loadMore()} disabled={state.loadingMore || state.refreshing || state.backgroundRefreshing}>
+          <button
+            type="button"
+            className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 mt-4 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
+            onClick={() => void controller.loadMore()}
+            disabled={state.loadingMore || state.refreshing || state.backgroundRefreshing}
+          >
             {state.loadingMore ? t.dineInOrdersLoadingMore : t.dineInOrdersLoadMore}
           </button>
         )}

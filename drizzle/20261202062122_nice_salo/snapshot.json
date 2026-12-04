@@ -1,0 +1,2069 @@
+{
+  "type": "base",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6438ff12-0716-48cb-ab97-de6359225bef",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "admin_audit_events"
+      ],
+      "writes": [
+        "s|tbl|public.admin_audit_events",
+        "n|tbl|public.admin_audit_events",
+        "e|tbl|public.admin_audit_events",
+        "n|rel|public.admin_audit_events",
+        "n|type|public.admin_audit_events",
+        "n|rel|public.admin_audit_events_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "admin_credentials"
+      ],
+      "writes": [
+        "s|tbl|public.admin_credentials",
+        "n|tbl|public.admin_credentials",
+        "e|tbl|public.admin_credentials",
+        "n|rel|public.admin_credentials",
+        "n|type|public.admin_credentials",
+        "n|rel|public.admin_credentials_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_order_items"
+      ],
+      "writes": [
+        "s|tbl|public.dine_in_order_items",
+        "n|tbl|public.dine_in_order_items",
+        "e|tbl|public.dine_in_order_items",
+        "n|rel|public.dine_in_order_items",
+        "n|type|public.dine_in_order_items",
+        "n|rel|public.dine_in_order_items_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_orders"
+      ],
+      "writes": [
+        "s|tbl|public.dine_in_orders",
+        "n|tbl|public.dine_in_orders",
+        "e|tbl|public.dine_in_orders",
+        "n|rel|public.dine_in_orders",
+        "n|type|public.dine_in_orders",
+        "n|rel|public.dine_in_orders_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "image_upload_capacity"
+      ],
+      "writes": [
+        "s|tbl|public.image_upload_capacity",
+        "n|tbl|public.image_upload_capacity",
+        "e|tbl|public.image_upload_capacity",
+        "n|rel|public.image_upload_capacity",
+        "n|type|public.image_upload_capacity",
+        "n|rel|public.image_upload_capacity_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "legacy_orders_archive"
+      ],
+      "writes": [
+        "s|tbl|public.legacy_orders_archive",
+        "n|tbl|public.legacy_orders_archive",
+        "e|tbl|public.legacy_orders_archive",
+        "n|rel|public.legacy_orders_archive",
+        "n|type|public.legacy_orders_archive",
+        "n|rel|public.legacy_orders_archive_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "menu_images"
+      ],
+      "writes": [
+        "s|tbl|public.menu_images",
+        "n|tbl|public.menu_images",
+        "e|tbl|public.menu_images",
+        "n|rel|public.menu_images",
+        "n|type|public.menu_images",
+        "n|rel|public.menu_images_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "orders"
+      ],
+      "writes": [
+        "s|tbl|public.orders",
+        "n|tbl|public.orders",
+        "e|tbl|public.orders",
+        "n|rel|public.orders",
+        "n|type|public.orders",
+        "n|rel|public.orders_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "rate_limits"
+      ],
+      "writes": [
+        "s|tbl|public.rate_limits",
+        "n|tbl|public.rate_limits",
+        "e|tbl|public.rate_limits",
+        "n|rel|public.rate_limits",
+        "n|type|public.rate_limits",
+        "n|rel|public.rate_limits_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "restaurant_catalogs"
+      ],
+      "writes": [
+        "s|tbl|public.restaurant_catalogs",
+        "n|tbl|public.restaurant_catalogs",
+        "e|tbl|public.restaurant_catalogs",
+        "n|rel|public.restaurant_catalogs",
+        "n|type|public.restaurant_catalogs",
+        "n|rel|public.restaurant_catalogs_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "restaurant_tables"
+      ],
+      "writes": [
+        "s|tbl|public.restaurant_tables",
+        "n|tbl|public.restaurant_tables",
+        "e|tbl|public.restaurant_tables",
+        "n|rel|public.restaurant_tables",
+        "n|type|public.restaurant_tables",
+        "n|rel|public.restaurant_tables_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "sessions"
+      ],
+      "writes": [
+        "s|tbl|public.sessions",
+        "n|tbl|public.sessions",
+        "e|tbl|public.sessions",
+        "n|rel|public.sessions",
+        "n|type|public.sessions",
+        "n|rel|public.sessions_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "dine_in_order_items",
+        "dine_in_order_items_order_line_unique"
+      ],
+      "writes": [
+        "s|idx|public.dine_in_order_items_order_line_unique",
+        "n|idx|public.dine_in_order_items_order_line_unique",
+        "e|idx|public.dine_in_order_items_order_line_unique",
+        "n|rel|public.dine_in_order_items_order_line_unique"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|col|public.dine_in_order_items.order_id",
+        "n|col|public.dine_in_order_items.line_number"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "dine_in_orders",
+        "dine_in_orders_tracking_token_hash_unique"
+      ],
+      "writes": [
+        "s|idx|public.dine_in_orders_tracking_token_hash_unique",
+        "n|idx|public.dine_in_orders_tracking_token_hash_unique",
+        "e|idx|public.dine_in_orders_tracking_token_hash_unique",
+        "n|rel|public.dine_in_orders_tracking_token_hash_unique"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.tracking_token_hash"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "dine_in_orders",
+        "dine_in_orders_idempotency_key_hash_unique"
+      ],
+      "writes": [
+        "s|idx|public.dine_in_orders_idempotency_key_hash_unique",
+        "n|idx|public.dine_in_orders_idempotency_key_hash_unique",
+        "e|idx|public.dine_in_orders_idempotency_key_hash_unique",
+        "n|rel|public.dine_in_orders_idempotency_key_hash_unique"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.idempotency_key_hash"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "dine_in_orders",
+        "dine_in_orders_status_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.dine_in_orders_status_created_idx",
+        "n|idx|public.dine_in_orders_status_created_idx",
+        "e|idx|public.dine_in_orders_status_created_idx",
+        "n|rel|public.dine_in_orders_status_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.status",
+        "n|col|public.dine_in_orders.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "dine_in_orders",
+        "dine_in_orders_table_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.dine_in_orders_table_created_idx",
+        "n|idx|public.dine_in_orders_table_created_idx",
+        "e|idx|public.dine_in_orders_table_created_idx",
+        "n|rel|public.dine_in_orders_table_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.table_id",
+        "n|col|public.dine_in_orders.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "dine_in_orders",
+        "dine_in_orders_created_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.dine_in_orders_created_id_idx",
+        "n|idx|public.dine_in_orders_created_id_idx",
+        "e|idx|public.dine_in_orders_created_id_idx",
+        "n|rel|public.dine_in_orders_created_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.created_at",
+        "n|col|public.dine_in_orders.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "legacy_orders_archive",
+        "legacy_orders_archive_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.legacy_orders_archive_created_idx",
+        "n|idx|public.legacy_orders_archive_created_idx",
+        "e|idx|public.legacy_orders_archive_created_idx",
+        "n|rel|public.legacy_orders_archive_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.legacy_orders_archive",
+        "n|sch|public",
+        "n|col|public.legacy_orders_archive.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "menu_images",
+        "menu_images_object_key_unique"
+      ],
+      "writes": [
+        "s|idx|public.menu_images_object_key_unique",
+        "n|idx|public.menu_images_object_key_unique",
+        "e|idx|public.menu_images_object_key_unique",
+        "n|rel|public.menu_images_object_key_unique"
+      ],
+      "reads": [
+        "n|tbl|public.menu_images",
+        "n|sch|public",
+        "n|col|public.menu_images.object_key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "orders",
+        "orders_owner_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.orders_owner_created_idx",
+        "n|idx|public.orders_owner_created_idx",
+        "e|idx|public.orders_owner_created_idx",
+        "n|rel|public.orders_owner_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.orders",
+        "n|sch|public",
+        "n|col|public.orders.owner_id",
+        "n|col|public.orders.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "restaurant_tables",
+        "restaurant_tables_label_unique"
+      ],
+      "writes": [
+        "s|idx|public.restaurant_tables_label_unique",
+        "n|idx|public.restaurant_tables_label_unique",
+        "e|idx|public.restaurant_tables_label_unique",
+        "n|rel|public.restaurant_tables_label_unique"
+      ],
+      "reads": [
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "restaurant_tables",
+        "restaurant_tables_qr_token_hash_unique"
+      ],
+      "writes": [
+        "s|idx|public.restaurant_tables_qr_token_hash_unique",
+        "n|idx|public.restaurant_tables_qr_token_hash_unique",
+        "e|idx|public.restaurant_tables_qr_token_hash_unique",
+        "n|rel|public.restaurant_tables_qr_token_hash_unique"
+      ],
+      "reads": [
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public",
+        "n|col|public.restaurant_tables.qr_token_hash"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_order_items"
+      ],
+      "writes": [
+        "s|fk|public.dine_in_order_items.dine_in_order_items_order_id_dine_in_orders_id_fkey",
+        "n|fk|public.dine_in_order_items.dine_in_order_items_order_id_dine_in_orders_id_fkey",
+        "e|fk|public.dine_in_order_items.dine_in_order_items_order_id_dine_in_orders_id_fkey",
+        "n|con|public.dine_in_order_items.dine_in_order_items_order_id_dine_in_orders_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.dine_in_order_items.order_id",
+        "n|col|public.dine_in_orders.id",
+        "e|uniqueness|public.dine_in_orders.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_orders"
+      ],
+      "writes": [
+        "s|fk|public.dine_in_orders.dine_in_orders_table_id_restaurant_tables_id_fkey",
+        "n|fk|public.dine_in_orders.dine_in_orders_table_id_restaurant_tables_id_fkey",
+        "e|fk|public.dine_in_orders.dine_in_orders_table_id_restaurant_tables_id_fkey",
+        "n|con|public.dine_in_orders.dine_in_orders_table_id_restaurant_tables_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.table_id",
+        "n|col|public.restaurant_tables.id",
+        "e|uniqueness|public.restaurant_tables.id"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "schema": "public",
+      "name": "admin_audit_events",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "admin_credentials",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "dine_in_order_items",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "dine_in_orders",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "image_upload_capacity",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "legacy_orders_archive",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "menu_images",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "orders",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "rate_limits",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "restaurant_catalogs",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "restaurant_tables",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "sessions",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "table": "admin_audit_events",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "admin_audit_events",
+      "name": "action",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "admin_audit_events",
+      "name": "actor",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "admin_audit_events",
+      "name": "created_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "admin_credentials",
+      "name": "id",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "admin_credentials",
+      "name": "password_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "admin_credentials",
+      "name": "credential_version",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "admin_credentials",
+      "name": "password_changed_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "order_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "line_number",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "product_id_snapshot",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "product_name_snapshot",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "quantity",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "unit_price_millimes",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "line_subtotal_millimes",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "option_snapshots",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "tracking_token_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "idempotency_key_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "request_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "table_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "table_label_snapshot",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "status",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'pending'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "subtotal_millimes",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "total_millimes",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "customer_name",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "customer_notes",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "tracking_recovery_version",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "tracking_recovery_nonce",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "tracking_recovery_ciphertext",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "tracking_recovery_auth_tag",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "created_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "updated_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "image_upload_capacity",
+      "name": "id",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "image_upload_capacity",
+      "name": "image_count",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "legacy_orders_archive",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "legacy_orders_archive",
+      "name": "legacy_storage_key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "legacy_orders_archive",
+      "name": "created_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "legacy_orders_archive",
+      "name": "payload",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "menu_images",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "menu_images",
+      "name": "object_key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "menu_images",
+      "name": "content_type",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "menu_images",
+      "name": "byte_length",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "menu_images",
+      "name": "created_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "name": "owner_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "name": "created_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "name": "payload",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "rate_limits",
+      "name": "key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "rate_limits",
+      "name": "window_start",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "rate_limits",
+      "name": "count",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_catalogs",
+      "name": "id",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_catalogs",
+      "name": "payload",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_catalogs",
+      "name": "revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_catalogs",
+      "name": "price_reviewed_revision",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_catalogs",
+      "name": "price_reviewed_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_catalogs",
+      "name": "updated_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "label",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "qr_token_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "qr_version",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "rotation_request_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "rotation_token_ciphertext",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "is_active",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "true",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "created_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "updated_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "token_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "credential_version",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "expires_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "created_at",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "dine_in_order_items_order_line_unique",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "order_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "line_number",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_tracking_token_hash_unique",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "tracking_token_hash",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_idempotency_key_hash_unique",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "idempotency_key_hash",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_status_created_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "status",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_table_created_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "table_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_created_id_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "legacy_orders_archive",
+      "name": "legacy_orders_archive_created_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "menu_images",
+      "name": "menu_images_object_key_unique",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "object_key",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "name": "orders_owner_created_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "owner_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "restaurant_tables_label_unique",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "lower(\"label\")",
+          "isExpression": true,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "restaurant_tables_qr_token_hash_unique",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "qr_token_hash",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "dine_in_order_items_order_id_dine_in_orders_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "order_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "dine_in_orders",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_table_id_restaurant_tables_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "table_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "restaurant_tables",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "RESTRICT",
+      "onDelete": "RESTRICT",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "admin_audit_events",
+      "name": "admin_audit_events_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "admin_credentials",
+      "name": "admin_credentials_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "dine_in_order_items_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "image_upload_capacity",
+      "name": "image_upload_capacity_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "legacy_orders_archive",
+      "name": "legacy_orders_archive_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "menu_images",
+      "name": "menu_images_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "orders",
+      "name": "orders_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "rate_limits",
+      "name": "rate_limits_pkey",
+      "columns": [
+        "key"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_catalogs",
+      "name": "restaurant_catalogs_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "restaurant_tables_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "sessions",
+      "name": "sessions_pkey",
+      "columns": [
+        "token_hash"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "admin_credentials",
+      "name": "admin_credentials_singleton_check",
+      "value": "\"id\" = 1",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "dine_in_order_items_line_number_check",
+      "value": "\"line_number\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "dine_in_order_items_quantity_check",
+      "value": "\"quantity\" > 0",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "dine_in_order_items_unit_price_millimes_check",
+      "value": "\"unit_price_millimes\" >= 0 AND \"unit_price_millimes\" <= 9007199254740991",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "dine_in_order_items_line_subtotal_millimes_check",
+      "value": "\"line_subtotal_millimes\" >= 0 AND \"line_subtotal_millimes\" <= 9007199254740991",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "dine_in_order_items_line_total_check",
+      "value": "\"line_subtotal_millimes\" = \"unit_price_millimes\" * \"quantity\"",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_order_items",
+      "name": "dine_in_order_items_option_snapshots_array_check",
+      "value": "jsonb_typeof(\"option_snapshots\") = 'array'",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_tracking_token_hash_check",
+      "value": "\"tracking_token_hash\" ~ '^[0-9a-f]{64}$'",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_request_hash_check",
+      "value": "\"request_hash\" ~ '^[0-9a-f]{64}$'",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_idempotency_key_hash_check",
+      "value": "\"idempotency_key_hash\" ~ '^[0-9a-f]{64}$'",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_status_check",
+      "value": "\"status\" IN ('pending', 'confirmed', 'preparing', 'completed', 'rejected', 'cancelled')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_subtotal_millimes_check",
+      "value": "\"subtotal_millimes\" >= 0 AND \"subtotal_millimes\" <= 9007199254740991",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_total_millimes_check",
+      "value": "\"total_millimes\" >= 0 AND \"total_millimes\" <= 9007199254740991",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_total_equals_subtotal_check",
+      "value": "\"total_millimes\" = \"subtotal_millimes\"",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "dine_in_orders",
+      "name": "dine_in_orders_tracking_recovery_envelope_check",
+      "value": "(\"tracking_recovery_version\" IS NULL AND \"tracking_recovery_nonce\" IS NULL AND \"tracking_recovery_ciphertext\" IS NULL AND \"tracking_recovery_auth_tag\" IS NULL) OR (\"tracking_recovery_version\" IS NOT NULL AND \"tracking_recovery_version\" = 1 AND \"tracking_recovery_nonce\" IS NOT NULL AND \"tracking_recovery_nonce\" ~ '^[A-Za-z0-9+/]{16}$' AND \"tracking_recovery_ciphertext\" IS NOT NULL AND \"tracking_recovery_ciphertext\" ~ '^[A-Za-z0-9+/]{57}[AQgw]==$' AND \"tracking_recovery_auth_tag\" IS NOT NULL AND \"tracking_recovery_auth_tag\" ~ '^[A-Za-z0-9+/]{21}[AQgw]==$')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "image_upload_capacity",
+      "name": "image_upload_capacity_singleton_check",
+      "value": "\"id\" = 1",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "image_upload_capacity",
+      "name": "image_upload_capacity_count_check",
+      "value": "\"image_count\" >= 0 AND \"image_count\" <= 300",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_catalogs",
+      "name": "restaurant_catalogs_singleton_check",
+      "value": "\"id\" = 1",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_catalogs",
+      "name": "restaurant_catalogs_price_review_state_pair_check",
+      "value": "(\"price_reviewed_revision\" IS NULL) = (\"price_reviewed_at\" IS NULL)",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_catalogs",
+      "name": "restaurant_catalogs_price_review_revision_check",
+      "value": "\"price_reviewed_revision\" IS NULL OR \"price_reviewed_revision\" = \"revision\"",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "restaurant_tables_qr_version_check",
+      "value": "\"qr_version\" >= 1",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "restaurant_tables",
+      "name": "restaurant_tables_rotation_recovery_pair_check",
+      "value": "(\"rotation_request_hash\" IS NULL) = (\"rotation_token_ciphertext\" IS NULL)",
+      "entityType": "checks"
+    }
+  ]
+}

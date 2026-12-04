@@ -41,13 +41,18 @@ export default function CategoriesPanel({
   }
 
   return (
-    <fieldset className="admin-settings" disabled={!editable}>
-      <div className="admin-categories">
-        <div className="admin-section-title">
-          <p className="admin-note">{t.sectionsNote}</p>
+    <fieldset
+      className="disabled:[&_input]:text-admin-readonly-ink disabled:[&_input]:bg-admin-readonly-bg disabled:[&_input]:opacity-100 disabled:[&_input]:[-webkit-text-fill-color:var(--admin-readonly-ink)]"
+      disabled={!editable}
+    >
+      <div>
+        <div className="flex items-start justify-between gap-5 mb-2.5">
+          <p className="text-[0.8125rem] text-admin-muted leading-[1.65] m-0 max-w-115">
+            {t.sectionsNote}
+          </p>
           <button
             type="button"
-            className="admin-secondary"
+            className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
             disabled={categories.length >= MAX_CATEGORIES}
             onClick={() =>
               onChange([
@@ -66,12 +71,19 @@ export default function CategoriesPanel({
         {categories.map((entry, index) => {
           const count = used(entry.id);
           return (
-            <section className="admin-category-row" key={entry.id}>
-              <div className="admin-category-fields">
+            <section
+              className="grid grid-cols-[minmax(0,1fr)_auto] gap-5 items-end p-[18px_0] border-b border-admin-line [@media(max-width:640px)]:grid-cols-[1fr]"
+              key={entry.id}
+            >
+              <div className="grid grid-cols-3 gap-3.5 [@media(max-width:640px)]:grid-cols-[1fr]">
                 {languages.map((language) => (
-                  <label className="admin-field" key={language}>
+                  <label
+                    className="block text-[0.8125rem] font-medium m-0"
+                    key={language}
+                  >
                     {t.translationLanguages[language]}
                     <input
+                      className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                       dir={language === "ar" ? "rtl" : "ltr"}
                       maxLength={60}
                       value={entry.name[language]}
@@ -81,11 +93,11 @@ export default function CategoriesPanel({
                   </label>
                 ))}
               </div>
-              <div className="admin-category-meta">
-                <span>{t.dishesInSection(count)}</span>
+              <div className="flex items-center gap-1 text-[0.8125rem] text-admin-muted">
+                <span className="min-w-16">{t.dishesInSection(count)}</span>
                 <button
                   type="button"
-                  className="admin-icon-button"
+                  className="border-0 bg-none w-6.25 h-10 grid place-items-center mt-2.5 disabled:opacity-35"
                   aria-label={t.moveUp(nameOf(entry))}
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
@@ -94,7 +106,7 @@ export default function CategoriesPanel({
                 </button>
                 <button
                   type="button"
-                  className="admin-icon-button"
+                  className="border-0 bg-none w-6.25 h-10 grid place-items-center mt-2.5 disabled:opacity-35"
                   aria-label={t.moveDown(nameOf(entry))}
                   disabled={index === categories.length - 1}
                   onClick={() => move(index, 1)}
@@ -103,7 +115,7 @@ export default function CategoriesPanel({
                 </button>
                 <button
                   type="button"
-                  className="admin-icon-button admin-danger-button"
+                  className="border-0 bg-none w-6.25 h-10 grid place-items-center justify-center mt-2.5 p-[8px_0] gap-1.75 text-[0.8125rem]! text-admin-error disabled:text-admin-muted disabled:opacity-35"
                   aria-label={t.deleteSection(nameOf(entry))}
                   title={count ? t.sectionInUse : undefined}
                   disabled={count > 0 || categories.length < 2}
