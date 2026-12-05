@@ -4,8 +4,8 @@ import {
   requestIsSecure,
   routeError,
 } from "../../../../lib/api-security";
-import { clearedSessionCookie, endSession } from "../../../../lib/auth";
-import { postgresAuthStore } from "../../../../lib/auth-store";
+import { clearedSessionCookie, endSession } from "@/features/admin/auth/session";
+import { postgresAuthStore } from "@/features/admin/auth/auth-store";
 
 export async function POST(request: Request) {
   try {

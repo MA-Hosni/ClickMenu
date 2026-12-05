@@ -21,7 +21,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <div
-      className="admin-app"
+      className="min-h-screen bg-admin-paper grid grid-cols-[228px_minmax(0,1fr)] text-admin-ink font-sans text-[0.875rem] leading-normal [@media(max-width:1150px)]:grid-cols-[200px_minmax(0,1fr)] [@media(max-width:900px)]:block"
+      data-admin-root
       lang={uiLanguage}
       dir={uiLanguage === "ar" ? "rtl" : "ltr"}
     >
@@ -30,7 +31,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         open={navigationOpen}
         onNavigate={() => setNavigationOpen(false)}
       />
-      <div className="admin-body">
+      <div className="min-w-0">
         <AdminHeader
           navigationOpen={navigationOpen}
           onNavigationToggle={() => setNavigationOpen((open) => !open)}

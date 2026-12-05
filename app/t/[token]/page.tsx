@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import RestaurantPage from "../../../components/client/restaurant/RestaurantPage";
-import { createRestaurantTableStore } from "../../../lib/table-store";
-import { createTableOperations } from "../../../lib/table-operations";
-import { readPublicCatalog } from "../../../lib/catalog-store";
+import RestaurantPage from "../../../components/customer/restaurant/RestaurantPage";
+import { createRestaurantTableStore } from "@/features/tables/table-store";
+import { createTableOperations } from "@/features/tables/table-operations";
+import { readPublicCatalog } from "@/features/catalog/catalog-store";
 import { loadPublicTableMenu } from "../../../lib/public-table-menu";
 
 export const metadata: Metadata = {
@@ -40,10 +40,10 @@ async function ResolvedTableMenu({
   });
   if (!data) {
     return (
-      <main className="table-qr-unavailable" role="alert">
+      <main className="grid min-h-[60vh] content-center items-center justify-items-center gap-3 px-6 py-12 text-center" role="alert">
         <p className="eyebrow">The Hood</p>
         <h1>This table QR link is unavailable</h1>
-        <p>Ask restaurant staff for the current QR code for your table.</p>
+        <p className="text-muted-foreground">Ask restaurant staff for the current QR code for your table.</p>
       </main>
     );
   }

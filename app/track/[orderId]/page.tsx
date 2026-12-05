@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import CustomerOrderTracking from "../../../components/client/ordering/CustomerOrderTracking";
+import CustomerOrderTracking from "../../../components/customer/ordering/CustomerOrderTracking";
 
 export const metadata: Metadata = {
   title: "Order tracking · The Hood",
@@ -21,7 +21,7 @@ export default function CustomerOrderTrackingRoute({
   params: Promise<{ orderId: string }>;
 }) {
   return (
-    <Suspense fallback={<main className="customer-tracking-page" aria-busy="true" />}>
+    <Suspense fallback={<main className="mx-auto min-h-screen w-[min(760px,90%)] pt-6 pb-18" aria-busy="true" />}>
       <TrackingContent params={params} />
     </Suspense>
   );

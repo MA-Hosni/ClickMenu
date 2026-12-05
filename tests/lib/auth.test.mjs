@@ -12,7 +12,7 @@ const {
   readSessionToken,
   sessionCookie,
   sha256,
-} = requireTs("../../lib/auth.ts");
+} = requireTs("../../features/admin/auth/session.ts");
 
 describe("hashed singleton administrator sessions", () => {
   it("parses only valid tokens and keeps cookie protections", () => {

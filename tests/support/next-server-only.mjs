@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 const nextCompiledModules = fileURLToPath(
   new URL("../../node_modules/next/dist/compiled/", import.meta.url),
 );
-process.env.NODE_PATH = [nextCompiledModules, process.env.NODE_PATH]
+const testSupportModules = fileURLToPath(new URL("./", import.meta.url));
+process.env.NODE_PATH = [testSupportModules, nextCompiledModules, process.env.NODE_PATH]
   .filter(Boolean)
   .join(path.delimiter);
 Module._initPaths();

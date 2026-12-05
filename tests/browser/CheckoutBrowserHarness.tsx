@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import DineInCheckout from "../../components/client/ordering/DineInCheckout";
+import DineInCheckout from "../../components/customer/ordering/DineInCheckout";
 import { cartKey } from "../../lib/cart";
 import type { CartItem, Catalog, Language } from "../../lib/types";
 import { useDineInCheckout } from "../../features/storefront/useDineInCheckout";
 import { postBrowserTestSubmission } from "./checkout-test-transport";
-import DishPhoto from "../../components/ui/DishPhoto";
+import DishPhoto from "../../components/customer/shared/DishPhoto";
 
 const language: Language = "en";
 const catalog: Catalog = {

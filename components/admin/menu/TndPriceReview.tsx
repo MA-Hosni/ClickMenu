@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useCallback, useEffect, useState } from "react";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 
@@ -80,30 +82,83 @@ export default function TndPriceReview() {
   }
 
   return (
-    <section className="admin-setting-section" aria-labelledby="tnd-price-review-title">
+    <section
+      className="grid grid-cols-[minmax(200px,0.75fr)_minmax(0,1.25fr)] gap-9 p-[28px_0] border-b border-admin-line items-start [@media(max-width:900px)]:gap-6 [@media(max-width:900px)]:grid-cols-[minmax(170px,0.6fr)_minmax(0,1fr)] [@media(max-width:640px)]:block [@media(max-width:640px)]:p-[24px_0]"
+      aria-labelledby="tnd-price-review-title"
+    >
       <div>
-        <h2 id="tnd-price-review-title">{t.tndReviewTitle}</h2>
-        <p>{t.tndReviewExplanation}</p>
+        <h2
+          className="text-[1rem] font-medium leading-[1.4] m-[15px_0_8px] [@media(max-width:640px)]:mt-0"
+          id="tnd-price-review-title"
+        >
+          {t.tndReviewTitle}
+        </h2>
+        <p className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5">
+          {t.tndReviewExplanation}
+        </p>
       </div>
       <div>
         {loading ? (
-          <p role="status">{t.tndReviewLoading}</p>
+          <p
+            className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5"
+            role="status"
+          >
+            {t.tndReviewLoading}
+          </p>
         ) : reviewed ? (
-          <p role="status">{t.tndReviewReviewed(saved.revision)}</p>
+          <p
+            className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5"
+            role="status"
+          >
+            {t.tndReviewReviewed(saved.revision)}
+          </p>
         ) : dirty ? (
-          <p role="status">{t.tndReviewUnsaved}</p>
+          <p
+            className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5"
+            role="status"
+          >
+            {t.tndReviewUnsaved}
+          </p>
         ) : !currentStateKnown ? (
-          <p role="status">{t.tndReviewRefreshRequired}</p>
+          <p
+            className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5"
+            role="status"
+          >
+            {t.tndReviewRefreshRequired}
+          </p>
         ) : (
-          <p role="status">{t.tndReviewUnreviewed(saved.revision)}</p>
+          <p
+            className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5"
+            role="status"
+          >
+            {t.tndReviewUnreviewed(saved.revision)}
+          </p>
         )}
-        <p className="admin-note">{t.tndReviewNoConversion}</p>
-        <p className="admin-note">{t.tndReviewEditInvalidates}</p>
-        {error && <p className="admin-message admin-message-error" role="alert">{error}</p>}
-        {notice && <p className="admin-message" role="status">{notice}</p>}
-        <button
+        <p className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5">
+          {t.tndReviewNoConversion}
+        </p>
+        <p className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5">
+          {t.tndReviewEditInvalidates}
+        </p>
+        {error && (
+          <p
+            className="flex items-start justify-between flex-wrap gap-2.5 bg-admin-error-bg p-[12px_16px] rounded-[6px] text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70"
+            role="alert"
+          >
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p
+            className="flex items-center gap-2.5 bg-admin-success-bg p-[12px_16px] rounded-[6px] text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70"
+            role="status"
+          >
+            {notice}
+          </p>
+        )}
+        <Button variant="unstyled"
           type="button"
-          className="admin-secondary"
+          className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
           onClick={() => void confirmReview()}
           disabled={
             loading || savingReview || saving || dirty || saved.revision < 1 ||
@@ -111,7 +166,7 @@ export default function TndPriceReview() {
           }
         >
           {savingReview ? t.tndReviewSaving : t.tndReviewButton}
-        </button>
+        </Button>
       </div>
     </section>
   );

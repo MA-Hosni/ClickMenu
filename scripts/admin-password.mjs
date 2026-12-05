@@ -57,7 +57,7 @@ async function readPassword(prompt) {
 }
 
 async function main() {
-  config({ path: path.resolve(process.cwd(), ".env.local") });
+  config({ path: path.resolve(process.cwd(), ".env") });
   const { resolveDatabaseDriver } = requireTs("../db/driver-config.ts");
   const driver = resolveDatabaseDriver(process.env);
   if (driver === "postgres" && process.env.DATABASE_URL_POOLED)

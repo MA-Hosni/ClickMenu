@@ -18,12 +18,16 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
       globals.css
     components/
       admin/{auth,categories,layout,menu,orders,qr,restaurant,tables}/
-      client/{cart,menu,ordering,restaurant,shared}/
+      customer/{cart,menu,ordering,restaurant,shared}/
       ui/
     features/
       admin/
+      catalog/
+        images/
       orders/
+        legacy/
       storefront/
+      tables/
     db/
     drizzle/
     hooks/
@@ -40,7 +44,7 @@ Owns App Router conventions: route page.tsx files, layouts, metadata, and HTTP r
 
 app/browser-test/ holds the development-only checkout harness and its loopback guard. It is not part of a production deployment.
 
-app/auth.ts exposes the administrator session lookup used by the protected route handlers.
+app/auth.ts is the framework-specific adapter that reads Next.js request headers and delegates administrator session lookup to features/admin/auth/.
 
 ### app/api/
 
@@ -52,21 +56,32 @@ Admin-only presentation grouped by auth, categories, layout, menu, orders, resta
 
 The orders folder is split by responsibility: `OrdersPage.tsx` owns the switch between the live board and the past-order archive, `DineInOrdersPanel.tsx` owns the board and its polling, `DineInOrdersSummary.tsx` renders the board figures, `DineInOrderTicket.tsx` renders one order, `DineInOrderDetailDrawer.tsx` renders the full order, and `HistoricalOrders.tsx` reads the searchable archive.
 
-### components/client/
+### components/customer/
 
 Customer presentation grouped under restaurant, menu, cart, ordering, and shared components. Route definitions remain in app/.
 
 ### components/ui/
 
-Generic interface primitives without ClickMenu-specific business behavior. This project compiles plain CSS only; Tailwind is installed but no utility class is ever generated, so a primitive carries its own class names and `app/globals.css` defines them.
+Generic interface primitives without ClickMenu-specific business behavior. The configured shadcn style is `base-maia`, with `@base-ui/react` as its underlying component implementation. Tailwind CSS v4 utilities and semantic theme tokens are available through the PostCSS integration and `app/globals.css`.
 
 ### features/admin/
 
 Owns the one AdminProvider, catalog lifecycle and save reconciliation, the admin orders board controllers and card actions, and admin localization under features/admin/i18n/. Order UI state remains independent of catalog state.
 
+Administrator password/session logic and its PostgreSQL auth store live in features/admin/auth/. app/auth.ts remains the Next.js headers adapter used by protected handlers.
+
+### features/catalog/
+
+Owns catalog validation, operations, singleton persistence, public catalog response logic, and catalog image workflows. The app/ route files still own their public URLs and HTTP contracts.
+
+### features/tables/
+
+Owns table-token operations, table persistence, and reusable table API handler factories. Route handlers remain under app/api/admin/tables/.
+
 ### features/orders/
 
 Owns the normalized dine-in order domain on the server side: request canonicalization, catalog-derived pricing, persistence, the list/detail/status queries, the dashboard summary, customer tracking, and tracking-token recovery.
+The preserved legacy order-history implementation lives in features/orders/legacy/ and remains separate from normalized orders.
 
 ### features/storefront/
 
@@ -74,11 +89,7 @@ Owns storefront catalog/cart and checkout hooks plus customer translations under
 
 ### lib/
 
-Shared types, validation, cart/order domain logic, server-side stores, and utilities. Keep React UI out of lib. Database-dependent modules must remain server-only.
-
-`lib/table-operations.ts` owns QR-token validation, hashing, label normalization, and table operations. `lib/table-store.ts` is the server-only Drizzle adapter for table persistence. Admin table presentation belongs in `components/admin/tables/`; its HTTP handlers are under `app/api/admin/tables/`.
-
-`lib/order-store.ts` is the read-only adapter for the retained legacy `orders` rows; new dine-in orders are persisted by `features/orders/order-persistence.ts`.
+Shared types, money and text utilities, request security, rate limiting, cryptographic helpers, and generic infrastructure adapters. Keep React UI out of lib. Database-dependent modules must remain server-only. `lib/legacy-restaurant-key.ts` remains a documented temporary exception used only by the legacy order store.
 
 ### db/
 
@@ -96,12 +107,12 @@ Generic shared React hooks. Feature-specific hooks belong in features/admin/ or 
 
 - New route: app/<segment>/page.tsx or the relevant App Router special file.
 - Admin UI: components/admin/<feature>/.
-- Customer UI: components/client/<feature>/.
+- Customer UI: components/customer/<feature>/.
 - Generic primitive: components/ui/.
 - Business logic: the owning feature or shared lib module.
 - Feature hooks/state: features/admin/, features/orders/, or features/storefront/.
 - Translations: the feature's i18n/ directory.
-- Database operations: server-only lib modules using db/.
+- Database operations: server-only modules in the owning feature using db/.
 - Tests: tests/<domain>/ with *.test.mjs files.
 
 Keep dependencies directed inward: app may compose components and features; components may depend on features and lib; features may depend on features, lib, and the shared db/schema constants, but not app or components.

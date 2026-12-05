@@ -5,8 +5,8 @@ import "../../support/register-types.mjs";
 
 const requireTs = createRequire(import.meta.url);
 const { POST } = requireTs("../../../app/api/orders/route.ts");
-const { createAdminLegacyHistoryGetHandler } = requireTs("../../../lib/legacy-order-history.ts");
-const { withStatus } = requireTs("../../../lib/orders.ts");
+const { createAdminLegacyHistoryGetHandler } = requireTs("../../../features/orders/legacy/legacy-order-history.ts");
+const { withStatus } = requireTs("../../../features/orders/legacy/orders.ts");
 
 async function submitLegacyOrder(orderType) {
   return POST(new Request("http://localhost/api/orders", {

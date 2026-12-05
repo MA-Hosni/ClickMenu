@@ -10,7 +10,7 @@ import {
 import {
   sanitizeTransferFailureId,
   transferLegacyImages,
-} from "../lib/legacy-image-transfer.mjs";
+} from "../features/catalog/images/legacy-image-transfer.mjs";
 
 config({ path: path.resolve(process.cwd(), ".env.local") });
 

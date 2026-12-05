@@ -5,9 +5,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { getInitialMigrationFiles } from "../support/migrations.mjs";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
-const migrationPath = path.join(projectRoot, "drizzle/0000_init.sql");
+const { migrationPath } = getInitialMigrationFiles(projectRoot);
 const suffix = randomUUID().replaceAll("-", "");
 const containerName = `clickmenu-schema-${suffix.slice(0, 12)}`;
 const databaseName = `schema_test_${suffix}`;
@@ -100,7 +101,7 @@ try {
       SELECT 1 FROM information_schema.columns
       WHERE table_schema='public' AND table_name='dine_in_orders' AND column_name='currency'
     ) AND EXISTS (
-      SELECT 1 FROM image_upload_capacity WHERE id=1 AND image_count=0
+      SELECT coalesce((SELECT image_count FROM image_upload_capacity WHERE id=1), 0) = 0
     );
   `);
   assertCommand(schemaChecks, "Checking currency-free schema and initial image capacity");

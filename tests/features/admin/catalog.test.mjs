@@ -10,11 +10,11 @@ import { createTestCatalog } from "../../support/catalog-fixture.mjs";
 const {
   CatalogValidationError,
   validateCatalog,
-} = requireTs("../../../lib/catalog-validation.ts");
+} = requireTs("../../../features/catalog/catalog-validation.ts");
 const { reconcileCatalogSave } = requireTs("../../../features/admin/reconcileCatalogSave.ts");
-const { createCatalogOperations } = requireTs("../../../lib/catalog-operations.ts");
-const { createEmptyCatalog } = requireTs("../../../lib/menu-data.ts");
-const { createPublicCatalogHandler } = requireTs("../../../lib/public-catalog.ts");
+const { createCatalogOperations } = requireTs("../../../features/catalog/catalog-operations.ts");
+const { createEmptyCatalog } = requireTs("../../../features/catalog/menu-data.ts");
+const { createPublicCatalogHandler } = requireTs("../../../features/catalog/public-catalog.ts");
 
 describe("admin catalog", () => {
   it("validates a singleton catalog and strips legacy tenant-slug data", () => {
@@ -114,7 +114,7 @@ describe("admin catalog", () => {
     const newDishSource = readFileSync(new URL("../../../components/admin/menu/AdminMenuPage.tsx", import.meta.url), "utf8");
     const adminListSource = readFileSync(new URL("../../../components/admin/menu/MenuItemList.tsx", import.meta.url), "utf8");
     const adminEditorSource = readFileSync(new URL("../../../components/admin/menu/MenuItemEditor.tsx", import.meta.url), "utf8");
-    const placeholderSource = readFileSync(new URL("../../../components/ui/DishPhoto.tsx", import.meta.url), "utf8");
+    const placeholderSource = readFileSync(new URL("../../../components/customer/shared/DishPhoto.tsx", import.meta.url), "utf8");
     const photoFieldSource = readFileSync(new URL("../../../components/admin/menu/PhotoField.tsx", import.meta.url), "utf8");
     assert.match(newDishSource, /image: null/u);
     assert.match(adminListSource, /<DishPhoto[\s\S]*?src=\{item\.image\}/u);
@@ -135,12 +135,12 @@ describe("admin catalog", () => {
       };
       const React = require("react");
       const { renderToStaticMarkup } = require("react-dom/server");
-      const DishPhoto = require("./components/ui/DishPhoto.tsx").default;
+      const DishPhoto = require("./components/customer/shared/DishPhoto.tsx").default;
       process.stdout.write(renderToStaticMarkup(React.createElement(DishPhoto, { src: null, alt: "Image-less dish" })));
     `], { cwd: process.cwd(), encoding: "utf8" });
     assert.equal(render.status, 0, render.stderr);
     const markup = render.stdout;
-    assert.match(markup, /class="photo-fallback\s"/u);
+    assert.match(markup, /<div class="[^"]+" role="img"/u);
     assert.match(markup, /aria-label="Image-less dish"/u);
     assert.doesNotMatch(markup, /<img\b|\/images\//u);
   });

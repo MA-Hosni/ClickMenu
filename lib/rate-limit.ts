@@ -1,5 +1,5 @@
 import { ApiError } from "./api-security";
-import { sha256 } from "./auth";
+import { sha256 } from "./crypto";
 
 /** Counts requests per key in fixed windows; returns the count including this one. */
 export interface RateLimitStore {

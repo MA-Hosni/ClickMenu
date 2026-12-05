@@ -6,14 +6,14 @@ import {
   decodeLegacyImage,
   sanitizeTransferFailureId,
   transferLegacyImages,
-} from "../../../lib/legacy-image-transfer.mjs";
+} from "../../../features/catalog/images/legacy-image-transfer.mjs";
 import "../../support/register-types.mjs";
 
 const requireTs = createRequire(import.meta.url);
-const { createImageStorage } = requireTs("../../../lib/image-storage.ts");
-const { createCatalogOperations } = requireTs("../../../lib/catalog-operations.ts");
-const { MAX_IMAGE_BYTES, MAX_IMAGES, assertImage } = requireTs("../../../lib/images.ts");
-const { createAdminImageUploadHandler } = requireTs("../../../lib/admin-image-upload.ts");
+const { createImageStorage } = requireTs("../../../features/catalog/images/image-storage.ts");
+const { createCatalogOperations } = requireTs("../../../features/catalog/catalog-operations.ts");
+const { MAX_IMAGE_BYTES, MAX_IMAGES, assertImage } = requireTs("../../../features/catalog/images/images.ts");
+const { createAdminImageUploadHandler } = requireTs("../../../features/catalog/images/admin-image-upload.ts");
 import { createTestCatalog } from "../../support/catalog-fixture.mjs";
 
 async function fixtures(width = 8, height = 6) {

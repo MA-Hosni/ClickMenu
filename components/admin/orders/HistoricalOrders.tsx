@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useEffect, useRef, useState } from "react";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
@@ -9,6 +11,18 @@ import {
 } from "../../../features/admin/historical-orders-archive";
 import type { HistoricalOrderRecord } from "../../../features/admin/historical-orders-archive";
 import { formatDineInTotal } from "../../../features/admin/dine-in-orders-list";
+import type { DineInOrderSummary } from "../../../features/admin/dine-in-orders-list";
+import { Input } from "../../ui/input";
+
+/** The status colour of a preserved order, matching the live board. */
+const STATUS_TEXT: Record<DineInOrderSummary["status"], string> = {
+  pending: "text-admin-attention-ink",
+  confirmed: "text-admin-accent",
+  preparing: "text-admin-on",
+  completed: "text-admin-muted",
+  rejected: "text-admin-off",
+  cancelled: "text-admin-off",
+};
 
 /**
  * The archive of past orders. It reads the same normalized order history the
@@ -59,80 +73,103 @@ export default function HistoricalOrders() {
   const time = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const filtering = !isHistoricalArchiveFilterEmpty({ query, fromDate, toDate });
 
-  if (!user) return <p className="admin-note">{t.ordersSignIn}</p>;
+  if (!user) return <p className="my-4.5 text-admin-muted text-[0.8125rem] leading-[1.65]">{t.ordersSignIn}</p>;
 
   return (
-    <section className="admin-historical" aria-label={t.historicalOrdersHeading}>
-      <div className="admin-historical-filter">
-        <label className="admin-historical-search">
+    <section aria-label={t.historicalOrdersHeading}>
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 mt-1 mb-4.5 pb-4 border-b border-admin-line">
+        <label>
           <span className="sr-only">{t.historicalOrdersSearch}</span>
-          <input
+          <Input
+            className="min-h-10 min-w-75 max-w-full px-3 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
             type="search"
             value={query}
             placeholder={t.historicalOrdersSearch}
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <label className="admin-historical-date">
+        <label className="inline-flex items-center gap-1.75 text-admin-muted text-[0.75rem]">
           <span>{t.historicalOrdersFrom}</span>
-          <input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} />
+          <Input
+            className="min-h-10 px-2.5 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
+            type="date"
+            value={fromDate}
+            onChange={(event) => setFromDate(event.target.value)}
+          />
         </label>
-        <label className="admin-historical-date">
+        <label className="inline-flex items-center gap-1.75 text-admin-muted text-[0.75rem]">
           <span>{t.historicalOrdersTo}</span>
-          <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} />
+          <Input
+            className="min-h-10 px-2.5 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
+            type="date"
+            value={toDate}
+            onChange={(event) => setToDate(event.target.value)}
+          />
         </label>
         {filtering && (
-          <button
+          <Button variant="unstyled"
             type="button"
-            className="admin-secondary"
+            className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
             onClick={() => { setQuery(""); setFromDate(""); setToDate(""); }}
           >
             {t.historicalOrdersClearFilters}
-          </button>
+          </Button>
         )}
-        <span className="admin-historical-count" role="status">
+        <span className="ms-auto text-admin-muted text-[0.75rem] tabular-nums" role="status">
           {t.historicalOrdersCount(state.orders.length)}
         </span>
       </div>
 
-      {state.loading && <p className="admin-dine-orders-message" role="status">{t.historicalOrdersLoading}</p>}
+      {state.loading && (
+        <p className="mt-4 mb-0 py-5 px-4 border border-admin-line rounded-[9px] bg-admin-surface text-admin-muted" role="status">
+          {t.historicalOrdersLoading}
+        </p>
+      )}
       {state.error && (
-        <div className="admin-message admin-message-error" role="alert">
-          <p>{t.historicalOrdersError}</p>
-          <button type="button" onClick={() => { void controller.setFilter({ query, fromDate, toDate }); }}>
+        <div className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 mb-4.5 text-[0.8125rem]" role="alert">
+          <p className="m-0 text-admin-error">{t.historicalOrdersError}</p>
+          <Button variant="unstyled"
+            className="flex items-center gap-1.25 p-0 border-0 bg-transparent underline"
+            type="button"
+            onClick={() => { void controller.setFilter({ query, fromDate, toDate }); }}
+          >
             {t.dineInOrdersRetry}
-          </button>
+          </Button>
         </div>
       )}
 
       {!state.loading && !state.error && !state.orders.length && (
-        <p className="admin-empty">{t.historicalOrdersEmpty}</p>
+        <p className="py-7.5">{t.historicalOrdersEmpty}</p>
       )}
 
       {!!state.orders.length && (
-        <ol className="admin-order-list admin-historical-orders">
+        <ol className="mt-1 mb-0 p-0 list-none">
           {state.orders.map((order) => {
             const placed = new Date(Number(order.createdAt));
             const validDate = !Number.isNaN(placed.getTime());
             return (
-              <li className="admin-order" key={order.orderId}>
-                <div className="admin-order-head">
-                  <strong>
+              <li className="pt-4.5 pr-0 pb-4.5 pl-0 text-[0.8125rem] border-b border-admin-line" key={order.orderId}>
+                <div className="flex justify-between gap-4">
+                  <strong className="block text-[0.875rem] font-medium">
                     {t.dineInTable(order.tableLabel)}
                     {order.customerName?.trim() ? ` · ${order.customerName.trim()}` : ""}
                   </strong>
-                  <div className="admin-order-total">
-                    <span className={`admin-dine-order-status ${order.status}`}>
+                  <div className="text-end tabular-nums">
+                    <span
+                      className={`block mt-0.75 text-[0.8125rem] font-semibold whitespace-nowrap ${STATUS_TEXT[order.status]}`}
+                    >
                       {t.dineInStatus[order.status]}
                     </span>
                     {validDate && (
-                      <time dateTime={placed.toISOString()}>{time.format(placed)}</time>
+                      <time className="block mt-0.75 text-[0.8125rem] text-admin-muted" dateTime={placed.toISOString()}>
+                        {time.format(placed)}
+                      </time>
                     )}
                   </div>
                 </div>
-                <ul>
+                <ul className="mt-3 mb-0 p-0 list-none">
                   {order.items.map((item, index) => (
-                    <li key={index}>
+                    <li className="flex justify-between gap-4 py-0.75 tabular-nums" key={index}>
                       <span>
                         {t.dineInOrderQuantity(item.quantity)} {item.productName}
                         {item.options.length ? ` (${item.options.join(", ")})` : ""}
@@ -148,44 +185,53 @@ export default function HistoricalOrders() {
       )}
 
       {state.loadMoreError && (
-        <div className="admin-message admin-message-error" role="alert">
-          <p>{t.dineInOrdersMoreError}</p>
-          <button type="button" onClick={() => { void controller.loadMore(); }} disabled={state.loadingMore}>
+        <div className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 mb-4.5 text-[0.8125rem]" role="alert">
+          <p className="m-0 text-admin-error">{t.dineInOrdersMoreError}</p>
+          <Button variant="unstyled"
+            className="flex items-center gap-1.25 p-0 border-0 bg-transparent underline"
+            type="button"
+            onClick={() => { void controller.loadMore(); }}
+            disabled={state.loadingMore}
+          >
             {t.dineInOrdersRetry}
-          </button>
+          </Button>
         </div>
       )}
 
       {state.nextCursor && !state.loadMoreError && (
-        <button
+        <Button variant="unstyled"
           type="button"
-          className="admin-secondary admin-dine-orders-more"
+          className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 mt-4 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
           onClick={() => { void controller.loadMore(); }}
           disabled={state.loadingMore}
         >
           {state.loadingMore ? t.dineInOrdersLoadingMore : t.dineInOrdersLoadMore}
-        </button>
+        </Button>
       )}
 
       {!!preserved?.length && (
-        <section className="admin-historical-preserved" aria-label={t.historicalOrdersPreservedHeading}>
-          <h3>{t.historicalOrdersPreservedHeading}</h3>
-          <p className="admin-note">{t.historicalOrderReadOnly}</p>
-          <ol className="admin-order-list">
+        <section className="mt-7.5 pt-5 border-t border-admin-line" aria-label={t.historicalOrdersPreservedHeading}>
+          <h3 className="mt-0 mb-1.5 text-[1rem] font-semibold">{t.historicalOrdersPreservedHeading}</h3>
+          <p className="my-4.5 text-admin-muted text-[0.8125rem] leading-[1.65]">{t.historicalOrderReadOnly}</p>
+          <ol className="m-0 p-0 list-none">
             {preserved.map((order) => {
               const placed = new Date(order.createdAt);
               const validDate = !Number.isNaN(placed.getTime());
               return (
-                <li className="admin-order" key={order.id}>
-                  <div className="admin-order-head">
-                    <strong>{order.name || t.historicalOrder}</strong>
-                    <div className="admin-order-total">
-                      {validDate && <time dateTime={placed.toISOString()}>{time.format(placed)}</time>}
+                <li className="pt-4.5 pr-0 pb-4.5 pl-0 text-[0.8125rem] border-b border-admin-line" key={order.id}>
+                  <div className="flex justify-between gap-4">
+                    <strong className="block text-[0.875rem] font-medium">{order.name || t.historicalOrder}</strong>
+                    <div className="text-end tabular-nums">
+                      {validDate && (
+                        <time className="block mt-0.75 text-[0.8125rem] text-admin-muted" dateTime={placed.toISOString()}>
+                          {time.format(placed)}
+                        </time>
+                      )}
                     </div>
                   </div>
-                  <ul>
+                  <ul className="mt-3 mb-0 p-0 list-none">
                     {order.lines.map((line, index) => (
-                      <li key={index}>
+                      <li className="flex justify-between gap-4 py-0.75 tabular-nums" key={index}>
                         <span>
                           {line.quantity} × {line.name}
                           {line.options.length ? ` (${line.options.join(", ")})` : ""}
@@ -193,7 +239,7 @@ export default function HistoricalOrders() {
                       </li>
                     ))}
                   </ul>
-                  {order.notes && <p>{order.notes}</p>}
+                  {order.notes && <p className="mt-2 mb-0 text-admin-muted leading-normal">{order.notes}</p>}
                 </li>
               );
             })}

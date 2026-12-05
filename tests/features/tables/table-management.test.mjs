@@ -11,12 +11,12 @@ const {
   hashTableToken,
   TableLabelError,
   TableNotFoundError,
-} = requireTs("../../../lib/table-operations.ts");
+} = requireTs("../../../features/tables/table-operations.ts");
 const { loadPublicTableMenu } = requireTs("../../../lib/public-table-menu.ts");
 const {
   createAdminTableCollectionHandlers,
   createAdminTableItemHandlers,
-} = requireTs("../../../lib/admin-table-handlers.ts");
+} = requireTs("../../../features/tables/admin-table-handlers.ts");
 
 const id = "11111111-1111-4111-8111-111111111111";
 const rotationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -27,6 +27,10 @@ function memoryStore() {
   return {
     rows,
     async list() { return [...rows.values()]; },
+    async readStatus(tableId) {
+      const row = rows.get(tableId);
+      return row ? { qrStatus: row.qrStatus } : null;
+    },
     async hasLabel(label, exceptId) {
       const normalized = label.toLocaleLowerCase();
       return [...rows.values()].some(
@@ -54,6 +58,7 @@ function memoryStore() {
         qrTokenHash: row.qrTokenHash,
         rotationRequestHash: row.rotationRequestHash,
         rotationTokenCiphertext: row.rotationTokenCiphertext,
+        qrStatus: row.qrStatus,
       } : null;
     },
     async readCurrentRecovery(tableId) {
@@ -63,12 +68,26 @@ function memoryStore() {
         qrTokenHash: row.qrTokenHash,
         rotationRequestHash: row.rotationRequestHash,
         rotationTokenCiphertext: row.rotationTokenCiphertext,
-        isActive: row.isActive,
+        qrStatus: row.qrStatus,
       } : null;
     },
-    async rotateToken(tableId, expectedVersion, qrTokenHash, rotationRequestHash, rotationTokenCiphertext, updatedAt) {
+    async deleteCredential(tableId, updatedAt) {
       const row = rows.get(tableId);
-      if (!row || row.qrVersion !== expectedVersion) return null;
+      if (!row || row.qrStatus !== "inactive" || !row.qrTokenHash) return false;
+      rows.set(tableId, {
+        ...row,
+        qrStatus: "deleted",
+        qrTokenHash: null,
+        qrVersion: row.qrVersion + 1,
+        rotationRequestHash: null,
+        rotationTokenCiphertext: null,
+        updatedAt,
+      });
+      return true;
+    },
+    async rotateToken(tableId, expectedVersion, qrTokenHash, rotationRequestHash, rotationTokenCiphertext, updatedAt, expectedStatus) {
+      const row = rows.get(tableId);
+      if (!row || row.qrVersion !== expectedVersion || row.qrStatus !== expectedStatus) return null;
       if ([...rows.values()].some((entry) => entry.id !== tableId && entry.qrTokenHash === qrTokenHash)) {
         const error = new Error("duplicate token hash");
         error.code = "23505";
@@ -77,6 +96,7 @@ function memoryStore() {
       rows.set(tableId, {
         ...row,
         qrTokenHash,
+        qrStatus: "active",
         qrVersion: expectedVersion + 1,
         rotationRequestHash,
         rotationTokenCiphertext,
@@ -87,7 +107,7 @@ function memoryStore() {
     async exists(tableId) { return rows.has(tableId); },
     async resolveActive(qrTokenHash) {
       const row = [...rows.values()].find(
-        (entry) => entry.qrTokenHash === qrTokenHash && entry.isActive,
+        (entry) => entry.qrTokenHash === qrTokenHash && entry.qrStatus === "active",
       );
       return row ? { label: row.label } : null;
     },
@@ -135,6 +155,21 @@ describe("restaurant table management", () => {
     assert.equal(await operations.resolve(deterministicToken(3)), null);
     await operations.update(id, { isActive: false });
     assert.equal(await operations.resolve(token), null);
+    let catalogReads = 0;
+    assert.equal(await loadPublicTableMenu(token, {
+      resolveTable: operations.resolve,
+      async readCatalog() { catalogReads++; return { settings: {}, categories: [], items: [] }; },
+    }), null);
+    assert.equal(catalogReads, 0);
+  });
+
+  it("reports a failed concurrent deactivation without changing its stored status", async () => {
+    const store = memoryStore();
+    const operations = operationsFor(store, { createToken: () => deterministicToken(58) });
+    await operations.create("Hall");
+    store.update = async () => false;
+    await assert.rejects(operations.update(id, { isActive: false }), /changed/u);
+    assert.equal(store.rows.get(id).qrStatus, "active");
   });
 
   it("prevents duplicate normalized labels and validates labels server-side", async () => {
@@ -162,6 +197,99 @@ describe("restaurant table management", () => {
     assert.notEqual(newToken, oldToken);
     assert.equal(await operations.resolve(oldToken), null);
     assert.deepEqual(await operations.resolve(newToken), { label: "Terrace" });
+  });
+
+  it("permanently deletes only an inactive QR while preserving its table and order references", async () => {
+    const store = memoryStore();
+    const operations = operationsFor(store, { createToken: () => deterministicToken(51) });
+    const created = await operations.create("Dining Room");
+    const token = new URL(created.url).pathname.split("/").at(-1);
+    const historicalOrders = [{ tableId: id, orderId: "order-kept" }];
+
+    await assert.rejects(operations.deleteCredential(id), /inactive QR/u);
+    await operations.update(id, { isActive: false });
+    await operations.deleteCredential(id);
+
+    assert.equal(await operations.resolve(token), null);
+    let catalogReads = 0;
+    assert.equal(await loadPublicTableMenu(token, {
+      resolveTable: operations.resolve,
+      async readCatalog() { catalogReads++; return { settings: {}, categories: [], items: [] }; },
+    }), null);
+    assert.equal(catalogReads, 0);
+    assert.equal(store.rows.get(id).qrStatus, "deleted");
+    assert.equal(store.rows.get(id).qrTokenHash, null);
+    assert.equal(store.rows.get(id).rotationRequestHash, null);
+    assert.equal(store.rows.get(id).rotationTokenCiphertext, null);
+    assert.equal(store.rows.has(id), true);
+    assert.deepEqual(historicalOrders, [{ tableId: id, orderId: "order-kept" }]);
+    await assert.rejects(operations.update(id, { isActive: true }), TableNotFoundError);
+  });
+
+  it("generates a new credential after deletion without restoring the old URL", async () => {
+    const store = memoryStore();
+    const tokens = [deterministicToken(52), deterministicToken(53)];
+    const operations = operationsFor(store, { createToken: () => tokens.shift() });
+    const created = await operations.create("Window");
+    const oldToken = new URL(created.url).pathname.split("/").at(-1);
+    await operations.update(id, { isActive: false });
+    await operations.deleteCredential(id);
+
+    const generated = await operations.rotate(id, rotationId, 2);
+    const newToken = new URL(generated.url).pathname.split("/").at(-1);
+    assert.notEqual(newToken, oldToken);
+    assert.equal(generated.qrVersion, 3);
+    assert.deepEqual(await operations.resolve(newToken), { label: "Window" });
+    assert.equal(await operations.resolve(oldToken), null);
+    const retry = await operations.rotate(id, rotationId, 2);
+    assert.equal(retry.url, generated.url);
+    assert.equal(retry.recovered, true);
+    await assert.rejects(operations.rotate(id, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 2), /changed/u);
+  });
+
+  it("prevents an in-flight rotation from restoring a credential after deletion", async () => {
+    const store = memoryStore();
+    const tokens = [deterministicToken(54), deterministicToken(57)];
+    const operations = operationsFor(store, { createToken: () => tokens.shift() });
+    await operations.create("Bar");
+    let releaseRead;
+    let readReached;
+    const reached = new Promise((resolve) => { readReached = resolve; });
+    const resume = new Promise((resolve) => { releaseRead = resolve; });
+    const originalRead = store.readRotation.bind(store);
+    store.readRotation = async (tableId) => {
+      const snapshot = await originalRead(tableId);
+      readReached();
+      await resume;
+      return snapshot;
+    };
+    const pendingRotation = operations.rotate(id, rotationId, 1);
+    await reached;
+    await operations.update(id, { isActive: false });
+    await operations.deleteCredential(id);
+    releaseRead();
+    await assert.rejects(pendingRotation, /changed/u);
+    assert.equal(store.rows.get(id).qrStatus, "deleted");
+    assert.equal(store.rows.get(id).qrTokenHash, null);
+  });
+
+  it("does not return recovery data if the QR is deleted during recovery", async () => {
+    const store = memoryStore();
+    const tokens = [deterministicToken(55), deterministicToken(56)];
+    const operations = operationsFor(store, { createToken: () => tokens.shift() });
+    await operations.create("Counter");
+    await operations.rotate(id, rotationId, 1);
+    const originalRead = store.readCurrentRecovery.bind(store);
+    let reads = 0;
+    store.readCurrentRecovery = async (tableId) => {
+      reads += 1;
+      if (reads === 2) {
+        await operations.update(id, { isActive: false });
+        await operations.deleteCredential(id);
+      }
+      return originalRead(tableId);
+    };
+    await assert.rejects(operations.recover(id), /changed/u);
   });
 
   it("retries a token-hash collision without persisting the colliding token", async () => {
@@ -324,6 +452,7 @@ describe("admin table endpoint authorization", () => {
       async update() { calls++; return {}; },
       async rotate() { calls++; return {}; },
       async recover() { calls++; return {}; },
+      async deleteCredential() { calls++; return {}; },
     };
     const collection = createAdminTableCollectionHandlers({
       async getCurrentUser() { return null; },
@@ -343,6 +472,7 @@ describe("admin table endpoint authorization", () => {
     assert.equal((await item.PATCH(request, id)).status, 401);
     assert.equal((await item.rotate(request, id)).status, 401);
     assert.equal((await item.recover(id)).status, 401);
+    assert.equal((await item.DELETE(request, id)).status, 401);
     assert.equal(calls, 0);
   });
 
@@ -360,6 +490,7 @@ describe("admin table endpoint authorization", () => {
         calls.push(["recover", tableId]);
         return { url: "https://thehood.example/t/current-token", qrVersion: 2 };
       },
+      async deleteCredential(tableId) { calls.push(["delete", tableId]); return { qrStatus: "deleted" }; },
     };
     const item = createAdminTableItemHandlers({
       async getCurrentUser() { return { name: "Administrator" }; },
@@ -380,6 +511,15 @@ describe("admin table endpoint authorization", () => {
     const response = await item.rotate(sameOrigin, id);
     assert.equal(response.status, 200);
     assert.deepEqual(calls, [["rotate", id, rotationId, 1]]);
+
+    const deactivate = new Request(`https://thehood.example/api/admin/tables/${id}`, {
+      method: "PATCH",
+      headers: { origin: "https://thehood.example", "content-type": "application/json" },
+      body: JSON.stringify({ isActive: false }),
+    });
+    assert.equal((await item.PATCH(deactivate, id)).status, 200);
+    assert.deepEqual(calls.at(-1), ["update", id, { isActive: false }]);
+
     const recovered = await item.recover(id);
     assert.equal(recovered.status, 200);
     assert.deepEqual(await recovered.json(), {
@@ -387,6 +527,41 @@ describe("admin table endpoint authorization", () => {
       qrVersion: 2,
     });
     assert.deepEqual(calls.at(-1), ["recover", id]);
+
+    const deleteRequest = new Request(`https://thehood.example/api/admin/tables/${id}`, {
+      method: "DELETE",
+      headers: { origin: "https://thehood.example" },
+    });
+    const crossOriginDelete = new Request(`https://thehood.example/api/admin/tables/${id}`, {
+      method: "DELETE",
+      headers: { origin: "https://attacker.example" },
+    });
+    assert.equal((await item.DELETE(crossOriginDelete, id)).status, 403);
+    const deleted = await item.DELETE(deleteRequest, id);
+    assert.equal(deleted.status, 200);
+    assert.deepEqual(calls.at(-1), ["delete", id]);
+  });
+});
+
+describe("QR lifecycle migration and admin controls", () => {
+  it("backfills QR status, preserves tables, and constrains credential state", () => {
+    const migration = readFileSync(new URL("../../../drizzle/20261205080035_soft_speedball/migration.sql", import.meta.url), "utf8");
+    assert.match(migration, /UPDATE "restaurant_tables" SET "qr_status" = CASE WHEN "is_active" THEN 'active' ELSE 'inactive' END/u);
+    assert.match(migration, /ALTER COLUMN "qr_token_hash" DROP NOT NULL/u);
+    assert.match(migration, /qr_status_check/u);
+    assert.match(migration, /qr_credential_state_check/u);
+    assert.doesNotMatch(migration, /DROP TABLE|DROP CONSTRAINT.*table_id/u);
+  });
+
+  it("only exposes lifecycle actions for the appropriate status and confirms deletion before the request", () => {
+    const page = readFileSync(new URL("../../../components/admin/tables/TablesPage.tsx", import.meta.url), "utf8");
+    const workflow = readFileSync(new URL("../../../features/tables/useTableManagement.ts", import.meta.url), "utf8");
+    assert.match(page, /table\.qrStatus === "active"[\s\S]*?t\.deactivateTable/u);
+    assert.match(page, /table\.qrStatus === "inactive"[\s\S]*?t\.activateTable[\s\S]*?t\.deleteTableQr/u);
+    assert.match(page, /t\.generateTableQr/u);
+    assert.doesNotMatch(page, /isActive \? t\.deactivateTable : t\.activateTable/u);
+    assert.match(workflow, /table\.qrStatus !== "inactive" \|\| !window\.confirm\(t\.deleteTableQrWarning\)/u);
+    assert.ok(workflow.indexOf("window.confirm(t.deleteTableQrWarning)") < workflow.indexOf('method: "DELETE"'));
   });
 });
 
@@ -436,10 +611,18 @@ describe("public table menu loading", () => {
     const home = readFileSync(new URL("../../../app/page.tsx", import.meta.url), "utf8");
     const menu = readFileSync(new URL("../../../app/menu/page.tsx", import.meta.url), "utf8");
     const tableRoute = readFileSync(new URL("../../../app/t/[token]/page.tsx", import.meta.url), "utf8");
-    const storefront = readFileSync(new URL("../../../components/client/restaurant/RestaurantPage.tsx", import.meta.url), "utf8");
+    const storefront = readFileSync(new URL("../../../components/customer/restaurant/RestaurantPage.tsx", import.meta.url), "utf8");
+    const storefrontHook = readFileSync(new URL("../../../features/storefront/useStorefront.ts", import.meta.url), "utf8");
 
-    assert.match(home, /<RestaurantPage\s*\/>/u);
-    assert.match(menu, /<RestaurantPage menuOnly\s*\/>/u);
+    assert.match(home, /readPublicCatalog\(\)/u);
+    assert.match(home, /<RestaurantPage initialCatalog=\{initialCatalog\}\s*\/>/u);
+    assert.match(menu, /readCatalogForRequest/u);
+    assert.match(menu, /<RestaurantPage menuOnly initialCatalog=\{catalog\}\s*\/>/u);
+    assert.match(storefrontHook, /initialCatalog && reloadCount === 0/u);
+    assert.match(storefrontHook, /catalogLoading: loading/u);
+    assert.match(storefrontHook, /const retry = useCallback\(\(\) => setReloadCount/u);
+    assert.doesNotMatch(home, /dineInTableToken/u);
+    assert.doesNotMatch(menu, /dineInTableToken/u);
     assert.match(tableRoute, /loadPublicTableMenu\(token/u);
     assert.match(tableRoute, /if \(!data\)/u);
     assert.match(tableRoute, /dineInTableToken=\{token\}/u);

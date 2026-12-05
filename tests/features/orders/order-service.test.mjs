@@ -7,7 +7,7 @@ import "../../support/register-types.mjs";
 const requireTs = createRequire(import.meta.url);
 import { createTestCatalog } from "../../support/catalog-fixture.mjs";
 const { createDineInOrderService } = requireTs("../../../features/orders/order-service.ts");
-const { hashTableToken } = requireTs("../../../lib/table-operations.ts");
+const { hashTableToken } = requireTs("../../../features/tables/table-operations.ts");
 const { hashTrackingToken } = requireTs("../../../features/orders/crypto.ts");
 const { createTrackingTokenRecovery } = requireTs("../../../features/orders/tracking-token-recovery.ts");
 

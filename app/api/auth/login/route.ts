@@ -5,14 +5,14 @@ import {
   requestIsSecure,
   routeError,
 } from "../../../../lib/api-security";
-import { sessionCookie } from "../../../../lib/auth";
-import { postgresAuthStore } from "../../../../lib/auth-store";
+import { sessionCookie } from "@/features/admin/auth/session";
+import { postgresAuthStore } from "@/features/admin/auth/auth-store";
 import { enforceLimit } from "../../../../lib/rate-limit";
 import {
   clientIp,
   postgresRateLimitStore,
 } from "../../../../lib/rate-limit-store";
-import { loginAdminWithPassword } from "../../../../features/admin/auth/password-auth";
+import { loginAdminWithPassword } from "@/features/admin/auth/password-auth";
 
 export async function POST(request: Request) {
   try {

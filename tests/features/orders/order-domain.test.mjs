@@ -14,7 +14,7 @@ const {
   prepareDineInOrder,
   toSafeMillimes,
 } = requireTs("../../../features/orders/order-domain.ts");
-const { hashTableToken } = requireTs("../../../lib/table-operations.ts");
+const { hashTableToken } = requireTs("../../../features/tables/table-operations.ts");
 const {
   generateTrackingToken,
   hashIdempotencyKey,

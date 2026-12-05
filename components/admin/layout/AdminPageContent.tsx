@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -42,16 +44,20 @@ export default function AdminPageContent({
   const [title, intro] = titles[section];
 
   return (
-    <main className="admin-sheet">
-      <div className="admin-title-row">
+    <main className="bg-admin-surface border border-admin-line rounded-[16px] m-[0_8px_8px_0] p-8 min-h-[calc(100vh-72px)] [@media(max-width:1150px)]:p-6 [@media(max-width:900px)]:m-[0_8px_8px] [@media(max-width:900px)]:p-6.5 [@media(max-width:640px)]:m-0! [@media(max-width:640px)]:p-[24px_18px]! [@media(max-width:640px)]:border-0 [@media(max-width:640px)]:rounded-none [@media(max-width:640px)]:min-h-[calc(100vh-64px)]">
+      <div className="flex items-center justify-between gap-5 mb-6.5">
         <div>
-          <h1>{title}</h1>
-          <p>{intro}</p>
+          <h1 className="text-[1.625rem] font-medium leading-[1.2] tracking-[-0.6px] mb-2 font-sans [@media(max-width:640px)]:text-[1.5rem]">
+            {title}
+          </h1>
+          <p className="text-admin-muted text-[0.8125rem] [@media(max-width:640px)]:hidden">
+            {intro}
+          </p>
         </div>
         {user && section !== "orders" && section !== "tables" && (
-          <button
+          <Button variant="unstyled"
             type="button"
-            className="admin-primary"
+            className="border border-transparent rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] bg-admin-ink text-admin-on-ink hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg! disabled:text-admin-disabled-ink! [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:p-[8px_10px] [@media(max-width:640px)]:whitespace-normal [@media(max-width:640px)]:min-w-25.5"
             onClick={() => void saveCatalog()}
             disabled={loading || saving || (!dirty && catalog.revision > 0)}
           >
@@ -63,50 +69,65 @@ export default function AdminPageContent({
                 : catalog.revision === 0
                   ? t.saveYourMenu
                   : t.saved}
-          </button>
+          </Button>
         )}
       </div>
       {error && (
-        <div className="admin-message admin-message-error" role="alert">
-          <p>{error}</p>
+        <div
+          className="flex items-start justify-between flex-wrap gap-2.5 bg-admin-error-bg p-[12px_16px] rounded-[6px] mb-4.5 text-[0.8125rem]"
+          role="alert"
+        >
+          <p className="text-admin-error">{error}</p>
           {conflict ? (
-            <button
+            <Button variant="unstyled"
               type="button"
+              className="bg-none border-0 underline flex items-center gap-1.25 p-0 [@media(max-width:640px)]:min-h-10"
               onClick={() => {
                 if (window.confirm(t.confirmReloadSaved)) void reload(t);
               }}
             >
               {t.reloadSaved}
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button variant="unstyled"
               type="button"
+              className="bg-none border-0 underline flex items-center gap-1.25 p-0 [@media(max-width:640px)]:min-h-10"
               onClick={() => {
                 if (!dirty || window.confirm(t.confirmReload)) void reload(t);
               }}
             >
               <RefreshCw size={14} />
               {t.retryLoading}
-            </button>
+            </Button>
           )}
         </div>
       )}
       {notice && (
-        <div className="admin-message" role="status">
+        <div
+          className="flex items-center gap-2.5 bg-admin-success-bg p-[12px_16px] rounded-[6px] mb-4.5 text-[0.8125rem]"
+          role="status"
+        >
           <Check size={16} />
           <p>{notice}</p>
         </div>
       )}
-      {dirty && <p className="admin-unsaved">{t.unsaved}</p>}
+      {dirty && (
+        <p className="text-admin-muted text-[0.8125rem] m-[-8px_0_22px]">
+          {t.unsaved}
+        </p>
+      )}
       {loading || !user ? (
         <>
-          <div className="admin-loading" role="status">
-            <p>{t.opening}</p>
+          <div role="status">
+            <p className="text-[0.8125rem] text-admin-muted">{t.opening}</p>
             {[1, 2, 3, 4].map((number) => (
-              <div className="admin-skeleton-row" key={number}>
-                <span />
-                <div />
-                <span />
+              <div
+                className="flex gap-4.5 items-center h-22.5 border-b border-admin-line"
+                key={number}
+              >
+                <span className="w-15 h-15 bg-admin-skeleton rounded-[6px]" />
+                <div className="w-45 h-3.5 bg-admin-skeleton" />
+                <span className="w-15 h-3.5 bg-admin-skeleton ms-auto" />
               </div>
             ))}
           </div>
@@ -118,7 +139,9 @@ export default function AdminPageContent({
       ) : (
         <>
           {user && catalog.revision === 0 && section !== "orders" && section !== "tables" && (
-            <p className="admin-notice">{t.catalogSetup}</p>
+            <p className="text-[0.8125rem] bg-admin-notice-bg rounded-[6px] p-[14px_16px] leading-[1.6] m-0 mb-6">
+              {t.catalogSetup}
+            </p>
           )}
           {children}
         </>

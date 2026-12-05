@@ -10,7 +10,7 @@ import {
 import {
   readCatalogReviewState,
   reviewCatalogPrices,
-} from "../../../../../lib/catalog-store";
+} from "@/features/catalog/catalog-store";
 
 export async function GET() {
   try {

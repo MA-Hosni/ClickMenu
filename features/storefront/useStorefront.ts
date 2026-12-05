@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { CartItem, Catalog, Language, MenuItem } from "../../lib/types";
-import { createEmptyCatalog } from "../../lib/menu-data";
+import { createEmptyCatalog } from "../catalog/menu-data";
 import {
   addToCart as addCartItem,
   sanitizeCart,
@@ -176,8 +176,9 @@ export function useStorefront(
     language,
     tableFromLink,
     cart,
-    loading: loading || !scopeReady,
-    error: scopeReady ? error : "",
+    loading: loading || (!scopeReady && !error),
+    catalogLoading: loading,
+    error,
     notice,
     t,
     addItem,

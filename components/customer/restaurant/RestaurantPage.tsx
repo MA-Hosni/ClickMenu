@@ -1,0 +1,138 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+
+import { useState } from "react";
+import { ArrowRight, Check } from "lucide-react";
+import { cn } from "cn";
+import type { Catalog, Language, MenuItem } from "../../../lib/types";
+import { useStorefront } from "../../../features/storefront/useStorefront";
+import { useDineInCheckout } from "../../../features/storefront/useDineInCheckout";
+import { reconcileDineInCart } from "../../../features/storefront/dine-in-order";
+import { formatPrice } from "../../../lib/cart";
+import DineInCheckout from "../ordering/DineInCheckout";
+import MenuSection from "../menu/MenuSection";
+import RestaurantFooter from "./RestaurantFooter";
+import RestaurantHeader from "./RestaurantHeader";
+import RestaurantHero from "./RestaurantHero";
+import RestaurantInfo from "./RestaurantInfo";
+
+export default function RestaurantPage({
+  menuOnly = false,
+  tableLabel = "",
+  dineInTableToken,
+  initialCatalog,
+}: {
+  menuOnly?: boolean;
+  tableLabel?: string;
+  dineInTableToken?: string;
+  initialCatalog?: Catalog;
+}) {
+  const dineInMode = Boolean(dineInTableToken);
+  const storefront = useStorefront(tableLabel, initialCatalog, dineInTableToken);
+  const [cartOpen, setCartOpen] = useState(false);
+  const restaurantName = storefront.catalog.settings.name || "The Hood";
+  const dineInCheckout = useDineInCheckout({
+    tableToken: dineInTableToken ?? "",
+    menuItems: storefront.catalog.items,
+    cart: storefront.cart,
+    setCart: storefront.replaceCart,
+    storefrontReady: !storefront.loading && !storefront.error,
+  });
+  const orderTotals = reconcileDineInCart(storefront.cart, storefront.catalog.items);
+  const orderingAvailable = dineInMode && dineInCheckout.ready && !dineInCheckout.pending && !dineInCheckout.receipt;
+  const orderTable = tableLabel;
+
+  function addToCart(item: MenuItem, options: string[], quantity: number) {
+    if (!dineInMode || dineInCheckout.pending || dineInCheckout.receipt) return;
+    storefront.addItem(item, options, quantity);
+  }
+
+  function changeQuantity(key: string, quantity: number) {
+    storefront.changeQuantity(key, quantity);
+  }
+
+  function changeLanguage(language: Language) {
+    storefront.changeLanguage(language);
+  }
+
+  return (
+    <>
+      <RestaurantHeader
+        restaurantName={restaurantName}
+        language={storefront.language}
+        itemCount={storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}
+        showCart={dineInMode && (storefront.cart.length > 0 || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0)}
+        onLanguageChange={changeLanguage}
+        onOpenCart={() => setCartOpen(true)}
+      />
+      {!menuOnly && (
+        <RestaurantHero
+          language={storefront.language}
+          tagline={storefront.catalog.settings.tagline}
+          restaurantName={restaurantName}
+        />
+      )}
+      <main>
+        <MenuSection
+          catalog={storefront.catalog}
+          language={storefront.language}
+          menuOnly={menuOnly}
+          loading={storefront.catalogLoading}
+          error={storefront.error}
+          orderTable={orderTable}
+          orderingEnabled={orderingAvailable}
+          dineInMode={dineInMode}
+          onRetry={storefront.retry}
+          onAddToCart={addToCart}
+        />
+        <RestaurantInfo
+          catalog={storefront.catalog}
+          language={storefront.language}
+        />
+      </main>
+      <RestaurantFooter
+        restaurantName={restaurantName}
+        language={storefront.language}
+      />
+      {dineInMode && (storefront.cart.length > 0 || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0) && !cartOpen && (
+        <Button variant="unstyled"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-4.25 bg-primary text-primary-foreground py-3 pr-5 pl-3 border border-primary-edge rounded-[50px] min-w-90 text-[0.875rem] shadow-[0_5px_25px_var(--shadow-color)] active:translate-y-px [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:w-[90%] [@media(max-width:760px)]:max-w-105 [@media(max-width:760px)]:bottom-4 [@media(max-width:760px)]:gap-3 [@media(max-width:760px)]:text-[0.8125rem] print:hidden"
+          onClick={() => setCartOpen(true)}
+        >
+          {storefront.cart.length > 0 && <span className="flex items-center justify-center size-7.75 rounded-full bg-primary-veil">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
+          <span className="min-w-0 flex-1">{dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
+          {!dineInCheckout.receipt && !dineInCheckout.pending && orderTotals.subtotalMillimes !== null && (
+            <span className="shrink-0 whitespace-nowrap">{formatPrice(orderTotals.subtotalMillimes, storefront.language)} TND</span>
+          )}
+          <ArrowRight size={19} />
+        </Button>
+      )}
+      <div
+        className={cn(
+          "fixed bottom-25 left-1/2 -translate-x-1/2 translate-y-2.5 z-15 bg-inverse text-on-inverse rounded-[30px] px-5 py-3 flex items-center gap-2.5 text-[1rem] opacity-0 pointer-events-none whitespace-nowrap [transition:opacity_var(--dur-standard)_var(--ease-out),transform_var(--dur-standard)_var(--ease-out)] [@media(max-width:760px)]:max-w-[92%] [@media(max-width:760px)]:whitespace-normal [@media(max-width:760px)]:w-max print:hidden",
+          storefront.notice ? "opacity-100 translate-y-0" : "",
+        )}
+        role="status"
+        aria-live="polite"
+      >
+        {storefront.notice && (
+          <>
+            <Check size={17} />
+            {storefront.notice}
+          </>
+        )}
+      </div>
+      {dineInMode && <DineInCheckout
+        language={storefront.language}
+        catalog={storefront.catalog}
+        cart={storefront.cart}
+        checkout={dineInCheckout}
+        onRefreshCatalog={storefront.retry}
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        onQuantityChange={changeQuantity}
+      />}
+    </>
+  );
+}

@@ -1,6 +1,6 @@
 import { ApiError, routeError } from "../../../../lib/api-security";
-import { readImage } from "../../../../lib/image-store";
-import { IMAGE_ID_PATTERN, imageResponse } from "../../../../lib/images";
+import { readImage } from "@/features/catalog/images/image-store";
+import { IMAGE_ID_PATTERN, imageResponse } from "@/features/catalog/images/images";
 
 export async function GET(
   _request: Request,

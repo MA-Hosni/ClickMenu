@@ -166,11 +166,11 @@ export function createPostgresDineInOrderPersistence(
         .from(restaurantTables)
         .where(and(
           eq(restaurantTables.qrTokenHash, tokenHash),
-          eq(restaurantTables.isActive, true),
+          eq(restaurantTables.qrStatus, "active"),
         ))
         .limit(1)
         .for("share");
-      return row ?? null;
+      return row?.qrTokenHash ? { ...row, qrTokenHash: row.qrTokenHash } : null;
     },
 
     async insertOrder(transaction, order) {

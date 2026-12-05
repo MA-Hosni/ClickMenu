@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { upgradeStoredCatalog } from "../../lib/catalog-validation";
+import { upgradeStoredCatalog } from "../catalog/catalog-validation";
 import {
   DINE_IN_ORDER_STATUSES,
   type DineInOrderStatus,

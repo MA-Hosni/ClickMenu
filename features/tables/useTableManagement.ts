@@ -1,0 +1,258 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import QRCode from "qrcode";
+import { useAdminCopy } from "../admin/i18n/admin-copy";
+
+export type TableRow = {
+  id: string;
+  label: string;
+  isActive: boolean;
+  qrStatus: "active" | "inactive" | "deleted";
+  qrVersion: number;
+};
+
+type SelectedQr = {
+  tableId: string;
+  label: string;
+  url: string;
+  recovered: boolean;
+};
+
+type PendingRotation = {
+  tableId: string;
+  expectedVersion: number;
+  rotationId: string;
+};
+
+const PENDING_ROTATION_KEY = "thehood:table-qr-pending-rotation:v1";
+
+export function useTableManagement() {
+  const { t } = useAdminCopy();
+  const [tables, setTables] = useState<TableRow[]>([]);
+  const [labels, setLabels] = useState<Record<string, string>>({});
+  const [newLabel, setNewLabel] = useState("");
+  const [selectedQr, setSelectedQr] = useState<SelectedQr | null>(null);
+  const [pendingRotation, setPendingRotation] = useState<PendingRotation | null>(null);
+  const [qrSvg, setQrSvg] = useState<{ url: string; svg: string } | null>(null);
+  const [recoveryMessage, setRecoveryMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/tables", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || t.tableRequestError);
+        return data.tables as TableRow[];
+      })
+      .then((data) => {
+        if (!active) return;
+        setTables(data);
+        setLabels(Object.fromEntries(data.map((table) => [table.id, table.label])));
+        try {
+          const stored = localStorage.getItem(PENDING_ROTATION_KEY);
+          const pending = stored ? JSON.parse(stored) as PendingRotation : null;
+          const table = pending && data.find((entry) => entry.id === pending.tableId);
+          if (
+            pending && table && table.qrStatus === "active" &&
+            typeof pending.rotationId === "string" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(pending.rotationId) &&
+            Number.isSafeInteger(pending.expectedVersion) && pending.expectedVersion >= 1 &&
+            (table.qrVersion === pending.expectedVersion || table.qrVersion === pending.expectedVersion + 1)
+          ) {
+            setPendingRotation(pending);
+            setRecoveryMessage(t.qrPendingRecovery);
+          } else if (pending) {
+            localStorage.removeItem(PENDING_ROTATION_KEY);
+            setRecoveryMessage(t.qrRotationOutdated);
+          }
+        } catch {
+          try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
+        }
+      })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : t.tableRequestError);
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [t.qrPendingRecovery, t.qrRotationOutdated, t.tableRequestError]);
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedQr) return;
+    QRCode.toString(selectedQr.url, {
+      type: "svg",
+      errorCorrectionLevel: "H",
+      margin: 4,
+      width: 320,
+      color: { dark: "#252b20", light: "#ffffff" },
+    })
+      .then((svg) => { if (active) setQrSvg({ url: selectedQr.url, svg }); })
+      .catch(() => { if (active) setError(t.tableRequestError); });
+    return () => { active = false; };
+  }, [selectedQr, t.tableRequestError]);
+
+  async function parseResponse(response: Response) {
+    const data = await response.json();
+    if (!response.ok) {
+      if (response.status === 409) throw new Error(t.duplicateTableLabel);
+      throw new Error(data.error || t.tableRequestError);
+    }
+    return data;
+  }
+
+  async function createTable(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const data = await parseResponse(await fetch("/api/admin/tables", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label: newLabel }),
+      }));
+      setTables((current) => [...current, data.table].sort((a, b) => a.label.localeCompare(b.label)));
+      setLabels((current) => ({ ...current, [data.table.id]: data.table.label }));
+      setSelectedQr({ tableId: data.table.id, label: data.table.label, url: data.url, recovered: false });
+      setRecoveryMessage(t.qrGeneratedNotice);
+      setNewLabel("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.tableRequestError);
+    } finally { setSaving(false); }
+  }
+
+  async function updateTable(table: TableRow, changes: { label?: string; isActive?: boolean }) {
+    setSaving(true);
+    setError("");
+    try {
+      const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+      }));
+      const updated: TableRow = {
+        ...table,
+        ...changes,
+        qrStatus: data.qrStatus ?? table.qrStatus,
+        isActive: data.isActive ?? table.isActive,
+        label: changes.label?.trim().replace(/\s+/g, " ") ?? table.label,
+      };
+      setTables((current) => current.map((entry) => entry.id === table.id ? updated : entry)
+        .sort((a, b) => a.label.localeCompare(b.label)));
+      setLabels((current) => ({ ...current, [table.id]: updated.label }));
+      if (updated.qrStatus !== "active") {
+        setSelectedQr((current) => current?.tableId === table.id ? null : current);
+        if (updated.qrStatus === "inactive") {
+          setPendingRotation(null);
+          try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
+        }
+      } else if (selectedQr?.tableId === table.id && changes.label) {
+        setSelectedQr({ ...selectedQr, label: updated.label });
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.tableRequestError);
+    } finally { setSaving(false); }
+  }
+
+  async function deleteQr(table: TableRow) {
+    if (table.qrStatus !== "inactive" || !window.confirm(t.deleteTableQrWarning)) return;
+    setSaving(true);
+    setError("");
+    try {
+      const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}`, { method: "DELETE" }));
+      setTables((current) => current.map((entry) => entry.id === table.id
+        ? { ...entry, qrStatus: data.qrStatus, isActive: false, qrVersion: entry.qrVersion + 1 }
+        : entry));
+      setSelectedQr((current) => current?.tableId === table.id ? null : current);
+      setPendingRotation((current) => current?.tableId === table.id ? null : current);
+      try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
+      setRecoveryMessage(t.qrDeletedNotice);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.tableRequestError);
+    } finally { setSaving(false); }
+  }
+
+  async function submitRotation(pending: PendingRotation) {
+    const table = tables.find((entry) => entry.id === pending.tableId);
+    if (!table || (table.qrStatus !== "active" && table.qrStatus !== "deleted")) return;
+    setSaving(true);
+    setError("");
+    setSelectedQr(null);
+    try {
+      const response = await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}/rotate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rotationId: pending.rotationId, expectedVersion: pending.expectedVersion }),
+      });
+      if (response.status === 409) {
+        const latest = await fetch("/api/admin/tables", { cache: "no-store" });
+        if (latest.ok) {
+          const refreshed = await latest.json();
+          setTables(refreshed.tables);
+          setLabels(Object.fromEntries(refreshed.tables.map((entry: TableRow) => [entry.id, entry.label])));
+        }
+        setPendingRotation(null);
+        try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
+        setRecoveryMessage(t.qrRotationOutdated);
+        return;
+      }
+      const data = await parseResponse(response);
+      setTables((current) => current.map((entry) => entry.id === table.id
+        ? { ...entry, qrStatus: "active", isActive: true, qrVersion: data.qrVersion }
+        : entry));
+      setSelectedQr({ tableId: table.id, label: table.label, url: data.url, recovered: data.recovered });
+      setRecoveryMessage(data.recovered ? t.qrRecoveredNotice : t.qrGeneratedNotice);
+      setPendingRotation(null);
+      try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.tableRequestError);
+      setRecoveryMessage(t.qrRetryRecovery);
+    } finally { setSaving(false); }
+  }
+
+  async function rotateQr(table: TableRow) {
+    if (table.qrStatus !== "active" || !window.confirm(t.rotateTableWarning)) return;
+    const pending = { tableId: table.id, expectedVersion: table.qrVersion, rotationId: crypto.randomUUID() };
+    try { localStorage.setItem(PENDING_ROTATION_KEY, JSON.stringify(pending)); }
+    catch { setError(t.qrRecoveryStorageError); return; }
+    setPendingRotation(pending);
+    setRecoveryMessage(t.qrPendingRecovery);
+    await submitRotation(pending);
+  }
+
+  async function generateQr(table: TableRow) {
+    if (table.qrStatus !== "deleted") return;
+    const pending = { tableId: table.id, expectedVersion: table.qrVersion, rotationId: crypto.randomUUID() };
+    try { localStorage.setItem(PENDING_ROTATION_KEY, JSON.stringify(pending)); }
+    catch { setError(t.qrRecoveryStorageError); return; }
+    setPendingRotation(pending);
+    setRecoveryMessage(t.qrPendingRecovery);
+    await submitRotation(pending);
+  }
+
+  async function recoverLatestQr(table: TableRow) {
+    if (table.qrStatus !== "active") return;
+    setSaving(true);
+    setError("");
+    setSelectedQr(null);
+    try {
+      const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}/recover`, { cache: "no-store" }));
+      if (data.qrVersion !== table.qrVersion) throw new Error(t.qrRotationOutdated);
+      setSelectedQr({ tableId: table.id, label: table.label, url: data.url, recovered: true });
+      setRecoveryMessage(t.qrRecoveredNotice);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.tableRequestError);
+    } finally { setSaving(false); }
+  }
+
+  const currentQrSvg = selectedQr && qrSvg?.url === selectedQr.url ? qrSvg.svg : "";
+  return {
+    tables, labels, setLabels, newLabel, setNewLabel, selectedQr, pendingRotation,
+    recoveryMessage, loading, saving, error, currentQrSvg, createTable, updateTable,
+    deleteQr, submitRotation, rotateQr, generateQr, recoverLatestQr,
+  };
+}

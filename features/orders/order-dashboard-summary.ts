@@ -1,8 +1,8 @@
 import "server-only";
 
 import { desc, eq, sql } from "drizzle-orm";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import * as schema from "../../db/schema";
+import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { relations } from "../../db/relational-schema";
 import { dineInOrders } from "../../db/schema";
 import { jsonResponse, requireAdmin, routeError } from "../../lib/api-security";
 import type { RequestIdentity } from "../../lib/api-security";
@@ -27,7 +27,7 @@ function safeInteger(value: unknown): number {
   return Number(integer);
 }
 
-export async function queryDineInOrderDashboardSummary<Database extends PgDatabase<PgQueryResultHKT, typeof schema>>(
+export async function queryDineInOrderDashboardSummary<Database extends PgAsyncDatabase<PgQueryResultHKT, typeof relations>>(
   database: Database,
 ): Promise<DineInOrderDashboardSummary> {
   const [row] = await database.select({

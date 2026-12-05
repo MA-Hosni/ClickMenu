@@ -1,79 +1,49 @@
 # ClickMenu
 
-ClickMenu is the digital menu and QR-only dine-in ordering application for The Hood in Tunisia. Public visitors can browse the menu; only customers arriving through an active table QR token can access ordering. The server-side order-intake flag remains disabled by default.
+ClickMenu is The Hood's restaurant menu and QR based dine-in ordering application. Public visitors can browse the menu; ordering is available only through a valid active table QR link and remains disabled server-side unless explicitly enabled.
 
-## Capabilities
+## Features
 
-- English, French, and Arabic customer menus, including Arabic RTL.
-- Category navigation, search, and TND prices on the public menu; ordering controls are available only in validated table QR context.
-- Server-authoritative integer-millime pricing, idempotent order persistence, and customer status tracking/recovery.
-- Password-only administrator sign-in, with password setup and reset through an interactive server-side CLI.
-- An admin orders board: live registered-table orders with a summary strip, per-order status actions, and an order detail drawer.
-- Preserved records from the previous ordering system, readable read-only from a separate admin tab.
-- Admin catalog editing, restaurant settings, QR generation, and order status management.
-- Revision checks that reject conflicting catalog saves.
+- Customer menu in English, French, and Arabic, with Arabic right-to-left layout.
+- Table QR management and token-protected dine-in checkout.
+- Password-only administrator access for menu, categories, restaurant settings, tables, and orders.
+- Order tracking, idempotent submission, and a read-only archive for retained legacy orders.
+- Catalog revision checks and administrator price review before new dine-in orders can be accepted.
 
-## Technology and prerequisites
+## Stack
 
-ClickMenu uses Next.js 16 App Router, React 19, TypeScript, Drizzle ORM, Neon serverless PostgreSQL, custom CSS, Tailwind CSS 4, and Node's built-in test runner.
+The package manifest specifies Next.js 16.4.6, React/React DOM 19.3.1, TypeScript 5, Tailwind CSS 4, shadcn CLI 4.23.1 with its configured Base UI implementation (`@base-ui/react` 1.9), Drizzle ORM/Kit 1.0.0-rc.6, and PostgreSQL through Neon by default or an explicit `pg` driver. Styling uses Tailwind CSS v4 and CSS variables in `app/globals.css`. Tests use Node's built-in test runner; optional browser tests use Playwright. Use Node.js 26 and npm as required by the package engine and lockfile.
 
-Use Node.js 26 and npm. This repository declares `"node": ">=26 <27"` in `package.json`. Next.js 16.4.6 itself has a lower minimum of Node.js 20.9, but the repository's engine requirement is stricter and takes precedence. npm is the project's package manager and `package-lock.json` is the lockfile.
+## Local setup
 
-Database-backed features require PostgreSQL/Neon credentials. The administrator credential is a singleton database record initialized or reset with `npm run admin:password`.
+1. Install Node.js 26 and npm, then run `npm ci`.
+2. Configure environment variables as described in [the deployment and runbook guide](docs/DEPLOYMENT_AND_RUNBOOK.md). Keep all credentials server-side. The development command checks that the configured Neon URLs match the authorized development database; do not bypass this guard. There is no checked-in `.env.example` because a generic sample would not satisfy this database-target safeguard.
+3. For Drizzle commands, configure `DATABASE_URL`. The app uses `DATABASE_URL_POOLED` with the default Neon driver. Local PostgreSQL mode instead uses `DATABASE_DRIVER=postgres` and `DATABASE_URL`, with `DATABASE_URL_POOLED` unset. See [database documentation](docs/DATABASE_SCHEMA.md).
+4. Apply reviewed migrations with `npm run db:migrate` against the intended database.
+5. Initialize the singleton administrator password in a trusted interactive terminal with `npm run admin:password`.
+6. Start development with `npm run dev`.
 
-## Install and configure
-
-    npm ci
-    Copy-Item .env.example .env.local
-
-Replace the example values in .env.local. `DATABASE_URL` is used by Drizzle Kit; `DATABASE_URL_POOLED` is used by the application. Image uploads also require server-side `AWS_ENDPOINT_URL_S3`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` values. The private `uploads` bucket is in `eu-central-1`. Table QR rotation also requires a random 32-byte base64 `TABLE_QR_RECOVERY_KEY`; generate it with Node's `crypto.randomBytes(32)` and keep it stable across deployments. After applying migrations, initialize or intentionally reset the password from an interactive terminal with `npm run admin:password` or `npm run admin:password -- --reset`. Password input is hidden; the plaintext and hash are not printed.
-
-Apply the committed migration:
-
-    npm run db:migrate
-
-Run the development server:
-
-    npm run dev
+The committed migrations are for a clean database. They do not migrate legacy account or image data. Order intake defaults to disabled; details and recovery-key requirements are in the runbook.
 
 ## Commands
 
-    npm run dev
-    npm run build
-    npm run start
-    npm run lint
-    npm test
-    npx tsc --noEmit
-    npm run db:generate
-    npm run db:migrate
-    npm run db:studio
-    npm run admin:password
-    npm run test:browser:checkout
-    npm run test:integration:tracking-recovery
-    npm run test:integration:catalog-review
-    npm run test:integration:transactions
-    npm run test:integration:dine-in-orders
+| Task | Command |
+| --- | --- |
+| Development server | `npm run dev` |
+| Production build / server | `npm run build` / `npm run start` |
+| Lint / type check | `npm run lint` / `npx tsc --noEmit` |
+| Unit tests | `npm test` |
+| PostgreSQL integration tests | `npm run test:integration:tracking-recovery`, `npm run test:integration:catalog-review`, `npm run test:integration:transactions`, `npm run test:integration:dine-in-orders` |
+| Generate / apply migration | `npm run db:generate` / `npm run db:migrate` |
+| Drizzle Studio | `npm run db:studio` |
+| Set/reset admin password | `npm run admin:password` / `npm run admin:password -- --reset` |
+
+Integration tests use disposable PostgreSQL 17 containers and require Docker. `npm test` does not connect to an application database. The Playwright checkout workflow is currently unavailable; see [testing strategy](docs/TESTING_STRATEGY.md).
 
 ## Routes
 
-| URL | Purpose |
-| --- | --- |
-| / | Customer landing page and menu |
-| /menu | The Hood menu; query parameters do not establish registered table identity |
-| /t/[token] | Registered-table QR route; resolves an active table before showing its menu |
-| /track/[orderId] | Customer order status tracking; the tracking token is supplied in the URL fragment |
-| /admin | Redirects to /admin/menu |
-| /admin/login | Administrator password sign-in |
-| /admin/menu | Menu editor |
-| /admin/categories | Category editor |
-| /admin/orders | Order board for registered-table orders and preserved history |
-| /admin/restaurant | Restaurant settings |
-| /admin/tables | Manage restaurant tables and their QR codes |
-| /admin/qr | Redirects to /admin/tables |
-| /api/catalog | The Hood's public catalog; returns an empty TND catalog before initial setup |
-| /api/orders | Retired legacy endpoint; `POST` always returns 410 and new ordering is QR dine-in only |
-| /api/dine-in/orders | Customer dine-in order submission; disabled unless `DINE_IN_ORDER_INTAKE_ENABLED` is exactly `true` |
-| /api/dine-in/orders/[id]/tracking | Customer order status for a holder of the tracking token |
-| /api/auth/login | Administrator password sign-in |
+Customer routes are `/`, `/menu`, `/t/[token]`, and `/track/[orderId]`. Only `/t/[token]` establishes table context. Admin routes are `/admin/login`, `/admin/menu`, `/admin/categories`, `/admin/orders`, `/admin/restaurant`, and `/admin/tables`; `/admin` and `/admin/qr` redirect to the menu and tables pages respectively. See [API reference](docs/API_REFERENCE.md) and [project structure](docs/PROJECT_STRUCTURE.md) for details.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for local development and pull request guidance. See [docs/README.md](docs/README.md) for technical documentation and [AGENTS.md](AGENTS.md) and [docs/PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md) for architecture guidance.
+## Deployment
+
+Build with `npm run build` and serve the result with `npm run start` in a supported Node.js 26 environment. Configure PostgreSQL, server-only recovery keys, and private S3-compatible object storage for image workflows. Apply reviewed migrations and provision the administrator through the CLI. No hosting provider or automatic migration deployment is assumed. See [deployment and operations](docs/DEPLOYMENT_AND_RUNBOOK.md).

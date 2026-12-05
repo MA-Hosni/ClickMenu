@@ -1,8 +1,8 @@
 import "server-only";
 
 import { createHash } from "node:crypto";
-import { hashTableToken } from "../../lib/table-operations";
-import { validateCatalog, CatalogValidationError } from "../../lib/catalog-validation";
+import { hashTableToken } from "../tables/table-operations";
+import { validateCatalog, CatalogValidationError } from "../catalog/catalog-validation";
 import { pickText } from "../../lib/text";
 import type { Catalog } from "../../lib/types";
 import { hashIdempotencyKey } from "./crypto";
