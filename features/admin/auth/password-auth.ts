@@ -6,7 +6,7 @@ import {
   sha256,
   type AuthStore,
   type AdminIdentity,
-} from "../../../lib/auth";
+} from "./session";
 
 const ARGON2_MEMORY_KIB = 19 * 1024;
 const ARGON2_PASSES = 2;

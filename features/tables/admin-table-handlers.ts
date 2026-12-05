@@ -6,13 +6,14 @@ import {
   requireAdmin,
   routeError,
   type RequestIdentity,
-} from "./api-security";
+} from "../../lib/api-security";
 import { toTableApiError } from "./table-operations";
 
 type TableOperations = {
   list(): Promise<unknown[]>;
   create(label: unknown): Promise<unknown>;
   update(id: string, changes: { label?: string; isActive?: boolean }): Promise<unknown>;
+  deleteCredential(id: string): Promise<unknown>;
   rotate(id: string, rotationId: unknown, expectedVersion: unknown): Promise<unknown>;
   recover(id: string): Promise<unknown>;
 };
@@ -58,6 +59,15 @@ export function createAdminTableItemHandlers(dependencies: {
   tables: TableOperations;
 }) {
   return {
+    async DELETE(request: Request, id: string): Promise<Response> {
+      try {
+        requireAdmin(await dependencies.getCurrentUser());
+        assertSameOrigin(request);
+        return jsonResponse(await dependencies.tables.deleteCredential(id));
+      } catch (error) {
+        return respondWithError(error);
+      }
+    },
     async PATCH(request: Request, id: string): Promise<Response> {
       try {
         requireAdmin(await dependencies.getCurrentUser());
@@ -65,11 +75,13 @@ export function createAdminTableItemHandlers(dependencies: {
         const payload = readObject(await readBoundedJson(request, 2_000));
         if (Object.keys(payload).some((key) => key !== "label" && key !== "isActive"))
           throw new ApiError("Send a valid table request.", 400);
+        const changes: { label?: string; isActive?: boolean } = {};
+        if (Object.hasOwn(payload, "label"))
+          changes.label = payload.label as string;
+        if (Object.hasOwn(payload, "isActive"))
+          changes.isActive = payload.isActive as boolean;
         return jsonResponse(
-          await dependencies.tables.update(id, {
-            label: payload.label as string | undefined,
-            isActive: payload.isActive as boolean | undefined,
-          }),
+          await dependencies.tables.update(id, changes),
         );
       } catch (error) {
         return respondWithError(error);

@@ -48,11 +48,12 @@ Run the development server:
     npm run db:migrate
     npm run db:studio
     npm run admin:password
-    npm run test:browser:checkout
     npm run test:integration:tracking-recovery
     npm run test:integration:catalog-review
     npm run test:integration:transactions
     npm run test:integration:dine-in-orders
+
+`npm test` runs the Node unit suite and needs only installed project dependencies. Each `test:integration:*` command starts a disposable PostgreSQL 17 container and requires a working Docker Engine. The checkout Playwright harness is currently disabled because its safe isolated-workspace copier refuses to run; see [the testing strategy](docs/TESTING_STRATEGY.md) for details. These optional checks are not part of `npm test`.
 
 ## Routes
 

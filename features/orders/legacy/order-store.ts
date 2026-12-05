@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
-import { getDb } from "../db";
-import { orders } from "../db/schema";
+import { getDb } from "../../../db";
+import { orders } from "../../../db/schema";
 import {
   withStatus,
   type OrderRecord,

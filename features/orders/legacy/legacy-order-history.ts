@@ -2,7 +2,7 @@ import {
   jsonResponse,
   requireAdmin,
   routeError,
-} from "./api-security";
+} from "../../../lib/api-security";
 import type { OrderRecord } from "./orders";
 
 /** Authenticated read-only view of retained legacy order payloads. */

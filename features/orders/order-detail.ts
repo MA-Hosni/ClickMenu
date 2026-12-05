@@ -1,8 +1,8 @@
 import "server-only";
 
 import { asc, eq, sql } from "drizzle-orm";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import * as schema from "../../db/schema";
+import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { relations } from "../../db/relational-schema";
 import { dineInOrderItems, dineInOrders, DINE_IN_ORDER_STATUSES } from "../../db/schema";
 import { ApiError, jsonResponse, requireAdmin, routeError } from "../../lib/api-security";
 import type { RequestIdentity } from "../../lib/api-security";
@@ -162,7 +162,7 @@ export function buildDineInOrderDetail(
   };
 }
 
-export async function queryDineInOrderDetail<Database extends PgDatabase<PgQueryResultHKT, typeof schema>>(
+export async function queryDineInOrderDetail<Database extends PgAsyncDatabase<PgQueryResultHKT, typeof relations>>(
   database: Database,
   orderId: string,
 ): Promise<DineInOrderDetail | null> {

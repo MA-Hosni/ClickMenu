@@ -1,12 +1,12 @@
 import { eq, sql } from "drizzle-orm";
-import { getDb } from "../db";
-import { hasDatabaseRows } from "../db/result";
-import { menuImages } from "../db/schema";
+import { getDb } from "../../../db";
+import { hasDatabaseRows } from "../../../db/result";
+import { menuImages } from "../../../db/schema";
 import {
   deleteImageObject,
   getImageObject,
   putImageObject,
-} from "./s3-storage";
+} from "../../../lib/s3-storage";
 import {
   createImageStorage,
   type ImageMetadata,

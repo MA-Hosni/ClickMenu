@@ -2,12 +2,12 @@
 import "server-only";
 
 import { Pool as PostgresPool } from "pg";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
-import * as schema from "./schema";
 import { resolveDatabaseRuntimeConfiguration } from "./runtime-config";
 import { closePool, getOrCreatePool } from "./pool";
 import { createNeonHttpDatabase, createPostgresDatabase } from "./database-clients";
+import { relations } from "./relational-schema";
 
 type DatabaseGlobals = typeof globalThis & {
   __clickMenuPostgresPool?: PostgresPool;
@@ -35,7 +35,7 @@ function createPostgresPool(): PostgresPool {
   });
 }
 
-const db: PgDatabase<PgQueryResultHKT, typeof schema> = configuration.driver === "postgres"
+const db: PgAsyncDatabase<PgQueryResultHKT, typeof relations> = configuration.driver === "postgres"
   ? createPostgresDatabase(createPostgresPool())
   : createNeonHttpDatabase(configuration.connectionString);
 

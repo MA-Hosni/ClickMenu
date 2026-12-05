@@ -1,8 +1,16 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { cache } from "react";
 import { connection } from "next/server";
-import RestaurantPage from "../../components/client/restaurant/RestaurantPage";
-import { readPublicCatalog } from "../../lib/catalog-store";
+import RestaurantPage from "../../components/customer/restaurant/RestaurantPage";
+import { readPublicCatalog } from "@/features/catalog/catalog-store";
+
+const readCatalogForRequest = cache(async () => {
+  try {
+    return await readPublicCatalog();
+  } catch {
+    return undefined;
+  }
+});
 
 /**
  * A shared menu link previews as the restaurant itself: its name, tagline,
@@ -15,7 +23,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   await searchParams;
   try {
-    const catalog = await readPublicCatalog();
+    const catalog = await readCatalogForRequest();
     if (!catalog) return {};
     const { settings, items } = catalog;
     const title = `${settings.name} · Menu`;
@@ -37,18 +45,8 @@ export async function generateMetadata({
   }
 }
 
-async function RequestTimeMetadataBoundary() {
+export default async function Menu() {
   await connection();
-  return null;
-}
-
-export default function Menu() {
-  return (
-    <>
-      <RestaurantPage menuOnly />
-      <Suspense fallback={null}>
-        <RequestTimeMetadataBoundary />
-      </Suspense>
-    </>
-  );
+  const catalog = await readCatalogForRequest();
+  return <RestaurantPage menuOnly initialCatalog={catalog} />;
 }

@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "cn";
 import {
   fetchCustomerOrderTrackingStatus,
+  createCustomerTrackingRequestGate,
   forgetTrackingCapability,
   isTerminalCustomerOrderStatus,
   resolveTrackingCapability,
   saveTrackingCapability,
+  shouldPollCustomerOrderStatus,
   trackingLink,
   trackingTokenFromHash,
   type CustomerOrderStatus,
@@ -53,6 +55,8 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
   const [unavailable, setUnavailable] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [linkActionMessage, setLinkActionMessage] = useState("");
+  const [requestGate] = useState(createCustomerTrackingRequestGate);
+  const requestIdentity = JSON.stringify([orderId, token]);
   const t = copy[language];
 
   useEffect(() => {
@@ -85,27 +89,38 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   }, [language]);
 
+  useLayoutEffect(() => {
+    requestGate.activate(requestIdentity);
+    return () => requestGate.deactivate();
+  }, [requestGate, requestIdentity]);
+
   const refresh = useCallback(async () => {
     if (!token) {
       setUnavailable(true);
       setRefreshing(false);
       return;
     }
+    const ticket = requestGate.begin(requestIdentity);
+    if (!ticket) return;
     setRefreshing(true);
-    const result = await fetchCustomerOrderTrackingStatus(orderId, token);
-    setRefreshing(false);
-    if (!result) {
-      setUnavailable(true);
-      return;
-    }
-    setUnavailable(false);
-    setStatus(result);
     try {
-      saveTrackingCapability(window.localStorage, orderId, token);
-    } catch {
-      // The URL fragment remains a usable capability if local storage is unavailable.
+      const result = await fetchCustomerOrderTrackingStatus(orderId, token);
+      if (!requestGate.canCommit(ticket)) return;
+      if (!result) {
+        setUnavailable(true);
+        return;
+      }
+      setUnavailable(false);
+      setStatus(result);
+      try {
+        saveTrackingCapability(window.localStorage, orderId, token);
+      } catch {
+        // The URL fragment remains a usable capability if local storage is unavailable.
+      }
+    } finally {
+      if (requestGate.finish(ticket)) setRefreshing(false);
     }
-  }, [orderId, token]);
+  }, [orderId, requestGate, requestIdentity, token]);
 
   useEffect(() => {
     if (!tokenResolved) return;
@@ -114,7 +129,7 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
   }, [refresh, tokenResolved]);
 
   useEffect(() => {
-    if (!status || isTerminalCustomerOrderStatus(status.status)) return;
+    if (!shouldPollCustomerOrderStatus(status)) return;
     const interval = window.setInterval(() => void refresh(), 30_000);
     return () => window.clearInterval(interval);
   }, [refresh, status]);

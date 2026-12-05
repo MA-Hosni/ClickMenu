@@ -3,7 +3,7 @@ import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
 import { resolveDatabaseDriver } from "./db/driver-config";
 
-config({ path: ".env.local" });
+config({ path: ".env" });
 
 const driver = resolveDatabaseDriver(process.env);
 if (driver === "postgres" && process.env.DATABASE_URL_POOLED)

@@ -5,10 +5,10 @@ import "../../support/register-types.mjs";
 import { createTestCatalog } from "../../support/catalog-fixture.mjs";
 
 const requireTs = createRequire(import.meta.url);
-const { createEmptyCatalog } = requireTs("../../../lib/menu-data.ts");
+const { createEmptyCatalog } = requireTs("../../../features/catalog/menu-data.ts");
 const { addToCart, calculateCart, formatPrice } = requireTs("../../../lib/cart.ts");
-const { CatalogValidationError, validateCatalog } = requireTs("../../../lib/catalog-validation.ts");
-const { createCatalogOperations } = requireTs("../../../lib/catalog-operations.ts");
+const { CatalogValidationError, validateCatalog } = requireTs("../../../features/catalog/catalog-validation.ts");
+const { createCatalogOperations } = requireTs("../../../features/catalog/catalog-operations.ts");
 const { formatMajorUnitsInput, formatMinorUnits, parseMajorUnits } = requireTs("../../../lib/money.ts");
 
 describe("currency-free fixed-scale prices", () => {
@@ -93,7 +93,7 @@ describe("currency-free fixed-scale prices", () => {
       return true;
     });
 
-    const { createPublicCatalogHandler } = requireTs("../../../lib/public-catalog.ts");
+    const { createPublicCatalogHandler } = requireTs("../../../features/catalog/public-catalog.ts");
     const response = await createPublicCatalogHandler(() => store.read())(
       new Request("https://clickmenu.test/api/catalog"),
     );

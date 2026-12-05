@@ -1,4 +1,4 @@
-import type { Catalog } from "./types";
+import type { Catalog } from "../../lib/types";
 
 /** Blank The Hood catalog used for initial setup and public empty states. */
 export function createEmptyCatalog(): Catalog {

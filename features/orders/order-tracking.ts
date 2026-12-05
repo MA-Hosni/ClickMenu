@@ -1,8 +1,8 @@
 import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import * as schema from "../../db/schema";
+import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { relations } from "../../db/relational-schema";
 import { dineInOrders, DINE_IN_ORDER_STATUSES } from "../../db/schema";
 import { hashTrackingToken } from "./crypto";
 
@@ -14,7 +14,7 @@ export interface CustomerDineInTrackingStatus {
   updatedAt: number;
 }
 
-export async function queryCustomerDineInTrackingStatus<Database extends PgDatabase<PgQueryResultHKT, typeof schema>>(
+export async function queryCustomerDineInTrackingStatus<Database extends PgAsyncDatabase<PgQueryResultHKT, typeof relations>>(
   database: Database,
   orderId: string,
   trackingToken: unknown,

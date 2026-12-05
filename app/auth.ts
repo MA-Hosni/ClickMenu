@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
-import { getSessionUser } from "../lib/auth";
-import { postgresAuthStore } from "../lib/auth-store";
+import { getSessionUser } from "@/features/admin/auth/session";
+import { postgresAuthStore } from "@/features/admin/auth/auth-store";
 
 /** Singleton administrator identity from a server-validated session. */
 export async function getCurrentUser(cookieHeader?: string | null) {

@@ -3,7 +3,9 @@ import { createCipheriv, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { describe, it } from "node:test";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import "../../support/register-types.mjs";
+import { getInitialMigrationFiles } from "../../support/migrations.mjs";
 
 const requireTs = createRequire(import.meta.url);
 const {
@@ -14,6 +16,7 @@ const { generateTrackingToken } = requireTs("../../../features/orders/crypto.ts"
 const { getTableConfig, PgDialect } = requireTs("drizzle-orm/pg-core");
 const schema = requireTs("../../../db/schema.ts");
 const dialect = new PgDialect();
+const migrationFiles = getInitialMigrationFiles(fileURLToPath(new URL("../../../", import.meta.url)));
 
 const key = Buffer.from(Array.from({ length: 32 }, (_, index) => index));
 const encodedKey = key.toString("base64");
@@ -218,11 +221,14 @@ describe("order tracking recovery schema and migration", () => {
     assert.match(checkSql, /tracking_recovery_auth_tag/);
     assert.match(checkSql, /tracking_recovery_ciphertext.*\{57\}\[AQgw\]==/);
     assert.match(checkSql, /tracking_recovery_auth_tag.*\{21\}\[AQgw\]==/);
-    const migration = readFileSync(new URL("../../../drizzle/0000_init.sql", import.meta.url), "utf8");
+    const migration = readFileSync(migrationFiles.migrationPath, "utf8");
     const migrationCheck = migration.match(/CONSTRAINT "dine_in_orders_tracking_recovery_envelope_check"\s+CHECK\s*\(([\s\S]*?)\);/);
     assert.ok(migrationCheck, "initial migration must define the recovery envelope check");
-    const snapshot = JSON.parse(readFileSync(new URL("../../../drizzle/meta/0000_snapshot.json", import.meta.url), "utf8"));
-    const snapshotCheck = snapshot.tables["public.dine_in_orders"].checkConstraints.dine_in_orders_tracking_recovery_envelope_check.value;
+    const snapshot = JSON.parse(readFileSync(migrationFiles.snapshotPath, "utf8"));
+    const snapshotCheck = snapshot.ddl.find(({ entityType, table, name }) =>
+      entityType === "checks" && table === "dine_in_orders" && name === "dine_in_orders_tracking_recovery_envelope_check"
+    )?.value;
+    assert.ok(snapshotCheck, "initial snapshot must define the recovery envelope check");
     const normalizeExpression = (value) => value
       .replace(/\s+/g, " ")
       .trim()
@@ -250,8 +256,8 @@ describe("order tracking recovery schema and migration", () => {
   });
 
   it("includes nullable recovery fields in the fresh schema without raw token/key columns", () => {
-    const migration = readFileSync(new URL("../../../drizzle/0000_init.sql", import.meta.url), "utf8");
-    const snapshot = JSON.parse(readFileSync(new URL("../../../drizzle/meta/0000_snapshot.json", import.meta.url), "utf8"));
+    const migration = readFileSync(migrationFiles.migrationPath, "utf8");
+    const snapshot = JSON.parse(readFileSync(migrationFiles.snapshotPath, "utf8"));
     for (const [name, type] of [
       ["tracking_recovery_version", "integer"],
       ["tracking_recovery_nonce", "text"],
@@ -259,11 +265,15 @@ describe("order tracking recovery schema and migration", () => {
       ["tracking_recovery_auth_tag", "text"],
     ]) {
       assert.match(migration, new RegExp(`"${name}" ${type},`));
-      assert.equal(snapshot.tables["public.dine_in_orders"].columns[name].notNull, false);
+      const snapshotColumn = snapshot.ddl.find(({ entityType, table, name: columnName }) =>
+        entityType === "columns" && table === "dine_in_orders" && columnName === name
+      );
+      assert.equal(snapshotColumn?.notNull, false);
     }
     assert.doesNotMatch(migration, /ADD COLUMN "(?:tracking_token|idempotency_key)"\b/i);
-    assert.ok(snapshot.tables["public.dine_in_orders"].checkConstraints.dine_in_orders_tracking_recovery_envelope_check);
-    const journal = JSON.parse(readFileSync(new URL("../../../drizzle/meta/_journal.json", import.meta.url), "utf8"));
-    assert.deepEqual(journal.entries.map(({ idx, tag }) => ({ idx, tag })), [{ idx: 0, tag: "0000_init" }]);
+    assert.ok(snapshot.ddl.some(({ entityType, table, name }) =>
+      entityType === "checks" && table === "dine_in_orders" && name === "dine_in_orders_tracking_recovery_envelope_check"
+    ));
+    assert.deepEqual(snapshot.prevIds, ["00000000-0000-0000-0000-000000000000"]);
   });
 });

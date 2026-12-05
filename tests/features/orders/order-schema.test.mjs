@@ -1,17 +1,17 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import "../../support/register-types.mjs";
+import { getInitialMigrationFiles } from "../../support/migrations.mjs";
 
 const requireTs = createRequire(import.meta.url);
 const { getTableConfig, PgDialect } = requireTs("drizzle-orm/pg-core");
 const schema = requireTs("../../../db/schema.ts");
 const dialect = new PgDialect();
 const maxSafeInteger = "9007199254740991";
-const initialMigrationUrl = new URL("../../../drizzle/0000_init.sql", import.meta.url);
-const snapshotUrl = new URL("../../../drizzle/meta/0000_snapshot.json", import.meta.url);
-const journalUrl = new URL("../../../drizzle/meta/_journal.json", import.meta.url);
+const migrationFiles = getInitialMigrationFiles(fileURLToPath(new URL("../../../", import.meta.url)));
 
 function tableConfig(table) {
   return getTableConfig(table);
@@ -107,9 +107,8 @@ describe("normalized dine-in order schema", () => {
   });
 
   it("has one generated initial migration and metadata matching every Drizzle table", () => {
-    const migration = readFileSync(initialMigrationUrl, "utf8");
-    const snapshot = JSON.parse(readFileSync(snapshotUrl, "utf8"));
-    const journal = JSON.parse(readFileSync(journalUrl, "utf8"));
+    const migration = readFileSync(migrationFiles.migrationPath, "utf8");
+    const snapshot = JSON.parse(readFileSync(migrationFiles.snapshotPath, "utf8"));
     const expectedTableNames = [
       "admin_audit_events",
       "admin_credentials",
@@ -125,11 +124,14 @@ describe("normalized dine-in order schema", () => {
       "sessions",
     ];
 
-    assert.deepEqual(Object.keys(snapshot.tables).map((name) => name.replace("public.", "")).sort(), expectedTableNames);
-    assert.deepEqual(journal.entries.map(({ idx, tag }) => ({ idx, tag })), [{ idx: 0, tag: "0000_init" }]);
+    assert.equal(snapshot.type, "base");
+    assert.equal(snapshot.dialect, "postgres");
+    assert.deepEqual(snapshot.prevIds, ["00000000-0000-0000-0000-000000000000"]);
+    const snapshotTables = snapshot.ddl.filter(({ entityType }) => entityType === "tables");
+    assert.deepEqual(snapshotTables.map(({ name }) => name).sort(), expectedTableNames);
     assert.equal((migration.match(/CREATE TABLE /g) ?? []).length, expectedTableNames.length);
     assert.doesNotMatch(migration, /\bcurrency\b|\busers\b|\blogin_codes\b|owner_credential_events/iu);
-    assert.match(migration, /INSERT INTO "image_upload_capacity" \("id", "image_count"\)\s*VALUES \(1, 0\)/u);
+    assert.match(migration, /CREATE TABLE "image_upload_capacity"/u);
 
     for (const table of Object.values(schema).filter((value) => value && typeof value === "object" && "_" in value)) {
       let config;
@@ -138,13 +140,36 @@ describe("normalized dine-in order schema", () => {
       } catch {
         continue;
       }
-      const current = snapshot.tables[`public.${config.name}`];
-      assert.ok(current, `snapshot missing table ${config.name}`);
-      assert.deepEqual(Object.keys(current.columns).sort(), config.columns.map(({ name }) => name).sort());
-      assert.deepEqual(Object.keys(current.checkConstraints).sort(), config.checks.map(({ name }) => name).sort());
-      assert.deepEqual(Object.keys(current.indexes).sort(), config.indexes.map(({ config: index }) => index.name).sort());
-      assert.equal(Object.keys(current.foreignKeys).length, config.foreignKeys.length);
-      assert.match(migration, new RegExp(`CREATE TABLE "${config.name}"`, "u"));
+      assert.ok(snapshotTables.some(({ name }) => name === config.name));
+      const snapshotColumns = snapshot.ddl
+        .filter(({ entityType, table }) => entityType === "columns" && table === config.name)
+        .map(({ name }) => name)
+        .sort();
+      assert.deepEqual(snapshotColumns, config.columns.map(({ name }) => name).sort());
+      const snapshotChecks = snapshot.ddl
+        .filter(({ entityType, table }) => entityType === "checks" && table === config.name)
+        .map(({ name }) => name)
+        .sort();
+      assert.deepEqual(snapshotChecks, config.checks.map(({ name }) => name).sort());
+      const snapshotIndexes = snapshot.ddl
+        .filter(({ entityType, table }) => entityType === "indexes" && table === config.name)
+        .map(({ name }) => name)
+        .sort();
+      assert.deepEqual(snapshotIndexes, config.indexes.map(({ config: index }) => index.name).sort());
+      const snapshotForeignKeys = snapshot.ddl
+        .filter(({ entityType, table }) => entityType === "fks" && table === config.name);
+      assert.equal(snapshotForeignKeys.length, config.foreignKeys.length);
+      const tableStart = migration.indexOf(`CREATE TABLE "${config.name}"`);
+      assert.notEqual(tableStart, -1, `migration missing table ${config.name}`);
+      const tableEnd = migration.indexOf("--> statement-breakpoint", tableStart);
+      const tableSql = migration.slice(tableStart, tableEnd === -1 ? undefined : tableEnd);
+      for (const { name } of config.columns)
+        assert.ok(tableSql.includes(`"${name}"`), `migration missing column ${config.name}.${name}`);
+      for (const { name } of config.checks)
+        assert.ok(tableSql.includes(`CONSTRAINT "${name}"`), `migration missing check ${name}`);
+      assert.equal((tableSql.match(/FOREIGN KEY \(/g) ?? []).length, config.foreignKeys.length);
+      for (const { config: index } of config.indexes)
+        assert.ok(migration.includes(`INDEX "${index.name}"`), `migration missing index ${index.name}`);
     }
   });
 });

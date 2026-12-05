@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import RestaurantPage from "../../../components/client/restaurant/RestaurantPage";
-import { createRestaurantTableStore } from "../../../lib/table-store";
-import { createTableOperations } from "../../../lib/table-operations";
-import { readPublicCatalog } from "../../../lib/catalog-store";
+import RestaurantPage from "../../../components/customer/restaurant/RestaurantPage";
+import { createRestaurantTableStore } from "@/features/tables/table-store";
+import { createTableOperations } from "@/features/tables/table-operations";
+import { readPublicCatalog } from "@/features/catalog/catalog-store";
 import { loadPublicTableMenu } from "../../../lib/public-table-menu";
 
 export const metadata: Metadata = {

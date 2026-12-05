@@ -1,9 +1,9 @@
 import { and, eq, gt, lte } from "drizzle-orm";
 import { sql } from "drizzle-orm";
-import { getDb } from "../db";
-import { hasDatabaseRows } from "../db/result";
-import { adminCredentials, sessions } from "../db/schema";
-import type { AuthStore } from "./auth";
+import { getDb } from "../../../db";
+import { hasDatabaseRows } from "../../../db/result";
+import { adminCredentials, sessions } from "../../../db/schema";
+import type { AuthStore } from "./session";
 
 /** PostgreSQL-backed singleton administrator credentials and hashed sessions. */
 export function postgresAuthStore(): AuthStore {

@@ -1,4 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { sha256 } from "../../../lib/crypto";
+
+export { sha256 } from "../../../lib/crypto";
 
 export const SESSION_COOKIE = "tabletap_session";
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
@@ -26,10 +29,6 @@ export interface AuthStore {
   getSessionUser(tokenHash: string, now: number): Promise<AdminIdentity | null>;
   deleteSession(tokenHash: string): Promise<void>;
   deleteExpiredSessions(now: number): Promise<void>;
-}
-
-export async function sha256(value: string): Promise<string> {
-  return createHash("sha256").update(value).digest("hex");
 }
 
 export function readSessionToken(cookieHeader: string | null): string | null {

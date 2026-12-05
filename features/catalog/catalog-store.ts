@@ -1,12 +1,12 @@
 import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
-import { getDb } from "../db";
-import { hasDatabaseRows } from "../db/result";
-import { restaurantCatalogs } from "../db/schema";
+import { getDb } from "../../db";
+import { hasDatabaseRows } from "../../db/result";
+import { restaurantCatalogs } from "../../db/schema";
 import { createCatalogOperations } from "./catalog-operations";
 import { createEmptyCatalog } from "./menu-data";
-import type { Catalog } from "./types";
+import type { Catalog } from "../../lib/types";
 
 const SINGLETON_ID = 1;
 

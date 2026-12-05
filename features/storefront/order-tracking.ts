@@ -15,6 +15,41 @@ export interface CustomerOrderTrackingStatus {
   updatedAt: number;
 }
 
+export interface CustomerTrackingRequestTicket {
+  identity: string;
+}
+
+export function createCustomerTrackingRequestGate() {
+  let identity: string | null = null;
+  let activeTicket: CustomerTrackingRequestTicket | null = null;
+  let active = false;
+
+  return {
+    activate(nextIdentity: string) {
+      identity = nextIdentity;
+      active = true;
+      activeTicket = null;
+    },
+    begin(nextIdentity: string): CustomerTrackingRequestTicket | null {
+      if (!active || identity !== nextIdentity || activeTicket) return null;
+      activeTicket = { identity: nextIdentity };
+      return activeTicket;
+    },
+    canCommit(ticket: CustomerTrackingRequestTicket): boolean {
+      return active && identity === ticket.identity && activeTicket === ticket;
+    },
+    finish(ticket: CustomerTrackingRequestTicket): boolean {
+      if (!active || identity !== ticket.identity || activeTicket !== ticket) return false;
+      activeTicket = null;
+      return true;
+    },
+    deactivate() {
+      active = false;
+      activeTicket = null;
+    },
+  };
+}
+
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 const ORDER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const STORAGE_PREFIX = "tabletap:order-tracking:v1:";
@@ -99,6 +134,12 @@ export function isTerminalCustomerOrderStatus(
   status: CustomerOrderStatus,
 ): boolean {
   return status === "completed" || status === "rejected" || status === "cancelled";
+}
+
+export function shouldPollCustomerOrderStatus(
+  status: CustomerOrderTrackingStatus | null,
+): boolean {
+  return status !== null && !isTerminalCustomerOrderStatus(status.status);
 }
 
 export function parseCustomerOrderTrackingStatus(value: unknown): CustomerOrderTrackingStatus | null {

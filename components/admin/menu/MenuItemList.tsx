@@ -6,7 +6,7 @@ import { formatPrice } from "../../../lib/cart";
 import { pickText } from "../../../lib/text";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import { cn } from "cn";
-import DishPhoto from "../../client/shared/DishPhoto";
+import DishPhoto from "@/components/customer/shared/DishPhoto";
 
 const label = (text: { en: string; fr: string; ar: string }, language: Language) => pickText(text, language);
 

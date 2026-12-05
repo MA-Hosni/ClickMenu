@@ -1,0 +1,155 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "5c87affb-f11b-4c1d-a9fa-376293c8c774",
+  "prevIds": [
+    "6438ff12-0716-48cb-ab97-de6359225bef"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "restaurant_tables",
+        "qr_status"
+      ],
+      "writes": [
+        "s|col|public.restaurant_tables.qr_status",
+        "n|col|public.restaurant_tables.qr_status",
+        "e|col|public.restaurant_tables.qr_status"
+      ],
+      "reads": [
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "restaurant_tables",
+        "is_active"
+      ],
+      "writes": [
+        "s|col|public.restaurant_tables.is_active",
+        "n|col|public.restaurant_tables.is_active",
+        "e|col|public.restaurant_tables.is_active"
+      ],
+      "reads": [
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "restaurant_tables",
+        "qr_token_hash"
+      ],
+      "writes": [
+        "s|colprop|public.restaurant_tables.qr_token_hash.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public",
+        "n|col|public.restaurant_tables.qr_token_hash"
+      ],
+      "sqlHash": "37527f04812c35f9"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "restaurant_tables"
+      ],
+      "writes": [
+        "s|ck|public.restaurant_tables.restaurant_tables_qr_status_check",
+        "n|ck|public.restaurant_tables.restaurant_tables_qr_status_check",
+        "e|ck|public.restaurant_tables.restaurant_tables_qr_status_check",
+        "n|con|public.restaurant_tables.restaurant_tables_qr_status_check"
+      ],
+      "reads": [
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public",
+        "n|col|public.restaurant_tables.qr_status"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "restaurant_tables"
+      ],
+      "writes": [
+        "s|ck|public.restaurant_tables.restaurant_tables_qr_credential_state_check",
+        "n|ck|public.restaurant_tables.restaurant_tables_qr_credential_state_check",
+        "e|ck|public.restaurant_tables.restaurant_tables_qr_credential_state_check",
+        "n|con|public.restaurant_tables.restaurant_tables_qr_credential_state_check"
+      ],
+      "reads": [
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public",
+        "n|col|public.restaurant_tables.qr_status",
+        "n|col|public.restaurant_tables.qr_token_hash",
+        "n|col|public.restaurant_tables.rotation_request_hash",
+        "n|col|public.restaurant_tables.rotation_token_ciphertext"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_tables",
+        "name": "qr_status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_tables",
+        "name": "restaurant_tables_qr_status_check",
+        "value": "\"qr_status\" IN ('active', 'inactive', 'deleted')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_tables",
+        "name": "restaurant_tables_qr_credential_state_check",
+        "value": "(\"qr_status\" IN ('active', 'inactive') AND \"qr_token_hash\" IS NOT NULL) OR (\"qr_status\" = 'deleted' AND \"qr_token_hash\" IS NULL AND \"rotation_request_hash\" IS NULL AND \"rotation_token_ciphertext\" IS NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"restaurant_tables\",\"is_active\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"restaurant_tables\",\"qr_token_hash\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

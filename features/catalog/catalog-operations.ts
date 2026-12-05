@@ -1,13 +1,13 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { ApiError } from "./api-security";
+import { ApiError } from "../../lib/api-security";
 import {
   CatalogValidationError,
   upgradeStoredCatalog,
   validateCatalog,
 } from "./catalog-validation";
-import type { Catalog } from "./types";
+import type { Catalog } from "../../lib/types";
 
 export type StoredCatalog = {
   payload: string;

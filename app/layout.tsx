@@ -1,5 +1,10 @@
 import "./globals.css"
+import type { Metadata } from "next"
 import { ThemeProvider } from "@/components/theme-provider"
+
+export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
+}
 
 export default function RootLayout({
   children,
@@ -9,7 +14,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      // suppressHydrationWarning
+      suppressHydrationWarning
       className="antialiased font-sans"
     >
       <body>

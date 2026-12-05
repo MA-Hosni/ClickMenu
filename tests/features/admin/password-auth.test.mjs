@@ -11,7 +11,7 @@ const {
   resetAdminPassword,
 } = requireTs("../../../features/admin/auth/password-auth.ts");
 const { ApiError, requireAdmin } = requireTs("../../../lib/api-security.ts");
-const { getSessionUser, sha256, SESSION_COOKIE } = requireTs("../../../lib/auth.ts");
+const { getSessionUser, sha256, SESSION_COOKIE } = requireTs("../../../features/admin/auth/session.ts");
 const { enforceLimit } = requireTs("../../../lib/rate-limit.ts");
 
 function createMemoryStore() {

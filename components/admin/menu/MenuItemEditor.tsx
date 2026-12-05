@@ -9,7 +9,7 @@ import { useAdmin } from "../../../features/admin/AdminProvider";
 import { formatMajorUnitsInput, minorUnitsPerMajorUnit, parseMajorUnits } from "../../../lib/money";
 import { cn } from "cn";
 import PhotoField from "./PhotoField";
-import DishPhoto from "../../client/shared/DishPhoto";
+import DishPhoto from "@/components/customer/shared/DishPhoto";
 
 const languages: { id: Language; label: string }[] = [
   { id: "en", label: "English" },

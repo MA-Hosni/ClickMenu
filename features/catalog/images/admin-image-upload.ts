@@ -4,9 +4,9 @@ import {
   readBoundedBytes,
   requireAdmin,
   routeError,
-} from "./api-security";
+} from "../../../lib/api-security";
 import { MAX_IMAGE_BYTES, assertImage, type ImageType } from "./images";
-import type { RequestIdentity } from "./api-security";
+import type { RequestIdentity } from "../../../lib/api-security";
 
 export function createAdminImageUploadHandler(dependencies: {
   getCurrentUser: () => Promise<RequestIdentity | null>;

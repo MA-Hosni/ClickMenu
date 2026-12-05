@@ -1,4 +1,4 @@
-import { ApiError } from "./api-security";
+import { ApiError } from "../../../lib/api-security";
 import {
   MAX_IMAGES,
   imagePath,

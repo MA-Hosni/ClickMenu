@@ -6,7 +6,7 @@
 | --- | --- |
 | Lint | `npm run lint` |
 | Unit tests | `npm test` |
-| Normalized checkout browser recovery | `npm run test:browser:checkout` |
+| Checkout browser recovery | Currently unavailable; runner is blocked by the safe-copy policy described below |
 | Tracking recovery PostgreSQL integration | `npm run test:integration:tracking-recovery` |
 | TND catalog review PostgreSQL integration | `npm run test:integration:catalog-review` |
 | PostgreSQL transaction semantics integration | `npm run test:integration:transactions` |
@@ -14,9 +14,13 @@
 | TypeScript check | `npx tsc --noEmit` |
 | Production build | `npm run build` |
 
-Unit tests use Node's built-in `node:test` and strict assertions. The `npm test` script discovers the repository's `.test.mjs` files. `tests/support/register-types.mjs` uses the TypeScript compiler already installed by the project to load actual TypeScript modules. This needs no test library dependency, Neon connection, or production fixture.
+Unit tests use Node's built-in `node:test` and strict assertions. `npm test` discovers the repository's `*.test.mjs` files and preloads `tests/support/next-server-only.mjs`, which maps Next's `server-only` marker to the existing no-op test support module. It needs installed project dependencies, but no Neon connection or production fixture. `tests/support/register-types.mjs` uses the installed TypeScript compiler to load actual TypeScript modules.
 
-The tracking recovery PostgreSQL integration command requires Docker Engine and the `postgres:17` image. It starts a disposable PostgreSQL 17 container with generated test-only credentials, binds a random host port to localhost, and executes the complete `drizzle/0000_init.sql` before checking the recovery constraint. The harness removes its container and temporary credential file in a `finally` cleanup path. It never reads project database environment variables.
+The four `test:integration:*` scripts run one explicitly named PostgreSQL integration harness each. They require Docker Engine, permission to start containers, and the `postgres:17` image (or permission/network access to pull it). Each harness creates a disposable database/container using generated test credentials and cleans it up. They are intentionally separate from `npm test`; do not point them at the application database.
+
+The Playwright spec and runner remain in `tests/browser/`, but there is no runnable browser test command. `tests/browser/run-checkout.mjs` calls `copyBrowserWorkspace()`, and `tests/browser/copy-policy.mjs` currently rejects workspace copying on every platform because it cannot guarantee race-safe no-follow traversal. The runner therefore exits before creating a workspace, starting Next, or launching Playwright. The Playwright package/spec alone do not make this workflow runnable. Do not bypass this policy or report browser coverage as passing until a safe isolation mechanism is implemented and reviewed. `tests/browser/*.test.mjs` are ordinary Node tests and are included in `npm test`.
+
+The tracking recovery PostgreSQL integration command requires Docker Engine and the `postgres:17` image. It starts a disposable PostgreSQL 17 container with generated test-only credentials, binds a random host port to localhost, and loads the tracked initial migration identified from Drizzle snapshot metadata. The harness removes its container and temporary credential file in a `finally` cleanup path. It never reads project database environment variables.
 
 The catalog review PostgreSQL integration command uses the same disposable-container safeguards. It executes the complete initial schema, verifies the fresh image-capacity seed and administrator setup tables, then checks price-review constraints and failed-write rollback. It never reads project database environment variables.
 
@@ -48,6 +52,10 @@ The normalized dine-in browser harness uses synthetic table data and a mocked tr
 The catalog review PostgreSQL test verifies the catalog review constraints against PostgreSQL; its conditional application operation is covered with an in-memory persistence double, not the Neon adapter. The tracking recovery PostgreSQL test covers its database constraint and the dine-in order test executes the real TypeScript service and persistence statements against local PostgreSQL using node-postgres, but not the Neon-specific transaction transport. The browser recovery suite uses a mocked request and does not verify server persistence. A disposable Neon Preview verification is still required for Neon WebSocket connectivity and hosted Vercel behavior; do not point local tests at an application database. Manual customer/admin journeys need a safe test restaurant. Never submit real customer orders during routine verification.
 
 Pending customer request details are retained in localStorage until the customer explicitly confirms saving the tracking code. A successful response alone does not retire the record: reopening before acknowledgment replays the same key and payload to recover the same receipt. Acknowledgment verifies the exact operation under the table lock and then replaces the personal request payload with a minimal order-ID marker. Abandonment and new-order cleanup first verify the exact expected operation/completed order and write a cleanup marker. The marker stays blocking until both localStorage and IndexedDB cleanup has been reconciled; partial cleanup must not appear as an empty state. If writing an idempotency-conflict disposition to localStorage fails, IndexedDB is used as a fallback and takes precedence over a matching retryable localStorage record. If both terminal writes fail, the current page stays blocked and does not automatically retry, but the terminal disposition is not durable and may be lost on reload. In that case, reload may restore only the exact persisted key and payload as retryable; an explicit retry uses that same pair, with server-side idempotency as the final duplicate safeguard. Browser storage may also be cleared or evicted. Explicit abandonment warns that an uncertain order may already have been accepted. These storage and locking tests use in-memory doubles, not browser integration tests.
+
+## CI
+
+The checked-in GitHub Actions workflow uses Node.js 26, installs the lockfile dependencies with `npm ci`, and runs `npm test`. It does not run the Docker-backed integration suites or the blocked Playwright workflow.
 
 ## Adding tests
 

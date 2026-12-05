@@ -197,7 +197,7 @@ export default function DineInOrdersPanel() {
   }).format(state.lastCheckedAt);
 
   return (
-    <Sheet open={selectedOrderId !== null} onOpenChange={(open) => { if (!open) setSelectedOrderId(null); }}>
+    <>
       <section aria-label={t.dineInOrdersHeading}>
         <DineInOrdersSummary summary={summary} />
         {summaryError && (
@@ -354,6 +354,8 @@ export default function DineInOrdersPanel() {
           </button>
         )}
 
+      </section>
+      <Sheet open={selectedOrderId !== null} onOpenChange={(open) => { if (!open) setSelectedOrderId(null); }}>
         {selectedOrderId && (
           <DineInOrderDetailDrawer
             orderId={selectedOrderId}
@@ -365,7 +367,7 @@ export default function DineInOrdersPanel() {
             onReconcile={() => void refreshAll()}
           />
         )}
-      </section>
-    </Sheet>
+      </Sheet>
+    </>
   );
 }

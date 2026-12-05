@@ -19,6 +19,7 @@ This guide describes the current application requirements without assuming a hos
 | DATABASE_URL | Required by Drizzle Kit; also required by the app when `DATABASE_DRIVER=postgres` | `drizzle.config.ts`; local runtime adapter |
 | DATABASE_URL_POOLED | Required by the app when using Neon | Neon runtime adapter in `db/index.ts` and `db/transaction.ts` |
 | SITE_URL | Optional | Root metadata base URL; defaults to http://localhost:3000 |
+| TRUSTED_CLIENT_IP_HEADER | Required in production | Exact header name set by the trusted ingress to one validated client IP; absent in direct loopback development |
 | TABLE_QR_RECOVERY_KEY | Required for table QR rotations | 32-byte base64 AES-256-GCM recovery key; server-side only |
 | ORDER_TRACKING_RECOVERY_KEY | Required for future recoverable order tracking tokens | Canonical Base64 encoding of 32 random bytes; server-side only |
 | DINE_IN_ORDER_INTAKE_ENABLED | Optional; defaults to disabled | Only exact lowercase `true` enables public dine-in order creation; server-side only |
@@ -31,7 +32,7 @@ The application uses the private bucket `uploads`. Keep it private; the app serv
 
 ### Development-only browser harness variables
 
-The checkout harness under `app/browser-test/` and the Playwright runner read four variables that are never used in production and are not part of `.env.example`: `CLICKMENU_CHECKOUT_BROWSER_TEST` enables the harness route, `CLICKMENU_CHECKOUT_BROWSER_HEALTH_TOKEN` is the token the harness health route requires, `CLICKMENU_CHECKOUT_BROWSER_BASE_URL` points the runner at the running dev server, and `CLICKMENU_CHECKOUT_BROWSER_RESULTS_DIR` chooses where the runner writes its artifacts. `npm run test:browser:checkout` sets the first two itself.
+The checkout harness under `app/browser-test/` is development-only and protected by explicit opt-in, loopback request checks, synthetic-token allowlisting, and a random health token. The Playwright runner reads `CLICKMENU_CHECKOUT_BROWSER_BASE_URL` and `CLICKMENU_CHECKOUT_BROWSER_RESULTS_DIR`; it sets the opt-in and random health token itself. There is currently no runnable browser-test command: the runner's workspace copier deliberately refuses to copy files because race-safe no-follow traversal is unavailable, and exits before starting the app. Do not bypass that guard. See `docs/TESTING_STRATEGY.md` for test categories and prerequisites.
 
 ### Local PostgreSQL development
 
@@ -95,7 +96,9 @@ Do not enable order intake as part of initial setup. The feature flag remains ab
 - /menu loads the singleton catalog after hydration; metadata lookup failure falls back to base metadata.
 - /api/admin/catalog, /api/admin/catalog/review, /api/admin/orders, /api/admin/dine-in/orders (including /summary and /[id]), /api/admin/images, and /api/admin/tables (including /[id], /[id]/rotate, and /[id]/recover) require a valid singleton administrator session.
 - Production order submission and administrator sign-in depend on database connectivity and PostgreSQL-backed rate limits.
-- Forwarded headers are trusted only when requests reach the app through a controlled reverse proxy. Configure the proxy to **overwrite**, not append or pass through client-supplied, `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto` values. The app uses `X-Real-IP` or the first `X-Forwarded-For` value for rate-limit identity and the first `X-Forwarded-Proto` value to recognize HTTPS and set Secure cookies. Block public access to the application origin so clients cannot bypass the trusted proxy or spoof these headers.
+- Production IP rate limiting requires `TRUSTED_CLIENT_IP_HEADER` to name the exact single-IP header supplied by the selected hosting ingress. Configure that ingress to remove any client-supplied value and write exactly one verified IPv4 or IPv6 address; comma-separated chains, malformed values, absent configuration, and absent header values are rejected, and IP-dependent endpoints fail closed with HTTP 503. Do not set this variable until the provider's header behavior is verified. Block public access to the application origin so clients cannot bypass the trusted ingress. The app does not use `X-Forwarded-For` or `X-Real-IP` unless that exact header is explicitly selected and its overwrite behavior is verified.
+- Direct loopback development without a configured identity header uses a dedicated, rate-limited development bucket and ignores forwarding headers. Non-loopback development requests without an explicitly configured trusted header fail closed. This local bucket is for a single developer and must not be used to expose a shared development server.
+- The application uses the first `X-Forwarded-Proto` value to recognize HTTPS and set Secure cookies. Trust that header only behind a controlled TLS-terminating ingress that overwrites client input; never expose the application origin directly to the internet.
 - Administrator login requires HTTPS in production. The app recognizes the request URL protocol or the first `X-Forwarded-Proto` value, so TLS must terminate at the trusted proxy and the proxy must set the header from the actual client connection. Never trust this header when the application is directly internet-accessible. HTTPS requests receive Secure session cookies.
 - Password initialization/reset audit events are stored without passwords or hashes in `admin_audit_events`.
 
@@ -119,4 +122,4 @@ Uploads accept JPEG, PNG, and WebP signatures, are capped at 700,000 bytes, and 
 
 ## CI
 
-GitHub Actions runs npm ci, ESLint, unit tests, TypeScript checking, and the production build. Unit tests use in-memory data. Build receives a fake CI-only database URL and does not require Neon credentials or make database requests.
+GitHub Actions currently runs `npm ci` and `npm test` on Node.js 26. It does not run Docker-backed integration tests or the Playwright browser workflow. Run `npm run lint`, `npx tsc --noEmit`, and `npx next build --webpack` separately when validating a change; the build does not require live database access when given a syntactically valid placeholder URL.

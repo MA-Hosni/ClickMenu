@@ -4,15 +4,23 @@ import { Pool as NeonPool, type PoolClient as NeonPoolClient } from "@neondataba
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
 import { Pool as PostgresPool, type PoolClient as PostgresPoolClient } from "pg";
 import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import * as schema from "./schema";
+import { relations } from "./relational-schema";
 import { resolveDatabaseRuntimeConfiguration } from "./runtime-config";
 import { closePool, getOrCreatePool } from "./pool";
 
+type NeonTransactionDatabase = ReturnType<typeof createNeonTransactionDatabase>;
 export type DatabaseTransaction = Pick<
-  PgDatabase<PgQueryResultHKT, typeof schema>,
+  NeonTransactionDatabase,
   "execute" | "select" | "insert" | "update"
 >;
+
+function createNeonTransactionDatabase(client: NeonPoolClient) {
+  return drizzleNeon({ client, relations });
+}
+
+function createPostgresTransactionDatabase(client: PostgresPoolClient) {
+  return drizzlePostgres({ client, relations });
+}
 
 type ActiveGuard = () => void;
 
@@ -183,7 +191,7 @@ function getPostgresPool(): PostgresPool {
 const runNeonTransaction = createTransactionRunner<NeonPoolClient, DatabaseTransaction>({
   acquire: () => getNeonPool().connect(),
   createHandle: (client) => guardTransactionHandle(
-    drizzleNeon({ client, schema }),
+    createNeonTransactionDatabase(client),
   ),
   executeCommand: (client, command) => client.query(command),
   release: (client, failure) => client.release(failure),
@@ -197,7 +205,7 @@ export function createPostgresTransactionRunner(
   return createTransactionRunner<PostgresPoolClient, DatabaseTransaction>({
     acquire: () => pool.connect(),
     createHandle: (client) => guardTransactionHandle(
-      drizzlePostgres({ client, schema }),
+      createPostgresTransactionDatabase(client),
     ),
     executeCommand: (client, command) => client.query(command),
     release: (client, failure) => client.release(failure),

@@ -1,6 +1,6 @@
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -45,11 +45,13 @@ app/browser-test/ holds the development-only checkout harness and is never mount
 
 The nested app/admin/layout.tsx mounts the shared AdminProvider and persistent layout once. API handlers stay under app/api/ and should delegate reusable domain work to suitable modules.
 
+app/auth.ts is the framework-specific adapter that reads Next.js request headers and delegates administrator session lookup to features/admin/auth/.
+
 ### components/admin/
 
 Contains admin presentation grouped under layout/, auth/, menu/, categories/, orders/, restaurant/, tables/, and qr/. Shared layout belongs in layout/. Do not place domain state or database operations in feature UI.
 
-### components/client/
+### components/customer/
 
 Contains storefront presentation grouped under restaurant/, menu/, cart/, ordering/, and shared/.
 
@@ -61,7 +63,14 @@ Contains generic UI primitives, not ClickMenu-specific business components. This
 
 features/admin/ owns AdminProvider, shared catalog lifecycle, save reconciliation, the admin orders board state, and admin translations/context in features/admin/i18n/.
 
+features/admin/auth/ owns reusable administrator password and session logic plus its PostgreSQL auth store. Keep the Next.js headers adapter in app/auth.ts.
+
+features/catalog/ owns catalog validation, operations, persistence, public catalog responses, and catalog image workflows. Generic object-storage adapters remain in lib/.
+
+features/tables/ owns public table-token operations and table persistence, plus reusable table API handler factories.
+
 features/orders/ owns the normalized dine-in order domain: request canonicalization, price derivation, persistence, list/detail/status queries, the dashboard summary, customer tracking, and tracking-token recovery.
+The preserved legacy order history is isolated under features/orders/legacy/; it remains a separate read path and store.
 
 features/storefront/ owns catalog/cart and checkout hooks plus customer translations in features/storefront/i18n/.
 
@@ -69,7 +78,7 @@ Feature modules may depend on appropriate features, lib modules, and the shared 
 
 ### lib/, db/, and drizzle/
 
-lib/ contains shared domain utilities, validation, server-side data access, and types; do not import React UI into lib/.
+lib/ contains shared utilities, validation, request security, rate limiting, infrastructure adapters, and shared types; do not import React UI into lib/. Catalog, table, image-workflow, and administrator-auth domain modules belong to their owning features.
 
 db/ contains the Drizzle schema, the Neon client, the local node-postgres driver path, the connection pool, and the transaction helpers. Keep the database client and stores server-only.
 
@@ -120,8 +129,11 @@ After meaningful changes, run npm run lint, npm test, npx tsc --noEmit, npm run 
 
 - New URL: app/<segment>/page.tsx.
 - Admin UI: components/admin/<feature>/.
-- Customer UI: components/client/<feature>/.
+- Customer UI: components/customer/<feature>/.
 - Generic primitive: components/ui/.
+- Catalog operations and persistence: features/catalog/.
+- Table operations and persistence: features/tables/.
+- Administrator password/session logic and persistence: features/admin/auth/; Next.js request-header adapter: app/auth.ts.
 - Feature state, operations, and translations: features/<feature>/.
 - Shared utilities and domain types: lib/.
 - Database schema/client: db/; migrations: drizzle/.

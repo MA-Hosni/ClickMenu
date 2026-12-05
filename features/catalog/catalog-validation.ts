@@ -5,7 +5,7 @@ import type {
   MenuItem,
   MenuOption,
   RestaurantSettings,
-} from "./types";
+} from "../../lib/types";
 
 export class CatalogValidationError extends Error {}
 

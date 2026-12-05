@@ -6,10 +6,10 @@ ClickMenu uses Next.js 16 App Router. The root app/ directory owns routes, layou
 
     Customer browser
       -> app/page.tsx or app/menu/page.tsx
-      -> components/client/
+      -> components/customer/
       -> features/storefront/
       -> /api/catalog (legacy order POST returns 410)
-      -> lib validation and stores
+      -> features/catalog and features/orders
       -> db/ PostgreSQL (Neon by default; explicit local `pg` mode)
 
     Owner browser
@@ -17,7 +17,7 @@ ClickMenu uses Next.js 16 App Router. The root app/ directory owns routes, layou
       -> one features/admin/AdminProvider
       -> components/admin/
       -> /api/me and /api/admin/*
-      -> lib authentication, catalog, order, image stores
+      -> features/admin/auth, features/catalog, features/orders
       -> db/ PostgreSQL (Neon by default; explicit local `pg` mode)
 
 ## Dependency direction
@@ -27,6 +27,8 @@ ClickMenu uses Next.js 16 App Router. The root app/ directory owns routes, layou
 - features may depend on suitable features, lib, and the shared `db/schema` constants, but not app or components.
 - lib remains independent of React UI.
 - db is server-side infrastructure; never import its client or stores into browser components.
+
+Catalog, table, normalized-order, and administrator-auth behavior belongs to its owning feature. `app/auth.ts` remains the Next.js request-header adapter; reusable auth logic and persistence live in features/admin/auth/.
 
 Admin localization/context lives in features/admin/i18n/ (`admin-copy.ts`, `dine-in-orders-copy.ts`, `dine-in-table-label.ts`). Customer translations live in features/storefront/i18n/copy.ts.
 

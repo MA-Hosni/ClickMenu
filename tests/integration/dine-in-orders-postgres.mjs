@@ -9,11 +9,13 @@ import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import "../support/register-types.mjs";
+import { getInitialMigrationFiles } from "../support/migrations.mjs";
 
 const requireTs = createRequire(import.meta.url);
 const root = fileURLToPath(new URL("../../", import.meta.url));
+const { migrationPath } = getInitialMigrationFiles(root);
 import { createTestCatalog } from "../support/catalog-fixture.mjs";
-const { hashTableToken } = requireTs("../../lib/table-operations.ts");
+const { hashTableToken } = requireTs("../../features/tables/table-operations.ts");
 const { hashIdempotencyKey, hashTrackingToken } = requireTs("../../features/orders/crypto.ts");
 const { createTrackingTokenRecovery } = requireTs("../../features/orders/tracking-token-recovery.ts");
 const { createTransactionRunner } = requireTs("../../db/transaction.ts");
@@ -86,7 +88,7 @@ async function countOrders(where = "TRUE") {
 async function runMigrations() {
   const client = await pool.connect();
   try {
-    const migration = readFileSync(path.join(root, "drizzle", "0000_init.sql"), "utf8");
+    const migration = readFileSync(migrationPath, "utf8");
     const statements = migration.split(/^--> statement-breakpoint\s*$/m).map((part) => part.trim()).filter(Boolean);
     for (const statement of statements) await client.query(statement);
   } finally {

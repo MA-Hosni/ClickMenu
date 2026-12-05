@@ -1,6 +1,6 @@
-import { jsonResponse, routeError } from "./api-security";
+import { jsonResponse, routeError } from "../../lib/api-security";
 import { createEmptyCatalog } from "./menu-data";
-import type { Catalog } from "./types";
+import type { Catalog } from "../../lib/types";
 
 export function createPublicCatalogHandler(
   readCatalog: () => Promise<Catalog | null>,

@@ -5,9 +5,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { getInitialMigrationFiles } from "../support/migrations.mjs";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
-const migrationPath = path.join(projectRoot, "drizzle/0000_init.sql");
+const { migrationPath } = getInitialMigrationFiles(projectRoot);
 const suffix = randomUUID().replaceAll("-", "");
 const containerName = `clickmenu-pg17-${suffix.slice(0, 12)}`;
 const databaseName = `tracking_test_${suffix}`;

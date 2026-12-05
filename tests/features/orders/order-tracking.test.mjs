@@ -7,12 +7,14 @@ const requireTs = createRequire(import.meta.url);
 const { createCustomerDineInTrackingGetHandler } = requireTs("../../../features/orders/order-tracking-api.ts");
 const {
   fetchCustomerOrderTrackingStatus,
+  createCustomerTrackingRequestGate,
   forgetTrackingCapability,
   isTerminalCustomerOrderStatus,
   loadTrackingCapability,
   parseCustomerOrderTrackingStatus,
   resolveTrackingCapability,
   saveTrackingCapability,
+  shouldPollCustomerOrderStatus,
   trackingLink,
   trackingTokenFromHash,
 } = requireTs("../../../features/storefront/order-tracking.ts");
@@ -33,6 +35,12 @@ function handler(getStatus) {
     getRateLimitStore: () => ({ hit: () => 1 }),
     getClientIp: () => "127.0.0.1",
   });
+}
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
 }
 
 describe("customer order tracking", () => {
@@ -135,5 +143,97 @@ describe("customer order tracking", () => {
       assert.equal(sent.options.cache, "no-store");
       assert.equal(sent.options.credentials, "omit");
     }
+  });
+
+  it("refreshes successfully and reports a failed refresh as unavailable", async () => {
+    const success = await fetchCustomerOrderTrackingStatus(id, token, async () =>
+      Response.json(status),
+    );
+    assert.deepEqual(success, status);
+
+    const failure = await fetchCustomerOrderTrackingStatus(id, token, async () =>
+      new Response(null, { status: 503 }),
+    );
+    assert.equal(failure, null);
+  });
+
+  it("does not allow a slow old identity response to replace a newer response", async () => {
+    const gate = createCustomerTrackingRequestGate();
+    gate.activate(JSON.stringify([id, token]));
+    const oldTicket = gate.begin(JSON.stringify([id, token]));
+    assert.ok(oldTicket);
+    const oldResponse = deferred();
+    let displayed = null;
+    const oldRequest = oldResponse.promise.then((result) => {
+      if (!gate.canCommit(oldTicket)) return;
+      displayed = result;
+      gate.finish(oldTicket);
+    });
+
+    const nextId = "00000000-0000-4000-8000-000000000002";
+    const nextToken = "B".repeat(43);
+    gate.activate(JSON.stringify([nextId, nextToken]));
+    const newTicket = gate.begin(JSON.stringify([nextId, nextToken]));
+    assert.ok(newTicket);
+    const newerStatus = { ...status, status: "confirmed" };
+    const newResponse = Promise.resolve(newerStatus).then((result) => {
+      if (!gate.canCommit(newTicket)) return;
+      displayed = result;
+      gate.finish(newTicket);
+    });
+    await newResponse;
+    oldResponse.resolve(status);
+    await oldRequest;
+    assert.deepEqual(displayed, newerStatus);
+  });
+
+  it("does not start an overlapping refresh for the same identity", () => {
+    const gate = createCustomerTrackingRequestGate();
+    gate.activate(JSON.stringify([id, token]));
+    const ticket = gate.begin(JSON.stringify([id, token]));
+    assert.ok(ticket);
+    assert.equal(gate.begin(JSON.stringify([id, token])), null);
+    assert.equal(gate.finish(ticket), true);
+    assert.ok(gate.begin(JSON.stringify([id, token])));
+  });
+
+  it("invalidates a pending request when either the order or token changes", () => {
+    for (const nextIdentity of [
+      JSON.stringify(["00000000-0000-4000-8000-000000000002", token]),
+      JSON.stringify([id, "B".repeat(43)]),
+    ]) {
+      const gate = createCustomerTrackingRequestGate();
+      gate.activate(JSON.stringify([id, token]));
+      const ticket = gate.begin(JSON.stringify([id, token]));
+      assert.ok(ticket);
+      gate.activate(nextIdentity);
+      assert.equal(gate.canCommit(ticket), false);
+    }
+  });
+
+  it("does not commit a pending response after component cleanup", async () => {
+    const gate = createCustomerTrackingRequestGate();
+    gate.activate(JSON.stringify([id, token]));
+    const ticket = gate.begin(JSON.stringify([id, token]));
+    assert.ok(ticket);
+    const response = deferred();
+    let displayed = null;
+    const request = response.promise.then((result) => {
+      if (!gate.canCommit(ticket)) return;
+      displayed = result;
+      gate.finish(ticket);
+    });
+    gate.deactivate();
+    response.resolve(status);
+    await request;
+    assert.equal(displayed, null);
+  });
+
+  it("polls only while an order status is nonterminal", () => {
+    assert.equal(shouldPollCustomerOrderStatus(null), false);
+    for (const terminal of ["completed", "rejected", "cancelled"]) {
+      assert.equal(shouldPollCustomerOrderStatus({ ...status, status: terminal }), false);
+    }
+    assert.equal(shouldPollCustomerOrderStatus(status), true);
   });
 });

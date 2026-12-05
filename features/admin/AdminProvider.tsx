@@ -11,8 +11,8 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import type { Catalog, Language } from "../../lib/types";
-import { createEmptyCatalog } from "../../lib/menu-data";
-import { validateCatalog } from "../../lib/catalog-validation";
+import { createEmptyCatalog } from "../catalog/menu-data";
+import { validateCatalog } from "../catalog/catalog-validation";
 import { reconcileCatalogSave } from "./reconcileCatalogSave";
 import {
   ADMIN_LANGUAGE_KEY,

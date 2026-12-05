@@ -66,7 +66,8 @@ function Sheet({
     };
   }, [phase, onOpenChange]);
 
-  const state = phase === "closing" ? "closed" : "open";
+  const state: SheetContextValue["state"] =
+    phase === "closing" ? "closed" : "open";
   const context = React.useMemo(
     () => ({ open, state, onOpenChange }),
     [open, state, onOpenChange],

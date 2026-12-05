@@ -7,12 +7,12 @@ import {
   requireAdmin,
   routeError,
 } from "../../../../lib/api-security";
-import { readCatalog, saveCatalog } from "../../../../lib/catalog-store";
+import { readCatalog, saveCatalog } from "@/features/catalog/catalog-store";
 import {
   CatalogValidationError,
   validateCatalog,
-} from "../../../../lib/catalog-validation";
-import { createEmptyCatalog } from "../../../../lib/menu-data";
+} from "@/features/catalog/catalog-validation";
+import { createEmptyCatalog } from "@/features/catalog/menu-data";
 
 export async function GET() {
   try {

@@ -73,7 +73,7 @@ export default function RestaurantPage({
           catalog={storefront.catalog}
           language={storefront.language}
           menuOnly={menuOnly}
-          loading={storefront.loading}
+          loading={storefront.catalogLoading}
           error={storefront.error}
           orderTable={orderTable}
           orderingEnabled={orderingAvailable}

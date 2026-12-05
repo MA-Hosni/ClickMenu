@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
-  boolean,
   check,
   index,
   integer,
@@ -21,6 +20,7 @@ export const DINE_IN_ORDER_STATUSES = [
 ] as const;
 
 export type DineInOrderStatus = (typeof DINE_IN_ORDER_STATUSES)[number];
+export type RestaurantTableQrStatus = "active" | "inactive" | "deleted";
 
 export interface OrderOptionSnapshot {
   id: string;
@@ -67,11 +67,11 @@ export const restaurantTables = pgTable(
   {
     id: text("id").primaryKey(),
     label: text("label").notNull(),
-    qrTokenHash: text("qr_token_hash").notNull(),
+    qrTokenHash: text("qr_token_hash"),
     qrVersion: integer("qr_version").notNull().default(1),
     rotationRequestHash: text("rotation_request_hash"),
     rotationTokenCiphertext: text("rotation_token_ciphertext"),
-    isActive: boolean("is_active").notNull().default(true),
+    qrStatus: text("qr_status").$type<RestaurantTableQrStatus>().notNull().default("active"),
     createdAt: bigint("created_at", { mode: "number" }).notNull(),
     updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
   },
@@ -79,6 +79,11 @@ export const restaurantTables = pgTable(
     uniqueIndex("restaurant_tables_label_unique").on(sql`lower(${table.label})`),
     uniqueIndex("restaurant_tables_qr_token_hash_unique").on(table.qrTokenHash),
     check("restaurant_tables_qr_version_check", sql`${table.qrVersion} >= 1`),
+    check("restaurant_tables_qr_status_check", sql`${table.qrStatus} IN ('active', 'inactive', 'deleted')`),
+    check(
+      "restaurant_tables_qr_credential_state_check",
+      sql`(${table.qrStatus} IN ('active', 'inactive') AND ${table.qrTokenHash} IS NOT NULL) OR (${table.qrStatus} = 'deleted' AND ${table.qrTokenHash} IS NULL AND ${table.rotationRequestHash} IS NULL AND ${table.rotationTokenCiphertext} IS NULL)`,
+    ),
     check(
       "restaurant_tables_rotation_recovery_pair_check",
       sql`(${table.rotationRequestHash} IS NULL) = (${table.rotationTokenCiphertext} IS NULL)`,

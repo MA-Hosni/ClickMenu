@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import CustomerOrderTracking from "../../../components/client/ordering/CustomerOrderTracking";
+import CustomerOrderTracking from "../../../components/customer/ordering/CustomerOrderTracking";
 
 export const metadata: Metadata = {
   title: "Order tracking · The Hood",

@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import "../../support/register-types.mjs";
 
 const requireTs = createRequire(import.meta.url);
-const { createCatalogOperations } = requireTs("../../../lib/catalog-operations.ts");
+const { createCatalogOperations } = requireTs("../../../features/catalog/catalog-operations.ts");
 
 function makeCatalog() {
   return {

@@ -1,4 +1,4 @@
-import { ApiError } from "./api-security";
+import { ApiError } from "../../../lib/api-security";
 import { validateImageBytes } from "./image-validation.mjs";
 import type { ImageType } from "./image-constants";
 

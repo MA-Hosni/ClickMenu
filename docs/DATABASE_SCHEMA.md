@@ -48,7 +48,7 @@ Catalog item and option prices are integer amounts at scale 1,000. The authentic
 Only orders retain a temporary legacy storage partition. The sole runtime value comes from the server-only `LEGACY_RESTAURANT_STORAGE_KEY` in `lib/legacy-restaurant-key.ts`; it does not determine identity or authorization.
 
 - `db/schema.ts`: only `orders.ownerId` maps to `orders.owner_id`.
-- `lib/order-store.ts`: `listOrders(ownerId, ...)` reads historical legacy records for the administrator history view; it has no write or status-update operation.
+- `features/orders/legacy/order-store.ts`: `listOrders(ownerId, ...)` reads historical legacy records for the administrator history view; it has no write or status-update operation.
 - `app/api/admin/orders/route.ts` GET requires administrator authorization and returns a fulfillment-neutral projection. The legacy PATCH route has been removed.
 - `app/api/orders/route.ts` POST returns 410 and performs no catalog or storage operation.
 - The current initial schema retains only the legacy order `owner_id` partition used by the read-only history store; old account, catalog-owner, and image-owner schema is not part of the fresh database.
