@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useCallback, useEffect, useState } from "react";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 
@@ -154,7 +156,7 @@ export default function TndPriceReview() {
             {notice}
           </p>
         )}
-        <button
+        <Button variant="unstyled"
           type="button"
           className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
           onClick={() => void confirmReview()}
@@ -164,7 +166,7 @@ export default function TndPriceReview() {
           }
         >
           {savingReview ? t.tndReviewSaving : t.tndReviewButton}
-        </button>
+        </Button>
       </div>
     </section>
   );

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Minus, Plus, X } from "lucide-react";
 import type { CartLine } from "../../../lib/cart";
 import type { Language } from "../../../lib/types";
@@ -36,18 +37,18 @@ export default function CartItem({
         )}
         <div className="mt-2.5 flex items-center justify-between">
           <div className="inline-flex h-7.75 shrink-0 items-center rounded-[30px] border border-border [@media(max-width:760px)]:h-11">
-            <button
+            <Button variant="unstyled"
               type="button"
               className="flex h-7.5 w-7.5 items-center justify-center bg-transparent border-0 [@media(max-width:760px)]:h-10.5 [@media(max-width:760px)]:w-10 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0"
               aria-label={`Remove one ${name}`}
               onClick={() => onQuantityChange(line.key, line.quantity - 1)}
             >
               <Minus size={14} />
-            </button>
+            </Button>
             <output className="min-w-5.75 text-center text-[0.8125rem]">
               {line.quantity}
             </output>
-            <button
+            <Button variant="unstyled"
               type="button"
               className="flex h-7.5 w-7.5 items-center justify-center bg-transparent border-0 [@media(max-width:760px)]:h-10.5 [@media(max-width:760px)]:w-10 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0"
               aria-label={`Add one ${name}`}
@@ -55,16 +56,16 @@ export default function CartItem({
               onClick={() => onQuantityChange(line.key, line.quantity + 1)}
             >
               <Plus size={14} />
-            </button>
+            </Button>
           </div>
-          <button
+          <Button variant="unstyled"
             className="flex h-7.5 w-7.5 items-center justify-center bg-transparent border-0 [@media(max-width:760px)]:h-11 [@media(max-width:760px)]:w-11"
             type="button"
             aria-label={`Remove ${name}`}
             onClick={() => onQuantityChange(line.key, 0)}
           >
             <X size={15} />
-          </button>
+          </Button>
         </div>
       </div>
     </div>

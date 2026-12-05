@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useState } from "react";
 import { ArrowLeft, Check, Plus, Trash2, X } from "lucide-react";
 import type { Category, Language, MenuItem, MenuOption } from "../../../lib/types";
@@ -10,6 +12,8 @@ import { formatMajorUnitsInput, minorUnitsPerMajorUnit, parseMajorUnits } from "
 import { cn } from "cn";
 import PhotoField from "./PhotoField";
 import DishPhoto from "@/components/customer/shared/DishPhoto";
+import { Input } from "../../ui/input";
+import { Textarea } from "../../ui/textarea";
 
 const languages: { id: Language; label: string }[] = [
   { id: "en", label: "English" },
@@ -57,14 +61,14 @@ export default function MenuItemEditor({
 
   return (
                   <div>
-                    <button
+                    <Button variant="unstyled"
                       className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline mb-5 rtl:[&>svg.lucide-arrow-left]:-scale-x-100"
                       type="button"
                       onClick={onBack}
                     >
                       <ArrowLeft size={15} />
                       {t.backToDishes}
-                    </button>
+                    </Button>
                     <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(250px,0.7fr)] gap-10 items-start [@media(max-width:1150px)]:gap-6 [@media(max-width:1150px)]:grid-cols-[minmax(0,1fr)_250px] [@media(max-width:900px)]:grid-cols-[minmax(0,1fr)_240px] [@media(max-width:640px)]:flex [@media(max-width:640px)]:flex-col-reverse [@media(max-width:640px)]:gap-6">
                       <div className="[@media(max-width:640px)]:w-full">
                         <div
@@ -72,7 +76,7 @@ export default function MenuItemEditor({
                           aria-label={t.editTranslation}
                         >
                           {languages.map((lang) => (
-                            <button
+                            <Button variant="unstyled"
                               type="button"
                               className={cn(
                                 "border-0 border-b-2 border-b-transparent bg-none p-[8px_0] text-admin-muted text-[0.8125rem] [@media(max-width:640px)]:min-h-11",
@@ -83,7 +87,7 @@ export default function MenuItemEditor({
                               key={lang.id}
                             >
                               {lang.label}
-                            </button>
+                            </Button>
                           ))}
                         </div>
                         <label className="block text-[0.8125rem] font-medium mb-5">
@@ -92,7 +96,7 @@ export default function MenuItemEditor({
                             languages.find((lang) => lang.id === language)
                               ?.label
                           }
-                          <input
+                          <Input
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                             dir={language === "ar" ? "rtl" : "ltr"}
                             value={item.name[language]}
@@ -109,7 +113,7 @@ export default function MenuItemEditor({
                         </label>
                         <label className="block text-[0.8125rem] font-medium mb-5">
                           {t.description}
-                          <textarea
+                          <Textarea
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 resize-y leading-[1.6] [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                             dir={language === "ar" ? "rtl" : "ltr"}
                             rows={3}
@@ -131,7 +135,7 @@ export default function MenuItemEditor({
                         <div className="grid grid-cols-2 gap-5 [@media(max-width:640px)]:gap-3.5">
                           <label className="block text-[0.8125rem] font-medium mb-5">
                             {t.priceTnd}
-                            <input
+                            <Input
                               className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                               type="number"
                               inputMode="decimal"
@@ -168,7 +172,7 @@ export default function MenuItemEditor({
                         />
                         <label className="block text-[0.8125rem] font-medium mb-5">
                           {t.labels}
-                          <input
+                          <Input
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                             value={item.tags.join(", ")}
                             onChange={(e) =>
@@ -199,7 +203,7 @@ export default function MenuItemEditor({
                         <section className="border-t border-admin-line pt-5.5">
                           <div className="flex items-center justify-between mb-2.5">
                             <h2 className="text-[1rem] font-medium m-0">{t.extrasTitle}</h2>
-                            <button
+                            <Button variant="unstyled"
                               type="button"
                               className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
                               disabled={item.options.length >= 12}
@@ -223,7 +227,7 @@ export default function MenuItemEditor({
                             >
                               <Plus size={15} />
                               {t.addExtra}
-                            </button>
+                            </Button>
                           </div>
                           {item.options.length ? (
                             item.options.map((option, index) => (
@@ -233,7 +237,7 @@ export default function MenuItemEditor({
                               >
                                 <label className="block text-[0.8125rem] font-medium m-0 mb-4">
                                   {t.extraName} · {language.toUpperCase()}
-                                  <input
+                                  <Input
                                     className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                                     dir={language === "ar" ? "rtl" : "ltr"}
                                     value={option.label[language]}
@@ -250,7 +254,7 @@ export default function MenuItemEditor({
                                 </label>
                                 <label className="block text-[0.8125rem] font-medium m-0 mb-4">
                                   {t.extraTnd}
-                                  <input
+                                  <Input
                                     className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                                     type="number"
                                     inputMode="decimal"
@@ -261,7 +265,7 @@ export default function MenuItemEditor({
                                     onChange={(e) => editPrice(e.target.value, index)}
                                   />
                                 </label>
-                                <button
+                                <Button variant="unstyled"
                                   type="button"
                                   className="border-0 bg-none w-6.25 h-10 grid place-items-center mt-2.5 [@media(max-width:640px)]:h-11 [@media(max-width:640px)]:w-7.5"
                                   aria-label={t.removeExtra(
@@ -276,7 +280,7 @@ export default function MenuItemEditor({
                                   }
                                 >
                                   <X size={17} />
-                                </button>
+                                </Button>
                               </div>
                             ))
                           ) : (
@@ -286,7 +290,7 @@ export default function MenuItemEditor({
                           )}
                         </section>
                         <div className="mt-6.5 pt-5.5 border-t border-admin-line flex items-center justify-between gap-4">
-                          <button
+                          <Button variant="unstyled"
                             type="button"
                             className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-error text-[0.8125rem]! hover:underline disabled:text-admin-muted"
                             disabled={catalog.items.length < 2}
@@ -294,14 +298,14 @@ export default function MenuItemEditor({
                           >
                             <Trash2 size={15} />
                             {t.deleteDish}
-                          </button>
-                          <button
+                          </Button>
+                          <Button variant="unstyled"
                             type="button"
                             className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
                             onClick={onBack}
                           >
                             {t.doneEditing} <Check size={15} />
-                          </button>
+                          </Button>
                         </div>
                       </div>
                       <aside className="bg-admin-paper sticky top-7 rounded-[8px] overflow-hidden [@media(max-width:640px)]:static [@media(max-width:640px)]:grid [@media(max-width:640px)]:grid-cols-[110px_minmax(0,1fr)] [@media(max-width:640px)]:w-full [@media(max-width:640px)]:[&>img]:h-full [@media(max-width:640px)]:[&>img]:min-h-36.25 [@media(max-width:640px)]:[&>img]:aspect-auto">

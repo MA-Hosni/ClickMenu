@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -53,7 +55,7 @@ export default function AdminPageContent({
           </p>
         </div>
         {user && section !== "orders" && section !== "tables" && (
-          <button
+          <Button variant="unstyled"
             type="button"
             className="border border-transparent rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] bg-admin-ink text-admin-on-ink hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg! disabled:text-admin-disabled-ink! [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:p-[8px_10px] [@media(max-width:640px)]:whitespace-normal [@media(max-width:640px)]:min-w-25.5"
             onClick={() => void saveCatalog()}
@@ -67,7 +69,7 @@ export default function AdminPageContent({
                 : catalog.revision === 0
                   ? t.saveYourMenu
                   : t.saved}
-          </button>
+          </Button>
         )}
       </div>
       {error && (
@@ -77,7 +79,7 @@ export default function AdminPageContent({
         >
           <p className="text-admin-error">{error}</p>
           {conflict ? (
-            <button
+            <Button variant="unstyled"
               type="button"
               className="bg-none border-0 underline flex items-center gap-1.25 p-0 [@media(max-width:640px)]:min-h-10"
               onClick={() => {
@@ -85,9 +87,9 @@ export default function AdminPageContent({
               }}
             >
               {t.reloadSaved}
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button variant="unstyled"
               type="button"
               className="bg-none border-0 underline flex items-center gap-1.25 p-0 [@media(max-width:640px)]:min-h-10"
               onClick={() => {
@@ -96,7 +98,7 @@ export default function AdminPageContent({
             >
               <RefreshCw size={14} />
               {t.retryLoading}
-            </button>
+            </Button>
           )}
         </div>
       )}

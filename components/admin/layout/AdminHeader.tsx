@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import Link from "next/link";
 import { ArrowUpRight, LayoutList, X } from "lucide-react";
 import type { Language } from "../../../lib/types";
@@ -22,7 +24,7 @@ export default function AdminHeader({
 
   return (
     <header className="h-16 flex items-center justify-between p-[0_34px_0_25px] text-admin-muted text-[0.8125rem] [@media(max-width:900px)]:p-[0_22px] [@media(max-width:900px)]:justify-start [@media(max-width:900px)]:gap-3 [@media(max-width:640px)]:p-[0_15px]!">
-      <button
+      <Button variant="unstyled"
         type="button"
         className="hidden bg-none border-0 [@media(max-width:900px)]:grid [@media(max-width:900px)]:place-items-center [@media(max-width:900px)]:size-11"
         onClick={onNavigationToggle}
@@ -30,7 +32,7 @@ export default function AdminHeader({
         aria-expanded={navigationOpen}
       >
         {navigationOpen ? <X size={20} /> : <LayoutList size={20} />}
-      </button>
+      </Button>
       <span className="[@media(max-width:900px)]:hidden">{t.workspace}</span>
       <label className="ms-auto me-4">
         <span className="sr-only">{t.dashboardLanguage}</span>

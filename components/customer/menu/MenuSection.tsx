@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useEffect, useMemo, useState } from "react";
 import { Clock3, Search, Utensils } from "lucide-react";
 import { cn } from "cn";
@@ -202,7 +204,7 @@ export default function MenuSection({
         >
           <h3 className="font-serif text-[1.75rem]">{t.error}</h3>
           <p>{t.errorHelp}</p>
-          <button
+          <Button variant="unstyled"
             className={cn(
               "inline-flex items-center justify-center gap-6 min-h-12.5 px-6 py-3.25 text-[0.9375rem] font-medium rounded-[30px] border border-transparent [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0",
               "bg-primary text-primary-foreground hover:not-disabled:bg-primary-strong",
@@ -210,13 +212,13 @@ export default function MenuSection({
             onClick={onRetry}
           >
             {t.retry}
-          </button>
+          </Button>
         </div>
       ) : filtered.length === 0 ? (
         <div className="flex min-h-67.5 flex-col items-center justify-center gap-5 text-center">
           <Search size={30} />
           <h3 className="font-serif text-[1.75rem]">{t.noResults}</h3>
-          <button
+          <Button variant="unstyled"
             className="inline-flex items-center gap-3.75 min-h-11 bg-transparent border-0 px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover"
             onClick={() => {
               setSearch("");
@@ -225,7 +227,7 @@ export default function MenuSection({
             }}
           >
             {t.clear}
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-x-15 gap-y-9 [@media(max-width:1100px)]:gap-x-8 [@media(max-width:760px)]:grid-cols-1 [@media(max-width:760px)]:gap-y-3.75">
@@ -239,6 +241,7 @@ export default function MenuSection({
               onSelect={selectItem}
               onQuickAdd={quickAdd}
               orderingEnabled={orderingEnabled}
+              canInspectUnavailable={!dineInMode}
             />
           ))}
         </div>

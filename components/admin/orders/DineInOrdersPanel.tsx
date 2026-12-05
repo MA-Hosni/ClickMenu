@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { cn } from "cn";
@@ -216,7 +218,7 @@ export default function DineInOrdersPanel() {
             aria-label={t.dineInOrdersViews}
           >
             {(["in_progress", "finished", "all"] as const).map((tab) => (
-              <button
+              <Button variant="unstyled"
                 type="button"
                 aria-pressed={state.view === tab}
                 className={cn(
@@ -229,7 +231,7 @@ export default function DineInOrdersPanel() {
                 onClick={() => { void controller.setView(tab); }}
               >
                 {t.dineInOrdersView[tab]}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-3.5 [@media(max-width:700px)]:justify-start [@media(max-width:700px)]:gap-2 [@media(max-width:700px)]:pt-2.5 [@media(max-width:700px)]:pb-2">
@@ -239,7 +241,7 @@ export default function DineInOrdersPanel() {
               aria-label={t.dineInScopeLabel}
             >
               {(["all", "today"] as const).map((scope) => (
-                <button
+                <Button variant="unstyled"
                   type="button"
                   key={scope}
                   aria-pressed={state.scope === scope}
@@ -252,13 +254,13 @@ export default function DineInOrdersPanel() {
                   onClick={() => { void controller.setScope(scope); }}
                 >
                   {scope === "today" ? t.dineInScopeToday : t.dineInScopeAllTime}
-                </button>
+                </Button>
               ))}
             </div>
             <span className="text-admin-muted text-[0.75rem] whitespace-nowrap [@media(max-width:700px)]:w-full">
               {checkedAt ? t.dineInChecked(checkedAt) : t.dineInCheckedNever}
             </span>
-            <button
+            <Button variant="unstyled"
               type="button"
               className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
               aria-pressed={soundEnabled}
@@ -266,8 +268,8 @@ export default function DineInOrdersPanel() {
             >
               {soundEnabled ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
               {soundEnabled ? t.dineInSoundOn : t.dineInSoundOff}
-            </button>
-            <button
+            </Button>
+            <Button variant="unstyled"
               type="button"
               className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
               onClick={() => void refreshAll()}
@@ -275,7 +277,7 @@ export default function DineInOrdersPanel() {
             >
               <RefreshCw size={16} aria-hidden="true" />
               {state.refreshing || state.backgroundRefreshing ? t.dineInOrdersRefreshing : t.dineInOrdersRefresh}
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -297,14 +299,14 @@ export default function DineInOrdersPanel() {
         {state.error && (
           <div className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 mb-4.5 text-[0.8125rem]" role="alert">
             <p className="m-0 text-admin-error">{t.dineInOrdersError}</p>
-            <button
+            <Button variant="unstyled"
               className="flex items-center gap-1.25 p-0 border-0 bg-transparent underline focus-visible:outline-offset-2"
               type="button"
               onClick={() => void refreshAll()}
               disabled={busy}
             >
               {t.dineInOrdersRetry}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -332,26 +334,26 @@ export default function DineInOrdersPanel() {
         {state.loadMoreError && (
           <div className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 mb-4.5 text-[0.8125rem]" role="alert">
             <p className="m-0 text-admin-error">{t.dineInOrdersMoreError}</p>
-            <button
+            <Button variant="unstyled"
               className="flex items-center gap-1.25 p-0 border-0 bg-transparent underline focus-visible:outline-offset-2"
               type="button"
               onClick={() => void controller.loadMore()}
               disabled={state.loadingMore}
             >
               {t.dineInOrdersRetry}
-            </button>
+            </Button>
           </div>
         )}
 
         {state.nextCursor && !state.loadMoreError && (
-          <button
+          <Button variant="unstyled"
             type="button"
             className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 mt-4 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
             onClick={() => void controller.loadMore()}
             disabled={state.loadingMore || state.refreshing || state.backgroundRefreshing}
           >
             {state.loadingMore ? t.dineInOrdersLoadingMore : t.dineInOrdersLoadMore}
-          </button>
+          </Button>
         )}
 
       </section>

@@ -1,6 +1,6 @@
 # Database schema
 
-The current schema is defined in db/schema.ts. The checked-in initial migration is drizzle/0000_init.sql; Drizzle metadata is in drizzle/meta/. PostgreSQL is accessed through Drizzle ORM and @neondatabase/serverless. This is the sole migration for a clean first database; it creates the current schema directly.
+The current schema is defined in `db/schema.ts`. Checked-in migrations and their snapshots are under `drizzle/` in timestamped directories. Apply the committed sequence with `npm run db:migrate`. PostgreSQL is accessed through Drizzle ORM using Neon by default, or the explicit local PostgreSQL driver.
 
 ## Tables
 
@@ -10,7 +10,7 @@ The current schema is defined in db/schema.ts. The checked-in initial migration 
 | menu_images | Random image ID primary key, S3 object key, content type, byte length, creation time |
 | image_upload_capacity | Singleton row (`id = 1`) reserving image slots; `image_count` constrained to 0–300 |
 | restaurant_tables | Random internal ID, case-insensitively unique label, unique SHA-256 QR token hash, QR version, latest rotation idempotency hash and encrypted recovery token, active state, created/updated timestamps |
-| orders | Legacy source table: order ID, `owner_id` partition, creation time, serialized JSON payload; retained unchanged |
+| orders | Legacy source table: order ID, legacy partition key, creation time, serialized JSON payload; retained for compatibility |
 | legacy_orders_archive | Copy of legacy order ID, original storage key as historical provenance, creation time, and exact JSON payload |
 | dine_in_orders | New normalized dine-in order header with tracking, idempotency-key, and request hashes, registered table reference and label snapshot, status, integer totals, optional customer name/notes, nullable encrypted tracking-token recovery envelope, and timestamps |
 | dine_in_order_items | New normalized item snapshots with product name/ID snapshot, quantity, integer prices at scale 1,000, line number, and immutable JSONB option snapshots |
@@ -43,17 +43,17 @@ Order status values are `pending`, `confirmed`, `preparing`, `completed`, `rejec
 
 Catalog item and option prices are integer amounts at scale 1,000. The authenticated price-review workflow validates the catalog and records an administrator attestation for the exact saved revision. It does not certify commercial correctness. Every catalog save clears that review. `POST /api/dine-in/orders` requires a persisted review matching the exact current catalog revision and validates it while holding the catalog row lock. The initial schema uses currency-neutral review metadata and has no currency column; historical legacy order JSON remains preserved and only a read-only, fulfillment-neutral projection is exposed in admin history.
 
-### Temporary legacy `owner_id` dependencies
+### Legacy order partition
 
 Only orders retain a temporary legacy storage partition. The sole runtime value comes from the server-only `LEGACY_RESTAURANT_STORAGE_KEY` in `lib/legacy-restaurant-key.ts`; it does not determine identity or authorization.
 
-- `db/schema.ts`: only `orders.ownerId` maps to `orders.owner_id`.
+- `db/schema.ts`: the retained legacy `orders` table includes its historical `owner_id` partition column.
 - `features/orders/legacy/order-store.ts`: `listOrders(ownerId, ...)` reads historical legacy records for the administrator history view; it has no write or status-update operation.
 - `app/api/admin/orders/route.ts` GET requires administrator authorization and returns a fulfillment-neutral projection. The legacy PATCH route has been removed.
 - `app/api/orders/route.ts` POST returns 410 and performs no catalog or storage operation.
-- The current initial schema retains only the legacy order `owner_id` partition used by the read-only history store; old account, catalog-owner, and image-owner schema is not part of the fresh database.
+- The current schema retains the legacy order partition only for compatibility with the read-only history store; normalized dine-in orders do not use it. Old account, catalog-owner, and image-owner schema is not part of the current database.
 
-Only the retained legacy order history uses the temporary `owner_id` partition. Catalog and image metadata are singleton/global records in the current schema.
+Only retained legacy order history uses the `owner_id` partition. It is a storage compatibility detail, not restaurant identity or authorization. Catalog and image metadata are singleton/global records in the current schema.
 
 ## Image object storage
 
@@ -87,7 +87,7 @@ Nullable tracking-token recovery envelope fields are part of the initial `dine_i
 
 ## Migrations
 
-`drizzle/0000_init.sql` is generated from the current `db/schema.ts` and creates all current tables, columns, constraints, and indexes for a clean database. It initializes the image-capacity singleton at zero. It deliberately omits data migration steps for legacy users, account credentials, old image payloads, and legacy-order archival because fresh databases do not contain those rows. The retained legacy order tables remain available for application history compatibility.
+The committed timestamped migrations describe the schema at their respective revisions; `db/schema.ts` is the current schema source. Apply the entire ordered migration set with `npm run db:migrate`. Migrations do not copy legacy users or images, nor archive records from an older database. They are intended for a clean setup unless the target's existing schema and migration history have been reviewed. The retained legacy order tables remain available for application history compatibility.
 
 After an intentional schema change, update db/schema.ts, generate and review SQL with:
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useEffect, useRef, useState } from "react";
 import { cn } from "cn";
 
@@ -49,7 +51,7 @@ export default function MenuCategoryNavigation({
       onScroll={measureTabs}
     >
       {categories.map((category) => (
-        <button
+        <Button variant="unstyled"
           key={category.id}
           aria-pressed={activeCategory === category.id}
           onClick={(event) => {
@@ -68,7 +70,7 @@ export default function MenuCategoryNavigation({
           )}
         >
           {category.label}
-        </button>
+        </Button>
       ))}
     </div>
   );

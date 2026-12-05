@@ -24,8 +24,9 @@ export default function DishPhoto({
     return (
       <div
         className={cn(
-          "bg-card flex flex-col items-center justify-center gap-3 text-center text-muted-foreground text-[0.8125rem]",
+          "photo-fallback bg-card flex flex-col items-center justify-center gap-3 text-center text-muted-foreground text-[0.8125rem]",
           className,
+          "flex flex-col items-center justify-center text-center",
         )}
         role="img"
         aria-label={alt}

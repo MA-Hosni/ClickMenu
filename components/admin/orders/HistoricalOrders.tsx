@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useEffect, useRef, useState } from "react";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
@@ -10,6 +12,7 @@ import {
 import type { HistoricalOrderRecord } from "../../../features/admin/historical-orders-archive";
 import { formatDineInTotal } from "../../../features/admin/dine-in-orders-list";
 import type { DineInOrderSummary } from "../../../features/admin/dine-in-orders-list";
+import { Input } from "../../ui/input";
 
 /** The status colour of a preserved order, matching the live board. */
 const STATUS_TEXT: Record<DineInOrderSummary["status"], string> = {
@@ -77,7 +80,7 @@ export default function HistoricalOrders() {
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 mt-1 mb-4.5 pb-4 border-b border-admin-line">
         <label>
           <span className="sr-only">{t.historicalOrdersSearch}</span>
-          <input
+          <Input
             className="min-h-10 min-w-75 max-w-full px-3 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
             type="search"
             value={query}
@@ -87,7 +90,7 @@ export default function HistoricalOrders() {
         </label>
         <label className="inline-flex items-center gap-1.75 text-admin-muted text-[0.75rem]">
           <span>{t.historicalOrdersFrom}</span>
-          <input
+          <Input
             className="min-h-10 px-2.5 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
             type="date"
             value={fromDate}
@@ -96,7 +99,7 @@ export default function HistoricalOrders() {
         </label>
         <label className="inline-flex items-center gap-1.75 text-admin-muted text-[0.75rem]">
           <span>{t.historicalOrdersTo}</span>
-          <input
+          <Input
             className="min-h-10 px-2.5 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
             type="date"
             value={toDate}
@@ -104,13 +107,13 @@ export default function HistoricalOrders() {
           />
         </label>
         {filtering && (
-          <button
+          <Button variant="unstyled"
             type="button"
             className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
             onClick={() => { setQuery(""); setFromDate(""); setToDate(""); }}
           >
             {t.historicalOrdersClearFilters}
-          </button>
+          </Button>
         )}
         <span className="ms-auto text-admin-muted text-[0.75rem] tabular-nums" role="status">
           {t.historicalOrdersCount(state.orders.length)}
@@ -125,13 +128,13 @@ export default function HistoricalOrders() {
       {state.error && (
         <div className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 mb-4.5 text-[0.8125rem]" role="alert">
           <p className="m-0 text-admin-error">{t.historicalOrdersError}</p>
-          <button
+          <Button variant="unstyled"
             className="flex items-center gap-1.25 p-0 border-0 bg-transparent underline"
             type="button"
             onClick={() => { void controller.setFilter({ query, fromDate, toDate }); }}
           >
             {t.dineInOrdersRetry}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -184,26 +187,26 @@ export default function HistoricalOrders() {
       {state.loadMoreError && (
         <div className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 mb-4.5 text-[0.8125rem]" role="alert">
           <p className="m-0 text-admin-error">{t.dineInOrdersMoreError}</p>
-          <button
+          <Button variant="unstyled"
             className="flex items-center gap-1.25 p-0 border-0 bg-transparent underline"
             type="button"
             onClick={() => { void controller.loadMore(); }}
             disabled={state.loadingMore}
           >
             {t.dineInOrdersRetry}
-          </button>
+          </Button>
         </div>
       )}
 
       {state.nextCursor && !state.loadMoreError && (
-        <button
+        <Button variant="unstyled"
           type="button"
           className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 mt-4 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
           onClick={() => { void controller.loadMore(); }}
           disabled={state.loadingMore}
         >
           {state.loadingMore ? t.dineInOrdersLoadingMore : t.dineInOrdersLoadMore}
-        </button>
+        </Button>
       )}
 
       {!!preserved?.length && (

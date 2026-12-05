@@ -569,23 +569,28 @@ html.motion-ok [data-reveal].is-in {
    Dialogs rise in and leave the way they came, quicker than they
    arrived. The cart slides from the side it lives on.
    ------------------------------------------------------------------ */
-dialog[data-modal][open] > * {
+[data-slot="dialog-content"][data-modal][data-open] {
   animation: dialog-rise var(--dur-standard) var(--ease-out);
 }
-dialog[data-modal][data-drawer][open] > * {
+[data-slot="sheet-content"][data-modal][data-drawer][data-open] {
   animation: drawer-in 300ms var(--ease-drawer);
 }
-dialog[data-modal][data-closing] > * {
+[data-slot="dialog-content"][data-modal][data-closed] {
   animation: dialog-out 180ms var(--ease-in) forwards;
 }
-dialog[data-modal][data-drawer][data-closing] > * {
+[data-slot="sheet-content"][data-modal][data-drawer][data-closed] {
   animation: drawer-out 200ms var(--ease-in) forwards;
 }
-[dir="rtl"] dialog[data-modal][data-drawer][open] > * {
+[dir="rtl"] [data-slot="sheet-content"][data-modal][data-drawer][data-open] {
   animation-name: drawer-in-rtl;
 }
-[dir="rtl"] dialog[data-modal][data-drawer][data-closing] > * {
+[dir="rtl"] [data-slot="sheet-content"][data-modal][data-drawer][data-closed] {
   animation-name: drawer-out-rtl;
+}
+[data-slot="sheet-content"][data-modal][data-drawer] {
+  right: 0;
+  left: auto;
+  inset-inline-end: auto;
 }
 
 /* ------------------------------------------------------------------

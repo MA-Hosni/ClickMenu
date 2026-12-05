@@ -1,7 +1,10 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useState } from "react";
 import { ArrowRight, KeyRound } from "lucide-react";
+import { Input } from "../../ui/input";
 import { localizeError, useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 
 async function signIn(password: string): Promise<void> {
@@ -58,7 +61,7 @@ export default function SignInPanel({
       >
         <label className="block text-[0.8125rem] font-medium mb-3.5">
           {t.passwordLabel}
-          <input
+          <Input
             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
             type="password"
             autoComplete="current-password"
@@ -68,7 +71,7 @@ export default function SignInPanel({
             onChange={(event) => setPassword(event.target.value)}
           />
         </label>
-        <button
+        <Button variant="unstyled"
           type="submit"
           className="w-full border border-transparent rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] bg-admin-ink text-admin-on-ink hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg! disabled:text-admin-disabled-ink! aria-busy:opacity-70 aria-busy:cursor-progress [@media(max-width:640px)]:min-h-11"
           aria-busy={busy}
@@ -76,7 +79,7 @@ export default function SignInPanel({
           <KeyRound size={16} />
           {busy ? t.checking : t.signIn}
           <ArrowRight size={16} />
-        </button>
+        </Button>
       </form>
       {error && (
         <p

@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useEffect, useRef } from "react";
 import { ShoppingBag } from "lucide-react";
 import Link from "next/link";
@@ -86,7 +88,7 @@ export default function RestaurantHeader({
             </select>
           </label>
           {showCart && (
-            <button
+            <Button variant="unstyled"
               ref={bagRef}
               className="flex items-center justify-center gap-2.5 rounded-[50px] border-0 bg-primary text-primary-foreground py-3.25 px-5 text-[0.875rem] min-h-11.5 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 [&.bump]:animate-[cart-bump_260ms_var(--ease-out)] [@media(max-width:760px)]:py-2.5 [@media(max-width:760px)]:px-3.25 [@media(max-width:760px)]:min-h-11 [@media(max-width:760px)]:gap-1.75 [@media(min-width:0px)_and_(max-width:350px)]:p-2.5"
               aria-label={`${t.cart} (${itemCount})`}
@@ -94,7 +96,7 @@ export default function RestaurantHeader({
             >
               <ShoppingBag size={20} />
               <span>{itemCount}</span>
-            </button>
+            </Button>
           )}
         </div>
       </header>

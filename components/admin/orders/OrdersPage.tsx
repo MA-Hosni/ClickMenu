@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "cn";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/tabs";
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import DineInOrdersPanel from "./DineInOrdersPanel";
 import HistoricalOrders from "./HistoricalOrders";
@@ -22,35 +23,42 @@ export default function OrdersPage() {
 
   return (
     <div className="block">
-      <div
-        className="inline-flex gap-0.75 m-0 mb-5.5 p-0.75 border border-admin-line rounded-[8px] bg-admin-quiet-bg"
-        role="group"
-        aria-label={t.orderSystemsLabel}
+      <Tabs
+        value={system}
+        onValueChange={(value) => {
+          if (value === "dine_in" || value === "historical") setSystem(value);
+        }}
       >
-        <button
-          type="button"
-          aria-pressed={system === "dine_in"}
-          className={cn(
-            SWITCH_BUTTON,
-            system === "dine_in" ? "bg-admin-ink text-admin-on-ink" : "hover:text-admin-ink",
-          )}
-          onClick={() => setSystem("dine_in")}
+        <TabsList
+          className="inline-flex gap-0.75 m-0 mb-5.5 p-0.75 border border-admin-line rounded-[8px] bg-admin-quiet-bg"
+          aria-label={t.orderSystemsLabel}
         >
-          {t.dineInOrdersTab}
-        </button>
-        <button
-          type="button"
-          aria-pressed={system === "historical"}
-          className={cn(
-            SWITCH_BUTTON,
-            system === "historical" ? "bg-admin-ink text-admin-on-ink" : "hover:text-admin-ink",
-          )}
-          onClick={() => setSystem("historical")}
-        >
-          {t.historicalOrdersTab}
-        </button>
-      </div>
-      {system === "dine_in" ? <DineInOrdersPanel /> : <HistoricalOrders />}
+          <TabsTrigger
+            value="dine_in"
+            className={cn(
+              SWITCH_BUTTON,
+              system === "dine_in" ? "bg-admin-ink text-admin-on-ink" : "hover:text-admin-ink",
+            )}
+          >
+            {t.dineInOrdersTab}
+          </TabsTrigger>
+          <TabsTrigger
+            value="historical"
+            className={cn(
+              SWITCH_BUTTON,
+              system === "historical" ? "bg-admin-ink text-admin-on-ink" : "hover:text-admin-ink",
+            )}
+          >
+            {t.historicalOrdersTab}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="dine_in">
+          <DineInOrdersPanel />
+        </TabsContent>
+        <TabsContent value="historical">
+          <HistoricalOrders />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

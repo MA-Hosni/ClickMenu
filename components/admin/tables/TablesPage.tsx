@@ -1,7 +1,10 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import { useTableManagement } from "../../../features/tables/useTableManagement";
+import { Input } from "../../ui/input";
 
 export default function TablesPage() {
   const { t } = useAdminCopy();
@@ -28,7 +31,7 @@ export default function TablesPage() {
       >
         <label className="block text-[0.8125rem] font-medium mb-5">
           {t.tableLabelField}
-          <input
+          <Input
             className="block w-full mt-2 min-h-10 border border-admin-control rounded-[6px] bg-admin-surface px-3 py-2.5 text-admin-ink text-[0.875rem] outline-offset-2 [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:text-[1rem]"
             value={newLabel}
             maxLength={40}
@@ -36,13 +39,13 @@ export default function TablesPage() {
             required
           />
         </label>
-        <button
+        <Button variant="unstyled"
           className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-transparent bg-admin-ink text-admin-on-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg disabled:text-admin-disabled-ink"
           type="submit"
           disabled={saving || !newLabel.trim()}
         >
           {t.createTable}
-        </button>
+        </Button>
       </form>
 
       <p className="text-[0.8125rem] bg-admin-notice-bg rounded-[6px] px-4 py-3.5 leading-[1.6] mb-6">{t.qrRecoveryHelp}</p>
@@ -60,14 +63,14 @@ export default function TablesPage() {
         </p>
       )}
       {pendingRotation && (
-        <button
+        <Button variant="unstyled"
           className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
           type="button"
           disabled={saving}
           onClick={() => void submitRotation(pendingRotation)}
         >
           {t.recoverTableQr}
-        </button>
+        </Button>
       )}
       {loading ? (
         <p role="status">{t.tablesLoading}</p>
@@ -89,7 +92,7 @@ export default function TablesPage() {
               >
                 <label className="block flex-[1_1_12rem] text-[0.8125rem] font-medium mb-5">
                   {t.tableLabelField}
-                  <input
+                  <Input
                     className="block w-full mt-2 min-h-10 border border-admin-control rounded-[6px] bg-admin-surface px-3 py-2.5 text-admin-ink text-[0.875rem] outline-offset-2 [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:text-[1rem]"
                     value={labels[table.id] ?? table.label}
                     maxLength={40}
@@ -99,13 +102,13 @@ export default function TablesPage() {
                     required
                   />
                 </label>
-                <button
+                <Button variant="unstyled"
                   className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
                   type="submit"
                   disabled={saving || labels[table.id] === table.label}
                 >
                   {t.saveTable}
-                </button>
+                </Button>
               </form>
               <div className="flex flex-wrap items-end justify-end gap-3 [@media(max-width:700px)]:justify-start">
                 <span
@@ -119,61 +122,61 @@ export default function TablesPage() {
                 </span>
                 {table.qrStatus === "active" ? (
                   <>
-                    <button
+                    <Button variant="unstyled"
                       className="inline-flex items-center gap-1.75 border-0 bg-transparent py-2 text-admin-ink text-[0.8125rem] hover:underline"
                       type="button"
                       disabled={saving || Boolean(pendingRotation)}
                       onClick={() => void updateTable(table, { isActive: false })}
                     >
                       {t.deactivateTable}
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="unstyled"
                       className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
                       type="button"
                       disabled={saving || Boolean(pendingRotation)}
                       onClick={() => void rotateQr(table)}
                     >
                       {t.rotateTableQr}
-                    </button>
+                    </Button>
                   </>
                 ) : table.qrStatus === "inactive" ? (
                   <>
-                    <button
+                    <Button variant="unstyled"
                       className="inline-flex items-center gap-1.75 border-0 bg-transparent py-2 text-admin-ink text-[0.8125rem] hover:underline"
                       type="button"
                       disabled={saving || Boolean(pendingRotation)}
                       onClick={() => void updateTable(table, { isActive: true })}
                     >
                       {t.activateTable}
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="unstyled"
                       className="inline-flex items-center gap-1.75 border-0 bg-transparent py-2 text-admin-ink text-[0.8125rem] hover:underline"
                       type="button"
                       disabled={saving || Boolean(pendingRotation)}
                       onClick={() => void deleteQr(table)}
                     >
                       {t.deleteTableQr}
-                    </button>
+                    </Button>
                   </>
                 ) : (
-                  <button
+                  <Button variant="unstyled"
                     className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
                     type="button"
                     disabled={saving || Boolean(pendingRotation)}
                     onClick={() => void generateQr(table)}
                   >
                     {t.generateTableQr}
-                  </button>
+                  </Button>
                 )}
                 {table.qrStatus === "active" && table.qrVersion > 1 && (
-                  <button
+                  <Button variant="unstyled"
                     className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
                     type="button"
                     disabled={saving || Boolean(pendingRotation)}
                     onClick={() => void recoverLatestQr(table)}
                   >
                     {t.recoverLatestQr}
-                  </button>
+                  </Button>
                 )}
               </div>
             </article>
@@ -184,22 +187,22 @@ export default function TablesPage() {
       {selectedQr && (
         <section className="mt-8" data-table-qr-section aria-label={t.tableQrReady}>
           <div className="flex flex-wrap items-end justify-end gap-3 mb-4">
-            <button
+            <Button variant="unstyled"
               className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
               type="button"
               disabled={!currentQrSvg}
               onClick={downloadQr}
             >
               {t.downloadTableQr}
-            </button>
-            <button
+            </Button>
+            <Button variant="unstyled"
               className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-transparent bg-admin-ink text-admin-on-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg disabled:text-admin-disabled-ink"
               type="button"
               disabled={!currentQrSvg}
               onClick={() => window.print()}
             >
               {t.printTableQr}
-            </button>
+            </Button>
           </div>
           <div
             className="grid w-[min(100%,26rem)] mx-auto justify-items-center gap-2 bg-white p-8 text-[#252b20] text-center border border-[#e5e7df] rounded-[1rem]"

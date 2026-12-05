@@ -1,6 +1,9 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { Input } from "../../ui/input";
 import { pickText } from "../../../lib/text";
 import type { Language, MenuCategory, MenuItem } from "../../../lib/types";
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
@@ -50,7 +53,7 @@ export default function CategoriesPanel({
           <p className="text-[0.8125rem] text-admin-muted leading-[1.65] m-0 max-w-115">
             {t.sectionsNote}
           </p>
-          <button
+          <Button variant="unstyled"
             type="button"
             className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
             disabled={categories.length >= MAX_CATEGORIES}
@@ -66,7 +69,7 @@ export default function CategoriesPanel({
           >
             <Plus size={16} />
             {t.addSection}
-          </button>
+          </Button>
         </div>
         {categories.map((entry, index) => {
           const count = used(entry.id);
@@ -82,7 +85,7 @@ export default function CategoriesPanel({
                     key={language}
                   >
                     {t.translationLanguages[language]}
-                    <input
+                    <Input
                       className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                       dir={language === "ar" ? "rtl" : "ltr"}
                       maxLength={60}
@@ -95,7 +98,7 @@ export default function CategoriesPanel({
               </div>
               <div className="flex items-center gap-1 text-[0.8125rem] text-admin-muted">
                 <span className="min-w-16">{t.dishesInSection(count)}</span>
-                <button
+                <Button variant="unstyled"
                   type="button"
                   className="border-0 bg-none w-6.25 h-10 grid place-items-center mt-2.5 disabled:opacity-35"
                   aria-label={t.moveUp(nameOf(entry))}
@@ -103,8 +106,8 @@ export default function CategoriesPanel({
                   onClick={() => move(index, -1)}
                 >
                   <ArrowUp size={16} />
-                </button>
-                <button
+                </Button>
+                <Button variant="unstyled"
                   type="button"
                   className="border-0 bg-none w-6.25 h-10 grid place-items-center mt-2.5 disabled:opacity-35"
                   aria-label={t.moveDown(nameOf(entry))}
@@ -112,8 +115,8 @@ export default function CategoriesPanel({
                   onClick={() => move(index, 1)}
                 >
                   <ArrowDown size={16} />
-                </button>
-                <button
+                </Button>
+                <Button variant="unstyled"
                   type="button"
                   className="border-0 bg-none w-6.25 h-10 grid place-items-center justify-center mt-2.5 p-[8px_0] gap-1.75 text-[0.8125rem]! text-admin-error disabled:text-admin-muted disabled:opacity-35"
                   aria-label={t.deleteSection(nameOf(entry))}
@@ -125,7 +128,7 @@ export default function CategoriesPanel({
                   }}
                 >
                   <Trash2 size={16} />
-                </button>
+                </Button>
               </div>
             </section>
           );

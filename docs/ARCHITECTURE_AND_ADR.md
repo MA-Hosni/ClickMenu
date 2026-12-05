@@ -60,7 +60,7 @@ The legacy WhatsApp checkout was removed. The normalized dine-in browser harness
 - POST /api/orders is retired and always returns 410 without reading or writing order data. GET /api/admin/orders exposes only an authenticated, read-only projection of retained historical records.
 - Admin handlers validate the singleton administrator from the hashed session cookie, not request payloads.
 - The singleton administrator password uses an Argon2id hash initialized/reset by an interactive server-side CLI. Hashed session tokens and credential versions are stored in PostgreSQL. Session cookies are HttpOnly and SameSite=Lax; HTTPS requests also receive Secure.
-- `owner_id` remains temporarily only as a server-side legacy partition key in the order store. It is not identity or authorization and is scheduled for removal with the later order persistence phase.
+- The retained legacy `orders` table and adapter still use a server-only partition key for compatibility. It is not administrator identity or authorization. The normalized dine-in order tables and stores do not use an owner ID.
 - Mutation requests use same-origin validation.
 - Menu photo bytes live in private S3-compatible object storage; PostgreSQL stores image IDs and metadata. The server image route retrieves object bytes without exposing storage credentials.
 - The /menu metadata lookup is request-time because it uses searchParams and a database lookup. Failure does not prevent the menu route itself from rendering.

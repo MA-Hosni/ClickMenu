@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { cn } from "cn";
@@ -229,9 +231,9 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
               </p>
             )}
             <div className="flex flex-wrap gap-2.5">
-              <button className="inline-flex min-h-12.5 flex-[1_1_150px] items-center justify-center gap-6 rounded-[30px] border border-border bg-transparent px-6 py-3.25 text-[0.9375rem] font-medium hover:bg-card [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" type="button" onClick={() => void saveOrShareTrackingLink(false)}>{t.trackingCopyLink}</button>
-              <button className="inline-flex min-h-12.5 flex-[1_1_150px] items-center justify-center gap-6 rounded-[30px] border border-border bg-transparent px-6 py-3.25 text-[0.9375rem] font-medium hover:bg-card [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" type="button" onClick={() => void saveOrShareTrackingLink(true)}>{t.trackingShareLink}</button>
-              <button className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" type="button" onClick={forgetOrder}>{t.trackingForgetOrder}</button>
+              <Button variant="unstyled" className="inline-flex min-h-12.5 flex-[1_1_150px] items-center justify-center gap-6 rounded-[30px] border border-border bg-transparent px-6 py-3.25 text-[0.9375rem] font-medium hover:bg-card [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" type="button" onClick={() => void saveOrShareTrackingLink(false)}>{t.trackingCopyLink}</Button>
+              <Button variant="unstyled" className="inline-flex min-h-12.5 flex-[1_1_150px] items-center justify-center gap-6 rounded-[30px] border border-border bg-transparent px-6 py-3.25 text-[0.9375rem] font-medium hover:bg-card [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" type="button" onClick={() => void saveOrShareTrackingLink(true)}>{t.trackingShareLink}</Button>
+              <Button variant="unstyled" className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" type="button" onClick={forgetOrder}>{t.trackingForgetOrder}</Button>
             </div>
             <p className="text-[0.86rem] leading-normal text-muted-foreground">{t.trackingRecoveryScope}</p>
           </>
@@ -243,14 +245,14 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
           <p role="status">{t.trackingLoading}</p>
         )}
         {linkActionMessage && <p role="status">{linkActionMessage}</p>}
-        <button
+        <Button variant="unstyled"
           className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5"
           type="button"
           disabled={!tokenResolved || refreshing}
           onClick={() => void refresh()}
         >
           {refreshing ? t.trackingRefreshing : t.trackingRefresh}
-        </button>
+        </Button>
         {status && isTerminalCustomerOrderStatus(status.status) && (
           <p className="mt-4.5 mb-5.5 text-[0.875rem] text-muted-foreground">{t.trackingTerminalNote}</p>
         )}

@@ -3,6 +3,8 @@
 import { ExternalLink } from "lucide-react";
 import type { Catalog } from "../../../lib/types";
 import { useAdmin } from "../../../features/admin/AdminProvider";
+import { Input } from "../../ui/input";
+import { Textarea } from "../../ui/textarea";
 
 export default function RestaurantPage() {
   const { user, catalog, updateCatalog, clearNotice, t } = useAdmin();
@@ -28,7 +30,7 @@ export default function RestaurantPage() {
                       <div className="p-5 bg-admin-panel rounded-[8px] [@media(max-width:640px)]:p-4.5">
                         <label className="block text-[0.8125rem] font-medium mb-5 last:mb-0">
                           {t.restaurantName}
-                          <input
+                          <Input
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                             maxLength={100}
                             value={catalog.settings.name}
@@ -37,7 +39,7 @@ export default function RestaurantPage() {
                         </label>
                         <label className="block text-[0.8125rem] font-medium mb-5 last:mb-0">
                           {t.tagline}
-                          <input
+                          <Input
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                             maxLength={150}
                             value={catalog.settings.tagline}
@@ -48,7 +50,7 @@ export default function RestaurantPage() {
                         </label>
                         <label className="block text-[0.8125rem] font-medium mb-5 last:mb-0">
                           {t.about}
-                          <textarea
+                          <Textarea
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 resize-y leading-[1.6] [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                             rows={4}
                             maxLength={1000}
@@ -72,7 +74,7 @@ export default function RestaurantPage() {
                       <div className="p-5 bg-admin-panel rounded-[8px] [@media(max-width:640px)]:p-4.5">
                         <label className="block text-[0.8125rem] font-medium mb-5 last:mb-0">
                           {t.address}
-                          <input
+                          <Input
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                             maxLength={300}
                             value={catalog.settings.address}
@@ -81,7 +83,7 @@ export default function RestaurantPage() {
                         </label>
                         <label className="block text-[0.8125rem] font-medium mb-5 last:mb-0">
                           {t.hours}
-                          <input
+                          <Input
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                             maxLength={300}
                             value={catalog.settings.hours}
@@ -112,7 +114,7 @@ export default function RestaurantPage() {
                       <div className="p-5 bg-admin-panel rounded-[8px] [@media(max-width:640px)]:p-4.5">
                         <label className="block text-[0.8125rem] font-medium mb-5 last:mb-0">
                           {t.websiteAddress}
-                          <input
+                          <Input
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                             type="url"
                             placeholder="https://your-cafe.com"

@@ -62,7 +62,7 @@ Customer presentation grouped under restaurant, menu, cart, ordering, and shared
 
 ### components/ui/
 
-Generic interface primitives without ClickMenu-specific business behavior. This project compiles plain CSS only; Tailwind is installed but no utility class is ever generated, so a primitive carries its own class names and `app/globals.css` defines them.
+Generic interface primitives without ClickMenu-specific business behavior. The configured shadcn style is `base-maia`, with `@base-ui/react` as its underlying component implementation. Tailwind CSS v4 utilities and semantic theme tokens are available through the PostCSS integration and `app/globals.css`.
 
 ### features/admin/
 

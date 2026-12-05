@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useState } from "react";
 import { Check, ChefHat, ChevronRight, X } from "lucide-react";
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
@@ -74,7 +76,7 @@ export default function DineInOrderTicket({
       className={`relative pt-4 pr-0 pb-4.5 pl-4 text-[0.8125rem] cursor-pointer border-b border-admin-line border-s-[3px] ${STATUS_RAIL[order.status]}`}
       onClick={() => onOpen(order.orderId)}
     >
-      <button
+      <Button variant="unstyled"
         type="button"
         className="group grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-4.5 gap-y-1 p-0 border-0 bg-transparent text-admin-ink text-start cursor-pointer focus-visible:outline-offset-2"
         aria-label={t.dineInOrderOpen(t.dineInTable(order.tableLabel), customer)}
@@ -112,7 +114,7 @@ export default function DineInOrderTicket({
           )}
         </span>
         <ChevronRight className="self-center text-admin-control group-hover:text-admin-accent" size={18} aria-hidden="true" />
-      </button>
+      </Button>
 
       <ul className="grid gap-1.5 mt-3.5 mb-0 p-0 list-none">
         {order.items.map((item, index) => (
@@ -140,7 +142,7 @@ export default function DineInOrderTicket({
         onClick={(event) => { event.stopPropagation(); }}
       >
         {availableActions.includes("confirm_and_prepare") && (
-          <button
+          <Button variant="unstyled"
             type="button"
             className={CARD_ACTION_PRIMARY}
             disabled={busy}
@@ -148,10 +150,10 @@ export default function DineInOrderTicket({
           >
             <ChefHat size={16} aria-hidden="true" />
             {updating ? t.dineInOrderUpdating : t.dineInOrderConfirmPrepare}
-          </button>
+          </Button>
         )}
         {statusActions.map((target) => (
-          <button
+          <Button variant="unstyled"
             type="button"
             className={CARD_ACTION_PRIMARY}
             key={target}
@@ -160,7 +162,7 @@ export default function DineInOrderTicket({
           >
             {target === "completed" ? <Check size={16} aria-hidden="true" /> : <ChefHat size={16} aria-hidden="true" />}
             {updating ? t.dineInOrderUpdating : t.dineInOrderActions[target]}
-          </button>
+          </Button>
         ))}
         {availableActions.includes("rejected") && (confirmingReject ? (
           <div
@@ -169,22 +171,22 @@ export default function DineInOrderTicket({
             aria-label={t.dineInRejectConfirmPrompt}
           >
             <span className="flex-[1_0_100%] mb-0.5 text-admin-ink">{t.dineInRejectConfirmPrompt}</span>
-            <button
+            <Button variant="unstyled"
               type="button"
               className="inline-flex items-center justify-center gap-2 min-h-11 px-3.5 py-2.25 border border-admin-error rounded-[6px] bg-admin-error text-white cursor-pointer hover:brightness-[0.92] focus-visible:outline-offset-2"
               disabled={busy}
               onClick={() => onAction(order.orderId, { status: "rejected" })}
             >
               <X size={16} aria-hidden="true" />{t.dineInRejectConfirmed}
-            </button>
-            <button type="button" className={CARD_ACTION_SECONDARY} disabled={busy} onClick={() => setConfirmingReject(false)}>
+            </Button>
+            <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy} onClick={() => setConfirmingReject(false)}>
               {t.dineInKeepOrder}
-            </button>
+            </Button>
           </div>
         ) : (
-          <button type="button" className={CARD_ACTION_SECONDARY} disabled={busy} onClick={() => setConfirmingReject(true)}>
+          <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy} onClick={() => setConfirmingReject(true)}>
             <X size={16} aria-hidden="true" />{t.dineInOrderActions.rejected}
-          </button>
+          </Button>
         ))}
       </div>
 

@@ -1,9 +1,12 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useRef, useState } from "react";
 import { ImageUp, Link2 } from "lucide-react";
 import { MAX_IMAGE_BYTES } from "@/features/catalog/images/image-constants";
 import { localizeError, useAdminCopy } from "../../../features/admin/i18n/admin-copy";
+import { Input } from "../../ui/input";
 
 /** Thrown when even the smallest JPEG is over the server's limit. */
 class PhotoTooDetailed extends Error {}
@@ -75,7 +78,7 @@ export default function PhotoField({
     <div className="block text-[0.8125rem] font-medium mb-5">
       <span className="block">{t.photo}</span>
       <div className="flex flex-wrap items-center gap-[8px_18px] mt-2">
-        <button
+        <Button variant="unstyled"
           type="button"
           className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
           onClick={() => input.current?.click()}
@@ -83,8 +86,8 @@ export default function PhotoField({
         >
           <ImageUp size={16} />
           {uploading ? t.uploading : t.uploadPhoto}
-        </button>
-        <button
+        </Button>
+        <Button variant="unstyled"
           type="button"
           className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
           onClick={() => setShowLink((open) => !open)}
@@ -92,15 +95,15 @@ export default function PhotoField({
         >
           <Link2 size={15} />
           {t.useLink}
-        </button>
+        </Button>
         {value && (
-          <button
+          <Button variant="unstyled"
             type="button"
             className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
             onClick={() => onChange(null)}
           >
             {t.removePhoto}
-          </button>
+          </Button>
         )}
       </div>
       <input
@@ -114,7 +117,7 @@ export default function PhotoField({
         }}
       />
       {showLink && (
-        <input
+          <Input
           className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
           aria-label={t.photoLink}
           value={value ?? ""}

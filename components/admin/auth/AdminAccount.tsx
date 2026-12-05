@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { useRouter } from "next/navigation";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 
@@ -32,13 +34,13 @@ export default function AdminAccount() {
         </div>
       </div>
       {user && (
-        <button
+        <Button variant="unstyled"
           type="button"
           className="border-0 bg-none p-0"
           onClick={() => void handleSignOut()}
         >
           {t.signOut}
-        </button>
+        </Button>
       )}
     </>
   );

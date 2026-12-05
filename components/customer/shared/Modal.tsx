@@ -1,8 +1,17 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import type { ReactNode } from "react";
-import { cn } from "cn";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "../../ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+} from "../../ui/sheet";
 
 export default function Modal({
   open,
@@ -17,59 +26,47 @@ export default function Modal({
   label: string;
   drawer?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const initialFocus = useRef<HTMLDivElement>(null);
+  const content = (
+    <div
+      ref={initialFocus}
+      data-modal-inner
+      tabIndex={-1}
+      className="focus:outline-none"
+    >
+      {children}
+    </div>
+  );
 
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    if (open && !element.open) {
-      element.showModal();
-      element.querySelector<HTMLElement>("[data-modal-inner]")?.focus();
-    } else if (!open && element.open) {
-      element.setAttribute("data-closing", "");
-      const finish = () => {
-        element.removeAttribute("data-closing");
-        if (element.open) element.close();
-      };
-      const timer = setTimeout(finish, 220);
-      element.addEventListener("animationend", finish, { once: true });
-      return () => {
-        clearTimeout(timer);
-        element.removeAttribute("data-closing");
-      };
-    }
-    if (open) {
-      const oldOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = oldOverflow;
-      };
-    }
-  }, [open]);
+  if (drawer) {
+    return (
+      <Sheet open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
+        <SheetContent
+          initialFocus={initialFocus}
+          data-modal=""
+          data-drawer=""
+          side="right"
+          showCloseButton={false}
+          className="h-svh! max-h-svh! w-[min(500px,100%)]! max-w-none! overflow-y-auto! rounded-none! border-0! bg-background! p-0! text-foreground! shadow-none!"
+        >
+          <SheetTitle className="sr-only">{label}</SheetTitle>
+          {content}
+        </SheetContent>
+      </Sheet>
+    );
+  }
 
   return (
-    <dialog
-      ref={ref}
-      aria-label={label}
-      data-modal=""
-      data-drawer={drawer ? "" : undefined}
-      className={cn(
-        "border-0 bg-background p-0 text-foreground max-h-[92svh] overscroll-contain backdrop:bg-scrim dark:shadow-[inset_0_1px_0_#ffffff0f]",
-        drawer
-          ? "fixed inset-y-0 right-0 left-auto m-0 h-svh max-h-svh w-[min(500px,100%)] rounded-none"
-          : "w-[min(520px,calc(100%-28px))] rounded-[6px]",
-      )}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div data-modal-inner tabIndex={-1} className="focus:outline-none">
-        {children}
-      </div>
-    </dialog>
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
+      <DialogContent
+        initialFocus={initialFocus}
+        data-modal=""
+        showCloseButton={false}
+        className="block max-h-[92svh] w-[min(520px,calc(100%-28px))] max-w-none overflow-y-auto overscroll-contain rounded-[6px] border-0 bg-background p-0 text-base text-foreground shadow-none ring-0 dark:shadow-[inset_0_1px_0_#ffffff0f]"
+      >
+        <DialogTitle className="sr-only">{label}</DialogTitle>
+        {content}
+      </DialogContent>
+    </Dialog>
   );
 }

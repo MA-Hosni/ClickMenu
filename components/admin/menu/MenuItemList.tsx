@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { ChevronRight, Plus, Search } from "lucide-react";
 import type { Category, Language, MenuCategory, MenuItem } from "../../../lib/types";
 import { formatPrice } from "../../../lib/cart";
@@ -7,6 +9,7 @@ import { pickText } from "../../../lib/text";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import { cn } from "cn";
 import DishPhoto from "@/components/customer/shared/DishPhoto";
+import { Input } from "../../ui/input";
 
 const label = (text: { en: string; fr: string; ar: string }, language: Language) => pickText(text, language);
 
@@ -45,7 +48,7 @@ export default function MenuItemList({
                       className="flex gap-6.5 border-b border-admin-line overflow-x-auto scrollbar-thin [@media(max-width:640px)]:gap-5.5"
                       aria-label={t.filterCategories}
                     >
-                      <button
+                      <Button variant="unstyled"
                         type="button"
                         className={cn(
                           "text-admin-muted bg-none border-0 border-b-2 border-b-transparent p-[10px_0_13px] whitespace-nowrap text-[0.8125rem] [@media(max-width:640px)]:min-h-11",
@@ -54,9 +57,9 @@ export default function MenuItemList({
                         onClick={() => onFilterChange("all")}
                       >
                         {t.allDishes}
-                      </button>
+                      </Button>
                       {categories.map((category) => (
-                        <button
+                        <Button variant="unstyled"
                           type="button"
                           key={category.id}
                           className={cn(
@@ -67,13 +70,13 @@ export default function MenuItemList({
                           onClick={() => onFilterChange(category.id)}
                         >
                           {label(category.name, uiLanguage)}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                     <div className="mt-6 mb-3 flex items-center justify-between gap-5 [@media(max-width:640px)]:gap-3 [@media(max-width:640px)]:mt-5">
                       <label className="border border-admin-control rounded-[6px] flex items-center gap-2 p-[0_10px] max-w-75 w-full h-9 text-admin-muted focus-within:outline-2 focus-within:outline-admin-accent focus-within:outline-offset-2 [@media(max-width:640px)]:h-11">
                         <Search size={17} />
-                        <input
+                        <Input
                           className="w-full border-0 outline-0 bg-none text-[0.8125rem] text-admin-ink"
                           type="search"
                           aria-label={t.searchDishes}
@@ -92,7 +95,7 @@ export default function MenuItemList({
                           </p>
                         )}
                         {user && (
-                          <button
+                          <Button variant="unstyled"
                             className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
                             type="button"
                             onClick={onAddItem}
@@ -100,7 +103,7 @@ export default function MenuItemList({
                           >
                             <Plus size={16} />
                             {t.addDish}
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -142,7 +145,7 @@ export default function MenuItemList({
                             <span className="text-end text-[0.8125rem] whitespace-nowrap tabular-nums [@media(max-width:640px)]:col-start-2 [@media(max-width:640px)]:row-start-1 [@media(max-width:640px)]:self-end">
                               {formatPrice(item.price, uiLanguage)} TND
                             </span>
-                            <button
+                            <Button variant="unstyled"
                               type="button"
                               className={cn(
                                 "border-0 bg-none p-[6px_0] flex items-center gap-1.75 text-[0.8125rem]! text-admin-ink text-start [@media(max-width:640px)]:col-start-2 [@media(max-width:640px)]:row-start-2 [@media(max-width:640px)]:text-[0.6875rem]! [@media(max-width:640px)]:justify-end [@media(max-width:640px)]:min-h-8 [@media(max-width:640px)]:gap-1.25",
@@ -164,15 +167,15 @@ export default function MenuItemList({
                                 )}
                               />
                               {item.available ? t.available : t.soldOut}
-                            </button>
+                            </Button>
                             {user ? (
-                              <button
+                              <Button variant="unstyled"
                                 className="flex items-center justify-end gap-0.75 bg-none border-0 text-[0.8125rem]! p-[8px_0] [@media(max-width:640px)]:col-start-1 [@media(max-width:640px)]:col-end-3 [@media(max-width:640px)]:row-start-3 [@media(max-width:640px)]:min-h-8.5 rtl:[&>svg.lucide-chevron-right]:-scale-x-100"
                                 type="button"
                                 onClick={() => onSelectItem?.(item.id)}
                               >
                                 {t.edit} <ChevronRight size={14} />
-                              </button>
+                              </Button>
                             ) : (
                               <span className="text-[0.6875rem] text-admin-muted text-end [@media(max-width:640px)]:hidden">
                                 {t.preview}
@@ -183,7 +186,7 @@ export default function MenuItemList({
                       ) : (
                         <div className="p-[30px_0]">
                           <p className="mb-2.5">{t.noMatches}</p>
-                          <button
+                          <Button variant="unstyled"
                             type="button"
                             className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
                             onClick={() => {
@@ -191,7 +194,7 @@ export default function MenuItemList({
                             }}
                           >
                             {t.showAll}
-                          </button>
+                          </Button>
                         </div>
                       )}
                     </div>

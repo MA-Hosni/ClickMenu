@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+
 import { Leaf, Plus } from "lucide-react";
 import { cn } from "cn";
 import type { Language, MenuItem } from "../../../lib/types";
@@ -16,6 +18,7 @@ export default function MenuItemCard({
   onSelect,
   onQuickAdd,
   orderingEnabled = true,
+  canInspectUnavailable = false,
 }: {
   item: MenuItem;
   language: Language;
@@ -24,6 +27,7 @@ export default function MenuItemCard({
   onSelect: (item: MenuItem) => void;
   onQuickAdd: (item: MenuItem) => void;
   orderingEnabled?: boolean;
+  canInspectUnavailable?: boolean;
 }) {
   const t = copy[language];
   const Heading = headingLevel;
@@ -34,18 +38,18 @@ export default function MenuItemCard({
       data-reveal="item"
       style={{ "--reveal-i": index % 4 } as React.CSSProperties}
     >
-      <button
+      <Button variant="unstyled"
         className={cn(
           "p-0 border-0 bg-card overflow-hidden rounded-lg flex-[0_0_180px] w-45 h-45 [@media(max-width:1100px)]:w-35 [@media(max-width:1100px)]:h-37.5 [@media(max-width:1100px)]:flex-[0_0_140px] [@media(max-width:760px)]:w-28 [@media(max-width:760px)]:h-32.5 [@media(max-width:760px)]:flex-[0_0_112px] [@media(max-width:350px)]:w-22.5! [@media(max-width:350px)]:flex-[0_0_90px]!",
           "[&>img]:w-full [&>img]:h-full [&>img]:[transition:transform_0.3s] [&>div]:w-full [&>div]:h-full [&>div]:[transition:transform_0.3s] [@media(hover:hover)_and_(pointer:fine)]:hover:[&>img]:transform-[scale(1.04)]",
           !item.available && "grayscale-[0.7]",
         )}
-        disabled={!item.available}
+        disabled={!item.available && !canInspectUnavailable}
         onClick={() => onSelect(item)}
         aria-label={`${t.customize}: ${pickText(item.name, language)}`}
       >
         <Photo src={item.image} alt={pickText(item.name, language)} />
-      </button>
+      </Button>
       <div className="flex flex-col flex-1 min-w-0 py-0.75">
         <div className="flex items-center gap-2.5">
           <Heading className="font-sans font-medium tracking-normal text-[1.125rem] leading-[1.3]">
@@ -63,7 +67,7 @@ export default function MenuItemCard({
             {formatPrice(item.price, language)} TND
           </strong>
           {orderingEnabled && (
-            <button
+            <Button variant="unstyled"
               className={cn(
                 "flex items-center gap-2.5 min-h-11 rounded-[30px] border border-primary bg-primary text-primary-foreground font-medium text-[0.9375rem] py-1.75 px-4 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] hover:not-disabled:bg-primary-strong hover:not-disabled:border-primary-strong active:not-disabled:scale-[0.97] active:not-disabled:translate-y-0 motion-reduce:active:not-disabled:scale-none motion-reduce:active:not-disabled:translate-y-0",
                 item.available
@@ -82,7 +86,12 @@ export default function MenuItemCard({
               ) : (
                 t.sold
               )}
-            </button>
+            </Button>
+          )}
+          {!orderingEnabled && !item.available && (
+            <span className="border-0 bg-transparent text-muted-foreground font-normal text-[0.8125rem] whitespace-nowrap py-2 px-0">
+              {t.sold}
+            </span>
           )}
         </div>
       </div>

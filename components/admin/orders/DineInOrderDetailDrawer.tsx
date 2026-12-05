@@ -9,6 +9,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "../../ui/sheet";
+import { Button } from "../../ui/button";
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import {
   createDineInOrderDetailController,
@@ -95,15 +96,19 @@ export default function DineInOrderDetailDrawer({
             {t.dineInOrderDetailDescription}
           </SheetDescription>
         </div>
-        <SheetClose asChild>
-          <button
-            type="button"
-            className="flex-none size-11 border-admin-control bg-admin-surface text-admin-ink"
-            aria-label={t.dineInOrderClose}
-          >
-            <X size={20} aria-hidden="true" />
-          </button>
-        </SheetClose>
+        <SheetClose
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="flex-none size-11 border-admin-control bg-admin-surface text-admin-ink"
+              aria-label={t.dineInOrderClose}
+            >
+              <X size={20} aria-hidden="true" />
+            </Button>
+          }
+        />
       </SheetHeader>
 
       {state.loading && (
@@ -116,14 +121,14 @@ export default function DineInOrderDetailDrawer({
           role="alert"
         >
           <p className="m-0 text-admin-error">{t.dineInOrderDetailError}</p>
-          <button
+          <Button variant="unstyled"
             className="flex min-h-10 items-center gap-1.25 p-0 border-0 bg-transparent underline"
             type="button"
             onClick={() => void controller.retry()}
           >
             <RefreshCw size={14} aria-hidden="true" />
             {t.dineInOrderDetailRetry}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -137,14 +142,14 @@ export default function DineInOrderDetailDrawer({
             <a className="inline-block ms-2.5" href="/admin/login">{t.dineInOrderSignInAgain}</a>
           )}
           {(state.statusError === "unavailable" || state.statusError === "network" || state.statusError === "unexpected") && (
-            <button
+            <Button variant="unstyled"
               className="flex min-h-10 items-center gap-1.25 p-0 border-0 bg-transparent underline"
               type="button"
               onClick={() => void refreshStatus()}
               disabled={state.loading}
             >
               {t.dineInOrderRefreshStatus}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -194,14 +199,14 @@ export default function DineInOrderDetailDrawer({
           {listStatusChanged && (
             <p className="flex flex-wrap items-center gap-2.5 mt-4.5 mb-0" role="status">
               {t.dineInOrderStatusChanged}
-              <button
+              <Button variant="unstyled"
                 type="button"
                 className={SECONDARY_BUTTON}
                 onClick={() => void controller.retry()}
                 disabled={state.loading}
               >
                 {t.dineInOrderRefreshDetails}
-              </button>
+              </Button>
             </p>
           )}
 
@@ -221,7 +226,7 @@ export default function DineInOrderDetailDrawer({
                       <p className="flex-[1_0_100%] mb-0.5 text-admin-ink">
                         {targetStatus === "rejected" ? t.dineInRejectConfirmPrompt : t.dineInCancelConfirmPrompt}
                       </p>
-                      <button
+                      <Button variant="unstyled"
                         type="button"
                         className={DESTRUCTIVE_BUTTON}
                         onClick={() => void updateStatus(targetStatus)}
@@ -229,19 +234,19 @@ export default function DineInOrderDetailDrawer({
                       >
                         <X size={16} aria-hidden="true" />
                         {targetStatus === "rejected" ? t.dineInRejectConfirmed : t.dineInCancelConfirmed}
-                      </button>
-                      <button
+                      </Button>
+                      <Button variant="unstyled"
                         type="button"
                         className={SECONDARY_BUTTON}
                         onClick={() => setConfirmTarget(null)}
                         disabled={state.statusUpdating || state.loading}
                       >
                         {t.dineInKeepOrder}
-                      </button>
+                      </Button>
                     </div>
                   );
                   return (
-                    <button
+                    <Button variant="unstyled"
                       type="button"
                       key={targetStatus}
                       className={destructive ? DESTRUCTIVE_BUTTON : SECONDARY_BUTTON}
@@ -253,7 +258,7 @@ export default function DineInOrderDetailDrawer({
                       {state.statusTarget === targetStatus
                         ? t.dineInOrderUpdating
                         : t.dineInOrderActions[targetStatus]}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
