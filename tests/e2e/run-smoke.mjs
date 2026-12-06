@@ -16,6 +16,10 @@ safeEnvironment.NODE_ENV = "test";
 safeEnvironment.CLICKMENU_E2E_RESULTS_DIR = resultsDirectory;
 
 const server = createServer((request, response) => {
+  if (request.method === "GET" && request.url === "/favicon.ico") {
+    response.writeHead(204).end();
+    return;
+  }
   if (request.method !== "GET" || request.url !== "/") {
     response.writeHead(404).end();
     return;

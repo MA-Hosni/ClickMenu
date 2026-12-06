@@ -43,7 +43,7 @@ export default function MenuCategoryNavigation({
 
   return (
     <div
-      className="flex gap-2 overflow-x-auto py-1.25 pb-4.5 scrollbar-none [&::-webkit-scrollbar]:hidden [@media(max-width:760px)]:gap-px [@media(max-width:760px)]:pb-4 [@media(max-width:760px)]:pe-[5.55vw] [@media(max-width:760px)]:me-[-5.55vw]"
+      className="flex gap-2 overflow-x-auto py-1.25 pb-4.5 scrollbar-none [&::-webkit-scrollbar]:hidden [@media(max-width:760px)]:gap-px [@media(max-width:760px)]:pb-4 [@media(max-width:760px)]:pe-[5vw] [@media(max-width:760px)]:me-[-5vw]"
       aria-label={label}
       ref={tabsRef}
       data-more-start={tabsMore.start || undefined}
