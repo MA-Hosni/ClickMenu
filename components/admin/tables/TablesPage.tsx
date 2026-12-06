@@ -1,17 +1,23 @@
 "use client";
 
+import { useState } from "react";
+import { Check, Copy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "cn";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/tabs";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../../ui/sheet";
 
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import { useTableManagement } from "../../../features/tables/useTableManagement";
 import { Input } from "../../ui/input";
 
 export default function TablesPage() {
-  const { t } = useAdminCopy();
+  const { t, language } = useAdminCopy();
+  const [copied, setCopied] = useState(false);
   const {
-    tables, labels, setLabels, newLabel, setNewLabel, selectedQr, pendingRotation,
+    tables, labels, setLabels, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
     recoveryMessage, loading, saving, error, currentQrSvg, createTable, updateTable,
-    deleteQr, submitRotation, rotateQr, generateQr, recoverLatestQr,
+    deleteQr, submitRotation, rotateQr, activateTable, generateQr, recoverLatestQr,
   } = useTableManagement();
 
   function downloadQr() {
@@ -23,31 +29,18 @@ export default function TablesPage() {
     link.click();
     setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
   }
+  async function copyQrUrl() {
+    if (!selectedQr) return;
+    try {
+      await navigator.clipboard.writeText(selectedQr.url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
   return (
     <section>
-      <form
-        className="grid grid-cols-[minmax(12rem,1fr)_auto] items-end gap-3 bg-admin-panel p-4 mb-4 border border-admin-line rounded-[0.75rem]"
-        onSubmit={createTable}
-      >
-        <label className="block text-[0.8125rem] font-medium mb-5">
-          {t.tableLabelField}
-          <Input
-            className="block w-full mt-2 min-h-10 border border-admin-control rounded-[6px] bg-admin-surface px-3 py-2.5 text-admin-ink text-[0.875rem] outline-offset-2 [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:text-[1rem]"
-            value={newLabel}
-            maxLength={40}
-            onChange={(event) => setNewLabel(event.target.value)}
-            required
-          />
-        </label>
-        <Button variant="unstyled"
-          className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-transparent bg-admin-ink text-admin-on-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg disabled:text-admin-disabled-ink"
-          type="submit"
-          disabled={saving || !newLabel.trim()}
-        >
-          {t.createTable}
-        </Button>
-      </form>
-
       <p className="text-[0.8125rem] bg-admin-notice-bg rounded-[6px] px-4 py-3.5 leading-[1.6] mb-6">{t.qrRecoveryHelp}</p>
       {error && (
         <p
@@ -72,17 +65,63 @@ export default function TablesPage() {
           {t.recoverTableQr}
         </Button>
       )}
+      <Tabs defaultValue="create" className="w-full">
+        <TabsList aria-label={t.qrWorkspaceTabs} className="flex w-fit max-w-full gap-1 rounded-lg border border-admin-line bg-admin-panel p-1 mb-6">
+          <TabsTrigger value="create" className="rounded-md px-4 py-2 text-sm text-admin-muted outline-none focus-visible:ring-2 focus-visible:ring-admin-accent data-active:bg-admin-ink data-active:text-admin-on-ink">{t.createQrTab}</TabsTrigger>
+          <TabsTrigger value="tables" className="rounded-md px-4 py-2 text-sm text-admin-muted outline-none focus-visible:ring-2 focus-visible:ring-admin-accent data-active:bg-admin-ink data-active:text-admin-on-ink">{t.savedTablesTab}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="create" className="outline-none focus-visible:ring-2 focus-visible:ring-admin-accent rounded-lg">
+          <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)] gap-7 items-start [@media(max-width:850px)]:grid-cols-1">
+            <div className="pt-1">
+              <h2 className="font-serif text-[1.75rem] leading-tight">{t.createQrHeading}</h2>
+              <p className="mt-2 mb-6 max-w-[38rem] text-sm leading-6 text-admin-muted">{t.createQrIntro}</p>
+              <form className="max-w-[42rem]" onSubmit={createTable}>
+                <label className="block text-[0.8125rem] font-medium">
+                  {t.tableLabelField}
+                  <Input className="block w-full mt-2 min-h-11 border border-admin-control rounded-md bg-admin-surface px-3 py-2.5 text-admin-ink text-sm outline-offset-2" value={newLabel} maxLength={40} onChange={(event) => setNewLabel(event.target.value)} required />
+                </label>
+                <p className="mt-2 mb-5 text-xs leading-5 text-admin-muted">{t.createQrHint}</p>
+                <Button variant="unstyled" className="inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-admin-ink text-admin-on-ink min-h-10 px-4 py-2 text-sm font-medium hover:bg-admin-ink-hover disabled:opacity-50" type="submit" disabled={saving || !newLabel.trim()}>{t.createTable}</Button>
+              </form>
+              {selectedQr && <div className="mt-6 flex flex-wrap items-center gap-3">
+                <span className="text-sm text-admin-muted">{selectedQr.url}</span>
+                <Button variant="unstyled" className="rounded-md border border-admin-control bg-admin-surface px-3 py-2 text-sm hover:bg-admin-panel" type="button" disabled={!currentQrSvg} onClick={downloadQr}>{t.downloadTableQr}</Button>
+                <Button variant="unstyled" className="rounded-md bg-admin-ink px-3 py-2 text-sm text-admin-on-ink hover:bg-admin-ink-hover" type="button" disabled={!currentQrSvg} onClick={() => window.print()}>{t.printTableQr}</Button>
+              </div>}
+            </div>
+            <div className="grid min-h-[28rem] justify-items-center content-center gap-4 rounded-lg bg-admin-panel p-6" data-table-qr-section aria-label={t.tableQrReady}>
+              {selectedQr ? <div className="grid w-[min(100%,20rem)] justify-items-center gap-3 border border-admin-line bg-admin-surface px-7 py-8 text-center text-admin-ink shadow-sm" data-table-qr-card>
+                <strong className="font-serif text-lg">{t.demoRestaurant}</strong>
+                <span className="text-sm text-admin-muted">{t.tableQrReady}</span>
+                <h3 className="font-serif text-2xl">{selectedQr.label}</h3>
+                <div className="w-full max-w-[15rem] [&_svg]:block [&_svg]:h-auto [&_svg]:w-full" data-table-qr-code aria-label={t.tableQrAlt}>{currentQrSvg ? <div dangerouslySetInnerHTML={{ __html: currentQrSvg }} /> : <span role="status">{t.qrPreparing}</span>}</div>
+                <span className="text-xs text-admin-muted">{selectedQr.recovered ? t.qrRecoveredLabel : t.qrNewLabel}</span>
+              </div> : <div className="max-w-xs py-8 text-center">
+                <div className="mx-auto mb-5 grid size-16 place-items-center border border-admin-control bg-admin-surface text-admin-muted" aria-hidden="true"><span className="text-3xl">▦</span></div>
+                <h3 className="font-serif text-xl">{t.qrPreviewTitle}</h3>
+                <p className="mt-2 text-sm leading-6 text-admin-muted">{t.qrPreviewIntro}</p>
+              </div>}
+            </div>
+          </div>
+        </TabsContent>
+        <TabsContent value="tables" className="outline-none focus-visible:ring-2 focus-visible:ring-admin-accent rounded-lg">
       {loading ? (
         <p role="status">{t.tablesLoading}</p>
       ) : tables.length === 0 ? (
-        <p className="p-6 text-center">{t.tablesEmpty}</p>
+        <div className="border border-dashed border-admin-control px-6 py-12 text-center"><h2 className="font-serif text-xl">{t.tablesEmpty}</h2><p className="mt-2 text-sm text-admin-muted">{t.tablesEmptyHint}</p></div>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-2 gap-4 [@media(max-width:900px)]:grid-cols-1">
           {tables.map((table) => (
             <article
-              className="grid grid-cols-[minmax(14rem,1fr)_minmax(15rem,auto)] items-end gap-4 bg-admin-panel p-4 border border-admin-line rounded-[0.75rem] [@media(max-width:700px)]:grid-cols-[1fr]"
+              className="grid content-start gap-4 bg-admin-panel p-5 border border-admin-line rounded-lg"
               key={table.id}
             >
+              <div className="flex items-start justify-between gap-3 border-b border-admin-line pb-4">
+                <div><h2 className="font-serif text-xl">{table.label}</h2></div>
+                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-medium", table.qrStatus === "active" ? "bg-admin-success-bg text-admin-on" : table.qrStatus === "inactive" ? "bg-admin-notice-bg text-admin-muted" : "bg-admin-error-bg text-admin-muted")}>
+                  {table.qrStatus === "active" ? t.activeStatus : table.qrStatus === "inactive" ? t.inactiveStatus : t.deletedStatus}
+                </span>
+              </div>
               <form
                 className="flex flex-wrap items-end gap-3"
                 onSubmit={(event) => {
@@ -90,7 +129,7 @@ export default function TablesPage() {
                   void updateTable(table, { label: labels[table.id] });
                 }}
               >
-                <label className="block flex-[1_1_12rem] text-[0.8125rem] font-medium mb-5">
+                <label className="block flex-[1_1_12rem] text-[0.8125rem] font-medium">
                   {t.tableLabelField}
                   <Input
                     className="block w-full mt-2 min-h-10 border border-admin-control rounded-[6px] bg-admin-surface px-3 py-2.5 text-admin-ink text-[0.875rem] outline-offset-2 [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:text-[1rem]"
@@ -110,16 +149,7 @@ export default function TablesPage() {
                   {t.saveTable}
                 </Button>
               </form>
-              <div className="flex flex-wrap items-end justify-end gap-3 [@media(max-width:700px)]:justify-start">
-                <span
-                  className={
-                    table.qrStatus === "active"
-                      ? "text-[0.875rem] font-semibold text-[#417447]"
-                      : "text-[0.875rem] font-semibold text-admin-muted"
-                  }
-                >
-                  {table.qrStatus === "active" ? t.activeStatus : table.qrStatus === "inactive" ? t.inactiveStatus : t.deletedStatus}
-                </span>
+              <div className="flex flex-wrap items-center gap-2">
                 {table.qrStatus === "active" ? (
                   <>
                     <Button variant="unstyled"
@@ -145,7 +175,7 @@ export default function TablesPage() {
                       className="inline-flex items-center gap-1.75 border-0 bg-transparent py-2 text-admin-ink text-[0.8125rem] hover:underline"
                       type="button"
                       disabled={saving || Boolean(pendingRotation)}
-                      onClick={() => void updateTable(table, { isActive: true })}
+                      onClick={() => void activateTable(table)}
                     >
                       {t.activateTable}
                     </Button>
@@ -183,46 +213,50 @@ export default function TablesPage() {
           ))}
         </div>
       )}
-
-      {selectedQr && (
-        <section className="mt-8" data-table-qr-section aria-label={t.tableQrReady}>
-          <div className="flex flex-wrap items-end justify-end gap-3 mb-4">
-            <Button variant="unstyled"
-              className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
-              type="button"
-              disabled={!currentQrSvg}
-              onClick={downloadQr}
-            >
-              {t.downloadTableQr}
-            </Button>
-            <Button variant="unstyled"
-              className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-transparent bg-admin-ink text-admin-on-ink min-h-9.5 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg disabled:text-admin-disabled-ink"
-              type="button"
-              disabled={!currentQrSvg}
-              onClick={() => window.print()}
-            >
-              {t.printTableQr}
-            </Button>
-          </div>
-          <div
-            className="grid w-[min(100%,26rem)] mx-auto justify-items-center gap-2 bg-white p-8 text-[#252b20] text-center border border-[#e5e7df] rounded-[1rem]"
-            data-table-qr-card
+        </TabsContent>
+      </Tabs>
+      <Sheet open={qrDrawerOpen} onOpenChange={setQrDrawerOpen}>
+        {selectedQr && (
+          <SheetContent
+            side="right"
+            showCloseButton={false}
+            dir={language === "ar" ? "rtl" : "ltr"}
+            className="w-[min(30rem,100vw)]! max-w-screen! h-dvh! overflow-y-auto border-admin-line! bg-admin-surface! text-admin-ink"
           >
-            <strong className="text-[1.5rem] tracking-[0.08em] uppercase">The Hood</strong>
-            <span>{t.tableQrReady}</span>
-            <h2 className="my-1 text-[2rem]">{selectedQr.label}</h2>
-            <span>{selectedQr.recovered ? t.qrRecoveredLabel : t.qrNewLabel}</span>
-            <div
-              className="w-[min(100%,20rem)] p-3 [&_svg]:block [&_svg]:w-full [&_svg]:h-auto"
-              data-table-qr-code
-              aria-label={t.tableQrAlt}
-            >
-              {currentQrSvg ? <div dangerouslySetInnerHTML={{ __html: currentQrSvg }} /> : <span role="status">{t.tablesLoading}</span>}
+            <SheetHeader className="flex-none flex-row items-start justify-between border-b border-admin-line px-6 py-5">
+              <div className="pe-8">
+                <SheetTitle className="font-serif text-2xl">{selectedQr.label}</SheetTitle>
+                <SheetDescription className="mt-1 text-admin-muted">{t.qrDrawerDescription}</SheetDescription>
+              </div>
+              <SheetClose render={<Button variant="outline" size="icon" className="size-10 shrink-0" aria-label={t.closeQrDrawer}><X size={18} aria-hidden="true" /></Button>} />
+            </SheetHeader>
+            <div className="grid justify-items-center gap-5 px-6 py-7">
+              <div className="grid w-[min(100%,20rem)] justify-items-center gap-3 border border-admin-line bg-white px-7 py-7 text-center text-[#252b20]" data-table-qr-card>
+                <strong className="font-serif text-lg">{t.demoRestaurant}</strong>
+                <span className="text-sm">{t.tableQrReady}</span>
+                <h2 className="font-serif text-2xl">{selectedQr.label}</h2>
+                <div className="w-full max-w-[15rem] [&_svg]:block [&_svg]:h-auto [&_svg]:w-full" data-table-qr-code role="img" aria-label={t.tableQrAlt}>
+                  {currentQrSvg ? <div dangerouslySetInnerHTML={{ __html: currentQrSvg }} /> : <span role="status">{t.qrPreparing}</span>}
+                </div>
+                <span className="text-xs">{selectedQr.recovered ? t.qrRecoveredLabel : t.qrNewLabel}</span>
+              </div>
+              <div className="w-full">
+                <label htmlFor="table-qr-url" className="mb-2 block text-sm font-medium">{t.tableQrUrlLabel}</label>
+                <div className="flex min-w-0 rounded-md border border-admin-control bg-admin-surface">
+                  <input id="table-qr-url" readOnly value={selectedQr.url} className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-admin-ink outline-none" />
+                  <Button variant="outline" size="icon" className="m-1 size-9 shrink-0" type="button" onClick={() => void copyQrUrl()} aria-label={copied ? t.copiedQrUrl : t.copyQrUrl}>{copied ? <Check size={16} /> : <Copy size={16} />}</Button>
+                </div>
+                <p className="mt-1.5 min-h-5 text-xs text-admin-muted" role="status">{copied ? t.copiedQrUrl : " "}</p>
+              </div>
+              <div className="flex w-full flex-wrap gap-2">
+                <Button variant="default" type="button" onClick={downloadQr} disabled={!currentQrSvg}>{t.downloadTableQr}</Button>
+                <Button variant="outline" type="button" onClick={() => window.print()} disabled={!currentQrSvg}>{t.printTableQr}</Button>
+                <Button variant="outline" type="button" onClick={() => void copyQrUrl()}>{copied ? t.copiedQrUrl : t.copyQrUrl}</Button>
+              </div>
             </div>
-            <span className="max-w-full wrap-break-word text-[0.7rem]">{selectedQr.url}</span>
-          </div>
-        </section>
-      )}
+          </SheetContent>
+        )}
+      </Sheet>
     </section>
   );
 }

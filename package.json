@@ -13,6 +13,8 @@
     "test:integration:catalog-review": "node tests/integration/catalog-review-postgres.mjs",
     "test:integration:transactions": "node tests/integration/transactions-postgres.mjs",
     "test:integration:dine-in-orders": "node tests/integration/dine-in-orders-postgres.mjs",
+    "test:e2e:smoke": "node tests/e2e/run-smoke.mjs",
+    "test:e2e:app-health": "node tests/e2e/run-app-health.mjs",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "admin:password": "node scripts/admin-password.mjs",
