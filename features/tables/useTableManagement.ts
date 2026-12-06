@@ -34,6 +34,7 @@ export function useTableManagement() {
   const [labels, setLabels] = useState<Record<string, string>>({});
   const [newLabel, setNewLabel] = useState("");
   const [selectedQr, setSelectedQr] = useState<SelectedQr | null>(null);
+  const [qrDrawerOpen, setQrDrawerOpen] = useState(false);
   const [pendingRotation, setPendingRotation] = useState<PendingRotation | null>(null);
   const [qrSvg, setQrSvg] = useState<{ url: string; svg: string } | null>(null);
   const [recoveryMessage, setRecoveryMessage] = useState("");
@@ -153,8 +154,10 @@ export function useTableManagement() {
       } else if (selectedQr?.tableId === table.id && changes.label) {
         setSelectedQr({ ...selectedQr, label: updated.label });
       }
+      return updated;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.tableRequestError);
+      return null;
     } finally { setSaving(false); }
   }
 
@@ -178,7 +181,7 @@ export function useTableManagement() {
 
   async function submitRotation(pending: PendingRotation) {
     const table = tables.find((entry) => entry.id === pending.tableId);
-    if (!table || (table.qrStatus !== "active" && table.qrStatus !== "deleted")) return;
+    if (!table || (table.qrStatus !== "active" && table.qrStatus !== "inactive" && table.qrStatus !== "deleted")) return;
     setSaving(true);
     setError("");
     setSelectedQr(null);
@@ -205,6 +208,7 @@ export function useTableManagement() {
         ? { ...entry, qrStatus: "active", isActive: true, qrVersion: data.qrVersion }
         : entry));
       setSelectedQr({ tableId: table.id, label: table.label, url: data.url, recovered: data.recovered });
+      setQrDrawerOpen(true);
       setRecoveryMessage(data.recovered ? t.qrRecoveredNotice : t.qrGeneratedNotice);
       setPendingRotation(null);
       try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
@@ -217,6 +221,18 @@ export function useTableManagement() {
   async function rotateQr(table: TableRow) {
     if (table.qrStatus !== "active" || !window.confirm(t.rotateTableWarning)) return;
     const pending = { tableId: table.id, expectedVersion: table.qrVersion, rotationId: crypto.randomUUID() };
+    try { localStorage.setItem(PENDING_ROTATION_KEY, JSON.stringify(pending)); }
+    catch { setError(t.qrRecoveryStorageError); return; }
+    setPendingRotation(pending);
+    setRecoveryMessage(t.qrPendingRecovery);
+    await submitRotation(pending);
+  }
+
+  async function activateTable(table: TableRow) {
+    if (table.qrStatus !== "inactive" || !window.confirm(t.activateTableQrWarning)) return;
+    const updated = await updateTable(table, { isActive: true });
+    if (!updated) return;
+    const pending = { tableId: table.id, expectedVersion: updated.qrVersion, rotationId: crypto.randomUUID() };
     try { localStorage.setItem(PENDING_ROTATION_KEY, JSON.stringify(pending)); }
     catch { setError(t.qrRecoveryStorageError); return; }
     setPendingRotation(pending);
@@ -243,6 +259,7 @@ export function useTableManagement() {
       const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}/recover`, { cache: "no-store" }));
       if (data.qrVersion !== table.qrVersion) throw new Error(t.qrRotationOutdated);
       setSelectedQr({ tableId: table.id, label: table.label, url: data.url, recovered: true });
+      setQrDrawerOpen(true);
       setRecoveryMessage(t.qrRecoveredNotice);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.tableRequestError);
@@ -251,8 +268,8 @@ export function useTableManagement() {
 
   const currentQrSvg = selectedQr && qrSvg?.url === selectedQr.url ? qrSvg.svg : "";
   return {
-    tables, labels, setLabels, newLabel, setNewLabel, selectedQr, pendingRotation,
+    tables, labels, setLabels, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
     recoveryMessage, loading, saving, error, currentQrSvg, createTable, updateTable,
-    deleteQr, submitRotation, rotateQr, generateQr, recoverLatestQr,
+    deleteQr, submitRotation, rotateQr, activateTable, generateQr, recoverLatestQr,
   };
 }
