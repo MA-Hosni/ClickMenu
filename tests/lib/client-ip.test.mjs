@@ -94,8 +94,12 @@ describe("trusted client identity", () => {
   it("fails closed when a production rate-limit identity is unavailable", () => {
     const previousEnvironment = process.env.NODE_ENV;
     const previousHeader = process.env.TRUSTED_CLIENT_IP_HEADER;
+    const previousMode = process.env.TRUSTED_INGRESS_MODE;
+    const previousSiteUrl = process.env.SITE_URL;
     process.env.NODE_ENV = "production";
-    delete process.env.TRUSTED_CLIENT_IP_HEADER;
+    process.env.TRUSTED_INGRESS_MODE = "vercel";
+    process.env.TRUSTED_CLIENT_IP_HEADER = "x-real-ip";
+    process.env.SITE_URL = "https://clickmenu.example";
     try {
       assert.throws(() => clientIp(request({ "x-forwarded-for": "192.0.2.10" })), (error) =>
         error instanceof ApiError && error.status === 503,
@@ -105,6 +109,10 @@ describe("trusted client identity", () => {
       else process.env.NODE_ENV = previousEnvironment;
       if (previousHeader === undefined) delete process.env.TRUSTED_CLIENT_IP_HEADER;
       else process.env.TRUSTED_CLIENT_IP_HEADER = previousHeader;
+      if (previousMode === undefined) delete process.env.TRUSTED_INGRESS_MODE;
+      else process.env.TRUSTED_INGRESS_MODE = previousMode;
+      if (previousSiteUrl === undefined) delete process.env.SITE_URL;
+      else process.env.SITE_URL = previousSiteUrl;
     }
   });
 });

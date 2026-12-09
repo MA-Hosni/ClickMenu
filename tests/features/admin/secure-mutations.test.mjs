@@ -20,12 +20,18 @@ const SECURE_TRANSPORT_ERROR = {
 
 async function withNodeEnv(value, callback) {
   const previous = process.env.NODE_ENV;
+  const previousIngress = Object.fromEntries(["TRUSTED_INGRESS_MODE", "TRUSTED_CLIENT_IP_HEADER", "SITE_URL"].map((key) => [key, process.env[key]]));
   process.env.NODE_ENV = value;
+  if (value === "production") Object.assign(process.env, { TRUSTED_INGRESS_MODE: "vercel", TRUSTED_CLIENT_IP_HEADER: "x-real-ip", SITE_URL: ORIGIN });
   try {
     return await callback();
   } finally {
     if (previous === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous;
+    for (const [key, oldValue] of Object.entries(previousIngress)) {
+      if (oldValue === undefined) delete process.env[key];
+      else process.env[key] = oldValue;
+    }
   }
 }
 
