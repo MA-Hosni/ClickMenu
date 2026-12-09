@@ -14,6 +14,9 @@ import type { Catalog } from "../../lib/types";
 import { CatalogValidationError, validateCatalog } from "./catalog-validation";
 import type { CatalogReviewState } from "./catalog-operations";
 
+// The measured well-formed maximum is 2,252,410 bytes plus a 15% margin, rounded up to 50,000.
+const ADMIN_CATALOG_MAX_BODY_BYTES = 2_600_000;
+
 export function createAdminCatalogPutHandler(dependencies: {
   getCurrentUser(): Promise<RequestIdentity | null>;
   saveCatalog(catalog: Catalog): Promise<Catalog>;
@@ -23,7 +26,7 @@ export function createAdminCatalogPutHandler(dependencies: {
       requireSecureTransport(request);
       requireAdmin(await dependencies.getCurrentUser());
       assertSameOrigin(request);
-      const payload = await readBoundedJson(request);
+      const payload = await readBoundedJson(request, ADMIN_CATALOG_MAX_BODY_BYTES);
       const catalog = validateCatalog(payload);
       return jsonResponse(await dependencies.saveCatalog(catalog));
     } catch (error) {
