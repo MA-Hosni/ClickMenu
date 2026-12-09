@@ -14,6 +14,16 @@ const { createImageStorage } = requireTs("../../../features/catalog/images/image
 const { createCatalogOperations } = requireTs("../../../features/catalog/catalog-operations.ts");
 const { MAX_IMAGE_BYTES, MAX_IMAGES, assertImage } = requireTs("../../../features/catalog/images/images.ts");
 const { createAdminImageUploadHandler } = requireTs("../../../features/catalog/images/admin-image-upload.ts");
+
+async function withNodeEnv(value, callback) {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = value;
+  try { return await callback(); }
+  finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+}
 import { createTestCatalog } from "../../support/catalog-fixture.mjs";
 
 async function fixtures(width = 8, height = 6) {
@@ -377,6 +387,48 @@ describe("menu image storage", () => {
 });
 
 describe("admin image upload endpoint", () => {
+  it("rejects insecure production upload before authentication or storage", async () => {
+    await withNodeEnv("production", async () => {
+      let authCalls = 0;
+      let storageCalls = 0;
+      const post = createAdminImageUploadHandler({
+        async getCurrentUser() { authCalls++; return { name: "Administrator" }; },
+        async saveImage() { storageCalls++; return { url: "/api/images/id" }; },
+      });
+      const bytes = (await fixtures())["image/jpeg"];
+      const response = await post(new Request("http://clickmenu.test/api/admin/images", {
+        method: "POST",
+        headers: { origin: "http://clickmenu.test" },
+        body: bytes,
+      }));
+
+      assert.equal(response.status, 403);
+      assert.deepEqual(await response.json(), { error: "HTTPS is required for this endpoint." });
+      assert.equal(authCalls, 0);
+      assert.equal(storageCalls, 0);
+    });
+  });
+
+  it("allows a secure production upload through image validation and storage", async () => {
+    await withNodeEnv("production", async () => {
+      let storageCalls = 0;
+      const post = createAdminImageUploadHandler({
+        async getCurrentUser() { return { name: "Administrator" }; },
+        async saveImage(_bytes, type) { storageCalls++; return { url: `/api/images/${type}` }; },
+      });
+      const bytes = (await fixtures())["image/jpeg"];
+      const response = await post(new Request("https://clickmenu.test/api/admin/images", {
+        method: "POST",
+        headers: { origin: "https://clickmenu.test" },
+        body: bytes,
+      }));
+
+      assert.equal(response.status, 201);
+      assert.deepEqual(await response.json(), { url: "/api/images/image/jpeg" });
+      assert.equal(storageCalls, 1);
+    });
+  });
+
   it("rejects unauthenticated upload attempts before storage is called", async () => {
     let saved = false;
     const post = createAdminImageUploadHandler({

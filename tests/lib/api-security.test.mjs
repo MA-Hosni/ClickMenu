@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import "../support/register-types.mjs";
 
 const requireTs = createRequire(import.meta.url);
-const { ApiError, assertSameOrigin } = requireTs("../../lib/api-security.ts");
+const { ApiError, assertSameOrigin, requireSecureTransport } = requireTs("../../lib/api-security.ts");
 
 function request(origin, overrides = {}) {
   return new Request("http://localhost:3202/api/admin/tables", {
@@ -64,6 +64,19 @@ describe("same-origin guard", () => {
     process.env.NODE_ENV = "production";
     try {
       rejects(request("http://127.0.0.1:3202"));
+    } finally {
+      if (previousEnvironment === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousEnvironment;
+    }
+  });
+});
+
+describe("secure transport guard", () => {
+  it("preserves HTTP loopback development requests", () => {
+    const previousEnvironment = process.env.NODE_ENV;
+    process.env.NODE_ENV = "development";
+    try {
+      assert.doesNotThrow(() => requireSecureTransport(new Request("http://localhost:3202/api/auth/login")));
     } finally {
       if (previousEnvironment === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = previousEnvironment;

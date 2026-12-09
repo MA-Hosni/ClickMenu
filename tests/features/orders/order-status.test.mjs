@@ -40,7 +40,55 @@ function context(orderId = id) {
   return { params: Promise.resolve({ id: orderId }) };
 }
 
+async function withNodeEnv(value, callback) {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = value;
+  try { return await callback(); }
+  finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+}
+
 describe("normalized dine-in order status updates", () => {
+  it("rejects insecure production status changes before auth, parsing, or updates", async () => {
+    await withNodeEnv("production", async () => {
+      let authCalls = 0;
+      let updateCalls = 0;
+      const patch = createDineInOrderStatusPatchHandler({
+        async getCurrentUser() { authCalls++; return { name: "The Hood" }; },
+        async updateStatus() { updateCalls++; return null; },
+        async confirmAndPrepare() { updateCalls++; return null; },
+      });
+      const response = await patch(new Request(`http://clickmenu.example/api/admin/dine-in/orders/${id}`, {
+        method: "PATCH",
+        headers: { origin, "content-type": "application/json" },
+        body: "not-json",
+      }), context());
+
+      assert.equal(response.status, 403);
+      assert.deepEqual(await response.json(), { error: "HTTPS is required for this endpoint." });
+      assert.equal(authCalls, 0);
+      assert.equal(updateCalls, 0);
+    });
+  });
+
+  it("allows a secure production status change through the existing updater", async () => {
+    await withNodeEnv("production", async () => {
+      let updateCalls = 0;
+      const patch = createDineInOrderStatusPatchHandler({
+        async getCurrentUser() { return { name: "The Hood" }; },
+        async updateStatus(orderId, status) { updateCalls++; return { orderId, status }; },
+        async confirmAndPrepare() { return null; },
+      });
+      const response = await patch(request({ status: "confirmed" }), context());
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { orderId: id, status: "confirmed" });
+      assert.equal(updateCalls, 1);
+    });
+  });
+
   it("allows exactly the directed status transitions", () => {
     const allowed = [
       ["pending", "confirmed"], ["pending", "rejected"], ["pending", "cancelled"],

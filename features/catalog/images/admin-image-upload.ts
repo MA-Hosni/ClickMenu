@@ -3,6 +3,7 @@ import {
   jsonResponse,
   readBoundedBytes,
   requireAdmin,
+  requireSecureTransport,
   routeError,
 } from "../../../lib/api-security";
 import { MAX_IMAGE_BYTES, assertImage, type ImageType } from "./images";
@@ -17,6 +18,7 @@ export function createAdminImageUploadHandler(dependencies: {
 }) {
   return async function POST(request: Request): Promise<Response> {
     try {
+      requireSecureTransport(request);
       requireAdmin(await dependencies.getCurrentUser());
       assertSameOrigin(request);
       const bytes = await readBoundedBytes(request, MAX_IMAGE_BYTES);

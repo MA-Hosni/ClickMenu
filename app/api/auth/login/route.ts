@@ -1,34 +1,15 @@
-import {
-  assertSameOrigin,
-  jsonResponse,
-  readBoundedJson,
-  requestIsSecure,
-  routeError,
-} from "../../../../lib/api-security";
 import { sessionCookie } from "@/features/admin/auth/session";
 import { postgresAuthStore } from "@/features/admin/auth/auth-store";
-import { enforceLimit } from "../../../../lib/rate-limit";
 import {
   clientIp,
   postgresRateLimitStore,
 } from "../../../../lib/rate-limit-store";
 import { loginAdminWithPassword } from "@/features/admin/auth/password-auth";
+import { createAdminLoginHandler } from "@/features/admin/auth/http-handlers";
 
-export async function POST(request: Request) {
-  try {
-    assertSameOrigin(request);
-    const limits = postgresRateLimitStore();
-    await enforceLimit(limits, "adminLoginPerIp", clientIp(request));
-    await enforceLimit(limits, "adminLoginPerAccount", "the-hood-admin");
-    const body = await readBoundedJson(request, 2_000);
-    const { user, token } = await loginAdminWithPassword(postgresAuthStore(), body);
-    const secure = requestIsSecure(request);
-    return jsonResponse(
-      { user },
-      200,
-      { "Set-Cookie": sessionCookie(token, secure) },
-    );
-  } catch (error) {
-    return routeError(error);
-  }
-}
+export const POST = createAdminLoginHandler({
+  getRateLimitStore: postgresRateLimitStore,
+  getClientIp: clientIp,
+  login: (body) => loginAdminWithPassword(postgresAuthStore(), body),
+  sessionCookie,
+});
