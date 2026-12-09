@@ -44,6 +44,36 @@ describe("admin catalog", () => {
     );
   });
 
+  it("rejects localized strings containing lone high or low surrogates", () => {
+    for (const malformed of ["\uD800", "\uDC00"]) {
+      const catalog = createTestCatalog();
+      catalog.items[0].name.en = malformed;
+      assert.throws(
+        () => validateCatalog(catalog),
+        (error) => {
+          assert.ok(error instanceof CatalogValidationError);
+          assert.match(error.message, /Item name \(English\).*0–100 characters\./u);
+          return true;
+        },
+      );
+    }
+  });
+
+  it("accepts valid surrogate pairs and accented French and Arabic text at the character limit", () => {
+    const catalog = createTestCatalog();
+    catalog.items[0].name = {
+      en: "😀".repeat(50),
+      fr: "é".repeat(100),
+      ar: "ع".repeat(100),
+    };
+
+    const validated = validateCatalog(catalog);
+
+    assert.equal(validated.items[0].name.en.length, 100);
+    assert.equal(validated.items[0].name.fr.length, 100);
+    assert.equal(validated.items[0].name.ar.length, 100);
+  });
+
   it("uses the server snapshot when the draft did not change during save", () => {
     const submitted = createTestCatalog();
     const saved = { ...structuredClone(submitted), revision: 1 };
