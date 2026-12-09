@@ -17,7 +17,7 @@ The package manifest specifies Next.js 16.4.6, React/React DOM 19.3.1, TypeScrip
 ## Local setup
 
 1. Install Node.js 26 and npm, then run `npm ci`.
-2. Configure environment variables as described in [the deployment and runbook guide](docs/DEPLOYMENT_AND_RUNBOOK.md). Keep all credentials server-side. The development command checks that the configured Neon URLs match the authorized development database; do not bypass this guard. There is no checked-in `.env.example` because a generic sample would not satisfy this database-target safeguard.
+2. Copy `.env.example` to `.env.local` and configure the required values as described in [the deployment and runbook guide](docs/DEPLOYMENT_AND_RUNBOOK.md). Keep all credentials server-side. `npm run dev` allows loopback database hosts; remote development hosts must be listed exactly in `CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS` and use the exact `CLICKMENU_DEV_DATABASE_ALLOWED_NAME`. Do not use production databases for development.
 3. For Drizzle commands, configure `DATABASE_URL`. The app uses `DATABASE_URL_POOLED` with the default Neon driver. Local PostgreSQL mode instead uses `DATABASE_DRIVER=postgres` and `DATABASE_URL`, with `DATABASE_URL_POOLED` unset. See [database documentation](docs/DATABASE_SCHEMA.md).
 4. Apply reviewed migrations with `npm run db:migrate` against the intended database.
 5. Initialize the singleton administrator password in a trusted interactive terminal with `npm run admin:password`.
@@ -46,4 +46,4 @@ Customer routes are `/`, `/menu`, `/t/[token]`, and `/track/[orderId]`. Only `/t
 
 ## Deployment
 
-Build with `npm run build` and serve the result with `npm run start` in a supported Node.js 26 environment. Configure PostgreSQL, server-only recovery keys, and private S3-compatible object storage for image workflows. Apply reviewed migrations and provision the administrator through the CLI. No hosting provider or automatic migration deployment is assumed. See [deployment and operations](docs/DEPLOYMENT_AND_RUNBOOK.md).
+Build with `npm run build` and serve the result with `npm run start` in a supported Node.js 26 environment (`.nvmrc` and the package engine specify 26 / `>=26 <27`). Configure PostgreSQL, server-only recovery keys, and private S3-compatible object storage for image workflows. Apply reviewed migrations and provision the administrator through the CLI. No hosting provider or automatic migration deployment is assumed. See [deployment and operations](docs/DEPLOYMENT_AND_RUNBOOK.md).
