@@ -26,6 +26,7 @@ function string(
   if (
     typeof value !== "string" ||
     value.length > maximum ||
+    !value.isWellFormed() ||
     (!allowEmpty && !value.trim()) ||
     /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)
   )
