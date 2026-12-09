@@ -2,9 +2,11 @@ import { mutationOriginAllowed, trustedRequestIsSecure, TrustedIngressConfigurat
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  retryAfterSeconds?: number;
+  constructor(message: string, status: number, retryAfterSeconds?: number) {
     super(message);
     this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -99,7 +101,13 @@ export function jsonResponse(
 
 export function routeError(error: unknown): Response {
   if (error instanceof ApiError)
-    return jsonResponse({ error: error.message }, error.status);
+    return jsonResponse(
+      { error: error.message },
+      error.status,
+      error.status === 429
+        ? { "Retry-After": String(Math.max(1, error.retryAfterSeconds ?? 1)) }
+        : {},
+    );
   // Driver errors can contain SQL, parameters, or connection details.
   if (error instanceof TrustedIngressConfigurationError)
     console.error(error.message);
