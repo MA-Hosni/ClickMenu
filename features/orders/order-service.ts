@@ -119,7 +119,11 @@ export function createDineInOrderService<Transaction>(
   }
 
   return {
-    async submit(requestValue: unknown, idempotencyKey: unknown): Promise<DineInOrderReceipt> {
+    async submit(
+      requestValue: unknown,
+      idempotencyKey: unknown,
+      chargeNewOrderTable?: (stableTableId: string) => Promise<void>,
+    ): Promise<DineInOrderReceipt> {
       // Canonicalize before opening the transaction. The request hash contains
       // business inputs only; it deliberately excludes QR token and catalog state.
       const identified = identifyDineInOrderRequest(requestValue, idempotencyKey);
@@ -184,6 +188,10 @@ export function createDineInOrderService<Transaction>(
           prepared.idempotencyKeyHash !== identified.idempotencyKeyHash
         )
           throw new Error("Order request identity changed during validation.");
+
+        // Charge only after idempotency and active-table validation, so retries
+        // and invalid table capabilities never consume a table's new-order quota.
+        if (chargeNewOrderTable) await chargeNewOrderTable(table.id);
 
         const createdAt = now();
         if (!Number.isSafeInteger(createdAt) || createdAt < 0)

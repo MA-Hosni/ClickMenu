@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -9,11 +9,9 @@ import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import "../support/register-types.mjs";
-import { getInitialMigrationFiles } from "../support/migrations.mjs";
 
 const requireTs = createRequire(import.meta.url);
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const { migrationPath } = getInitialMigrationFiles(root);
 import { createTestCatalog } from "../support/catalog-fixture.mjs";
 const { hashTableToken } = requireTs("../../features/tables/table-operations.ts");
 const { hashIdempotencyKey, hashTrackingToken } = requireTs("../../features/orders/crypto.ts");
@@ -40,6 +38,9 @@ const temporaryDirectory = mkdtempSync(path.join(tmpdir(), "clickmenu-order-path
 const credentialsFile = path.join(temporaryDirectory, "postgres.env");
 let containerMayExist = false;
 let pool;
+let closeRateLimitPool;
+let closeRateLimitTransactionPool;
+let previousDatabaseEnvironment;
 let failure;
 let passed = 0;
 
@@ -88,9 +89,16 @@ async function countOrders(where = "TRUE") {
 async function runMigrations() {
   const client = await pool.connect();
   try {
-    const migration = readFileSync(migrationPath, "utf8");
-    const statements = migration.split(/^--> statement-breakpoint\s*$/m).map((part) => part.trim()).filter(Boolean);
-    for (const statement of statements) await client.query(statement);
+    const migrationDirectories = readdirSync(path.join(root, "drizzle"), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+    assert.ok(migrationDirectories.length > 0, "Committed PostgreSQL migrations must exist.");
+    for (const directory of migrationDirectories) {
+      const migration = readFileSync(path.join(root, "drizzle", directory, "migration.sql"), "utf8");
+      const statements = migration.split(/^--> statement-breakpoint\s*$/m).map((part) => part.trim()).filter(Boolean);
+      for (const statement of statements) await client.query(statement);
+    }
   } finally {
     client.release();
   }
@@ -118,7 +126,7 @@ function makeRequest(catalog, tableToken) {
 function makeOrderApi(service) {
   return createDineInOrderPostHandler({
     isIntakeEnabled: () => true,
-    submit: (body, key) => service.submit(body, key),
+    submit: (body, key, chargeNewOrderTable) => service.submit(body, key, chargeNewOrderTable),
     getRateLimitStore: () => ({ hit: async () => 1 }),
     getClientIp: () => "127.0.0.1",
   });
@@ -142,7 +150,7 @@ async function seed(catalog, token) {
     [JSON.stringify(catalog)],
   );
   await pool.query(
-    "INSERT INTO restaurant_tables (id, label, qr_token_hash, is_active, created_at, updated_at) VALUES ('table-1', 'Table 1', $1, true, 1700000000000, 1700000000000)",
+    "INSERT INTO restaurant_tables (id, label, qr_token_hash, qr_status, created_at, updated_at) VALUES ('table-1', 'Table 1', $1, 'active', 1700000000000, 1700000000000)",
     [hashTableToken(token)],
   );
 }
@@ -194,6 +202,49 @@ try {
   assert.ok(migrationTables.rows[0].orders && migrationTables.rows[0].items);
   pass("complete initial schema migration applied to the disposable database");
 
+  previousDatabaseEnvironment = Object.fromEntries(["DATABASE_DRIVER", "DATABASE_URL", "DATABASE_URL_POOLED"].map((name) => [name, process.env[name]]));
+  process.env.DATABASE_DRIVER = "postgres";
+  process.env.DATABASE_URL = connectionString;
+  delete process.env.DATABASE_URL_POOLED;
+  const { postgresRateLimitStore } = requireTs("../../lib/rate-limit-store.ts");
+  const { checkLimit, clearLimit, enforceLimit, withLimitLock } = requireTs("../../lib/rate-limit.ts");
+  closeRateLimitPool = requireTs("../../db/index.ts").closePostgresDatabasePool;
+  closeRateLimitTransactionPool = requireTs("../../db/transaction.ts").closePostgresTransactionPool;
+  const rateLimitStore = postgresRateLimitStore(undefined, { now: () => 10_000_000_000, random: () => 1 });
+  const rateLimitKey = `integration:${randomUUID()}`;
+  const concurrentCounts = await Promise.all(Array.from({ length: 40 }, () => rateLimitStore.hit(rateLimitKey, 10_000_000_000)));
+  assert.deepEqual([...concurrentCounts].sort((left, right) => left - right), Array.from({ length: 40 }, (_, index) => index + 1));
+  await rateLimitStore.clear(rateLimitKey);
+  assert.equal(await rateLimitStore.hit(rateLimitKey, 10_000_000_000), 1);
+  const staleKey = `integration:stale:${randomUUID()}`;
+  await pool.query("INSERT INTO rate_limits (key, window_start, count) VALUES ($1, $2, 1)", [staleKey, 10_000_000_000 - 24 * 60 * 60_000 - 1]);
+  const cleanupStore = postgresRateLimitStore(undefined, { now: () => 10_000_000_000, random: () => 0 });
+  await cleanupStore.hit(`integration:cleanup:${randomUUID()}`, 10_000_000_000);
+  const stale = await pool.query("SELECT key FROM rate_limits WHERE key=$1", [staleKey]);
+  assert.equal(stale.rowCount, 0);
+
+  const accountSubject = "login:account:integration-singleton";
+  const accountAttempts = await Promise.allSettled(Array.from({ length: 40 }, () =>
+    withLimitLock(rateLimitStore, "adminLoginPerAccount", accountSubject, async () => {
+      await checkLimit(rateLimitStore, "adminLoginPerAccount", accountSubject, 1_000);
+      await enforceLimit(rateLimitStore, "adminLoginPerAccount", accountSubject, 1_000);
+    }),
+  ));
+  assert.equal(accountAttempts.filter((attempt) => attempt.status === "fulfilled").length, 30);
+  assert.equal(accountAttempts.filter((attempt) => attempt.status === "rejected" && attempt.reason.status === 429).length, 10);
+  await clearLimit(rateLimitStore, "adminLoginPerAccount", accountSubject);
+  let activeLimitLocks = 0;
+  let maximumLimitLocks = 0;
+  const limitLockKey = `integration:lock:${randomUUID()}`;
+  await Promise.all(Array.from({ length: 8 }, () => rateLimitStore.withLimitLock(limitLockKey, async () => {
+    activeLimitLocks += 1;
+    maximumLimitLocks = Math.max(maximumLimitLocks, activeLimitLocks);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    activeLimitLocks -= 1;
+  })));
+  assert.equal(maximumLimitLocks, 1);
+  pass("PostgreSQL rate-limit upserts serialize concurrent increments, account locks, clear exact buckets, and retain stale-row cleanup");
+
   const transactionRunner = createTransactionRunner({
     acquire: () => pool.connect(),
     createHandle: (client) => drizzle({ client, schema }),
@@ -215,6 +266,23 @@ try {
   await seed(catalog, tableToken);
   const request = makeRequest(catalog, tableToken);
   const service = makeService(persistence);
+
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await service.submit(request, randomBytes(32).toString("base64url"), (stableTableId) =>
+      enforceLimit(rateLimitStore, "orderPerTable", `order:table:${stableTableId}`).then(() => undefined),
+    );
+  }
+  await assert.rejects(
+    service.submit(request, randomBytes(32).toString("base64url"), (stableTableId) =>
+      enforceLimit(rateLimitStore, "orderPerTable", `order:table:${stableTableId}`).then(() => undefined),
+    ),
+    (error) => error.status === 429 && error.result.count === 21 && error.result.resetAt > Date.now(),
+  );
+  assert.equal(await countOrders(), 20);
+  await pool.query("DELETE FROM dine_in_order_items WHERE order_id IN (SELECT id FROM dine_in_orders WHERE table_id='table-1')");
+  await pool.query("DELETE FROM dine_in_orders WHERE table_id='table-1'");
+  await clearLimit(rateLimitStore, "orderPerTable", "order:table:table-1");
+  pass("PostgreSQL enforces the 20-order validated-table limit and keeps the failed 21st attempt charged");
 
   const sameKey = randomBytes(32).toString("base64url");
   const sameKeyResults = await Promise.all([
@@ -249,7 +317,7 @@ try {
   const initial = await service.submit(request, replayKey);
   const originalHash = hashTableToken(tableToken);
   const rotatedToken = randomBytes(32).toString("base64url");
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, is_active=false WHERE id='table-1'", [hashTableToken(rotatedToken)]);
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='inactive' WHERE id='table-1'", [hashTableToken(rotatedToken)]);
   const changedCatalog = structuredClone(catalog);
   changedCatalog.revision = 2;
   changedCatalog.items[0].price += 300;
@@ -264,7 +332,7 @@ try {
   assert.equal((await queryCustomerDineInTrackingStatus(listingDb, replay.orderId, replay.trackingToken)).status, "pending");
   pass("matching retry returns the original order after QR rotation/deactivation and catalog revision change");
 
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, is_active=true WHERE id='table-1'", [originalHash]);
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='active' WHERE id='table-1'", [originalHash]);
   await pool.query("UPDATE restaurant_catalogs SET payload=$1, revision=1, price_reviewed_revision=1, price_reviewed_at=1700000000000 WHERE id=1", [JSON.stringify(catalog)]);
 
   const uncertainKey = randomBytes(32).toString("base64url");
@@ -378,9 +446,9 @@ try {
 
   const preUpdateTimestamp = tracked.updatedAt;
   const previousQrHash = hashTableToken(rotatedToken);
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, is_active=false WHERE id='table-1'", [previousQrHash]);
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='inactive' WHERE id='table-1'", [previousQrHash]);
   assert.equal((await queryCustomerDineInTrackingStatus(listingDb, persistedReceipt.orderId, persistedReceipt.trackingToken)).status, "pending");
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, is_active=true WHERE id='table-1'", [originalHash]);
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='active' WHERE id='table-1'", [originalHash]);
   pass("existing tracking capability remains valid after table QR rotation/deactivation");
 
   const sharedLockA = gate();
@@ -416,7 +484,7 @@ try {
     const marker = `order_lock_wait_${resource}_${randomUUID().replaceAll("-", "")}`;
     const updateSql = resource === "catalog"
       ? `UPDATE restaurant_catalogs SET revision=revision+1, price_reviewed_revision=NULL, price_reviewed_at=NULL WHERE id=1 /* ${marker} */`
-      : `UPDATE restaurant_tables SET is_active=false WHERE id='table-1' /* ${marker} */`;
+      : `UPDATE restaurant_tables SET qr_status='inactive' WHERE id='table-1' /* ${marker} */`;
     const updater = pool.query(updateSql);
     try {
       await waitUntil(async () => {
@@ -433,7 +501,7 @@ try {
     if (resource === "catalog") {
       await pool.query("UPDATE restaurant_catalogs SET payload=$1, revision=1, price_reviewed_revision=1, price_reviewed_at=1700000000000 WHERE id=1", [JSON.stringify(catalog)]);
     } else {
-      await pool.query("UPDATE restaurant_tables SET is_active=true WHERE id='table-1'");
+      await pool.query("UPDATE restaurant_tables SET qr_status='active' WHERE id='table-1'");
     }
     pass(`${resource} update waits for an active order transaction holding FOR SHARE`);
   }
@@ -828,6 +896,20 @@ try {
 } catch (error) {
   failure = error;
 } finally {
+  if (closeRateLimitTransactionPool) {
+    try { await closeRateLimitTransactionPool(); }
+    catch { failure = failure ? new AggregateError([failure], "Test failed and rate-limit transaction pool cleanup failed.") : new Error("Rate-limit transaction pool cleanup failed."); }
+  }
+  if (closeRateLimitPool) {
+    try { await closeRateLimitPool(); }
+    catch { failure = failure ? new AggregateError([failure], "Test failed and rate-limit pool cleanup failed.") : new Error("Rate-limit pool cleanup failed."); }
+  }
+  if (previousDatabaseEnvironment) {
+    for (const [name, value] of Object.entries(previousDatabaseEnvironment)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
   if (pool) {
     try { await pool.end(); }
     catch { failure = failure ? new AggregateError([failure], "Test failed and local pool cleanup failed.") : new Error("Local PostgreSQL pool cleanup failed."); }
