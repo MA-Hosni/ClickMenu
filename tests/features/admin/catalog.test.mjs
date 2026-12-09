@@ -74,6 +74,70 @@ describe("admin catalog", () => {
     assert.equal(validated.items[0].name.ar.length, 100);
   });
 
+  it("rejects lone surrogates in every accepted catalog string field", () => {
+    const malformed = "\uD800";
+    const mutations = [
+      (catalog) => { catalog.settings.name = malformed; },
+      (catalog) => { catalog.settings.tagline = malformed; },
+      (catalog) => { catalog.settings.description = malformed; },
+      (catalog) => { catalog.settings.address = malformed; },
+      (catalog) => { catalog.settings.hours = malformed; },
+      (catalog) => { catalog.settings.publicUrl = malformed; },
+      (catalog) => { catalog.settings.slug = malformed; },
+      (catalog) => { catalog.categories[0].id = malformed; },
+      (catalog) => { catalog.categories[0].name.en = malformed; },
+      (catalog) => { catalog.categories[0].name.fr = malformed; },
+      (catalog) => { catalog.categories[0].name.ar = malformed; },
+      (catalog) => { catalog.items[0].id = malformed; },
+      (catalog) => { catalog.items[0].category = malformed; },
+      (catalog) => { catalog.items[0].name.en = malformed; },
+      (catalog) => { catalog.items[0].name.fr = malformed; },
+      (catalog) => { catalog.items[0].name.ar = malformed; },
+      (catalog) => { catalog.items[0].description.en = malformed; },
+      (catalog) => { catalog.items[0].description.fr = malformed; },
+      (catalog) => { catalog.items[0].description.ar = malformed; },
+      (catalog) => { catalog.items[0].image = malformed; },
+      (catalog) => { catalog.items[0].tags = [malformed]; },
+      (catalog) => { catalog.items[0].options[0].id = malformed; },
+      (catalog) => { catalog.items[0].options[0].label.en = malformed; },
+      (catalog) => { catalog.items[0].options[0].label.fr = malformed; },
+      (catalog) => { catalog.items[0].options[0].label.ar = malformed; },
+    ];
+
+    for (const mutate of mutations) {
+      const catalog = createTestCatalog();
+      mutate(catalog);
+      assert.throws(() => validateCatalog(catalog), CatalogValidationError);
+    }
+  });
+
+  it("rejects a fully adversarial catalog whose accepted strings are all lone surrogates", () => {
+    const catalog = createTestCatalog();
+    const malformed = "\uD800";
+    for (const key of Object.keys(catalog.settings)) catalog.settings[key] = malformed;
+    catalog.settings.slug = malformed;
+    for (const category of catalog.categories) {
+      category.id = malformed;
+      for (const language of ["en", "fr", "ar"]) category.name[language] = malformed;
+    }
+    for (const item of catalog.items) {
+      item.id = malformed;
+      item.category = malformed;
+      for (const language of ["en", "fr", "ar"]) {
+        item.name[language] = malformed;
+        item.description[language] = malformed;
+      }
+      item.image = malformed;
+      item.tags = [malformed];
+      for (const option of item.options) {
+        option.id = malformed;
+        for (const language of ["en", "fr", "ar"]) option.label[language] = malformed;
+      }
+    }
+
+    assert.throws(() => validateCatalog(catalog), CatalogValidationError);
+  });
+
   it("uses the server snapshot when the draft did not change during save", () => {
     const submitted = createTestCatalog();
     const saved = { ...structuredClone(submitted), revision: 1 };

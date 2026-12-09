@@ -102,6 +102,10 @@ function imageUrl(value: unknown): string | null {
 
 function settings(value: unknown): RestaurantSettings {
   const row = object(value, "settings");
+  if (typeof row.slug === "string" && !row.slug.isWellFormed())
+    throw new CatalogValidationError(
+      "Restaurant slug must contain well-formed text.",
+    );
   const publicUrl = string(row.publicUrl, "Public URL", 1200, true);
   if (publicUrl) {
     try {
@@ -150,7 +154,8 @@ function option(value: unknown): MenuOption {
 
 function item(value: unknown, categoryIds: Set<string>): MenuItem {
   const row = object(value, "item");
-  if (typeof row.category !== "string" || !categoryIds.has(row.category))
+  const categoryId = string(row.category, "Category ID", 64);
+  if (!categoryIds.has(categoryId))
     throw new CatalogValidationError("Choose a valid menu category.");
   if (typeof row.available !== "boolean")
     throw new CatalogValidationError("Availability must be true or false.");
@@ -165,7 +170,7 @@ function item(value: unknown, categoryIds: Set<string>): MenuItem {
     );
   return {
     id: id(row.id, "Item ID"),
-    category: row.category,
+    category: categoryId,
     name: localized(row.name, "Item name", 100),
     description: localized(row.description, "Item description", 500, "optional"),
     price: integer(row.price, "Item price"),
