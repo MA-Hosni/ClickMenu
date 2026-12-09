@@ -59,7 +59,9 @@ Statuses: **confirmed** means current code or executed output supports the findi
 | SEC-3 | Security | High | confirmed | `lib/rate-limit.ts` defines order and tracking limits per IP; login also has an IP limit. `lib/client-ip.ts` resolves the configured client IP. Users sharing restaurant Wi-Fi therefore share these buckets. | P0 | Decide whether endpoint-specific/account/table-aware limits can safely supplement IP limits. |
 | SEC-4 | Security | High | confirmed | `lib/client-ip.ts:clientIp` throws 503 when trusted identity cannot be resolved; production has no fallback if `TRUSTED_CLIENT_IP_HEADER` or its value is missing/invalid. | P0 | Configure and verify trusted ingress header behavior before production. |
 | SEC-5 | Security | Medium | confirmed | `next.config.ts` has no global `headers()` policy. `lib/api-security.ts:jsonResponse` adds `X-Content-Type-Options` only to JSON responses; no global CSP/frame protection or HSTS is configured there. | P0 | Choose deployment-wide policy and account for inline assets and proxy TLS. |
-| SEC-6 | Security | Medium | confirmed | `scripts/verify-development-database.mjs` hard-codes a particular Neon host pair and database name as the authorized target. This embeds an author-specific database identity in the guard. Values intentionally omitted here. | P0 | Replace with an appropriately managed non-author-specific development target policy. |
+| SEC-6 | Security | Medium | fixed | Guard decision logic is in `scripts/development-database-guard.mjs`: loopback is allowed by default; remote hosts require exact entries in `CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS` and a matching `CLICKMENU_DEV_DATABASE_ALLOWED_NAME`; host matching is case-insensitive and port-independent; malformed URLs fail closed and refusal output contains no credentials. The old author-specific identifiers have zero matches in tracked source. Runtime tests are in `tests/scripts/development-database-guard.test.mjs`. Implemented through PR #8, commits `a67fc84`, `171ddcf`, and `6c1a586`. | P0 | Preserve the exact allow-list and refusal tests. |
+| SEC-11 | Security | Low | accepted_risk | `verifyDevelopmentDatabase` accepts direct and pooled URLs on different remote endpoints when each host is allow-listed and both use the allowed database name; the pre-PR-8 guard required a specific pair. The operator controls the allow-list, so a cross-endpoint pair requires deliberately listing both hosts. Revisit if the allow-list ever becomes multi-project. | P3 | Reassess if development allow-lists cover multiple projects. |
+| SEC-12 | Security | Low | accepted_risk | The removed Neon endpoint remains in Git history as non-credential infrastructure metadata. History rewriting is out of scope; the endpoint carries no credentials. Rotate the Neon endpoint if its exposure is ever judged material. | P3 | Reassess exposure impact; rotate endpoint if material. |
 | SEC-7 | Security | Low | confirmed | `app/api/health/db/route.ts:GET` is a public handler that runs `SELECT 1`; it has no session check or throttling. No concrete amplification or data disclosure was established in this review. | P2 | Decide whether public liveness is needed; separate safe liveness from database readiness if so. |
 | SEC-8 | Security | Low | confirmed | `features/catalog/catalog-validation.ts:imageUrl` accepts arbitrary HTTPS image URLs; `components/customer/shared/DishPhoto.tsx` renders them with an `<img>` and no explicit `referrerPolicy`, and no global policy is configured. Cross-origin image requests can receive the browser's referrer origin. | P1 | Confirm intended image source policy and browser referrer requirements. |
 | SEC-9 | Security | Low | confirmed | `lib/api-security.ts:assertSameOrigin` compares the `Origin` to `new URL(request.url).origin`, with a special case only for Next development loopback normalization. A proxy that exposes an internal origin while the browser sends the public origin will fail the check. | P1 | Define a trusted public-origin source at the reverse proxy boundary. |
@@ -94,9 +96,9 @@ Statuses: **confirmed** means current code or executed output supports the findi
 | DEAD-3 | Schema | Low | confirmed | `db/schema.ts` defines `legacy_orders_archive`, and the initial migration creates it, but application code reads legacy history from the separate `orders` table in `features/orders/legacy/order-store.ts`; no application read/write references the archive table. | P2 | Verify deployed data and migration history before any schema retirement. |
 | DEAD-4 | Dead code | Low | confirmed | `hooks/` contains only `.gitkeep`; no hook modules are present. | P3 | None; remove placeholder only if structure cleanup is requested. |
 | DEAD-5 | Dead code false positive | Low | rejected | All five named primitives have application importers: dialog in `components/customer/shared/Modal.tsx`; input, sheet, tabs, and textarea are used across customer/admin features. | P3 | None. |
-| DOC-1 | Documentation | Low | confirmed | `docs/DEPLOYMENT_AND_RUNBOOK.md` says `package.json` declares Node `>=26 <27`, but the manifest has no `engines` field. | P2 | Correct the runbook or add a manifest requirement in a separate approved change. |
-| DOC-2 | Documentation | Low | confirmed | `CONTRIBUTING.md` says Node 26 is pinned in `.nvmrc`; `.nvmrc` is absent. README documents Node 26 without claiming a pin. | P2 | Align contributor setup instructions with checked-in files. |
-| DOC-3 | Documentation | Low | confirmed | `CONTRIBUTING.md` instructs `cp .env.example .env.local`; `.env.example` is absent. The runbook and README explain that no generic template is checked in. | P2 | Reconcile setup instructions with the documented database guard. |
+| DOC-1 | Documentation | Low | fixed | `package.json` declares `engines.node = ">=26 <27"`, and root `packages[""].engines` in `package-lock.json` mirrors it. Implemented through PR #8, commit `171ddcf`. | P2 | Keep manifest and lockfile engine requirements aligned. |
+| DOC-2 | Documentation | Low | fixed | `.nvmrc` contains `26`. Implemented through PR #8, commit `171ddcf`. | P2 | Keep the pinned major aligned with the manifest. |
+| DOC-3 | Documentation | Low | fixed | `.env.example` is present with 14 operator-facing variables; `tests/scripts/env-example.test.mjs` asserts the list. Implemented through PR #8, commit `171ddcf`. | P2 | Keep the template and asserted variable list aligned. |
 | DOC-4 | Documentation / CI | Medium | confirmed | `CONTRIBUTING.md` says PR CI runs lint, tests, TypeScript, and build. `.github/workflows` runs only `npm ci` and `npm test`. | P2 | Keep CI claims synchronized with workflow changes. |
 | DOC-5 | Documentation | Low | confirmed | Runbook and database schema docs say Cache Components are enabled; `next.config.ts` does not set `cacheComponents`. | P2 | Verify intended Next.js mode and update docs/config in a separately reviewed change. |
 | DOC-6 | Documentation | Low | confirmed | `docs/PROJECT_STRUCTURE.md` lists `app/admin/admin.css`; that path does not exist in the current tree. | P2 | Update the structure map. |
@@ -131,11 +133,11 @@ These validation records track unavailable execution outcomes, not additional co
 
 ### Status counts
 
-Main finding register: **62 findings** — fixed 4, confirmed 51, rejected 4, accepted_risk 3, pending_revalidation 0. The narrower UX-1 shell-rendering observation is an accepted-risk/improvement-candidate subpoint under the rejected combined claim; it is not a separate finding ID and is not double-counted.
+Main finding register: **64 findings** — fixed 8, confirmed 47, rejected 4, accepted_risk 5, pending_revalidation 0. The narrower UX-1 shell-rendering observation is an accepted-risk/improvement-candidate subpoint under the rejected combined claim; it is not a separate finding ID and is not double-counted.
 
 Execution validations: **5 pending_revalidation** — VAL-1 through VAL-5. These are validation records, not additional product defects.
 
-**Outstanding P0 findings:** SEC-3, SEC-4, SEC-5, SEC-6, SEC-10, BUG-2. The listed outstanding findings are confirmed.
+**Outstanding P0 findings:** SEC-3, SEC-4, SEC-5, SEC-10, BUG-2. The listed outstanding findings are confirmed.
 
 ## Operational observations
 
@@ -156,7 +158,7 @@ These claims remain in the register for traceability and must not be silently re
 
 ### P0 — security and correctness
 
-Address SEC-3, SEC-4, SEC-5, SEC-6, SEC-10, and BUG-2. Resolve SEC-10 together with SEC-4 trusted-client-IP and SEC-9 public-origin work by defining and documenting the trusted-ingress contract. SEC-5 and SEC-6 are Medium severity but scheduled P0 because of their security-policy and development-target dependencies. Coordinate BUG-2 with the server-derived availability contract.
+Address SEC-3, SEC-4, SEC-5, SEC-10, and BUG-2. Resolve SEC-10 together with SEC-4 trusted-client-IP and SEC-9 public-origin work by defining and documenting the trusted-ingress contract. SEC-5 is Medium severity but scheduled P0 because of its security-policy dependency. Coordinate BUG-2 with the server-derived availability contract.
 
 ### P1 — release readiness
 
