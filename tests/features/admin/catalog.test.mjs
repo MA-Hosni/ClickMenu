@@ -138,6 +138,64 @@ describe("admin catalog", () => {
     assert.throws(() => validateCatalog(catalog), CatalogValidationError);
   });
 
+  it("rejects ill-formed strings in each discovered catalog field", async (t) => {
+    const baseline = createTestCatalog();
+    baseline.settings.slug = "legacy-restaurant";
+    baseline.settings.publicUrl = "https://restaurant.example/menu";
+    baseline.categories[0].name.en = "Main courses";
+    baseline.items[0].description = {
+      en: "Freshly prepared dish",
+      fr: "Plat préparé frais",
+      ar: "طبق طازج التحضير",
+    };
+    baseline.items[0].image = "/images/dish.jpg";
+    baseline.items[0].tags = ["vegetarian", "popular"];
+
+    const expected = structuredClone(baseline);
+    delete expected.settings.slug;
+    assert.deepEqual(validateCatalog(baseline), expected);
+
+    const paths = [];
+    const visitStrings = (value, path = []) => {
+      if (typeof value === "string") {
+        paths.push(path);
+      } else if (Array.isArray(value)) {
+        value.forEach((entry, index) => visitStrings(entry, [...path, index]));
+      } else if (value && typeof value === "object") {
+        for (const [key, entry] of Object.entries(value))
+          visitStrings(entry, [...path, key]);
+      }
+    };
+    const formatPath = (path) => path.reduce((result, part) =>
+      typeof part === "number" ? `${result}[${part}]` : result ? `${result}.${part}` : part, "");
+    const readPath = (value, path) => path.reduce((entry, part) => entry[part], value);
+    const writePath = (value, path, replacement) => {
+      const parent = path.slice(0, -1).reduce((entry, part) => entry[part], value);
+      parent[path.at(-1)] = replacement;
+    };
+    visitStrings(baseline);
+
+    // This test must fail if a catalog string field is validated without the well-formedness guard.
+    for (const path of paths) {
+      const name = formatPath(path);
+      await t.test(name, () => {
+        const catalog = structuredClone(baseline);
+        const original = readPath(catalog, path);
+        const malformed = `${original.slice(0, 1)}\uD800${original.slice(1)}`;
+        writePath(catalog, path, malformed);
+
+        assert.throws(
+          () => validateCatalog(catalog),
+          (error) => {
+            assert.ok(error instanceof CatalogValidationError);
+            assert.match(error.message, /must contain (?:0|1)–\d+ characters\.|must contain well-formed text\./u);
+            return true;
+          },
+        );
+      });
+    }
+  });
+
   it("uses the server snapshot when the draft did not change during save", () => {
     const submitted = createTestCatalog();
     const saved = { ...structuredClone(submitted), revision: 1 };
