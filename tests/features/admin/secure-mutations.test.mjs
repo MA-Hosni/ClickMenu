@@ -90,6 +90,26 @@ describe("secure administrator transport handlers", () => {
     });
   });
 
+  it("sets the login cookie Secure from the trusted forwarded HTTPS scheme", async () => {
+    await withNodeEnv("production", async () => {
+      let cookieSecure;
+      const post = createAdminLoginHandler({
+        getRateLimitStore: () => ({ async hit() { return 1; } }),
+        getClientIp: () => "192.0.2.10",
+        async login() { return { user: { name: "Admin" }, token: "opaque" }; },
+        sessionCookie(_token, secure) { cookieSecure = secure; return `session=opaque${secure ? "; Secure" : ""}`; },
+      });
+      const request = jsonRequest("http://internal/api/auth/login", "POST", JSON.stringify({ password: "test-password" }), ORIGIN);
+      request.headers.set("x-forwarded-proto", "https");
+
+      const response = await post(request);
+
+      assert.equal(response.status, 200);
+      assert.equal(cookieSecure, true);
+      assert.match(response.headers.get("set-cookie"), /; Secure/u);
+    });
+  });
+
   it("rejects insecure production signout before changing a session", async () => {
     await withNodeEnv("production", async () => {
       const calls = [];
@@ -124,6 +144,24 @@ describe("secure administrator transport handlers", () => {
       assert.deepEqual(await response.json(), { signedOut: true });
       assert.equal(response.headers.get("set-cookie"), "session=; Secure");
       assert.deepEqual(calls, [["end-session", "tabletap_session=hashed"], ["clear-cookie", true]]);
+    });
+  });
+
+  it("sets the signout cookie Secure from the trusted forwarded HTTPS scheme", async () => {
+    await withNodeEnv("production", async () => {
+      let cookieSecure;
+      const post = createAdminSignoutHandler({
+        async endSession() {},
+        clearedSessionCookie(secure) { cookieSecure = secure; return `session=${secure ? "; Secure" : ""}`; },
+      });
+      const request = jsonRequest("http://internal/api/auth/signout", "POST", "{}", ORIGIN);
+      request.headers.set("x-forwarded-proto", "https");
+
+      const response = await post(request);
+
+      assert.equal(response.status, 200);
+      assert.equal(cookieSecure, true);
+      assert.match(response.headers.get("set-cookie"), /; Secure/u);
     });
   });
 

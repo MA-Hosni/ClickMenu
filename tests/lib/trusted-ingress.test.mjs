@@ -127,6 +127,42 @@ describe("trusted ingress request decisions", () => {
     });
   });
 
+  it("accepts a browser Origin matching a configured preview origin", () => {
+    withEnvironment({ NODE_ENV: "production", ...valid({ TRUSTED_ADDITIONAL_ORIGINS: "https://preview.example" }) }, () => {
+      assert.doesNotThrow(() => assertSameOrigin(new Request("http://internal/api", {
+        method: "POST",
+        headers: { origin: "https://preview.example" },
+      })));
+    });
+  });
+
+  it("rejects a preview-origin lookalike that only adds an attacker-controlled prefix", () => {
+    withEnvironment({ NODE_ENV: "production", ...valid({ TRUSTED_ADDITIONAL_ORIGINS: "https://preview.example.com" }) }, () => {
+      assert.throws(() => assertSameOrigin(new Request("http://internal/api", {
+        method: "POST",
+        headers: { origin: "https://evil-preview.example.com" },
+      })), (error) => error instanceof ApiError && error.status === 403);
+    });
+  });
+
+  it("does not let a forged Host make an attacker Origin pass", () => {
+    withEnvironment({ NODE_ENV: "production", ...valid() }, () => {
+      assert.throws(() => assertSameOrigin(new Request("http://internal/api", {
+        method: "POST",
+        headers: { origin: "https://attacker.example", host: "menu.example" },
+      })), (error) => error instanceof ApiError && error.status === 403);
+    });
+  });
+
+  it("does not let a forged X-Forwarded-Host make an attacker Origin pass", () => {
+    withEnvironment({ NODE_ENV: "production", ...valid() }, () => {
+      assert.throws(() => assertSameOrigin(new Request("http://internal/api", {
+        method: "POST",
+        headers: { origin: "https://attacker.example", "x-forwarded-host": "menu.example" },
+      })), (error) => error instanceof ApiError && error.status === 403);
+    });
+  });
+
   it("uses the shared secure decision in requireSecureTransport", () => {
     withEnvironment({ NODE_ENV: "production", ...valid() }, () => {
       assert.doesNotThrow(() => requireSecureTransport(new Request("http://internal/api", { headers: { "x-forwarded-proto": "https" } })));
