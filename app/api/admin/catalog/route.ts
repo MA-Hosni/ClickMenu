@@ -1,38 +1,23 @@
 import { getCurrentUser } from "../../../auth";
 import {
-  ApiError,
-  assertSameOrigin,
   jsonResponse,
-  readBoundedJson,
   requireAdmin,
   routeError,
 } from "../../../../lib/api-security";
 import { readCatalog, saveCatalog } from "@/features/catalog/catalog-store";
-import {
-  CatalogValidationError,
-  validateCatalog,
-} from "@/features/catalog/catalog-validation";
+import { createAdminCatalogPutHandler } from "@/features/catalog/admin-catalog-handlers";
 import { createEmptyCatalog } from "@/features/catalog/menu-data";
+
+export const PUT = createAdminCatalogPutHandler({
+  getCurrentUser,
+  saveCatalog,
+});
 
 export async function GET() {
   try {
     requireAdmin(await getCurrentUser());
     return jsonResponse((await readCatalog()) ?? createEmptyCatalog());
   } catch (error) {
-    return routeError(error);
-  }
-}
-
-export async function PUT(request: Request) {
-  try {
-    requireAdmin(await getCurrentUser());
-    assertSameOrigin(request);
-    const payload = await readBoundedJson(request);
-    const catalog = validateCatalog(payload);
-    return jsonResponse(await saveCatalog(catalog));
-  } catch (error) {
-    if (error instanceof CatalogValidationError)
-      return routeError(new ApiError(error.message, 400));
     return routeError(error);
   }
 }

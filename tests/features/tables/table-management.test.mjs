@@ -22,6 +22,16 @@ const id = "11111111-1111-4111-8111-111111111111";
 const rotationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 process.env.TABLE_QR_RECOVERY_KEY = Buffer.alloc(32, 42).toString("base64");
 
+async function withNodeEnv(value, callback) {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = value;
+  try { return await callback(); }
+  finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+}
+
 function memoryStore() {
   const rows = new Map();
   return {
@@ -444,6 +454,83 @@ describe("restaurant table management", () => {
 });
 
 describe("admin table endpoint authorization", () => {
+  it("rejects every insecure production table mutation before auth, parsing, or operations", async () => {
+    await withNodeEnv("production", async () => {
+      let authCalls = 0;
+      let operationCalls = 0;
+      const tables = {
+        async list() { return []; },
+        async create() { operationCalls++; return {}; },
+        async update() { operationCalls++; return {}; },
+        async rotate() { operationCalls++; return {}; },
+        async recover() { return {}; },
+        async deleteCredential() { operationCalls++; return {}; },
+      };
+      const collection = createAdminTableCollectionHandlers({
+        async getCurrentUser() { authCalls++; return { name: "Administrator" }; },
+        tables,
+      });
+      const item = createAdminTableItemHandlers({
+        async getCurrentUser() { authCalls++; return { name: "Administrator" }; },
+        tables,
+      });
+      const request = (method, path, body = "") => new Request(`http://thehood.example${path}`, {
+        method,
+        headers: { origin: "http://thehood.example", "content-type": "application/json" },
+        body,
+      });
+
+      const responses = await Promise.all([
+        collection.POST(request("POST", "/api/admin/tables", "not-json")),
+        item.PATCH(request("PATCH", `/api/admin/tables/${id}`, "not-json"), id),
+        item.DELETE(request("DELETE", `/api/admin/tables/${id}`), id),
+        item.rotate(request("POST", `/api/admin/tables/${id}/rotate`, "not-json"), id),
+      ]);
+      for (const response of responses) {
+        assert.equal(response.status, 403);
+        assert.deepEqual(await response.json(), { error: "HTTPS is required for this endpoint." });
+      }
+      assert.equal(authCalls, 0);
+      assert.equal(operationCalls, 0);
+    });
+  });
+
+  it("allows secure production table mutations through their existing handlers", async () => {
+    await withNodeEnv("production", async () => {
+      const calls = [];
+      const tables = {
+        async list() { return []; },
+        async create(label) { calls.push(["create", label]); return { table: { label } }; },
+        async update(tableId, changes) { calls.push(["update", tableId, changes]); return { updated: true }; },
+        async rotate(tableId) { calls.push(["rotate", tableId]); return { qrVersion: 2 }; },
+        async recover() { return {}; },
+        async deleteCredential(tableId) { calls.push(["delete", tableId]); return { qrStatus: "deleted" }; },
+      };
+      const collection = createAdminTableCollectionHandlers({
+        async getCurrentUser() { return { name: "Administrator" }; },
+        tables,
+      });
+      const item = createAdminTableItemHandlers({
+        async getCurrentUser() { return { name: "Administrator" }; },
+        tables,
+      });
+      const request = (method, path, body = "") => new Request(`https://thehood.example${path}`, {
+        method,
+        headers: { origin: "https://thehood.example", "content-type": "application/json" },
+        body,
+      });
+
+      const responses = await Promise.all([
+        collection.POST(request("POST", "/api/admin/tables", JSON.stringify({ label: "Patio" }))),
+        item.PATCH(request("PATCH", `/api/admin/tables/${id}`, JSON.stringify({ isActive: false })), id),
+        item.DELETE(request("DELETE", `/api/admin/tables/${id}`), id),
+        item.rotate(request("POST", `/api/admin/tables/${id}/rotate`, JSON.stringify({ rotationId, expectedVersion: 1 })), id),
+      ]);
+      assert.deepEqual(responses.map(({ status }) => status), [201, 200, 200, 200]);
+      assert.deepEqual(calls.map(([name]) => name).sort(), ["create", "delete", "rotate", "update"]);
+    });
+  });
+
   it("rejects unauthenticated reads and all mutations before calling table operations", async () => {
     let calls = 0;
     const tables = {

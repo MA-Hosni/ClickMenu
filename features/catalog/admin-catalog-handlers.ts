@@ -1,0 +1,64 @@
+import "server-only";
+
+import {
+  ApiError,
+  assertSameOrigin,
+  jsonResponse,
+  readBoundedJson,
+  requireAdmin,
+  requireSecureTransport,
+  routeError,
+  type RequestIdentity,
+} from "../../lib/api-security";
+import type { Catalog } from "../../lib/types";
+import { CatalogValidationError, validateCatalog } from "./catalog-validation";
+import type { CatalogReviewState } from "./catalog-operations";
+
+export function createAdminCatalogPutHandler(dependencies: {
+  getCurrentUser(): Promise<RequestIdentity | null>;
+  saveCatalog(catalog: Catalog): Promise<Catalog>;
+}) {
+  return async function PUT(request: Request): Promise<Response> {
+    try {
+      requireSecureTransport(request);
+      requireAdmin(await dependencies.getCurrentUser());
+      assertSameOrigin(request);
+      const payload = await readBoundedJson(request);
+      const catalog = validateCatalog(payload);
+      return jsonResponse(await dependencies.saveCatalog(catalog));
+    } catch (error) {
+      if (error instanceof CatalogValidationError)
+        return routeError(new ApiError(error.message, 400));
+      return routeError(error);
+    }
+  };
+}
+
+export function createAdminCatalogReviewPostHandler(dependencies: {
+  getCurrentUser(): Promise<RequestIdentity | null>;
+  reviewCatalogPrices(expectedRevision: unknown, actor: string): Promise<CatalogReviewState>;
+}) {
+  return async function POST(request: Request): Promise<Response> {
+    try {
+      requireSecureTransport(request);
+      const admin = await dependencies.getCurrentUser();
+      requireAdmin(admin);
+      assertSameOrigin(request);
+
+      const body = await readBoundedJson(request, 2_000);
+      if (
+        !body ||
+        typeof body !== "object" ||
+        Array.isArray(body) ||
+        Object.keys(body).length !== 1 ||
+        !Object.hasOwn(body, "expectedRevision")
+      )
+        throw new ApiError("The review request is invalid.", 400);
+
+      const expectedRevision = (body as { expectedRevision: unknown }).expectedRevision;
+      return jsonResponse(await dependencies.reviewCatalogPrices(expectedRevision, admin!.name));
+    } catch (error) {
+      return routeError(error);
+    }
+  };
+}

@@ -4,6 +4,7 @@ import {
   jsonResponse,
   readBoundedJson,
   requireAdmin,
+  requireSecureTransport,
   routeError,
   type RequestIdentity,
 } from "../../lib/api-security";
@@ -43,6 +44,7 @@ export function createAdminTableCollectionHandlers(dependencies: {
     },
     async POST(request: Request): Promise<Response> {
       try {
+        requireSecureTransport(request);
         requireAdmin(await dependencies.getCurrentUser());
         assertSameOrigin(request);
         const payload = readObject(await readBoundedJson(request, 2_000));
@@ -61,6 +63,7 @@ export function createAdminTableItemHandlers(dependencies: {
   return {
     async DELETE(request: Request, id: string): Promise<Response> {
       try {
+        requireSecureTransport(request);
         requireAdmin(await dependencies.getCurrentUser());
         assertSameOrigin(request);
         return jsonResponse(await dependencies.tables.deleteCredential(id));
@@ -70,6 +73,7 @@ export function createAdminTableItemHandlers(dependencies: {
     },
     async PATCH(request: Request, id: string): Promise<Response> {
       try {
+        requireSecureTransport(request);
         requireAdmin(await dependencies.getCurrentUser());
         assertSameOrigin(request);
         const payload = readObject(await readBoundedJson(request, 2_000));
@@ -89,6 +93,7 @@ export function createAdminTableItemHandlers(dependencies: {
     },
     async rotate(request: Request, id: string): Promise<Response> {
       try {
+        requireSecureTransport(request);
         requireAdmin(await dependencies.getCurrentUser());
         assertSameOrigin(request);
         const payload = readObject(await readBoundedJson(request, 2_000));

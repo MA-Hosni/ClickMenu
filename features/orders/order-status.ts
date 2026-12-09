@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requireAdmin, routeError } from "../../lib/api-security";
+import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requireAdmin, requireSecureTransport, routeError } from "../../lib/api-security";
 import type { RequestIdentity } from "../../lib/api-security";
 import { DINE_IN_ORDER_STATUSES } from "../../db/schema";
 
@@ -58,6 +58,7 @@ export function createDineInOrderStatusPatchHandler(dependencies: {
     context: { params: Promise<{ id: string }> },
   ): Promise<Response> {
     try {
+      requireSecureTransport(request);
       requireAdmin(await dependencies.getCurrentUser());
       const { id } = await context.params;
       if (!UUID_PATTERN.test(id)) throw new ApiError("The order ID is invalid.", 400);
