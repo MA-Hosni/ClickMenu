@@ -48,7 +48,7 @@ describe("secure administrator transport handlers", () => {
     await withNodeEnv("production", async () => {
       const calls = [];
       const post = createAdminLoginHandler({
-        getRateLimitStore() { calls.push("rate-limit-store"); return { hit() { calls.push("rate-limit"); return 1; } }; },
+        getRateLimitStore() { calls.push("rate-limit-store"); return { hit() { calls.push("rate-limit"); return 1; }, clear() { calls.push("clear-account-limit"); }, read() { return 0; }, withLimitLock(_key, callback) { return callback(); } }; },
         getClientIp() { calls.push("client-ip"); return "192.0.2.10"; },
         async login() { calls.push("login"); return { user: { name: "Admin" }, token: "token" }; },
         sessionCookie() { calls.push("session-cookie"); return ""; },
@@ -69,7 +69,7 @@ describe("secure administrator transport handlers", () => {
     await withNodeEnv("production", async () => {
       const calls = [];
       const post = createAdminLoginHandler({
-        getRateLimitStore() { calls.push("rate-limit-store"); return { async hit() { calls.push("rate-limit"); return 1; } }; },
+        getRateLimitStore() { calls.push("rate-limit-store"); return { async hit() { calls.push("rate-limit"); return 1; }, async clear() { calls.push("clear-account-limit"); }, async read() { return 0; }, async withLimitLock(_key, callback) { return callback(); } }; },
         getClientIp() { calls.push("client-ip"); return "192.0.2.10"; },
         async login(body) { calls.push(["login", body]); return { user: { name: "Admin" }, token: "opaque" }; },
         sessionCookie(token, secure) { calls.push(["session-cookie", token, secure]); return "session=opaque; Secure"; },
@@ -84,8 +84,8 @@ describe("secure administrator transport handlers", () => {
       assert.deepEqual(await response.json(), { user: { name: "Admin" } });
       assert.equal(response.headers.get("set-cookie"), "session=opaque; Secure");
       assert.deepEqual(calls, [
-        "rate-limit-store", "client-ip", "rate-limit", "rate-limit",
-        ["login", { password: "test-password" }], ["session-cookie", "opaque", true],
+        "rate-limit-store", "client-ip", "rate-limit",
+        ["login", { password: "test-password" }], "clear-account-limit", ["session-cookie", "opaque", true],
       ]);
     });
   });
@@ -94,7 +94,7 @@ describe("secure administrator transport handlers", () => {
     await withNodeEnv("production", async () => {
       let cookieSecure;
       const post = createAdminLoginHandler({
-        getRateLimitStore: () => ({ async hit() { return 1; } }),
+        getRateLimitStore: () => ({ async hit() { return 1; }, async clear() {}, async read() { return 0; }, async withLimitLock(_key, callback) { return callback(); } }),
         getClientIp: () => "192.0.2.10",
         async login() { return { user: { name: "Admin" }, token: "opaque" }; },
         sessionCookie(_token, secure) { cookieSecure = secure; return `session=opaque${secure ? "; Secure" : ""}`; },
@@ -217,7 +217,7 @@ describe("secure administrator transport handlers", () => {
   it("preserves HTTP loopback development login", async () => {
     await withNodeEnv("development", async () => {
       const post = createAdminLoginHandler({
-        getRateLimitStore: () => ({ async hit() { return 1; } }),
+        getRateLimitStore: () => ({ async hit() { return 1; }, async clear() {}, async read() { return 0; }, async withLimitLock(_key, callback) { return callback(); } }),
         getClientIp: () => "development:loopback",
         async login() { return { user: { name: "Admin" }, token: "opaque" }; },
         sessionCookie(_token, secure) { return `session=opaque${secure ? "; Secure" : ""}`; },
