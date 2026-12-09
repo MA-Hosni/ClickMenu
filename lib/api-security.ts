@@ -1,3 +1,5 @@
+import { mutationOriginAllowed, trustedRequestIsSecure, TrustedIngressConfigurationError } from "./trusted-ingress";
+
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -17,47 +19,12 @@ export function requireAdmin(user: RequestIdentity | null): void {
 }
 
 export function assertSameOrigin(request: Request): void {
-  const origin = request.headers.get("origin");
-  const destination = new URL(request.url).origin;
-  if (!origin) throw new ApiError("This request must come from the same website.", 403);
-  if (origin === destination) return;
-
-  let originUrl: URL;
-  const destinationUrl = new URL(destination);
-  try {
-    originUrl = new URL(origin);
-  } catch {
-    throw new ApiError("This request must come from the same website.", 403);
-  }
-
-  const host = request.headers.get("host");
-  const forwardedHost = request.headers.get("x-forwarded-host");
-  const forwardedProto = request.headers.get("x-forwarded-proto");
-  const forwardedPort = request.headers.get("x-forwarded-port");
-  const defaultPort = originUrl.protocol === "https:" ? "443" : "80";
-  const originPort = originUrl.port || defaultPort;
-  const isNextLoopbackNormalization =
-    process.env.NODE_ENV === "development" &&
-    destinationUrl.hostname === "localhost" &&
-    (originUrl.hostname === "127.0.0.1" || originUrl.hostname === "[::1]") &&
-    originUrl.protocol === destinationUrl.protocol &&
-    originUrl.origin === origin &&
-    host === originUrl.host &&
-    forwardedHost === host &&
-    forwardedProto === originUrl.protocol.slice(0, -1) &&
-    forwardedPort === originPort;
-
-  if (!isNextLoopbackNormalization)
+  if (!mutationOriginAllowed(request))
     throw new ApiError("This request must come from the same website.", 403);
 }
 
 export function requestIsSecure(request: Request): boolean {
-  if (new URL(request.url).protocol === "https:") return true;
-  return request.headers
-    .get("x-forwarded-proto")
-    ?.split(",")[0]
-    .trim()
-    .toLowerCase() === "https";
+  return trustedRequestIsSecure(request);
 }
 
 export function requireSecureTransport(request: Request): void {
@@ -134,7 +101,9 @@ export function routeError(error: unknown): Response {
   if (error instanceof ApiError)
     return jsonResponse({ error: error.message }, error.status);
   // Driver errors can contain SQL, parameters, or connection details.
-  console.error("Click Menu API failed.");
+  if (error instanceof TrustedIngressConfigurationError)
+    console.error(error.message);
+  else console.error("Click Menu API failed.");
   return jsonResponse(
     { error: "Something went wrong on our side. Please try again shortly." },
     503,

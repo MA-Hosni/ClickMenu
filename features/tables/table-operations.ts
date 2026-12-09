@@ -1,3 +1,4 @@
+import { canonicalPublicOrigin } from "../../lib/trusted-ingress";
 import {
   createCipheriv,
   createDecipheriv,
@@ -176,17 +177,7 @@ function publicTable(table: Pick<RestaurantTable, "id" | "label" | "qrStatus" | 
 }
 
 function tableUrl(token: string, siteUrl: string): string {
-  const base = new URL(siteUrl);
-  const localHost = ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(
-    base.hostname,
-  );
-  if (
-    (base.protocol !== "https:" && !(base.protocol === "http:" && localHost)) ||
-    base.username ||
-    base.password
-  )
-    throw new Error("SITE_URL must be an absolute HTTP or HTTPS URL.");
-  return new URL(`/t/${token}`, base).toString();
+  return new URL(`/t/${token}`, canonicalPublicOrigin(siteUrl)).toString();
 }
 
 function isUniqueViolation(error: unknown): boolean {

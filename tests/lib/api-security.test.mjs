@@ -60,13 +60,15 @@ describe("same-origin guard", () => {
   });
 
   it("does not apply the loopback normalization exception in production", () => {
-    const previousEnvironment = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
+    const previous = Object.fromEntries(["NODE_ENV", "TRUSTED_INGRESS_MODE", "TRUSTED_CLIENT_IP_HEADER", "SITE_URL"].map((key) => [key, process.env[key]]));
+    Object.assign(process.env, { NODE_ENV: "production", TRUSTED_INGRESS_MODE: "vercel", TRUSTED_CLIENT_IP_HEADER: "x-real-ip", SITE_URL: "https://clickmenu.example" });
     try {
       rejects(request("http://127.0.0.1:3202"));
     } finally {
-      if (previousEnvironment === undefined) delete process.env.NODE_ENV;
-      else process.env.NODE_ENV = previousEnvironment;
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
     }
   });
 });

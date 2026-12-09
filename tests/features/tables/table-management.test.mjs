@@ -24,11 +24,17 @@ process.env.TABLE_QR_RECOVERY_KEY = Buffer.alloc(32, 42).toString("base64");
 
 async function withNodeEnv(value, callback) {
   const previous = process.env.NODE_ENV;
+  const previousIngress = Object.fromEntries(["TRUSTED_INGRESS_MODE", "TRUSTED_CLIENT_IP_HEADER", "SITE_URL"].map((key) => [key, process.env[key]]));
   process.env.NODE_ENV = value;
+  if (value === "production") Object.assign(process.env, { TRUSTED_INGRESS_MODE: "vercel", TRUSTED_CLIENT_IP_HEADER: "x-real-ip", SITE_URL: "https://thehood.example" });
   try { return await callback(); }
   finally {
     if (previous === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous;
+    for (const [key, oldValue] of Object.entries(previousIngress)) {
+      if (oldValue === undefined) delete process.env[key];
+      else process.env[key] = oldValue;
+    }
   }
 }
 
@@ -139,6 +145,15 @@ function operationsFor(store, options = {}) {
 }
 
 describe("restaurant table management", () => {
+  it("uses the validated production origin for generated table URLs", async () => {
+    await withNodeEnv("production", async () => {
+      const store = memoryStore();
+      const operations = operationsFor(store, { siteUrl: "https://untrusted.example", createToken: () => deterministicToken(1) });
+      const result = await operations.create("Patio");
+      assert.equal(new URL(result.url).origin, "https://thehood.example");
+    });
+  });
+
   it("creates an opaque 32-byte token, stores only its hash, and returns a configured URL", async () => {
     const store = memoryStore();
     const operations = operationsFor(store, { createToken: () => deterministicToken(1) });
