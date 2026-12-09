@@ -23,6 +23,7 @@ function fixture() {
   const store = {
     catalog: JSON.stringify(catalog), revision: 4, reviewedRevision: 4,
     reviewedAt: 1_700_000_000_000, active: true, currentTokenHash: hashTableToken(tableToken),
+    tableId: "table-id",
     orders: new Map(), items: [], lastLookupBeforeCatalog: false,
   };
   const persistence = {
@@ -49,7 +50,7 @@ function fixture() {
     },
     async lockActiveTable(tx, digest) {
       if (!tx.active || digest !== tx.currentTokenHash) return null;
-      return { id: "table-id", label: "Table 3", qrTokenHash: digest };
+      return { id: tx.tableId, label: "Table 3", qrTokenHash: digest };
     },
     async insertOrder(tx, order) {
       if (tx.orders.has(order.idempotencyKeyHash)) return null;
@@ -120,6 +121,98 @@ describe("dine-in order persistence service", () => {
     assert.equal(replay.trackingToken, original.trackingToken);
     assert.equal(replay.createdAt, original.createdAt);
     assert.equal(store.orders.size, 1);
+  });
+
+  it("charges a stable table only for new orders after validation, not retries or invalid tables", async () => {
+    const { service, request, store } = fixture();
+    const charged = [];
+    const chargeTable = async (tableId) => { charged.push(tableId); };
+    const firstKey = key();
+    const first = await service.submit(request, firstKey, chargeTable);
+    const replay = await service.submit(request, firstKey, chargeTable);
+    assert.equal(first.replayed, false);
+    assert.equal(replay.replayed, true);
+    assert.deepEqual(charged, ["table-id"]);
+
+    await service.submit(request, key(), chargeTable);
+    assert.deepEqual(charged, ["table-id", "table-id"]);
+    await assert.rejects(
+      service.submit({ ...request, tableToken: token() }, key(), chargeTable),
+      { code: "table_unavailable" },
+    );
+    assert.equal(charged.length, 2);
+    assert.equal(store.orders.size, 2);
+  });
+
+  it("enforces 20 new orders against one stable table across different request identities", async () => {
+    const { service, request } = fixture();
+    const { enforceLimit } = requireTs("../../../lib/rate-limit.ts");
+    const rows = new Map();
+    const limits = {
+      hit(key, windowStart) {
+        const previous = rows.get(key);
+        const count = previous?.windowStart === windowStart ? previous.count + 1 : 1;
+        rows.set(key, { count, windowStart });
+        return count;
+      },
+      clear(key) { rows.delete(key); },
+    };
+    const charge = (tableId) => enforceLimit(limits, "orderPerTable", `order:table:${tableId}`, 1_000).then(() => undefined);
+    for (let attempt = 0; attempt < 20; attempt += 1)
+      await service.submit(request, key(), charge);
+    await assert.rejects(service.submit(request, key(), charge), (error) => error.status === 429);
+  });
+
+  it("keeps a table bucket across QR rotation and separates another validated table", async () => {
+    const { service, request, store } = fixture();
+    const { enforceLimit } = requireTs("../../../lib/rate-limit.ts");
+    const rows = new Map();
+    const limits = {
+      hit(key, windowStart) {
+        const previous = rows.get(key);
+        const count = previous?.windowStart === windowStart ? previous.count + 1 : 1;
+        rows.set(key, { count, windowStart });
+        return count;
+      },
+      clear(key) { rows.delete(key); },
+    };
+    const chargedTables = [];
+    const charge = async (tableId) => {
+      chargedTables.push(tableId);
+      await enforceLimit(limits, "orderPerTable", `order:table:${tableId}`, 1_000);
+    };
+    await service.submit(request, key(), charge);
+    const rotatedToken = token();
+    store.currentTokenHash = hashTableToken(rotatedToken);
+    await service.submit({ ...request, tableToken: rotatedToken }, key(), charge);
+    assert.deepEqual(chargedTables, ["table-id", "table-id"]);
+
+    store.tableId = "another-table-id";
+    const anotherTableToken = token();
+    store.currentTokenHash = hashTableToken(anotherTableToken);
+    await service.submit({ ...request, tableToken: anotherTableToken }, key(), charge);
+    assert.deepEqual(chargedTables, ["table-id", "table-id", "another-table-id"]);
+  });
+
+  it("keeps a table quota charge when later order persistence rolls back", async () => {
+    const { request, persistence, recovery } = fixture();
+    let charges = 0;
+    const failing = {
+      ...persistence,
+      async insertItems() { throw new Error("simulated item failure"); },
+    };
+    const service = createDineInOrderService(failing, {
+      recovery: () => recovery,
+      createTrackingToken: token,
+    });
+    await assert.rejects(
+      service.submit(request, key(), async (tableId) => {
+        assert.equal(tableId, "table-id");
+        charges += 1;
+      }),
+      /simulated item failure/u,
+    );
+    assert.equal(charges, 1);
   });
 
   it("conflicts when the same key is reused for different canonical order content", async () => {

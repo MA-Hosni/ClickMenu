@@ -4,6 +4,25 @@ import { sha256 } from "./crypto";
 /** Counts requests per key in fixed windows; returns the count including this one. */
 export interface RateLimitStore {
   hit(key: string, windowStart: number): Promise<number> | number;
+  clear(key: string): Promise<void> | void;
+  read(key: string, windowStart: number): Promise<number> | number;
+  withLimitLock<Result>(key: string, callback: () => Promise<Result>): Promise<Result>;
+}
+
+export interface RateLimitResult {
+  allowed: boolean;
+  limit: number;
+  count: number;
+  remaining: number;
+  resetAt: number;
+  retryAfterSeconds: number;
+}
+
+export class RateLimitExceededError extends ApiError {
+  constructor(message: string, readonly result: RateLimitResult) {
+    super(message, 429, result.retryAfterSeconds);
+    this.name = "RateLimitExceededError";
+  }
 }
 
 const MINUTE = 60_000;
@@ -12,11 +31,26 @@ const HOUR = 60 * MINUTE;
 export const LIMITS = {
   /** Orders one visitor can send to any restaurant. */
   orderPerIp: {
-    limit: 20,
+    limit: 200,
     windowMs: 10 * MINUTE,
     message: "Too many orders from this connection. Please wait a few minutes.",
   },
+  orderPerTable: {
+    limit: 20,
+    windowMs: 10 * MINUTE,
+    message: "Too many orders for this table. Please wait a few minutes.",
+  },
   orderTrackingPerIp: {
+    limit: 600,
+    windowMs: 10 * MINUTE,
+    message: "Too many order status checks. Please wait a few minutes.",
+  },
+  orderTrackingInvalidPerIp: {
+    limit: 120,
+    windowMs: 10 * MINUTE,
+    message: "Too many order status checks. Please wait a few minutes.",
+  },
+  orderTrackingPerToken: {
     limit: 60,
     windowMs: 10 * MINUTE,
     message: "Too many order status checks. Please wait a few minutes.",
@@ -42,14 +76,67 @@ export async function enforceLimit(
   name: keyof typeof LIMITS,
   subject: string,
   now = Date.now(),
-): Promise<void> {
+): Promise<RateLimitResult> {
   const { limit, windowMs, message } = LIMITS[name];
   const windowStart = Math.floor(now / windowMs) * windowMs;
-  const count = await store.hit(
-    `${name}:${await sha256(subject)}`,
-    windowStart,
-  );
-  if (count > limit) throw new ApiError(message, 429);
+  const resetAt = windowStart + windowMs;
+  const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - now) / 1_000));
+  const key = await limitKey(name, subject);
+  const count = await store.hit(key, windowStart);
+  const result: RateLimitResult = {
+    allowed: count <= limit,
+    limit,
+    count,
+    remaining: Math.max(0, limit - count),
+    resetAt,
+    retryAfterSeconds,
+  };
+  if (!result.allowed) throw new RateLimitExceededError(message, result);
+  return result;
+}
+
+export async function checkLimit(
+  store: RateLimitStore,
+  name: keyof typeof LIMITS,
+  subject: string,
+  now = Date.now(),
+): Promise<RateLimitResult> {
+  const { limit, windowMs, message } = LIMITS[name];
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const resetAt = windowStart + windowMs;
+  const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - now) / 1_000));
+  const count = await store.read(await limitKey(name, subject), windowStart);
+  const result: RateLimitResult = {
+    allowed: count < limit,
+    limit,
+    count,
+    remaining: Math.max(0, limit - count),
+    resetAt,
+    retryAfterSeconds,
+  };
+  if (!result.allowed) throw new RateLimitExceededError(message, result);
+  return result;
+}
+
+export async function withLimitLock<Result>(
+  store: RateLimitStore,
+  name: keyof typeof LIMITS,
+  subject: string,
+  callback: () => Promise<Result>,
+): Promise<Result> {
+  return store.withLimitLock(await limitKey(name, subject), callback);
+}
+
+export async function clearLimit(
+  store: RateLimitStore,
+  name: keyof typeof LIMITS,
+  subject: string,
+): Promise<void> {
+  await store.clear(await limitKey(name, subject));
+}
+
+async function limitKey(name: keyof typeof LIMITS, subject: string): Promise<string> {
+  return `${name}:${await sha256(`${name}:${subject}`)}`;
 }
 
 export const RATE_LIMIT_MAX_WINDOW_MS = 24 * HOUR;

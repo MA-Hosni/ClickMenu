@@ -5,6 +5,7 @@ import { postgresRateLimitStore } from "../../../../lib/rate-limit-store";
 
 export const POST = createDineInOrderPostHandler({
   isIntakeEnabled: isDineInOrderIntakeEnabled,
-  submit: (request, idempotencyKey) => submitDineInOrder.submit(request, idempotencyKey),
+  submit: (request, idempotencyKey, chargeNewOrderTable) =>
+    submitDineInOrder.submit(request, idempotencyKey, chargeNewOrderTable),
   getRateLimitStore: postgresRateLimitStore,
 });

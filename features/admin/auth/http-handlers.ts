@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  ApiError,
   assertSameOrigin,
   jsonResponse,
   readBoundedJson,
@@ -8,7 +9,7 @@ import {
   requireSecureTransport,
   routeError,
 } from "../../../lib/api-security";
-import { enforceLimit, type RateLimitStore } from "../../../lib/rate-limit";
+import { checkLimit, clearLimit, enforceLimit, type RateLimitStore, withLimitLock } from "../../../lib/rate-limit";
 
 export function createAdminLoginHandler(dependencies: {
   getRateLimitStore(): RateLimitStore;
@@ -21,10 +22,26 @@ export function createAdminLoginHandler(dependencies: {
       requireSecureTransport(request);
       assertSameOrigin(request);
       const limits = dependencies.getRateLimitStore();
-      await enforceLimit(limits, "adminLoginPerIp", dependencies.getClientIp(request));
-      await enforceLimit(limits, "adminLoginPerAccount", "the-hood-admin");
+      await enforceLimit(limits, "adminLoginPerIp", `login:ip:${dependencies.getClientIp(request)}`);
       const body = await readBoundedJson(request, 2_000);
-      const { user, token } = await dependencies.login(body);
+      const accountSubject = "login:account:the-hood-admin";
+      const { user, token } = await withLimitLock(
+        limits,
+        "adminLoginPerAccount",
+        accountSubject,
+        async () => {
+          await checkLimit(limits, "adminLoginPerAccount", accountSubject);
+          try {
+            const result = await dependencies.login(body);
+            await clearLimit(limits, "adminLoginPerAccount", accountSubject);
+            return result;
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 401)
+              await enforceLimit(limits, "adminLoginPerAccount", accountSubject);
+            throw error;
+          }
+        },
+      );
       const secure = requestIsSecure(request);
       return jsonResponse(
         { user },

@@ -175,6 +175,7 @@ describe("dine-in order API", () => {
     const post = handler(async () => { submitted = true; return {}; }, async () => { throw new ApiError("rate limited", 429); });
     const limited = await post(request({}));
     assert.equal(limited.status, 429);
+    assert.match(limited.headers.get("retry-after"), /^[1-9][0-9]*$/u);
     assert.equal(submitted, false);
 
     const crossOrigin = await handler(async () => { submitted = true; return {}; })(
@@ -182,5 +183,42 @@ describe("dine-in order API", () => {
     );
     assert.equal(crossOrigin.status, 403);
     assert.equal(submitted, false);
+  });
+
+  it("shares the 200-request IP backstop and adds Retry-After without changing its body", async () => {
+    const rows = new Map();
+    const store = {
+      hit(key, windowStart) {
+        const old = rows.get(key);
+        const count = old?.windowStart === windowStart ? old.count + 1 : 1;
+        rows.set(key, { count, windowStart });
+        return count;
+      },
+      clear(key) { rows.delete(key); },
+    };
+    let submitted = 0;
+    const post = handler(async () => {
+      submitted += 1;
+      return { orderId: "order", trackingToken: "A".repeat(43), status: "pending", createdAt: 1, replayed: false };
+    }, async () => 1, () => true, () => store);
+
+    for (let attempt = 0; attempt < 200; attempt += 1)
+      assert.equal((await post(request({}))).status, 201);
+    const limited = await post(request({}));
+    assert.equal(limited.status, 429);
+    assert.deepEqual(await limited.json(), {
+      code: "rate_limited",
+      error: "Too many orders from this connection. Please wait a few minutes.",
+    });
+    assert.match(limited.headers.get("retry-after"), /^[1-9][0-9]*$/u);
+    assert.equal(submitted, 200);
+  });
+
+  it("rejects a cross-origin request before charging either order bucket", async () => {
+    let hits = 0;
+    const post = handler(async () => ({}), async () => { hits += 1; return 1; });
+    const response = await post(request({}, { origin: "https://attacker.example" }));
+    assert.equal(response.status, 403);
+    assert.equal(hits, 0);
   });
 });

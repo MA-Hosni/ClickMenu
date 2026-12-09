@@ -8,14 +8,24 @@ import { DineInOrderServiceError, type DineInOrderReceipt } from "./order-servic
 
 export interface DineInOrderApiDependencies {
   isIntakeEnabled(): boolean;
-  submit(request: unknown, idempotencyKey: unknown): Promise<DineInOrderReceipt>;
+  submit(
+    request: unknown,
+    idempotencyKey: unknown,
+    chargeNewOrderTable?: (stableTableId: string) => Promise<void>,
+  ): Promise<DineInOrderReceipt>;
   getRateLimitStore(): RateLimitStore;
   getClientIp?(request: Request): string;
 }
 
 function handledError(error: unknown): Response | null {
   if (error instanceof ApiError)
-    return jsonResponse({ code: error.status === 429 ? "rate_limited" : "request_rejected", error: error.message }, error.status);
+    return jsonResponse(
+      { code: error.status === 429 ? "rate_limited" : "request_rejected", error: error.message },
+      error.status,
+      error.status === 429
+        ? { "Retry-After": String(Math.max(1, error.retryAfterSeconds ?? 1)) }
+        : {},
+    );
   if (error instanceof DineInOrderServiceError) {
     const status = error.code === "idempotency_conflict" ? 409 : 404;
     return jsonResponse({ code: error.code, error: error.message }, status);
@@ -45,18 +55,21 @@ export function createDineInOrderPostHandler(dependencies: DineInOrderApiDepende
       );
 
     try {
-      assertSameOrigin(request);
       requireSecureTransport(request);
+      assertSameOrigin(request);
       const ip = (dependencies.getClientIp ?? clientIp)(request);
-      await enforceLimit(
-        dependencies.getRateLimitStore(),
-        "orderPerIp",
-        ip,
-      );
+      const limits = dependencies.getRateLimitStore();
+      await enforceLimit(limits, "orderPerIp", `order:ip:${ip}`);
 
       const body = await readBoundedJson(request, 20_000);
       const key = request.headers.get("idempotency-key");
-      const receipt = await dependencies.submit(body, key);
+      const receipt = await dependencies.submit(body, key, (stableTableId) =>
+        enforceLimit(
+          limits,
+          "orderPerTable",
+          `order:table:${stableTableId}`,
+        ).then(() => undefined),
+      );
       return jsonResponse({
         orderId: receipt.orderId,
         trackingToken: receipt.trackingToken,
