@@ -26,15 +26,49 @@ describe("admin catalog", () => {
     assert.equal(Object.hasOwn(validated.settings, "slug"), false);
   });
 
-  it("normalizes absent and empty dish images to null while preserving real references", () => {
+  it("requires the explicit image union and preserves uploaded references", () => {
     const catalog = createTestCatalog();
     delete catalog.items[0].image;
-    catalog.items[1].image = "";
-    const normalized = validateCatalog(catalog);
-    assert.equal(normalized.items[0].image, null);
-    assert.equal(normalized.items[1].image, null);
-    normalized.items[0].image = "/api/images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    assert.equal(validateCatalog(normalized).items[0].image, normalized.items[0].image);
+    assert.throws(() => validateCatalog(catalog), /Image must be null or an explicit image reference/u);
+    const explicit = createTestCatalog();
+    explicit.items[0].image = { kind: "uploaded", imageId: "a".repeat(32) };
+    assert.deepEqual(validateCatalog(explicit).items[0].image, explicit.items[0].image);
+  });
+
+  it("validates uploaded/external image variants and never infers ownership from legacy URLs", () => {
+    const catalog = createTestCatalog();
+    catalog.items[0].image = { kind: "uploaded", imageId: "a".repeat(32) };
+    catalog.items[1].image = { kind: "uploaded", imageId: "a".repeat(32) };
+    assert.equal(validateCatalog(catalog).items[1].image.imageId, "a".repeat(32));
+    catalog.items[0].image = { kind: "external", url: "https://images.example/photo.jpg" };
+    assert.equal(validateCatalog(catalog).items[0].image.kind, "external");
+    for (const invalid of [
+      { kind: "uploaded", imageId: "bad" },
+      { kind: "external", url: "http://images.example/photo.jpg" },
+      { kind: "uploaded", imageId: "a".repeat(32), objectKey: "menu-images/secret" },
+    ]) {
+      const draft = createTestCatalog();
+      draft.items[0].image = invalid;
+      assert.throws(() => validateCatalog(draft), CatalogValidationError);
+    }
+    const legacy = createTestCatalog();
+    legacy.items[0].image = "https://images.example/photo.jpg";
+    assert.throws(() => upgradeStoredCatalog(legacy), /Legacy image URL found/u);
+  });
+
+  it("rejects application-owned image routes submitted as external HTTPS URLs", () => {
+    const previous = process.env.SITE_URL;
+    process.env.SITE_URL = "https://clickmenu.example";
+    try {
+      const catalog = createTestCatalog();
+      catalog.items[0].image = { kind: "external", url: "https://clickmenu.example/api/images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
+      assert.throws(() => validateCatalog(catalog), /Use the uploaded photo reference/u);
+      catalog.items[0].image = { kind: "external", url: "https://clickmenu.example/%61pi/images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
+      assert.throws(() => validateCatalog(catalog), /Use the uploaded photo reference/u);
+    } finally {
+      if (previous === undefined) delete process.env.SITE_URL;
+      else process.env.SITE_URL = previous;
+    }
   });
 
   it("rejects invalid catalog fields", () => {
@@ -170,7 +204,7 @@ describe("admin catalog", () => {
       fr: "Plat préparé frais",
       ar: "طبق طازج التحضير",
     };
-    baseline.items[0].image = "/images/dish.jpg";
+    baseline.items[0].image = { kind: "external", url: "https://images.example/dish.jpg" };
     baseline.items[0].tags = ["vegetarian", "popular"];
     baseline.items[0].dietaryFlags = ["vegetarian", "spicy"];
 
@@ -301,7 +335,7 @@ describe("admin catalog", () => {
     const render = spawnSync(process.execPath, ["-e", `
       const fs = require("node:fs");
       const ts = require("typescript");
-      require.extensions[".tsx"] = (module, filename) => {
+      const transpileTypeScript = (module, filename) => {
         const source = fs.readFileSync(filename, "utf8");
         const { outputText } = ts.transpileModule(source, {
           compilerOptions: { esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -309,6 +343,8 @@ describe("admin catalog", () => {
         });
         module._compile(outputText, filename);
       };
+      require.extensions[".tsx"] = transpileTypeScript;
+      require.extensions[".ts"] = transpileTypeScript;
       const React = require("react");
       const { renderToStaticMarkup } = require("react-dom/server");
       const DishPhoto = require("./components/customer/shared/DishPhoto.tsx").default;
@@ -323,8 +359,8 @@ describe("admin catalog", () => {
 
   it("preserves existing uploaded image references when replacing or removing a dish image", async () => {
     const uploadedObjects = new Map([
-      ["/api/images/11111111111111111111111111111111", Buffer.from("old")],
-      ["/api/images/22222222222222222222222222222222", Buffer.from("new")],
+      ["11111111111111111111111111111111", Buffer.from("old")],
+      ["22222222222222222222222222222222", Buffer.from("new")],
     ]);
     let row = null;
     const store = createCatalogOperations({
@@ -338,15 +374,15 @@ describe("admin catalog", () => {
     });
     const draft = createTestCatalog();
     draft.revision = 0;
-    draft.items[0].image = [...uploadedObjects.keys()][0];
+    draft.items[0].image = { kind: "uploaded", imageId: [...uploadedObjects.keys()][0] };
     const withOldImage = await store.save(draft);
     const replaced = await store.save({
       ...withOldImage,
       items: withOldImage.items.map((item, index) => index === 0
-        ? { ...item, image: [...uploadedObjects.keys()][1] }
+        ? { ...item, image: { kind: "uploaded", imageId: [...uploadedObjects.keys()][1] } }
         : item),
     });
-    assert.equal(replaced.items[0].image, [...uploadedObjects.keys()][1]);
+    assert.deepEqual(replaced.items[0].image, { kind: "uploaded", imageId: [...uploadedObjects.keys()][1] });
     const removed = await store.save({
       ...replaced,
       items: replaced.items.map((item, index) => index === 0 ? { ...item, image: null } : item),

@@ -5,18 +5,21 @@
 import { useState } from "react";
 import { Utensils } from "lucide-react";
 import { cn } from "cn";
+import type { MenuItemImage } from "../../../lib/types";
+import { menuItemImageSource } from "../../../lib/menu-item-image";
 
 export default function DishPhoto({
-  src,
+  src: image,
   alt,
   className = "",
   eager = false,
 }: {
-  src: string | null;
+  src: MenuItemImage | string;
   alt: string;
   className?: string;
   eager?: boolean;
 }) {
+  const src = typeof image === "string" ? image : menuItemImageSource(image);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const failed = src !== null && failedSrc === src;
 

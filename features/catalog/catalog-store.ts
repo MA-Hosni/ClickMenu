@@ -6,6 +6,7 @@ import { hasDatabaseRows } from "../../db/result";
 import { restaurantCatalogs } from "../../db/schema";
 import { createCatalogOperations } from "./catalog-operations";
 import { createEmptyCatalog } from "./menu-data";
+import { saveCatalogWithImages } from "./images/image-store";
 import type { Catalog } from "../../lib/types";
 
 const SINGLETON_ID = 1;
@@ -58,6 +59,7 @@ const catalogOperations = createCatalogOperations({
       .returning({ id: restaurantCatalogs.id });
     return Boolean(row);
   },
+  saveWithImages: saveCatalogWithImages,
   async review(expectedRevision, reviewedAt, expectedPayload, eventId, actor) {
     const result = await getDb().execute(sql`
       WITH reviewed AS (

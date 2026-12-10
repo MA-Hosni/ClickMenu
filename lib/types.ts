@@ -4,6 +4,10 @@ export type LocalizedText = Record<Language, string>;
 export type Category = string;
 export const DIETARY_FLAGS = ["vegetarian", "vegan", "gluten_free", "spicy"] as const;
 export type DietaryFlag = (typeof DIETARY_FLAGS)[number];
+export type MenuItemImage =
+  | { kind: "uploaded"; imageId: string }
+  | { kind: "external"; url: string }
+  | null;
 
 export interface MenuCategory {
   id: Category;
@@ -24,7 +28,7 @@ export interface MenuItem {
   description: LocalizedText;
   /** Price in integer units scaled by 1,000. */
   price: number;
-  image: string | null;
+  image: MenuItemImage;
   tags: string[];
   dietaryFlags: DietaryFlag[];
   available: boolean;

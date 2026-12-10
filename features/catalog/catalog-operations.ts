@@ -31,6 +31,12 @@ export interface CatalogPersistence {
     revision: number,
     updatedAt: number,
   ): Promise<boolean>;
+  saveWithImages?(
+    expectedRevision: number,
+    payload: string,
+    revision: number,
+    updatedAt: number,
+  ): Promise<boolean>;
   review(
     expectedRevision: number,
     reviewedAt: number,
@@ -120,8 +126,9 @@ export function createCatalogOperations(persistence: CatalogPersistence) {
       const next = { ...catalog, revision: catalog.revision + 1 };
       const payload = JSON.stringify(next);
       const updatedAt = Date.now();
-      const saved =
-        catalog.revision === 0
+      const saved = persistence.saveWithImages
+        ? await persistence.saveWithImages(catalog.revision, payload, next.revision, updatedAt)
+        : catalog.revision === 0
           ? await persistence.create(payload, next.revision, updatedAt)
           : await persistence.update(
               catalog.revision,

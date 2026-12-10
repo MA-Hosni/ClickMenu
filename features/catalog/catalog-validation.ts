@@ -1,6 +1,7 @@
 import type {
   Catalog,
   DietaryFlag,
+  MenuItemImage,
   LocalizedText,
   MenuCategory,
   MenuItem,
@@ -11,8 +12,6 @@ import { DIETARY_FLAGS } from "../../lib/types";
 
 export class CatalogValidationError extends Error {}
 
-/** Server-hosted photos uploaded from the owner dashboard. */
-export const UPLOADED_IMAGE_PATTERN = /^\/api\/images\/[a-f0-9]{32}$/;
 const dietaryFlagOrder: readonly DietaryFlag[] = DIETARY_FLAGS;
 function object(value: unknown, field: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -85,22 +84,52 @@ function id(value: unknown, field: string): string {
   return result;
 }
 
-function imageUrl(value: unknown): string | null {
-  if (value === undefined || value === null || value === "") return null;
-  const result = string(value, "image", 1200);
-  if (/^\/images\/[a-zA-Z0-9_.\/-]+$/.test(result) && !result.includes(".."))
-    return result;
-  if (UPLOADED_IMAGE_PATTERN.test(result)) return result;
-  try {
-    const url = new URL(result);
-    if (url.protocol === "https:" && !url.username && !url.password)
-      return url.toString();
-  } catch {
-    /* handled below */
+function imageValue(value: unknown): MenuItemImage {
+  if (value === null) return null;
+  const row = object(value, "Image");
+  const kind = string(row.kind, "Image kind", 20);
+  if (kind === "uploaded") {
+    if (Object.keys(row).some((key) => !["kind", "imageId"].includes(key)))
+      throw new CatalogValidationError("Unexpected uploaded photo fields.");
+    const imageId = string(row.imageId, "Image ID", 32);
+    if (!/^[a-f0-9]{32}$/.test(imageId))
+      throw new CatalogValidationError("Choose a valid uploaded photo.");
+    return { kind: "uploaded", imageId };
   }
-  throw new CatalogValidationError(
-    "Upload a photo, or use an /images/ path or a secure HTTPS URL.",
-  );
+  if (kind === "external") {
+    if (Object.keys(row).some((key) => !["kind", "url"].includes(key)))
+      throw new CatalogValidationError("Unexpected external photo fields.");
+    const result = string(row.url, "Image URL", 1200);
+    let url: URL;
+    try {
+      url = new URL(result);
+    } catch {
+      throw new CatalogValidationError("Use a secure HTTPS photo URL.");
+    }
+    if (url.protocol !== "https:" || url.username || url.password)
+      throw new CatalogValidationError("Use a secure HTTPS photo URL.");
+    const appOrigins = [process.env.SITE_URL, ...(process.env.TRUSTED_ADDITIONAL_ORIGINS ?? "").split(",")]
+      .filter((origin): origin is string => Boolean(origin?.trim()))
+      .flatMap((origin) => { try { return [new URL(origin.trim()).origin]; } catch { return []; } });
+    let decodedPath = url.pathname;
+    try { decodedPath = decodeURIComponent(url.pathname); } catch { /* malformed escapes cannot resolve to a valid image route */ }
+    if (appOrigins.includes(url.origin) && /^\/api\/images\/[a-f0-9]{32}\/?$/.test(decodedPath))
+      throw new CatalogValidationError("Use the uploaded photo reference for application images.");
+    return { kind: "external", url: url.toString() };
+  }
+  throw new CatalogValidationError("Choose an uploaded photo or a secure HTTPS URL.");
+}
+
+/* Legacy string shapes are intentionally rejected; disposable catalogs are reset. */
+function rejectLegacyImageString(value: unknown): void {
+  if (typeof value === "string")
+    throw new CatalogValidationError("Legacy image URL found. Reset or re-save this disposable catalog before using image references.");
+}
+
+function imageUrl(value: unknown): MenuItemImage {
+  rejectLegacyImageString(value);
+  if (value === undefined) throw new CatalogValidationError("Image must be null or an explicit image reference.");
+  return imageValue(value);
 }
 
 function settings(value: unknown): RestaurantSettings {
@@ -249,6 +278,14 @@ export function validateCatalog(value: unknown): Catalog {
 export function upgradeStoredCatalog(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const row = value as Record<string, unknown>;
+  if (Array.isArray(row.items)) {
+    for (const [index, entry] of row.items.entries()) {
+      if (entry && typeof entry === "object" && !Array.isArray(entry))
+        rejectLegacyImageString((entry as Record<string, unknown>).image);
+      else if (entry === null || typeof entry !== "object")
+        throw new CatalogValidationError(`Dish ${index + 1} is not valid.`);
+    }
+  }
   const items = Array.isArray(row.items)
     ? row.items.map((entry) => {
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
