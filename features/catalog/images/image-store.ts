@@ -97,8 +97,10 @@ export function createPostgresImageMetadataStore(dependencies: {
     });
   },
   async markProvisional(id, readyAt, expiresAt) {
-    await database().update(menuImages).set({ status: "provisional", readyAt, expiresAt })
-      .where(and(eq(menuImages.id, id), eq(menuImages.status, "uploading")));
+    const updated = await database().update(menuImages).set({ status: "provisional", readyAt, expiresAt })
+      .where(and(eq(menuImages.id, id), eq(menuImages.status, "uploading")))
+      .returning({ id: menuImages.id });
+    return updated.length === 1;
   },
   async markDeletePending(id) {
     await database().update(menuImages).set({ status: "delete_pending", detachedAt: Date.now() })

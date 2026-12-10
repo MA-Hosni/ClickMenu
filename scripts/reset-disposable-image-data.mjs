@@ -23,14 +23,18 @@ export async function resetDisposableImageData({ environment = process.env, argu
     await client.query("SELECT pg_advisory_lock(719443)");
     lifecycleLockHeld = true;
     await client.query("BEGIN");
-    const result = await client.query("SELECT payload FROM restaurant_catalogs WHERE id = 1 FOR UPDATE");
+    const result = await client.query("SELECT payload, revision FROM restaurant_catalogs WHERE id = 1 FOR UPDATE");
     if (result.rows[0]) {
       let catalog;
       try { catalog = JSON.parse(result.rows[0].payload); } catch { throw new Error("Catalog JSON is invalid; reset stopped before removing image metadata."); }
       if (!Array.isArray(catalog.items) || catalog.items.some((item) => !item || typeof item !== "object" || Array.isArray(item)))
         throw new Error("Catalog item references are invalid; reset stopped before removing image metadata.");
       catalog.items = catalog.items.map((item) => ({ ...item, image: null }));
-      await client.query("UPDATE restaurant_catalogs SET payload = $1, revision = revision + 1, updated_at = $2 WHERE id = 1", [JSON.stringify(catalog), Date.now()]);
+      catalog.revision = result.rows[0].revision + 1;
+      await client.query(
+        "UPDATE restaurant_catalogs SET payload = $1, revision = $2, updated_at = $3, price_reviewed_revision = NULL, price_reviewed_at = NULL WHERE id = 1",
+        [JSON.stringify(catalog), catalog.revision, Date.now()],
+      );
     }
     await client.query("COMMIT");
     await client.query("BEGIN");

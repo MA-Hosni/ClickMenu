@@ -27,7 +27,7 @@ export type ImageReservation =
 
 export interface ImageMetadataStore {
   reserve(metadata: ImageMetadata, maximum: number): Promise<ImageReservation>;
-  markProvisional(id: string, readyAt: number, expiresAt: number): Promise<void>;
+  markProvisional(id: string, readyAt: number, expiresAt: number): Promise<boolean>;
   markDeletePending(id: string): Promise<void>;
   get(id: string): Promise<ImageMetadata | null>;
 }
@@ -95,6 +95,8 @@ export function createImageStorage(
         return { imageId: row.id };
       if (row.status === "delete_pending")
         throw new ApiError("This photo upload is being cleaned up. Start a new upload.", 409);
+      if (reservation.kind === "existing")
+        throw new ApiError("This photo upload is still in progress. Retry shortly.", 409);
 
       try {
         await objectStore.put(row.objectKey, bytes, contentType);
@@ -102,7 +104,8 @@ export function createImageStorage(
         if (!stored || stored.byteLength !== bytes.byteLength || createHash("sha256").update(stored).digest("hex") !== contentSha256)
           throw new Error("Stored photo verification failed.");
         const readyAt = now();
-        await metadataStore.markProvisional(row.id, readyAt, readyAt + PROVISIONAL_LIFETIME_MS);
+        if (!await metadataStore.markProvisional(row.id, readyAt, readyAt + PROVISIONAL_LIFETIME_MS))
+          throw new ApiError("This photo upload expired. Start a new upload.", 409);
       } catch (error) {
         try { await metadataStore.markDeletePending(row.id); } catch { console.error("Failed image upload could not be marked for cleanup."); }
         throw error;

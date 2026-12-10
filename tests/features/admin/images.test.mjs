@@ -131,7 +131,11 @@ function memoryStores({ count = 0, insertFailure } = {}) {
       }
       return { kind: "reserved", image: row };
     },
-    async markProvisional(id, readyAt, expiresAt) { metadata.set(id, { ...metadata.get(id), status: "provisional", readyAt, expiresAt }); },
+    async markProvisional(id, readyAt, expiresAt) {
+      if (metadata.get(id)?.status !== "uploading") return false;
+      metadata.set(id, { ...metadata.get(id), status: "provisional", readyAt, expiresAt });
+      return true;
+    },
     async markDeletePending(id) { const row = metadata.get(id); if (row) metadata.set(id, { ...row, status: "delete_pending" }); },
     async get(id) { return metadata.get(id) ?? null; },
   };
@@ -335,6 +339,34 @@ describe("menu image storage", () => {
     const retry = await storage.saveImage(images["image/jpeg"], "image/jpeg", "upload-attempt-0002");
     assert.deepEqual(retry, first);
     await assert.rejects(storage.saveImage(images["image/png"], "image/png", "upload-attempt-0002"), { status: 409 });
+    assert.equal(stores.count, 1);
+  });
+
+  it("does not write the same object twice when an identical retry overlaps the first upload", async () => {
+    const bytes = (await fixtures())["image/png"];
+    const stores = memoryStores();
+    const put = stores.objectStore.put;
+    const started = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    let puts = 0;
+    stores.objectStore.put = async (...args) => {
+      puts++;
+      started.resolve();
+      await release.promise;
+      await put(...args);
+    };
+    const storage = catalogImageStores(stores);
+    const save = () => storage.saveImage(bytes, "image/png", "upload-attempt-overlap");
+    const first = save();
+    await started.promise;
+    try {
+      await assert.rejects(save(), { status: 409, message: /still in progress/u });
+    } finally {
+      release.resolve();
+      await first;
+    }
+    assert.deepEqual(await save(), await first);
+    assert.equal(puts, 1);
     assert.equal(stores.count, 1);
   });
 
