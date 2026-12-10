@@ -7,7 +7,7 @@ import { Minus, Plus, ShoppingBag, X } from "lucide-react";
 import type { CartItem, Catalog, Language } from "../../../lib/types";
 import { formatPrice } from "../../../lib/cart";
 import { pickText } from "../../../lib/text";
-import { isTerminalDineInSubmissionError, reconcileDineInCart } from "../../../features/storefront/dine-in-order";
+import { isDineInIntakeUnavailable, isTerminalDineInSubmissionError, reconcileDineInCart } from "../../../features/storefront/dine-in-order";
 import type { useDineInCheckout } from "../../../features/storefront/useDineInCheckout";
 import { copy } from "../../../features/storefront/i18n/copy";
 import { loadTrackingCapability, trackingLink } from "../../../features/storefront/order-tracking";
@@ -25,6 +25,7 @@ export default function DineInCheckout({
   onQuantityChange,
   onRefreshCatalog,
   checkout,
+  intakeEnabled = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -34,12 +35,18 @@ export default function DineInCheckout({
   onQuantityChange: (key: string, quantity: number) => void;
   onRefreshCatalog: () => void;
   checkout: ReturnType<typeof useDineInCheckout>;
+  intakeEnabled?: boolean;
 }) {
   const [trackingActionMessage, setTrackingActionMessage] = useState("");
   const t = copy[language];
   const totals = reconcileDineInCart(cart, catalog.items);
   const locked = Boolean(checkout.pending) || checkout.submitState.kind === "submitting";
+  const orderingAvailable = !isDineInIntakeUnavailable(
+    intakeEnabled,
+    checkout.submitState.kind === "error" ? checkout.submitState.reason : undefined,
+  );
   const errorText = checkout.submitState.kind !== "error" ? "" : {
+    "intake-disabled": "",
     unavailable: t.dineErrorUnavailable,
     "idempotency-conflict": t.dineErrorIdempotencyConflict,
     "catalog-not-ready": t.dineErrorCatalogNotReady,
@@ -108,6 +115,7 @@ export default function DineInCheckout({
         <h2 className="flex items-center gap-3.5 text-[2.1875rem] [@media(max-width:760px)]:text-[2rem]">{checkout.receipt ? t.dineReceiptTitle : t.cart}<span className="flex size-6.75 items-center justify-center rounded-full bg-card font-sans text-[0.8125rem]">{totals.itemCount}</span></h2>
         <Button variant="unstyled" className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-background hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" onClick={onClose} aria-label={t.close}><X size={22} /></Button>
       </div>
+      {!orderingAvailable && !checkout.receipt && <p role="status" className="mx-6 mt-5 bg-primary-tint px-4 py-3 text-[0.95rem]">{t.orderingUnavailable}</p>}
       {checkout.receipt ? (
         <section className="grid gap-4 px-6 pt-7 pb-8" role="status">
           <h3>{t.dineReceiptTitle}</h3>
@@ -230,7 +238,7 @@ export default function DineInCheckout({
           {!checkout.pending && <p className="text-[0.86rem] leading-normal text-muted-foreground">{t.dinePendingDisclaimer}</p>}
           <Button variant="unstyled"
             className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5"
-            disabled={!checkout.ready || checkout.submitState.kind === "submitting" || terminalError || (!checkout.pending && !totals.valid)}
+            disabled={!orderingAvailable || !checkout.ready || checkout.submitState.kind === "submitting" || terminalError || (!checkout.pending && !totals.valid)}
             onClick={() => void checkout.submit()}
           >
             {checkout.submitState.kind === "submitting" ? t.dineSubmitting : checkout.pending ? t.dineRetry : t.dinePlaceOrder}

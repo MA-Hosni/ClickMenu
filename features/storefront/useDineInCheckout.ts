@@ -41,7 +41,7 @@ export type DineInPendingStatus = "loading" | "none" | "retryable" | "terminal-c
 export type DineInSubmitState =
   | { kind: "idle" }
   | { kind: "submitting" }
-  | { kind: "error"; reason: "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" | "terminal-storage" | "coordination" | "operation-changed" };
+  | { kind: "error"; reason: "intake-disabled" | "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" | "terminal-storage" | "coordination" | "operation-changed" };
 
 interface CheckoutState {
   ownerToken: string;

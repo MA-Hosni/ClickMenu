@@ -19,6 +19,7 @@ const {
   deriveTableStorageId,
   getDineInStorage,
   isDineInIdempotencyKey,
+  isDineInIntakeUnavailable,
   isTerminalDineInSubmissionError,
   loadDineInCart,
   loadDineInOrderSessionHistory,
@@ -898,11 +899,18 @@ describe("registered-table dine-in cart and submission", () => {
     assert.equal((await postDineInSubmission(operation, async () => ({ status: 201, json: async () => { throw new SyntaxError("bad json"); } }))).error, "server");
   });
 
-  it("does not accept 503 as success", async () => {
+  it("classifies disabled-intake 503 separately and preserves generic 503 handling", async () => {
     const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload());
-    assert.deepEqual(await postDineInSubmission(operation, async () => ({ status: 503, json: async () => ({}) })), {
+    assert.deepEqual(await postDineInSubmission(operation, async () => ({ status: 503, json: async () => ({ code: "ordering_disabled", error: "Ordering is temporarily unavailable." }) })), {
+      receipt: null,
+      error: "intake-disabled",
+    });
+    assert.deepEqual(await postDineInSubmission(operation, async () => ({ status: 503, json: async () => ({ error: "Ordering is temporarily unavailable." }) })), {
       receipt: null,
       error: "unavailable",
     });
+    assert.equal(isDineInIntakeUnavailable(false, undefined), true);
+    assert.equal(isDineInIntakeUnavailable(true, "intake-disabled"), true);
+    assert.equal(isDineInIntakeUnavailable(true, "unavailable"), false);
   });
 });
