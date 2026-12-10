@@ -50,7 +50,7 @@ export function createDineInOrderPostHandler(dependencies: DineInOrderApiDepende
   return async function POST(request: Request): Promise<Response> {
     if (!dependencies.isIntakeEnabled())
       return jsonResponse(
-        { error: "Ordering is temporarily unavailable." },
+        { code: "ordering_disabled", error: "Ordering is temporarily unavailable." },
         503,
       );
 
