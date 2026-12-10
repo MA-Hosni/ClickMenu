@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Minus, Plus, X } from "lucide-react";
 import type { CartLine } from "../../../lib/cart";
 import type { Language } from "../../../lib/types";
-import { formatPrice } from "../../../lib/cart";
+import { formatTndPrice } from "../../../lib/money";
 import { pickText } from "../../../lib/text";
 import Photo from "../shared/Photo";
 
@@ -27,7 +27,7 @@ export default function CartItem({
         <div className="flex items-start justify-between gap-3.75">
           <h3 className="text-[1rem] tabular-nums">{name}</h3>
           <strong className="text-[0.8125rem] font-medium whitespace-nowrap">
-            {formatPrice(line.total, language)} TND
+            {formatTndPrice(line.total, language)}
           </strong>
         </div>
         {line.options.length > 0 && (

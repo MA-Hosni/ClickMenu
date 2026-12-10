@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Leaf, Plus } from "lucide-react";
 import { cn } from "cn";
 import type { Language, MenuItem } from "../../../lib/types";
-import { formatPrice } from "../../../lib/cart";
+import { formatTndPrice } from "../../../lib/money";
+import { hasPlantBasedFlag } from "../../../lib/dietary";
 import { pickText } from "../../../lib/text";
 import { copy } from "../../../features/storefront/i18n/copy";
 import Photo from "../shared/Photo";
@@ -55,16 +56,25 @@ export default function MenuItemCard({
           <Heading className="font-sans font-medium tracking-normal text-[1.125rem] leading-[1.3]">
             {pickText(item.name, language)}
           </Heading>
-          {(item.tags.includes("vegetarian") || item.tags.includes("vegan")) && (
-            <Leaf className="shrink-0 text-primary-text" size={15} aria-label={t.veg} />
+          {hasPlantBasedFlag(item) && (
+            <Leaf className="shrink-0 text-primary-text" size={15} aria-label={item.dietaryFlags.includes("vegetarian") ? t.dietaryVegetarian : t.dietaryVegan} />
           )}
         </div>
+        {item.dietaryFlags.length > 0 && (
+          <ul className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1 text-xs text-muted-foreground" aria-label={t.dietaryInformation}>
+            {item.dietaryFlags.map((flag) => (
+              <li key={flag}>{flag === "vegetarian" ? t.dietaryVegetarian
+                : flag === "vegan" ? t.dietaryVegan
+                  : flag === "gluten_free" ? t.dietaryGlutenFree : t.dietarySpicy}</li>
+            ))}
+          </ul>
+        )}
         <p className="mt-2.25 max-w-[34ch] text-[1rem] leading-[1.55] text-foreground-soft [@media(max-width:760px)]:mt-1.5">
           {pickText(item.description, language)}
         </p>
         <div className="mt-auto flex items-center justify-between gap-2.5 pt-3.25 [@media(max-width:760px)]:pt-2.5">
           <strong className="text-[1rem] font-medium whitespace-nowrap tabular-nums">
-            {formatPrice(item.price, language)} TND
+            {formatTndPrice(item.price, language)}
           </strong>
           {orderingEnabled && (
             <Button variant="unstyled"

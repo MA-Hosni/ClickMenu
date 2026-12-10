@@ -9,7 +9,7 @@ const { createEmptyCatalog } = requireTs("../../../features/catalog/menu-data.ts
 const { addToCart, calculateCart, formatPrice } = requireTs("../../../lib/cart.ts");
 const { CatalogValidationError, validateCatalog } = requireTs("../../../features/catalog/catalog-validation.ts");
 const { createCatalogOperations } = requireTs("../../../features/catalog/catalog-operations.ts");
-const { formatMajorUnitsInput, formatMinorUnits, parseMajorUnits } = requireTs("../../../lib/money.ts");
+const { formatMajorUnitsInput, formatMinorUnits, formatTndPrice, parseMajorUnits } = requireTs("../../../lib/money.ts");
 
 describe("currency-free fixed-scale prices", () => {
   it("parses whole and fractional input as integer thousandths", () => {
@@ -35,6 +35,13 @@ describe("currency-free fixed-scale prices", () => {
     item.options[0].price = parseMajorUnits("7.5");
     assert.equal(item.price, 75_000);
     assert.equal(item.options[0].price, 7_500);
+  });
+
+  it("centralizes TND display with unchanged millime precision", () => {
+    assert.equal(formatTndPrice(0), "0.000 TND");
+    assert.equal(formatTndPrice(1), "0.001 TND");
+    assert.equal(formatTndPrice(1_000), "1.000 TND");
+    assert.equal(formatTndPrice(12_345), "12.345 TND");
   });
 
   it("calculates cart totals using integer item and option amounts", () => {

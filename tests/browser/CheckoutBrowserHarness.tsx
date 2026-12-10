@@ -28,6 +28,7 @@ const catalog: Catalog = {
     price: 1800,
     image: null,
     tags: [],
+    dietaryFlags: [],
     available: true,
     options: [],
   }],

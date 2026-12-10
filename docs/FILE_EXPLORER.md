@@ -9,7 +9,7 @@ This guide points to current entry points and domain modules. Only App Router sp
 - app/t/[token]/page.tsx resolves an active table and reads the singleton catalog server-side, then renders its menu and registered-table dine-in checkout.
 - app/track/[orderId]/page.tsx renders the customer order status page; the tracking capability arrives in the URL fragment.
 - components/customer/restaurant/RestaurantPage.tsx composes the restaurant and menu for public browsing, with cart and dine-in checkout available only in registered-table context.
-- components/customer/menu/MenuSection.tsx owns local search, category selection, vegetarian filtering, and item-details selection.
+- components/customer/menu/MenuSection.tsx owns local search, category selection, vegetarian-or-vegan filtering, and item-details selection.
 - components/customer/ordering/DineInCheckout.tsx renders the registered-table dine-in checkout.
 - components/customer/ordering/CustomerOrderTracking.tsx renders the customer status view and builds the `/track/<orderId>#<token>` link.
 - features/storefront/useStorefront.ts owns catalog loading, language, local-storage cart, and cart operations.

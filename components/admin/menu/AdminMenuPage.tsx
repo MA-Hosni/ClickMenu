@@ -39,6 +39,7 @@ function MenuWorkspace() {
       price: 0,
       image: null,
       tags: [],
+      dietaryFlags: [],
       available: true,
       options: [],
     };

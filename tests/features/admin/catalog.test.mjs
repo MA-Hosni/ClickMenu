@@ -9,6 +9,7 @@ const requireTs = createRequire(import.meta.url);
 import { createTestCatalog } from "../../support/catalog-fixture.mjs";
 const {
   CatalogValidationError,
+  upgradeStoredCatalog,
   validateCatalog,
 } = requireTs("../../../features/catalog/catalog-validation.ts");
 const { reconcileCatalogSave } = requireTs("../../../features/admin/reconcileCatalogSave.ts");
@@ -42,6 +43,26 @@ describe("admin catalog", () => {
       () => validateCatalog({ ...catalog, settings: { ...catalog.settings, name: "" } }),
       CatalogValidationError,
     );
+  });
+
+  it("accepts only distinct dietary flags and keeps tags independent", () => {
+    const catalog = createTestCatalog();
+    catalog.items[0].dietaryFlags = ["spicy", "vegetarian", "gluten_free", "vegan"];
+    catalog.items[0].tags = ["vegetarian", "végétarien", "نباتي", "popular"];
+    const validated = validateCatalog(catalog);
+    assert.deepEqual(validated.items[0].dietaryFlags, ["vegetarian", "vegan", "gluten_free", "spicy"]);
+    assert.deepEqual(validated.items[0].tags, catalog.items[0].tags);
+    assert.throws(() => validateCatalog({ ...catalog, items: [{ ...catalog.items[0], dietaryFlags: ["pescatarian"] }] }), /valid dietary flags/u);
+    assert.throws(() => validateCatalog({ ...catalog, items: [{ ...catalog.items[0], dietaryFlags: ["vegan", "vegan"] }] }), /valid dietary flags/u);
+  });
+
+  it("structurally defaults missing stored dietary flags without inferring from tags", () => {
+    const catalog = createTestCatalog();
+    delete catalog.items[0].dietaryFlags;
+    catalog.items[0].tags = ["vegetarian", "vegan"];
+    const upgraded = upgradeStoredCatalog(catalog);
+    assert.deepEqual(upgraded.items[0].dietaryFlags, []);
+    assert.deepEqual(validateCatalog(upgraded).items[0].dietaryFlags, []);
   });
 
   it("rejects localized strings containing lone high or low surrogates", () => {
@@ -129,6 +150,7 @@ describe("admin catalog", () => {
       }
       item.image = malformed;
       item.tags = [malformed];
+      item.dietaryFlags = [malformed];
       for (const option of item.options) {
         option.id = malformed;
         for (const language of ["en", "fr", "ar"]) option.label[language] = malformed;
@@ -150,6 +172,7 @@ describe("admin catalog", () => {
     };
     baseline.items[0].image = "/images/dish.jpg";
     baseline.items[0].tags = ["vegetarian", "popular"];
+    baseline.items[0].dietaryFlags = ["vegetarian", "spicy"];
 
     const expected = structuredClone(baseline);
     delete expected.settings.slug;
@@ -242,6 +265,7 @@ describe("admin catalog", () => {
       price: 1000,
       image: null,
       tags: [],
+      dietaryFlags: [],
       available: true,
       options: [],
     }] };

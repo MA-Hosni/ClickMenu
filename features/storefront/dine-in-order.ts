@@ -762,7 +762,7 @@ export async function postDineInSubmission(
         return { receipt: null, error: "idempotency-conflict" };
       if (response.status === 409 && (code === "catalog_not_ready" || code === "catalog_not_reviewed"))
         return { receipt: null, error: "catalog-not-ready" };
-      if (response.status === 404 && code === "table_unavailable")
+      if (response.status === 404 && (code === "invalid_table_context" || code === "table_unavailable"))
         return { receipt: null, error: "table-unavailable" };
       if (response.status === 503 && code === "ordering_disabled")
         return { receipt: null, error: "intake-disabled" };

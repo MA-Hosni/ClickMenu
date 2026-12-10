@@ -9,7 +9,7 @@ import type { Catalog, Language, MenuItem } from "../../../lib/types";
 import { useStorefront } from "../../../features/storefront/useStorefront";
 import { useDineInCheckout } from "../../../features/storefront/useDineInCheckout";
 import { reconcileDineInCart } from "../../../features/storefront/dine-in-order";
-import { formatPrice } from "../../../lib/cart";
+import { formatTndPrice } from "../../../lib/money";
 import DineInCheckout from "../ordering/DineInCheckout";
 import MenuSection from "../menu/MenuSection";
 import RestaurantFooter from "./RestaurantFooter";
@@ -105,7 +105,7 @@ export default function RestaurantPage({
           {storefront.cart.length > 0 && <span className="flex items-center justify-center size-7.75 rounded-full bg-primary-veil">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
           <span className="min-w-0 flex-1">{dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
           {!dineInCheckout.receipt && !dineInCheckout.pending && orderTotals.subtotalMillimes !== null && (
-            <span className="shrink-0 whitespace-nowrap">{formatPrice(orderTotals.subtotalMillimes, storefront.language)} TND</span>
+            <span className="shrink-0 whitespace-nowrap">{formatTndPrice(orderTotals.subtotalMillimes, storefront.language)}</span>
           )}
           <ArrowRight size={19} />
         </Button>

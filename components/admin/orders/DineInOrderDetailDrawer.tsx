@@ -82,6 +82,7 @@ export default function DineInOrderDetailDrawer({
       className="w-[min(34rem,100vw)]! max-w-screen! h-dvh! p-0! overflow-hidden border-admin-line! bg-admin-surface! text-admin-ink font-sans text-[0.875rem] leading-normal"
       side="right"
       showCloseButton={false}
+      closeLabel={t.close}
       dir={language === "ar" ? "rtl" : "ltr"}
       lang={language}
     >

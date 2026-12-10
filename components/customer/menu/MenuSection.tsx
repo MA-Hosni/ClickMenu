@@ -8,6 +8,7 @@ import { cn } from "cn";
 import type { Catalog, Category, Language, MenuItem } from "../../../lib/types";
 import { pickText } from "../../../lib/text";
 import { copy } from "../../../features/storefront/i18n/copy";
+import { hasPlantBasedFlag } from "../../../lib/dietary";
 import MenuCategoryNavigation from "./MenuCategoryNavigation";
 import MenuItemCard from "./MenuItemCard";
 import MenuItemDetails from "./MenuItemDetails";
@@ -55,9 +56,7 @@ export default function MenuSection({
       catalog.items.filter(
         (item) =>
           (category === "all" || item.category === category) &&
-          (!vegetarian ||
-            item.tags.includes("vegetarian") ||
-            item.tags.includes("vegan")) &&
+          (!vegetarian || hasPlantBasedFlag(item)) &&
           `${pickText(item.name, language)} ${pickText(item.description, language)} ${pickText(item.name, "en")}`
             .toLocaleLowerCase()
             .includes(search.trim().toLocaleLowerCase()),

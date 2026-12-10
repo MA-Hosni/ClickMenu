@@ -1,4 +1,4 @@
-import { formatMinorUnits } from "../../lib/money";
+import { formatTndPrice } from "../../lib/money";
 import type { Language } from "../../lib/types";
 
 export const DINE_IN_ORDER_STATUSES = [
@@ -121,7 +121,7 @@ export function parseDineInCreatedAt(value: string): Date | null {
 }
 
 export function formatDineInTotal(amount: number, language: Language): string {
-  return `${formatMinorUnits(amount, language)} TND`;
+  return formatTndPrice(amount, language);
 }
 
 export function parseDineInOrderPage(value: unknown, expectedLimit: number): DineInOrderPage {

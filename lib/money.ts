@@ -1,6 +1,7 @@
 import type { Language } from "./types";
 
 const MONEY_SCALE = 1000;
+export const DISPLAY_CURRENCY = "TND";
 
 export function minorUnitsPerMajorUnit(): number {
   return MONEY_SCALE;
@@ -42,6 +43,11 @@ export function formatMinorUnits(
   }).format(remainder);
   const number = `${wholeText}${decimal}${fraction}`;
   return number;
+}
+
+/** Formats integer millimes using the established localized digits and TND suffix. */
+export function formatTndPrice(amount: number, language: Language = "en"): string {
+  return `${formatMinorUnits(amount, language)} ${DISPLAY_CURRENCY}`;
 }
 
 export function formatMajorUnitsInput(amount: number): string {

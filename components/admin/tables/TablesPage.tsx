@@ -220,6 +220,7 @@ export default function TablesPage() {
           <SheetContent
             side="right"
             showCloseButton={false}
+            closeLabel={t.close}
             dir={language === "ar" ? "rtl" : "ltr"}
             className="w-[min(30rem,100vw)]! max-w-screen! h-dvh! overflow-y-auto border-admin-line! bg-admin-surface! text-admin-ink"
           >

@@ -32,7 +32,7 @@ describe("public read-only menu", () => {
     assert.match(itemDetails, /orderingEnabled\s*\?\s*item\.options\.map/u);
     assert.match(itemDetails, /item\.options\.map\(\(option\) => \(\s*<div/u);
     assert.match(itemDetails, /pickText\(option\.label, language\)/u);
-    assert.match(itemDetails, /formatPrice\(option\.price, language\)/u);
+    assert.match(itemDetails, /formatTndPrice\(option\.price, language\)/u);
     assert.match(itemDetails, /\{orderingEnabled && <div className="mt-7/u);
   });
 

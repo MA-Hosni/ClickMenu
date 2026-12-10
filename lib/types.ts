@@ -2,6 +2,8 @@ export type Language = "en" | "fr" | "ar";
 export type LocalizedText = Record<Language, string>;
 /** A menu section ID chosen by the owner. */
 export type Category = string;
+export const DIETARY_FLAGS = ["vegetarian", "vegan", "gluten_free", "spicy"] as const;
+export type DietaryFlag = (typeof DIETARY_FLAGS)[number];
 
 export interface MenuCategory {
   id: Category;
@@ -24,6 +26,7 @@ export interface MenuItem {
   price: number;
   image: string | null;
   tags: string[];
+  dietaryFlags: DietaryFlag[];
   available: boolean;
   options: MenuOption[];
 }

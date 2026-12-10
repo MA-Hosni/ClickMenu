@@ -22,6 +22,7 @@ export function createTestCatalog() {
         price: 6800,
         image: null,
         tags: [],
+        dietaryFlags: [],
         available: true,
         options: [{
           id: "test-option",
@@ -41,6 +42,7 @@ export function createTestCatalog() {
         price: 4200,
         image: null,
         tags: [],
+        dietaryFlags: [],
         available: true,
         options: [],
       },

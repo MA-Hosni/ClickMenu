@@ -49,6 +49,7 @@ const item = {
   description: { en: "", fr: "", ar: "" },
   image: null,
   tags: [],
+  dietaryFlags: [],
   available: true,
   price: 1250,
   options: [{ id: "extra-1", label: { en: "Egg", fr: "Oeuf", ar: "بيض" }, price: 250 }],
@@ -877,6 +878,20 @@ describe("registered-table dine-in cart and submission", () => {
     assert.equal(isTerminalDineInSubmissionError("table-unavailable"), true);
     assert.equal(isTerminalDineInSubmissionError(catalog.error), false);
     assert.equal(isTerminalDineInSubmissionError("network"), false);
+  });
+
+  it("maps the server's invalid_table_context 404 to the existing table-unavailable outcome", async () => {
+    const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload());
+    const invalidTable = await postDineInSubmission(operation, async () => ({
+      status: 404,
+      json: async () => ({ code: "invalid_table_context", error: "This table QR is invalid or inactive." }),
+    }));
+    const unrelated = await postDineInSubmission(operation, async () => ({
+      status: 404,
+      json: async () => ({ code: "other_not_found", error: "Missing." }),
+    }));
+    assert.deepEqual(invalidTable, { receipt: null, error: "table-unavailable" });
+    assert.deepEqual(unrelated, { receipt: null, error: "server" });
   });
 
   it("accepts only valid 200/201 receipts and rejects unexpected or malformed success responses", async () => {
