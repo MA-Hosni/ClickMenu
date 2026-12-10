@@ -14,6 +14,7 @@ const dishPhoto = source("../../components/customer/shared/DishPhoto.tsx");
 const itemDetails = source("../../components/customer/menu/MenuItemDetails.tsx");
 const sheet = source("../../components/ui/sheet.tsx");
 const itemCard = source("../../components/customer/menu/MenuItemCard.tsx");
+const menuSection = source("../../components/customer/menu/MenuSection.tsx");
 const menuEditor = source("../../components/admin/menu/MenuItemEditor.tsx");
 
 describe("customer UI presentation", () => {
@@ -52,6 +53,7 @@ describe("customer UI presentation", () => {
 
   it("uses dietary flags for customer indicators and checkbox controls", () => {
     assert.match(itemCard, /hasPlantBasedFlag\(item\)/u);
+    assert.match(menuSection, /!vegetarian \|\| hasPlantBasedFlag\(item\)/u);
     assert.doesNotMatch(itemCard, /item\.tags\.includes\("(?:vegetarian|vegan)"\)/u);
     assert.match(menuEditor, /checked=\{item\.dietaryFlags\.includes\(flag\)\}/u);
     assert.match(menuEditor, /dietaryFlags: toggleDietaryFlag/u);
