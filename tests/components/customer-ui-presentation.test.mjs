@@ -12,6 +12,9 @@ const restaurantPage = source("../../components/customer/restaurant/RestaurantPa
 const checkout = source("../../components/customer/ordering/DineInCheckout.tsx");
 const dishPhoto = source("../../components/customer/shared/DishPhoto.tsx");
 const itemDetails = source("../../components/customer/menu/MenuItemDetails.tsx");
+const sheet = source("../../components/ui/sheet.tsx");
+const itemCard = source("../../components/customer/menu/MenuItemCard.tsx");
+const menuEditor = source("../../components/admin/menu/MenuItemEditor.tsx");
 
 describe("customer UI presentation", () => {
   it("allows the product dialog to use its intended 520px width", () => {
@@ -21,7 +24,7 @@ describe("customer UI presentation", () => {
 
   it("shows the reconciled dine-in subtotal in the floating order bar", () => {
     assert.match(restaurantPage, /reconcileDineInCart\(storefront\.cart, storefront\.catalog\.items\)/u);
-    assert.match(restaurantPage, /formatPrice\(orderTotals\.subtotalMillimes, storefront\.language\)\} TND/u);
+    assert.match(restaurantPage, /formatTndPrice\(orderTotals\.subtotalMillimes, storefront\.language\)/u);
   });
 
   it("shows each cart line image and an accessible remove icon", () => {
@@ -33,5 +36,24 @@ describe("customer UI presentation", () => {
     assert.match(dishPhoto, /photo-fallback bg-card/u);
     assert.match(dishPhoto, /className,\s*"flex flex-col items-center justify-center text-center"/u);
     assert.match(itemDetails, /alt=\{pickText\(item\.name, language\)\}\s+className="h-full w-full"/u);
+  });
+
+  it("passes caller-localized close labels through dialog and sheet primitives", () => {
+    assert.match(dialog, /closeLabel = "Close"/u);
+    assert.match(dialog, /aria-label=\{closeLabel\}/u);
+    assert.match(sheet, /closeLabel = "Close"/u);
+    assert.match(sheet, /aria-label=\{closeLabel\}/u);
+    assert.match(modal, /closeLabel=\{closeLabel\}/u);
+    assert.match(itemDetails, /closeLabel=\{t\.close\}/u);
+    assert.match(checkout, /closeLabel=\{t\.close\}/u);
+    assert.match(source("../../components/admin/tables/TablesPage.tsx"), /closeLabel=\{t\.close\}/u);
+    assert.match(source("../../components/admin/orders/DineInOrderDetailDrawer.tsx"), /closeLabel=\{t\.close\}/u);
+  });
+
+  it("uses dietary flags for customer indicators and checkbox controls", () => {
+    assert.match(itemCard, /hasPlantBasedFlag\(item\)/u);
+    assert.doesNotMatch(itemCard, /item\.tags\.includes\("(?:vegetarian|vegan)"\)/u);
+    assert.match(menuEditor, /checked=\{item\.dietaryFlags\.includes\(flag\)\}/u);
+    assert.match(menuEditor, /dietaryFlags: toggleDietaryFlag/u);
   });
 });

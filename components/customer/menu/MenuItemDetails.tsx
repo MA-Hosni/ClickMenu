@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Minus, Plus, X } from "lucide-react";
 import { cn } from "cn";
 import type { Language, MenuItem } from "../../../lib/types";
+import { formatTndPrice } from "../../../lib/money";
 import { formatPrice } from "../../../lib/cart";
 import { pickText } from "../../../lib/text";
 import { copy } from "../../../features/storefront/i18n/copy";
@@ -35,7 +36,7 @@ export default function MenuItemDetails({
   const t = copy[language];
 
   return (
-    <Modal open={!!item} onClose={onClose} label={t.customize}>
+    <Modal open={!!item} onClose={onClose} label={t.customize} closeLabel={t.close}>
       {item && (
         <>
           <div className="relative h-58.75 [&>img]:w-full [&>img]:h-full [@media(max-width:760px)]:h-52.5">
@@ -59,7 +60,7 @@ export default function MenuItemDetails({
                 {pickText(item.name, language)}
               </h2>
               <strong className="text-[0.9375rem] font-medium whitespace-nowrap">
-                {formatPrice(item.price, language)} TND
+                {formatTndPrice(item.price, language)}
               </strong>
             </div>
             <p className="mt-3.75 text-[1rem] leading-[1.7] text-muted-foreground">
@@ -95,7 +96,7 @@ export default function MenuItemDetails({
                         />
                         <span>{pickText(option.label, language)}</span>
                         <strong className="ms-auto font-normal whitespace-nowrap">
-                          +{formatPrice(option.price, language)} TND
+                          +{formatTndPrice(option.price, language)}
                         </strong>
                       </label>
                     ))
@@ -106,7 +107,7 @@ export default function MenuItemDetails({
                       >
                         <span>{pickText(option.label, language)}</span>
                         <strong className="ms-auto font-normal whitespace-nowrap">
-                          +{formatPrice(option.price, language)} TND
+                          +{formatTndPrice(option.price, language)}
                         </strong>
                       </div>
                     ))}

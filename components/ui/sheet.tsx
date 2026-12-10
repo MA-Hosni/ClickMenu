@@ -25,11 +25,13 @@ function SheetContent({
   className,
   side = "right",
   showCloseButton = true,
+  closeLabel = "Close",
   children,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: SheetSide;
   showCloseButton?: boolean;
+  closeLabel?: string;
 }) {
   return (
     <SheetPrimitive.Portal>
@@ -54,13 +56,13 @@ function SheetContent({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Close"
+                aria-label={closeLabel}
                 className="absolute end-4 top-4 size-10 rounded-[6px] border border-input bg-card text-foreground hover:bg-background"
               />
             }
           >
             <X size={20} aria-hidden="true" className="size-5" />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{closeLabel}</span>
           </SheetClose>
         ) : null}
       </SheetPrimitive.Popup>

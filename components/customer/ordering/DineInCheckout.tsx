@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Minus, Plus, ShoppingBag, X } from "lucide-react";
 import type { CartItem, Catalog, Language } from "../../../lib/types";
-import { formatPrice } from "../../../lib/cart";
+import { formatTndPrice } from "../../../lib/money";
 import { pickText } from "../../../lib/text";
 import { isDineInIntakeUnavailable, isTerminalDineInSubmissionError, reconcileDineInCart } from "../../../features/storefront/dine-in-order";
 import type { useDineInCheckout } from "../../../features/storefront/useDineInCheckout";
@@ -110,7 +110,7 @@ export default function DineInCheckout({
   }
 
   return (
-    <Modal open={open} onClose={onClose} label={t.cart} drawer>
+    <Modal open={open} onClose={onClose} label={t.cart} closeLabel={t.close} drawer>
       <div className="sticky top-0 z-1 flex items-center justify-between border-b border-border bg-background px-7 py-6 [@media(max-width:760px)]:px-5 [@media(max-width:760px)]:py-4.75">
         <h2 className="flex items-center gap-3.5 text-[2.1875rem] [@media(max-width:760px)]:text-[2rem]">{checkout.receipt ? t.dineReceiptTitle : t.cart}<span className="flex size-6.75 items-center justify-center rounded-full bg-card font-sans text-[0.8125rem]">{totals.itemCount}</span></h2>
         <Button variant="unstyled" className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-background hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" onClick={onClose} aria-label={t.close}><X size={22} /></Button>
@@ -188,7 +188,7 @@ export default function DineInCheckout({
                 <div className="flex items-start justify-between gap-3.75">
                   <h3 className="text-[1rem] tabular-nums">{line.item ? pickText(line.item.name, language) : line.entry.itemId}</h3>
                   {line.lineTotalMillimes !== null && !checkout.pending &&
-                    <strong className="whitespace-nowrap text-[0.8125rem] font-medium">{formatPrice(line.lineTotalMillimes, language)} TND</strong>}
+                    <strong className="whitespace-nowrap text-[0.8125rem] font-medium">{formatTndPrice(line.lineTotalMillimes, language)}</strong>}
                 </div>
                 {line.options.length > 0 && <p className="mt-1.25 text-[0.8125rem] text-muted-foreground">{line.options.map((option) => pickText(option.label, language)).join(", ")}</p>}
                 {/* The old `.cart-line-body > p` rule outranked `.dine-line-error`,
@@ -207,8 +207,8 @@ export default function DineInCheckout({
           ))}
           {totals.valid && totals.subtotalMillimes !== null && !checkout.pending && (
             <div className="py-5.5">
-              <p className="flex justify-between py-1 text-[1rem]"><span>{t.subtotal}</span><span>{formatPrice(totals.subtotalMillimes, language)} TND</span></p>
-              <p className="flex justify-between pb-1 pt-3.75 text-[1.1875rem] font-medium"><span>{t.total}</span><span>{formatPrice(totals.subtotalMillimes, language)} TND</span></p>
+              <p className="flex justify-between py-1 text-[1rem]"><span>{t.subtotal}</span><span>{formatTndPrice(totals.subtotalMillimes, language)}</span></p>
+              <p className="flex justify-between pb-1 pt-3.75 text-[1.1875rem] font-medium"><span>{t.total}</span><span>{formatTndPrice(totals.subtotalMillimes, language)}</span></p>
             </div>
           )}
           {!totals.valid && !checkout.pending && <p role="alert" className="text-[0.9rem] text-destructive">{t.dineCartInvalid}</p>}

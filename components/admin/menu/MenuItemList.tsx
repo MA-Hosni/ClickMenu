@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 
 import { ChevronRight, Plus, Search } from "lucide-react";
 import type { Category, Language, MenuCategory, MenuItem } from "../../../lib/types";
-import { formatPrice } from "../../../lib/cart";
+import { formatTndPrice } from "../../../lib/money";
 import { pickText } from "../../../lib/text";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import { cn } from "cn";
@@ -143,7 +143,7 @@ export default function MenuItemList({
                               </div>
                             </div>
                             <span className="text-end text-[0.8125rem] whitespace-nowrap tabular-nums [@media(max-width:640px)]:col-start-2 [@media(max-width:640px)]:row-start-1 [@media(max-width:640px)]:self-end">
-                              {formatPrice(item.price, uiLanguage)} TND
+                              {formatTndPrice(item.price, uiLanguage)}
                             </span>
                             <Button variant="unstyled"
                               type="button"
