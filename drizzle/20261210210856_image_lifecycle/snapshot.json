@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "70d5003d-05ff-4c3f-bdb4-02d84cec8b22",
+  "prevIds": [
+    "5c87affb-f11b-4c1d-a9fa-376293c8c774"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "menu_images"
+      ],
+      "writes": [
+        "s|ck|public.menu_images.menu_images_object_key_check",
+        "n|ck|public.menu_images.menu_images_object_key_check",
+        "e|ck|public.menu_images.menu_images_object_key_check",
+        "n|con|public.menu_images.menu_images_object_key_check"
+      ],
+      "reads": [
+        "n|tbl|public.menu_images",
+        "n|sch|public",
+        "n|col|public.menu_images.object_key"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "menu_images",
+        "name": "menu_images_object_key_check",
+        "value": "\"object_key\" ~ '^menu-images/[a-f0-9]{32}$'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

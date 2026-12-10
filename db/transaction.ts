@@ -11,7 +11,7 @@ import { closePool, getOrCreatePool } from "./pool";
 type NeonTransactionDatabase = ReturnType<typeof createNeonTransactionDatabase>;
 export type DatabaseTransaction = Pick<
   NeonTransactionDatabase,
-  "execute" | "select" | "insert" | "update"
+  "execute" | "select" | "insert" | "update" | "delete"
 >;
 
 function createNeonTransactionDatabase(client: NeonPoolClient) {
