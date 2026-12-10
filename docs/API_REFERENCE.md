@@ -2,6 +2,10 @@
 
 Route handlers live under app/api/. JSON responses use a generic { "error": "..." } body for handled errors. Mutations require an Origin header matching the request origin. Protected admin routes require the singleton administrator identity validated from the hashed session cookie.
 
+## Global browser response headers
+
+Matched responses receive `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`, and `Cross-Origin-Resource-Policy: same-origin`. CSP is emitted as `Content-Security-Policy-Report-Only` by default; `SECURITY_HEADERS_CSP_MODE=enforce` switches the same directives to `Content-Security-Policy`. The uploaded-image route retains its stricter `default-src 'none'; sandbox` CSP, and tracking routes retain `no-referrer`. Existing route-specific `Cache-Control` and `Retry-After` headers remain in place. Vercel supplies HSTS; the application does not set it.
+
 ## Customer routes
 
 ### GET /api/catalog

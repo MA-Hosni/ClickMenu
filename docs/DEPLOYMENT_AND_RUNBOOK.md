@@ -114,6 +114,14 @@ Do not enable order intake as part of initial setup. The feature flag remains ab
 
 ## Troubleshooting
 
+### Browser security headers
+
+`next.config.ts` applies the browser security headers to matched routes. CSP defaults to `Content-Security-Policy-Report-Only`; set `SECURITY_HEADERS_CSP_MODE=enforce` to emit the same policy as `Content-Security-Policy`. Unset, blank, or unknown values remain Report-Only. This is read while Next.js builds its route header configuration, so changing the setting requires a new deployment. Keep it in Report-Only for one Vercel Preview cycle and enable enforcement only after reviewing browser-console violations.
+
+The policy uses `script-src 'self' 'unsafe-inline'` for Next.js and the theme bootstrap; this is a compatibility compromise and is not equivalent to a nonce-based strict script policy. Development additionally allows `'unsafe-eval'` for framework debugging and omits `upgrade-insecure-requests` so loopback HTTP works. `style-src 'unsafe-inline'` supports current inline style properties and theme transition handling. `img-src 'self' https:` is intentionally broad because catalog images may use arbitrary HTTPS URLs; `data:` images are not currently used. Restricting/proxying catalog image hosts is future work.
+
+The application does not emit HSTS; it relies on Vercel's platform `Strict-Transport-Security` response header. Vercel documents a two-year default for deployment responses, including `*.vercel.app`; after attaching the custom domain, verify HSTS on that domain with a deployed response before QR codes are printed. No `includeSubDomains` or preload directive is configured. ClickMenu does not need cross-origin framing, so `frame-ancestors 'none'` and `X-Frame-Options: DENY` are set. COOP and CORP are `same-origin`; COEP is not emitted because it could block arbitrary HTTPS catalog images. Hosting-provider changes require reviewing this policy and the trusted-ingress contract together.
+
 ### Database routes return 503 or health returns 500
 
 Check the selected database URL and driver. In Neon mode, confirm `DATABASE_URL_POOLED` and Neon connectivity; in local PostgreSQL mode, confirm `DATABASE_URL` and that the local server is reachable. Client responses and server log messages are generic. A database connectivity failure returns 503; a missing catalog row is an expected blank setup catalog, not an error or demo data.
