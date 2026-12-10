@@ -11,7 +11,6 @@ import "../../support/register-types.mjs";
 
 const requireTs = createRequire(import.meta.url);
 const { createImageStorage } = requireTs("../../../features/catalog/images/image-storage.ts");
-const { createCatalogOperations } = requireTs("../../../features/catalog/catalog-operations.ts");
 const { MAX_IMAGE_BYTES, MAX_IMAGES, assertImage } = requireTs("../../../features/catalog/images/images.ts");
 const { createAdminImageUploadHandler } = requireTs("../../../features/catalog/images/admin-image-upload.ts");
 
@@ -30,7 +29,6 @@ async function withNodeEnv(value, callback) {
     }
   }
 }
-import { createTestCatalog } from "../../support/catalog-fixture.mjs";
 
 async function fixtures(width = 8, height = 6) {
   const raw = {
@@ -114,14 +112,16 @@ function animatedPngFixture(firstFrame, secondFrame) {
   ]);
 }
 
-function memoryStores({ count = 0, insertFailure, referenceFailure = false } = {}) {
+function memoryStores({ count = 0, insertFailure } = {}) {
   let used = count;
   const metadata = new Map();
   const objects = new Map();
   const deleted = [];
   const metadataStore = {
-    async insertWithinLimit(row, maximum) {
-      if (used >= maximum) return false;
+    async reserve(row, maximum) {
+      const existing = [...metadata.values()].find((entry) => entry.uploadRequestHash === row.uploadRequestHash);
+      if (existing) return { kind: "existing", image: existing };
+      if (used >= maximum) return { kind: "full" };
       used += 1;
       metadata.set(row.id, row);
       if (insertFailure === "before-commit") {
@@ -129,13 +129,10 @@ function memoryStores({ count = 0, insertFailure, referenceFailure = false } = {
         used -= 1;
         throw new Error("metadata rejected");
       }
-      if (insertFailure === "after-commit") throw new Error("response lost after commit");
-      return true;
+      return { kind: "reserved", image: row };
     },
-    async isObjectKeyReferenced(key) {
-      if (referenceFailure) throw new Error("database unavailable");
-      return [...metadata.values()].some((row) => row.objectKey === key);
-    },
+    async markProvisional(id, readyAt, expiresAt) { metadata.set(id, { ...metadata.get(id), status: "provisional", readyAt, expiresAt }); },
+    async markDeletePending(id) { const row = metadata.get(id); if (row) metadata.set(id, { ...row, status: "delete_pending" }); },
     async get(id) { return metadata.get(id) ?? null; },
   };
   const objectStore = {
@@ -153,14 +150,17 @@ function memoryStores({ count = 0, insertFailure, referenceFailure = false } = {
   };
 }
 
-function catalogImageStores(stores) {
+function catalogImageStores(stores, options = {}) {
   return createImageStorage(
     stores.metadataStore,
     stores.objectStore,
-    (() => {
+    {
+      ...options,
+      idFactory: (() => {
       let sequence = 0;
       return () => (++sequence).toString(16).padStart(32, "0");
-    })(),
+      })(),
+    },
   );
 }
 
@@ -311,71 +311,41 @@ describe("legacy image transfer validation", () => {
 });
 
 describe("menu image storage", () => {
-  it("returns only the application URL and retrieves through its metadata key", async () => {
+  it("returns only an opaque image ID and serves provisional photos only through the admin path", async () => {
     const images = await fixtures();
     const bytes = images["image/jpeg"];
     const stores = memoryStores();
     const storage = catalogImageStores(stores);
-    const response = await storage.saveImage(bytes, "image/jpeg");
+    const response = await storage.saveImage(bytes, "image/jpeg", "upload-attempt-0001");
     const metadata = [...stores.metadata.values()][0];
-    assert.deepEqual(response, { url: `/api/images/${metadata.id}` });
+    assert.deepEqual(response, { imageId: metadata.id });
     assert.match(metadata.objectKey, /^menu-images\/[a-f0-9]{32}$/);
-    assert.deepEqual((await storage.readImage(metadata.id)).bytes, bytes);
+    assert.equal(await storage.readImage(metadata.id), null);
+    const provisional = await storage.readImage(metadata.id, true);
+    assert.deepEqual(provisional.bytes, bytes);
+    assert.equal(provisional.provisional, true);
     assert.equal(JSON.stringify(response).includes("objectKey"), false);
   });
 
-  it("keeps uploaded objects readable when a dish image is replaced or removed", async () => {
+  it("returns the same ID for an identical idempotent retry and rejects changed bytes", async () => {
     const images = await fixtures();
     const stores = memoryStores();
     const storage = catalogImageStores(stores);
-    const oldImage = await storage.saveImage(images["image/jpeg"], "image/jpeg");
-    const newImage = await storage.saveImage(images["image/png"], "image/png");
-    let row = null;
-    const catalogStore = createCatalogOperations({
-      async read() { return row; },
-      async create(payload, revision) { row = { payload, revision }; return true; },
-      async update(expectedRevision, payload, revision) {
-        if (!row || row.revision !== expectedRevision) return false;
-        row = { payload, revision };
-        return true;
-      },
-    });
-    const draft = createTestCatalog();
-    draft.revision = 0;
-    draft.items[0].image = oldImage.url;
-    const original = await catalogStore.save(draft);
-    const replaced = await catalogStore.save({
-      ...original,
-      items: original.items.map((item, index) => index === 0 ? { ...item, image: newImage.url } : item),
-    });
-    assert.equal(replaced.items[0].image, newImage.url);
-    const removed = await catalogStore.save({
-      ...replaced,
-      items: replaced.items.map((item, index) => index === 0 ? { ...item, image: null } : item),
-    });
-    assert.equal(removed.items[0].image, null);
-    assert.equal(stores.deleted.length, 0);
-    assert.deepEqual((await storage.readImage(oldImage.url.split("/").at(-1))).bytes, images["image/jpeg"]);
-    assert.deepEqual((await storage.readImage(newImage.url.split("/").at(-1))).bytes, images["image/png"]);
+    const first = await storage.saveImage(images["image/jpeg"], "image/jpeg", "upload-attempt-0002");
+    const retry = await storage.saveImage(images["image/jpeg"], "image/jpeg", "upload-attempt-0002");
+    assert.deepEqual(retry, first);
+    await assert.rejects(storage.saveImage(images["image/png"], "image/png", "upload-attempt-0002"), { status: 409 });
+    assert.equal(stores.count, 1);
   });
 
-  it("cleans up only after confirming metadata is absent", async () => {
+  it("keeps a failed upload charged until cleanup confirms the object is gone", async () => {
     const images = await fixtures();
     const bytes = images["image/png"];
-    const absent = memoryStores({ insertFailure: "before-commit" });
-    await assert.rejects(catalogImageStores(absent).saveImage(bytes, "image/png"));
-    assert.equal(absent.deleted.length, 1);
-
-    const committed = memoryStores({ insertFailure: "after-commit" });
-    await assert.rejects(catalogImageStores(committed).saveImage(bytes, "image/png"));
-    assert.equal(committed.deleted.length, 0);
-    assert.equal(committed.metadata.size, 1);
-    assert.equal(committed.objects.size, 1);
-
-    const uncertain = memoryStores({ insertFailure: "before-commit", referenceFailure: true });
-    await assert.rejects(catalogImageStores(uncertain).saveImage(bytes, "image/png"));
-    assert.equal(uncertain.deleted.length, 0);
-    assert.equal(uncertain.objects.size, 1);
+    const stores = memoryStores();
+    stores.objectStore.put = async () => { throw new Error("put failed"); };
+    await assert.rejects(catalogImageStores(stores).saveImage(bytes, "image/png", "upload-attempt-0003"));
+    assert.equal(stores.count, 1);
+    assert.equal([...stores.metadata.values()][0].status, "delete_pending");
   });
 
   it("atomically enforces the 300-image limit across concurrent uploads", async () => {
@@ -383,7 +353,7 @@ describe("menu image storage", () => {
     const stores = memoryStores({ count: MAX_IMAGES - 1 });
     const storage = catalogImageStores(stores);
     const results = await Promise.allSettled(
-      Array.from({ length: 8 }, () => storage.saveImage(images["image/webp"], "image/webp")),
+      Array.from({ length: 8 }, (_, index) => storage.saveImage(images["image/webp"], "image/webp", `upload-attempt-${String(index).padStart(4, "0")}`)),
     );
     assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
     assert.equal(stores.count, MAX_IMAGES);
@@ -399,7 +369,7 @@ describe("admin image upload endpoint", () => {
       let storageCalls = 0;
       const post = createAdminImageUploadHandler({
         async getCurrentUser() { authCalls++; return { name: "Administrator" }; },
-        async saveImage() { storageCalls++; return { url: "/api/images/id" }; },
+        async saveImage() { storageCalls++; return { imageId: "a".repeat(32) }; },
       });
       const bytes = (await fixtures())["image/jpeg"];
       const response = await post(new Request("http://clickmenu.test/api/admin/images", {
@@ -420,17 +390,17 @@ describe("admin image upload endpoint", () => {
       let storageCalls = 0;
       const post = createAdminImageUploadHandler({
         async getCurrentUser() { return { name: "Administrator" }; },
-        async saveImage(_bytes, type) { storageCalls++; return { url: `/api/images/${type}` }; },
+        async saveImage() { storageCalls++; return { imageId: "a".repeat(32) }; },
       });
       const bytes = (await fixtures())["image/jpeg"];
       const response = await post(new Request("https://clickmenu.test/api/admin/images", {
         method: "POST",
-        headers: { origin: "https://clickmenu.test" },
+        headers: { origin: "https://clickmenu.test", "Idempotency-Key": "upload-attempt-0001" },
         body: bytes,
       }));
 
       assert.equal(response.status, 201);
-      assert.deepEqual(await response.json(), { url: "/api/images/image/jpeg" });
+      assert.deepEqual(await response.json(), { imageId: "a".repeat(32) });
       assert.equal(storageCalls, 1);
     });
   });
@@ -439,7 +409,7 @@ describe("admin image upload endpoint", () => {
     let saved = false;
     const post = createAdminImageUploadHandler({
       async getCurrentUser() { return null; },
-      async saveImage() { saved = true; return { url: "/api/images/id" }; },
+      async saveImage() { saved = true; return { imageId: "a".repeat(32) }; },
     });
     const response = await post(new Request("https://clickmenu.test/api/admin/images", {
       method: "POST",
@@ -455,11 +425,11 @@ describe("admin image upload endpoint", () => {
     let receivedType = "";
     const post = createAdminImageUploadHandler({
       async getCurrentUser() { return { name: "Administrator" }; },
-      async saveImage(_bytes, type) { receivedType = type; return { url: "/api/images/opaque" }; },
+      async saveImage(_bytes, type) { receivedType = type; return { imageId: "a".repeat(32) }; },
     });
     const valid = await post(new Request("https://clickmenu.test/api/admin/images", {
       method: "POST",
-      headers: { origin: "https://clickmenu.test" },
+      headers: { origin: "https://clickmenu.test", "Idempotency-Key": "upload-attempt-0001" },
       body: bytes,
     }));
     assert.equal(valid.status, 201);
@@ -476,7 +446,7 @@ describe("admin image upload endpoint", () => {
     let saved = false;
     const post = createAdminImageUploadHandler({
       async getCurrentUser() { return { name: "Administrator" }; },
-      async saveImage() { saved = true; return { url: "/api/images/id" }; },
+      async saveImage() { saved = true; return { imageId: "a".repeat(32) }; },
     });
     const response = await post(new Request("https://clickmenu.test/api/admin/images", {
       method: "POST",

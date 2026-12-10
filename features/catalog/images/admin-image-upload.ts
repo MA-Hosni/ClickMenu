@@ -14,7 +14,8 @@ export function createAdminImageUploadHandler(dependencies: {
   saveImage: (
     bytes: Uint8Array,
     contentType: ImageType,
-  ) => Promise<{ url: string }>;
+    idempotencyKey: string,
+  ) => Promise<{ imageId: string }>;
 }) {
   return async function POST(request: Request): Promise<Response> {
     try {
@@ -23,7 +24,7 @@ export function createAdminImageUploadHandler(dependencies: {
       assertSameOrigin(request);
       const bytes = await readBoundedBytes(request, MAX_IMAGE_BYTES);
       return jsonResponse(
-        await dependencies.saveImage(bytes, await assertImage(bytes)),
+        await dependencies.saveImage(bytes, await assertImage(bytes), request.headers.get("Idempotency-Key") ?? ""),
         201,
       );
     } catch (error) {

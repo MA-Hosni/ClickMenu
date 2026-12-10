@@ -71,5 +71,13 @@ export async function getImageObject(
 }
 
 export async function deleteImageObject(key: string): Promise<void> {
-  await getClient().send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
+  try {
+    await getClient().send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
+  } catch (error) {
+    if (error instanceof Error && (
+      error.name === "NoSuchKey" || error.name === "NotFound" ||
+      ("$metadata" in error && (error as Error & { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404)
+    )) return;
+    throw error;
+  }
 }
