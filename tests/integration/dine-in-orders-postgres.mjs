@@ -146,7 +146,7 @@ async function postOrder(api, body, idempotencyKey) {
 
 async function seed(catalog, token) {
   await pool.query(
-    "INSERT INTO restaurant_catalogs (id, payload, revision, updated_at, price_reviewed_revision, price_reviewed_at) VALUES (1, $1, 1, 1700000000000, 1, 1700000000000)",
+    "UPDATE restaurant_catalogs SET payload=$1, revision=1, updated_at=1700000000000, price_reviewed_revision=1, price_reviewed_at=1700000000000 WHERE id=1",
     [JSON.stringify(catalog)],
   );
   await pool.query(

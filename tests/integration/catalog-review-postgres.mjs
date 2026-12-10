@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getInitialMigrationFiles } from "../support/migrations.mjs";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
-const { migrationPath } = getInitialMigrationFiles(projectRoot);
 const suffix = randomUUID().replaceAll("-", "");
 const containerName = `clickmenu-schema-${suffix.slice(0, 12)}`;
 const databaseName = `schema_test_${suffix}`;
@@ -92,16 +90,20 @@ try {
   assertCommand(version, "Checking PostgreSQL version");
   assert.match(version.stdout, /^17\./);
 
-  const migrationSql = readFileSync(migrationPath, "utf8");
-  assertCommand(psql(migrationSql), "Executing complete initial schema migration");
-  console.log("PASS setup: complete initial schema migration executed");
+  const migrationDirectories = readdirSync(path.join(projectRoot, "drizzle"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  for (const directory of migrationDirectories) {
+    const migrationSql = readFileSync(path.join(projectRoot, "drizzle", directory, "migration.sql"), "utf8");
+    assertCommand(psql(migrationSql), `Executing migration ${directory}`);
+  }
+  console.log("PASS setup: complete forward migration chain executed");
 
   const schemaChecks = psql(`
     SELECT NOT EXISTS (
       SELECT 1 FROM information_schema.columns
       WHERE table_schema='public' AND table_name='dine_in_orders' AND column_name='currency'
     ) AND EXISTS (
-      SELECT coalesce((SELECT image_count FROM image_upload_capacity WHERE id=1), 0) = 0
+      SELECT coalesce((SELECT image_count FROM image_upload_capacity WHERE catalog_id=1), 0) = 0
     );
   `);
   assertCommand(schemaChecks, "Checking currency-free schema and initial image capacity");
@@ -113,8 +115,7 @@ try {
     VALUES (1, 'test-only-hash', 1, 1000);
     INSERT INTO admin_audit_events (id, action, actor, created_at)
     VALUES ('test-init', 'initialized', 'cli', 1000);
-    INSERT INTO restaurant_catalogs (id, payload, revision, updated_at)
-    VALUES (1, '{"settings":{}}', 3, 1000);
+    UPDATE restaurant_catalogs SET payload='{"settings":{}}', revision=3, updated_at=1000 WHERE id=1;
   `), "Checking administrator setup and initial catalog insertion");
   passed += 1;
   console.log("PASS setup: password initialization tables and fresh catalog row accept valid writes");
