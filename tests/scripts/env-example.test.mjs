@@ -12,6 +12,7 @@ const expectedVariables = [
   "TRUSTED_CLIENT_IP_HEADER", "TABLE_QR_RECOVERY_KEY", "ORDER_TRACKING_RECOVERY_KEY",
   "DINE_IN_ORDER_INTAKE_ENABLED", "SITE_URL", "TRUSTED_INGRESS_MODE",
   "TRUSTED_ADDITIONAL_ORIGINS",
+  "SECURITY_HEADERS_CSP_MODE",
 ];
 
 test(".env.example documents every operator-facing application variable", async () => {

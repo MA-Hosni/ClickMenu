@@ -70,6 +70,7 @@ describe("customer order tracking", () => {
     ]);
     for (const response of responses) {
       assert.equal(response.status, 404);
+      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
       assert.deepEqual(await response.json(), { error: "Order tracking is unavailable." });
     }
   });
@@ -78,6 +79,7 @@ describe("customer order tracking", () => {
     const get = handler(async () => ({ ...status }));
     const response = await get(request(`Bearer ${token}`), { params: Promise.resolve({ id }) });
     assert.equal(response.status, 200);
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
     assert.deepEqual(await response.json(), status);
   });
 
