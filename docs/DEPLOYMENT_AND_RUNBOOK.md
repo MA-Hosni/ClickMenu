@@ -32,6 +32,8 @@ This guide describes the current application requirements without assuming a hos
 | AWS_ACCESS_KEY_ID | Required for image uploads | Server-side object-storage access key |
 | AWS_SECRET_ACCESS_KEY | Required for image uploads | Server-side object-storage secret |
 
+With intake disabled, the customer checkout shows an unavailable state while menu browsing and cart building remain available. Enabling intake requires setting `DINE_IN_ORDER_INTAKE_ENABLED=true` and redeploying; this is the deliberate OPS-3 launch gate.
+
 The application uses the private bucket `uploads`. Keep it private; the app serves images through `/api/images/[id]` and never returns storage credentials. Do not configure bucket public access. Only server-side runtime environments need S3 credentials.
 
 ### Development-only browser harness variables

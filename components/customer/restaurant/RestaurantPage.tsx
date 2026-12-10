@@ -22,11 +22,13 @@ export default function RestaurantPage({
   tableLabel = "",
   dineInTableToken,
   initialCatalog,
+  intakeEnabled = true,
 }: {
   menuOnly?: boolean;
   tableLabel?: string;
   dineInTableToken?: string;
   initialCatalog?: Catalog;
+  intakeEnabled?: boolean;
 }) {
   const dineInMode = Boolean(dineInTableToken);
   const storefront = useStorefront(tableLabel, initialCatalog, dineInTableToken);
@@ -128,6 +130,7 @@ export default function RestaurantPage({
         catalog={storefront.catalog}
         cart={storefront.cart}
         checkout={dineInCheckout}
+        intakeEnabled={intakeEnabled}
         onRefreshCatalog={storefront.retry}
         open={cartOpen}
         onClose={() => setCartOpen(false)}

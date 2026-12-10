@@ -54,7 +54,14 @@ export interface DineInLockManager {
 
 export type DineInSubmissionResult =
   | { receipt: { orderId: string; trackingToken: string; status: string; createdAt: number }; error: null }
-  | { receipt: null; error: "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" };
+  | { receipt: null; error: "intake-disabled" | "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" };
+
+export function isDineInIntakeUnavailable(
+  intakeEnabled: boolean,
+  submissionError?: DineInSubmissionResult["error"] | "terminal-storage" | "coordination" | "operation-changed" | null,
+): boolean {
+  return !intakeEnabled || submissionError === "intake-disabled";
+}
 
 export function isTerminalDineInSubmissionError(
   error: DineInSubmissionResult["error"] | "coordination" | "terminal-storage" | "operation-changed",
@@ -757,6 +764,8 @@ export async function postDineInSubmission(
         return { receipt: null, error: "catalog-not-ready" };
       if (response.status === 404 && code === "table_unavailable")
         return { receipt: null, error: "table-unavailable" };
+      if (response.status === 503 && code === "ordering_disabled")
+        return { receipt: null, error: "intake-disabled" };
       const error = response.status === 503 ? "unavailable"
         : response.status === 429 ? "rate-limit"
           : response.status === 400 ? "invalid" : "server";

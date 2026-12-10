@@ -13,6 +13,7 @@ const {
   TableNotFoundError,
 } = requireTs("../../../features/tables/table-operations.ts");
 const { loadPublicTableMenu } = requireTs("../../../lib/public-table-menu.ts");
+const { isDineInOrderIntakeEnabled } = requireTs("../../../features/orders/order-intake.ts");
 const {
   createAdminTableCollectionHandlers,
   createAdminTableItemHandlers,
@@ -184,6 +185,7 @@ describe("restaurant table management", () => {
     assert.equal(await loadPublicTableMenu(token, {
       resolveTable: operations.resolve,
       async readCatalog() { catalogReads++; return { settings: {}, categories: [], items: [] }; },
+      isIntakeEnabled: () => true,
     }), null);
     assert.equal(catalogReads, 0);
   });
@@ -240,6 +242,7 @@ describe("restaurant table management", () => {
     assert.equal(await loadPublicTableMenu(token, {
       resolveTable: operations.resolve,
       async readCatalog() { catalogReads++; return { settings: {}, categories: [], items: [] }; },
+      isIntakeEnabled: () => true,
     }), null);
     assert.equal(catalogReads, 0);
     assert.equal(store.rows.get(id).qrStatus, "deleted");
@@ -675,10 +678,30 @@ describe("public table menu loading", () => {
     const result = await loadPublicTableMenu("token-a", {
       async resolveTable(token) { calls.push(`table:${token}`); return { label: "Patio" }; },
       async readCatalog() { calls.push("catalog"); return catalog; },
+      isIntakeEnabled: () => false,
     });
     assert.deepEqual(calls, ["table:token-a", "catalog"]);
-    assert.deepEqual(result, { tableLabel: "Patio", catalog });
+    assert.deepEqual(result, { tableLabel: "Patio", catalog, intakeEnabled: false });
     assert.equal("id" in result, false);
+  });
+
+  it("exposes the server intake source-of-truth for enabled and disabled table bootstraps", async () => {
+    const previous = process.env.DINE_IN_ORDER_INTAKE_ENABLED;
+    try {
+      for (const [value, expected] of [[undefined, false], ["true", true]]) {
+        if (value === undefined) delete process.env.DINE_IN_ORDER_INTAKE_ENABLED;
+        else process.env.DINE_IN_ORDER_INTAKE_ENABLED = value;
+        const result = await loadPublicTableMenu("token-a", {
+          async resolveTable() { return { label: "Patio" }; },
+          async readCatalog() { return catalog; },
+          isIntakeEnabled: isDineInOrderIntakeEnabled,
+        });
+        assert.equal(result.intakeEnabled, expected);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.DINE_IN_ORDER_INTAKE_ENABLED;
+      else process.env.DINE_IN_ORDER_INTAKE_ENABLED = previous;
+    }
   });
 
   it("does not load a catalog for invalid/inactive tokens and handles missing catalogs", async () => {
@@ -701,6 +724,7 @@ describe("public table menu loading", () => {
     const read = (token) => loadPublicTableMenu(token, {
       async resolveTable(value) { return { label: labels.get(value) }; },
       async readCatalog() { return catalog; },
+      isIntakeEnabled: () => true,
     });
     assert.equal((await read("token-a")).tableLabel, "Patio");
     assert.equal((await read("token-b")).tableLabel, "Window");

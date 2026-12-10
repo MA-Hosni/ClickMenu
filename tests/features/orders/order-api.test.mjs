@@ -74,7 +74,7 @@ describe("dine-in order API", () => {
         },
       ));
       assert.equal(response.status, 503);
-      assert.deepEqual(await response.json(), { error: "Ordering is temporarily unavailable." });
+      assert.deepEqual(await response.json(), { code: "ordering_disabled", error: "Ordering is temporarily unavailable." });
       assert.equal(submits, 0);
       assert.equal(storeReads, 0);
       assert.equal(rateLimitCalls, 0);
