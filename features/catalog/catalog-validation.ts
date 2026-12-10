@@ -1,16 +1,19 @@
 import type {
   Catalog,
+  DietaryFlag,
   LocalizedText,
   MenuCategory,
   MenuItem,
   MenuOption,
   RestaurantSettings,
 } from "../../lib/types";
+import { DIETARY_FLAGS } from "../../lib/types";
 
 export class CatalogValidationError extends Error {}
 
 /** Server-hosted photos uploaded from the owner dashboard. */
 export const UPLOADED_IMAGE_PATTERN = /^\/api\/images\/[a-f0-9]{32}$/;
+const dietaryFlagOrder: readonly DietaryFlag[] = DIETARY_FLAGS;
 function object(value: unknown, field: string): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new CatalogValidationError(`${field} must be an object.`);
@@ -161,6 +164,12 @@ function item(value: unknown, categoryIds: Set<string>): MenuItem {
     throw new CatalogValidationError("Availability must be true or false.");
   if (!Array.isArray(row.tags) || row.tags.length > 8)
     throw new CatalogValidationError("An item can have up to 8 tags.");
+  if (!Array.isArray(row.dietaryFlags) || row.dietaryFlags.length > dietaryFlagOrder.length)
+    throw new CatalogValidationError("Choose valid dietary flags.");
+  const suppliedFlags = row.dietaryFlags.map((flag) => string(flag, "Dietary flag", 20));
+  if (suppliedFlags.some((flag) => !dietaryFlagOrder.includes(flag as DietaryFlag)) ||
+      new Set(suppliedFlags).size !== suppliedFlags.length)
+    throw new CatalogValidationError("Choose valid dietary flags.");
   if (!Array.isArray(row.options) || row.options.length > 12)
     throw new CatalogValidationError("An item can have up to 12 options.");
   const options = row.options.map(option);
@@ -176,6 +185,7 @@ function item(value: unknown, categoryIds: Set<string>): MenuItem {
     price: integer(row.price, "Item price"),
     image: imageUrl(row.image),
     tags: row.tags.map((tag) => string(tag, "Tag", 30)),
+    dietaryFlags: dietaryFlagOrder.filter((flag) => suppliedFlags.includes(flag)),
     available: row.available,
     options,
   };
@@ -239,8 +249,16 @@ export function validateCatalog(value: unknown): Catalog {
 export function upgradeStoredCatalog(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const row = value as Record<string, unknown>;
+  const items = Array.isArray(row.items)
+    ? row.items.map((entry) => {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
+        const item = entry as Record<string, unknown>;
+        return { ...item, dietaryFlags: item.dietaryFlags === undefined ? [] : item.dietaryFlags };
+      })
+    : row.items;
   return {
     ...row,
     categories: Array.isArray(row.categories) ? row.categories : [],
+    items,
   };
 }

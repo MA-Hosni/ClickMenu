@@ -28,6 +28,7 @@ function makeCatalog() {
       price: 4_250,
       image: null,
       tags: [],
+      dietaryFlags: [],
       available: true,
       options: [{
         id: "extra",

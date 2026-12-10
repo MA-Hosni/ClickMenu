@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { ArrowLeft, Check, Plus, Trash2, X } from "lucide-react";
 import type { Category, Language, MenuItem, MenuOption } from "../../../lib/types";
-import { formatPrice } from "../../../lib/cart";
+import { DIETARY_FLAGS } from "../../../lib/types";
+import { toggleDietaryFlag } from "../../../lib/dietary";
+import { formatTndPrice } from "../../../lib/money";
 import { pickText } from "../../../lib/text";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import { formatMajorUnitsInput, minorUnitsPerMajorUnit, parseMajorUnits } from "../../../lib/money";
@@ -189,6 +191,29 @@ export default function MenuItemEditor({
                             {t.labelsHint}
                           </small>
                         </label>
+                        <fieldset className="mb-5">
+                          <legend className="text-[0.8125rem] font-medium mb-2">{t.dietaryFlags}</legend>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            {DIETARY_FLAGS.map((flag) => {
+                              const flagLabel = flag === "gluten_free" ? t.dietaryGlutenFree
+                                : flag === "vegetarian" ? t.dietaryVegetarian
+                                  : flag === "vegan" ? t.dietaryVegan : t.dietarySpicy;
+                              return (
+                              <label key={flag} className="flex items-center gap-2.5 text-[0.8125rem]">
+                                <input
+                                  className="size-4 accent-admin-ink"
+                                  type="checkbox"
+                                  checked={item.dietaryFlags.includes(flag)}
+                                  onChange={(event) => editItem({
+                                    dietaryFlags: toggleDietaryFlag(item.dietaryFlags, flag, event.target.checked),
+                                  })}
+                                />
+                                <span>{flagLabel}</span>
+                              </label>
+                              );
+                            })}
+                          </div>
+                        </fieldset>
                         <label className="flex items-center gap-2.5 text-[0.8125rem] m-[6px_0_28px]">
                           <input
                             className="size-4 accent-admin-ink"
@@ -330,7 +355,7 @@ export default function MenuItemEditor({
                               t.previewDescription}
                           </p>
                           <strong className="text-[0.9375rem] font-medium block tabular-nums [@media(max-width:640px)]:text-[0.8125rem]">
-                            {formatPrice(item.price, language)} TND
+                            {formatTndPrice(item.price, language)}
                           </strong>
                           <span className="block text-[0.8125rem] text-admin-muted mt-2 [@media(max-width:640px)]:text-[0.6875rem]">
                             {item.available
