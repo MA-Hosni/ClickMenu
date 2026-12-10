@@ -23,13 +23,16 @@ test("image cleanup accepts a valid cron bearer secret and returns counts only",
   assert.equal(authCalls, 0);
 });
 
-test("image cleanup accepts an administrator session without a cron secret", async () => {
+test("image cleanup requires same-origin POST for an administrator session", async () => {
   const get = createImageCleanupHandler({
     async getCurrentUser() { return { name: "Admin" }; },
     secret: () => undefined,
     async cleanup() { return { selected: 0, deleted: 0, failed: 0, retained: 0 }; },
   });
-  assert.equal((await get(new Request("https://example.test/api/admin/images/cleanup"))).status, 200);
+  const url = "https://example.test/api/admin/images/cleanup";
+  assert.equal((await get(new Request(url, { headers: { cookie: "session=present" } }))).status, 404);
+  assert.equal((await get(new Request(url, { method: "POST", headers: { origin: "https://example.test" } }))).status, 200);
+  assert.equal((await get(new Request(url, { method: "POST", headers: { origin: "https://elsewhere.test" } }))).status, 403);
 });
 
 test("image cleanup rejects missing or wrong cron secrets without running cleanup", async () => {

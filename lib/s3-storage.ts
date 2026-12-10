@@ -42,6 +42,7 @@ export async function putImageObject(
       Body: bytes,
       ContentType: contentType,
     }),
+    { abortSignal: AbortSignal.timeout(15_000) },
   );
 }
 
@@ -72,7 +73,7 @@ export async function getImageObject(
 
 export async function deleteImageObject(key: string): Promise<void> {
   try {
-    await getClient().send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
+    await getClient().send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }), { abortSignal: AbortSignal.timeout(4_000) });
   } catch (error) {
     if (error instanceof Error && (
       error.name === "NoSuchKey" || error.name === "NotFound" ||

@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { jsonResponse, routeError } from "../../../lib/api-security";
+import { assertSameOrigin, jsonResponse, requireAdmin, requireSecureTransport, routeError } from "../../../lib/api-security";
 import type { RequestIdentity } from "../../../lib/api-security";
 
 function matchesSecret(candidate: string, expected: string): boolean {
@@ -19,9 +19,13 @@ export function createImageCleanupHandler(dependencies: {
       const authorization = request.headers.get("authorization") ?? "";
       const bearer = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
       const cronAuthenticated = Boolean(secret && matchesSecret(bearer, secret));
-      const adminAuthenticated = cronAuthenticated ? false : Boolean(await dependencies.getCurrentUser());
-      if (!cronAuthenticated && !adminAuthenticated)
+      if (request.method === "POST") {
+        requireSecureTransport(request);
+        requireAdmin(await dependencies.getCurrentUser());
+        assertSameOrigin(request);
+      } else if (!cronAuthenticated) {
         return jsonResponse({ error: "Not found." }, 404);
+      }
       const result = await dependencies.cleanup();
       return jsonResponse(result);
     } catch (error) {

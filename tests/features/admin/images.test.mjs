@@ -370,6 +370,57 @@ describe("menu image storage", () => {
     assert.equal(stores.count, 1);
   });
 
+  it("rejects invalid keys before cleanup and bounds stalled opportunistic cleanup", async () => {
+    const bytes = (await fixtures())["image/png"];
+    const stores = memoryStores();
+    let calls = 0;
+    const storage = catalogImageStores(stores, { cleanup: () => {
+      calls++;
+      return new Promise(() => {});
+    } });
+    for (const key of ["a".repeat(15), "a".repeat(201), "contains an embedded space", "a".repeat(15) + "é"])
+      await assert.rejects(storage.saveImage(bytes, "image/png", key), { status: 400 });
+    assert.equal(calls, 0);
+    await storage.saveImage(bytes, "image/png", "!".repeat(16));
+    assert.equal(calls, 1);
+    assert.equal(stores.count, 1);
+  });
+
+  it("keeps the reservation and deletes the owned object when a timed-out PUT completes late", async () => {
+    const bytes = (await fixtures())["image/png"];
+    const stores = memoryStores();
+    const put = stores.objectStore.put;
+    const release = Promise.withResolvers();
+    const deleted = Promise.withResolvers();
+    stores.objectStore.put = async (...args) => { await release.promise; await put(...args); };
+    stores.objectStore.delete = async (key) => { stores.objects.delete(key); deleted.resolve(key); };
+    const storage = catalogImageStores(stores, { putTimeoutMs: 5 });
+    const save = () => storage.saveImage(bytes, "image/png", "upload-attempt-late-put");
+    await assert.rejects(save(), /timed out/u);
+    const row = [...stores.metadata.values()][0];
+    assert.equal(stores.count, 1);
+    assert.equal(row.status, "delete_pending");
+    await assert.rejects(save(), { status: 409, message: /no longer available/u });
+    release.resolve();
+    assert.equal(await deleted.promise, row.objectKey);
+    assert.equal(stores.objects.size, 0);
+  });
+
+  it("rejects expired provisional previews and retries while preserving attached retries", async () => {
+    const bytes = (await fixtures())["image/png"];
+    const stores = memoryStores();
+    let clock = 10;
+    const storage = catalogImageStores(stores, { now: () => clock });
+    const save = () => storage.saveImage(bytes, "image/png", "upload-attempt-expiry");
+    const result = await save();
+    const row = stores.metadata.get(result.imageId);
+    clock = row.expiresAt;
+    assert.equal(await storage.readImage(result.imageId, true), null);
+    await assert.rejects(save(), { status: 409, message: /no longer available/u });
+    stores.metadata.set(row.id, { ...row, status: "attached" });
+    assert.deepEqual(await save(), result);
+  });
+
   it("keeps a failed upload charged until cleanup confirms the object is gone", async () => {
     const images = await fixtures();
     const bytes = images["image/png"];
@@ -450,6 +501,24 @@ describe("admin image upload endpoint", () => {
     }));
     assert.equal(response.status, 401);
     assert.equal(saved, false);
+  });
+
+  it("returns a terminal code only for terminal conflicts so other failures can reuse the upload key", async () => {
+    const { TerminalImageUploadError } = requireTs("../../../features/catalog/images/image-storage.ts");
+    const { ApiError } = requireTs("../../../lib/api-security.ts");
+    const bytes = (await fixtures())["image/png"];
+    const url = "https://clickmenu.test/api/admin/images";
+    for (const error of [new TerminalImageUploadError(), new ApiError("Still in progress.", 409)]) {
+      const post = createAdminImageUploadHandler({
+        async getCurrentUser() { return { name: "Administrator" }; },
+        async saveImage() { throw error; },
+      });
+      const response = await post(new Request(url, {
+        method: "POST", headers: { origin: "https://clickmenu.test", "Idempotency-Key": "upload-attempt-0001" }, body: bytes,
+      }));
+      assert.equal(response.status, 409);
+      assert.equal((await response.json()).code, error instanceof TerminalImageUploadError ? "image_upload_terminal" : undefined);
+    }
   });
 
   it("accepts a decodable image and rejects a malformed file", async () => {

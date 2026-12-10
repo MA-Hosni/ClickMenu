@@ -2,17 +2,16 @@ import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { S3Client, ListObjectsV2Command, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import nextEnv from "@next/env";
-import { verifyDevelopmentDatabase } from "./development-database-guard.mjs";
 import { verifyDisposableImageResetTarget } from "./disposable-image-reset-guard.mjs";
 
 export async function resetDisposableImageData({ environment = process.env, argument, log = console.log } = {}) {
-  const checked = verifyDisposableImageResetTarget(argument, environment, verifyDevelopmentDatabase);
+  const checked = verifyDisposableImageResetTarget(argument, environment);
   if (!checked.ok) throw new Error(checked.message);
   const endpoint = environment.AWS_ENDPOINT_URL_S3;
   const accessKeyId = environment.AWS_ACCESS_KEY_ID;
   const secretAccessKey = environment.AWS_SECRET_ACCESS_KEY;
   if (!endpoint || !accessKeyId || !secretAccessKey) throw new Error("S3 storage configuration is required for reset.");
-  const pool = new Pool({ connectionString: environment.DATABASE_URL, max: 1 });
+  const pool = new Pool(checked.connection);
   const storage = new S3Client({ endpoint, region: environment.AWS_REGION || "eu-central-1", credentials: { accessKeyId, secretAccessKey }, forcePathStyle: true });
   let client;
   let removedObjects = 0;

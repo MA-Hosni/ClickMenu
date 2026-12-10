@@ -64,7 +64,8 @@ export default function PhotoField({
         headers: { "Content-Type": "image/jpeg", "Idempotency-Key": idempotencyKey },
         body: photo,
       });
-      const data = (await response.json()) as { imageId?: string; error?: string };
+      const data = (await response.json()) as { imageId?: string; error?: string; code?: string };
+      if (response.status === 409 && data.code === "image_upload_terminal") retryKey.current = null;
       if (!response.ok || !data.imageId)
         throw new Error(data.error || t.photoFailed);
       retryKey.current = null;

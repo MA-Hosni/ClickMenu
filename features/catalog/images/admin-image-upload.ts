@@ -8,6 +8,7 @@ import {
 } from "../../../lib/api-security";
 import { MAX_IMAGE_BYTES, assertImage, type ImageType } from "./images";
 import type { RequestIdentity } from "../../../lib/api-security";
+import { TerminalImageUploadError } from "./image-storage";
 
 export function createAdminImageUploadHandler(dependencies: {
   getCurrentUser: () => Promise<RequestIdentity | null>;
@@ -28,6 +29,8 @@ export function createAdminImageUploadHandler(dependencies: {
         201,
       );
     } catch (error) {
+      if (error instanceof TerminalImageUploadError)
+        return jsonResponse({ error: error.message, code: "image_upload_terminal" }, 409);
       return routeError(error);
     }
   };

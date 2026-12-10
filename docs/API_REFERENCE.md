@@ -202,11 +202,11 @@ Response: `{ "orders": [ { "id": "…", "createdAt": 0, "name": "Guest", "notes"
 
 ### POST /api/admin/images
 
-Requires the singleton administrator session and same origin. The body is the JPEG, PNG, or WebP image bytes. Uploads are limited to 700,000 bytes and 300 stored image records. Send a unique `Idempotency-Key` header (16–200 printable ASCII characters); an identical retry returns the existing ID, while reusing a key for different bytes returns 409. Responds 201 with `{ "imageId": "<32 lowercase hexadecimal characters>" }`. Object keys and storage URLs are never returned.
+Requires the singleton administrator session and same origin. The body is the JPEG, PNG, or WebP image bytes. Uploads are limited to 700,000 bytes and 300 stored image records. Send a unique `Idempotency-Key` header (16–200 ASCII characters from `!` through `~`, excluding spaces). Identical retries reuse the ID while the provisional image is live or the image is attached. An overlapping attempt or a key reused for different bytes returns 409. A terminal attempt returns 409 with `code: "image_upload_terminal"` and requires a fresh key. After a lost response or an in-progress conflict, retry with the same key and bytes. Success returns 201 with `{ "imageId": "<32 lowercase hexadecimal characters>" }`.
 
 ### GET /api/admin/images/cleanup
 
-Runs one bounded cleanup batch. Requires either the administrator session or `Authorization: Bearer <CRON_SECRET>`. Vercel sends the configured `CRON_SECRET` as a Bearer token on scheduled requests. Returns counts only (`selected`, `deleted`, `failed`, `retained`). Vercel invokes this route daily; image removal from a catalog is eventual, and cached browser copies may remain for the existing immutable cache lifetime.
+Runs one bounded cleanup batch. GET requires `Authorization: Bearer <CRON_SECRET>` and is used by Vercel's daily schedule. Administrator sessions use `POST /api/admin/images/cleanup` with the same origin as the application. Both methods return counts only (`selected`, `deleted`, `failed`, `retained`). Removal is eventual, and cached browser copies may remain for the existing immutable cache lifetime.
 
 ### Admin restaurant tables
 

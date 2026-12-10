@@ -123,7 +123,7 @@ function imageValue(value: unknown): MenuItemImage {
 /* Legacy string shapes are intentionally rejected; disposable catalogs are reset. */
 function rejectLegacyImageString(value: unknown): void {
   if (typeof value === "string")
-    throw new CatalogValidationError("Legacy image URL found. Reset or re-save this disposable catalog before using image references.");
+    throw new CatalogValidationError("Legacy image URL found. Reset the disposable catalog before using image references.");
 }
 
 function imageUrl(value: unknown): MenuItemImage {

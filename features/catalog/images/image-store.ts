@@ -1,7 +1,7 @@
 import "server-only";
 
 import { ApiError } from "../../../lib/api-security";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { withDatabaseTransaction, type DatabaseTransaction } from "../../../db/transaction";
 import { getDb } from "../../../db";
 import { hasDatabaseRows } from "../../../db/result";
@@ -11,7 +11,7 @@ import {
   getImageObject,
   putImageObject,
 } from "../../../lib/s3-storage";
-import { createImageStorage, type ImageMetadata, type ImageMetadataStore, type ImageReservation } from "./image-storage";
+import { createImageStorage, withinImageDeadline, type ImageMetadata, type ImageMetadataStore, type ImageReservation } from "./image-storage";
 import type { ImageType } from "./images";
 
 const CATALOG_ID = 1;
@@ -98,12 +98,12 @@ export function createPostgresImageMetadataStore(dependencies: {
   },
   async markProvisional(id, readyAt, expiresAt) {
     const updated = await database().update(menuImages).set({ status: "provisional", readyAt, expiresAt })
-      .where(and(eq(menuImages.id, id), eq(menuImages.status, "uploading")))
+      .where(and(eq(menuImages.id, id), eq(menuImages.status, "uploading"), gt(menuImages.expiresAt, readyAt)))
       .returning({ id: menuImages.id });
     return updated.length === 1;
   },
-  async markDeletePending(id) {
-    await database().update(menuImages).set({ status: "delete_pending", detachedAt: Date.now() })
+  async markDeletePending(id, deferUntil) {
+    await database().update(menuImages).set({ status: "delete_pending", detachedAt: Date.now(), expiresAt: deferUntil ?? null })
       .where(and(eq(menuImages.id, id), eq(menuImages.status, "uploading")));
   },
   async get(id) {
@@ -135,10 +135,15 @@ export async function cleanupImages(batchSize = BATCH_SIZE, dependencies: {
   transaction?: typeof withDatabaseTransaction;
   database?: typeof getDb;
   deleteObject?: typeof deleteImageObject;
+  now?: () => number;
 } = {}): Promise<ImageCleanupResult> {
   const runTransaction = dependencies.transaction ?? withDatabaseTransaction;
   const database = dependencies.database ?? getDb;
   const removeObject = dependencies.deleteObject ?? deleteImageObject;
+  const now = dependencies.now ?? Date.now;
+  const startedAt = now();
+  // The lease exceeds the whole batch's storage budget. A stopped worker's claim expires.
+  const claimUntil = startedAt + 5 * 60_000;
   const limit = Math.max(1, Math.min(BATCH_SIZE, Math.trunc(batchSize)));
   const candidates = await runTransaction(async (transaction) => {
     const payload = await lockCatalog(transaction);
@@ -146,13 +151,13 @@ export async function cleanupImages(batchSize = BATCH_SIZE, dependencies: {
     const result = await transaction.execute(sql`
       WITH candidates AS (
         SELECT id FROM menu_images
-        WHERE status = 'delete_pending'
-          OR (status IN ('uploading', 'provisional') AND expires_at <= ${Date.now()})
-        ORDER BY created_at, id
+        WHERE (status = 'delete_pending' AND (expires_at IS NULL OR expires_at <= ${startedAt}))
+          OR (status IN ('uploading', 'provisional') AND expires_at <= ${startedAt})
+        ORDER BY cleanup_attempts, created_at, id
         LIMIT ${limit}
         FOR UPDATE SKIP LOCKED
       )
-      UPDATE menu_images AS image SET status = 'delete_pending'
+      UPDATE menu_images AS image SET status = 'delete_pending', expires_at = ${claimUntil}
       FROM candidates WHERE image.id = candidates.id
       RETURNING image.id, image.catalog_id, image.object_key
     `);
@@ -160,6 +165,7 @@ export async function cleanupImages(batchSize = BATCH_SIZE, dependencies: {
   });
   const summary: ImageCleanupResult = { selected: candidates.length, deleted: 0, failed: 0, retained: 0 };
   for (const candidate of candidates) {
+    const ownedClaim = and(eq(menuImages.id, candidate.id), eq(menuImages.status, "delete_pending"), eq(menuImages.expiresAt, claimUntil));
     try {
       const referenced = await runTransaction(async (transaction) => {
         const payload = await lockCatalog(transaction);
@@ -167,22 +173,23 @@ export async function cleanupImages(batchSize = BATCH_SIZE, dependencies: {
       });
       if (referenced) {
         await runTransaction(async (transaction) => {
-          await lockCatalog(transaction);
-          await transaction.update(menuImages).set({ status: "attached", expiresAt: null, detachedAt: null })
-            .where(and(eq(menuImages.id, candidate.id), eq(menuImages.status, "delete_pending")));
+          const payload = await lockCatalog(transaction);
+          if (uploadedImageIds(payload).has(candidate.id))
+            await transaction.update(menuImages).set({ status: "attached", expiresAt: null, detachedAt: null }).where(ownedClaim);
         });
         summary.retained += 1;
         continue;
       }
-      await removeObject(candidate.object_key);
+      if (now() >= claimUntil - 5_000) break;
+      await withinImageDeadline(removeObject(candidate.object_key), 5_000);
       const removed = await runTransaction(async (transaction) => {
         const payload = await lockCatalog(transaction);
         if (uploadedImageIds(payload).has(candidate.id)) {
           await transaction.update(menuImages).set({ status: "attached", expiresAt: null, detachedAt: null })
-            .where(eq(menuImages.id, candidate.id));
+            .where(ownedClaim);
           return false;
         }
-        const deleted = await transaction.delete(menuImages).where(and(eq(menuImages.id, candidate.id), eq(menuImages.status, "delete_pending"))).returning({ catalogId: menuImages.catalogId });
+        const deleted = await transaction.delete(menuImages).where(ownedClaim).returning({ catalogId: menuImages.catalogId });
         if (!deleted.length) return false;
         const [quota] = await transaction.update(imageUploadCapacity)
           .set({ imageCount: sql`${imageUploadCapacity.imageCount} - 1` })
@@ -197,7 +204,7 @@ export async function cleanupImages(batchSize = BATCH_SIZE, dependencies: {
       summary.failed += 1;
       try {
         await database().update(menuImages).set({ cleanupAttempts: sql`${menuImages.cleanupAttempts} + 1` })
-          .where(eq(menuImages.id, candidate.id));
+          .where(ownedClaim);
       } catch { console.error("Could not record an image cleanup retry."); }
       console.error("An image cleanup item will be retried.");
     }
@@ -207,10 +214,8 @@ export async function cleanupImages(batchSize = BATCH_SIZE, dependencies: {
 
 export async function saveCatalogWithImages(expectedRevision: number, payload: string, revision: number, updatedAt: number, dependencies: {
   transaction?: typeof withDatabaseTransaction;
-  cleanup?: typeof cleanupImages;
 } = {}): Promise<boolean> {
   const runTransaction = dependencies.transaction ?? withDatabaseTransaction;
-  const runCleanup = dependencies.cleanup ?? cleanupImages;
   const newIds = uploadedImageIds(payload);
   return runTransaction(async (transaction) => {
     const oldPayload = await lockCatalog(transaction);
@@ -221,7 +226,11 @@ export async function saveCatalogWithImages(expectedRevision: number, payload: s
     const ids = [...newIds];
     if (ids.length) {
       const valid = await transaction.select({ id: menuImages.id }).from(menuImages)
-        .where(and(eq(menuImages.catalogId, CATALOG_ID), inArray(menuImages.id, ids), inArray(menuImages.status, ["provisional", "attached"])));
+        .where(and(
+          eq(menuImages.catalogId, CATALOG_ID),
+          inArray(menuImages.id, ids),
+          or(eq(menuImages.status, "attached"), and(eq(menuImages.status, "provisional"), gt(menuImages.expiresAt, Date.now()))),
+        ));
       if (valid.length !== ids.length) throw new ApiError("A catalog photo is unknown, unready, or unavailable.", 400);
     }
     const updated = await transaction.update(restaurantCatalogs).set({
@@ -237,10 +246,5 @@ export async function saveCatalogWithImages(expectedRevision: number, payload: s
         .where(and(eq(menuImages.id, id), eq(menuImages.catalogId, CATALOG_ID), eq(menuImages.status, "attached")));
     }
     return true;
-  }).then(async (saved) => {
-    if (saved) {
-      try { await runCleanup(BATCH_SIZE); } catch { console.error("Detached menu photos remain queued for cleanup."); }
-    }
-    return saved;
   });
 }
