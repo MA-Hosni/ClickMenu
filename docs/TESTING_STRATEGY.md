@@ -57,7 +57,7 @@ Pending customer request details are retained in localStorage until the customer
 
 ## CI
 
-The checked-in GitHub Actions workflow uses Node.js 26, installs the lockfile dependencies with `npm ci`, and runs `npm test`. It does not run the Docker-backed integration suites or the blocked Playwright workflow.
+Pull requests to `main` and pushes to `main` run the `quality` and `postgres-integration` GitHub Actions checks. The quality check installs with `npm ci`, verifies that the lockfile remains unchanged, runs TypeScript, ESLint, unit tests, a production build, `npm audit --omit=dev`, and whitespace checks. The integration check runs the four disposable PostgreSQL 17 harnesses. See [CI and branch protection](CI_AND_BRANCH_PROTECTION.md) for required status checks and intentional exclusions. The blocked checkout Playwright workflow is not required.
 
 ## Adding tests
 
