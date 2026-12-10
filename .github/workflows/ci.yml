@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify lockfile unchanged
+        run: git diff --exit-code -- package-lock.json
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: ESLint
+        run: npx eslint .
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        env:
+          DATABASE_URL: postgres://placeholder:placeholder@127.0.0.1:5432/clickmenu
+          DATABASE_URL_POOLED: postgres://placeholder:placeholder@127.0.0.1:5432/clickmenu
+          TRUSTED_INGRESS_MODE: vercel
+          TRUSTED_CLIENT_IP_HEADER: x-real-ip
+          SITE_URL: https://example.invalid
+          SECURITY_HEADERS_CSP_MODE: report-only
+        run: npm run build
+      - name: Production dependency audit
+        run: npm audit --omit=dev
+      - name: Check patch whitespace
+        shell: bash
+        run: |
+          git diff --check
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git diff --check "origin/${GITHUB_BASE_REF}...HEAD"
+          else
+            git diff --check "HEAD^...HEAD"
+          fi
+
+  postgres-integration:
+    name: postgres-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Verify lockfile unchanged
+        run: git diff --exit-code -- package-lock.json
+      - name: Run disposable PostgreSQL 17 integration suites
+        run: |
+          npm run test:integration:tracking-recovery
+          npm run test:integration:transactions
+          npm run test:integration:dine-in-orders
+          npm run test:integration:catalog-review

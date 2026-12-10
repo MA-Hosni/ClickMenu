@@ -142,4 +142,4 @@ Uploads accept JPEG, PNG, and WebP signatures, are capped at 700,000 bytes, and 
 
 ## CI
 
-GitHub Actions currently runs `npm ci` and `npm test` on Node.js 26. It does not run Docker-backed integration tests or the Playwright browser workflow. Run `npm run lint`, `npx tsc --noEmit`, and `npm run build` separately when validating a change. Verify the build's runtime requirements from the current source and environment; do not substitute a fake database URL for an application database.
+GitHub Actions runs the `quality` and `postgres-integration` checks on pull requests to `main` and pushes to `main`. The build job uses non-secret placeholder database and public-origin values and does not connect to an application database. See [CI and branch protection](CI_AND_BRANCH_PROTECTION.md) for the required checks and excluded workflows. Production and deployment verification requirements are otherwise unchanged.

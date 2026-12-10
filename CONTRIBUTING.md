@@ -48,7 +48,7 @@ npm run build
 git diff --check
 ```
 
-These are recommended local preflight checks. For pull requests targeting `main`, GitHub Actions runs lint, tests, TypeScript checking, and the production build; it does not run `git diff --check`. GitHub merge-blocking branch protection and any mandatory review requirement must be confirmed in repository settings.
+These are recommended local preflight checks. Pull requests targeting `main` must pass the `quality` and `postgres-integration` GitHub Actions checks. Configure branch protection to require those exact check names; see [CI and branch protection](docs/CI_AND_BRANCH_PROTECTION.md). GitHub repository settings remain the source of truth for whether these checks and human approvals are enforced.
 
 ## Pull requests
 
