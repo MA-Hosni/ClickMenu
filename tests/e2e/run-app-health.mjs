@@ -322,7 +322,10 @@ try {
   const configSource = await readFile(path.join(nodeModules, "next", "dist", "server", "config.js"), "utf8");
   if (!configSource.includes("loadEnvConfig)(dir, phase === _constants.PHASE_DEVELOPMENT_SERVER"))
     fail("Installed Next.js environment-loading behavior did not match the audited source.");
-  const healthSource = await readFile(path.join(appDir, "app", "browser-test", "health", "route.ts"), "utf8");
+  const healthDir = path.join(appDir, "app", "browser-test", "health");
+  await mkdir(healthDir, { recursive: true });
+  await writeFile(path.join(healthDir, "route.ts"), 'export { GET } from "../../../tests/browser/health-route";\n', { flag: "wx" });
+  const healthSource = await readFile(path.join(appDir, "tests", "browser", "health-route.ts"), "utf8");
   if (!healthSource.includes("isLoopbackBrowserTestRequest") || /database|postgres|neon/iu.test(healthSource))
     fail("The health route no longer matches the reviewed database-independent implementation.");
 

@@ -3,37 +3,14 @@
 import { useState } from "react";
 import DineInCheckout from "../../components/customer/ordering/DineInCheckout";
 import { cartKey } from "../../lib/cart";
-import type { CartItem, Catalog, Language } from "../../lib/types";
+import type { CartItem, Language } from "../../lib/types";
 import { useDineInCheckout } from "../../features/storefront/useDineInCheckout";
 import { postBrowserTestSubmission } from "./checkout-test-transport";
 import DishPhoto from "../../components/customer/shared/DishPhoto";
 
-const language: Language = "en";
-const catalog: Catalog = {
-  revision: 1,
-  settings: {
-    name: "Synthetic Test Restaurant",
-    tagline: "",
-    description: "",
-    address: "",
-    hours: "",
-    publicUrl: "",
-  },
-  categories: [{ id: "test-food", name: { en: "Test food", fr: "Test", ar: "اختبار" } }],
-  items: [{
-    id: "test-product",
-    category: "test-food",
-    name: { en: "Synthetic sandwich", fr: "Sandwich test", ar: "ساندويتش تجريبي" },
-    description: { en: "", fr: "", ar: "" },
-    price: 1800,
-    image: null,
-    tags: [],
-    dietaryFlags: [],
-    available: true,
-    options: [],
-  }],
-};
+import { catalog } from "./fixture-catalog";
 
+const language: Language = "en";
 // This test-only transport targets a path with no application handler. Playwright
 // supplies the mock; outside the runner, it can only receive a 404, never an order.
 const submitSyntheticOrder = (operation: Parameters<typeof postBrowserTestSubmission>[0]) =>

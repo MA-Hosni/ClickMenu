@@ -16,7 +16,7 @@ ClickMenu is The Hood's restaurant menu and QR based dine-in ordering applicatio
 
 ## Project boundaries
 
-- `app/`: App Router pages/layouts, route metadata, API handlers, and the development-only checkout harness. `app/auth.ts` adapts request headers for administrator session lookup.
+- `app/`: App Router pages/layouts, route metadata, API handlers. `app/auth.ts` adapts request headers for administrator session lookup.
 - `components/customer/` and `components/admin/`: application-specific presentation, grouped by feature.
 - `components/ui/`: reusable UI primitives. Reuse existing shadcn components and the configured Base UI implementation; do not add Radix implementations beside Base UI without a justified migration. Keep business-specific presentation out of generic primitives.
 - `features/`: domain operations, persistence adapters, feature state, and translations. Features may depend on suitable `lib/` and `db/` modules, never on `app/` or `components/`.
@@ -50,7 +50,7 @@ Customer dictionaries belong in `features/storefront/i18n/`; administrator dicti
 ## Tests and validation
 
 - Unit tests use `node:test` and live under `tests/` by domain. Add a regression test for bug fixes using the existing test style.
-- `npm test` runs unit tests. The `npm run test:integration:tracking-recovery`, `npm run test:integration:catalog-review`, `npm run test:integration:transactions`, and `npm run test:integration:dine-in-orders` commands use disposable PostgreSQL 17 Docker containers; do not point them at an application database. The Playwright checkout flow is currently unavailable; never report browser or visual testing unless actually performed.
+- `npm test` runs unit tests. The `npm run test:integration:tracking-recovery`, `npm run test:integration:catalog-review`, `npm run test:integration:transactions`, and `npm run test:integration:dine-in-orders` commands use disposable PostgreSQL 17 Docker containers; do not point them at an application database. Run the isolated Playwright checkout suite with `npm run test:browser:checkout` and local Chrome; never report browser or visual testing unless actually performed.
 - Available checks: `npm run lint`, `npm test`, `npx tsc --noEmit`, `npm run build`, and `git diff --check`. Run relevant checks after implementation and report anything not run or not verifiable.
 
 ## Instructions for AI agents

@@ -24,7 +24,6 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
         dine-in/orders/[id]/tracking/route.ts
         health/db/route.ts
         images/[id]/route.ts
-      browser-test/            development-only checkout harness
       menu/page.tsx
       t/[token]/page.tsx
       track/[orderId]/page.tsx
@@ -57,7 +56,7 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
 
 Owns App Router conventions: route page.tsx files, layouts, metadata, and HTTP route handlers. Customer routes are /, /menu, /t/[token], and /track/[orderId] (order status tracking). Admin routes are /admin/login, /admin/menu, /admin/categories, /admin/orders, /admin/restaurant, and /admin/tables. The legacy /admin/qr URL redirects to /admin/tables; /admin redirects to /admin/menu.
 
-app/browser-test/ holds the development-only checkout harness and its loopback guard. It is not part of a production deployment.
+The isolated runner generates browser-test routes outside the production app. Harness source lives in `tests/browser/`.
 
 app/auth.ts is the framework-specific adapter that reads Next.js request headers and delegates administrator session lookup to features/admin/auth/.
 

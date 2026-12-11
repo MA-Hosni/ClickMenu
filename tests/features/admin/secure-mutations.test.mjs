@@ -44,6 +44,26 @@ function jsonRequest(url, method, body, origin = new URL(url).origin) {
 }
 
 describe("secure administrator transport handlers", () => {
+  it("rejects cross-origin HTTPS login and signout before touching credentials, limits or sessions", async () => {
+    await withNodeEnv("production", async () => {
+      const calls = [];
+      const login = createAdminLoginHandler({
+        getRateLimitStore() { calls.push("limits"); throw new Error(); },
+        login() { calls.push("authenticate"); throw new Error(); },
+      });
+      const signout = createAdminSignoutHandler({
+        endSession() { calls.push("end-session"); },
+        clearedSessionCookie() { calls.push("clear-cookie"); return ""; },
+      });
+      for (const handler of [login, signout]) {
+        const response = await handler(jsonRequest(ORIGIN, "POST", "invalid", "https://elsewhere.example"));
+        assert.equal(response.status, 403);
+        assert.equal(response.headers.get("set-cookie"), null);
+      }
+      assert.deepEqual(calls, []);
+    });
+  });
+
   it("rejects insecure production login before rate limits, parsing, or authentication", async () => {
     await withNodeEnv("production", async () => {
       const calls = [];
