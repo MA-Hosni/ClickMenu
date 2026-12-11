@@ -290,7 +290,12 @@ export function upgradeStoredCatalog(value: unknown): unknown {
     ? row.items.map((entry) => {
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
         const item = entry as Record<string, unknown>;
-        return { ...item, dietaryFlags: item.dietaryFlags === undefined ? [] : item.dietaryFlags };
+        return {
+          tags: [],
+          options: [],
+          ...item,
+          dietaryFlags: item.dietaryFlags === undefined ? [] : item.dietaryFlags,
+        };
       })
     : row.items;
   return {
