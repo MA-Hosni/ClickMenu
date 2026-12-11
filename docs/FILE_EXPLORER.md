@@ -5,7 +5,7 @@ This guide points to current entry points and domain modules. Only App Router sp
 ## Customer application
 
 - app/page.tsx composes the restaurant landing page.
-- app/menu/page.tsx renders the menu-only view and builds metadata from The Hood's singleton catalog. Its request-time connection boundary remains under Suspense for Next.js Cache Components.
+- app/menu/page.tsx renders the menu-only view and builds metadata from The Hood's singleton catalog. It calls `connection()` before reading the catalog for the request.
 - app/t/[token]/page.tsx resolves an active table and reads the singleton catalog server-side, then renders its menu and registered-table dine-in checkout.
 - app/track/[orderId]/page.tsx renders the customer order status page; the tracking capability arrives in the URL fragment.
 - components/customer/restaurant/RestaurantPage.tsx composes the restaurant and menu for public browsing, with cart and dine-in checkout available only in registered-table context.
@@ -68,6 +68,5 @@ This guide points to current entry points and domain modules. Only App Router sp
 - Component styling uses Tailwind utilities with shared semantic tokens and component-specific CSS where needed. Keep to the existing theme conventions.
 - components/ui/ contains generic primitives, including `components/ui/sheet.tsx`, the generic side sheet the order drawer is built on.
 - lib/text.ts selects localized strings; lib/crypto.ts provides the shared SHA-256 helper. lib/utils.ts remains the configured utility path for shadcn component generation.
-- hooks/ contains generic hooks, including viewport detection.
 
 When changing routes or contracts, update API_REFERENCE.md and relevant tests. Update PROJECT_STRUCTURE.md when ownership or folders change.

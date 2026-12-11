@@ -6,8 +6,24 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
       admin/{categories,login,menu,orders,qr,restaurant,tables}/page.tsx
       admin/layout.tsx
       admin/page.tsx
-      admin/admin.css
-      api/{admin,auth,catalog,dine-in,health,images,me,orders}/route.ts
+      api/
+        admin/
+          catalog/route.ts
+          catalog/review/route.ts
+          dine-in/orders/route.ts
+          dine-in/orders/{[id],summary}/route.ts
+          images/route.ts
+          images/cleanup/route.ts
+          orders/route.ts
+          tables/route.ts
+          tables/[id]/route.ts
+          tables/[id]/{recover,rotate}/route.ts
+        auth/{login,signout}/route.ts
+        {catalog,me,orders}/route.ts
+        dine-in/orders/route.ts
+        dine-in/orders/[id]/tracking/route.ts
+        health/db/route.ts
+        images/[id]/route.ts
       browser-test/            development-only checkout harness
       menu/page.tsx
       t/[token]/page.tsx
@@ -18,7 +34,7 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
       globals.css
     components/
       admin/{auth,categories,layout,menu,orders,qr,restaurant,tables}/
-      customer/{cart,menu,ordering,restaurant,shared}/
+      customer/{menu,ordering,restaurant,shared}/
       ui/
     features/
       admin/
@@ -30,7 +46,6 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
       tables/
     db/
     drizzle/
-    hooks/
     lib/
     public/
     scripts/
@@ -58,7 +73,7 @@ The orders folder is split by responsibility: `OrdersPage.tsx` owns the switch b
 
 ### components/customer/
 
-Customer presentation grouped under restaurant, menu, cart, ordering, and shared components. Route definitions remain in app/.
+Customer presentation grouped under restaurant, menu, ordering (including cart presentation), and shared components. Route definitions remain in app/.
 
 ### components/ui/
 
@@ -98,10 +113,6 @@ Drizzle schema and database clients. db/schema.ts defines the PostgreSQL tables;
 ### drizzle/
 
 Committed SQL migrations and Drizzle metadata. Update the schema and generate/review a migration only when a schema change is requested.
-
-### hooks/
-
-Generic shared React hooks. Feature-specific hooks belong in features/admin/ or features/storefront/.
 
 ## Where to put changes
 
