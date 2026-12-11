@@ -11,12 +11,13 @@
 | TND catalog review PostgreSQL integration | `npm run test:integration:catalog-review` |
 | PostgreSQL transaction semantics integration | `npm run test:integration:transactions` |
 | Normalized order production-path PostgreSQL integration | `npm run test:integration:dine-in-orders` |
+| Image lifecycle PostgreSQL integration | `npm run test:integration:image-lifecycle` |
 | TypeScript check | `npx tsc --noEmit` |
 | Production build | `npm run build` |
 
 Unit tests use Node's built-in `node:test` and strict assertions. `npm test` discovers the repository's `*.test.mjs` files and preloads `tests/support/next-server-only.mjs`, which maps Next's `server-only` marker to the existing no-op test support module. It needs installed project dependencies, but no Neon connection or production fixture. `tests/support/register-types.mjs` uses the installed TypeScript compiler to load actual TypeScript modules.
 
-The four `test:integration:*` scripts run one explicitly named PostgreSQL integration harness each. They require Docker Engine, permission to start containers, and the `postgres:17` image (or permission/network access to pull it). Each harness creates a disposable database/container using generated test credentials and cleans it up. They are intentionally separate from `npm test`; do not point them at the application database.
+The five `test:integration:*` scripts run one explicitly named PostgreSQL integration harness each. They require Docker Engine, permission to start containers, and the `postgres:17` image (or permission/network access to pull it). Each harness creates a disposable database/container using generated test credentials and cleans it up. They are intentionally separate from `npm test`; do not point them at the application database.
 
 Run `npm run test:browser:checkout` with installed project dependencies and Chrome (the Playwright `chrome` channel). The runner generates a new loopback Next project with a fixed set of entry points and an allowlisted child environment. It never copies the workspace. The repository's no-copy guard remains in force. The fixture imports the actual table and tracking pages and supplies synthetic catalog and table stores. Its route tree has no order API or application database connection. Playwright intercepts order submission and tracking responses and blocks unexpected API and external requests. Each scenario uses a fresh browser context. Recovery cases additionally use a diagnostic component to exercise Web Locks, localStorage and IndexedDB across tabs and reloads. These checks cover browser behavior. The PostgreSQL suites cover order persistence.
 
@@ -59,7 +60,7 @@ Pending customer request details are retained in localStorage until the customer
 
 ## CI
 
-Pull requests to `main` and pushes to `main` run the `quality` and `postgres-integration` GitHub Actions checks. The quality check installs with `npm ci`, verifies that the lockfile remains unchanged, runs TypeScript, ESLint, unit tests, a production build, `npm audit --omit=dev`, and whitespace checks. The integration check runs the four disposable PostgreSQL 17 harnesses. See [CI and branch protection](CI_AND_BRANCH_PROTECTION.md) for required status checks and intentional exclusions. The blocked checkout Playwright workflow is not required.
+Pull requests to `main` and pushes to `main` run the `quality` and `postgres-integration` GitHub Actions checks. The quality check installs with `npm ci`, verifies that the lockfile remains unchanged, runs TypeScript, ESLint, unit tests, a production build, `npm audit --omit=dev`, and whitespace checks. The integration check runs five disposable PostgreSQL 17 harnesses, including image lifecycle. See [CI and branch protection](CI_AND_BRANCH_PROTECTION.md) for required status checks and intentional exclusions. The checkout Playwright suite runs locally with `npm run test:browser:checkout` and is outside the required Actions checks.
 
 ## Adding tests
 
