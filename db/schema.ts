@@ -53,12 +53,34 @@ export const menuImages = pgTable(
   "menu_images",
   {
     id: text("id").primaryKey(),
+    catalogId: integer("catalog_id").notNull().references(() => restaurantCatalogs.id, { onDelete: "cascade" }),
     objectKey: text("object_key").notNull(),
     contentType: text("content_type").notNull(),
     byteLength: integer("byte_length").notNull(),
+    status: text("status").$type<"uploading" | "provisional" | "attached" | "delete_pending">().notNull(),
+    uploadRequestHash: text("upload_request_hash").notNull(),
+    contentSha256: text("content_sha256").notNull(),
     createdAt: bigint("created_at", { mode: "number" }).notNull(),
+    readyAt: bigint("ready_at", { mode: "number" }),
+    attachedAt: bigint("attached_at", { mode: "number" }),
+    detachedAt: bigint("detached_at", { mode: "number" }),
+    expiresAt: bigint("expires_at", { mode: "number" }),
+    cleanupAttempts: integer("cleanup_attempts").notNull().default(0),
   },
-  (table) => [uniqueIndex("menu_images_object_key_unique").on(table.objectKey)],
+  (table) => [
+    uniqueIndex("menu_images_object_key_unique").on(table.objectKey),
+    uniqueIndex("menu_images_catalog_upload_request_unique").on(table.catalogId, table.uploadRequestHash),
+    index("menu_images_expired_idx").on(table.expiresAt).where(sql`${table.status} IN ('uploading', 'provisional')`),
+    index("menu_images_delete_pending_idx").on(table.createdAt).where(sql`${table.status} = 'delete_pending'`),
+    check("menu_images_id_check", sql`${table.id} ~ '^[a-f0-9]{32}$'`),
+    check("menu_images_object_key_check", sql`${table.objectKey} ~ '^menu-images/[a-f0-9]{32}$'`),
+    check("menu_images_content_type_check", sql`${table.contentType} IN ('image/jpeg', 'image/png', 'image/webp')`),
+    check("menu_images_byte_length_check", sql`${table.byteLength} BETWEEN 1 AND 700000`),
+    check("menu_images_status_check", sql`${table.status} IN ('uploading', 'provisional', 'attached', 'delete_pending')`),
+    check("menu_images_upload_hash_check", sql`${table.uploadRequestHash} ~ '^[a-f0-9]{64}$'`),
+    check("menu_images_content_hash_check", sql`${table.contentSha256} ~ '^[a-f0-9]{64}$'`),
+    check("menu_images_cleanup_attempts_check", sql`${table.cleanupAttempts} >= 0`),
+  ],
 );
 
 // Restaurant floor plan and public QR credentials.
@@ -95,11 +117,10 @@ export const restaurantTables = pgTable(
 export const imageUploadCapacity = pgTable(
   "image_upload_capacity",
   {
-    id: integer("id").primaryKey(),
+    catalogId: integer("catalog_id").primaryKey().references(() => restaurantCatalogs.id, { onDelete: "cascade" }),
     imageCount: integer("image_count").notNull(),
   },
   (table) => [
-    check("image_upload_capacity_singleton_check", sql`${table.id} = 1`),
     check("image_upload_capacity_count_check", sql`${table.imageCount} >= 0 AND ${table.imageCount} <= 300`),
   ],
 );

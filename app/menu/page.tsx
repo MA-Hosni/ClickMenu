@@ -3,6 +3,7 @@ import { cache } from "react";
 import { connection } from "next/server";
 import RestaurantPage from "../../components/customer/restaurant/RestaurantPage";
 import { readPublicCatalog } from "@/features/catalog/catalog-store";
+import { menuItemImageSource } from "@/lib/menu-item-image";
 
 const readCatalogForRequest = cache(async () => {
   try {
@@ -36,7 +37,7 @@ export async function generateMetadata({
         title,
         description,
         type: "website",
-        images: photo ? [{ url: photo }] : undefined,
+        images: photo ? [{ url: menuItemImageSource(photo)! }] : undefined,
       },
     };
   } catch {

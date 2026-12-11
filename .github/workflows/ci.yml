@@ -73,3 +73,4 @@ jobs:
           npm run test:integration:transactions
           npm run test:integration:dine-in-orders
           npm run test:integration:catalog-review
+          npm run test:integration:image-lifecycle

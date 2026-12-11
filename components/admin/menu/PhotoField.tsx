@@ -7,6 +7,7 @@ import { ImageUp, Link2 } from "lucide-react";
 import { MAX_IMAGE_BYTES } from "@/features/catalog/images/image-constants";
 import { localizeError, useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import { Input } from "../../ui/input";
+import type { MenuItemImage } from "@/lib/types";
 
 /** Thrown when even the smallest JPEG is over the server's limit. */
 class PhotoTooDetailed extends Error {}
@@ -35,15 +36,16 @@ export default function PhotoField({
   value,
   onChange,
 }: {
-  value: string | null;
-  onChange: (url: string | null) => void;
+  value: MenuItemImage;
+  onChange: (image: MenuItemImage) => void;
 }) {
   const { t } = useAdminCopy();
   const input = useRef<HTMLInputElement>(null);
+  const retryKey = useRef<{ fingerprint: string; key: string } | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [showLink, setShowLink] = useState(
-    () => !value || (!value.startsWith("/api/images/") && !value.startsWith("/images/")),
+    () => !value || value.kind === "external",
   );
 
   async function upload(file: File) {
@@ -51,15 +53,23 @@ export default function PhotoField({
     setUploading(true);
     try {
       const photo = await resizePhoto(file);
+      const digest = await crypto.subtle.digest("SHA-256", await photo.arrayBuffer());
+      const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      const idempotencyKey = retryKey.current?.fingerprint === fingerprint
+        ? retryKey.current.key
+        : crypto.randomUUID();
+      retryKey.current = { fingerprint, key: idempotencyKey };
       const response = await fetch("/api/admin/images", {
         method: "POST",
-        headers: { "Content-Type": "image/jpeg" },
+        headers: { "Content-Type": "image/jpeg", "Idempotency-Key": idempotencyKey },
         body: photo,
       });
-      const data = (await response.json()) as { url?: string; error?: string };
-      if (!response.ok || !data.url)
+      const data = (await response.json()) as { imageId?: string; error?: string; code?: string };
+      if (response.status === 409 && data.code === "image_upload_terminal") retryKey.current = null;
+      if (!response.ok || !data.imageId)
         throw new Error(data.error || t.photoFailed);
-      onChange(data.url);
+      retryKey.current = null;
+      onChange({ kind: "uploaded", imageId: data.imageId });
     } catch (cause) {
       setError(
         cause instanceof PhotoTooDetailed
@@ -100,7 +110,7 @@ export default function PhotoField({
           <Button variant="unstyled"
             type="button"
             className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
-            onClick={() => onChange(null)}
+          onClick={() => onChange(null)}
           >
             {t.removePhoto}
           </Button>
@@ -120,8 +130,8 @@ export default function PhotoField({
           <Input
           className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
           aria-label={t.photoLink}
-          value={value ?? ""}
-          onChange={(e) => onChange(e.target.value || null)}
+          value={value?.kind === "external" ? value.url : ""}
+          onChange={(e) => onChange(e.target.value ? { kind: "external", url: e.target.value } : null)}
           placeholder="https://…"
         />
       )}

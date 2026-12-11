@@ -13,6 +13,7 @@ Matched responses receive `X-Content-Type-Options: nosniff`, `Referrer-Policy: s
 - Returns The Hood's singleton catalog. Legacy `shop` query parameters are ignored and never select data.
 - 200: The Hood's saved singleton catalog, or a blank catalog with no categories/dishes when initial setup has not saved a row yet. Catalog payloads contain no currency field.
 - Menu items include `dietaryFlags`, an ordered array containing only `vegetarian`, `vegan`, `gluten_free`, and `spicy`; free-text `tags` remain independent and do not imply dietary flags. Existing disposable stored catalogs missing the field receive an empty array; reset or re-save dummy catalogs as needed.
+- A menu item's `image` is `null`, `{ "kind": "uploaded", "imageId": "<32 lowercase hex>" }`, or `{ "kind": "external", "url": "https://…" }`. Uploaded IDs may be shared across items. External URLs cannot identify an application-owned `/api/images/<id>` route. Legacy URL-string image values are rejected; disposable catalogs must be reset before the lifecycle migration.
 - 422: the saved catalog is invalid. 503: database or other infrastructure error.
 
 ### POST /api/orders
@@ -41,7 +42,7 @@ Requires `Authorization: Bearer <trackingToken>`. The random order UUID identifi
 
 ### GET /api/images/[id]
 
-Returns an uploaded JPEG, PNG, or WebP image. IDs must be 32 lowercase hexadecimal characters.
+Returns an attached uploaded JPEG, PNG, or WebP image. IDs must be 32 lowercase hexadecimal characters. A provisional image is visible only to an authenticated administrator with `Cache-Control: private, no-store`; unknown and delete-pending IDs share the not-found response. Attached images retain the immutable one-year cache and `default-src 'none'; sandbox` CSP.
 
 - 404: invalid ID or image not found.
 - 503: database or infrastructure failure.
@@ -201,7 +202,11 @@ Response: `{ "orders": [ { "id": "…", "createdAt": 0, "name": "Guest", "notes"
 
 ### POST /api/admin/images
 
-Requires the singleton administrator session and same origin. The body is the JPEG, PNG, or WebP image bytes. Uploads are limited to 700,000 bytes and 300 images. Responds 201 with `{ "url": "/api/images/<id>" }` on success.
+Requires the singleton administrator session and same origin. The body is the JPEG, PNG, or WebP image bytes. Uploads are limited to 700,000 bytes and 300 stored image records. Send a unique `Idempotency-Key` header (16–200 ASCII characters from `!` through `~`, excluding spaces). Identical retries reuse the ID while the provisional image is live or the image is attached. An overlapping attempt or a key reused for different bytes returns 409. A terminal attempt returns 409 with `code: "image_upload_terminal"` and requires a fresh key. After a lost response or an in-progress conflict, retry with the same key and bytes. Success returns 201 with `{ "imageId": "<32 lowercase hexadecimal characters>" }`.
+
+### GET /api/admin/images/cleanup
+
+Runs one bounded cleanup batch. GET requires `Authorization: Bearer <CRON_SECRET>` and is used by Vercel's daily schedule. Administrator sessions use `POST /api/admin/images/cleanup` with the same origin as the application. Both methods return counts only (`selected`, `deleted`, `failed`, `retained`). Removal is eventual, and cached browser copies may remain for the existing immutable cache lifetime.
 
 ### Admin restaurant tables
 

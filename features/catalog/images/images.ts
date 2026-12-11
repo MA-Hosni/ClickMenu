@@ -30,11 +30,12 @@ export function imagePath(id: string): string {
 export function imageResponse(
   bytes: Uint8Array<ArrayBuffer>,
   contentType: string,
+  provisional = false,
 ): Response {
   return new Response(bytes, {
     headers: {
       "Content-Type": contentType,
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": provisional ? "private, no-store" : "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
     },

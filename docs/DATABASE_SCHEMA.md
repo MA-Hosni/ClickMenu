@@ -7,8 +7,8 @@ The current schema is defined in `db/schema.ts`. Checked-in migrations and their
 | Table | Stored data |
 | --- | --- |
 | restaurant_catalogs | Singleton row (`id = 1`), serialized currency-free catalog payload, integer revision, nullable price-reviewed revision and timestamp, update timestamp |
-| menu_images | Random image ID primary key, S3 object key, content type, byte length, creation time |
-| image_upload_capacity | Singleton row (`id = 1`) reserving image slots; `image_count` constrained to 0–300 |
+| menu_images | Opaque image ID, owning catalog, unique server-generated object key, validated content type and size, lifecycle status, hashed upload idempotency key, content SHA-256, lifecycle timestamps, and cleanup attempts |
+| image_upload_capacity | Per-catalog quota row; `image_count` constrained to 0–300 and counts every image lifecycle row |
 | restaurant_tables | Random internal ID, case-insensitively unique label, unique SHA-256 QR token hash, QR version, latest rotation idempotency hash and encrypted recovery token, active state, created/updated timestamps |
 | orders | Legacy source table: order ID, legacy partition key, creation time, serialized JSON payload; retained for compatibility |
 | legacy_orders_archive | Copy of legacy order ID, original storage key as historical provenance, creation time, and exact JSON payload |
@@ -57,11 +57,13 @@ Only retained legacy order history uses the `owner_id` partition. It is a storag
 
 ## Image object storage
 
-`menu_images` stores only a random image ID, private bucket object key, MIME type, byte length, and creation time. Image bytes are stored in the private Neon S3-compatible bucket `uploads` in `eu-central-1`. The public `/api/images/[id]` route looks up metadata and retrieves bytes server-side; credentials never reach the browser.
+`menu_images` is the lifecycle/ownership record for the private S3-compatible `uploads` bucket. IDs and object keys are 32 lowercase hexadecimal characters; object keys use only the `menu-images/` prefix. Each row belongs to the singleton `restaurant_catalogs` row through `catalog_id` with `ON DELETE CASCADE`. The `(catalog_id, upload_request_hash)` pair is unique. `status` is constrained to `uploading`, `provisional`, `attached`, or `delete_pending`; content types are JPEG, PNG or WebP; byte length is 1–700,000; hashes are lowercase SHA-256 hex.
 
-For an older database that still contains base64 images, the legacy transfer utility remains available to verify and copy those bytes to object storage without deleting source data. The consolidated initial migration is for a clean database and creates only the current metadata schema; it does not run legacy account conversion, image transfer, or order archival data-copy procedures.
+Partial indexes cover expired `uploading`/`provisional` records and `delete_pending` records. `image_upload_capacity.catalog_id` is a foreign key and primary key. Its count includes every metadata row. A reservation transaction increments the count and inserts the `uploading` row atomically; the 300th reservation succeeds, the 301st is rejected. The count is decremented only in the same transaction that deletes a metadata row after storage deletion succeeds or the object is confirmed absent.
 
-The initial migration creates and seeds the singleton image-capacity counter with zero. Its database constraint caps image count at 300.
+Catalog item images are a discriminated union: `null`, `{ kind: "uploaded", imageId }`, or `{ kind: "external", url }`. Uploaded IDs may be shared by multiple items. Reconciliation holds the catalog advisory lock and expected-revision compare-and-swap transaction; an image is queued only when its ID disappears from the entire saved catalog. The catalog commits before S3 deletion. Failed deletion remains `delete_pending` for retry. Provisional uploads expire after 24 hours; attached and pending records still count toward the 300 limit until cleanup removes the object and row.
+
+The legacy transfer utility is retired. Old catalog image URL strings are not mapped to IDs. Disposable catalogs, metadata, quota rows and `menu-images/` objects must be cleared with the explicit-target guarded reset before applying this lifecycle migration. The reset is not run automatically by build, dev, tests or CI.
 
 `restaurant_tables` stores each physical table. Admin APIs return internal IDs only to authenticated administrators. Public URLs contain a cryptographically random 32-byte token; only its SHA-256 hash is stored. Deactivation makes the token resolve as not found; reactivation restores it unless it has been rotated.
 

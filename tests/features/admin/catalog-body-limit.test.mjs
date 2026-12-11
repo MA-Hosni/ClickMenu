@@ -13,7 +13,7 @@ const { CatalogValidationError, validateCatalog } = requireTs(
 );
 
 const BODY_LIMIT_BYTES = 2_600_000;
-const MAXIMUM_WELL_FORMED_BYTES = 2_254_210;
+const MAXIMUM_WELL_FORMED_BYTES = 2_256_810;
 const REVIEWED_MID_RANGE_BYTES = 264_663;
 const ORIGIN = "https://thehood.example";
 
@@ -54,7 +54,7 @@ function makeCatalog({
       name: localized(100, character),
       description: localized(500, character),
       price: 1_000_000,
-      image: uploadedImages ? validUrl(1200, character) : null,
+      image: uploadedImages ? { kind: "external", url: validUrl(1200, character) } : null,
       tags: Array.from({ length: 8 }, () => character.repeat(30)),
       dietaryFlags: [],
       available: true,
@@ -147,7 +147,7 @@ describe("admin catalog PUT body limit", () => {
       character: "\uD800",
     });
     const surrogateBody = JSON.stringify(surrogateCatalog);
-    assert.equal(Buffer.byteLength(surrogateBody, "utf8"), 4_323_130);
+    assert.equal(Buffer.byteLength(surrogateBody, "utf8"), 4_325_730);
     assert.throws(
       () => validateCatalog(JSON.parse(surrogateBody)),
       (error) => {
