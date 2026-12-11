@@ -22,6 +22,9 @@ import {
   localizeError,
 } from "./i18n/admin-copy";
 
+import { firstInvalidPrice } from "./price-draft";
+import { pickText } from "../../lib/text";
+
 type CatalogUpdater = (current: Catalog) => Catalog;
 
 interface AdminContextValue {
@@ -34,6 +37,9 @@ interface AdminContextValue {
   conflict: boolean;
   notice: string;
   dirty: boolean;
+  priceDrafts: ReadonlyMap<string, string>;
+  setPriceText: (key: string, text: string | undefined) => void;
+  showPriceErrors: boolean;
   uiLanguage: Language;
   t: (typeof adminCopy)[Language];
   reload: (copy?: (typeof adminCopy)[Language]) => Promise<void>;
@@ -58,7 +64,13 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState("");
   const [uiLanguage, setUiLanguage] = useState<Language>("en");
   const t = adminCopy[uiLanguage];
-  const dirty = JSON.stringify(catalog) !== JSON.stringify(saved);
+  const [priceDrafts, setPriceDrafts] = useState(() => new Map<string, string>());
+  const [showPriceErrors, setShowPriceErrors] = useState(false);
+  const invalidPrice = useMemo(() => firstInvalidPrice(catalog, priceDrafts), [catalog, priceDrafts]);
+  const priceError = showPriceErrors && invalidPrice
+    ? t.priceDishError(pickText(invalidPrice.item.name, uiLanguage), t[invalidPrice.error])
+    : "";
+  const dirty = Boolean(invalidPrice) || JSON.stringify(catalog) !== JSON.stringify(saved);
 
   const reload = useCallback(async (copy: (typeof adminCopy)[Language] = adminCopy.en) => {
     setLoading(true);
@@ -86,6 +98,8 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         setCatalog(empty);
         setSaved(empty);
       }
+      setPriceDrafts(new Map());
+      setShowPriceErrors(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.errorLoad);
     } finally {
@@ -116,6 +130,15 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     setCatalog(updater);
   }, []);
 
+  const setPriceText = useCallback((key: string, text: string | undefined) => {
+    setPriceDrafts(current => {
+      const next = new Map(current);
+      if (text === undefined) next.delete(key);
+      else next.set(key, text);
+      return next;
+    });
+  }, []);
+
   const clearNotice = useCallback(() => setNotice(""), []);
 
   const setDashboardLanguage = useCallback((next: Language) => {
@@ -131,6 +154,11 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     setError("");
     setConflict(false);
     setNotice("");
+    if (invalidPrice) {
+      setShowPriceErrors(true);
+      return;
+    }
+    setShowPriceErrors(false);
     const submittedDraft = structuredClone(catalog);
     let checked: Catalog;
     try {
@@ -166,7 +194,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       saveInProgress.current = false;
       setSaving(false);
     }
-  }, [catalog, t]);
+  }, [catalog, invalidPrice, t]);
 
   const signOut = useCallback(async () => {
     if (dirty && !window.confirm(t.confirmSignOut)) return false;
@@ -185,10 +213,13 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       saved,
       loading,
       saving,
-      error,
+      error: priceError || error,
       conflict,
       notice,
       dirty,
+      priceDrafts,
+      setPriceText,
+      showPriceErrors,
       uiLanguage,
       t,
       reload,
@@ -204,10 +235,14 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       saved,
       loading,
       saving,
+      priceError,
       error,
       conflict,
       notice,
       dirty,
+      priceDrafts,
+      setPriceText,
+      showPriceErrors,
       uiLanguage,
       t,
       reload,
