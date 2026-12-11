@@ -166,8 +166,8 @@ export default function DineInCheckout({
       ) : !cart.length ? (
         <div className="flex flex-col items-center gap-5 px-7.5 py-16.25 text-center">
           <ShoppingBag size={45} strokeWidth={1} />
-          <h3 className="font-serif text-[2.1875rem]">{t.empty}</h3>
-          <p className="max-w-70 text-[1rem] text-muted-foreground">{t.emptyText}</p>
+          <h3 className="font-serif text-[2.1875rem]">{orderingAvailable ? t.empty : t.cartEmpty}</h3>
+          {orderingAvailable && <p className="max-w-70 text-[1rem] text-muted-foreground">{t.emptyText}</p>}
           {tableOrderHistory()}
           <Button variant="unstyled" className="inline-flex min-h-12.5 items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" onClick={onClose}>{t.continue}</Button>
         </div>

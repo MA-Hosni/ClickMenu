@@ -11,6 +11,22 @@ import type {
 
 export function createRestaurantTableStore(): RestaurantTableStore {
   const db = getDb();
+
+  async function readRecoveryRow(id: string) {
+    const [row] = await db
+      .select({
+        qrVersion: restaurantTables.qrVersion,
+        qrTokenHash: restaurantTables.qrTokenHash,
+        rotationRequestHash: restaurantTables.rotationRequestHash,
+        rotationTokenCiphertext: restaurantTables.rotationTokenCiphertext,
+        qrStatus: restaurantTables.qrStatus,
+      })
+      .from(restaurantTables)
+      .where(eq(restaurantTables.id, id))
+      .limit(1);
+    return row ?? null;
+  }
+
   return {
     async list() {
       return db
@@ -81,34 +97,8 @@ export function createRestaurantTableStore(): RestaurantTableStore {
         .returning({ id: restaurantTables.id });
       return Boolean(row);
     },
-    async readRotation(id) {
-      const [row] = await db
-        .select({
-          qrVersion: restaurantTables.qrVersion,
-          qrTokenHash: restaurantTables.qrTokenHash,
-          rotationRequestHash: restaurantTables.rotationRequestHash,
-          rotationTokenCiphertext: restaurantTables.rotationTokenCiphertext,
-          qrStatus: restaurantTables.qrStatus,
-        })
-        .from(restaurantTables)
-        .where(eq(restaurantTables.id, id))
-        .limit(1);
-      return row ?? null;
-    },
-    async readCurrentRecovery(id) {
-      const [row] = await db
-        .select({
-          qrVersion: restaurantTables.qrVersion,
-          qrTokenHash: restaurantTables.qrTokenHash,
-          rotationRequestHash: restaurantTables.rotationRequestHash,
-          rotationTokenCiphertext: restaurantTables.rotationTokenCiphertext,
-          qrStatus: restaurantTables.qrStatus,
-        })
-        .from(restaurantTables)
-        .where(eq(restaurantTables.id, id))
-        .limit(1);
-      return row ?? null;
-    },
+    readRotation: readRecoveryRow,
+    readCurrentRecovery: readRecoveryRow,
     async rotateToken(id, expectedVersion, qrTokenHash, rotationRequestHash, rotationTokenCiphertext, updatedAt, expectedStatus) {
       const [row] = await db
         .update(restaurantTables)

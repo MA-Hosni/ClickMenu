@@ -29,6 +29,7 @@ export const copy = {
     extras: "A little extra?",
     addOrder: "Add to order",
     viewOrder: "View order",
+    cartEmpty: "Your cart is empty.",
     empty: "Your table is waiting.",
     emptyText:
       "Add a favorite from the menu. We’ll keep your order right here.",
@@ -174,6 +175,7 @@ export const copy = {
     extras: "Un petit supplément ?",
     addOrder: "Ajouter à la commande",
     viewOrder: "Voir la commande",
+    cartEmpty: "Votre panier est vide.",
     empty: "Votre table vous attend.",
     emptyText:
       "Choisissez un favori de la carte. Votre commande vous attendra ici.",
@@ -318,6 +320,7 @@ export const copy = {
     extras: "إضافة صغيرة؟",
     addOrder: "أضف إلى الطلب",
     viewOrder: "عرض الطلب",
+    cartEmpty: "سلتك فارغة.",
     empty: "طاولتك تنتظرك.",
     emptyText: "اختر طبقاً من القائمة. سنحتفظ بطلبك هنا.",
     continue: "متابعة التصفح",
