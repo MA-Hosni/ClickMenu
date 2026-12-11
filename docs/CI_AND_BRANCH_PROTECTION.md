@@ -11,4 +11,4 @@ Remove stale or phantom required checks that no longer appear in the workflow; t
 
 `postgres-integration` runs the tracking recovery, transaction, dine-in order, and catalog review harnesses against disposable PostgreSQL 17 containers created by the tests. These suites generate their own test credentials and do not use production or developer database URLs.
 
-The full `npm audit` including development dependencies is intentionally not a blocking check while DEP-1 tracks the known low dev-only advisory. `npm audit --omit=dev` remains required. The checkout Playwright/browser suite is also intentionally excluded while VAL-5 is pending: the repository's safe-copy policy blocks its runner until a reviewed workspace-isolation design exists. Unit tests for the browser harness remain part of `npm test`.
+The full `npm audit` including development dependencies remains informational while DEP-1 is open. `npm audit --omit=dev` remains required. The local Chromium checkout suite is available separately through `npm run test:browser:checkout`. It is outside the required Actions jobs.

@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 const require = createRequire(import.meta.url);
 require("../../tests/support/register-types.mjs");
-const { isLoopbackBrowserTestRequest } = require("../../app/browser-test/request-guard.ts");
+const { isLoopbackBrowserTestRequest } = require("./request-guard.ts");
 
 test("test routes accept plain loopback host headers without proxy context", () => {
   for (const host of ["127.0.0.1", "127.0.0.1:41321", "localhost", "localhost:3000"])

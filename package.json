@@ -17,6 +17,7 @@
     "test:integration:transactions": "node tests/integration/transactions-postgres.mjs",
     "test:integration:dine-in-orders": "node --import ./tests/support/next-server-only.mjs tests/integration/dine-in-orders-postgres.mjs",
     "test:integration:image-lifecycle": "node --import ./tests/support/next-server-only.mjs tests/integration/image-lifecycle-postgres.mjs",
+    "test:browser:checkout": "node tests/browser/run-checkout.mjs",
     "test:e2e:smoke": "node tests/e2e/run-smoke.mjs",
     "test:e2e:app-health": "node tests/e2e/run-app-health.mjs",
     "format": "prettier --write \"**/*.{ts,tsx}\"",

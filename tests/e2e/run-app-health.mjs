@@ -217,7 +217,9 @@ async function assertOriginalGitState() {
 async function createWorkingTreeSnapshot(gitEnvironment) {
   const tracked = parseNulList((await run("git", ["ls-files", "-z"])).stdout);
   const untracked = parseNulList((await run("git", ["ls-files", "--others", "--exclude-standard", "-z"])).stdout);
-  for (const name of [...tracked, ...untracked]) {
+  // The tracked template belongs in the repository, never in the test app.
+  const envTemplate = ".env.example";
+  for (const name of [...tracked.filter((name) => name !== envTemplate), ...untracked]) {
     if (hasUnsafePath(name)) fail(`Workspace contains a forbidden path: ${name}`);
   }
   for (const name of untracked) if (!approvedUntracked.has(name)) fail(`Unapproved untracked file: ${name}`);
@@ -226,8 +228,9 @@ async function createWorkingTreeSnapshot(gitEnvironment) {
   for (const entry of headEntries) if (entry.startsWith("120000 ")) fail("Tracked symlinks are not allowed in the app snapshot.");
 
   const changed = parseNulList((await run("git", ["diff", "--name-only", "--no-renames", "-z", "HEAD", "--"])).stdout);
-  const paths = [...new Set([...changed, ...untracked])];
+  const paths = [...new Set([...changed, ...untracked])].filter((name) => name !== envTemplate);
   await run("git", ["read-tree", "HEAD"], { env: gitEnvironment });
+  await run("git", ["update-index", "--force-remove", "--", envTemplate], { env: gitEnvironment });
   if (paths.length) {
     await run("git", ["add", "--all", "--pathspec-from-file=-", "--pathspec-file-nul"], {
       env: gitEnvironment,
@@ -322,7 +325,10 @@ try {
   const configSource = await readFile(path.join(nodeModules, "next", "dist", "server", "config.js"), "utf8");
   if (!configSource.includes("loadEnvConfig)(dir, phase === _constants.PHASE_DEVELOPMENT_SERVER"))
     fail("Installed Next.js environment-loading behavior did not match the audited source.");
-  const healthSource = await readFile(path.join(appDir, "app", "browser-test", "health", "route.ts"), "utf8");
+  const healthDir = path.join(appDir, "app", "browser-test", "health");
+  await mkdir(healthDir, { recursive: true });
+  await writeFile(path.join(healthDir, "route.ts"), 'export { GET } from "../../../tests/browser/health-route";\n', { flag: "wx" });
+  const healthSource = await readFile(path.join(appDir, "tests", "browser", "health-route.ts"), "utf8");
   if (!healthSource.includes("isLoopbackBrowserTestRequest") || /database|postgres|neon/iu.test(healthSource))
     fail("The health route no longer matches the reviewed database-independent implementation.");
 

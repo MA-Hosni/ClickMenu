@@ -21,7 +21,7 @@ const test = base.extend({
 });
 
 async function createBrowserSession(browser) {
-  const context = await browser.newContext({ serviceWorkers: "block" });
+  const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
   const requests = [];
   const blocked = [];
   const waiters = [];
@@ -84,7 +84,7 @@ async function newPage(session, token = tokenA) {
 async function openCheckout(page, { addItem = false } = {}) {
   if (addItem) await page.getByTestId("add-test-item").click();
   await page.getByTestId("open-checkout").click();
-  await expect(page.locator("dialog[open]")).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeVisible();
 }
 
 async function submitOrder(page) {
@@ -300,6 +300,22 @@ async function assertLockReleased(page, token) {
   assert.equal(await page.evaluate((name) => navigator.locks.request(name, { mode: "exclusive" }, () => true), lockName), true);
 }
 
+test("opens checkout from the registered table menu and submits the selected dish", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  let submitted;
+  await page.route(new URL("/api/dine-in/orders", baseURL).href, async (route) => {
+    submitted = route.request().postDataJSON();
+    await route.fulfill({ status: 201, json: { orderId: firstOrderId, trackingToken, status: "pending", createdAt: 1_800_000_000_000 } });
+  });
+  await page.goto(`/t/${tokenA}`);
+  await page.getByRole("button", { name: "Add Synthetic sandwich", exact: true }).click();
+  await page.getByRole("button", { name: /View order/i }).last().click();
+  await submitOrder(page);
+  assert.deepEqual(submitted.items, [item]);
+  assert.equal(submitted.tableToken, tokenA);
+  isolated.assertIsolated();
+});
+
 test("keeps the exact request until acknowledgment and recovers the original receipt after reload", async ({ isolated }) => {
   const page = await newPage(isolated);
   await openCheckout(page, { addItem: true });
@@ -359,7 +375,7 @@ test("shows a neutral dish placeholder without requesting a fake image URL", asy
     if (/\.(?:jpe?g|png|webp)(?:\?|$)/iu.test(request.url())) imageRequests.push(request.url());
   });
 
-  const placeholder = page.getByTestId("dish-photo-placeholder").locator(".photo-fallback");
+  const placeholder = page.getByTestId("dish-photo-placeholder").getByRole("img");
   await expect(placeholder).toHaveAttribute("aria-label", "Synthetic sandwich");
   await expect(page.getByTestId("dish-photo-placeholder").locator("img")).toHaveCount(0);
   assert.deepEqual(imageRequests, []);
@@ -480,11 +496,11 @@ test("a stale start-new-order action cannot clear another order's newer pending 
   const pageB = await newPage(isolated);
   await openCheckout(pageA, { addItem: true });
   await submitOrder(pageA);
-  await pageA.getByRole("button", { name: "I saved my tracking code" }).click();
+  await pageA.getByRole("button", { name: "I saved the tracking link" }).click();
   await expect(pageA.getByTestId("pending-state")).toHaveText("completed");
 
   const release = await waitUntilLockHeld(pageB, tokenA);
-  await pageA.getByRole("button", { name: "Start a new order" }).click();
+  await pageA.getByRole("button", { name: "Order something else" }).click();
   const newerKey = Buffer.alloc(32, 11).toString("base64url");
   const newer = pendingRecord(tokenA, newerKey);
   await pageB.evaluate(async ({ record, token }) => {

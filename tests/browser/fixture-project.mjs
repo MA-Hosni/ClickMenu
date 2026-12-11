@@ -1,0 +1,32 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+// Generate only these entry points. No file discovery, copying, .env loading
+// from the application root, production API route, or database connection.
+export async function generateCheckoutFixture(directory, root) {
+  const entries = {
+    "postcss.config.mjs": 'export { default } from "../postcss.config.mjs";',
+    "fixture.css": '@import "../app/globals.css";\n@source "../components";',
+    "app/layout.jsx": "import '../fixture.css'; export default function Layout({ children }) { return <html lang='en'><body>{children}</body></html>; }",
+    "app/browser-test/checkout/[token]/page.jsx": 'export { default } from "@/tests/browser/checkout-page";',
+    "app/browser-test/health/route.js": 'export { GET } from "@/tests/browser/health-route";',
+    "app/t/[token]/page.jsx": 'export { default } from "@/app/t/[token]/page";',
+    "app/track/[orderId]/page.jsx": 'export { default } from "@/app/track/[orderId]/page";',
+    "next.config.mjs": `export default {
+      devIndicators: false,
+      webpack(config) {
+        Object.assign(config.resolve.alias, ${JSON.stringify({
+          "@/features/tables/table-store$": path.join(root, "tests/browser/fixture-stores.ts"),
+          "@/features/catalog/catalog-store$": path.join(root, "tests/browser/fixture-stores.ts"),
+          "@": root,
+        })});
+        return config;
+      }
+    };`,
+  };
+  for (const [name, source] of Object.entries(entries)) {
+    const destination = path.join(directory, name);
+    await mkdir(path.dirname(destination), { recursive: true });
+    await writeFile(destination, source + "\n", { flag: "wx" });
+  }
+}

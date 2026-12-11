@@ -1,8 +1,8 @@
 import { connection } from "next/server";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import CheckoutBrowserHarness from "../../../../tests/browser/CheckoutBrowserHarness";
-import { isLoopbackBrowserTestRequest } from "../../request-guard";
+import CheckoutBrowserHarness from "./CheckoutBrowserHarness";
+import { isLoopbackBrowserTestRequest } from "./request-guard";
 
 const syntheticTokens = new Set(["A".repeat(43), "C".repeat(43)]);
 

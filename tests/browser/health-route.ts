@@ -1,4 +1,4 @@
-import { isLoopbackBrowserTestRequest } from "../request-guard";
+import { isLoopbackBrowserTestRequest } from "./request-guard";
 
 export function GET(request: Request) {
   if (process.env.NODE_ENV !== "development" || process.env.CLICKMENU_CHECKOUT_BROWSER_TEST !== "1")

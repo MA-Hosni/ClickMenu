@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { copyBrowserWorkspace } from "./copy-policy.mjs";
+import { generateCheckoutFixture } from "./fixture-project.mjs";
 import { createRunnerCleanup, installRunnerSignalHandlers } from "./runner-lifecycle.mjs";
 import { createPlaywrightInvocation } from "./runner-arguments.mjs";
 
@@ -101,8 +101,9 @@ function failIfInterrupted() {
 try {
   if (!expectedWorkspaceName.test(workspaceName) || path.dirname(workspace) !== repositoryRoot)
     throw new Error("Refusing an unsafe isolated-workspace path.");
-  await copyBrowserWorkspace(repositoryRoot, workspace);
+  await mkdir(workspace);
   workspaceCreated = true;
+  await generateCheckoutFixture(workspace, repositoryRoot);
   failIfInterrupted();
   await mkdir(resultsDirectory);
   resultsCreated = true;
@@ -118,6 +119,7 @@ try {
     });
   });
   const baseURL = `http://127.0.0.1:${port}`;
+  safeEnvironment.DINE_IN_ORDER_INTAKE_ENABLED = "true";
   safeEnvironment.PORT = String(port);
   failIfInterrupted();
   const server = spawnOwned(process.execPath, [
@@ -149,7 +151,7 @@ try {
 
   safeEnvironment.CLICKMENU_CHECKOUT_BROWSER_BASE_URL = baseURL;
   safeEnvironment.CLICKMENU_CHECKOUT_BROWSER_RESULTS_DIR = resultsDirectory;
-  const invocation = createPlaywrightInvocation(workspace);
+  const invocation = createPlaywrightInvocation(workspace, repositoryRoot);
   const browserTests = spawnOwned(process.execPath, [
     path.join(repositoryRoot, "node_modules", "@playwright", "test", "cli.js"),
     ...invocation.args,
