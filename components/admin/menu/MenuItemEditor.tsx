@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ArrowLeft, Check, Plus, Trash2, X } from "lucide-react";
 import type { Category, Language, MenuItem, MenuOption } from "../../../lib/types";
 import { DIETARY_FLAGS } from "../../../lib/types";
@@ -10,7 +10,8 @@ import { toggleDietaryFlag } from "../../../lib/dietary";
 import { formatTndPrice } from "../../../lib/money";
 import { pickText } from "../../../lib/text";
 import { useAdmin } from "../../../features/admin/AdminProvider";
-import { formatMajorUnitsInput, minorUnitsPerMajorUnit, parseMajorUnits } from "../../../lib/money";
+import { formatMajorUnitsInput } from "../../../lib/money";
+import { parsePriceDraft, priceDraftKey } from "../../../features/admin/price-draft";
 import { cn } from "cn";
 import PhotoField from "./PhotoField";
 import DishPhoto from "@/components/customer/shared/DishPhoto";
@@ -24,6 +25,42 @@ const languages: { id: Language; label: string }[] = [
 ];
 const label = (text: { en: string; fr: string; ar: string }, language: Language) => pickText(text, language);
 const newId = () => crypto.randomUUID().replaceAll("-", "");
+
+function PriceInput({ draftKey, price, onPrice }: {
+  draftKey: string;
+  price: number;
+  onPrice: (price: number) => void;
+}) {
+  const { priceDrafts, setPriceText, showPriceErrors, clearNotice, t } = useAdmin();
+  const [blurred, setBlurred] = useState(false);
+  const errorId = useId();
+  const text = priceDrafts.get(draftKey) ?? formatMajorUnitsInput(price);
+  const error = (blurred || showPriceErrors) && parsePriceDraft(text).error;
+  return (
+    <>
+      <Input
+        className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
+        type="text"
+        inputMode="decimal"
+        value={text}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
+        onChange={(event) => {
+          const value = event.target.value;
+          setPriceText(draftKey, value);
+          const parsed = parsePriceDraft(value);
+          if (parsed.price !== undefined) onPrice(parsed.price);
+          else clearNotice();
+        }}
+        onBlur={() => {
+          setBlurred(true);
+          if (!parsePriceDraft(text).error) setPriceText(draftKey, undefined);
+        }}
+      />
+      {error && <small id={errorId} className="block mt-1 text-admin-error">{t[error]}</small>}
+    </>
+  );
+}
 
 export default function MenuItemEditor({
   item,
@@ -45,12 +82,6 @@ export default function MenuItemEditor({
   }
   function editOption(index: number, patch: Partial<MenuOption>) {
     editItem({ options: item.options.map((option, i) => i === index ? { ...option, ...patch } : option) });
-  }
-  function editPrice(value: string, target: "item" | number) {
-    const price = parseMajorUnits(value);
-    if (price === null) return;
-    if (target === "item") editItem({ price });
-    else editOption(target, { price });
   }
   function deleteItem() {
     if (!window.confirm(t.confirmDelete(label(item.name, uiLanguage)))) return;
@@ -137,16 +168,7 @@ export default function MenuItemEditor({
                         <div className="grid grid-cols-2 gap-5 [@media(max-width:640px)]:gap-3.5">
                           <label className="block text-[0.8125rem] font-medium mb-5">
                             {t.priceTnd}
-                            <Input
-                              className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
-                              type="number"
-                              inputMode="decimal"
-                              min="0"
-                              max={1_000_000 / minorUnitsPerMajorUnit()}
-                              step="0.001"
-                              value={formatMajorUnitsInput(item.price)}
-                              onChange={(e) => editPrice(e.target.value, "item")}
-                            />
+                            <PriceInput draftKey={item.id} price={item.price} onPrice={(price) => editItem({ price })} />
                           </label>
                           <label className="block text-[0.8125rem] font-medium mb-5">
                             {t.section}
@@ -279,16 +301,7 @@ export default function MenuItemEditor({
                                 </label>
                                 <label className="block text-[0.8125rem] font-medium m-0 mb-4">
                                   {t.extraTnd}
-                                  <Input
-                                    className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
-                                    type="number"
-                                    inputMode="decimal"
-                                    min="0"
-                                    max={1_000_000 / minorUnitsPerMajorUnit()}
-                                    step="0.001"
-                                    value={formatMajorUnitsInput(option.price)}
-                                    onChange={(e) => editPrice(e.target.value, index)}
-                                  />
+                                  <PriceInput draftKey={priceDraftKey(item.id, option.id)} price={option.price} onPrice={(price) => editOption(index, { price })} />
                                 </label>
                                 <Button variant="unstyled"
                                   type="button"
