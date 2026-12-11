@@ -18,6 +18,39 @@ const { createEmptyCatalog } = requireTs("../../../features/catalog/menu-data.ts
 const { createPublicCatalogHandler } = requireTs("../../../features/catalog/public-catalog.ts");
 
 describe("admin catalog", () => {
+  for (const missing of [["tags"], ["options"], ["tags", "options"]]) {
+    it(`reads a stored dish missing ${missing.join(" and ")} without writing the row`, async () => {
+      const catalog = createTestCatalog();
+      catalog.items[0].tags = ["seasonal", "special"];
+      const expected = structuredClone(catalog);
+      for (const field of missing) {
+        delete catalog.items[0][field];
+        expected.items[0][field] = [];
+      }
+      const row = Object.freeze({
+        payload: JSON.stringify(catalog), revision: 7, priceReviewedRevision: 7, priceReviewedAt: 1234,
+      });
+      const store = createCatalogOperations({ async read() { return row; } });
+      assert.deepEqual(await store.read(), { ...expected, revision: 7 });
+      assert.deepEqual(await store.readReviewState(), { revision: 7, reviewedRevision: 7, reviewedAt: 1234 });
+    });
+  }
+
+  for (const field of ["tags", "options"]) {
+    it(`rejects malformed stored ${field} and requires ${field} on new saves`, async () => {
+      const catalog = createTestCatalog();
+      const store = createCatalogOperations({
+        async read() { return { payload: JSON.stringify(catalog), revision: 1 }; },
+      });
+      for (const malformed of [null, "text", {}, [42]]) {
+        catalog.items[0][field] = malformed;
+        await assert.rejects(store.read(), { status: 422 });
+      }
+      delete catalog.items[0][field];
+      await assert.rejects(store.save(catalog), CatalogValidationError);
+    });
+  }
+
   it("validates a singleton catalog and strips legacy tenant-slug data", () => {
     const catalog = createTestCatalog();
     const withLegacySlug = { ...catalog, settings: { ...catalog.settings, slug: "another-restaurant" } };
