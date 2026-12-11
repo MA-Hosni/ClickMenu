@@ -20,6 +20,10 @@ export default function DishPhoto({
   eager?: boolean;
 }) {
   const src = typeof image === "string" ? image : menuItemImageSource(image);
+  // Only the app's root-relative asset paths inherit the page policy.
+  const external = typeof image === "string"
+    ? !/^\/[a-z0-9_-]/iu.test(image)
+    : image?.kind === "external";
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const failed = src !== null && failedSrc === src;
 
@@ -43,6 +47,7 @@ export default function DishPhoto({
   return (
     <img
       className={className}
+      referrerPolicy={external ? "no-referrer" : undefined}
       src={src}
       alt={alt}
       loading={eager ? "eager" : "lazy"}
