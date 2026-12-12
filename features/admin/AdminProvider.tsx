@@ -15,14 +15,13 @@ import { createEmptyCatalog } from "../catalog/menu-data";
 import { validateCatalog } from "../catalog/catalog-validation";
 import { reconcileCatalogSave } from "./reconcileCatalogSave";
 import {
-  ADMIN_LANGUAGE_KEY,
   AdminCopyContext,
   adminCopy,
-  initialAdminLanguage,
   localizeError,
 } from "./i18n/admin-copy";
 
 import { firstInvalidPrice } from "./price-draft";
+import { useLocale } from "@/lib/use-locale";
 import { pickText } from "../../lib/text";
 
 type CatalogUpdater = (current: Catalog) => Catalog;
@@ -62,7 +61,8 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState("");
-  const [uiLanguage, setUiLanguage] = useState<Language>("en");
+  const [uiLanguage, setDashboardLanguage] = useLocale("admin");
+  const initialCopy = useRef(adminCopy[uiLanguage]);
   const t = adminCopy[uiLanguage];
   const [priceDrafts, setPriceDrafts] = useState(() => new Map<string, string>());
   const [showPriceErrors, setShowPriceErrors] = useState(false);
@@ -109,9 +109,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      const language = initialAdminLanguage();
-      setUiLanguage(language);
-      void reload(adminCopy[language]);
+      void reload(initialCopy.current);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [reload]);
@@ -140,13 +138,6 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearNotice = useCallback(() => setNotice(""), []);
-
-  const setDashboardLanguage = useCallback((next: Language) => {
-    setUiLanguage(next);
-    try {
-      localStorage.setItem(ADMIN_LANGUAGE_KEY, next);
-    } catch {}
-  }, []);
 
   const saveCatalog = useCallback(async () => {
     if (saveInProgress.current) return;

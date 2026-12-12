@@ -300,6 +300,86 @@ async function assertLockReleased(page, token) {
   assert.equal(await page.evaluate((name) => navigator.locks.request(name, { mode: "exclusive" }, () => true), lockName), true);
 }
 
+for (const [saved, language, direction, dish] of [
+  [null, "en", "ltr", "Synthetic sandwich"],
+  ["fr", "fr", "ltr", "Sandwich test"],
+  ["ar", "ar", "rtl", "ساندويتش تجريبي"],
+  ["invalid", "en", "ltr", "Synthetic sandwich"],
+]) {
+  test(`server and hydrated table menu agree for locale cookie ${saved}`, async ({ isolated }) => {
+    if (saved) await isolated.context.addCookies([{ name: "clickmenu-language", value: saved, url: baseURL }]);
+    const page = await isolated.context.newPage();
+    const response = await page.goto(`/t/${tokenA}`);
+    const html = await response.text();
+    assert.match(html, new RegExp(`<html[^>]* lang="${language}" dir="${direction}"`));
+    assert.ok(html.includes(`>${dish}<`));
+    await expect(page.getByRole("heading", { name: dish, exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await expect(page.locator("html")).toHaveAttribute("dir", direction);
+  });
+}
+
+test("carries forward legacy locale, switches language and keeps separate admin direction", async ({ isolated }) => {
+  await isolated.context.addCookies([{ name: "clickmenu-admin-language", value: "fr", url: baseURL }]);
+  const page = await isolated.context.newPage();
+  await page.addInitScript(() => localStorage.setItem("tabletap:language", "ar"));
+  await page.route(new URL("/api/me", baseURL).href, (route) => route.fulfill({ json: { user: null } }));
+  await page.route(new URL("/api/admin/catalog/review", baseURL).href, (route) => route.fulfill({ status: 401 }));
+  await page.goto("/menu");
+  await expect(page.getByRole("heading", { name: "ساندويتش تجريبي", exact: true })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await page.getByLabel("Language").selectOption("fr");
+  await expect(page.getByRole("heading", { name: "Sandwich test", exact: true })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  const reloaded = await page.reload();
+  assert.match(await reloaded.text(), /<html[^>]* lang="fr" dir="ltr"/u);
+  await page.getByLabel("Language").selectOption("ar");
+  const tracking = await page.goto(`/track/${firstOrderId}`);
+  assert.match(await tracking.text(), /<html[^>]* lang="ar" dir="rtl"/u);
+  const admin = await page.goto("/admin/menu");
+  assert.match(await admin.text(), /<html[^>]* lang="fr" dir="ltr"/u);
+  await expect(page.locator("[data-admin-root]")).toHaveAttribute("lang", "fr");
+  await page.goBack();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  isolated.assertIsolated();
+});
+
+test("staff can inspect image capacity and detach a photo in the menu editor", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  const imageId = "a".repeat(32);
+  const catalog = {
+    revision: 1, settings: { name: "Test menu", tagline: "", description: "", address: "", hours: "", publicUrl: "" },
+    categories: [{ id: "test-food", name: { en: "Food", fr: "Plats", ar: "أطباق" } }],
+    items: [{
+      id: "test-product", category: "test-food", name: { en: "Test sandwich", fr: "Sandwich", ar: "ساندويتش" },
+      description: { en: "", fr: "", ar: "" }, price: 1800, image: { kind: "uploaded", imageId },
+      tags: [], dietaryFlags: [], available: true, options: [],
+    }],
+  };
+  const mock = (path, response) => page.route(new URL(path, baseURL).href, (route) => route.fulfill({ json: response }));
+  await mock("/api/me", { user: { name: "Admin" } });
+  await mock("/api/admin/catalog", catalog);
+  await mock("/api/admin/catalog/review", { revision: 1, reviewedRevision: 1 });
+  await page.route(new URL(`/api/images/${imageId}`, baseURL).href, (route) => route.fulfill({ status: 404 }));
+  let reads = 0;
+  await page.route(new URL("/api/admin/images", baseURL).href, (route) => {
+    assert.equal(route.request().method(), "GET");
+    reads += 1;
+    return route.fulfill({ json: { used: 1, limit: 300, recent: [{ id: imageId, status: "attached", createdAt: 1800000000000 }] } });
+  });
+  await page.goto("/admin/menu");
+  await page.getByText("Image audit", { exact: true }).click();
+  await expect(page.getByText("Capacity used (1 / 300)", { exact: true })).toBeVisible();
+  await expect(page.getByText("Attached", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect.poll(() => reads).toBe(2);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Remove photo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Remove photo", exact: true })).toHaveCount(0);
+  isolated.assertIsolated();
+});
+
 test("opens checkout from the registered table menu and submits the selected dish", async ({ isolated }) => {
   const page = await isolated.context.newPage();
   let submitted;

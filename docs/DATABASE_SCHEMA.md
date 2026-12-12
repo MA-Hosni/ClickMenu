@@ -104,3 +104,32 @@ Drizzle Studio is available with:
     npm run db:studio
 
 These commands use DATABASE_URL. Do not run migrations as part of routine application startup. Back up the target database and review generated SQL before applying a production migration.
+
+### Verify the legacy archive before retirement
+
+The initial migration `20261202062122_nice_salo` creates `legacy_orders_archive` and its creation-time index, and its snapshot and `db/schema.ts` describe them. Later snapshots inherit that baseline. Repository search found no runtime query or maintenance script using the archive table. The administrator's legacy history follows `GET /api/admin/orders` through `createAdminLegacyHistoryGetHandler` and `listOrders` to the separate `orders` table. Keep that history and its storage intact.
+
+An owner with authorized read-only access should run the following on each relevant deployed Neon database. Identify the environment and branch privately. Report the environment label, presence, aggregate count, whether the initial migration and later ledger entries match the release, and whether external dependencies exist. Omit connection strings and row contents.
+
+```sql
+BEGIN READ ONLY;
+SET LOCAL statement_timeout = '5s';
+SELECT to_regclass('public.legacy_orders_archive') AS archive,
+       to_regclass('public.__drizzle_migrations') AS ledger;
+
+-- Run each query only if its relation is present.
+SELECT count(*) AS archive_rows FROM public.legacy_orders_archive;
+SELECT id, name, created_at, hash FROM public.__drizzle_migrations ORDER BY id;
+
+SELECT pg_describe_object(d.classid, d.objid, d.objsubid) AS dependent,
+       d.deptype
+FROM pg_depend AS d
+WHERE d.refclassid = 'pg_class'::regclass
+  AND d.refobjid = to_regclass('public.legacy_orders_archive')
+ORDER BY dependent, d.deptype;
+SELECT conname FROM pg_constraint
+WHERE contype = 'f' AND confrelid = to_regclass('public.legacy_orders_archive');
+ROLLBACK;
+```
+
+Compare the ledger with the known release's migration history. Review scheduled jobs, SQL functions with dynamic references, reporting, and export consumers separately because catalog dependencies do not establish those uses. Retain the table until the checks and retention review are complete. If the owner approves retirement, rehearse a forward-only migration on an isolated clone, verify an approved recoverable backup or preservation destination for any retained data, update the schema and add a new migration that drops only the archive relation without `CASCADE`. Preserve existing migrations and snapshots.

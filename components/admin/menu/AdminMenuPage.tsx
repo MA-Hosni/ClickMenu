@@ -5,6 +5,7 @@ import type { Category, MenuItem } from "../../../lib/types";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import MenuItemEditor from "./MenuItemEditor";
 import MenuItemList from "./MenuItemList";
+import ImageAuditPanel from "./ImageAuditPanel";
 import TndPriceReview from "./TndPriceReview";
 
 const newId = () => crypto.randomUUID().replaceAll("-", "");
@@ -60,6 +61,7 @@ function MenuWorkspace() {
 
   return (
     <>
+      {user && <ImageAuditPanel />}
       <TndPriceReview />
       <MenuItemList
         categories={catalog.categories}

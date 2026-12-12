@@ -7,7 +7,11 @@ export async function generateCheckoutFixture(directory, root) {
   const entries = {
     "postcss.config.mjs": 'export { default } from "../postcss.config.mjs";',
     "fixture.css": '@import "../app/globals.css";\n@source "../components";',
-    "app/layout.jsx": "import '../fixture.css'; export default function Layout({ children }) { return <html lang='en'><body>{children}</body></html>; }",
+    "app/layout.jsx": 'import "../fixture.css"; export { default, metadata } from "@/app/layout";',
+    "proxy.js": 'export { proxy } from "@/proxy"; export const config = { matcher: ["/menu", "/t/:path*", "/track/:path*", "/admin/:path*"] };',
+    "app/menu/page.jsx": 'export { default, generateMetadata } from "@/app/menu/page";',
+    "app/admin/layout.jsx": 'export { default } from "@/app/admin/layout";',
+    "app/admin/menu/page.jsx": 'export { default } from "@/app/admin/menu/page";',
     "app/browser-test/checkout/[token]/page.jsx": 'export { default } from "@/tests/browser/checkout-page";',
     "app/browser-test/health/route.js": 'export { GET } from "@/tests/browser/health-route";',
     "app/t/[token]/page.jsx": 'export { default } from "@/app/t/[token]/page";',
@@ -17,6 +21,8 @@ export async function generateCheckoutFixture(directory, root) {
       webpack(config) {
         Object.assign(config.resolve.alias, ${JSON.stringify({
           "@/features/tables/table-store$": path.join(root, "tests/browser/fixture-stores.ts"),
+          "@vercel/analytics/next$": path.join(root, "tests/browser/fixture-telemetry.tsx"),
+          "@vercel/speed-insights/next$": path.join(root, "tests/browser/fixture-telemetry.tsx"),
           "@/features/catalog/catalog-store$": path.join(root, "tests/browser/fixture-stores.ts"),
           "@": root,
         })});
