@@ -46,4 +46,4 @@ Customer routes are `/`, `/menu`, `/t/[token]`, and `/track/[orderId]`. Only `/t
 
 ## Deployment
 
-Build with `npm run build` and serve the result with `npm run start` in a supported Node.js 26 environment (`.nvmrc` and the package engine specify 26 / `>=26 <27`). Configure PostgreSQL, server-only recovery keys, and private S3-compatible object storage for image workflows. Apply reviewed migrations and provision the administrator through the CLI. No hosting provider or automatic migration deployment is assumed. See [deployment and operations](docs/DEPLOYMENT_AND_RUNBOOK.md).
+Build with `npm run build` and serve the result with `npm run start` in a supported Node.js 26 environment (`.nvmrc` and the package engine specify 26 / `>=26 <27`). Configure PostgreSQL, server-only recovery keys, and private S3-compatible object storage for image workflows. Apply reviewed migrations and provision the administrator through the CLI. The hosted deployment uses Vercel. Apply and verify Neon migrations separately from the application build. See [deployment and operations](docs/DEPLOYMENT_AND_RUNBOOK.md).
