@@ -5,7 +5,7 @@ ClickMenu is a multilingual restaurant menu and ordering application. Before cha
 ## Prerequisites and setup
 
 - Node.js 26, as pinned in `.nvmrc` and required by `package.json` (`>=26 <27`).
-- npm, the package manager used by this repository.
+- npm with Node.js 26. GitHub Actions exercised npm 11.20.0 and local Windows validation exercised npm 12.2.3, both on Node.js 26.13.1. Check the active toolchain with `node --version` and `npm --version`. CI uses the npm bundled with the Node version selected from `.nvmrc`.
 - PostgreSQL/Neon for database-backed features. Use an isolated development database or Neon branch.
 
 Install dependencies and copy the environment template:
