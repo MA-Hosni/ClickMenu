@@ -14,7 +14,7 @@ import { formatMajorUnitsInput } from "../../../lib/money";
 import { parsePriceDraft, priceDraftKey } from "../../../features/admin/price-draft";
 import { cn } from "cn";
 import PhotoField from "./PhotoField";
-import DishPhoto from "@/components/customer/shared/DishPhoto";
+import AdminDishPhoto from "./AdminDishPhoto";
 import { Input } from "../../ui/input";
 import { Textarea } from "../../ui/textarea";
 
@@ -65,13 +65,16 @@ function PriceInput({ draftKey, price, onPrice }: {
 export default function MenuItemEditor({
   item,
   onBack,
+  onDiscard,
 }: {
   item: MenuItem;
   onBack: () => void;
+  onDiscard: () => void;
 }) {
-  const { catalog, uiLanguage, t, updateCatalog, clearNotice } = useAdmin();
+  const { catalog, uiLanguage, t, updateCatalog, clearNotice, saving, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
   const [language, setLanguage] = useState<Language>(uiLanguage);
   const categories = catalog.categories;
+  const photo = photoDrafts.get(item.id);
 
   function editItem(patch: Partial<MenuItem>) {
     updateCatalog((current) => ({
@@ -89,6 +92,8 @@ export default function MenuItemEditor({
       ...current,
       items: current.items.filter((row) => row.id !== item.id),
     }));
+    setPhotoDraft(item.id, undefined);
+    restoreDishPrices(item.id, new Map());
     onBack();
   }
 
@@ -100,7 +105,7 @@ export default function MenuItemEditor({
                       onClick={onBack}
                     >
                       <ArrowLeft size={15} />
-                      {t.backToDishes}
+                      {t.doneEditing}
                     </Button>
                     <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(250px,0.7fr)] gap-10 items-start [@media(max-width:1150px)]:gap-6 [@media(max-width:1150px)]:grid-cols-[minmax(0,1fr)_250px] [@media(max-width:900px)]:grid-cols-[minmax(0,1fr)_240px] [@media(max-width:640px)]:flex [@media(max-width:640px)]:flex-col-reverse [@media(max-width:640px)]:gap-6">
                       <div className="[@media(max-width:640px)]:w-full">
@@ -192,7 +197,12 @@ export default function MenuItemEditor({
                         <PhotoField
                           key={item.id}
                           value={item.image}
-                          onChange={(image) => editItem({ image })}
+                          staged={Boolean(photo)}
+                          onStage={(file) => setPhotoDraft(item.id, { file, key: crypto.randomUUID() })}
+                          onChange={(image) => {
+                            setPhotoDraft(item.id, undefined);
+                            editItem({ image });
+                          }}
                         />
                         <label className="block text-[0.8125rem] font-medium mb-5">
                           {t.labels}
@@ -337,9 +347,11 @@ export default function MenuItemEditor({
                             <Trash2 size={15} />
                             {t.deleteDish}
                           </Button>
-                          <Button variant="unstyled"
+                          <Button type="button" variant="outline" disabled={saving} onClick={onDiscard}>
+                            {t.discardDishEdits}
+                          </Button>
+                          <Button variant="outline"
                             type="button"
-                            className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
                             onClick={onBack}
                           >
                             {t.doneEditing} <Check size={15} />
@@ -347,7 +359,8 @@ export default function MenuItemEditor({
                         </div>
                       </div>
                       <aside className="bg-admin-paper sticky top-7 rounded-[8px] overflow-hidden [@media(max-width:640px)]:static [@media(max-width:640px)]:grid [@media(max-width:640px)]:grid-cols-[110px_minmax(0,1fr)] [@media(max-width:640px)]:w-full [@media(max-width:640px)]:[&>img]:h-full [@media(max-width:640px)]:[&>img]:min-h-36.25 [@media(max-width:640px)]:[&>img]:aspect-auto">
-                        <DishPhoto
+                        <AdminDishPhoto
+                          file={photo?.file}
                           src={item.image}
                           alt={label(item.name, language)}
                           className="w-full aspect-[1.25] object-cover block"

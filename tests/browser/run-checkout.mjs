@@ -20,6 +20,7 @@ for (const key of ["PATH", "Path", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERP
   if (inherited[key]) safeEnvironment[key] = inherited[key];
 safeEnvironment.NODE_ENV = "development";
 safeEnvironment.NEXT_TELEMETRY_DISABLED = "1";
+safeEnvironment.SECURITY_HEADERS_CSP_MODE = "enforce";
 safeEnvironment.CLICKMENU_CHECKOUT_BROWSER_TEST = "1";
 safeEnvironment.CLICKMENU_CHECKOUT_BROWSER_HEALTH_TOKEN = healthToken;
 

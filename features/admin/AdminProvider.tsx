@@ -20,6 +20,7 @@ import {
   localizeError,
 } from "./i18n/admin-copy";
 
+import { PhotoTooDetailed, resizePhoto, uploadPhotoDraft, type PhotoDraft } from "./photo-draft";
 import { firstInvalidPrice } from "./price-draft";
 import { useLocale } from "@/lib/use-locale";
 import { pickText } from "../../lib/text";
@@ -39,6 +40,9 @@ interface AdminContextValue {
   priceDrafts: ReadonlyMap<string, string>;
   setPriceText: (key: string, text: string | undefined) => void;
   showPriceErrors: boolean;
+  photoDrafts: ReadonlyMap<string, PhotoDraft>;
+  setPhotoDraft: (id: string, draft: PhotoDraft | undefined) => void;
+  restoreDishPrices: (id: string, drafts: ReadonlyMap<string, string>) => void;
   uiLanguage: Language;
   t: (typeof adminCopy)[Language];
   reload: (copy?: (typeof adminCopy)[Language]) => Promise<void>;
@@ -65,14 +69,40 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const initialCopy = useRef(adminCopy[uiLanguage]);
   const t = adminCopy[uiLanguage];
   const [priceDrafts, setPriceDrafts] = useState(() => new Map<string, string>());
+  const [photoDrafts, setPhotoDrafts] = useState(() => new Map<string, PhotoDraft>());
+  const currentPhotos = useRef(photoDrafts);
+  const uncertainSave = useRef<{
+    submitted: Catalog;
+    expected: Catalog;
+    photos: ReadonlyMap<string, PhotoDraft>;
+  } | null>(null);
+  const setPhotoDraft = useCallback((id: string, draft: PhotoDraft | undefined) => {
+    const next = new Map(currentPhotos.current);
+    if (draft) next.set(id, draft);
+    else next.delete(id);
+    currentPhotos.current = next;
+    setPhotoDrafts(next);
+    setNotice("");
+  }, []);
+  const restoreDishPrices = useCallback((id: string, drafts: ReadonlyMap<string, string>) => {
+    setPriceDrafts((current) => {
+      const next = new Map(current);
+      for (const key of next.keys()) {
+        if (key === id || key.startsWith(id + "/")) next.delete(key);
+      }
+      for (const [key, value] of drafts) next.set(key, value);
+      return next;
+    });
+  }, []);
   const [showPriceErrors, setShowPriceErrors] = useState(false);
   const invalidPrice = useMemo(() => firstInvalidPrice(catalog, priceDrafts), [catalog, priceDrafts]);
   const priceError = showPriceErrors && invalidPrice
     ? t.priceDishError(pickText(invalidPrice.item.name, uiLanguage), t[invalidPrice.error])
     : "";
-  const dirty = Boolean(invalidPrice) || JSON.stringify(catalog) !== JSON.stringify(saved);
+  const dirty = Boolean(invalidPrice) || photoDrafts.size > 0 || JSON.stringify(catalog) !== JSON.stringify(saved);
 
   const reload = useCallback(async (copy: (typeof adminCopy)[Language] = adminCopy.en) => {
+    if (saveInProgress.current) return;
     setLoading(true);
     setError("");
     setConflict(false);
@@ -98,6 +128,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         setCatalog(empty);
         setSaved(empty);
       }
+      currentPhotos.current = new Map();
+      setPhotoDrafts(currentPhotos.current);
+      uncertainSave.current = null;
       setPriceDrafts(new Map());
       setShowPriceErrors(false);
     } catch (cause) {
@@ -160,7 +193,57 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     }
     saveInProgress.current = true;
     setSaving(true);
+    function acceptSave(submitted: Catalog, result: Catalog, photos: ReadonlyMap<string, PhotoDraft>) {
+      const remaining = new Map(currentPhotos.current);
+      const accepted = new Set<string>();
+      for (const [id, draft] of photos) {
+        if (remaining.get(id) !== draft) continue;
+        accepted.add(id);
+        remaining.delete(id);
+      }
+      setCatalog((current) => reconcileCatalogSave(current, submitted, result, photos, accepted));
+      currentPhotos.current = remaining;
+      setPhotoDrafts(remaining);
+      setSaved(result);
+      setNotice(t.savedNotice);
+      uncertainSave.current = null;
+    }
+
     try {
+      const previous = uncertainSave.current;
+      if (previous) {
+        const latestResponse = await fetch("/api/admin/catalog", { cache: "no-store" });
+        if (!latestResponse.ok) throw new Error(t.errorSave);
+        const latest = validateCatalog(await latestResponse.json());
+        if (JSON.stringify(latest) === JSON.stringify(previous.expected)) {
+          acceptSave(previous.submitted, latest, previous.photos);
+          return;
+        }
+        if (latest.revision !== previous.submitted.revision) {
+          setConflict(true);
+          throw new Error(t.errorSave);
+        }
+        uncertainSave.current = null;
+      }
+      const photos = new Map(checked.items.flatMap((item) => {
+        const draft = photoDrafts.get(item.id);
+        return draft ? [[item.id, draft] as const] : [];
+      }));
+      // Prepare every file before any upload, so an unreadable file blocks the whole save.
+      for (const draft of photos.values()) {
+        try {
+          draft.jpeg ??= await resizePhoto(draft.file);
+        } catch (cause) {
+          throw new Error(cause instanceof PhotoTooDetailed ? t.photoTooDetailed : t.photoFailed);
+        }
+      }
+      for (const item of checked.items) {
+        const draft = photos.get(item.id);
+        if (draft) item.image = { kind: "uploaded", imageId: await uploadPhotoDraft(draft, t.photoFailed) };
+      }
+      if (photos.size > 0) {
+        uncertainSave.current = { submitted: submittedDraft, expected: { ...checked, revision: checked.revision + 1 }, photos };
+      }
       const response = await fetch("/api/admin/catalog", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -168,15 +251,14 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       });
       const data = await response.json();
       if (!response.ok) {
+        if (response.status < 500) uncertainSave.current = null;
         setConflict(response.status === 409);
+        if (response.status === 400) {
+          for (const draft of photos.values()) draft.uploaded = undefined;
+        }
         throw new Error((data as { error?: string }).error || t.errorSave);
       }
-      const savedCatalog = validateCatalog(data);
-      setCatalog((current) =>
-        reconcileCatalogSave(current, submittedDraft, savedCatalog),
-      );
-      setSaved(savedCatalog);
-      setNotice(t.savedNotice);
+      acceptSave(submittedDraft, validateCatalog(data), photos);
     } catch (cause) {
       setError(
         cause instanceof Error ? localizeError(cause.message, t) : t.errorSave,
@@ -185,9 +267,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       saveInProgress.current = false;
       setSaving(false);
     }
-  }, [catalog, invalidPrice, t]);
+  }, [catalog, invalidPrice, photoDrafts, t]);
 
   const signOut = useCallback(async () => {
+    if (saveInProgress.current) return false;
     if (dirty && !window.confirm(t.confirmSignOut)) return false;
     try {
       await fetch("/api/auth/signout", { method: "POST" });
@@ -211,6 +294,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       priceDrafts,
       setPriceText,
       showPriceErrors,
+      photoDrafts,
+      setPhotoDraft,
+      restoreDishPrices,
       uiLanguage,
       t,
       reload,
@@ -234,6 +320,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       priceDrafts,
       setPriceText,
       showPriceErrors,
+      photoDrafts,
+      setPhotoDraft,
+      restoreDishPrices,
       uiLanguage,
       t,
       reload,

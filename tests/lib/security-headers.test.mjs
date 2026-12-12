@@ -98,6 +98,13 @@ describe("global security header configuration", () => {
     assert.equal(production.get("permissions-policy"), "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), browsing-topics=(), clipboard-read=(), clipboard-write=(self), web-share=(self)");
   });
 
+  it("allows blob image previews only in the admin document policy", async () => {
+    const groups = await headersFor("production", "enforce");
+    const global = groupFor(groups, "/:path*").get("content-security-policy");
+    const admin = groupFor(groups, "/admin/:path*").get("content-security-policy");
+    assert.equal(admin, global.replace("img-src 'self' https:", "img-src 'self' https: blob:"));
+  });
+
   it("keeps stricter image CSP and tracking referrer rules after the global rule", async () => {
     const groups = await config.headers();
     assert.equal(groupFor(groups, "/api/images/:id").get("content-security-policy"), "default-src 'none'; sandbox");

@@ -5,7 +5,7 @@ import type { Category, MenuItem } from "../../../lib/types";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import MenuItemEditor from "./MenuItemEditor";
 import MenuItemList from "./MenuItemList";
-import ImageAuditPanel from "./ImageAuditPanel";
+import type { PhotoDraft } from "../../../features/admin/photo-draft";
 import TndPriceReview from "./TndPriceReview";
 
 const newId = () => crypto.randomUUID().replaceAll("-", "");
@@ -16,12 +16,18 @@ export default function AdminMenuPage() {
 }
 
 function MenuWorkspace() {
-  const { user, catalog, uiLanguage, t, updateCatalog, clearNotice } = useAdmin();
+  const { user, catalog, saved, uiLanguage, t, updateCatalog, clearNotice, priceDrafts, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
   const [filter, setFilter] = useState<Category | "all">("all");
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{
+    id: string;
+    original: MenuItem | null;
+    revision: number;
+    photo?: PhotoDraft;
+    prices: ReadonlyMap<string, string>;
+  } | null>(null);
   const selected = user
-    ? catalog.items.find((item) => item.id === selectedId)
+    ? catalog.items.find((item) => item.id === editing?.id)
     : undefined;
   const items = useMemo(
     () => catalog.items.filter((item) =>
@@ -45,23 +51,39 @@ function MenuWorkspace() {
       options: [],
     };
     updateCatalog((current) => ({ ...current, items: [...current.items, item] }));
-    setSelectedId(item.id);
+    setEditing({ id: item.id, original: null, revision: saved.revision, prices: new Map() });
     clearNotice();
   }
 
-  if (selected) {
+  function discardDish() {
+    if (!editing) return;
+    const { id } = editing;
+    const savedSinceOpening = saved.revision !== editing.revision;
+    const original = savedSinceOpening ? saved.items.find((item) => item.id === id) : editing.original;
+    updateCatalog((current) => ({
+      ...current,
+      items: original
+        ? current.items.map((item) => item.id === id ? original : item)
+        : current.items.filter((item) => item.id !== id),
+    }));
+    setPhotoDraft(id, savedSinceOpening ? undefined : editing.photo);
+    restoreDishPrices(id, savedSinceOpening ? new Map() : editing.prices);
+    setEditing(null);
+  }
+
+  if (selected && editing) {
     return (
       <MenuItemEditor
         key={selected.id}
         item={selected}
-        onBack={() => setSelectedId(null)}
+        onBack={() => setEditing(null)}
+        onDiscard={discardDish}
       />
     );
   }
 
   return (
     <>
-      {user && <ImageAuditPanel />}
       <TndPriceReview />
       <MenuItemList
         categories={catalog.categories}
@@ -75,7 +97,17 @@ function MenuWorkspace() {
           setFilter("all");
         }}
         onAddItem={addItem}
-        onSelectItem={setSelectedId}
+        onSelectItem={(id) => {
+          const item = catalog.items.find((row) => row.id === id);
+          if (!item) return;
+          setEditing({
+            id,
+            original: item,
+            revision: saved.revision,
+            photo: photoDrafts.get(id),
+            prices: new Map([...priceDrafts].filter(([key]) => key === id || key.startsWith(id + "/"))),
+          });
+        }}
       />
     </>
   );

@@ -107,7 +107,7 @@ export function createImageStorage(
       };
       const reservation = await metadataStore.reserve(metadata, MAX_IMAGES);
       if (reservation.kind === "full")
-        throw new ApiError(`You can store up to ${MAX_IMAGES} photos. Reuse an existing photo or contact support.`, 400);
+        throw new ApiError("The photo could not be added. Reuse an existing photo or contact support.", 400);
       const row = reservation.image;
       if (row.contentSha256 !== contentSha256)
         throw new ApiError("This image upload key was already used for different photo content.", 409);

@@ -446,6 +446,21 @@ describe("menu image storage", () => {
 });
 
 describe("admin image upload endpoint", () => {
+  it("rejects a full image store without disclosing capacity", async () => {
+    const bytes = (await fixtures())["image/png"];
+    const storage = catalogImageStores(memoryStores({ count: MAX_IMAGES }));
+    const post = createAdminImageUploadHandler({
+      getCurrentUser: async () => ({ name: "Admin" }),
+      saveImage: storage.saveImage,
+    });
+    const response = await post(new Request("https://menu.example/api/admin/images", {
+      method: "POST", body: bytes,
+      headers: { origin: "https://menu.example", "Idempotency-Key": "upload-attempt-full" },
+    }));
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "The photo could not be added. Reuse an existing photo or contact support." });
+  });
+
   it("rejects insecure production upload before authentication or storage", async () => {
     await withNodeEnv("production", async () => {
       let authCalls = 0;

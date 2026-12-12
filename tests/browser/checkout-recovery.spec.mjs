@@ -345,10 +345,10 @@ test("carries forward legacy locale, switches language and keeps separate admin 
   isolated.assertIsolated();
 });
 
-test("staff can inspect image capacity and detach a photo in the menu editor", async ({ isolated }) => {
+async function photoEditor(isolated, { failUpload = false, loseSave = false } = {}) {
   const page = await isolated.context.newPage();
   const imageId = "a".repeat(32);
-  const catalog = {
+  let catalog = {
     revision: 1, settings: { name: "Test menu", tagline: "", description: "", address: "", hours: "", publicUrl: "" },
     categories: [{ id: "test-food", name: { en: "Food", fr: "Plats", ar: "أطباق" } }],
     items: [{
@@ -357,27 +357,109 @@ test("staff can inspect image capacity and detach a photo in the menu editor", a
       tags: [], dietaryFlags: [], available: true, options: [],
     }],
   };
+  const requests = [];
   const mock = (path, response) => page.route(new URL(path, baseURL).href, (route) => route.fulfill({ json: response }));
   await mock("/api/me", { user: { name: "Admin" } });
-  await mock("/api/admin/catalog", catalog);
   await mock("/api/admin/catalog/review", { revision: 1, reviewedRevision: 1 });
-  await page.route(new URL(`/api/images/${imageId}`, baseURL).href, (route) => route.fulfill({ status: 404 }));
-  let reads = 0;
-  await page.route(new URL("/api/admin/images", baseURL).href, (route) => {
-    assert.equal(route.request().method(), "GET");
-    reads += 1;
-    return route.fulfill({ json: { used: 1, limit: 300, recent: [{ id: imageId, status: "attached", createdAt: 1800000000000 }] } });
+  await page.route(new URL("/api/admin/catalog", baseURL).href, async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: catalog });
+    const submitted = route.request().postDataJSON();
+    requests.push(["save", submitted]);
+    catalog = { ...submitted, revision: submitted.revision + 1 };
+    if (loseSave) {
+      loseSave = false;
+      return route.abort("failed");
+    }
+    return route.fulfill({ json: catalog });
   });
-  await page.goto("/admin/menu");
-  await page.getByText("Image audit", { exact: true }).click();
-  await expect(page.getByText("Capacity used (1 / 300)", { exact: true })).toBeVisible();
-  await expect(page.getByText("Attached", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Refresh", exact: true }).click();
-  await expect.poll(() => reads).toBe(2);
+  await page.route(new URL(`/api/images/${imageId}`, baseURL).href, (route) => route.fulfill({ status: 404 }));
+  let prematureRead = false;
+  await page.route(new URL(`/api/images/${"b".repeat(32)}`, baseURL).href, (route) => {
+    if (catalog.items[0].image?.imageId !== "b".repeat(32)) {
+      prematureRead = true;
+      return route.fulfill({ status: 404 });
+    }
+    return route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2uoAAAAASUVORK5CYII=", "base64",
+    ) });
+  });
+  await page.route(new URL("/api/admin/images", baseURL).href, (route) => {
+    assert.equal(route.request().method(), "POST");
+    const key = route.request().headers()["idempotency-key"];
+    requests.push(["upload", key]);
+    if (failUpload) {
+      failUpload = false;
+      return route.fulfill({ status: 503, json: { error: "Try the photo again." } });
+    }
+    return route.fulfill({ status: 201, json: { imageId: "b".repeat(32) } });
+  });
+  const menu = await page.goto("/admin/menu");
+  assert.match(menu.headers()["content-security-policy"], /img-src [^;]*blob:/);
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  const choose = async () => {
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 4;
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await page.locator('input[type="file"]').setInputFiles({ name: "dish.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+    const preview = page.locator('img[src^="blob:"]');
+    await expect(preview).toBeVisible();
+    await expect.poll(() => preview.evaluate((image) => image.naturalWidth)).toBe(4);
+  };
+  const save = () => page.getByRole("button", { name: "Save changes", exact: true }).click();
+  return { page, requests, choose, save, checkReads: () => assert.equal(prematureRead, false) };
+}
+
+test("discarding a new staged dish leaves later saves free of its file", async ({ isolated }) => {
+  const { page, requests, choose, save } = await photoEditor(isolated);
+  await page.getByRole("button", { name: "Add dish", exact: true }).click();
+  await choose();
+  assert.deepEqual(requests, []);
+  await page.getByRole("button", { name: "Discard dish edits", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByRole("button", { name: "Remove photo", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Remove photo", exact: true })).toHaveCount(0);
+  await page.getByLabel(/Dish name/i).fill("Updated sandwich");
+  await save();
+  await expect.poll(() => requests.length).toBe(1);
+  assert.equal(requests[0][0], "save");
+  assert.equal(requests[0][1].items.length, 1);
+  assert.equal(requests[0][1].items[0].image.imageId, "a".repeat(32));
   isolated.assertIsolated();
+});
+
+test("replacement previews locally and uploads only after valid price and catalog checks", async ({ isolated }) => {
+  const { page, requests, choose, save, checkReads } = await photoEditor(isolated);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await choose();
+  await page.locator('input[inputmode="decimal"]').first().fill("1.2345");
+  await save();
+  await expect(page.locator('input[inputmode="decimal"]').first()).toHaveAttribute("aria-invalid", "true");
+  assert.deepEqual(requests, []);
+  await page.locator('input[inputmode="decimal"]').first().fill("1.800");
+  await save();
+  await expect.poll(() => requests.length).toBe(2);
+  assert.deepEqual(requests.map(([kind]) => kind), ["upload", "save"]);
+  assert.deepEqual(requests[1][1].items[0].image, { kind: "uploaded", imageId: "b".repeat(32) });
+  await expect(page.locator('img[src^="blob:"]')).toHaveCount(0);
+  await expect(page.locator(`img[src="/api/images/${"b".repeat(32)}"]`)).toBeVisible();
+  checkReads();
+  isolated.assertIsolated();
+});
+
+test("retry reuses the upload key and recovers a committed catalog after a lost response", async ({ isolated }) => {
+  const { page, requests, choose, save } = await photoEditor(isolated, { failUpload: true, loseSave: true });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await choose();
+  await save();
+  await expect(page.getByText("Try the photo again.", { exact: true })).toBeVisible();
+  await save();
+  await expect.poll(() => requests.length).toBe(3);
+  await expect(page.getByRole("alert").filter({ hasText: /failed|load|save/i })).toBeVisible();
+  await save();
+  await expect(page.locator('img[src^="blob:"]')).toHaveCount(0);
+  assert.deepEqual(requests.map(([kind]) => kind), ["upload", "upload", "save"]);
+  assert.equal(requests[0][1], requests[1][1]);
 });
 
 test("opens checkout from the registered table menu and submits the selected dish", async ({ isolated }) => {
