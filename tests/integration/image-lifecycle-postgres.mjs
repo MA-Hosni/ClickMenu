@@ -131,7 +131,7 @@ try {
   delete process.env.DATABASE_URL_POOLED;
   const databaseModule = requireTs("../../db/index.ts");
   const transactionModule = requireTs("../../db/transaction.ts");
-  const { createPostgresImageMetadataStore, cleanupImages, saveCatalogWithImages } = requireTs("../../features/catalog/images/image-store.ts");
+  const { createPostgresImageMetadataStore, cleanupImages, readImageAudit, saveCatalogWithImages } = requireTs("../../features/catalog/images/image-store.ts");
   const { createImageStorage } = requireTs("../../features/catalog/images/image-storage.ts");
   const { readPublicCatalog } = requireTs("../../features/catalog/catalog-store.ts");
   const publicImageIds = async () => (await readPublicCatalog()).items.map((item) => item.image?.imageId);
@@ -156,6 +156,29 @@ try {
   assert.equal((await metadataStore.reserve(metadata(301), 300)).kind, "full");
   assert.equal((await pool.query("SELECT image_count FROM image_upload_capacity WHERE catalog_id=1")).rows[0].image_count, 300);
   pass("all 300 image slots reserve and slot 301 is rejected");
+
+  // Give every row the same timestamp to verify the ordering tie-breaker.
+  await pool.query("UPDATE menu_images SET created_at = 100");
+  for (const [id, status] of [[300, "provisional"], [299, "attached"], [298, "delete_pending"]]) {
+    await pool.query("UPDATE menu_images SET status = $1, ready_at = 100, attached_at = CASE WHEN $1 = 'attached' THEN 100 END, detached_at = CASE WHEN $1 = 'delete_pending' THEN 100 END, expires_at = CASE WHEN $1 = 'provisional' THEN 200 END WHERE id = $2", [status, metadata(id).id]);
+  }
+  const beforeAudit = await pool.query("SELECT id, xmin::text FROM menu_images ORDER BY id");
+  const beforeCapacity = await pool.query("SELECT image_count, xmin::text FROM image_upload_capacity");
+  const audit = await readImageAudit();
+  assert.equal(audit.used, 300);
+  assert.equal(audit.limit, 300);
+  assert.equal(audit.recent.length, 25);
+  assert.deepEqual(audit.recent.slice(0, 4), [
+    { id: metadata(300).id, createdAt: 100, status: "provisional" },
+    { id: metadata(299).id, createdAt: 100, status: "attached" },
+    { id: metadata(298).id, createdAt: 100, status: "delete_pending" },
+    { id: metadata(297).id, createdAt: 100, status: "uploading" },
+  ]);
+  assert.ok(audit.recent.every((row) => Object.keys(row).sort().join(",") === "createdAt,id,status"));
+  assert.deepEqual((await pool.query("SELECT id, xmin::text FROM menu_images ORDER BY id")).rows, beforeAudit.rows);
+  assert.deepEqual((await pool.query("SELECT image_count, xmin::text FROM image_upload_capacity")).rows, beforeCapacity.rows);
+  assert.equal(deletedKeys.length, 0);
+  pass("image audit reads quota and bounded lifecycle states without modifying rows");
 
   await pool.query("DELETE FROM menu_images");
   await pool.query("DELETE FROM image_upload_capacity");

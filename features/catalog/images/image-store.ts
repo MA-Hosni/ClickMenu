@@ -12,7 +12,8 @@ import {
   putImageObject,
 } from "../../../lib/s3-storage";
 import { createImageStorage, withinImageDeadline, type ImageMetadata, type ImageMetadataStore, type ImageReservation } from "./image-storage";
-import type { ImageType } from "./images";
+import { MAX_IMAGES, type ImageType } from "./images";
+import { IMAGE_AUDIT_LIMIT, type ImageAudit } from "./image-audit";
 
 const CATALOG_ID = 1;
 const CATALOG_LOCK = 719443;
@@ -21,6 +22,26 @@ function rows<T>(result: unknown): T[] {
   if (!result || typeof result !== "object" || !("rows" in result) || !Array.isArray(result.rows))
     throw new Error("The database driver returned an invalid image lifecycle result.");
   return result.rows as T[];
+}
+
+export async function readImageAudit(): Promise<ImageAudit> {
+  // Read capacity and the bounded list in one PostgreSQL statement snapshot.
+  const result = await getDb().execute(sql`
+    SELECT COALESCE((
+      SELECT image_count FROM image_upload_capacity WHERE catalog_id = ${CATALOG_ID}
+    ), 0) AS used,
+    COALESCE((
+      SELECT json_agg(json_build_object('id', id, 'createdAt', created_at, 'status', status)
+        ORDER BY created_at DESC, id DESC)
+      FROM (
+        SELECT id, created_at, status FROM menu_images
+        WHERE catalog_id = ${CATALOG_ID}
+        ORDER BY created_at DESC, id DESC LIMIT ${IMAGE_AUDIT_LIMIT}
+      ) AS recent
+    ), '[]'::json) AS recent
+  `);
+  const [audit] = rows<Omit<ImageAudit, "limit">>(result);
+  return { used: audit.used, limit: MAX_IMAGES, recent: audit.recent };
 }
 
 function mapRow(row: Record<string, unknown>): ImageMetadata {

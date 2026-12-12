@@ -8,10 +8,11 @@ import {
   sanitizeCart,
   updateCartQuantity,
 } from "../../lib/cart";
+import { useLocale } from "../../lib/use-locale";
 import { copy } from "./i18n/copy";
 import { getDineInStorage, loadDineInCart, saveDineInCart } from "./dine-in-order";
 
-const LANGUAGE_KEY = "tabletap:language";
+
 const RESTAURANT_KEY = "the-hood";
 
 interface ScopedCartState {
@@ -35,7 +36,7 @@ export function useStorefront(
   const [catalog, setCatalog] = useState<Catalog>(
     () => initialCatalog ?? createEmptyCatalog(),
   );
-  const [language, setLanguage] = useState<Language>("en");
+  const [language, setLanguage] = useLocale("storefront");
   const [tableFromLink, setTableFromLink] = useState(tableContext);
   const cartScope = dineInTableToken
     ? `table:${dineInTableToken}`
@@ -53,19 +54,9 @@ export function useStorefront(
   useEffect(() => {
     const controller = new AbortController();
     let live = true;
-    let savedLanguage: string | null = null;
-    try {
-      savedLanguage = localStorage.getItem(LANGUAGE_KEY);
-    } catch {}
     queueMicrotask(() => {
       if (!live) return;
       setTableFromLink(tableContext);
-      if (
-        savedLanguage === "en" ||
-        savedLanguage === "fr" ||
-        savedLanguage === "ar"
-      )
-        setLanguage(savedLanguage);
       if (!initialCatalog || reloadCount > 0) setLoading(true);
       setError("");
     });
@@ -117,14 +108,6 @@ export function useStorefront(
   }, [cartScope, dineInTableToken, initialCatalog, reloadCount, tableContext]);
 
   useEffect(() => {
-    document.documentElement.lang = language;
-    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
-    try {
-      localStorage.setItem(LANGUAGE_KEY, language);
-    } catch {}
-  }, [language]);
-
-  useEffect(() => {
     if (!cartStateCanPersist(cartState, loadedScope, cartScope)) return;
     const storage = getDineInStorage();
     if (storage) {
@@ -167,7 +150,7 @@ export function useStorefront(
   }, [cartScope, setCartState]);
   const changeLanguage = useCallback((next: Language) => {
     setLanguage(next);
-  }, []);
+  }, [setLanguage]);
   const retry = useCallback(() => setReloadCount((count) => count + 1), []);
   const clearNotice = useCallback(() => setNotice(""), []);
 

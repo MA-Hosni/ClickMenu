@@ -200,6 +200,10 @@ Requires the singleton administrator session. Returns a read-only projection of 
 
 Response: `{ "orders": [ { "id": "…", "createdAt": 0, "name": "Guest", "notes": "", "lines": [ { "name": "…", "options": [], "quantity": 1 } ] } ] }`. The legacy records carry no price, no table label, and no currency; the admin shows them, when any exist, as a separate read-only section below the searchable past orders.
 
+### GET /api/admin/images
+
+Requires an administrator session. Returns `{ used, limit, recent }` with the persisted quota and up to 25 rows, newest first by creation time and then ID. Each row contains only `id`, `createdAt` (Unix milliseconds), and `status` (`uploading`, `provisional`, `attached`, or `delete_pending`). The response is uncached. Reading the audit does not start cleanup or contact object storage.
+
 ### POST /api/admin/images
 
 Requires the singleton administrator session and same origin. The body is the JPEG, PNG, or WebP image bytes. Uploads are limited to 700,000 bytes and 300 stored image records. Send a unique `Idempotency-Key` header (16–200 ASCII characters from `!` through `~`, excluding spaces). Identical retries reuse the ID while the provisional image is live or the image is attached. An overlapping attempt or a key reused for different bytes returns 409. A terminal attempt returns 409 with `code: "image_upload_terminal"` and requires a fresh key. After a lost response or an in-progress conflict, retry with the same key and bytes. Success returns 201 with `{ "imageId": "<32 lowercase hexadecimal characters>" }`.

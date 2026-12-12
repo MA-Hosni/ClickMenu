@@ -18,10 +18,11 @@ import {
   type CustomerOrderStatus,
   type CustomerOrderTrackingStatus,
 } from "../../../features/storefront/order-tracking";
+import { useLocale } from "@/lib/use-locale";
 import type { Language } from "../../../lib/types";
 import { copy } from "../../../features/storefront/i18n/copy";
 
-const LANGUAGE_KEY = "tabletap:language";
+
 const STATUS_LABEL: Record<Language, Record<CustomerOrderStatus, keyof typeof copy.en>> = {
   en: {
     pending: "trackingStatusPending",
@@ -50,7 +51,7 @@ const STATUS_LABEL: Record<Language, Record<CustomerOrderStatus, keyof typeof co
 };
 
 export default function CustomerOrderTracking({ orderId }: { orderId: string }) {
-  const [language, setLanguage] = useState<Language>("en");
+  const [language] = useLocale("storefront");
   const [token, setToken] = useState<string | null>(null);
   const [tokenResolved, setTokenResolved] = useState(false);
   const [status, setStatus] = useState<CustomerOrderTrackingStatus | null>(null);
@@ -62,15 +63,7 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
   const t = copy[language];
 
   useEffect(() => {
-    let savedLanguage: Language | null = null;
-    try {
-      const saved = localStorage.getItem(LANGUAGE_KEY);
-      if (saved === "en" || saved === "fr" || saved === "ar") savedLanguage = saved;
-    } catch {
-      // English remains the safe default when browser storage is unavailable.
-    }
     const timer = window.setTimeout(() => {
-      if (savedLanguage) setLanguage(savedLanguage);
       const hash = window.location.hash;
       let capability = hash && hash !== "#" ? trackingTokenFromHash(hash) : null;
       if (!hash || hash === "#") {
@@ -85,11 +78,6 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
     }, 0);
     return () => window.clearTimeout(timer);
   }, [orderId]);
-
-  useEffect(() => {
-    document.documentElement.lang = language;
-    document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
-  }, [language]);
 
   useLayoutEffect(() => {
     requestGate.activate(requestIdentity);
