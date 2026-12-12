@@ -411,10 +411,22 @@ async function photoEditor(isolated, { failUpload = false, loseSave = false } = 
   return { page, requests, choose, save, checkReads: () => assert.equal(prematureRead, false) };
 }
 
-test("discarding a new staged dish leaves later saves free of its file", async ({ isolated }) => {
+test("discarding a reopened new dish keeps its staged photo out of later saves", async ({ isolated }) => {
   const { page, requests, choose, save } = await photoEditor(isolated);
   await page.getByRole("button", { name: "Add dish", exact: true }).click();
   await choose();
+  await page.getByLabel(/Dish name/i).fill("Unsaved photo dish");
+  const price = page.locator('input[inputmode="decimal"]').first();
+  await price.fill("1.2345");
+  await price.press("Tab");
+  await expect(price).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("button", { name: "Done editing", exact: true }).first().click();
+  const editButtons = page.getByRole("button", { name: "Edit", exact: true });
+  await expect(editButtons).toHaveCount(2);
+  await editButtons.last().click();
+  await expect(page.getByLabel(/Dish name/i)).toHaveValue("Unsaved photo dish");
+  await expect(price).toHaveValue("1.2345");
+  await expect(page.locator('img[src^="blob:"]')).toBeVisible();
   assert.deepEqual(requests, []);
   await page.getByRole("button", { name: "Discard dish edits", exact: true }).click();
   await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(1);
@@ -422,8 +434,42 @@ test("discarding a new staged dish leaves later saves free of its file", async (
   await page.getByLabel(/Dish name/i).fill("Updated sandwich");
   await save();
   await expect.poll(() => requests.length).toBe(1);
+  await expect(page.getByText("Your menu is saved. Customers can see the latest version.")).toBeVisible();
   assert.equal(requests[0][0], "save");
   assert.equal(requests[0][1].items.length, 1);
+  assert.equal(requests[0][1].items[0].name.en, "Updated sandwich");
+  assert.equal(requests[0][1].items[0].image.imageId, "a".repeat(32));
+  isolated.assertIsolated();
+});
+
+test("discard after saving a new dish in its open editor keeps the saved dish", async ({ isolated }) => {
+  const { page, requests, save } = await photoEditor(isolated);
+  await page.getByRole("button", { name: "Add dish", exact: true }).click();
+  await page.getByLabel(/Dish name/i).fill("Newly saved dish");
+  await save();
+  await expect(page.getByText("Your menu is saved. Customers can see the latest version.")).toBeVisible();
+  await page.getByLabel(/Dish name/i).fill("Unwanted edit");
+  await page.getByRole("button", { name: "Discard dish edits", exact: true }).click();
+  await expect(page.getByRole("strong").filter({ hasText: "Newly saved dish" })).toBeVisible();
+  await expect(page.getByText("Unwanted edit", { exact: true })).toHaveCount(0);
+  assert.deepEqual(requests.map(([kind]) => kind), ["save"]);
+  isolated.assertIsolated();
+});
+
+test("discard restores the prior draft of an already saved dish", async ({ isolated }) => {
+  const { page, requests, choose, save } = await photoEditor(isolated);
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
+  await edit.click();
+  await page.getByLabel(/Dish name/i).fill("Earlier draft");
+  await page.getByRole("button", { name: "Done editing", exact: true }).first().click();
+  await edit.click();
+  await page.getByLabel(/Dish name/i).fill("Unwanted draft");
+  await choose();
+  await page.getByRole("button", { name: "Discard dish edits", exact: true }).click();
+  await save();
+  await expect(page.getByText("Your menu is saved. Customers can see the latest version.")).toBeVisible();
+  assert.deepEqual(requests.map(([kind]) => kind), ["save"]);
+  assert.equal(requests[0][1].items[0].name.en, "Earlier draft");
   assert.equal(requests[0][1].items[0].image.imageId, "a".repeat(32));
   isolated.assertIsolated();
 });

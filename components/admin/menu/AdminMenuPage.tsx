@@ -58,16 +58,17 @@ function MenuWorkspace() {
   function discardDish() {
     if (!editing) return;
     const { id } = editing;
-    const savedSinceOpening = saved.revision !== editing.revision;
-    const original = savedSinceOpening ? saved.items.find((item) => item.id === id) : editing.original;
+    const savedItem = saved.items.find((item) => item.id === id);
+    const restoreOpeningDraft = savedItem !== undefined && saved.revision === editing.revision;
+    const original = restoreOpeningDraft ? editing.original : savedItem;
     updateCatalog((current) => ({
       ...current,
       items: original
         ? current.items.map((item) => item.id === id ? original : item)
         : current.items.filter((item) => item.id !== id),
     }));
-    setPhotoDraft(id, savedSinceOpening ? undefined : editing.photo);
-    restoreDishPrices(id, savedSinceOpening ? new Map() : editing.prices);
+    setPhotoDraft(id, restoreOpeningDraft ? editing.photo : undefined);
+    restoreDishPrices(id, restoreOpeningDraft ? editing.prices : new Map());
     setEditing(null);
   }
 
