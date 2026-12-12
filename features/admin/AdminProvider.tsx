@@ -186,7 +186,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     const submittedDraft = structuredClone(catalog);
     let checked: Catalog;
     try {
-      checked = validateCatalog(submittedDraft);
+      checked = validateCatalog({
+        ...submittedDraft,
+        items: submittedDraft.items.map((item) => photoDrafts.has(item.id) ? { ...item, image: null } : item),
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.errorFields);
       return;

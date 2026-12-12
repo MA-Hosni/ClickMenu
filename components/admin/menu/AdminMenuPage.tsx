@@ -16,13 +16,14 @@ export default function AdminMenuPage() {
 }
 
 function MenuWorkspace() {
-  const { user, catalog, saved, uiLanguage, t, updateCatalog, clearNotice, priceDrafts, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
+  const { user, catalog, saved, saving, uiLanguage, t, updateCatalog, clearNotice, priceDrafts, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
   const [filter, setFilter] = useState<Category | "all">("all");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<{
     id: string;
     original: MenuItem | null;
     revision: number;
+    openedDuringSave?: boolean;
     photo?: PhotoDraft;
     prices: ReadonlyMap<string, string>;
   } | null>(null);
@@ -59,7 +60,11 @@ function MenuWorkspace() {
     if (!editing) return;
     const { id } = editing;
     const savedItem = saved.items.find((item) => item.id === id);
-    const restoreOpeningDraft = savedItem !== undefined && saved.revision === editing.revision;
+    // A pending save can advance the revision after a newer draft was reopened.
+    const restoreOpeningDraft = savedItem !== undefined && (
+      saved.revision === editing.revision ||
+      (editing.openedDuringSave && saved.revision === editing.revision + 1)
+    );
     const original = restoreOpeningDraft ? editing.original : savedItem;
     updateCatalog((current) => ({
       ...current,
@@ -72,44 +77,43 @@ function MenuWorkspace() {
     setEditing(null);
   }
 
-  if (selected && editing) {
-    return (
-      <MenuItemEditor
-        key={selected.id}
-        item={selected}
-        onBack={() => setEditing(null)}
-        onDiscard={discardDish}
-      />
-    );
-  }
-
   return (
     <>
-      <TndPriceReview />
-      <MenuItemList
-        categories={catalog.categories}
-        items={items}
-        filter={filter}
-        search={search}
-        onFilterChange={setFilter}
-        onSearchChange={setSearch}
-        onShowAll={() => {
-          setSearch("");
-          setFilter("all");
-        }}
-        onAddItem={addItem}
-        onSelectItem={(id) => {
-          const item = catalog.items.find((row) => row.id === id);
-          if (!item) return;
-          setEditing({
-            id,
-            original: item,
-            revision: saved.revision,
-            photo: photoDrafts.get(id),
-            prices: new Map([...priceDrafts].filter(([key]) => key === id || key.startsWith(id + "/"))),
-          });
-        }}
-      />
+      <div hidden={Boolean(selected)}><TndPriceReview /></div>
+      {selected && editing ? (
+        <MenuItemEditor
+          key={selected.id}
+          item={selected}
+          onBack={() => setEditing(null)}
+          onDiscard={discardDish}
+        />
+      ) : (
+        <MenuItemList
+          categories={catalog.categories}
+          items={items}
+          filter={filter}
+          search={search}
+          onFilterChange={setFilter}
+          onSearchChange={setSearch}
+          onShowAll={() => {
+            setSearch("");
+            setFilter("all");
+          }}
+          onAddItem={addItem}
+          onSelectItem={(id) => {
+            const item = catalog.items.find((row) => row.id === id);
+            if (!item) return;
+            setEditing({
+              id,
+              original: item,
+              revision: saved.revision,
+              openedDuringSave: saving,
+              photo: photoDrafts.get(id),
+              prices: new Map([...priceDrafts].filter(([key]) => key === id || key.startsWith(id + "/"))),
+            });
+          }}
+        />
+      )}
     </>
   );
 }

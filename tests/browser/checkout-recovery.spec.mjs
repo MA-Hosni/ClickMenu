@@ -345,7 +345,7 @@ test("carries forward legacy locale, switches language and keeps separate admin 
   isolated.assertIsolated();
 });
 
-async function photoEditor(isolated, { failUpload = false, loseSave = false } = {}) {
+async function photoEditor(isolated, { failUpload = false, loseSave = false, beforeSave, secondDish = false, reviewPost } = {}) {
   const page = await isolated.context.newPage();
   const imageId = "a".repeat(32);
   let catalog = {
@@ -357,14 +357,33 @@ async function photoEditor(isolated, { failUpload = false, loseSave = false } = 
       tags: [], dietaryFlags: [], available: true, options: [],
     }],
   };
+  if (secondDish) catalog.items.push({ ...catalog.items[0], id: "other-dish", name: { en: "Other dish", fr: "", ar: "" } });
+  let review = { revision: 1, reviewedRevision: null, reviewedAt: null };
+  let reviewReads = 0;
+  let catalogReads = 0;
   const requests = [];
   const mock = (path, response) => page.route(new URL(path, baseURL).href, (route) => route.fulfill({ json: response }));
   await mock("/api/me", { user: { name: "Admin" } });
-  await mock("/api/admin/catalog/review", { revision: 1, reviewedRevision: 1 });
+  await page.route(new URL("/api/admin/catalog/review", baseURL).href, async (route) => {
+    if (route.request().method() === "GET") {
+      reviewReads += 1;
+      return route.fulfill({ json: review });
+    }
+    assert.ok(reviewPost, "Unexpected review POST");
+    const status = await reviewPost();
+    review = status === 409
+      ? { revision: 2, reviewedRevision: null, reviewedAt: null }
+      : { revision: 1, reviewedRevision: 1, reviewedAt: 1800000000000 };
+    return route.fulfill({ status, json: review });
+  });
   await page.route(new URL("/api/admin/catalog", baseURL).href, async (route) => {
-    if (route.request().method() === "GET") return route.fulfill({ json: catalog });
+    if (route.request().method() === "GET") {
+      catalogReads += 1;
+      return route.fulfill({ json: catalog });
+    }
     const submitted = route.request().postDataJSON();
     requests.push(["save", submitted]);
+    await beforeSave?.();
     catalog = { ...submitted, revision: submitted.revision + 1 };
     if (loseSave) {
       loseSave = false;
@@ -395,20 +414,20 @@ async function photoEditor(isolated, { failUpload = false, loseSave = false } = 
   });
   const menu = await page.goto("/admin/menu");
   assert.match(menu.headers()["content-security-policy"], /img-src [^;]*blob:/);
-  await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
-  const choose = async () => {
-    const png = await page.evaluate(() => {
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(secondDish ? 2 : 1);
+  const choose = async (width = 4) => {
+    const png = await page.evaluate((size) => {
       const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 4;
+      canvas.width = canvas.height = size;
       return canvas.toDataURL("image/png").split(",")[1];
-    });
+    }, width);
     await page.locator('input[type="file"]').setInputFiles({ name: "dish.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
     const preview = page.locator('img[src^="blob:"]');
     await expect(preview).toBeVisible();
-    await expect.poll(() => preview.evaluate((image) => image.naturalWidth)).toBe(4);
+    await expect.poll(() => preview.evaluate((image) => image.naturalWidth)).toBe(width);
   };
   const save = () => page.getByRole("button", { name: "Save changes", exact: true }).click();
-  return { page, requests, choose, save, checkReads: () => assert.equal(prematureRead, false) };
+  return { page, requests, choose, save, reviewReads: () => reviewReads, catalogReads: () => catalogReads, checkReads: () => assert.equal(prematureRead, false) };
 }
 
 test("discarding a reopened new dish keeps its staged photo out of later saves", async ({ isolated }) => {
@@ -471,6 +490,94 @@ test("discard restores the prior draft of an already saved dish", async ({ isola
   assert.deepEqual(requests.map(([kind]) => kind), ["save"]);
   assert.equal(requests[0][1].items[0].name.en, "Earlier draft");
   assert.equal(requests[0][1].items[0].image.imageId, "a".repeat(32));
+  isolated.assertIsolated();
+});
+
+test("staged replacement supersedes only its own invalid photo URL", async ({ isolated }) => {
+  const { page, requests, choose, save } = await photoEditor(isolated, { secondDish: true });
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
+  const setLink = async (url) => {
+    if (!await page.getByRole("textbox", { name: "Photo link" }).isVisible())
+      await page.getByRole("button", { name: "Use a link instead" }).click();
+    await page.getByRole("textbox", { name: "Photo link" }).fill(url);
+  };
+  await edit.last().click();
+  await setLink("bad-other-url");
+  await page.getByRole("button", { name: "Done editing", exact: true }).first().click();
+  await edit.first().click();
+  await setLink("bad-replaced-url");
+  await choose();
+  await save();
+  await expect(page.getByRole("alert").filter({ hasText: /image|photo/i })).toBeVisible();
+  assert.deepEqual(requests, []);
+  await page.getByRole("button", { name: "Done editing", exact: true }).first().click();
+  await edit.last().click();
+  await setLink("");
+  await save();
+  await expect.poll(() => requests.map(([kind]) => kind)).toEqual(["upload", "save"]);
+  assert.deepEqual(requests[1][1].items.map(({ image }) => image), [{ kind: "uploaded", imageId: "b".repeat(32) }, null]);
+  isolated.assertIsolated();
+});
+
+for (const status of [200, 409]) {
+  test(`price review ${status} refreshes status without losing newer drafts`, async ({ isolated }) => {
+    const pending = Promise.withResolvers();
+    const started = Promise.withResolvers();
+    const { page, requests, choose, reviewReads, catalogReads } = await photoEditor(isolated, {
+      reviewPost() { started.resolve(); return pending.promise; },
+    });
+    const initialCatalogReads = catalogReads();
+    const initialReviewReads = reviewReads();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByRole("button", { name: "I checked every TND price" }).click();
+    await started.promise;
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByLabel(/Dish name/i).fill("Changed during review");
+    await choose();
+    pending.resolve(status);
+    await expect.poll(reviewReads).toBeGreaterThan(initialReviewReads);
+    await expect(page.locator('img[src^="blob:"]')).toBeVisible();
+    await expect(page.getByLabel(/Dish name/i)).toHaveValue("Changed during review");
+    await page.getByRole("button", { name: "Done editing", exact: true }).first().click();
+    if (status === 409) {
+      await expect(page.getByText(/The saved catalog changed\./)).toBeVisible();
+      page.once("dialog", (dialog) => dialog.dismiss());
+      await page.getByRole("button", { name: "Reload saved menu" }).click();
+      await expect(page.getByRole("strong").filter({ hasText: "Changed during review" })).toBeVisible();
+    } else {
+      await expect(page.getByText("This saved TND revision has been marked reviewed.")).toBeVisible();
+    }
+    assert.equal(catalogReads(), initialCatalogReads);
+    assert.deepEqual(requests, []);
+    isolated.assertIsolated();
+  });
+}
+
+test("discard keeps the newer dish and photo present when reopened during an earlier save", async ({ isolated }) => {
+  const pending = Promise.withResolvers();
+  const { page, choose, requests, save } = await photoEditor(isolated, { beforeSave: () => pending.promise });
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
+  await edit.click();
+  await choose();
+  await save();
+  await expect.poll(() => requests.map(([kind]) => kind)).toEqual(["upload", "save"]);
+  await page.getByLabel(/Dish name/i).fill("Newer reopening draft");
+  await choose(5);
+  await page.getByRole("button", { name: "Done editing", exact: true }).first().click();
+  await edit.click();
+  await expect(page.getByLabel(/Dish name/i)).toHaveValue("Newer reopening draft");
+  await page.getByLabel(/Dish name/i).fill("Discard this later edit");
+  await choose(6);
+  pending.resolve();
+  await expect(page.getByRole("button", { name: "Discard dish edits" })).toBeEnabled();
+  await page.getByRole("button", { name: "Discard dish edits" }).click();
+  await edit.click();
+  await expect(page.getByLabel(/Dish name/i)).toHaveValue("Newer reopening draft");
+  await expect.poll(() => page.locator('img[src^="blob:"]').evaluate((image) => image.naturalWidth)).toBe(5);
+  await save();
+  await expect.poll(() => requests.map(([kind]) => kind)).toEqual(["upload", "save", "upload", "save"]);
+  assert.notEqual(requests[2][1], requests[0][1]);
+  assert.equal(requests[3][1].items[0].name.en, "Newer reopening draft");
   isolated.assertIsolated();
 });
 
