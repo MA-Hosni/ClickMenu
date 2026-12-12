@@ -1,6 +1,31 @@
 # Deployment and operations
 
-This guide describes the current application requirements without assuming a hosting provider.
+## Vercel release path
+
+Read-only verification on 12 December 2026 found a Ready Git-triggered Production deployment for `main` at `97dc2c2` and a Ready Preview deployment for PR #32 at `e67d300`. The project uses the Next.js preset and Node.js 26.x. Both build logs show `next build` with no migration step. GitHub Actions runs quality and disposable database tests. It has no deployment or live migration step. The observed build path does not establish whether Production domain assignment waits for Actions. Confirm this in Vercel before scheduling a schema-sensitive merge. [Vercel Git deployments](https://vercel.com/docs/git)
+
+### Neon migrations and environment separation
+
+- Apply reviewed migrations as an explicit release step from the release commit. Confirm the Neon project, branch, database and migration ledger before running `npm run db:migrate` with the intended direct `DATABASE_URL`. Drizzle records changes in `public.__drizzle_migrations`. The default Neon runtime uses `DATABASE_URL_POOLED`. Verify that both URLs target the same database in each environment. Run compatible additive migrations before new code needs them. Schedule incompatible changes and traffic cutover together.
+- The visible Vercel entries for `DATABASE_URL`, `DATABASE_URL_POOLED` and the S3 endpoint and credentials are scoped to both Preview and Production. This is evidence of shared configuration scope. Verify effective destinations and any overrides privately before running write tests. Give Preview its own Neon database or branch with synthetic data and an independent private storage destination. The adapter uses the bucket name `uploads` in every environment, so isolate it using a separate S3 account or endpoint namespace and credentials restricted to that namespace. Keep direct and pooled URLs, storage credentials and cron credentials scoped to their intended environments.
+- Before release, capture the current deployment ID and schema version, confirm the recovery window and rehearse recovery on an isolated copy. If the previous build can read and write the current schema, roll back the Vercel deployment and check its saved environment and cron configuration. Vercel reassigns traffic to an earlier build. Database schema, rows and stored objects keep their current state. For incompatible changes, prefer a forward repair. If database restore is necessary, restore to a separate Neon branch first, verify the matching build and reconcile writes and image references before any approved cutover. Check the menu, admin sign-in, authorized readiness and image serving afterward. [Vercel Instant Rollback](https://vercel.com/docs/instant-rollback)
+
+### Preview link metadata
+
+Enable automatic exposure of Vercel system variables. When `VERCEL_ENV=preview` and `VERCEL_URL` is a generated `vercel.app` hostname, relative Open Graph URLs use that deployment's HTTPS origin. Otherwise metadata uses `SITE_URL` with a local development fallback. Check a rendered `/menu` response with an uploaded dish image and verify `og:image` points to the intended HTTPS deployment. If Preview protection is enabled, external social crawlers may be unable to retrieve that image. Mutation authorization continues to use its explicit origin configuration. [Vercel system variables](https://vercel.com/docs/environment-variables/system-environment-variables)
+
+### Liveness and database readiness
+
+The repository defines no automated consumer of `/api/health/db`. The only references are its implementation, API and operations documentation, project structure and the register. A 30-minute Vercel Production log query on 12 December 2026 returned no matching requests. Ask the owner to check external monitors and a full polling cycle before changing the route.
+
+Public liveness should return a small uncached HTTP response when the deployed application can handle requests. It should avoid PostgreSQL, storage and service identifiers. Database readiness should use an authenticated, uncached probe with a bounded query and a generic unavailable response. Use a dedicated scoped credential for a monitor that needs readiness. Before restricting the existing endpoint, migrate any confirmed consumer and verify both its normal and outage alerts. The existing database endpoint stays available during this inventory.
+
+### Isolated deployment verification for image cleanup
+
+1. Use a separate Vercel project with a disposable Neon database, synthetic catalog and isolated private `uploads` storage namespace. Verify direct and pooled targets, storage scope and cron credentials before any write. Vercel schedules cron for a project's Production deployments, so use the test project's Production target for this check. The live project is outside this rehearsal. [Vercel Cron Jobs](https://vercel.com/docs/cron-jobs/quickstart)
+2. In that environment, open a dish in the admin editor, upload a photo, save and verify it in a fresh public menu load. Replace it and save again. Confirm the new image renders and the old image loses its catalog reference. Remove the replacement and save. Verify menu and capacity behavior with uncached requests. Also share an image across two dishes and verify that removing one reference leaves the image available.
+3. For a manual smoke test, use the authenticated same-origin cleanup POST and record the results as manual. Prepare another detached image for the scheduler test. Leave its cleanup to the scheduler and avoid further uploads, which can also trigger cleanup.
+4. At the daily 00:00 UTC window, capture the Cron Job invocation from Vercel logs, including deployment, timestamp, request ID and successful GET status. Hobby scheduling can run during the following 59 minutes. Verify the detached object disappears from storage, its metadata is removed and quota decreases exactly once. Record sanitized before-and-after counts separately from the manual POST. A successful manual request does not establish that the schedule ran.
 
 ## Runtime requirements
 
