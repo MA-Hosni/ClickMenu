@@ -553,6 +553,35 @@ for (const status of [200, 409]) {
   });
 }
 
+test("discard after reopening during save keeps the committed photo and a clean menu", async ({ isolated }) => {
+  const pending = Promise.withResolvers();
+  const { page, choose, requests, save } = await photoEditor(isolated, { beforeSave: () => pending.promise });
+  const edit = page.getByRole("button", { name: "Edit", exact: true });
+  const preview = page.locator('img[src^="blob:"]');
+  const savedPhoto = page.locator(`img[src="/api/images/${"b".repeat(32)}"]`);
+  await edit.click();
+  await choose();
+  await save();
+  await expect.poll(() => requests.map(([kind]) => kind)).toEqual(["upload", "save"]);
+  await page.getByRole("button", { name: "Done editing", exact: true }).first().click();
+  await edit.click();
+  await expect(preview).toBeVisible();
+  pending.resolve();
+  await expect(savedPhoto).toBeVisible();
+  await page.getByRole("button", { name: "Discard dish edits" }).click();
+  await expect(savedPhoto).toBeVisible();
+  await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeDisabled();
+  await edit.click();
+  await expect(preview).toHaveCount(0);
+  await expect(savedPhoto).toBeVisible();
+  await page.getByLabel(/Dish name/i).fill("Later name edit");
+  await save();
+  await expect.poll(() => requests.map(([kind]) => kind)).toEqual(["upload", "save", "save"]);
+  assert.equal(requests[2][1].items[0].name.en, "Later name edit");
+  assert.deepEqual(requests[2][1].items[0].image, { kind: "uploaded", imageId: "b".repeat(32) });
+  isolated.assertIsolated();
+});
+
 test("discard keeps the newer dish and photo present when reopened during an earlier save", async ({ isolated }) => {
   const pending = Promise.withResolvers();
   const { page, choose, requests, save } = await photoEditor(isolated, { beforeSave: () => pending.promise });

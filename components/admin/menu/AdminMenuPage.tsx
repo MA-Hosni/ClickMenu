@@ -65,14 +65,18 @@ function MenuWorkspace() {
       saved.revision === editing.revision ||
       (editing.openedDuringSave && saved.revision === editing.revision + 1)
     );
-    const original = restoreOpeningDraft ? editing.original : savedItem;
+    const openingPhoto = restoreOpeningDraft ? editing.photo : undefined;
+    let original = restoreOpeningDraft ? editing.original : savedItem;
+    if (original && openingPhoto?.committedImageId) {
+      original = { ...original, image: { kind: "uploaded", imageId: openingPhoto.committedImageId } };
+    }
     updateCatalog((current) => ({
       ...current,
       items: original
         ? current.items.map((item) => item.id === id ? original : item)
         : current.items.filter((item) => item.id !== id),
     }));
-    setPhotoDraft(id, restoreOpeningDraft ? editing.photo : undefined);
+    setPhotoDraft(id, openingPhoto?.committedImageId ? undefined : openingPhoto);
     restoreDishPrices(id, restoreOpeningDraft ? editing.prices : new Map());
     setEditing(null);
   }

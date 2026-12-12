@@ -200,6 +200,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       const remaining = new Map(currentPhotos.current);
       const accepted = new Set<string>();
       for (const [id, draft] of photos) {
+        // An open editor may still hold this exact draft in its Discard snapshot.
+        const image = result.items.find((item) => item.id === id)?.image;
+        if (image?.kind === "uploaded") draft.committedImageId = image.imageId;
         if (remaining.get(id) !== draft) continue;
         accepted.add(id);
         remaining.delete(id);

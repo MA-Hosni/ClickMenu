@@ -29,6 +29,7 @@ export type PhotoDraft = {
   key: string;
   jpeg?: Blob;
   uploaded?: { imageId: string; retryAfter: number };
+  committedImageId?: string;
 };
 
 export async function uploadPhotoDraft(draft: PhotoDraft, fallback: string): Promise<string> {
