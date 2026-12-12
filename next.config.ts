@@ -1,6 +1,6 @@
 import type { NextConfig } from "next"
 
-function securityHeaders() {
+function securityHeaders(localPhotoPreview = false) {
   const development = process.env.NODE_ENV === "development"
   const enforceCsp = process.env.SECURITY_HEADERS_CSP_MODE === "enforce"
   const csp = [
@@ -11,7 +11,7 @@ function securityHeaders() {
     "form-action 'self'",
     `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' https:",
+    `img-src 'self' https:${localPhotoPreview ? " blob:" : ""}`,
     "font-src 'self'",
     "connect-src 'self'",
     "frame-src 'none'",
@@ -44,6 +44,7 @@ const nextConfig: NextConfig = {
     const globalHeaders = securityHeaders()
     return [
       { source: "/:path*", headers: globalHeaders },
+      { source: "/admin/:path*", headers: securityHeaders(true) },
       {
         source: "/api/images/:id",
         headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; sandbox" }],

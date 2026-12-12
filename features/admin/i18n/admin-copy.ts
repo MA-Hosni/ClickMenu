@@ -7,20 +7,6 @@ import { formatDineInTableLabel } from "./dine-in-table-label";
 
 /** Owner dashboard wording. Customer wording lives in features/storefront/i18n. */
 const en = {
-  imageAudit: {
-    title: "Image audit",
-    note: "Unattached images and images awaiting cleanup use capacity until cleanup completes.",
-    refresh: "Refresh",
-    loading: "Loading images…",
-    failed: "Could not load the image audit.",
-    empty: "No uploads yet.",
-    capacity: (used: number, limit: number) => `Capacity used (${used} / ${limit})`,
-    recent: (limit: number) => `Most recent uploads (${limit})`,
-    uploading: "Uploading",
-    provisional: "Unattached",
-    attached: "Attached",
-    delete_pending: "Pending cleanup",
-  },
   languageName: "English",
   dashboardLanguage: "Dashboard language",
   // Navigation and frame
@@ -261,7 +247,9 @@ const en = {
   confirmDelete: (name: string) =>
     `Remove “${name}” from the menu? Save your menu to publish this change.`,
   // Dish editor
-  backToDishes: "Back to dishes",
+  discardDishEdits: "Discard dish edits",
+  stagedPhotoHint: "Done editing keeps the draft. Save your menu to upload and publish the photo.",
+  choosePhoto: "Choose photo",
   editTranslation: "Edit translation",
   dishName: "Dish name",
   description: "Description",
@@ -323,8 +311,6 @@ const en = {
   // Photo
   photo: "Photo",
   removePhoto: "Remove photo",
-  uploadPhoto: "Upload a photo",
-  uploading: "Uploading…",
   useLink: "Use a link instead",
   photoLink: "Photo link",
   photoHint:
@@ -371,20 +357,6 @@ const en = {
 export type AdminCopy = typeof en;
 const fr: AdminCopy = {
   ...en,
-  imageAudit: {
-    title: "Suivi des images",
-    note: "Les images non associées ou en attente de nettoyage occupent de la place jusqu’à la fin du nettoyage.",
-    refresh: "Actualiser",
-    loading: "Chargement des images…",
-    failed: "Impossible de charger le suivi des images.",
-    empty: "Aucune image téléversée.",
-    capacity: (used: number, limit: number) => `Capacité utilisée (${used} / ${limit})`,
-    recent: (limit: number) => `Derniers téléversements (${limit})`,
-    uploading: "Téléversement en cours",
-    provisional: "Non associée",
-    attached: "Associée",
-    delete_pending: "En attente de nettoyage",
-  },
   languageName: "Français",
   demoRestaurant: "The Hood",
   introOrders: "Gérez les commandes sur place et suivez leur avancement.",
@@ -584,7 +556,9 @@ const fr: AdminCopy = {
   newExtra: "Nouveau supplément",
   confirmDelete: (name) =>
     `Retirer « ${name} » de la carte ? Enregistrez pour publier ce changement.`,
-  backToDishes: "Retour aux plats",
+  discardDishEdits: "Annuler les modifications du plat",
+  stagedPhotoHint: "Terminer conserve le brouillon. Enregistrez la carte pour envoyer et publier la photo.",
+  choosePhoto: "Choisir une photo",
   editTranslation: "Langue modifiée",
   dishName: "Nom du plat",
   description: "Description",
@@ -644,8 +618,6 @@ const fr: AdminCopy = {
     "Déplacez ou supprimez ses plats avant de retirer cette rubrique.",
   photo: "Photo",
   removePhoto: "Supprimer la photo",
-  uploadPhoto: "Ajouter une photo",
-  uploading: "Envoi…",
   useLink: "Utiliser un lien",
   photoLink: "Lien de la photo",
   photoHint:
@@ -664,20 +636,6 @@ const fr: AdminCopy = {
 
 const ar: AdminCopy = {
   ...en,
-  imageAudit: {
-    title: "مراجعة الصور",
-    note: "تشغل الصور غير المرتبطة والصور بانتظار التنظيف جزءًا من السعة حتى يكتمل التنظيف.",
-    refresh: "تحديث",
-    loading: "جارٍ تحميل الصور…",
-    failed: "تعذّر تحميل مراجعة الصور.",
-    empty: "لم تُرفع أي صور بعد.",
-    capacity: (used: number, limit: number) => `السعة المستخدمة (${used} / ${limit})`,
-    recent: (limit: number) => `أحدث الصور المرفوعة (${limit})`,
-    uploading: "جارٍ الرفع",
-    provisional: "غير مرتبطة",
-    attached: "مرتبطة",
-    delete_pending: "بانتظار التنظيف",
-  },
   languageName: "العربية",
   dashboardLanguage: "لغة لوحة التحكم",
   workspace: "مساحة المطعم",
@@ -922,7 +880,9 @@ const ar: AdminCopy = {
   newExtra: "إضافة جديدة",
   confirmDelete: (name) =>
     `حذف «${name}» من القائمة؟ احفظ قائمتك لنشر هذا التغيير.`,
-  backToDishes: "العودة إلى الأطباق",
+  discardDishEdits: "تجاهل تعديلات الطبق",
+  stagedPhotoHint: "إنهاء التحرير يحتفظ بالمسودة. احفظ القائمة لرفع الصورة ونشرها.",
+  choosePhoto: "اختيار صورة",
   editTranslation: "لغة التعديل",
   dishName: "اسم الطبق",
   description: "الوصف",
@@ -977,8 +937,6 @@ const ar: AdminCopy = {
   sectionInUse: "انقل أطباق هذا القسم أو احذفها قبل حذفه.",
   photo: "الصورة",
   removePhoto: "إزالة الصورة",
-  uploadPhoto: "رفع صورة",
-  uploading: "جارٍ الرفع…",
   useLink: "استخدام رابط بدلًا من ذلك",
   photoLink: "رابط الصورة",
   photoHint: "التقط صورة أو اخترها. نعدّل حجمها للقائمة. احفظ قائمتك لنشرها.",

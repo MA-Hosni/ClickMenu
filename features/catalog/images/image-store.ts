@@ -12,8 +12,7 @@ import {
   putImageObject,
 } from "../../../lib/s3-storage";
 import { createImageStorage, withinImageDeadline, type ImageMetadata, type ImageMetadataStore, type ImageReservation } from "./image-storage";
-import { MAX_IMAGES, type ImageType } from "./images";
-import { IMAGE_AUDIT_LIMIT, type ImageAudit } from "./image-audit";
+import type { ImageType } from "./images";
 
 const CATALOG_ID = 1;
 const CATALOG_LOCK = 719443;
@@ -24,38 +23,9 @@ function rows<T>(result: unknown): T[] {
   return result.rows as T[];
 }
 
-export async function readImageAudit(): Promise<ImageAudit> {
-  // Read capacity and the bounded list in one PostgreSQL statement snapshot.
-  const result = await getDb().execute(sql`
-    SELECT COALESCE((
-      SELECT image_count FROM image_upload_capacity WHERE catalog_id = ${CATALOG_ID}
-    ), 0) AS used,
-    COALESCE((
-      SELECT json_agg(json_build_object('id', id, 'createdAt', created_at, 'status', status)
-        ORDER BY created_at DESC, id DESC)
-      FROM (
-        SELECT id, created_at, status FROM menu_images
-        WHERE catalog_id = ${CATALOG_ID}
-        ORDER BY created_at DESC, id DESC LIMIT ${IMAGE_AUDIT_LIMIT}
-      ) AS recent
-    ), '[]'::json) AS recent
-  `);
-  const [audit] = rows<Omit<ImageAudit, "limit">>(result);
-  return { used: audit.used, limit: MAX_IMAGES, recent: audit.recent };
-}
-
-function mapRow(row: Record<string, unknown>): ImageMetadata {
-  return {
-    id: String(row.id), catalogId: Number(row.catalog_id), objectKey: String(row.object_key),
-    contentType: row.content_type as ImageType, byteLength: Number(row.byte_length),
-    status: row.status as ImageMetadata["status"], uploadRequestHash: String(row.upload_request_hash),
-    contentSha256: String(row.content_sha256), createdAt: Number(row.created_at),
-    readyAt: row.ready_at === null ? null : Number(row.ready_at),
-    attachedAt: row.attached_at === null ? null : Number(row.attached_at),
-    detachedAt: row.detached_at === null ? null : Number(row.detached_at),
-    expiresAt: row.expires_at === null ? null : Number(row.expires_at),
-    cleanupAttempts: Number(row.cleanup_attempts),
-  };
+function mapImageRow(row: typeof menuImages.$inferSelect): ImageMetadata {
+  // The database constrains this column to the supported image MIME types.
+  return { ...row, contentType: row.contentType as ImageType };
 }
 
 async function lockCatalog(transaction: DatabaseTransaction) {
@@ -98,7 +68,7 @@ export function createPostgresImageMetadataStore(dependencies: {
       const [existing] = await transaction.select().from(menuImages)
         .where(and(eq(menuImages.catalogId, metadata.catalogId), eq(menuImages.uploadRequestHash, metadata.uploadRequestHash)))
         .for("update").limit(1);
-      if (existing) return { kind: "existing", image: mapRow(existing as unknown as Record<string, unknown>) };
+      if (existing) return { kind: "existing", image: mapImageRow(existing) };
       const result = await transaction.execute(sql`
         WITH capacity AS (
           INSERT INTO image_upload_capacity (catalog_id, image_count)
@@ -129,7 +99,7 @@ export function createPostgresImageMetadataStore(dependencies: {
   },
   async get(id) {
     const [row] = await database().select().from(menuImages).where(eq(menuImages.id, id)).limit(1);
-    return row ? mapRow(row as unknown as Record<string, unknown>) : null;
+    return row ? mapImageRow(row) : null;
   },
   };
 }

@@ -16,7 +16,9 @@ export async function generateCheckoutFixture(directory, root) {
     "app/browser-test/health/route.js": 'export { GET } from "@/tests/browser/health-route";',
     "app/t/[token]/page.jsx": 'export { default } from "@/app/t/[token]/page";',
     "app/track/[orderId]/page.jsx": 'export { default } from "@/app/track/[orderId]/page";',
-    "next.config.mjs": `export default {
+    "next.config.mjs": `import productionConfig from "../next.config.ts";
+    export default {
+      headers: productionConfig.headers,
       devIndicators: false,
       webpack(config) {
         Object.assign(config.resolve.alias, ${JSON.stringify({

@@ -305,6 +305,23 @@ describe("admin catalog", () => {
     assert.notDeepEqual(reconciled, saved);
   });
 
+  it("adopts only the submitted photo while preserving newer dish edits and photo replacements", () => {
+    const submitted = createTestCatalog();
+    const dishId = submitted.items[0].id;
+    const saved = structuredClone(submitted);
+    saved.revision += 1;
+    saved.items[0].image = { kind: "uploaded", imageId: "a".repeat(32) };
+    const current = structuredClone(submitted);
+    current.items[0].name.en = "Edited during save";
+    const photos = new Map([[dishId, {}]]);
+    const accepted = reconcileCatalogSave(current, submitted, saved, photos);
+    assert.deepEqual(accepted.items[0].image, saved.items[0].image);
+    assert.equal(accepted.items[0].name.en, "Edited during save");
+    const replaced = reconcileCatalogSave(current, submitted, saved, photos, new Set());
+    assert.deepEqual(replaced.items[0].image, current.items[0].image);
+    assert.equal(replaced.revision, saved.revision);
+  });
+
   it("creates and retrieves one catalog through the singleton persistence adapter", async () => {
     let row = null;
     const store = createCatalogOperations({
@@ -361,7 +378,7 @@ describe("admin catalog", () => {
     const photoFieldSource = readFileSync(new URL("../../../components/admin/menu/PhotoField.tsx", import.meta.url), "utf8");
     assert.match(newDishSource, /image: null/u);
     assert.match(adminListSource, /<DishPhoto[\s\S]*?src=\{item\.image\}/u);
-    assert.match(adminEditorSource, /<DishPhoto[\s\S]*?src=\{item\.image\}/u);
+    assert.match(adminEditorSource, /<AdminDishPhoto[\s\S]*?src=\{item\.image\}/u);
     assert.match(placeholderSource, /if \(!src \|\| failed\)/u);
     assert.doesNotMatch(placeholderSource, /src\s*=\s*["'][^"']+\.jpg/u);
     assert.match(photoFieldSource, /onChange\(null\)/u);

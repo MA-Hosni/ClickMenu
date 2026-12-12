@@ -18,6 +18,7 @@ export default function TndPriceReview() {
   const [savingReview, setSavingReview] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [staleRevision, setStaleRevision] = useState<number | null>(null);
 
   const refreshReview = useCallback(async () => {
     setLoading(true);
@@ -55,6 +56,7 @@ export default function TndPriceReview() {
     setSavingReview(true);
     setError("");
     setNotice("");
+    setStaleRevision(null);
     try {
       const response = await fetch("/api/admin/catalog/review", {
         method: "POST",
@@ -63,7 +65,7 @@ export default function TndPriceReview() {
       });
       if (!response.ok) {
         if (response.status === 409) {
-          await reload(t);
+          setStaleRevision(saved.revision);
           await refreshReview();
         }
         if (response.status === 409) throw new Error(t.tndReviewConflict);
@@ -71,7 +73,6 @@ export default function TndPriceReview() {
         throw new Error(t.tndReviewFailed);
       }
 
-      await reload(t);
       await refreshReview();
       setNotice(t.tndReviewSuccess);
     } catch (cause) {
@@ -155,6 +156,18 @@ export default function TndPriceReview() {
           >
             {notice}
           </p>
+        )}
+        {(staleRevision === saved.revision || (review && !currentStateKnown)) && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={() => {
+              if (window.confirm(t.confirmReloadSaved)) void reload(t);
+            }}
+          >
+            {t.reloadSaved}
+          </Button>
         )}
         <Button variant="unstyled"
           type="button"
