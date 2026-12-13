@@ -7,7 +7,7 @@ Approved 2026-12-13. Read [handoff](HANDOFF.md) and [engineering plan](ENGINEERI
 01. Staff activation only. Permanent table QR opens browsing. Staff may activate explicitly or by approving the first guest. No activation on scan or first order. Configurable modes belong to V3.
 02. Staff approval is mandatory for each customer device. Anyone with a QR can request access. Possession of the link alone never grants access to orders, bills, service requests or a visit. No open or customer PIN mode in V2.
 03. Customers can cancel individual pending items they own. Their previous rounds remain visible and never enter the cart automatically. Every fresh submission sends only the new cart as a separate kitchen ticket.
-04. Pending → confirmed → preparing → ready → served. Ready means awaiting delivery. Served means delivered. Pending may be rejected or cancelled. Confirmed cancellations require approval. No cancellation from preparing onwards.
+04. Pending → confirmed → preparing → ready → served. Ready means awaiting delivery. Served means delivered. Pending may be rejected or cancelled. Confirmed cancellations require approval. No direct cancellation from preparing onwards. C2 permits staff to correct an erroneous preparing state to confirmed only when cooking never started, with explicit confirmation, reason and audit. C3 permits audited discarded only for physically discarded preparing or ready quantities during exceptional closure. Retain their charges in the closure ledger.
 05. Show personal total first. Separate shared bill button subject to 44. Personal totals do not create individual payment obligations.
 06. One combined settlement of the full outstanding balance. No partial, per-person or split tender payments.
 07. Warn on confirmed, preparing or ready quantities and require explicit confirmation to pay early. Kitchen work continues after payment. Apply 24 and 66.
@@ -21,13 +21,13 @@ Approved 2026-12-13. Read [handoff](HANDOFF.md) and [engineering plan](ENGINEERI
 12. Combine available tables before ordering under one visit. Every assigned QR supports approved joining. No merging visits with orders.
 13. Reject unavailable pending quantities individually with a reason. Notify affected guest, remove rejected amount and leave other items intact. No automatic substitutions.
 14. Reduce own pending quantity, e.g. five to three. Preserve two cancelled units. Increases require a new order.
-15. Guest may request cancellation of confirmed items. Staff approve or deny before preparation. Never retroactively cancel preparing food.
+15. Guest may request cancellation of confirmed items. Staff approve or deny before preparation. Never retroactively cancel preparing food. The first committed change wins. Hold only the confirmed quantity under cancellation review.
 16. Reverse a payment only with confirmation, reason and permanent history. A released visit stays separate from subsequent occupants, even after reversal.
 17. Exceptional unpaid closure records reason and amount. Distinguish walkout, waiver, erroneous visit and other with explanation. Preserve charges and distinguish losses from waivers. No silent auto-close. Maintain a live end-of-day unresolved visit list.
 18. Staff may reopen ordering after payment while still occupied. Paid 60 DT plus new coffee 4 DT leaves 4 DT due. Never overwrite the first payment. Customer may request reopening.
 19. Require staff verification for every new arrival, including occupied tables. Show staff current occupancy before approval. Never silently attach the next party. Resolve forgotten visits before admitting a different party.
 20. Keep cart, exact submitted payload and original idempotency key through connectivity loss. Show awaiting verification, offline, confirmed submission or rejected outcome distinctly. Reconcile and retry with the same key. Never replay into a later visit.
-21. One active assistance request per visit and type. Requested → acknowledged → resolved, with cancellation before resolution. Show acknowledgement to guests. Cooldown for reminders. Repeated bill requests do not generate repeated alerts.
+21. One active assistance request per visit and type. Requested → acknowledged → resolved, with cancellation before resolution. Show acknowledgement to guests. Default reminder cooldown is 60 seconds. Repeated bill requests do not generate repeated alerts.
 22. No discounts, promotional systems or complimentary items. Exceptional closure accounting in 17 is distinct.
 23. Staff orders default confirmed, with pending option. Associate with existing guest or new unnamed guest without device.
 24. Resolve every pending item and outstanding cancellation request affecting settlement before payment. Refresh warnings if the bill changes.
@@ -44,7 +44,7 @@ Approved 2026-12-13. Read [handoff](HANDOFF.md) and [engineering plan](ENGINEERI
 32. Desktop kitchen Kanban with pending, confirmed, preparing and ready. Compact mobile list. Keep ticket, table, quantities and age clear when states differ. Served items move to history.
 33. Individual and bulk confirm, prepare and ready actions for eligible quantities. Individual rejection. Waiter can mark served. Never advance hidden, ineligible or already transitioned quantities by accident.
 34. Configurable preparation stations with product assignments and optional display filters. Provide all-stations view including unassigned items. No station permissions.
-35. Elapsed timers with configurable visual thresholds. 10 and 20 minutes were illustrations, not fixed defaults. No repeated escalation.
+35. Elapsed timers with configurable visual thresholds. Default to warnings at 10 minutes and critical at 20 minutes per stage. No repeated escalation.
 36. Cashier tabs for requested bills, active tables and payments including reversals. Staff breakdown by guest and round. Table panel delegates to identical actions.
 37. Manually record cash, bank card or other. No gateway, card details or automatic money movement.
 38. Optional cash received field, quick amounts and calculated change. For 76.500 DT due and 100 DT received, return 23.500 DT. Record 76.500 DT as payment.
@@ -69,7 +69,7 @@ Approved 2026-12-13. Read [handoff](HANDOFF.md) and [engineering plan](ENGINEERI
 54. Single shared admin password, no staff roles or per-person accounts. Twelve-hour sessions, logout and revoke-all. Preserve credential version invalidation.
 55. Record significant operational, administrative and financial actions with timestamp, device reference, target, outcome and required reasons. Optional device labels. Never imply employee attribution or log credentials.
 56. Routine approval, confirmation and ready actions immediate. Confirm transfer, payment and QR rotation. Require confirmation plus reason for reversal or unpaid closure. Require current password for password change and revoke-all.
-57. Open permits ordering. Paused stops new orders while existing service continues. Closed permits browsing and existing visit service and assistance only. Server intake flag remains authoritative. Never close visits by timer.
+57. Open permits ordering. Neither paused nor closed permits activation of empty tables or new orders from staff or guests. Paused allows staff-approved joining for service, billing and recovery only. Closed permits existing guest recovery but no new joins. Browsing and existing visit service continue in both modes. Server intake flag remains authoritative. Never close visits by timer.
 58. Quick product availability changes from Kitchen and Menu. Revalidate new submissions server-side. Preserve accepted orders and protect concurrent catalog drafts.
 59. Dashboard manages restaurant details, logo, contacts, timezone, branding, languages, table labels and QR, operational mode and limits, stations and thresholds, assistance types and cooldowns, device sound and volume, password, sessions and devices. Owner clarification 2026-12-13 (UX-2, option A) supersedes the earlier staff storage settings. Image capacity counts, lifecycle records and audit diagnostics remain technical-operator-only. Keep staff photo selection, replacement, removal and actionable upload errors without exposing diagnostic data through staff APIs or UI. Infrastructure secrets stay server-side.
 60. Single restaurant per installation. Keep restaurant-specific configuration behind feature boundaries. No tenant selector, SaaS management, role matrix or speculative tenant migration.
@@ -82,7 +82,7 @@ Approved 2026-12-13. Read [handoff](HANDOFF.md) and [engineering plan](ENGINEERI
 64. Quantity-based fulfillment groups with exact conservation of original line quantity.
 65. Immutable payment snapshots and separate reversal entries. Server-calculated integer millimes.
 66. For an otherwise cancellable paid quantity, reverse its affected combined payment before approving cancellation, then settle corrected balance. Staff handles actual money separately. Never reverse unrelated payments.
-67. Separate guest identity and revocable device credentials. Protect server-issued credentials and bind access to visit.
+67. Separate guest identity and revocable device credentials. Bind access to the visit using a revocable, host-only Secure HttpOnly SameSite=Lax cookie. Preserve access through table transfers and use current assignments for new rounds without rescanning.
 68. Owner amendment 2026-12-13. Vercel hosting and Ably Free from the outset, with PostgreSQL outbox and polling fallback. Total development and device testing budget is 0 TND. No paid activation or overage. Provider changes and future upgrades require explicit owner approval.
 69. Minimal private invalidation events and fresh authorized reads. Never broadcast bill or customer payloads.
 70. Database constraints, transactions, deterministic locks, explicit revisions and idempotent commands.
