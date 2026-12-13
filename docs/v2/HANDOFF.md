@@ -8,8 +8,11 @@
 - SEC-7 fixed via owner merge at 0a7535a04633bdef1da21fd54b8a3e4a2ca14bb0 with [green CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49156401221) in [PR #44](https://github.com/MA-Hosni/ClickMenu/pull/44), fix/health-probes from 4991e45. On 2026-12-13 the owner confirmed no external consumers. Implementation 11413b23d29858f382158782330d7c99adc87a32 adds scoped bearer authorization to GET /api/health/db before driver loading, alongside public GET /api/health/live. Leave DB_READINESS_SECRET unset to keep readiness disabled. No hosted configuration changes or migration. To disable future probes, remove that secret and redeploy. Reverting the protection would restore public database access.
 - Node 26.13.1 passed npm test (530), npx tsc --noEmit, npm run lint, npm run build and git diff --check. Local production HTTP smoke with a loopback TCP listener counted zero connections for liveness, disabled or rejected requests and exactly one for an authorized request against a simulated outage (503). Success and deadline covered with injected unit probes. No live Neon, PostgreSQL integration or browser suites run locally.
 - UX-8 verified on the [PR #44 Preview](https://clickmenu-b3czdsq6w-mohamed-alis-projects-ac51de3a.vercel.app/menu) at 5b021ae. The rendered image URL used the correct HTTPS deployment origin and returned HTTP 200 with JPEG data. This supersedes the earlier missing-image observation. No hosted writes. Seven focused tests passed via node --import ./tests/support/next-server-only.mjs --test tests/lib/metadata-origin.test.mjs tests/lib/health-live.test.mjs tests/features/health/database-readiness.test.mjs.
-- R00 closeout in review on [docs/ux8-preview-check](https://github.com/MA-Hosni/ClickMenu/pulls?q=is%3Apr+head%3Adocs%2Fux8-preview-check) from 0a7535a. Register and handoff only. Recount and git diff --check passed. No full local suite rerun for docs. Revert the documentation commit if its evidence needs correction. Of 67 findings, 48 fixed, 8 confirmed, 4 rejected and 7 accepted risks. All eight confirmed IDs match the approved dispositions below. No deferrals were counted as fixes.
-- While open, address review feedback only. After owner merge and green CI, verify the merge SHA and start C01 as a separate contract review. Map actual schema, routes and stores to ENGINEERING.md, document open decisions and obtain owner approval before D02. No database reset or V2 runtime changes authorized by this closeout.
+- R00 closed via [PR #45](https://github.com/MA-Hosni/ClickMenu/pull/45) at 26728bde9293fe31aedab3962ffc4deeed90bfad. [Head CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49156838666). The register has 48 fixed, eight confirmed with owner dispositions, four rejected and seven accepted risks.
+- C01 approved by owner 2026-12-13. [PR #46](https://github.com/MA-Hosni/ClickMenu/pull/46) on docs/v2-contracts from 26728bd awaits merge. [CONTRACTS.md](CONTRACTS.md) records C1–C8. BR-04 includes the audited correction and discard exceptions. Documentation only. Revert the documentation commit to undo this update.
+- Evidence: checked the route and table inventories against tracked sources, decision IDs and relative document links, then git diff --cached --check. No application tests run for this documentation-only proposal. Check PR head CI and review comments on resume.
+- Owner amendment 2026-12-13 in [PR #46](https://github.com/MA-Hosni/ClickMenu/pull/46). BR-68 and C7 require 0 TND total spend for development and device testing. No automatic upgrades. Keep local testing available. Owner selected Vercel and Ably Free from the outset. Start Ably in I03, integrate per workflow and harden in N15. C8 reuses the existing test database. Notify the owner for their manual reset only at T17 after rehearsals and OPS-1. No hosted changes made.
+- Next: address feedback while PR #46 is open. After verifying merge SHA and green CI, begin D02 by mapping schema consumers and migration paths, keeping C1 legacy relations and using only disposable local PostgreSQL. No hosted reset. Owner has created an Ably account. App setup and credentials are unverified. I03 will use Ably Pub/Sub with ABLY_API_KEY server-side only. Never put the key in chat, git, logs or a public environment variable.
 
 ## Mandatory resume protocol for every agent
 
@@ -43,7 +46,7 @@ Re-read the current register and any pending validation rows. Recount by status,
 
 ## Ordered PR queue
 
-IDs are work packages, not assigned GitHub PR numbers. All after D00 are planned. Each row depends on the preceding gate. If a slice needs splitting or reordering, seek owner approval and update this queue.
+IDs are work packages, not assigned GitHub PR numbers. D00 and R00 are merged. C01 is owner-approved pending merge. Later steps are planned. Each row depends on the preceding gate. If a slice needs splitting or reordering, seek owner approval and update this queue.
 
 | Step | Scope and requirements | Exit evidence |
 |---|---|---|
@@ -51,7 +54,7 @@ IDs are work packages, not assigned GitHub PR numbers. All after D00 are planned
 | R00 | Reconcile register and owner dispositions | No unresolved prior review gate. Record actual evidence and any explicit exceptions. |
 | C01 | Contract review, 61–74 | Map actual routes and stores to engineering plan. Owner approves outstanding decisions, schema contracts, flags, reset boundaries and test matrix before coding. |
 | D02 | Fresh schema baseline, 62–65, 67–72 | Two clean database rehearsals, schema constraints and seed tests. No hosted mutation. |
-| I03 | Admin sessions, audit, command retry and outbox foundations, 53–56, 68–70 | Logout, revoke-all, expiry, idempotency, rollback and no secret logging. |
+| I03 | Admin sessions, audit, command retry, Ably Free and outbox foundations, 53–56, 68–70 | Logout, revoke-all, expiry, idempotency, rollback and no secret logging. |
 | V04 | Visits and table assignments, 01, 08, 11–12, 17, 19, 48, 62–63 | Race two activations and transfers. Assert exclusive occupancy and no accidental history loss. |
 | V05 | Join, approval, recovery and revocation, 02, 43, 46–53, 67 | Expired/rejected requests, collision, second device, replay and old-visit isolation. |
 | O06 | Customer and verbal rounds, 03, 09, 20, 23, 57–58 | Retry after lost response returns one receipt. Disable and catalog conflict tests. Pizza then dessert sends only dessert. |
@@ -63,16 +66,16 @@ IDs are work packages, not assigned GitHub PR numbers. All after D00 are planned
 | U12 | Kitchen and assistance displays, 21, 32–35, 58 | Mixed ticket states, station filter, timer visuals, availability and delivery handoff. |
 | U13 | Cashier and overview, 28, 36–39 | Payment on both surfaces, change math, correction reasons, totals and digital receipt. |
 | U14 | Customer experience, 03–05, 10, 20, 40–52 | Mobile cart preservation, private timeline, anonymous bill, help, reopening and release isolation. |
-| N15 | Pusher and retry delivery, 42, 68–69 | Polling-only flow first. Verify outage, duplicate delivery, disconnect, stale subscriptions and worker retry. |
+| N15 | Ably resilience and delivery verification, 42, 68–69 | Verify active Ably delivery, polling fallback, outage, duplicate delivery, disconnect, stale subscriptions and dispatcher retry. |
 | Q16 | Integrated QA, 73 | Five independent browsers, PostgreSQL races, accessibility, localization, resilience and workload evidence. |
-| T17 | Hosted device rehearsal, 72–74 | Owner-approved target, rollback, flags, real phones, test results and unresolved limitations. No commercial launch implied. |
+| T17 | Hosted device rehearsal, 72–74 | Owner-led reset of existing hosted test database, recovery, flags, real phones, test results and unresolved limitations. No commercial launch implied. |
 
 ## Gates and acceptance
 
 - All slices include their own tests and relevant docs. Keep incomplete paths disabled. No interim QR-only bypass to protected V2 flows. Use synthetic fixtures to exercise backend slices before UI exists.
 - Read current package scripts and CI before execution. Run applicable git diff --check, npm run lint, npm test, npx tsc --noEmit, npm run build, npm run test:integration:tracking-recovery, npm run test:integration:catalog-review, npm run test:integration:transactions, npm run test:integration:dine-in-orders, image lifecycle suite, app-health and npm run test:browser:checkout. Use disposable PostgreSQL 17. Add new suites to CI. Report unexecuted checks.
-- Five isolated browser contexts represent two customers, waiter, kitchen and cashier. Test two approvals, concurrent rounds, partial rejection, transfer, assistance acknowledgement, bill/reopen, pending payment block, pay while cooking, served, release, fresh party. Verify old access denied. Run without Pusher and with reconnect. Exercise English, French and Arabic RTL, keyboard/focus, touch, narrow screens, contrast and visual alerts. Never claim device testing from simulated tests.
-- C01 must settle remaining specifics with the owner where absent, including exact schemas and routes, legacy code retirement, correction of mistaken kitchen transitions, cancellation versus preparation precedence, exception handling with unfinished food, joining while paused, numeric limits and timer defaults, credential transport, retry worker hosting, workload targets and hosted reset scope. Record answers before dependent work. Proposed implementation choices in ENGINEERING.md cannot override approved behavior.
+- Five isolated browser contexts represent two customers, waiter, kitchen and cashier. Test two approvals, concurrent rounds, partial rejection, transfer, assistance acknowledgement, bill/reopen, pending payment block, pay while cooking, served, release, fresh party. Verify old access denied. Run without a push provider and with reconnect. Exercise English, French and Arabic RTL, keyboard/focus, touch, narrow screens, contrast and visual alerts. Never claim device testing from simulated tests.
+- C01 decisions are recorded in CONTRACTS.md. Record owner-approved changes before dependent work.
 
 ## Initial R00 evidence log • 2026-12-13
 
