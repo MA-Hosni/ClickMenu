@@ -68,12 +68,15 @@ describe("normalized dine-in order schema", () => {
 
   it("preserves order and table relationships without mutable catalog foreign keys", () => {
     const orderForeignKeys = tableConfig(schema.dineInOrders).foreignKeys;
-    assert.equal(orderForeignKeys.length, 1);
-    assert.equal(orderForeignKeys[0].onDelete, "restrict");
-    assert.equal(orderForeignKeys[0].onUpdate, "restrict");
+    const targets = (keys) => keys.map((key) => tableConfig(key.reference().foreignTable).name).sort();
+    assert.deepEqual(targets(orderForeignKeys), ["restaurant_tables", "table_visits", "visit_participants", "visit_tables"]);
+    const tableKey = orderForeignKeys.find((key) => key.reference().foreignTable === schema.restaurantTables);
+    assert.equal(tableKey.onDelete, "restrict");
+    assert.equal(tableKey.onUpdate, "restrict");
     const itemForeignKeys = tableConfig(schema.dineInOrderItems).foreignKeys;
-    assert.equal(itemForeignKeys.length, 1);
-    assert.equal(itemForeignKeys[0].onDelete, "restrict");
+    assert.deepEqual(targets(itemForeignKeys), ["dine_in_orders", "dine_in_orders", "table_visits"]);
+    const orderKey = itemForeignKeys.find((key) => key.reference().columns[0].name === "order_id");
+    assert.equal(orderKey.onDelete, "restrict");
     assert.equal(column(schema.dineInOrderItems, "option_snapshots").getSQLType(), "jsonb");
     assert.match(
       checkSql(schema.dineInOrderItems, "dine_in_order_items_option_snapshots_array_check"),

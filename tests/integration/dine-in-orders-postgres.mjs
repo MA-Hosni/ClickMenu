@@ -279,8 +279,9 @@ try {
     (error) => error.status === 429 && error.result.count === 21 && error.result.resetAt > Date.now(),
   );
   assert.equal(await countOrders(), 20);
-  await pool.query("DELETE FROM dine_in_order_items WHERE order_id IN (SELECT id FROM dine_in_orders WHERE table_id='table-1')");
-  await pool.query("DELETE FROM dine_in_orders WHERE table_id='table-1'");
+  // Only in this disposable fixture. Reset dependent rows without disabling history triggers.
+  const resetOrders = () => pool.query("TRUNCATE TABLE dine_in_orders CASCADE");
+  await resetOrders();
   await clearLimit(rateLimitStore, "orderPerTable", "order:table:table-1");
   pass("PostgreSQL enforces the 20-order validated-table limit and keeps the failed 21st attempt charged");
 
@@ -742,7 +743,7 @@ try {
 
   // Keep orders created by earlier integration cases out of this isolated
   // pagination fixture so the final page assertion covers exactly four rows.
-  await pool.query("TRUNCATE TABLE dine_in_order_items, dine_in_orders");
+  await resetOrders();
 
   const combinedOrderId = randomUUID();
   const combinedTrackingToken = randomBytes(32).toString("base64url");
@@ -765,7 +766,7 @@ try {
   const combinedTracking = await queryCustomerDineInTrackingStatus(listingDb, combinedOrderId, combinedTrackingToken);
   assert.equal(combinedTracking.status, "preparing");
   pass("confirm-and-prepare applies both legal steps in one locked write, rejects a stale retry, and updates customer tracking");
-  await pool.query("TRUNCATE TABLE dine_in_order_items, dine_in_orders");
+  await resetOrders();
 
   const dashboardTime = Date.now();
   const dashboardOrders = [
@@ -818,7 +819,7 @@ try {
   assert.equal(boundarySummary.todayTotalMillimes, 11100);
   assert.equal(boundarySummary.todayDoneOrderCount, 2);
   pass("Tunisian 23:10 remains in today’s total while 00:01 after local midnight moves to the next day");
-  await pool.query("TRUNCATE TABLE dine_in_order_items, dine_in_orders");
+  await resetOrders();
 
   const listingTime = "8000000000000000";
   const listingIds = [1, 2, 3, 4].map((number) =>

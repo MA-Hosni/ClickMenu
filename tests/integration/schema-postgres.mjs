@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { randomInt, randomBytes, createHash } from "node:crypto";
-import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { cpSync, readdirSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { once } from "node:events";
 import pg from "pg";
@@ -14,7 +15,7 @@ const bin = process.env.PG_BIN;
 const docker = (...args) =>
   execFileSync("docker", args, { encoding: "utf8" }).trim();
 let container;
-const root = mkdtempSync("/tmp/clickmenu-v2-");
+const root = mkdtempSync(join(tmpdir(), "clickmenu-schema-"));
 const data = join(root, "data");
 const ctl = (...args) =>
   execFileSync(join(bin, "pg_ctl"), ["-D", data, "-w", ...args]);
@@ -85,17 +86,46 @@ async function rehearse(database) {
     );
     const db = drizzle({ client });
     const config = {
-      migrationsFolder: "./drizzle-v2",
+      migrationsFolder: "./drizzle",
       migrationsSchema: "public",
-      migrationsTable: "__drizzle_v2_migrations",
+      migrationsTable: "__drizzle_migrations",
     };
-    await migrate(db, config);
+    const directories = readdirSync(config.migrationsFolder, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name).sort();
+    if (database === "upgrade") {
+      const previous = join(root, "previous");
+      const history = directories.slice(0, directories.indexOf("20261210210856_image_lifecycle") + 1);
+      assert.equal(history.length, 3);
+      for (const name of history) {
+        cpSync(join(config.migrationsFolder, name), join(previous, name), { recursive: true });
+      }
+      await migrate(db, { ...config, migrationsFolder: previous });
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"), 3);
+      // The image lifecycle migration seeds the singleton even on an empty database.
+      await query("DELETE FROM restaurant_catalogs");
+      assert.equal(await scalar("SELECT to_regclass('table_visits') AS value"), null);
+    }
+    if (database === "first_run") {
+      // Exercise the same config and ledger as the operator command.
+      execFileSync(process.execPath, [process.env.npm_execpath, "run", "db:migrate"], {
+        env: {
+          ...process.env,
+          DATABASE_DRIVER: "postgres",
+          DATABASE_URL_POOLED: "",
+          DATABASE_URL: `postgresql://postgres:${password}@127.0.0.1:${port}/${database}`,
+        },
+        stdio: "inherit",
+      });
+    } else {
+      await migrate(db, config);
+    }
     await migrate(db, config);
     assert.equal(
       await scalar(
-        "SELECT count(*)::int AS value FROM __drizzle_v2_migrations"
+        "SELECT count(*)::int AS value FROM __drizzle_migrations"
       ),
-      1
+      directories.length
     );
     assert.equal(
       await scalar(
@@ -103,16 +133,21 @@ async function rehearse(database) {
       ),
       30
     );
-    await bootstrap(database);
-    assert.equal(
-      await scalar(
-        "SELECT credential_version AS value FROM admin_credentials WHERE id=1"
-      ),
-      1
-    );
+    if (process.platform === "linux") {
+      await bootstrap(database);
+      assert.equal(
+        await scalar(
+          "SELECT credential_version AS value FROM admin_credentials WHERE id=1"
+        ),
+        1
+      );
+    } else {
+      console.log("Skipping interactive admin CLI (requires Linux util-linux script)");
+    }
+    await query("INSERT INTO sessions(token_hash,credential_version,expires_at,created_at) VALUES ('test',1,2,1)");
     const catalog = createTestCatalog();
     await query(
-      "INSERT INTO restaurant_catalogs(payload,revision,price_reviewed_revision,price_reviewed_at,updated_at) VALUES ($1,1,1,1,1)",
+      "INSERT INTO restaurant_catalogs(payload,revision,price_reviewed_revision,price_reviewed_at,updated_at) VALUES ($1,1,1,1,1) ON CONFLICT (id) DO UPDATE SET payload=$1, revision=1, price_reviewed_revision=1, price_reviewed_at=1",
       [JSON.stringify(catalog)]
     );
     assert.deepEqual(
@@ -142,6 +177,17 @@ async function rehearse(database) {
     );
     await query("INSERT INTO rate_limits VALUES ('test',1,1)");
     await reject("INSERT INTO rate_limits VALUES ('test',1,1)", "23505");
+    await query(`
+      INSERT INTO dine_in_orders(id,tracking_token_hash,idempotency_key_hash,request_hash,table_id,table_label_snapshot,subtotal_millimes,total_millimes,created_at,updated_at)
+      VALUES ('current',repeat('1',64),repeat('2',64),repeat('3',64),'b','B',100,100,1,1);
+      INSERT INTO dine_in_order_items(id,order_id,line_number,product_name_snapshot,quantity,unit_price_millimes,line_subtotal_millimes,option_snapshots)
+      VALUES ('current-line','current',1,'Dish',1,100,100,'[]')`);
+    await reject("INSERT INTO order_item_fulfillments(id,created_at,line_id,quantity,state,changed_at) VALUES ('invalid',1,'current-line',1,'confirmed',1)");
+    const receipt = `INSERT INTO command_receipts(id,created_at,actor_scope,operation,key_digest,request_digest,resource_id,result_revision,response_code)
+      VALUES ('cmd',1,'actor','submit',repeat('1',64),repeat('2',64),'current',1,201)`;
+    await query(receipt);
+    await reject(receipt.replace("'cmd'", "'retry'"), "23505");
+    await reject("UPDATE command_receipts SET result_revision=2");
     await scenario(query, scalar, reject);
     console.log(database, "passed");
   } finally {
@@ -208,7 +254,7 @@ try {
   const admin = new pg.Client(connection("postgres"));
   await admin.connect();
   try {
-    for (const database of ["first_run", "second_run"]) {
+    for (const database of ["first_run", "second_run", "upgrade"]) {
       await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");
       await rehearse(database);
     }
@@ -250,9 +296,14 @@ async function scenario(query, scalar, reject) {
     "INSERT INTO participant_credentials(id,created_at,participant_id,digest,issued_at) VALUES ('dup',3,'g',repeat('d',64),3)",
     "23505"
   );
+  await reject(`INSERT INTO dine_in_orders(id,visit_id,tracking_token_hash,idempotency_key_hash,request_hash,table_id,table_label_snapshot,subtotal_millimes,total_millimes,created_at,updated_at)
+ VALUES ('partial','v',repeat('e',64),repeat('f',64),repeat('d',64),'a','A',0,0,3,3)`);
   const line = `INSERT INTO dine_in_order_items(id,order_id,visit_id,line_number,product_name_snapshot,quantity,unit_price_millimes,line_subtotal_millimes,option_snapshots)
  VALUES ('l','ticket','v',1,'Test dish',2,6800,13600,'[]')`;
+  await reject(line.replace("'ticket','v'", "'ticket',NULL"));
+  await reject(line.replace("'ticket','v'", "'ticket','next'"), "23503");
   await reject(line);
+  assert.equal(await scalar("SELECT count(*)::int AS value FROM dine_in_order_items WHERE id='l'"), 0);
   await query(
     line +
       `; INSERT INTO order_item_fulfillments(id,created_at,line_id,quantity,state,changed_at) VALUES ('one',3,'l',2,'confirmed',3)`
@@ -279,6 +330,8 @@ async function scenario(query, scalar, reject) {
  INSERT INTO payment_items(id,created_at,visit_id,payment_id,line_id,quantity,unit_millimes,total_millimes,snapshot)
  VALUES ('item-${id}',5,'v','${id}','l',2,6800,13600,'{"name":"Test dish"}')`;
   await reject(payment("wrong", 1, 1));
+  assert.equal(await scalar("SELECT count(*)::int AS value FROM payments"), 0);
+  assert.equal(await scalar("SELECT count(*)::int AS value FROM payment_items"), 0);
   await query(payment("paid", 1, 13600));
   await reject(payment("duplicate", 1, 13600), "23505");
   await reject(payment("again", 2, 13600));
@@ -291,6 +344,8 @@ async function scenario(query, scalar, reject) {
  VALUES ('r',6,13600,'pos','undo','paid','Correction')`;
   await reject(reverse.replace("13600", "6800"), "23503");
   await query(reverse);
+  await reject(reverse.replace("'r',", "'r2',").replace("'undo'", "'undo2'"), "23505");
+  await reject("DELETE FROM payment_reversals");
   await query(payment("corrected", 2, 13600));
   await query(`UPDATE order_item_fulfillments SET state='served',revision=revision+1,changed_at=7;
  UPDATE table_visits SET state='closed',closed_at=8,ordering_gate='locked' WHERE id='v';

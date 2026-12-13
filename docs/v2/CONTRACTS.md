@@ -52,7 +52,13 @@ All paths below are under `/api`. Keep [existing contracts](../API_REFERENCE.md)
 
 ### Cutover and compatibility
 
-Keep the existing V1 validators and history read paths intact while D02–N15 are developed. Do not pair an old deployment with the new schema. During intermediate slices keep the new schema on disposable targets. Use a separate V2 migration directory and matching metadata, reviewed runner configuration and explicit baseline selection. Never replay the V1 chain into an empty V2 target. Preserve the current migration directory for V1. Test both selection paths and refuse an ambiguous target. D02 must map all references to db/schema.ts, db/relational-schema.ts, drizzle.config.ts, seed scripts and migration tests before generating SQL. ARCH-7 remains pinned.
+**Owner amendment 2026-12-13, D02 / BR-72 / C8.** The separate schema, metadata, runner and migration selection strategy is superseded. Keep db/schema.ts, db/relational-schema.ts, drizzle.config.ts and drizzle/ as the sole path. Use npm run db:generate and npm run db:migrate with public.__drizzle_migrations. Preserve existing validators and both history paths. Keep ARCH-7 pinned. See [compatibility and cutover](ENGINEERING.md#fresh-baseline-and-device-rehearsal--72a).
+
+The dictionary below describes the final requirements. Temporary D02 exceptions for owner review follow the existing workflow sequence.
+
+- I03 must issue real session device IDs before requiring them. Device labels stay optional. Current login supplies neither. Session duration and authorization remain unchanged here.
+- O06 must supply visit, assignment, participant and origin together, bind every line to that visit and create conserving fulfillment groups atomically. Until then checkout omits the entire context. Partial links, unscoped lines on visit tickets and fulfillment on unscoped lines fail. Require these links with the writer switch and removal of incompatible fixtures. Never infer membership from order or table IDs.
+- Keep the six existing summary states until the fulfillment projection and its readers support ready in K07. Group state already supports ready. Switch stale-write checks to explicit revision with the corresponding commands (ARCH-3). No workflow or decision is retired.
 
 Keep current order IDs, tracking credentials and price snapshots. V2 clients send a contract version of 2 on new submissions. Reject old cached clients with an upgrade-required conflict before any V2 write. Membership is validated independently of that version. When a feature is unavailable, preserve read and recovery paths allowed by the current deployment. Never use a feature flag to grant permission. Use the approved schema, flags, limits, routes and test targets below.
 
