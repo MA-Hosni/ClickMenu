@@ -13,6 +13,7 @@ import type {
 import { formatDineInTotal, parseDineInCreatedAt } from "../../../features/admin/dine-in-orders-list";
 import type { DineInOrderSummary } from "../../../features/admin/dine-in-orders-list";
 import type { Language } from "../../../lib/types";
+import DineInOrderNote from "./DineInOrderNote";
 
 /** The status colour is the ticket's rail colour. */
 const STATUS_TEXT: Record<DineInOrderSummary["status"], string> = {
@@ -130,11 +131,7 @@ export default function DineInOrderTicket({
         ))}
       </ul>
 
-      {order.customerNotes?.trim() && (
-        <p className="mt-2.5 mb-0 text-admin-muted whitespace-pre-wrap">
-          {t.dineInOrderNotesLabel}: {order.customerNotes}
-        </p>
-      )}
+      <DineInOrderNote note={order.customerNotes} label={t.dineInOrderNotesLabel} />
 
       <div
         className="flex flex-wrap items-center gap-2 mt-4.5"

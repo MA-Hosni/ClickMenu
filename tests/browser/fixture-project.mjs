@@ -12,6 +12,7 @@ export async function generateCheckoutFixture(directory, root) {
     "app/menu/page.jsx": 'export { default, generateMetadata } from "@/app/menu/page";',
     "app/admin/layout.jsx": 'export { default } from "@/app/admin/layout";',
     "app/admin/menu/page.jsx": 'export { default } from "@/app/admin/menu/page";',
+    "app/admin/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
     "app/browser-test/checkout/[token]/page.jsx": 'export { default } from "@/tests/browser/checkout-page";',
     "app/browser-test/health/route.js": 'export { GET } from "@/tests/browser/health-route";',
     "app/t/[token]/page.jsx": 'export { default } from "@/app/t/[token]/page";',
