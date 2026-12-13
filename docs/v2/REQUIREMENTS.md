@@ -83,10 +83,10 @@ Approved 2026-12-13. Read [handoff](HANDOFF.md) and [engineering plan](ENGINEERI
 65. Immutable payment snapshots and separate reversal entries. Server-calculated integer millimes.
 66. For an otherwise cancellable paid quantity, reverse its affected combined payment before approving cancellation, then settle corrected balance. Staff handles actual money separately. Never reverse unrelated payments.
 67. Separate guest identity and revocable device credentials. Protect server-issued credentials and bind access to visit.
-68. Owner amendment 2026-12-13. Total budget is 0 TND during development and device testing, across all services. No paid activation, automatic billing or overage. A future upgrade requires explicit owner approval. Preserve transactional outbox and polling recovery, with any realtime provider optional and free only. Pusher is no longer mandatory. See C7 for the proposed implementation.
+68. Owner amendment 2026-12-13. Vercel hosting and Ably Free from the outset, with PostgreSQL outbox and polling fallback. Total development and device testing budget is 0 TND. No paid activation or overage. Provider changes and future upgrades require explicit owner approval.
 69. Minimal private invalidation events and fresh authorized reads. Never broadcast bill or customer payloads.
 70. Database constraints, transactions, deterministic locks, explicit revisions and idempotent commands.
 71. Feature modules within existing repository boundaries. No gratuitous file moves or parallel UI system.
-72. **A — Fresh database baseline.** Existing records are development fixtures. Hosted Production is used for real-device testing. No V1 data import, historical backfill or V1 migration compatibility requirement. This supersedes 72B. No live reset as part of planning. See reset procedure.
+72. **A — Fresh baseline on the existing database.** Owner amendment 2026-12-13. Hosted Production contains development fixtures only. No V1 import or migration bridge. The owner personally clears the existing test database when notified at cutover. No agent reset, second hosted database or storage purge. Preserve current testing until that point.
 73. Comprehensive automated tests in existing CI, including real PostgreSQL concurrency and multi-device browser scenarios.
 74. Incremental reviewable PRs and flags. Durable repository plan, current checkpoint, evidence, next action and explicit owner decisions required across agent changes. No agent-selected product changes, scope expansion, automatic merges or silent deviations.
