@@ -2,6 +2,12 @@
 
 **Draft for owner review. No runtime changes.** Baseline [26728bd](https://github.com/MA-Hosni/ClickMenu/commit/26728bde9293fe31aedab3962ffc4deeed90bfad). C2 and C3 would amend BR-04 only on explicit approval. C5 changes the V2 submission body and the proposed command_receipts relation extends the engineering dictionary. Read [requirements](REQUIREMENTS.md), [engineering](ENGINEERING.md) and [checkpoint](HANDOFF.md) together. The current-state inventory is factual. All proposed details below require owner approval before D02. Where a choice is marked C1–C8, record the actual answer here. A merged draft alone does not settle unanswered questions.
 
+## Budget constraint • owner decision 2026-12-13
+
+**0 TND total infrastructure spend during development and device testing.** This applies to hosting, builds, databases, object storage, bandwidth, realtime, background jobs, monitoring and optional integrations. No paid plans, metered overage, temporary trials that convert to billing, automatic upgrades or additional purchases. Traffic growth prompts a review, never consent to spend. Check plan eligibility, hard caps and usage before enabling any hosted workload. If unverified or exhausted, pause that workload and use isolated local development. No claim that existing accounts have been audited. Never drop or duplicate accepted orders to save quota.
+
+This constraint supersedes the prior Pusher commitment and periodic-worker assumption. No provider account or new scheduler needed. C7 technical details below remain proposed. The other C01 decisions remain unanswered.
+
 ## Decision sheet
 
 | ID | Recommended contract | Operational consequence |
@@ -12,7 +18,7 @@
 | C4 | Paused permits staff-approved joining for service, billing and recovery only. Closed rejects new joins but permits recovery of existing guests. | No new orders by guests or staff in either mode. No empty table activation while paused or closed. |
 | C5 | Bind approved access to the visit using a server-issued device cookie. After a transfer use the current visit assignment for new rounds. | Guests keep access without rescanning. The old QR alone cannot order. Existing single-order tracking remains read-only. |
 | C6 | Use the defaults in the limits section, including 10/20 minute warnings and 60-second assistance reminders. | Timing and workload values are proposals, not measurements. |
-| C7 | Deliver from the transactional outbox immediately after commit and retry through a protected periodic worker. Ship polling first. | Only activate Pusher after verifying the retry host, cadence, cost and delivery tests. No new paid service or unverified scheduler assumption. |
+| C7 | Owner requires zero spend. Propose adaptive polling first, optional free push and opportunistic outbox delivery. | No paid infrastructure, no minute cron, no guaranteed delivery while idle. Clients always reconcile from the API. |
 | C8 | Use a separate empty PostgreSQL target and isolated object namespace. Keep existing hosted test data untouched until a separately authorized cutover. | Fresh baseline per BR-72A, no automatic migration on builds, no destructive hosted action. |
 
 ## Current routes and owners
@@ -84,8 +90,8 @@ Paths use /api. Brackets indicate a path parameter. A comma-separated action lis
 | Staff POST | /admin/sessions/revoke-all and /admin/auth/change-password | Current password required. Change also requires new password. Invalidate prior credential version. |
 | Staff GET PUT | /admin/settings and /admin/stations | Revisioned operational settings and station definitions. Catalog values stay in catalog. |
 | Staff PATCH | /admin/catalog/items/[id]/availability | Boolean plus catalog revision. Reuse catalog concurrency and price review rules. |
-| Authorized POST | /realtime/auth | Verify exact private audience and socket against current proof. Return scoped signature only. |
-| Worker POST | /internal/outbox/drain | Dedicated worker credential, capped batch and aggregate delivery counts only. No browser or image cleanup credentials. |
+| Authorized POST | /realtime/auth | Optional free push only. Validate the requested private audience and issue a short-lived provider grant limited to that audience. Disabled otherwise. |
+| Internal delivery | No public drain route | With free push enabled, use a bounded internal dispatcher. No scheduler, worker secret or browser-triggered privileged endpoint. |
 
 ## D02 schema contract proposed for approval
 
@@ -142,9 +148,15 @@ Proposed defaults needing owner approval (C6 and C7). Preserve existing order li
 | CLICKMENU_V2_ENABLED | Proposed server-only default off. Until cutover, old deployment and database remain paired. V2 routes inaccessible when off. A V2 database must never fall back to V1 QR-only writes. Disable intake first during rollback. |
 | REALTIME_ENABLED | Proposed server-only default off. Poll only when disabled or missing configuration. No realtime outage can undo a committed order. |
 
-C7 candidate host is a protected Vercel scheduled invocation every minute **only if the account supports it**. Current vercel.json schedules daily image cleanup only. Verify capability and cost before enabling. If unsupported, keep polling and return the hosting decision to the owner. No purchase or automatic external scheduler. Use separate worker secret and Pusher credentials per environment. Only public Pusher key and cluster may reach browsers. Sign private channels only for current audience. Publish minimal invalidations to staff orders, bills, assistance, visit, participant or requester audiences. Revalidate by API. Never place order details in messages.
+### C7 zero-cost operation
 
-Use a post-commit delivery attempt and lease up to 50 due events per drain with skip-locked claims. Proposed lease 30 seconds, capped backoff 5/15/60/300 seconds, alert after ten failures and retain for retry. Retry expired leases with stable event IDs. Coalesce invalidations and ignore older versions. Poll visible active screens every 5 seconds on disconnect, 30 seconds when connected or hidden. Refetch immediately on reconnect or foreground. Do not issue overlapping polls. Measure database traffic before rollout.
+1. Start with REALTIME_ENABLED off. Use existing authorized reads. Fetch immediately on local actions, foreground and reconnect. Poll one active view per device, coalesce requests and avoid overlap. Proposed intervals: visible staff queues 5 seconds, pending guest approvals 5 seconds until decision or expiry, actively tracked food 15 seconds and settled screens on demand. Pause hidden screens and idle browsing. Back off with jitter on errors, honor Retry-After and show last sync, stale status and manual refresh. No promise of background alerts.
+2. Budget every endpoint, including follow-up requests, across environments. At 80 tracking guests and five staff, one poll per interval per screen gives 19,200 + 3,600 = 22,800 requests per active hour before other traffic. A continuously active 8-hour day for 30 days would generate 5,472,000 such requests. These are illustrative loads, not a free-tier capacity claim. Test this profile locally. Monitor actual requests, compute time, database wake time, storage and egress. Stop optional sync before caps, leave explicit refresh and never display unconfirmed success. If a required service is unavailable, preserve pending submissions and retry with their original key.
+3. No push credentials or drain jobs in polling-only mode. Preserve PostgreSQL as authority and the outbox design. Do not accumulate undeliverable notifications while disabled. Initialize or re-enable with a full authorized refresh. When enabled, write minimal events in the business transaction. Trigger a bounded post-commit attempt on relevant mutations and opportunistically retry due rows during later authenticated staff activity. No polling GET may mutate business state. No work is guaranteed during inactivity. A worker independent of traffic would require a new approved zero-cost design.
+4. Lease up to 50 due events with skip-locked claims for 30 seconds. Retry after 5/15/60/300 seconds at the next eligible opportunity. Deduplicate by event ID and version, coalesce superseded invalidations, expire stale visit events after closure and flag repeated failures. Remove delivered rows in bounded batches. No sensitive payloads. Keep periodic reconciliation for connected active screens. Test a lost callback, crash after delivery, expired lease, quota rejection and reconnect. Never couple settlement success to notification delivery.
+5. If needed, evaluate one free adapter first on staff dashboards. Compare concurrent connections, monthly active users, fan-out, terms and hard limits for the actual account. Ably Free and Pusher Sandbox are candidates only. Guest updates can keep polling. Verify scoped authorization, revocation, disconnected fallback and zero billing exposure before activation. No automatic paid fallback. Preserve the separate existing daily image cleanup schedule.
+
+Before any commercial operation, verify permitted use independently of volume or revenue. Vercel Hobby permits personal or non-commercial use only. If current use is ineligible, keep testing local or choose an eligible free host with owner approval. Do not assume that a low-traffic restaurant qualifies. Check [Vercel terms](https://vercel.com/legal/terms), [Hobby cron limits](https://vercel.com/docs/cron-jobs/usage-and-pricing), [Ably Free](https://ably.com/docs/platform/pricing/free) and [Pusher pricing](https://pusher.com/channels/pricing/) at decision time.
 
 ## Test matrix and gates
 
@@ -155,7 +167,7 @@ Use a post-commit delivery attempt and lease up to 50 due events per drain with 
 | O06–K07 | Retry lost receipt, pizza then dessert, stale QR on transfer, staff-created ticket, bulk stale version, cancellation versus kitchen start and mixed quantities. Five pizzas at 15 DT with one cancelled total 60 DT. |
 | B08–P09 | Concurrent bill requests, payment versus submit, refreshed warnings, double pay/reverse, anonymous bill fields, zero due, early payment and later coffee. Paid 60 plus coffee 4 leaves exactly 4 DT. Closed reversal leaves next party untouched. |
 | A10–U14 | Paused and closed service, assistance deduplication, availability during draft save, keyboard, touch and RTL. Two guests, waiter, kitchen and cashier in five independent browser contexts. |
-| N15–Q16 | Offline retry, worker crash after publish, duplicate and stale events, polling-only fallback. Proposed synthetic load: 30 tables, 80 guests, 5 staff for 15 minutes, 20 concurrent submits and 10 repeated double-pay races. Require zero duplicates, lost confirmed writes or cross-guest disclosures. Target p95 reads under 500 ms and writes under 1 s on a warmed isolated environment. Record region, latency and cold starts separately. |
+| N15–Q16 | Offline retry, dispatcher interruption after publish, duplicate and stale events, polling-only fallback. Proposed synthetic load: 30 tables, 80 guests, 5 staff for 15 minutes, 20 concurrent submits and 10 repeated double-pay races. Require zero duplicates, lost confirmed writes or cross-guest disclosures. Target p95 reads under 500 ms and writes under 1 s on a warmed isolated local environment. Record region, latency and cold starts separately. |
 | T17 | Verify OPS-1 host isolation, object namespace and operator ownership before hosted writes. Provision synthetic data only. Test actual devices, rollback of application plus target mapping and independent commercial launch gates OPS-2/3. No reset authorization here. |
 
 Use existing CI and [handoff checks](HANDOFF.md#gates-and-acceptance) for every relevant slice. No approval of this design implies a successful test run. Owner answers, contradictions, changes to the planned sequence and implementation evidence must be recorded before dependent work.

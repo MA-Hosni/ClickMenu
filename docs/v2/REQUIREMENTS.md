@@ -83,7 +83,7 @@ Approved 2026-12-13. Read [handoff](HANDOFF.md) and [engineering plan](ENGINEERI
 65. Immutable payment snapshots and separate reversal entries. Server-calculated integer millimes.
 66. For an otherwise cancellable paid quantity, reverse its affected combined payment before approving cancellation, then settle corrected balance. Staff handles actual money separately. Never reverse unrelated payments.
 67. Separate guest identity and revocable device credentials. Protect server-issued credentials and bind access to visit.
-68. Transactional PostgreSQL outbox, Pusher and polling fallback. Verify retry execution on deployment infrastructure.
+68. Owner amendment 2026-12-13. Total budget is 0 TND during development and device testing, across all services. No paid activation, automatic billing or overage. A future upgrade requires explicit owner approval. Preserve transactional outbox and polling recovery, with any realtime provider optional and free only. Pusher is no longer mandatory. See C7 for the proposed implementation.
 69. Minimal private invalidation events and fresh authorized reads. Never broadcast bill or customer payloads.
 70. Database constraints, transactions, deterministic locks, explicit revisions and idempotent commands.
 71. Feature modules within existing repository boundaries. No gratuitous file moves or parallel UI system.
