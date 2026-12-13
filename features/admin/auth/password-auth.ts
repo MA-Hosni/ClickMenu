@@ -1,6 +1,6 @@
 import * as crypto from "node:crypto";
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { ApiError } from "../../../lib/api-security";
+import { ApiError } from "../../../lib/api-error";
 import {
   SESSION_TTL_MS,
   sha256,

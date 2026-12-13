@@ -12,6 +12,7 @@ test("image cleanup accepts a valid cron bearer secret and returns counts only",
   const get = createImageCleanupHandler({
     async getCurrentUser() { authCalls += 1; return null; },
     secret: () => "test-secret-with-at-least-32-characters",
+    environment: () => "production",
     async cleanup() { calls += 1; return { selected: 4, deleted: 3, failed: 1, retained: 0 }; },
   });
   const response = await get(new Request("https://example.test/api/admin/images/cleanup", {
@@ -48,4 +49,18 @@ test("image cleanup rejects missing or wrong cron secrets without running cleanu
     assert.deepEqual(await response.json(), { error: "Not found." });
   }
   assert.equal(calls, 0);
+});
+
+test("shared Preview rejects a scheduled GET even with the configured bearer", async () => {
+  const get = createImageCleanupHandler({
+    environment: () => "preview",
+    secret: () => "synthetic-preview-secret",
+    async getCurrentUser() { return { name: "Admin" }; },
+    async cleanup() { assert.fail("Preview GET reached cleanup"); },
+  });
+  const response = await get(new Request("https://example.test/api/admin/images/cleanup", {
+    headers: { authorization: "Bearer synthetic-preview-secret" },
+  }));
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "Not found." });
 });

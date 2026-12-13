@@ -1,14 +1,6 @@
 import { mutationOriginAllowed, trustedRequestIsSecure, TrustedIngressConfigurationError } from "./trusted-ingress";
-
-export class ApiError extends Error {
-  status: number;
-  retryAfterSeconds?: number;
-  constructor(message: string, status: number, retryAfterSeconds?: number) {
-    super(message);
-    this.status = status;
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
-}
+import { ApiError } from "./api-error";
+export { ApiError } from "./api-error";
 
 export interface RequestIdentity {
   name: string;
