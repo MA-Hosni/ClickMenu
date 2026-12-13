@@ -1,20 +1,11 @@
-import { sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { databaseReadiness } from "../../../../features/health/database-readiness";
 
-export async function GET() {
-  try {
-    await getDb().execute(sql`SELECT 1`);
+export const dynamic = "force-dynamic";
 
-    return Response.json({
-      success: true,
-      database: "PostgreSQL",
-    });
-  } catch {
-    console.error("Database health check failed.");
-
-    return Response.json(
-      { success: false },
-      { status: 500 },
-    );
-  }
+export function GET(request: Request) {
+  return databaseReadiness(request, process.env.DB_READINESS_SECRET, async (signal) => {
+    const { probeDatabase } = await import("@/db");
+    signal.throwIfAborted();
+    await probeDatabase(signal);
+  });
 }

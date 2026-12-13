@@ -16,9 +16,13 @@ Enable automatic exposure of Vercel system variables. When `VERCEL_ENV=preview` 
 
 ### Liveness and database readiness
 
-The repository defines no automated consumer of `/api/health/db`. The only references are its implementation, API and operations documentation, project structure and the register. A 30-minute Vercel Production log query on 12 December 2026 returned no matching requests. Ask the owner to check external monitors and a full polling cycle before changing the route.
+The owner confirmed no external consumers of `/api/health/db` on 13 December 2026. Repository inventory and 55-minute Vercel Preview and Production searches also found no caller. No monitor migration is needed.
 
-Public liveness should return a small uncached HTTP response when the deployed application can handle requests. It should avoid PostgreSQL, storage and service identifiers. Database readiness should use an authenticated, uncached probe with a bounded query and a generic unavailable response. Use a dedicated scoped credential for a monitor that needs readiness. Before restricting the existing endpoint, migrate any confirmed consumer and verify both its normal and outage alerts. The existing database endpoint stays available during this inventory.
+Use GET `/api/health/live` for public uptime. Expect HTTP 200, `{"success":true}` and `Cache-Control: no-store` even during a database outage.
+
+Leave `DB_READINESS_SECRET` unset unless an operator needs database readiness. For a future monitor, generate 32 random bytes per environment with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Store the result in server-only environment settings and the monitor's secret store, then redeploy. Never reuse login, recovery or cron credentials. Send the bearer header over HTTPS and exclude it from logs. Never put this token in a URL. To disable access remove the variable and redeploy.
+
+Test on an isolated deployment. Confirm 404 without credentials, 200 with the correct token and a working database, and 503 during an isolated database outage while liveness remains healthy. Verify recovery and alert delivery before depending on this monitor. An authenticated probe has a five-second response deadline. Neon fetch is aborted at expiry. The pg pool uses its existing connection limit and a three-second query timeout. The response deadline does not guarantee instantaneous server-side cancellation.
 
 ### Image cleanup schedule and verification
 
@@ -142,7 +146,8 @@ Do not enable order intake as part of initial setup. The feature flag remains ab
 
 ## Operational checks
 
-- GET /api/health/db performs a read-only SELECT 1. Success returns success=true; failure returns HTTP 500 and logs details server-side.
+- GET /api/health/live tests the application runtime without database or storage access.
+- GET /api/health/db requires the dedicated bearer credential. Expect 404 if disabled or unauthorized, 200 when ready and 503 on outage or timeout.
 - GET /api/catalog reads The Hood's singleton catalog; `shop` query parameters are ignored. Before initial setup it returns a blank catalog with no categories or dishes.
 - /menu loads the singleton catalog after hydration; metadata lookup failure falls back to base metadata.
 - /api/admin/catalog, /api/admin/catalog/review, /api/admin/orders, /api/admin/dine-in/orders (including /summary and /[id]), /api/admin/images, and /api/admin/tables (including /[id], /[id]/rotate, and /[id]/recover) require a valid singleton administrator session.
@@ -167,7 +172,7 @@ The policy uses `script-src 'self' 'unsafe-inline'` for Next.js and the theme bo
 
 The application does not emit HSTS; it relies on Vercel's platform `Strict-Transport-Security` response header. Vercel documents a two-year default for deployment responses, including `*.vercel.app`; after attaching the custom domain, verify HSTS on that domain with a deployed response before QR codes are printed. No `includeSubDomains` or preload directive is configured. ClickMenu does not need cross-origin framing, so `frame-ancestors 'none'` and `X-Frame-Options: DENY` are set. COOP and CORP are `same-origin`; COEP is not emitted because it could block arbitrary HTTPS catalog images. Hosting-provider changes require reviewing this policy and the trusted-ingress contract together.
 
-### Database routes return 503 or health returns 500
+### Database routes or authenticated readiness return 503
 
 Check the selected database URL and driver. In Neon mode, confirm `DATABASE_URL_POOLED` and Neon connectivity; in local PostgreSQL mode, confirm `DATABASE_URL` and that the local server is reachable. Client responses and server log messages are generic. A database connectivity failure returns 503; a missing catalog row is an expected blank setup catalog, not an error or demo data.
 

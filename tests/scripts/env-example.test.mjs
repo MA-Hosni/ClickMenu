@@ -6,7 +6,7 @@ const environmentExample = new URL("../../.env.example", import.meta.url);
 
 // A new operator-facing environment variable must be added to both this list and .env.example.
 const expectedVariables = [
-  "DATABASE_DRIVER", "DATABASE_URL", "DATABASE_URL_POOLED",
+  "DB_READINESS_SECRET", "DATABASE_DRIVER", "DATABASE_URL", "DATABASE_URL_POOLED",
   "CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS", "CLICKMENU_DEV_DATABASE_ALLOWED_NAME",
   "AWS_ENDPOINT_URL_S3", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION", "CRON_SECRET",
   "TRUSTED_CLIENT_IP_HEADER", "TABLE_QR_RECOVERY_KEY", "ORDER_TRACKING_RECOVERY_KEY",

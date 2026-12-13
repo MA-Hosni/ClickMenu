@@ -23,6 +23,7 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
         dine-in/orders/route.ts
         dine-in/orders/[id]/tracking/route.ts
         health/db/route.ts
+        health/live/route.ts
         images/[id]/route.ts
       menu/page.tsx
       t/[token]/page.tsx
