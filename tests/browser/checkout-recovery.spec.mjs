@@ -1028,3 +1028,94 @@ for (const mode of ["missing", "rejected"]) {
     isolated.assertIsolated();
   });
 }
+test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  const orderId = "5202d124-0000-4000-8000-000000000001";
+  const endpoint = new URL("/api/admin/dine-in/orders", baseURL).href;
+  const checkoutLine = { productName: "The green toast", quantity: 1, lineTotalMillimes: 20000 };
+  const common = { orderId, customerName: "Camille", tableLabel: "Table 1", createdAt: "1797117660000", status: "pending", totalMillimes: 20000 };
+  let notes = "Sans oignons, s’il vous plaît.";
+  const mock = (path, json) => page.route(new URL(path, baseURL).href, (route) => route.fulfill({ json }));
+  await mock("/api/me", { user: { name: "Staff" } });
+  await mock("/api/admin/catalog", { revision: 0 });
+  await mock("/api/admin/dine-in/orders/summary", {
+    pendingCount: 1, preparingCount: 0, todayDoneOrderCount: 0, todayInKitchenTotalMillimes: 0, todayTotalMillimes: 0,
+    latestPendingOrder: { orderId, createdAt: common.createdAt },
+  });
+  await page.route((url) => url.href.startsWith(endpoint + "?"), (route) => route.fulfill({ json: {
+    orders: [{ ...common, revision: 1, customerNotes: notes, items: [{ ...checkoutLine, options: [] }] }],
+    pagination: { limit: 25, nextCursor: null },
+  } }));
+  await page.route(endpoint + "/" + orderId, (route) => route.fulfill({ json: {
+    ...common, customerNotes: notes, subtotalMillimes: 20000,
+    items: [{ ...checkoutLine, lineNumber: 1, unitPriceMillimes: 20000, options: [] }],
+  } }));
+  await isolated.context.addCookies([{ name: "clickmenu-admin-language", value: "fr", url: baseURL }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/admin/orders");
+  const trigger = page.getByRole("button", { name: /Voir la commande pour/ });
+  const ticket = page.locator("li").filter({ has: trigger }).last();
+  await expect(ticket.getByText(notes, { exact: false })).toBeVisible();
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByText(notes, { exact: false })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Fermer le détail de la commande" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(drawer.getByRole("button", { name: "Confirmer la commande", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  const checkNote = async (scope, label, actionName) => {
+    const noteLabel = scope.getByText(label, { exact: true });
+    const body = noteLabel.locator("+ p");
+    const action = scope.getByRole("button", { name: actionName }).first();
+    await expect(body).toBeVisible();
+    await expect(action).toBeVisible();
+    assert.deepEqual(await body.evaluate((node) => ({
+      text: node.textContent,
+      wrapped: node.scrollWidth <= node.clientWidth,
+      whitespace: getComputedStyle(node).whiteSpace,
+      markup: node.childElementCount,
+      border: getComputedStyle(node.parentElement.parentElement).borderInlineStartWidth,
+    })), { text: notes, wrapped: true, whitespace: "pre-wrap", markup: 0, border: "2px" });
+    const bounds = await body.boundingBox();
+    assert.ok(bounds.y + bounds.height <= (await action.boundingBox()).y);
+  };
+  await page.setViewportSize({ width: 375, height: 812 });
+  notes = "Sans oignons.\nServir séparément <b>merci</b>.\n" + "x".repeat(220);
+  await page.reload();
+  await checkNote(ticket, "Notes du client", /Confirmer et préparer/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await trigger.click();
+  await checkNote(drawer, "Notes du client", /^Confirmer la commande$/);
+  assert.ok(await drawer.evaluate((node) => node.scrollWidth <= node.clientWidth));
+
+  for (const blank of [null, " \n "]) {
+    notes = blank;
+    await page.reload();
+    await expect(trigger).toBeVisible();
+    await expect(ticket.getByText("Notes du client", { exact: true })).toHaveCount(0);
+    await trigger.click();
+    await expect(drawer.getByRole("button", { name: "Confirmer la commande", exact: true })).toBeVisible();
+    await expect(drawer.getByText("Notes du client", { exact: true })).toHaveCount(0);
+  }
+
+  await isolated.context.addCookies([{ name: "clickmenu-admin-language", value: "ar", url: baseURL }]);
+  await page.emulateMedia({ colorScheme: "dark" });
+  notes = "من دون بصل\nالصلصة على الجانب";
+  await page.reload();
+  const rtlTrigger = page.getByRole("button", { name: /عرض الطلب/ });
+  const rtlTicket = page.locator("li").filter({ has: rtlTrigger }).last();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await checkNote(rtlTicket, "ملاحظات الزبون", /تحضير/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await rtlTrigger.click();
+  await expect(drawer).toHaveAttribute("dir", "rtl");
+  const rtlBody = drawer.getByText("ملاحظات الزبون", { exact: true }).locator("+ p");
+  await expect(rtlBody).toBeVisible();
+  assert.equal(await rtlBody.evaluate((node) => getComputedStyle(node).direction), "rtl");
+  assert.ok(await drawer.evaluate((node) => node.scrollWidth <= node.clientWidth));
+  isolated.assertIsolated();
+});

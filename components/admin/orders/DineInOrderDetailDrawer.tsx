@@ -20,6 +20,7 @@ import type { DineInOrderStatus } from "../../../features/admin/dine-in-orders-l
 import type { DineInOrderDetailState } from "../../../features/admin/dine-in-order-detail";
 import { formatDineInTotal, parseDineInCreatedAt } from "../../../features/admin/dine-in-orders-list";
 import { requiresDineInDestructiveConfirmation } from "../../../features/admin/dine-in-order-card-actions";
+import DineInOrderNote from "./DineInOrderNote";
 
 /** The status colour of an order, matching the board. */
 const STATUS_TEXT: Record<DineInOrderStatus, string> = {
@@ -191,11 +192,9 @@ export default function DineInOrderDetailDrawer({
                 </span>
               </dd>
             </div>
-            <div className="min-w-0">
-              <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderNotesLabel}</dt>
-              <dd className="mt-2.5 mb-0 text-admin-muted whitespace-pre-wrap">{detail.customerNotes?.trim() || t.dineInOrderNotProvided}</dd>
-            </div>
           </dl>
+
+          <DineInOrderNote note={detail.customerNotes} label={t.dineInOrderNotesLabel} />
 
           {listStatusChanged && (
             <p className="flex flex-wrap items-center gap-2.5 mt-4.5 mb-0" role="status">
