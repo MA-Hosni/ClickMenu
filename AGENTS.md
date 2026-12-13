@@ -65,3 +65,8 @@ Customer dictionaries belong in `features/storefront/i18n/`; administrator dicti
 8. Add regression tests for bug fixes and run relevant validation.
 9. Do not claim browser or visual testing was performed unless it was.
 10. Report what could not be verified.
+
+
+## ClickMenu V2 | Required for every agent
+
+Before any V2 work, read [the live handoff](docs/v2/HANDOFF.md), [all owner decisions](docs/v2/REQUIREMENTS.md) and [the engineering plan](docs/v2/ENGINEERING.md). These files carry context across Codex and other agents. Verify the checkpoint against git, open PRs, CI and [the remediation register](docs/REMEDIATION_REGISTER.md). Resume only the earliest approved incomplete step. Update the handoff in every V2 PR and before handing work to another agent. Record evidence, blockers and the exact next action. Do not invent requirements, silently change decisions or advance past an unresolved owner decision. The fresh database design is not authorization to erase a hosted database. No automatic merges.
