@@ -227,7 +227,7 @@ Public application liveness returns HTTP 200 and `{"success":true}` with `Cache-
 
 ### GET /api/health/db
 
-Runs read-only SELECT 1. Success returns { "success": true, "database": "PostgreSQL" }; failure returns HTTP 500 with { "success": false }. The database value is driver-independent, so it does not name the Neon or local PostgreSQL client. Details are logged server-side.
+Disabled unless the server has a dedicated `DB_READINESS_SECRET` (64 lowercase hexadecimal characters). Supply `Authorization: Bearer <secret>` over HTTPS. Missing, invalid or unconfigured credentials receive HTTP 404 before database access. A successful read-only `SELECT 1` returns HTTP 200 and `{"success":true}`. Query errors or the five-second deadline return HTTP 503. Both failure statuses use `{"success":false}`. All responses use `Cache-Control: no-store`. Use the public liveness route for simple uptime checks.
 
 ## Shared request rules
 
