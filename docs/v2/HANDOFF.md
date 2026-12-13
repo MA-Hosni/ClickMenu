@@ -2,11 +2,10 @@
 
 ## Live checkpoint
 
-- Owner approved requirements 01–74 on 2026-12-13. Phase 0.6 documentation drafted. Implementation NOT STARTED. No database reset performed.
-- Baseline inspected on main at 85915f483ae1f8526b2e8a630bf029d8723a2fe3. Documentation branch docs/v2-agent-handoff. Verify current branch, PR and main before trusting this snapshot.
-- Current step D00, documentation review. While unmerged, review the docs diff and address only requested corrections. After merge the first task is R00, remediation reconciliation. No implementation until the earlier review is resolved or the owner explicitly changes that decision.
-- Last evidence is [the register](../REMEDIATION_REGISTER.md) at baseline. 67 findings, 45 fixed including BUG-3, 11 confirmed, 4 rejected, 7 accepted risks. No application, deployment or runtime checks claimed by D00.
-- Open implementation decisions stay blocked until explicitly resolved. No agent may declare them approved based on this plan.
+- D00 merged via [PR #40](https://github.com/MA-Hosni/ClickMenu/pull/40) at `2804f7b2b1936a1cd4a7ff247e1d53e87f8bc79c`. [Head CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49152311586). All four planning files matched the reviewed contents on main.
+- R00 evidence review, 2026-12-13, branch `docs/r00-review-reconciliation` from that merge. Find the [review PR by branch](https://github.com/MA-Hosni/ClickMenu/pulls?q=is%3Apr+head%3Adocs%2Fr00-review-reconciliation). Pending owner disposition. V2 implementation has not started. Merging the evidence alone does not close R00.
+- Next action while in review is to address owner feedback. After merge verify the SHA, then open a focused BUG-10 regression PR for the stale language path below. In parallel collect the outstanding operational decisions. Do not start C01 until every remaining finding has evidence of resolution or an explicit owner disposition in the register.
+- Only this handoff changed. No flags, application code, schema, hosted data, settings or deployments changed by this review. Revert this documentation change to undo it. No local checkout was available. GitHub and Vercel checks below are read-only. No local tests, browser tests or database exercises were performed.
 
 ## Mandatory resume protocol for every agent
 
@@ -70,3 +69,27 @@ IDs are work packages, not assigned GitHub PR numbers. All after D00 are planned
 - Read current package scripts and CI before execution. Run applicable git diff --check, npm run lint, npm test, npx tsc --noEmit, npm run build, npm run test:integration:tracking-recovery, npm run test:integration:catalog-review, npm run test:integration:transactions, npm run test:integration:dine-in-orders, image lifecycle suite, app-health and npm run test:browser:checkout. Use disposable PostgreSQL 17. Add new suites to CI. Report unexecuted checks.
 - Five isolated browser contexts represent two customers, waiter, kitchen and cashier. Test two approvals, concurrent rounds, partial rejection, transfer, assistance acknowledgement, bill/reopen, pending payment block, pay while cooking, served, release, fresh party. Verify old access denied. Run without Pusher and with reconnect. Exercise English, French and Arabic RTL, keyboard/focus, touch, narrow screens, contrast and visual alerts. Never claim device testing from simulated tests.
 - C01 must settle remaining specifics with the owner where absent, including exact schemas and routes, legacy code retirement, correction of mistaken kitchen transitions, cancellation versus preparation precedence, exception handling with unfinished food, joining while paused, numeric limits and timer defaults, credential transport, retry worker hosting, workload targets and hosted reset scope. Record answers before dependent work. Proposed implementation choices in ENGINEERING.md cannot override approved behavior.
+
+## R00 evidence log • 2026-12-13
+
+Recounted [register at baseline](https://github.com/MA-Hosni/ClickMenu/blob/2804f7b2b1936a1cd4a7ff247e1d53e87f8bc79c/docs/REMEDIATION_REGISTER.md) by row. 45 fixed (including BUG-3), 11 confirmed, four rejected, seven accepted risks. VAL-1 through VAL-5 are recorded verified, separate from the 67. No status changes. No other open PR found at review start. Existing baseline evidence remains historical.
+
+### Follow-up by finding
+
+| ID | Evidence inspected and action still required |
+|---|---|
+| BUG-10 | [PR #35](https://github.com/MA-Hosni/ClickMenu/pull/35) merged at 165167e with [successful CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/48958524860). Review feedback remains relevant. app/layout.tsx reads locale cookies, but features/admin/AdminProvider.tsx captures initialCopy in a ref and calls reload(initialCopy.current). A non-OK /api/me uses that copy's errorSignIn. Test a missing admin cookie with legacy French or Arabic preference and failing initial request. Render the error in the current UI language without restarting the fetch on language change. Confirm successful reload, English fallback and RTL. Obtain human diff review before closure. |
+| OPS-1 | Vercel listed READY Preview c51416b and latest observed READY Production 85915f4. This does not prove a deployment of the D00 merge. Non-decrypted project metadata showed DATABASE_URL, DATABASE_URL_POOLED, DATABASE_DRIVER, AWS_ENDPOINT_URL_S3 and S3_BUCKET entries each targeting both environments. Treat as potentially shared. Verify isolated effective database and object namespace plus migration owner before any hosted writes or reset. Do not use Preview to create a fixture until isolation is verified. |
+| OPS-2 | Project metadata reports SSO protection configured for all_except_custom_domains. Verify actual domain coverage before revisiting SEC-13. The runbook alone does not establish monitoring ownership, cadence or an isolated rollback rehearsal. Record those separately. |
+| OPS-3 | features/orders/order-intake.ts still requires exact true. An intake entry targets both environments. Value was not inspected. Hosted device testing is not commercial launch approval. Preserve the gate. Record whether launch readiness remains a separate pre-launch task by owner decision. |
+| SEC-7 | app/api/health/db/route.ts still runs SELECT 1 and exposes the database type. No automated consumer identified by the runbook. Confirm external users with operator before restricting readiness. Follow runbook for separate public database-free liveness. |
+| UX-4 | features/orders/order-status.ts still accepts confirm_and_prepare and allows only completed from preparing. Owner must decide whether mistaken preparation needs a correction path. BR-04 forbids cancellation after preparation. Do not silently add undo. |
+| UX-5 | docs/API_REFERENCE.md documents no cross-device recovery without the private link. BR-52 describes future in-visit recovery only. Decide current link-loss treatment separately. Never recover by public order ID. |
+| UX-8 | [Preview menu](https://clickmenu-3gviwaa5h-mohamed-alis-projects-ac51de3a.vercel.app/menu) returned HTTP 200 with og:title, description and type but no og:image. app/menu/page.tsx uses the first available item's image. Repeat with a known uploaded image on that item in isolation and check absolute Preview HTTPS origin. No catalog edits performed. |
+| ARCH-3 | features/orders/order-list.ts projects updatedAt as revision. order-status-store.ts increments that same field. BR-70 is a future design, not a current fix. Obtain explicit disposition for the fresh baseline or fix separately with stale-write tests. |
+| ARCH-7 | package.json pins ORM and Kit at 1.0.0-rc.6. BR-72 does not authorize changing versions. Obtain disposition for current pins or rehearse a paired upgrade separately on disposable databases. |
+| DEAD-3 | db/schema.ts still declares legacy_orders_archive. No deployed row counts or migration inspection performed. Fresh test data is not authorization to delete schema consumers. Decide retention separately. |
+
+### Scope conflict to resolve
+
+Accepted UX-2 removed staff capacity counts and audit listing. BR-59 names image capacity and lifecycle settings. Ask the owner whether V2 should keep diagnostics operator-only or explicitly restore a staff view. Do not infer a permission change from the settings label. Retain the other accepted risks unless new evidence or owner direction changes them.
