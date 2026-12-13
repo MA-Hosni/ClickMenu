@@ -221,6 +221,10 @@ Rotation recovery uses the server-only `TABLE_QR_RECOVERY_KEY` to encrypt the la
 
 ## Diagnostics
 
+### GET /api/health/live
+
+Public application liveness returns HTTP 200 and `{"success":true}` with `Cache-Control: no-store`. It runs on each request without database or storage access. A successful response says nothing about database readiness.
+
 ### GET /api/health/db
 
 Runs read-only SELECT 1. Success returns { "success": true, "database": "PostgreSQL" }; failure returns HTTP 500 with { "success": false }. The database value is driver-independent, so it does not name the Neon or local PostgreSQL client. Details are logged server-side.

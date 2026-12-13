@@ -16,9 +16,9 @@ Enable automatic exposure of Vercel system variables. When `VERCEL_ENV=preview` 
 
 ### Liveness and database readiness
 
-The repository defines no automated consumer of `/api/health/db`. The only references are its implementation, API and operations documentation, project structure and the register. A 30-minute Vercel Production log query on 12 December 2026 returned no matching requests. Ask the owner to check external monitors and a full polling cycle before changing the route.
+The repository defines no automated consumer of `/api/health/db`. A 30-minute Vercel Production search on 12 December 2026 and separate 55-minute Preview and Production searches on 13 December returned no matching requests. These samples do not rule out infrequent checks. Ask the owner to check external monitors and a full polling cycle before changing the route.
 
-Public liveness should return a small uncached HTTP response when the deployed application can handle requests. It should avoid PostgreSQL, storage and service identifiers. Database readiness should use an authenticated, uncached probe with a bounded query and a generic unavailable response. Use a dedicated scoped credential for a monitor that needs readiness. Before restricting the existing endpoint, migrate any confirmed consumer and verify both its normal and outage alerts. The existing database endpoint stays available during this inventory.
+Use GET `/api/health/live` for public application uptime. Expect HTTP 200, `{"success":true}` and `Cache-Control: no-store`. It intentionally stays healthy during a database outage. Verify liveness in isolation with a disconnected database and test alert delivery by stopping the isolated server. Database readiness should use an authenticated, uncached probe with a bounded query and a generic unavailable response. Use a dedicated scoped credential for a monitor that needs readiness. Before restricting the existing endpoint, migrate any confirmed consumer and verify both its normal and outage alerts. The existing database endpoint stays available during this inventory.
 
 ### Image cleanup schedule and verification
 
@@ -142,6 +142,7 @@ Do not enable order intake as part of initial setup. The feature flag remains ab
 
 ## Operational checks
 
+- GET /api/health/live tests the application runtime without database or storage access.
 - GET /api/health/db performs a read-only SELECT 1. Success returns success=true; failure returns HTTP 500 and logs details server-side.
 - GET /api/catalog reads The Hood's singleton catalog; `shop` query parameters are ignored. Before initial setup it returns a blank catalog with no categories or dishes.
 - /menu loads the singleton catalog after hydration; metadata lookup failure falls back to base metadata.
