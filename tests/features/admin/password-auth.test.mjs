@@ -56,6 +56,7 @@ describe("single administrator password authentication", () => {
   it("loads the password hasher in standalone Node without the Next server-only preload", () => {
     const env = { ...process.env };
     delete env.NODE_OPTIONS;
+    delete env.NODE_PATH;
     const output = execFileSync(process.execPath, [
       "--import", "./tests/support/register-types.mjs",
       "-e",
