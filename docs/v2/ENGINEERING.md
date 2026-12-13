@@ -1,0 +1,70 @@
+# Engineering plan | ClickMenu V2
+
+[Requirements](REQUIREMENTS.md) govern product behavior. [Handoff](HANDOFF.md) governs sequencing. This is a design contract, not a claim that these tables or endpoints exist. Physical names and HTTP paths below are proposals for owner review before implementation. Preserve existing contracts unless an approved change explicitly replaces one.
+
+## Architecture and data dictionary
+
+Use Next.js App Router, TypeScript, existing React, Tailwind and shadcn Base UI, Drizzle/PostgreSQL, Neon or explicit pg, S3-compatible private images, Node tests and Playwright. Follow root AGENTS.md. Route handlers validate and delegate to features. Features own policies, services, transaction-aware stores and translations. Keep presentation in components/admin and components/customer and reusable primitives in components/ui. No Next.js code before consulting installed guides. Keep the existing catalog revision gate, AdminProvider draft behavior, saved QR settings, localization, tracking recovery, rate limiting, image lifecycle and server intake guard. Preserve existing code paths until explicitly retired. Fresh data does not imply permission to remove functionality.
+
+Existing schema source is db/schema.ts. Keep restaurant_catalogs, menu_images, restaurant_tables, image_upload_capacity, admin_credentials, admin_audit_events, sessions and rate_limits responsibilities. Sessions are admin browser sessions. Extend with device metadata as needed. Existing orders and legacy_orders_archive remain isolated from normalized history pending explicit retirement decision. Do not fabricate visits or copy previous records.
+
+| Proposed relation | Keys, links and invariants |
+|---|---|
+| table_visits | id, lifecycle open/bill_requested/closed/exceptional, ordering gate, revision, timestamps, requestor, closure reason and amount. Closed never reactivates. |
+| visit_tables | visit, physical table, assigned/released times. Unique active assignment per table via partial unique index. Preserve released rows. |
+| visit_join_requests | table, device proof digest, intended occupancy generation, temporary match reference, state, expires at. Unique pending device/table and unambiguous active reference. Expire stale rows before retry. |
+| visit_participants | id, visit, guest number unique within visit, optional nickname, revoked at. Staff-created guests may lack a device. |
+| participant_credentials | participant, credential digest, issued/revoked times. Replace atomically. Never persist raw secret. |
+| dine_in_orders | existing ticket snapshots plus visit, participant, origin and explicit revision. Enforce guest belongs to visit. Keep original table label and resolve current destination from assignments. |
+| dine_in_order_items | original line, product, options, unit price, quantity, subtotal and station routing. Snapshot values remain unchanged. |
+| order_item_fulfillments | line, positive quantity, state, revision and transition times. Split groups transactionally. Enforce sum = original quantity at commit under line lock and validate with invariant tests. |
+| order_item_events | append-only movement, quantity, old/new state, time, actor and reason. |
+| cancellation_requests | fulfillment, quantity, requester, status, decision, times. Bound outstanding requests by available quantity. |
+| payments | visit, command key, method, amount, time, device and bill revision. Immutable. |
+| payment_items | payment, original line, settled quantities and price/option snapshots. Sum equals payment. No double allocation of settled units. |
+| payment_reversals | unique original payment, full amount, reason, actor and timestamp. No deletion or second reversal. |
+| assistance_requests | visit, type, origin, state, acknowledgement and reminder times. Unique active visit/type. Bill request projected from same transaction. |
+| preparation_stations | configurable station identity and product mapping. Preserve unassigned visibility. |
+| restaurant_settings | singleton operational settings and revision. Do not duplicate catalog-owned values. Device preferences scoped to device. |
+| activity_events | append-only action, target, actor/device reference, time, safe reason and correlation ID. Keep credential audit separate. |
+| realtime_outbox | unique event ID, aggregate, version, audience, event type, attempts, next attempt, lease and delivered time. Index pending work. |
+
+Relationship paths are physical table → assignment → visit → participant → credential, visit → orders → lines → fulfillment groups → events, and visit → payments → payment items → original lines. A visit can hold multiple physical tables and multiple successive full settlements. Use foreign keys, explicit checks and unique indexes. Avoid cascading removal of financial or historical rows.
+
+## Transaction and billing contracts
+
+1. Authenticate and canonicalize before mutation. Validate origin and request limits. Scope idempotency to authorized operation, visit and actor. Preserve existing tracking recovery and review the current request hash before changing it. Matching retry returns original authorized result without new effects. Changed payload under same key conflicts. Revocation blocks new privileged reads even on replay. Never use an old key to join a new party.
+2. Extend the existing order-service sequence of idempotency lock, replay lookup, shared catalog then table locks. Document one lock order across writers before coding. Proposed order is command key → catalog when needed → affected physical tables sorted by ID → visit → participant/credential → tickets and lines sorted → settlement records. Recheck assignment after locking. If the target changed, abort and retry from the beginning. Use compatible locks for transfers and release. Never call Pusher inside a transaction.
+3. Check visit, authorization, exact server intake flag, operational mode, availability, catalog revision, expected version and allowed transition. No client-provided totals. Write dependent changes, audit, command result and outbox atomically. No partial changes after failure. Explicitly handle unique conflicts and stale versions.
+4. Preserve all original quantities. A five-unit order at 15,000 millimes with two served, one preparing, one confirmed and one cancelled owes 60,000. Show pending amounts separately before settlement. Billable states are confirmed, preparing, ready and served. Due = billable line sums − recorded payments + reversals. Account separately for exceptional unpaid closures. Never count both ticket totals and fulfillment subtotals.
+5. Lock the visit for payment and every bill-changing command. Recalculate from snapshots. Require current bill version and renewed warning acknowledgement after changes. Block pending quantities and unresolved cancellation decisions. Reversing a settled confirmed item precedes cancelling it. A closed historical correction never reassigns a table. Prevent ordinary release on unfinished work even at zero balance.
+6. After staff-approved recovery invalidate old access, subscriptions and cached protected data. After transfer keep authorized participants attached to the visit. On release clear visit-specific client state. Revalidate membership on every protected read/write. Stale join requests must never attach to another occupancy generation.
+
+## Proposed HTTP contract matrix
+
+Use existing paths where available. Confirm concrete routes, payload schemas, error codes and backward compatibility in the contract PR. Every write carries a command key for retryable effects and expected revision for mutable aggregates. Server derives actor, restaurant and amounts. Return updated revision and safe resource projection. Do not serialize internal records wholesale.
+
+| Surface | Operations and results |
+|---|---|
+| Public table | GET /t/[token] for saved active QR. POST /api/dine-in/join-requests with device-bound request proof. GET own request status with proof. Return only match reference, expiry and own state until approved. |
+| Guest | GET /api/dine-in/visit for own rounds and allowed actions. GET /api/dine-in/bill for anonymous lines. POST /api/dine-in/orders with canonical cart and existing idempotency header. Return one receipt. |
+| Guest mutations | POST under /api/dine-in/ for own item cancellation or cancellation request with quantity, assistance with type, bill request and request to order again. No customer-set guest, price or status authority. |
+| Staff access | Admin join-request approve/reject, participant revoke/recover and manual activation. Bind to displayed table and expected visit. No number-only credential exchange. |
+| Staff floor | Admin visit list/detail and combine, transfer, reopen, release, exceptional-close commands. Require target table IDs and expected occupancy. Return updated assignments. |
+| Staff orders | Existing protected orders plus staff create, item transition, bulk transition, cancellation decision and availability. Include quantities, versions and reasons when required. |
+| Cashier | Admin visit bill, pay, pay-and-release and payment reversal. Include method, revision, warning acknowledgment and reversal reason as applicable. Return immutable receipt and refreshed balance. |
+| Operations | Admin assistance acknowledge/resolve, history, overview, settings, devices, stations and revoke-all. Guard password actions with current password. |
+| Realtime | POST /api/realtime/auth authorizes exact private audience from current session or participant. No public subscription to operational data. |
+
+Validate input shape and bounds, return localized error keys. Distinguish invalid input, missing authentication, forbidden actions, stale revision or state, expired access and throttling. Never leak visit existence to unapproved devices. Protect cookies against script access and cross-site submission. No raw tokens in logs, channel names or new URLs. Do not broaden existing tracking link privileges.
+
+Use private staff views for kitchen, bills and assistance, participant-specific updates for personal changes, visit-level invalidations for shared changes and request-scoped approval results. Send event ID, type, authorized aggregate reference and version only. Deduplicate, ignore stale versions, refetch on reconnect and foreground. Poll with Pusher disabled or unavailable and retain periodic reconciliation when connected. Server-side kill switch. Verify retry worker cadence, lease expiry, crash recovery and duplicate delivery before enabling. No paid service activation by an agent.
+
+## Fresh baseline and device rehearsal • 72A
+
+The owner uses hosted Production for multi-device testing. There are no live customers. No V1 migration bridge or preservation of test rows is required. Generate a clean reproducible baseline from reviewed schema with matching Drizzle metadata. Keep subsequent incremental migrations reproducible from empty PostgreSQL. Do not delete migration history from the repository or drop existing infrastructure merely to prepare the plan.
+
+1. Inventory schema consumers, credentials, required seed data, private image references, migration runner and environment mapping. Explicitly decide legacy code retirement separately. Review generated SQL and metadata together.
+2. Test from empty disposable PostgreSQL 17 twice on independent databases. Provision admin through existing CLI, seed synthetic catalog with reviewed prices, two tables and test stations. Verify browsing, QR, approval, ordering, tracking, payment, release and rate limits. No secrets in fixtures.
+3. Prefer a fresh isolated hosted database and isolated storage namespace. Verify direct migration and pooled runtime point to the same intended database. Never reuse old QR credentials or silently delete shared objects. Keep previous deployment and target mapping available for rollback. No automatic schema work during application build.
+4. Before any hosted destructive action obtain explicit authorization naming target and scope. A 72A design vote is not a reset command. Apply reviewed baseline separately, provision test data, regenerate QR codes and verify intake stays off until deliberate enablement. Run real-device smoke tests in the designated environment only. Roll back app and database mapping together if checks fail. Record results without secrets.
