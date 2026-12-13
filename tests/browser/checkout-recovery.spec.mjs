@@ -319,6 +319,32 @@ for (const [saved, language, direction, dish] of [
   });
 }
 
+test("admin session errors follow legacy locale migration and language changes without refetching", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await page.addInitScript(() => localStorage.setItem("tabletap:admin-language", "fr"));
+  let checks = 0;
+  await page.route(new URL("/api/me", baseURL).href, (route) => {
+    checks++;
+    return route.fulfill(checks === 1 ? { status: 503 } : { json: { user: null } });
+  });
+  const response = await page.goto("/admin/login");
+  assert.match(await response.text(), /<html[^>]* lang="en" dir="ltr"/u);
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toHaveText("Impossible de vérifier votre connexion. Réessayez.");
+  const language = page.locator("[data-admin-root] header select");
+  await language.selectOption("ar");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(alert).toHaveText("تعذّر التحقق من تسجيل دخولك. حاول مرة أخرى.");
+  await language.selectOption("en");
+  await expect(alert).toHaveText("We could not check your sign-in. Please try again.");
+  assert.equal(checks, 1);
+  await page.reload();
+  await expect(page.locator('input[type="password"]')).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  assert.equal(checks, 2);
+  isolated.assertIsolated();
+});
+
 test("carries forward legacy locale, switches language and keeps separate admin direction", async ({ isolated }) => {
   await isolated.context.addCookies([{ name: "clickmenu-admin-language", value: "fr", url: baseURL }]);
   const page = await isolated.context.newPage();

@@ -34,6 +34,7 @@ interface AdminContextValue {
   loading: boolean;
   saving: boolean;
   error: string;
+  sessionError: string;
   conflict: boolean;
   notice: string;
   dirty: boolean;
@@ -45,7 +46,7 @@ interface AdminContextValue {
   restoreDishPrices: (id: string, drafts: ReadonlyMap<string, string>) => void;
   uiLanguage: Language;
   t: (typeof adminCopy)[Language];
-  reload: (copy?: (typeof adminCopy)[Language]) => Promise<void>;
+  reload: () => Promise<void>;
   updateCatalog: (updater: CatalogUpdater) => void;
   clearNotice: () => void;
   saveCatalog: () => Promise<void>;
@@ -62,12 +63,14 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const [saved, setSaved] = useState<Catalog>(createEmptyCatalog);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [failure, setError] = useState<string | { key: "errorSignIn" | "errorLoad" }>("");
   const [conflict, setConflict] = useState(false);
   const [notice, setNotice] = useState("");
   const [uiLanguage, setDashboardLanguage] = useLocale("admin");
-  const initialCopy = useRef(adminCopy[uiLanguage]);
   const t = adminCopy[uiLanguage];
+  // Locale migration can finish after the request. Translate load failures at render time.
+  const error = typeof failure === "string" ? failure : t[failure.key];
+  const sessionError = typeof failure !== "string" && failure.key === "errorSignIn" ? error : "";
   const [priceDrafts, setPriceDrafts] = useState(() => new Map<string, string>());
   const [photoDrafts, setPhotoDrafts] = useState(() => new Map<string, PhotoDraft>());
   const currentPhotos = useRef(photoDrafts);
@@ -101,25 +104,24 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     : "";
   const dirty = Boolean(invalidPrice) || photoDrafts.size > 0 || JSON.stringify(catalog) !== JSON.stringify(saved);
 
-  const reload = useCallback(async (copy: (typeof adminCopy)[Language] = adminCopy.en) => {
+  const reload = useCallback(async () => {
     if (saveInProgress.current) return;
     setLoading(true);
     setError("");
     setConflict(false);
+    let key: "errorSignIn" | "errorLoad" = "errorSignIn";
     try {
       const session = await fetch("/api/me", { cache: "no-store" });
-      if (!session.ok) throw new Error(copy.errorSignIn);
+      if (!session.ok) return setError({ key });
       const sessionData = (await session.json()) as { user: { name: string } | null };
       setUser(sessionData.user);
+      key = "errorLoad";
       if (sessionData.user) {
         const response = await fetch("/api/admin/catalog", {
           cache: "no-store",
         });
+        if (!response.ok) return setError({ key });
         const data = await response.json();
-        if (!response.ok)
-          throw new Error(
-            (data as { error?: string }).error || copy.errorLoad,
-          );
         const nextCatalog = data.revision === 0 ? createEmptyCatalog() : validateCatalog(data);
         setCatalog(nextCatalog);
         setSaved(nextCatalog);
@@ -133,8 +135,8 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       uncertainSave.current = null;
       setPriceDrafts(new Map());
       setShowPriceErrors(false);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : copy.errorLoad);
+    } catch {
+      setError({ key });
     } finally {
       setLoading(false);
     }
@@ -142,7 +144,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void reload(initialCopy.current);
+      void reload();
     }, 0);
     return () => window.clearTimeout(timer);
   }, [reload]);
@@ -282,7 +284,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       await fetch("/api/auth/signout", { method: "POST" });
       return true;
     } finally {
-      void reload(t);
+      void reload();
     }
   }, [dirty, reload, t]);
 
@@ -294,6 +296,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       loading,
       saving,
       error: priceError || error,
+      sessionError,
       conflict,
       notice,
       dirty,
@@ -320,6 +323,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       saving,
       priceError,
       error,
+      sessionError,
       conflict,
       notice,
       dirty,
