@@ -1,12 +1,17 @@
-import { and, eq, gt, lte } from "drizzle-orm";
+import "server-only";
+import { and, eq, gt, lte, or } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { hasDatabaseRows } from "../../../db/result";
 import { adminCredentials, sessions } from "../../../db/schema";
-import type { AuthStore } from "./session";
+import { withDatabaseTransaction, type DatabaseTransaction } from "../../../db/transaction";
+import { ApiError } from "../../../lib/api-error";
+import { enabled } from "../../realtime/ably";
+import { lockCredential, sessionChange } from "./staff";
+import { SESSION_TTL_MS, type AuthStore } from "./session";
 
 /** PostgreSQL-backed singleton administrator credentials and hashed sessions. */
-export function postgresAuthStore(): AuthStore {
+export function postgresAuthStore(loginTransaction?: DatabaseTransaction): AuthStore {
   const db = getDb();
   return {
     async getAdminCredential() {
@@ -58,7 +63,24 @@ export function postgresAuthStore(): AuthStore {
       return hasDatabaseRows(result);
     },
     async createSession(session) {
-      await db.insert(sessions).values(session);
+      async function issue(tx: DatabaseTransaction) {
+        const credential = await lockCredential(tx, true);
+        if (credential.version !== session.credentialVersion)
+          throw new ApiError("Sign in again.", 401);
+        // Older hosted schemas have no device columns. Drizzle inserts include
+        // omitted columns as DEFAULT, so use an explicit projection there.
+        if (!enabled() && !hasDatabaseRows(await tx.execute(sql`
+          SELECT 1 FROM pg_attribute WHERE attrelid = 'sessions'::regclass
+          AND attname = 'device_id' AND NOT attisdropped`))) {
+          await tx.execute(sql`INSERT INTO sessions(token_hash, credential_version, expires_at, created_at)
+            VALUES (${session.tokenHash}, ${session.credentialVersion}, ${session.expiresAt}, ${session.createdAt})`);
+          return;
+        }
+        await tx.insert(sessions).values(session);
+        if (enabled()) await sessionChange(tx, session.deviceId, "login");
+      }
+      if (loginTransaction) await issue(loginTransaction);
+      else await withDatabaseTransaction(issue);
     },
     async getSessionUser(tokenHash, now) {
       const [row] = await db
@@ -68,15 +90,33 @@ export function postgresAuthStore(): AuthStore {
           adminCredentials,
           eq(adminCredentials.credentialVersion, sessions.credentialVersion),
         )
-        .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now)))
+        .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now),
+          gt(sessions.createdAt, now - SESSION_TTL_MS), lte(sessions.createdAt, now),
+          enabled() ? sql`device_id IS NOT NULL` : undefined))
         .limit(1);
       return row ? { name: "The Hood" } : null;
     },
     async deleteSession(tokenHash) {
-      await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+      if (!enabled()) {
+        await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
+        return;
+      }
+      return withDatabaseTransaction(async tx => {
+        const credential = await lockCredential(tx, true);
+        const [row] = await tx.delete(sessions).where(eq(sessions.tokenHash, tokenHash))
+          .returning({ deviceId: sessions.deviceId, version: sessions.credentialVersion,
+            createdAt: sessions.createdAt, expiresAt: sessions.expiresAt });
+        const now = Date.now();
+        if (row?.deviceId && row.version === credential.version && row.expiresAt > now &&
+            row.createdAt > now - SESSION_TTL_MS) {
+          await sessionChange(tx, row.deviceId, "logout");
+          return true;
+        }
+        return false;
+      });
     },
     async deleteExpiredSessions(now) {
-      await db.delete(sessions).where(lte(sessions.expiresAt, now));
+      await db.delete(sessions).where(or(lte(sessions.expiresAt, now), lte(sessions.createdAt, now - SESSION_TTL_MS)));
     },
   };
 }

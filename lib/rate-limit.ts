@@ -1,3 +1,4 @@
+import type { DatabaseTransaction } from "../db/transaction";
 import { ApiError } from "./api-security";
 import { sha256 } from "./crypto";
 
@@ -6,7 +7,7 @@ export interface RateLimitStore {
   hit(key: string, windowStart: number): Promise<number> | number;
   clear(key: string): Promise<void> | void;
   read(key: string, windowStart: number): Promise<number> | number;
-  withLimitLock<Result>(key: string, callback: () => Promise<Result>): Promise<Result>;
+  withLimitLock<Result>(key: string, callback: (tx?: DatabaseTransaction) => Promise<Result>): Promise<Result>;
 }
 
 export interface RateLimitResult {
@@ -55,6 +56,7 @@ export const LIMITS = {
     windowMs: 10 * MINUTE,
     message: "Too many order status checks. Please wait a few minutes.",
   },
+  staffGrantPerIp: { limit: 120, windowMs: 10 * MINUTE, message: "rate_limited" },
   adminLoginPerIp: {
     limit: 10,
     windowMs: 15 * MINUTE,
@@ -122,7 +124,7 @@ export async function withLimitLock<Result>(
   store: RateLimitStore,
   name: keyof typeof LIMITS,
   subject: string,
-  callback: () => Promise<Result>,
+  callback: (tx?: DatabaseTransaction) => Promise<Result>,
 ): Promise<Result> {
   return store.withLimitLock(await limitKey(name, subject), callback);
 }

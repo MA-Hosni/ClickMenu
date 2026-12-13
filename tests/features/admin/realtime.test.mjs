@@ -1,0 +1,229 @@
+import assert from "node:assert/strict"
+import { createRequire } from "node:module"
+import { createHmac, randomBytes } from "node:crypto"
+import { beforeEach, it } from "node:test"
+import "../../support/register-types.mjs"
+
+const load = createRequire(import.meta.url)
+const { staffGrant, realtimeConfig, publish } = load("../../../features/realtime/ably.ts")
+const { reconcile } = load("../../../features/realtime/reconcile.ts")
+const { isDineInOrderIntakeEnabled } = load("../../../features/orders/order-intake.ts")
+const config = load("../../../next.config.ts").default
+const secret = randomBytes(32).toString("base64")
+const event = { type: "sessions.changed", aggregateId: "sessions", version: "4", id: "event" }
+
+beforeEach(() => {
+  Object.assign(process.env, {
+    ABLY_API_KEY: "app.key:" + secret,
+    ABLY_CHANNEL_NAMESPACE: "test",
+    CLICKMENU_V2_ENABLED: "true",
+    REALTIME_ENABLED: "true",
+    VERCEL_ENV: "preview",
+  })
+})
+
+it("issues signed expiring subscribe-only staff grants with isolated environment channels", () => {
+  const { channel, token } = staffGrant(601000, 1000)
+  const [header, payload, signature] = token.split(".")
+  const claims = JSON.parse(Buffer.from(payload, "base64url"))
+  assert.equal(
+    signature,
+    createHmac("sha256", secret)
+      .update(header + "." + payload)
+      .digest("base64url")
+  )
+  assert.equal(claims.exp, 301)
+  assert.deepEqual(JSON.parse(claims["x-ably-capability"]), { [channel]: ["subscribe"] })
+  assert.ok(!JSON.stringify([claims, token, channel]).includes(secret))
+  assert.equal(JSON.parse(Buffer.from(staffGrant(12000, 1000).token.split(".")[1], "base64url")).exp, 12)
+  assert.throws(() => staffGrant(1000, 1000), { status: 401 })
+  process.env.VERCEL_ENV = "production"
+  assert.notEqual(staffGrant(601000, 1000).channel, channel)
+})
+
+it("fails closed on invalid credentials, namespace or flags and prevents QR-only intake after cutover", () => {
+  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true"
+  assert.equal(isDineInOrderIntakeEnabled(), false)
+  for (const [key, value] of [
+    ["ABLY_API_KEY", ""],
+    ["ABLY_API_KEY", "fake"],
+    ["ABLY_CHANNEL_NAMESPACE", "*"],
+    ["REALTIME_ENABLED", "1"],
+    ["CLICKMENU_V2_ENABLED", "false"],
+  ]) {
+    const original = process.env[key]
+    process.env[key] = value
+    assert.throws(() => staffGrant(Date.now() + 60000), { status: 503 })
+    process.env[key] = original
+  }
+  process.env.CLICKMENU_V2_ENABLED = "false"
+  assert.equal(isDineInOrderIntakeEnabled(), true)
+})
+
+it("restricts the WebSocket exception to enabled admin documents", async () => {
+  const policy = async (source) =>
+    (await config.headers())
+      .find((rule) => rule.source === source)
+      .headers.find((h) => h.key.startsWith("Content-Security-Policy")).value
+  assert.doesNotMatch(await policy("/:path*"), /ably/)
+  assert.match(await policy("/admin/:path*"), /connect-src 'self' wss:\/\/main\.realtime\.ably\.net;/)
+  process.env.REALTIME_ENABLED = "false"
+  assert.doesNotMatch(await policy("/admin/:path*"), /ably/)
+})
+
+it("treats quota, outage and timeout as failures without propagating provider payloads", async (t) => {
+  for (const status of [429, 503]) {
+    const mock = t.mock.method(globalThis, "fetch", async (url, options) => {
+      assert.ok(url.startsWith("https://main.realtime.ably.net/channels/"))
+      assert.equal(options.redirect, "error")
+      assert.deepEqual(JSON.parse(options.body).data, event)
+      return new Response(secret, { status })
+    })
+    await assert.rejects(publish(realtimeConfig(), event), { message: "Invalidation unavailable" })
+    mock.mock.restore()
+  }
+  t.mock.method(globalThis, "fetch", async (_, { signal }) => {
+    await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)))
+  })
+  const controller = new AbortController()
+  t.mock.method(AbortSignal, "timeout", (ms) => {
+    assert.equal(ms, 2500)
+    queueMicrotask(() => controller.abort())
+    return controller.signal
+  })
+  await assert.rejects(publish(realtimeConfig(), event), { name: "AbortError" })
+})
+
+it("reconciles on reconnect and deduplicates invalidations, stale versions and unrelated audiences", async () => {
+  let reads = 0
+  const view = reconcile(
+    async () => {
+      reads++
+      return 0
+    },
+    () => {}
+  )
+  try {
+    await view.refresh()
+    view.connection(true)
+    await Promise.resolve()
+    view.invalidate(event)
+    await Promise.resolve()
+    view.invalidate(event)
+    view.invalidate({ ...event, id: "stale", version: "2" })
+    view.invalidate({ ...event, id: "other", aggregateId: "guest", version: "5" })
+    assert.equal(reads, 3)
+    view.connection(false)
+    await Promise.resolve()
+    view.connection(true)
+    await Promise.resolve()
+    assert.equal(reads, 5)
+    view.pause(true)
+    await view.refresh()
+    assert.equal(reads, 5)
+    view.pause(false)
+    assert.equal(reads, 6)
+  } finally {
+    view.stop()
+  }
+})
+
+it("bounds active polling, honors Retry-After, and pauses in the background", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100 })
+  let reads = 0
+  const view = reconcile(
+    async () => (++reads === 1 ? 15000 : 0),
+    () => {}
+  )
+  try {
+    await view.refresh()
+    t.mock.timers.tick(14999)
+    assert.equal(reads, 1)
+    t.mock.timers.tick(1)
+    await Promise.resolve()
+    assert.equal(reads, 2)
+    t.mock.timers.tick(5000)
+    await Promise.resolve()
+    assert.equal(reads, 3)
+    view.connection(true)
+    await Promise.resolve()
+    t.mock.timers.tick(59999)
+    assert.equal(reads, 4)
+    t.mock.timers.tick(1)
+    await Promise.resolve()
+    assert.equal(reads, 5)
+    view.pause(true)
+    t.mock.timers.tick(120000)
+    assert.equal(reads, 5)
+  } finally {
+    view.stop()
+  }
+})
+
+it("shares the staff connection, reauthorizes renewal and degrades after revocation", async (t) => {
+  const { connectStaff } = load("../../../features/realtime/staff-client.ts")
+  const channel = {
+    state: "attached",
+    on() {},
+    async subscribe(name) {
+      assert.equal(name, "sessions.changed")
+    },
+  }
+  const connection = {
+    state: "connected",
+    on(cb) {
+      this.sync = cb
+    },
+  }
+  const transitions = []
+  let auth,
+    closed = 0,
+    requests = 0
+  const create = (options) => {
+    auth = options.authCallback
+    assert.deepEqual(options.transports, ["web_socket"])
+    assert.equal(options.endpoint, "main.realtime.ably.net")
+    assert.equal("key" in options, false)
+    return {
+      connection,
+      channels: {
+        get(name) {
+          assert.equal(name, "staff-test")
+          return channel
+        },
+      },
+      close() {
+        closed++
+      },
+    }
+  }
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "/api/realtime/auth")
+    assert.deepEqual(JSON.parse(options.body), { audience: "staff" })
+    if (++requests > 2) return new Response(null, { status: 401 })
+    return Response.json({ token: "short-" + requests, channel: "staff-test" })
+  })
+  const close = connectStaff(
+    {
+      connection(live) {
+        transitions.push(live)
+      },
+    },
+    async () => create
+  )
+  const renew = () => new Promise((resolve) => auth({}, (error, token) => resolve({ error, token })))
+  try {
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.deepEqual(await renew(), { error: null, token: "short-1" })
+    assert.deepEqual(await renew(), { error: null, token: "short-2" })
+    connection.state = "disconnected"
+    connection.sync()
+    connection.state = "connected"
+    connection.sync()
+    assert.equal((await renew()).token, null)
+    assert.deepEqual(transitions, [true, false, true, false])
+    assert.equal(closed, 1)
+  } finally {
+    close()
+  }
+})

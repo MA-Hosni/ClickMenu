@@ -1,10 +1,12 @@
 import "server-only";
+import type { DatabaseTransaction } from "../../../db/transaction";
 
 import {
   ApiError,
   assertSameOrigin,
   jsonResponse,
   readBoundedJson,
+  readBoundedBytes,
   requestIsSecure,
   requireSecureTransport,
   routeError,
@@ -14,7 +16,7 @@ import { checkLimit, clearLimit, enforceLimit, type RateLimitStore, withLimitLoc
 export function createAdminLoginHandler(dependencies: {
   getRateLimitStore(): RateLimitStore;
   getClientIp(request: Request): string;
-  login(body: unknown): Promise<{ user: { name: string }; token: string }>;
+  login(body: unknown, tx?: DatabaseTransaction): Promise<{ user: { name: string }; token: string }>;
   sessionCookie(token: string, secure: boolean): string;
 }) {
   return async function POST(request: Request): Promise<Response> {
@@ -29,10 +31,10 @@ export function createAdminLoginHandler(dependencies: {
         limits,
         "adminLoginPerAccount",
         accountSubject,
-        async () => {
+        async (tx) => {
           await checkLimit(limits, "adminLoginPerAccount", accountSubject);
           try {
-            const result = await dependencies.login(body);
+            const result = await dependencies.login(body, tx);
             await clearLimit(limits, "adminLoginPerAccount", accountSubject);
             return result;
           } catch (error) {
@@ -62,6 +64,7 @@ export function createAdminSignoutHandler(dependencies: {
     try {
       requireSecureTransport(request);
       assertSameOrigin(request);
+      if (request.body) await readBoundedBytes(request, 8192);
       await dependencies.endSession(request.headers.get("cookie"));
       const secure = requestIsSecure(request);
       return jsonResponse({ signedOut: true }, 200, {
