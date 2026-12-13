@@ -162,7 +162,17 @@ These claims remain in the register for traceability and must not be silently re
 - **DEAD-5:** All five named UI primitives are imported and used; this is a false-positive dead-code report.
 - **DOC-8:** The README's read-only legacy archive feature is implemented using `orders`. The unused `legacy_orders_archive` schema table is tracked separately as DEAD-3; it does not make the user-visible legacy-history description false.
 
-## Recommended execution order
+## Owner-approved R00 sequence (2026-12-13)
+
+This sequence supersedes the earlier priority order for development. All 11 findings remain confirmed until revalidated. Scheduling approval is not remediation evidence. The owner uses hosted Production for device testing. No launch, reset or intake change is authorized here.
+
+- Before V2 implementation, fix BUG-10 (legacy admin language and initial load errors), fix SEC-7 (inventory monitoring consumers before changing readiness, separate public liveness), and verify UX-8 (rendered HTTPS Preview image with an existing eligible uploaded fixture or isolated test data). Track each separately with tests or verification evidence. Do not write to potentially shared Preview resources for this check.
+- During V2, address UX-4 with the kitchen workflow and UX-5 with participant recovery. Check remaining legacy link-loss limitations explicitly. Address ARCH-3 and review DEAD-3 during the fresh database design and rebuild. Verify consumers before any archive retirement.
+- Keep ARCH-7 pinned at the current paired ORM/Kit versions. Revisit together in a separate compatibility review before a version change.
+- OPS-1 remains a prerequisite for any hosted reset. Verify actual database and object storage isolation and migration ownership. OPS-2 and OPS-3 remain commercial launch prerequisites, including rollback, monitoring and deliberate intake readiness.
+- UX-2 remains an accepted risk. BR-59 option A keeps image storage diagnostics operator-only. No staff quota counts or lifecycle audit panel.
+
+## Earlier priority order (historical)
 
 ### P0 — security and correctness
 
