@@ -25,7 +25,9 @@
     "admin:password": "node scripts/admin-password.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "db:generate:v2": "drizzle-kit generate --config=drizzle.v2.config.ts",
+    "test:integration:v2": "node tests/integration/v2-baseline-postgres.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",

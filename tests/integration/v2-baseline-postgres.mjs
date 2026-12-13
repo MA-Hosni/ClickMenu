@@ -1,0 +1,278 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { randomInt, randomBytes, createHash } from "node:crypto";
+import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { once } from "node:events";
+import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { createTestCatalog } from "../support/catalog-fixture.mjs";
+
+// Never consume application connection strings. Only a private test cluster on loopback.
+const bin = process.env.PG_BIN || "/usr/lib/postgresql/17/bin";
+const version = execFileSync(join(bin, "postgres"), ["--version"], {
+  encoding: "utf8",
+});
+assert.match(version, /PostgreSQL\) 17\./);
+const root = mkdtempSync("/tmp/clickmenu-v2-");
+const data = join(root, "data");
+const ctl = (...args) =>
+  execFileSync(join(bin, "pg_ctl"), ["-D", data, "-w", ...args]);
+const port = randomInt(30000, 55000);
+const password = randomBytes(32).toString("hex");
+const connection = (database) => ({
+  host: "127.0.0.1",
+  port,
+  password,
+  user: "postgres",
+  database,
+  ssl: false,
+});
+const digest = () => createHash("sha256").update(randomBytes(32)).digest("hex");
+
+async function bootstrap(database) {
+  const secret = randomBytes(30).toString("base64url");
+  const cli = spawn(
+    "script",
+    ["-qec", "node scripts/admin-password.mjs", "/dev/null"],
+    {
+      timeout: 30000,
+      env: {
+        PATH: process.env.PATH,
+        DATABASE_DRIVER: "postgres",
+        DATABASE_URL_POOLED: "",
+        DATABASE_URL:
+          "postgresql://postgres:" +
+          password +
+          "@127.0.0.1:" +
+          port +
+          "/" +
+          database,
+      },
+    }
+  );
+  let buffer = "";
+  const prompts = [
+    "New administrator password: ",
+    "Repeat administrator password: ",
+  ];
+  cli.stdout.on("data", (chunk) => {
+    buffer += chunk;
+    if (prompts.length && buffer.includes(prompts[0])) {
+      prompts.shift();
+      buffer = "";
+      cli.stdin.write(secret + "\r");
+    }
+  });
+  const [code] = await once(cli, "close");
+  assert.equal(code, 0, "Administrator CLI failed");
+  assert.equal(prompts.length, 0);
+}
+
+async function rehearse(database) {
+  const client = new pg.Client(connection(database));
+  await client.connect();
+  const query = (sql, params) => client.query(sql, params);
+  const scalar = async (sql) => (await query(sql)).rows[0].value;
+  const reject = async (sql, code = "23514") =>
+    assert.rejects(query(sql), { code });
+  try {
+    assert.equal(
+      await scalar(
+        "SELECT count(*)::int AS value FROM pg_tables WHERE schemaname='public'"
+      ),
+      0
+    );
+    const db = drizzle({ client });
+    const config = {
+      migrationsFolder: "./drizzle-v2",
+      migrationsSchema: "public",
+      migrationsTable: "__drizzle_v2_migrations",
+    };
+    await migrate(db, config);
+    await migrate(db, config);
+    assert.equal(
+      await scalar(
+        "SELECT count(*)::int AS value FROM __drizzle_v2_migrations"
+      ),
+      1
+    );
+    assert.equal(
+      await scalar(
+        "SELECT count(*)::int AS value FROM pg_tables WHERE schemaname='public'"
+      ),
+      30
+    );
+    await bootstrap(database);
+    assert.equal(
+      await scalar(
+        "SELECT credential_version AS value FROM admin_credentials WHERE id=1"
+      ),
+      1
+    );
+    const catalog = createTestCatalog();
+    await query(
+      "INSERT INTO restaurant_catalogs(payload,revision,price_reviewed_revision,price_reviewed_at,updated_at) VALUES ($1,1,1,1,1)",
+      [JSON.stringify(catalog)]
+    );
+    assert.deepEqual(
+      JSON.parse(
+        await scalar(
+          "SELECT payload AS value FROM restaurant_catalogs WHERE revision=price_reviewed_revision"
+        )
+      ),
+      catalog
+    );
+    const qr = digest();
+    await query(
+      "INSERT INTO restaurant_tables(id,label,qr_token_hash,created_at,updated_at) VALUES ('a','A',$1,1,1),('b','B',$2,1,1)",
+      [qr, digest()]
+    );
+    assert.equal(
+      (
+        await query(
+          "SELECT id FROM restaurant_tables WHERE qr_token_hash=$1 AND qr_status='active'",
+          [qr]
+        )
+      ).rows[0].id,
+      "a"
+    );
+    await query(
+      "INSERT INTO preparation_stations(id,name,created_at) VALUES ('hot','Hot',1),('cold','Cold',1)"
+    );
+    await query("INSERT INTO rate_limits VALUES ('test',1,1)");
+    await reject("INSERT INTO rate_limits VALUES ('test',1,1)", "23505");
+    await scenario(query, scalar, reject);
+    console.log(database, "passed");
+  } finally {
+    await client.end();
+  }
+}
+
+let started = false;
+try {
+  writeFileSync(join(root, "pw"), password + "\n", { mode: 0o600 });
+  execFileSync(join(bin, "initdb"), [
+    "--pwfile=" + join(root, "pw"),
+    "--no-sync",
+    "-D",
+    data,
+    "-A",
+    "scram-sha-256",
+    "--no-locale",
+    "-E",
+    "UTF8",
+    "-U",
+    "postgres",
+  ]);
+  ctl(
+    "-l",
+    join(root, "log"),
+    "-o",
+    "-p " + port + " -h 127.0.0.1 -k ''",
+    "start"
+  );
+  started = true;
+  const admin = new pg.Client(connection("postgres"));
+  await admin.connect();
+  try {
+    for (const database of ["first_run", "second_run"]) {
+      await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");
+      await rehearse(database);
+    }
+  } finally {
+    await admin.end();
+  }
+} finally {
+  if (started) ctl("-m", "fast", "stop");
+  rmSync(root, { recursive: true, force: true });
+}
+
+async function scenario(query, scalar, reject) {
+  await query(`
+ INSERT INTO table_visits(id,created_at,last_activity_at) VALUES ('v',1,1),('next',1,1);
+ INSERT INTO visit_tables(id,created_at,visit_id,table_id,generation,assigned_at) VALUES ('a1',1,'v','a',1,1);
+ INSERT INTO visit_join_requests(id,created_at,table_id,qr_version,generation,device_digest,match_number,expires_at)
+ VALUES ('join',1,'a',1,1,repeat('a',64),'0032',300001)`);
+  const turnover =
+    "INSERT INTO visit_tables(id,created_at,visit_id,table_id,generation,assigned_at) VALUES ('a2',9,'next','a',2,9)";
+  await reject(turnover, "23505");
+  await reject(
+    "INSERT INTO visit_participants(id,created_at,visit_id,assignment_id,guest_number) VALUES ('x',2,'next','a1',1)",
+    "23503"
+  );
+  await query(`
+ INSERT INTO visit_participants(id,created_at,visit_id,assignment_id,guest_number) VALUES ('g',2,'v','a1',1);
+ UPDATE visit_join_requests SET state='approved',participant_id='g',decided_at=2;
+ INSERT INTO participant_credentials(id,created_at,participant_id,digest,issued_at) VALUES ('c',2,'g',repeat('c',64),2);
+ INSERT INTO dine_in_orders(id,visit_id,assignment_id,participant_id,origin,tracking_token_hash,idempotency_key_hash,request_hash,table_id,table_label_snapshot,subtotal_millimes,total_millimes,created_at,updated_at)
+ VALUES ('ticket','v','a1','g','guest',repeat('b',64),repeat('c',64),repeat('d',64),'a','A',13600,13600,3,3)`);
+  assert.equal(
+    await scalar(
+      "SELECT visit_id AS value FROM dine_in_orders WHERE tracking_token_hash=repeat('b',64)"
+    ),
+    "v"
+  );
+  await reject(
+    "INSERT INTO participant_credentials(id,created_at,participant_id,digest,issued_at) VALUES ('dup',3,'g',repeat('d',64),3)",
+    "23505"
+  );
+  const line = `INSERT INTO dine_in_order_items(id,order_id,visit_id,line_number,product_name_snapshot,quantity,unit_price_millimes,line_subtotal_millimes,option_snapshots)
+ VALUES ('l','ticket','v',1,'Test dish',2,6800,13600,'[]')`;
+  await reject(line);
+  await query(
+    line +
+      `; INSERT INTO order_item_fulfillments(id,created_at,line_id,quantity,state,changed_at) VALUES ('one',3,'l',2,'confirmed',3)`
+  );
+  await reject("UPDATE order_item_fulfillments SET quantity=1");
+  await query(`UPDATE order_item_fulfillments SET quantity=1,revision=2;
+ INSERT INTO order_item_fulfillments(id,created_at,line_id,quantity,state,changed_at) VALUES ('two',4,'l',1,'ready',4)`);
+  const hold =
+    "INSERT INTO cancellation_requests(id,created_at,fulfillment_id,requester_id,quantity,status) VALUES ('hold',4,'one','g',1,'pending')";
+  await reject(hold.replace("'g',1", "'g',2"));
+  await query(hold);
+  await reject(
+    "UPDATE order_item_fulfillments SET state='preparing' WHERE id='one'"
+  );
+  await query(
+    "UPDATE cancellation_requests SET status='rejected',decided_at=5 WHERE id='hold'"
+  );
+  await reject(
+    "UPDATE dine_in_orders SET subtotal_millimes=1,total_millimes=1"
+  );
+  const payment = (id, revision, total) => `
+ INSERT INTO payments(id,created_at,amount_millimes,device_id,command_id,visit_id,bill_revision,method)
+ VALUES ('${id}',5,${total},'pos','cmd-${id}','v',${revision},'cash');
+ INSERT INTO payment_items(id,created_at,visit_id,payment_id,line_id,quantity,unit_millimes,total_millimes,snapshot)
+ VALUES ('item-${id}',5,'v','${id}','l',2,6800,13600,'{"name":"Test dish"}')`;
+  await reject(payment("wrong", 1, 1));
+  await query(payment("paid", 1, 13600));
+  await reject(payment("duplicate", 1, 13600), "23505");
+  await reject(payment("again", 2, 13600));
+  await reject("UPDATE payments SET amount_millimes=1");
+  await reject("DELETE FROM payment_items");
+  await reject(
+    "UPDATE order_item_fulfillments SET state='cancelled' WHERE id='one'"
+  );
+  const reverse = `INSERT INTO payment_reversals(id,created_at,amount_millimes,device_id,command_id,payment_id,reason)
+ VALUES ('r',6,13600,'pos','undo','paid','Correction')`;
+  await reject(reverse.replace("13600", "6800"), "23503");
+  await query(reverse);
+  await query(payment("corrected", 2, 13600));
+  await query(`UPDATE order_item_fulfillments SET state='served',revision=revision+1,changed_at=7;
+ UPDATE table_visits SET state='closed',closed_at=8,ordering_gate='locked' WHERE id='v';
+ UPDATE visit_tables SET released_at=8;
+ UPDATE restaurant_tables SET occupancy_generation=2 WHERE id='a';
+ UPDATE participant_credentials SET revoked_at=8`);
+  await reject(
+    "UPDATE table_visits SET state='open',closed_at=NULL WHERE id='v'"
+  );
+  await query(turnover);
+  assert.equal(
+    await scalar(
+      "SELECT visit_id AS value FROM visit_tables WHERE released_at IS NULL"
+    ),
+    "next"
+  );
+}
