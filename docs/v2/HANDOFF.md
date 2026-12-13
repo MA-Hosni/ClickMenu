@@ -3,9 +3,9 @@
 ## Live checkpoint
 
 - D00 merged via [PR #40](https://github.com/MA-Hosni/ClickMenu/pull/40) at `2804f7b2b1936a1cd4a7ff247e1d53e87f8bc79c`. [Head CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49152311586). All four planning files matched the reviewed contents on main.
-- R00 evidence review, 2026-12-13, branch `docs/r00-review-reconciliation` from that merge. Find the [review PR by branch](https://github.com/MA-Hosni/ClickMenu/pulls?q=is%3Apr+head%3Adocs%2Fr00-review-reconciliation). Pending owner disposition. V2 implementation has not started. Merging the evidence alone does not close R00.
-- Next action while in review is to address owner feedback. After merge verify the SHA, then open a focused BUG-10 regression PR for the stale language path below. In parallel collect the outstanding operational decisions. Do not start C01 until every remaining finding has evidence of resolution or an explicit owner disposition in the register.
-- Only this handoff changed. No flags, application code, schema, hosted data, settings or deployments changed by this review. Revert this documentation change to undo it. No local checkout was available. GitHub and Vercel checks below are read-only. No local tests, browser tests or database exercises were performed.
+- R00 evidence review, 2026-12-13, branch `docs/r00-review-reconciliation` from that merge. [PR #41](https://github.com/MA-Hosni/ClickMenu/pull/41) in review. Owner approved the R00 sequence and BR-59 option A on 2026-12-13. V2 implementation has not started. Merging the evidence alone does not close R00.
+- Next action while in review is to address owner feedback. After merge verify the SHA, then open a focused BUG-10 regression PR for the stale language path below. Then fix SEC-7 and verify UX-8 in separate steps. Before C01, record those three outcomes and verify the [owner-approved dispositions](../REMEDIATION_REGISTER.md#owner-approved-r00-sequence-2026-12-13) still cover the remaining findings. No other deferrals are implied.
+- Documentation changes cover this handoff, BR-59 and the register. No flags, application code, schema, hosted data, settings or deployments changed by this review. Revert this documentation change to undo it. No local checkout was available. GitHub and Vercel checks below are read-only. No local tests, browser tests or database exercises were performed.
 
 ## Mandatory resume protocol for every agent
 
@@ -90,6 +90,9 @@ Recounted [register at baseline](https://github.com/MA-Hosni/ClickMenu/blob/2804
 | ARCH-7 | package.json pins ORM and Kit at 1.0.0-rc.6. BR-72 does not authorize changing versions. Obtain disposition for current pins or rehearse a paired upgrade separately on disposable databases. |
 | DEAD-3 | db/schema.ts still declares legacy_orders_archive. No deployed row counts or migration inspection performed. Fresh test data is not authorization to delete schema consumers. Decide retention separately. |
 
-### Scope conflict to resolve
+### Owner amendments • 2026-12-13
 
-Accepted UX-2 removed staff capacity counts and audit listing. BR-59 names image capacity and lifecycle settings. Ask the owner whether V2 should keep diagnostics operator-only or explicitly restore a staff view. Do not infer a permission change from the settings label. Retain the other accepted risks unless new evidence or owner direction changes them.
+- BR-59 option A preserves UX-2. Keep image diagnostics operator-only. No staff capacity counts or audit panel.
+- The evidence table above records the initial review. Owner approved deferral of UX-4 to K07, UX-5 to V05/U14, ARCH-3 and DEAD-3 to C01/D02. Confirm actual behavior and any residual issue before closing. Keep ARCH-7 pinned for a separate later review.
+- OPS-1 gates hosted reset. OPS-2 and OPS-3 gate commercial launch. Device testing does not authorize release. All 11 findings remain confirmed at this checkpoint.
+- PR #41 initial head 5b7be26 passed [CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49153209626). Recheck latest head after these amendments. No application tests run locally.
