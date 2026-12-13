@@ -10,16 +10,15 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { createTestCatalog } from "../support/catalog-fixture.mjs";
 
 // Never consume application connection strings. Only a private test cluster on loopback.
-const bin = process.env.PG_BIN || "/usr/lib/postgresql/17/bin";
-const version = execFileSync(join(bin, "postgres"), ["--version"], {
-  encoding: "utf8",
-});
-assert.match(version, /PostgreSQL\) 17\./);
+const bin = process.env.PG_BIN;
+const docker = (...args) =>
+  execFileSync("docker", args, { encoding: "utf8" }).trim();
+let container;
 const root = mkdtempSync("/tmp/clickmenu-v2-");
 const data = join(root, "data");
 const ctl = (...args) =>
   execFileSync(join(bin, "pg_ctl"), ["-D", data, "-w", ...args]);
-const port = randomInt(30000, 55000);
+let port;
 const password = randomBytes(32).toString("hex");
 const connection = (database) => ({
   host: "127.0.0.1",
@@ -152,28 +151,60 @@ async function rehearse(database) {
 
 let started = false;
 try {
-  writeFileSync(join(root, "pw"), password + "\n", { mode: 0o600 });
-  execFileSync(join(bin, "initdb"), [
-    "--pwfile=" + join(root, "pw"),
-    "--no-sync",
-    "-D",
-    data,
-    "-A",
-    "scram-sha-256",
-    "--no-locale",
-    "-E",
-    "UTF8",
-    "-U",
-    "postgres",
-  ]);
-  ctl(
-    "-l",
-    join(root, "log"),
-    "-o",
-    "-p " + port + " -h 127.0.0.1 -k ''",
-    "start"
-  );
-  started = true;
+  if (bin) {
+    const version = execFileSync(join(bin, "postgres"), ["--version"], {
+      encoding: "utf8",
+    });
+    assert.match(version, /PostgreSQL\) 17\./);
+    port = randomInt(30000, 55000);
+    writeFileSync(join(root, "pw"), password + "\n", { mode: 0o600 });
+    execFileSync(join(bin, "initdb"), [
+      "--pwfile=" + join(root, "pw"),
+      "--no-sync",
+      "-D",
+      data,
+      "-A",
+      "scram-sha-256",
+      "--no-locale",
+      "-E",
+      "UTF8",
+      "-U",
+      "postgres",
+    ]);
+    ctl(
+      "-l",
+      join(root, "log"),
+      "-o",
+      "-p " + port + " -h 127.0.0.1 -k ''",
+      "start"
+    );
+    started = true;
+  } else {
+    const envFile = join(root, "postgres.env");
+    writeFileSync(envFile, "POSTGRES_PASSWORD=" + password + "\n", {
+      mode: 0o600,
+    });
+    container = docker(
+      "run",
+      "--detach",
+      "--rm",
+      "--publish",
+      "127.0.0.1::5432",
+      "--env-file",
+      envFile,
+      "postgres:17"
+    );
+    const mapping = docker("port", container, "5432/tcp");
+    assert.match(mapping, /^127\.0\.0\.1:\d+$/);
+    port = Number(mapping.split(":")[1]);
+    docker(
+      "exec",
+      container,
+      "sh",
+      "-ec",
+      "for i in $(seq 1 60); do pg_isready -h 127.0.0.1 -U postgres && exit 0; sleep 1; done; exit 1"
+    );
+  }
   const admin = new pg.Client(connection("postgres"));
   await admin.connect();
   try {
@@ -185,6 +216,7 @@ try {
     await admin.end();
   }
 } finally {
+  if (container) docker("rm", "--force", container);
   if (started) ctl("-m", "fast", "stop");
   rmSync(root, { recursive: true, force: true });
 }
