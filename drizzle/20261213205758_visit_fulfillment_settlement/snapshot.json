@@ -1,0 +1,5927 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ccd7c02e-7708-4e5b-9a1c-60ccf3c87598",
+  "prevIds": [
+    "513368b4-8f3a-4a08-b95f-635b7e41913b"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "activity_events"
+      ],
+      "writes": [
+        "s|tbl|public.activity_events",
+        "n|tbl|public.activity_events",
+        "e|tbl|public.activity_events",
+        "n|rel|public.activity_events",
+        "n|type|public.activity_events",
+        "n|rel|public.activity_events_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "assistance_requests"
+      ],
+      "writes": [
+        "s|tbl|public.assistance_requests",
+        "n|tbl|public.assistance_requests",
+        "e|tbl|public.assistance_requests",
+        "n|rel|public.assistance_requests",
+        "n|type|public.assistance_requests",
+        "n|rel|public.assistance_requests_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "cancellation_requests"
+      ],
+      "writes": [
+        "s|tbl|public.cancellation_requests",
+        "n|tbl|public.cancellation_requests",
+        "e|tbl|public.cancellation_requests",
+        "n|rel|public.cancellation_requests",
+        "n|type|public.cancellation_requests",
+        "n|rel|public.cancellation_requests_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "command_receipts"
+      ],
+      "writes": [
+        "s|tbl|public.command_receipts",
+        "n|tbl|public.command_receipts",
+        "e|tbl|public.command_receipts",
+        "n|rel|public.command_receipts",
+        "n|type|public.command_receipts",
+        "n|rel|public.command_receipts_pkey",
+        "n|rel|public.command_receipts_actor_scope_operation_key_digest_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "order_item_events"
+      ],
+      "writes": [
+        "s|tbl|public.order_item_events",
+        "n|tbl|public.order_item_events",
+        "e|tbl|public.order_item_events",
+        "n|rel|public.order_item_events",
+        "n|type|public.order_item_events",
+        "n|rel|public.order_item_events_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "order_item_fulfillments"
+      ],
+      "writes": [
+        "s|tbl|public.order_item_fulfillments",
+        "n|tbl|public.order_item_fulfillments",
+        "e|tbl|public.order_item_fulfillments",
+        "n|rel|public.order_item_fulfillments",
+        "n|type|public.order_item_fulfillments",
+        "n|rel|public.order_item_fulfillments_pkey",
+        "n|rel|public.order_item_fulfillments_line_id_id_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "participant_credentials"
+      ],
+      "writes": [
+        "s|tbl|public.participant_credentials",
+        "n|tbl|public.participant_credentials",
+        "e|tbl|public.participant_credentials",
+        "n|rel|public.participant_credentials",
+        "n|type|public.participant_credentials",
+        "n|rel|public.participant_credentials_pkey",
+        "n|rel|public.participant_credentials_digest_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment_items"
+      ],
+      "writes": [
+        "s|tbl|public.payment_items",
+        "n|tbl|public.payment_items",
+        "e|tbl|public.payment_items",
+        "n|rel|public.payment_items",
+        "n|type|public.payment_items",
+        "n|rel|public.payment_items_pkey",
+        "n|rel|public.payment_items_payment_id_line_id_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment_reversals"
+      ],
+      "writes": [
+        "s|tbl|public.payment_reversals",
+        "n|tbl|public.payment_reversals",
+        "e|tbl|public.payment_reversals",
+        "n|rel|public.payment_reversals",
+        "n|type|public.payment_reversals",
+        "n|rel|public.payment_reversals_pkey",
+        "n|rel|public.payment_reversals_command_id_key",
+        "n|rel|public.payment_reversals_payment_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "payments"
+      ],
+      "writes": [
+        "s|tbl|public.payments",
+        "n|tbl|public.payments",
+        "e|tbl|public.payments",
+        "n|rel|public.payments",
+        "n|type|public.payments",
+        "n|rel|public.payments_pkey",
+        "n|rel|public.payments_visit_id_bill_revision_unique",
+        "n|rel|public.payments_visit_id_id_unique",
+        "n|rel|public.payments_id_amount_millimes_unique",
+        "n|rel|public.payments_command_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "preparation_stations"
+      ],
+      "writes": [
+        "s|tbl|public.preparation_stations",
+        "n|tbl|public.preparation_stations",
+        "e|tbl|public.preparation_stations",
+        "n|rel|public.preparation_stations",
+        "n|type|public.preparation_stations",
+        "n|rel|public.preparation_stations_pkey",
+        "n|rel|public.preparation_stations_name_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "realtime_outbox"
+      ],
+      "writes": [
+        "s|tbl|public.realtime_outbox",
+        "n|tbl|public.realtime_outbox",
+        "e|tbl|public.realtime_outbox",
+        "n|rel|public.realtime_outbox",
+        "n|type|public.realtime_outbox",
+        "n|rel|public.realtime_outbox_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "restaurant_settings"
+      ],
+      "writes": [
+        "s|tbl|public.restaurant_settings",
+        "n|tbl|public.restaurant_settings",
+        "e|tbl|public.restaurant_settings",
+        "n|rel|public.restaurant_settings",
+        "n|type|public.restaurant_settings",
+        "n|rel|public.restaurant_settings_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "table_visits"
+      ],
+      "writes": [
+        "s|tbl|public.table_visits",
+        "n|tbl|public.table_visits",
+        "e|tbl|public.table_visits",
+        "n|rel|public.table_visits",
+        "n|type|public.table_visits",
+        "n|rel|public.table_visits_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_join_requests"
+      ],
+      "writes": [
+        "s|tbl|public.visit_join_requests",
+        "n|tbl|public.visit_join_requests",
+        "e|tbl|public.visit_join_requests",
+        "n|rel|public.visit_join_requests",
+        "n|type|public.visit_join_requests",
+        "n|rel|public.visit_join_requests_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_participants"
+      ],
+      "writes": [
+        "s|tbl|public.visit_participants",
+        "n|tbl|public.visit_participants",
+        "e|tbl|public.visit_participants",
+        "n|rel|public.visit_participants",
+        "n|type|public.visit_participants",
+        "n|rel|public.visit_participants_pkey",
+        "n|rel|public.visit_participants_visit_id_guest_number_unique",
+        "n|rel|public.visit_participants_visit_id_id_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_tables"
+      ],
+      "writes": [
+        "s|tbl|public.visit_tables",
+        "n|tbl|public.visit_tables",
+        "e|tbl|public.visit_tables",
+        "n|rel|public.visit_tables",
+        "n|type|public.visit_tables",
+        "n|rel|public.visit_tables_pkey",
+        "n|rel|public.visit_tables_visit_id_id_unique",
+        "n|rel|public.visit_tables_visit_id_id_table_id_unique",
+        "n|rel|public.visit_tables_table_id_generation_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dine_in_order_items",
+        "visit_id"
+      ],
+      "writes": [
+        "s|col|public.dine_in_order_items.visit_id",
+        "n|col|public.dine_in_order_items.visit_id",
+        "e|col|public.dine_in_order_items.visit_id"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dine_in_order_items",
+        "station_id_snapshot"
+      ],
+      "writes": [
+        "s|col|public.dine_in_order_items.station_id_snapshot",
+        "n|col|public.dine_in_order_items.station_id_snapshot",
+        "e|col|public.dine_in_order_items.station_id_snapshot"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dine_in_orders",
+        "visit_id"
+      ],
+      "writes": [
+        "s|col|public.dine_in_orders.visit_id",
+        "n|col|public.dine_in_orders.visit_id",
+        "e|col|public.dine_in_orders.visit_id"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dine_in_orders",
+        "assignment_id"
+      ],
+      "writes": [
+        "s|col|public.dine_in_orders.assignment_id",
+        "n|col|public.dine_in_orders.assignment_id",
+        "e|col|public.dine_in_orders.assignment_id"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dine_in_orders",
+        "participant_id"
+      ],
+      "writes": [
+        "s|col|public.dine_in_orders.participant_id",
+        "n|col|public.dine_in_orders.participant_id",
+        "e|col|public.dine_in_orders.participant_id"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dine_in_orders",
+        "origin"
+      ],
+      "writes": [
+        "s|col|public.dine_in_orders.origin",
+        "n|col|public.dine_in_orders.origin",
+        "e|col|public.dine_in_orders.origin"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "dine_in_orders",
+        "revision"
+      ],
+      "writes": [
+        "s|col|public.dine_in_orders.revision",
+        "n|col|public.dine_in_orders.revision",
+        "e|col|public.dine_in_orders.revision"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "restaurant_tables",
+        "occupancy_generation"
+      ],
+      "writes": [
+        "s|col|public.restaurant_tables.occupancy_generation",
+        "n|col|public.restaurant_tables.occupancy_generation",
+        "e|col|public.restaurant_tables.occupancy_generation"
+      ],
+      "reads": [
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sessions",
+        "device_id"
+      ],
+      "writes": [
+        "s|col|public.sessions.device_id",
+        "n|col|public.sessions.device_id",
+        "e|col|public.sessions.device_id"
+      ],
+      "reads": [
+        "n|tbl|public.sessions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "sessions",
+        "device_label"
+      ],
+      "writes": [
+        "s|col|public.sessions.device_label",
+        "n|col|public.sessions.device_label",
+        "e|col|public.sessions.device_label"
+      ],
+      "reads": [
+        "n|tbl|public.sessions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_order_items"
+      ],
+      "writes": [
+        "s|uq|public.dine_in_order_items.dine_in_order_items_visit_id_id_unique",
+        "n|uq|public.dine_in_order_items.dine_in_order_items_visit_id_id_unique",
+        "e|uq|public.dine_in_order_items.dine_in_order_items_visit_id_id_unique",
+        "n|con|public.dine_in_order_items.dine_in_order_items_visit_id_id_unique",
+        "n|rel|public.dine_in_order_items_visit_id_id_unique"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|col|public.dine_in_order_items.visit_id",
+        "n|col|public.dine_in_order_items.id"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_orders"
+      ],
+      "writes": [
+        "s|uq|public.dine_in_orders.dine_in_orders_visit_id_id_unique",
+        "n|uq|public.dine_in_orders.dine_in_orders_visit_id_id_unique",
+        "e|uq|public.dine_in_orders.dine_in_orders_visit_id_id_unique",
+        "n|con|public.dine_in_orders.dine_in_orders_visit_id_id_unique",
+        "n|rel|public.dine_in_orders_visit_id_id_unique"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.visit_id",
+        "n|col|public.dine_in_orders.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "activity_events",
+        "target_history"
+      ],
+      "writes": [
+        "s|idx|public.target_history",
+        "n|idx|public.target_history",
+        "e|idx|public.target_history",
+        "n|rel|public.target_history"
+      ],
+      "reads": [
+        "n|tbl|public.activity_events",
+        "n|sch|public",
+        "n|col|public.activity_events.target_kind",
+        "n|col|public.activity_events.target_id",
+        "n|col|public.activity_events.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "assistance_requests",
+        "active_assistance"
+      ],
+      "writes": [
+        "s|idx|public.active_assistance",
+        "n|idx|public.active_assistance",
+        "e|idx|public.active_assistance",
+        "n|rel|public.active_assistance"
+      ],
+      "reads": [
+        "n|tbl|public.assistance_requests",
+        "n|sch|public",
+        "n|col|public.assistance_requests.visit_id",
+        "n|col|public.assistance_requests.type"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "cancellation_requests",
+        "pending_group_request"
+      ],
+      "writes": [
+        "s|idx|public.pending_group_request",
+        "n|idx|public.pending_group_request",
+        "e|idx|public.pending_group_request",
+        "n|rel|public.pending_group_request"
+      ],
+      "reads": [
+        "n|tbl|public.cancellation_requests",
+        "n|sch|public",
+        "n|col|public.cancellation_requests.fulfillment_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "order_item_events",
+        "line_history"
+      ],
+      "writes": [
+        "s|idx|public.line_history",
+        "n|idx|public.line_history",
+        "e|idx|public.line_history",
+        "n|rel|public.line_history"
+      ],
+      "reads": [
+        "n|tbl|public.order_item_events",
+        "n|sch|public",
+        "n|col|public.order_item_events.line_id",
+        "n|col|public.order_item_events.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "order_item_fulfillments",
+        "fulfillment_queue"
+      ],
+      "writes": [
+        "s|idx|public.fulfillment_queue",
+        "n|idx|public.fulfillment_queue",
+        "e|idx|public.fulfillment_queue",
+        "n|rel|public.fulfillment_queue"
+      ],
+      "reads": [
+        "n|tbl|public.order_item_fulfillments",
+        "n|sch|public",
+        "n|col|public.order_item_fulfillments.state",
+        "n|col|public.order_item_fulfillments.changed_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "participant_credentials",
+        "one_active_credential"
+      ],
+      "writes": [
+        "s|idx|public.one_active_credential",
+        "n|idx|public.one_active_credential",
+        "e|idx|public.one_active_credential",
+        "n|rel|public.one_active_credential"
+      ],
+      "reads": [
+        "n|tbl|public.participant_credentials",
+        "n|sch|public",
+        "n|col|public.participant_credentials.participant_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "payment_items",
+        "line_allocations"
+      ],
+      "writes": [
+        "s|idx|public.line_allocations",
+        "n|idx|public.line_allocations",
+        "e|idx|public.line_allocations",
+        "n|rel|public.line_allocations"
+      ],
+      "reads": [
+        "n|tbl|public.payment_items",
+        "n|sch|public",
+        "n|col|public.payment_items.line_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "realtime_outbox",
+        "outbox_due"
+      ],
+      "writes": [
+        "s|idx|public.outbox_due",
+        "n|idx|public.outbox_due",
+        "e|idx|public.outbox_due",
+        "n|rel|public.outbox_due"
+      ],
+      "reads": [
+        "n|tbl|public.realtime_outbox",
+        "n|sch|public",
+        "n|col|public.realtime_outbox.next_attempt_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "table_visits",
+        "visits_activity"
+      ],
+      "writes": [
+        "s|idx|public.visits_activity",
+        "n|idx|public.visits_activity",
+        "e|idx|public.visits_activity",
+        "n|rel|public.visits_activity"
+      ],
+      "reads": [
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.table_visits.state",
+        "n|col|public.table_visits.last_activity_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "visit_join_requests",
+        "pending_join_device"
+      ],
+      "writes": [
+        "s|idx|public.pending_join_device",
+        "n|idx|public.pending_join_device",
+        "e|idx|public.pending_join_device",
+        "n|rel|public.pending_join_device"
+      ],
+      "reads": [
+        "n|tbl|public.visit_join_requests",
+        "n|sch|public",
+        "n|col|public.visit_join_requests.table_id",
+        "n|col|public.visit_join_requests.device_digest"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "visit_join_requests",
+        "pending_join_number"
+      ],
+      "writes": [
+        "s|idx|public.pending_join_number",
+        "n|idx|public.pending_join_number",
+        "e|idx|public.pending_join_number",
+        "n|rel|public.pending_join_number"
+      ],
+      "reads": [
+        "n|tbl|public.visit_join_requests",
+        "n|sch|public",
+        "n|col|public.visit_join_requests.table_id",
+        "n|col|public.visit_join_requests.match_number"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "visit_join_requests",
+        "join_expiry"
+      ],
+      "writes": [
+        "s|idx|public.join_expiry",
+        "n|idx|public.join_expiry",
+        "e|idx|public.join_expiry",
+        "n|rel|public.join_expiry"
+      ],
+      "reads": [
+        "n|tbl|public.visit_join_requests",
+        "n|sch|public",
+        "n|col|public.visit_join_requests.state",
+        "n|col|public.visit_join_requests.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "visit_tables",
+        "one_active_visit_per_table"
+      ],
+      "writes": [
+        "s|idx|public.one_active_visit_per_table",
+        "n|idx|public.one_active_visit_per_table",
+        "e|idx|public.one_active_visit_per_table",
+        "n|rel|public.one_active_visit_per_table"
+      ],
+      "reads": [
+        "n|tbl|public.visit_tables",
+        "n|sch|public",
+        "n|col|public.visit_tables.table_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "visit_tables",
+        "visit_assignments"
+      ],
+      "writes": [
+        "s|idx|public.visit_assignments",
+        "n|idx|public.visit_assignments",
+        "e|idx|public.visit_assignments",
+        "n|rel|public.visit_assignments"
+      ],
+      "reads": [
+        "n|tbl|public.visit_tables",
+        "n|sch|public",
+        "n|col|public.visit_tables.visit_id",
+        "n|col|public.visit_tables.assigned_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "assistance_requests"
+      ],
+      "writes": [
+        "s|fk|public.assistance_requests.assistance_requests_visit_id_table_visits_id_fkey",
+        "n|fk|public.assistance_requests.assistance_requests_visit_id_table_visits_id_fkey",
+        "e|fk|public.assistance_requests.assistance_requests_visit_id_table_visits_id_fkey",
+        "n|con|public.assistance_requests.assistance_requests_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.assistance_requests",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.assistance_requests.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "assistance_requests"
+      ],
+      "writes": [
+        "s|fk|public.assistance_requests.assistance_guest",
+        "n|fk|public.assistance_requests.assistance_guest",
+        "e|fk|public.assistance_requests.assistance_guest",
+        "n|con|public.assistance_requests.assistance_guest"
+      ],
+      "reads": [
+        "n|tbl|public.assistance_requests",
+        "n|sch|public",
+        "n|tbl|public.visit_participants",
+        "n|sch|public",
+        "n|col|public.assistance_requests.visit_id",
+        "n|col|public.assistance_requests.participant_id",
+        "n|col|public.visit_participants.visit_id",
+        "n|col|public.visit_participants.id",
+        "e|uniqueness|public.visit_participants.id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "cancellation_requests"
+      ],
+      "writes": [
+        "s|fk|public.cancellation_requests.cancellation_requests_2agYABM7pG9y_fkey",
+        "n|fk|public.cancellation_requests.cancellation_requests_2agYABM7pG9y_fkey",
+        "e|fk|public.cancellation_requests.cancellation_requests_2agYABM7pG9y_fkey",
+        "n|con|public.cancellation_requests.cancellation_requests_2agYABM7pG9y_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cancellation_requests",
+        "n|sch|public",
+        "n|tbl|public.order_item_fulfillments",
+        "n|sch|public",
+        "n|col|public.cancellation_requests.fulfillment_id",
+        "n|col|public.order_item_fulfillments.id",
+        "e|uniqueness|public.order_item_fulfillments.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "cancellation_requests"
+      ],
+      "writes": [
+        "s|fk|public.cancellation_requests.cancellation_requests_requester_id_visit_participants_id_fkey",
+        "n|fk|public.cancellation_requests.cancellation_requests_requester_id_visit_participants_id_fkey",
+        "e|fk|public.cancellation_requests.cancellation_requests_requester_id_visit_participants_id_fkey",
+        "n|con|public.cancellation_requests.cancellation_requests_requester_id_visit_participants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cancellation_requests",
+        "n|sch|public",
+        "n|tbl|public.visit_participants",
+        "n|sch|public",
+        "n|col|public.cancellation_requests.requester_id",
+        "n|col|public.visit_participants.id",
+        "e|uniqueness|public.visit_participants.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_order_items"
+      ],
+      "writes": [
+        "s|fk|public.dine_in_order_items.dine_in_order_items_visit_id_table_visits_id_fkey",
+        "n|fk|public.dine_in_order_items.dine_in_order_items_visit_id_table_visits_id_fkey",
+        "e|fk|public.dine_in_order_items.dine_in_order_items_visit_id_table_visits_id_fkey",
+        "n|con|public.dine_in_order_items.dine_in_order_items_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.dine_in_order_items.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_order_items"
+      ],
+      "writes": [
+        "s|fk|public.dine_in_order_items.line_ticket",
+        "n|fk|public.dine_in_order_items.line_ticket",
+        "e|fk|public.dine_in_order_items.line_ticket",
+        "n|con|public.dine_in_order_items.line_ticket"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.dine_in_order_items.visit_id",
+        "n|col|public.dine_in_order_items.order_id",
+        "n|col|public.dine_in_orders.visit_id",
+        "n|col|public.dine_in_orders.id",
+        "e|uniqueness|public.dine_in_orders.id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_orders"
+      ],
+      "writes": [
+        "s|fk|public.dine_in_orders.dine_in_orders_visit_id_table_visits_id_fkey",
+        "n|fk|public.dine_in_orders.dine_in_orders_visit_id_table_visits_id_fkey",
+        "e|fk|public.dine_in_orders.dine_in_orders_visit_id_table_visits_id_fkey",
+        "n|con|public.dine_in_orders.dine_in_orders_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_orders"
+      ],
+      "writes": [
+        "s|fk|public.dine_in_orders.ticket_participant",
+        "n|fk|public.dine_in_orders.ticket_participant",
+        "e|fk|public.dine_in_orders.ticket_participant",
+        "n|con|public.dine_in_orders.ticket_participant"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|tbl|public.visit_participants",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.visit_id",
+        "n|col|public.dine_in_orders.participant_id",
+        "n|col|public.visit_participants.visit_id",
+        "n|col|public.visit_participants.id",
+        "e|uniqueness|public.visit_participants.id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_orders"
+      ],
+      "writes": [
+        "s|fk|public.dine_in_orders.ticket_assignment",
+        "n|fk|public.dine_in_orders.ticket_assignment",
+        "e|fk|public.dine_in_orders.ticket_assignment",
+        "n|con|public.dine_in_orders.ticket_assignment"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|tbl|public.visit_tables",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.visit_id",
+        "n|col|public.dine_in_orders.assignment_id",
+        "n|col|public.dine_in_orders.table_id",
+        "n|col|public.visit_tables.visit_id",
+        "n|col|public.visit_tables.id",
+        "n|col|public.visit_tables.table_id",
+        "e|uniqueness|public.visit_tables.id.table_id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "order_item_events"
+      ],
+      "writes": [
+        "s|fk|public.order_item_events.order_item_events_line_id_dine_in_order_items_id_fkey",
+        "n|fk|public.order_item_events.order_item_events_line_id_dine_in_order_items_id_fkey",
+        "e|fk|public.order_item_events.order_item_events_line_id_dine_in_order_items_id_fkey",
+        "n|con|public.order_item_events.order_item_events_line_id_dine_in_order_items_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.order_item_events",
+        "n|sch|public",
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|col|public.order_item_events.line_id",
+        "n|col|public.dine_in_order_items.id",
+        "e|uniqueness|public.dine_in_order_items.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "order_item_events"
+      ],
+      "writes": [
+        "s|fk|public.order_item_events.order_item_events_wi6stJJ0Z3wS_fkey",
+        "n|fk|public.order_item_events.order_item_events_wi6stJJ0Z3wS_fkey",
+        "e|fk|public.order_item_events.order_item_events_wi6stJJ0Z3wS_fkey",
+        "n|con|public.order_item_events.order_item_events_wi6stJJ0Z3wS_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.order_item_events",
+        "n|sch|public",
+        "n|tbl|public.order_item_fulfillments",
+        "n|sch|public",
+        "n|col|public.order_item_events.fulfillment_id",
+        "n|col|public.order_item_fulfillments.id",
+        "e|uniqueness|public.order_item_fulfillments.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "order_item_events"
+      ],
+      "writes": [
+        "s|fk|public.order_item_events.event_group",
+        "n|fk|public.order_item_events.event_group",
+        "e|fk|public.order_item_events.event_group",
+        "n|con|public.order_item_events.event_group"
+      ],
+      "reads": [
+        "n|tbl|public.order_item_events",
+        "n|sch|public",
+        "n|tbl|public.order_item_fulfillments",
+        "n|sch|public",
+        "n|col|public.order_item_events.line_id",
+        "n|col|public.order_item_events.fulfillment_id",
+        "n|col|public.order_item_fulfillments.line_id",
+        "n|col|public.order_item_fulfillments.id",
+        "e|uniqueness|public.order_item_fulfillments.id.line_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "order_item_fulfillments"
+      ],
+      "writes": [
+        "s|fk|public.order_item_fulfillments.order_item_fulfillments_line_id_dine_in_order_items_id_fkey",
+        "n|fk|public.order_item_fulfillments.order_item_fulfillments_line_id_dine_in_order_items_id_fkey",
+        "e|fk|public.order_item_fulfillments.order_item_fulfillments_line_id_dine_in_order_items_id_fkey",
+        "n|con|public.order_item_fulfillments.order_item_fulfillments_line_id_dine_in_order_items_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.order_item_fulfillments",
+        "n|sch|public",
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|col|public.order_item_fulfillments.line_id",
+        "n|col|public.dine_in_order_items.id",
+        "e|uniqueness|public.dine_in_order_items.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "participant_credentials"
+      ],
+      "writes": [
+        "s|fk|public.participant_credentials.participant_credentials_rXIaenoz6MLB_fkey",
+        "n|fk|public.participant_credentials.participant_credentials_rXIaenoz6MLB_fkey",
+        "e|fk|public.participant_credentials.participant_credentials_rXIaenoz6MLB_fkey",
+        "n|con|public.participant_credentials.participant_credentials_rXIaenoz6MLB_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.participant_credentials",
+        "n|sch|public",
+        "n|tbl|public.visit_participants",
+        "n|sch|public",
+        "n|col|public.participant_credentials.participant_id",
+        "n|col|public.visit_participants.id",
+        "e|uniqueness|public.visit_participants.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment_items"
+      ],
+      "writes": [
+        "s|fk|public.payment_items.payment_items_visit_id_table_visits_id_fkey",
+        "n|fk|public.payment_items.payment_items_visit_id_table_visits_id_fkey",
+        "e|fk|public.payment_items.payment_items_visit_id_table_visits_id_fkey",
+        "n|con|public.payment_items.payment_items_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.payment_items",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.payment_items.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment_items"
+      ],
+      "writes": [
+        "s|fk|public.payment_items.payment_items_line_id_dine_in_order_items_id_fkey",
+        "n|fk|public.payment_items.payment_items_line_id_dine_in_order_items_id_fkey",
+        "e|fk|public.payment_items.payment_items_line_id_dine_in_order_items_id_fkey",
+        "n|con|public.payment_items.payment_items_line_id_dine_in_order_items_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.payment_items",
+        "n|sch|public",
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|col|public.payment_items.line_id",
+        "n|col|public.dine_in_order_items.id",
+        "e|uniqueness|public.dine_in_order_items.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment_items"
+      ],
+      "writes": [
+        "s|fk|public.payment_items.allocation_payment",
+        "n|fk|public.payment_items.allocation_payment",
+        "e|fk|public.payment_items.allocation_payment",
+        "n|con|public.payment_items.allocation_payment"
+      ],
+      "reads": [
+        "n|tbl|public.payment_items",
+        "n|sch|public",
+        "n|tbl|public.payments",
+        "n|sch|public",
+        "n|col|public.payment_items.visit_id",
+        "n|col|public.payment_items.payment_id",
+        "n|col|public.payments.visit_id",
+        "n|col|public.payments.id",
+        "e|uniqueness|public.payments.id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment_items"
+      ],
+      "writes": [
+        "s|fk|public.payment_items.allocation_line",
+        "n|fk|public.payment_items.allocation_line",
+        "e|fk|public.payment_items.allocation_line",
+        "n|con|public.payment_items.allocation_line"
+      ],
+      "reads": [
+        "n|tbl|public.payment_items",
+        "n|sch|public",
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|col|public.payment_items.visit_id",
+        "n|col|public.payment_items.line_id",
+        "n|col|public.dine_in_order_items.visit_id",
+        "n|col|public.dine_in_order_items.id",
+        "e|uniqueness|public.dine_in_order_items.id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "payment_reversals"
+      ],
+      "writes": [
+        "s|fk|public.payment_reversals.full_reversal",
+        "n|fk|public.payment_reversals.full_reversal",
+        "e|fk|public.payment_reversals.full_reversal",
+        "n|con|public.payment_reversals.full_reversal"
+      ],
+      "reads": [
+        "n|tbl|public.payment_reversals",
+        "n|sch|public",
+        "n|tbl|public.payments",
+        "n|sch|public",
+        "n|col|public.payment_reversals.payment_id",
+        "n|col|public.payment_reversals.amount_millimes",
+        "n|col|public.payments.id",
+        "n|col|public.payments.amount_millimes",
+        "e|uniqueness|public.payments.amount_millimes.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "payments"
+      ],
+      "writes": [
+        "s|fk|public.payments.payments_visit_id_table_visits_id_fkey",
+        "n|fk|public.payments.payments_visit_id_table_visits_id_fkey",
+        "e|fk|public.payments.payments_visit_id_table_visits_id_fkey",
+        "n|con|public.payments.payments_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.payments",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.payments.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_join_requests"
+      ],
+      "writes": [
+        "s|fk|public.visit_join_requests.visit_join_requests_table_id_restaurant_tables_id_fkey",
+        "n|fk|public.visit_join_requests.visit_join_requests_table_id_restaurant_tables_id_fkey",
+        "e|fk|public.visit_join_requests.visit_join_requests_table_id_restaurant_tables_id_fkey",
+        "n|con|public.visit_join_requests.visit_join_requests_table_id_restaurant_tables_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_join_requests",
+        "n|sch|public",
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public",
+        "n|col|public.visit_join_requests.table_id",
+        "n|col|public.restaurant_tables.id",
+        "e|uniqueness|public.restaurant_tables.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_join_requests"
+      ],
+      "writes": [
+        "s|fk|public.visit_join_requests.visit_join_requests_participant_id_visit_participants_id_fkey",
+        "n|fk|public.visit_join_requests.visit_join_requests_participant_id_visit_participants_id_fkey",
+        "e|fk|public.visit_join_requests.visit_join_requests_participant_id_visit_participants_id_fkey",
+        "n|con|public.visit_join_requests.visit_join_requests_participant_id_visit_participants_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_join_requests",
+        "n|sch|public",
+        "n|tbl|public.visit_participants",
+        "n|sch|public",
+        "n|col|public.visit_join_requests.participant_id",
+        "n|col|public.visit_participants.id",
+        "e|uniqueness|public.visit_participants.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_participants"
+      ],
+      "writes": [
+        "s|fk|public.visit_participants.visit_participants_visit_id_table_visits_id_fkey",
+        "n|fk|public.visit_participants.visit_participants_visit_id_table_visits_id_fkey",
+        "e|fk|public.visit_participants.visit_participants_visit_id_table_visits_id_fkey",
+        "n|con|public.visit_participants.visit_participants_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_participants",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.visit_participants.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_participants"
+      ],
+      "writes": [
+        "s|fk|public.visit_participants.participant_assignment",
+        "n|fk|public.visit_participants.participant_assignment",
+        "e|fk|public.visit_participants.participant_assignment",
+        "n|con|public.visit_participants.participant_assignment"
+      ],
+      "reads": [
+        "n|tbl|public.visit_participants",
+        "n|sch|public",
+        "n|tbl|public.visit_tables",
+        "n|sch|public",
+        "n|col|public.visit_participants.visit_id",
+        "n|col|public.visit_participants.assignment_id",
+        "n|col|public.visit_tables.visit_id",
+        "n|col|public.visit_tables.id",
+        "e|uniqueness|public.visit_tables.id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_tables"
+      ],
+      "writes": [
+        "s|fk|public.visit_tables.visit_tables_visit_id_table_visits_id_fkey",
+        "n|fk|public.visit_tables.visit_tables_visit_id_table_visits_id_fkey",
+        "e|fk|public.visit_tables.visit_tables_visit_id_table_visits_id_fkey",
+        "n|con|public.visit_tables.visit_tables_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_tables",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.visit_tables.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_tables"
+      ],
+      "writes": [
+        "s|fk|public.visit_tables.visit_tables_table_id_restaurant_tables_id_fkey",
+        "n|fk|public.visit_tables.visit_tables_table_id_restaurant_tables_id_fkey",
+        "e|fk|public.visit_tables.visit_tables_table_id_restaurant_tables_id_fkey",
+        "n|con|public.visit_tables.visit_tables_table_id_restaurant_tables_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_tables",
+        "n|sch|public",
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public",
+        "n|col|public.visit_tables.table_id",
+        "n|col|public.restaurant_tables.id",
+        "e|uniqueness|public.restaurant_tables.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "dine_in_orders"
+      ],
+      "writes": [
+        "s|ck|public.dine_in_orders.ticket_origin",
+        "n|ck|public.dine_in_orders.ticket_origin",
+        "e|ck|public.dine_in_orders.ticket_origin",
+        "n|con|public.dine_in_orders.ticket_origin"
+      ],
+      "reads": [
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.dine_in_orders.revision",
+        "n|col|public.dine_in_orders.visit_id",
+        "n|col|public.dine_in_orders.assignment_id",
+        "n|col|public.dine_in_orders.participant_id",
+        "n|col|public.dine_in_orders.origin"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "restaurant_tables"
+      ],
+      "writes": [
+        "s|ck|public.restaurant_tables.tables_generation",
+        "n|ck|public.restaurant_tables.tables_generation",
+        "e|ck|public.restaurant_tables.tables_generation",
+        "n|con|public.restaurant_tables.tables_generation"
+      ],
+      "reads": [
+        "n|tbl|public.restaurant_tables",
+        "n|sch|public",
+        "n|col|public.restaurant_tables.occupancy_generation"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "activity_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "assistance_requests",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "cancellation_requests",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "command_receipts",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "order_item_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "order_item_fulfillments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "participant_credentials",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "payment_items",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "payment_reversals",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "payments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "preparation_stations",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "realtime_outbox",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "restaurant_settings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "table_visits",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "visit_join_requests",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "visit_participants",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "visit_tables",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "actor_kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "device_ref",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "target_kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "target_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "outcome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "command_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "participant_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "acknowledged_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "last_reminder_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "resolved_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "fulfillment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "requester_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "quantity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "decided_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "actor_scope",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "operation",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "key_digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "request_digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "resource_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "result_revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "response_code",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_order_items",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_order_items",
+        "name": "station_id_snapshot",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_orders",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_orders",
+        "name": "assignment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_orders",
+        "name": "participant_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_orders",
+        "name": "origin",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_orders",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "line_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "fulfillment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "from_state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "to_state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "quantity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "actor_ref",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "command_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "line_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "quantity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "changed_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "participant_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "issued_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "revoked_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "payment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "line_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "quantity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "unit_millimes",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "total_millimes",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "snapshot",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "amount_millimes",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "device_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "command_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "payment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "amount_millimes",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "device_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "command_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "bill_revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "item_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "method",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "cash_received_millimes",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preparation_stations",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preparation_stations",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preparation_stations",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preparation_stations",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preparation_stations",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "event_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "aggregate_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "version",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "audience",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "next_attempt_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "lease_until",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "delivered_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_settings",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_settings",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_settings",
+        "name": "mode",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_settings",
+        "name": "timezone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_settings",
+        "name": "thresholds",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_settings",
+        "name": "assistance_policy",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_settings",
+        "name": "limits",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_tables",
+        "name": "occupancy_generation",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessions",
+        "name": "device_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "sessions",
+        "name": "device_label",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'open'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "ordering_gate",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'open'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "bill_revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "last_activity_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "requested_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "requested_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "closed_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "closure_kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "reason",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "unresolved_millimes",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "table_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "qr_version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "generation",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "device_digest",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "match_number",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "nickname",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "expires_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "decided_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "participant_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "encrypted_exchange",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "exchange_expires_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "assignment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "guest_number",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "nickname",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "revoked_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "table_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "generation",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "assigned_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "released_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "target_history",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "target_kind",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "target_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "active_assistance",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "visit_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "type",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "state IN ('requested','acknowledged')",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "pending_group_request",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "fulfillment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "status = 'pending'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "line_history",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "line_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "fulfillment_queue",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "state",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "changed_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "one_active_credential",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "participant_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "revoked_at IS NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "line_allocations",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "line_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "outbox_due",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "next_attempt_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "delivered_at IS NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "visits_activity",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "state",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "last_activity_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "pending_join_device",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "table_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "device_digest",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "state = 'pending'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "pending_join_number",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "table_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "match_number",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "state = 'pending'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "join_expiry",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "state",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "one_active_visit_per_table",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "table_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "released_at IS NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "visit_assignments",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "visit_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "assigned_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "assistance_requests_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "assistance_guest",
+        "nameExplicit": true,
+        "columns": [
+          "visit_id",
+          "participant_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_participants",
+        "columnsTo": [
+          "visit_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "cancellation_requests_2agYABM7pG9y_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "fulfillment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "order_item_fulfillments",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "cancellation_requests_requester_id_visit_participants_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "requester_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_participants",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_order_items",
+        "name": "dine_in_order_items_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_order_items",
+        "name": "line_ticket",
+        "nameExplicit": true,
+        "columns": [
+          "visit_id",
+          "order_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "dine_in_orders",
+        "columnsTo": [
+          "visit_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_orders",
+        "name": "dine_in_orders_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_orders",
+        "name": "ticket_participant",
+        "nameExplicit": true,
+        "columns": [
+          "visit_id",
+          "participant_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_participants",
+        "columnsTo": [
+          "visit_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_orders",
+        "name": "ticket_assignment",
+        "nameExplicit": true,
+        "columns": [
+          "visit_id",
+          "assignment_id",
+          "table_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_tables",
+        "columnsTo": [
+          "visit_id",
+          "id",
+          "table_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "order_item_events_line_id_dine_in_order_items_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "line_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "dine_in_order_items",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "order_item_events_wi6stJJ0Z3wS_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "fulfillment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "order_item_fulfillments",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "event_group",
+        "nameExplicit": true,
+        "columns": [
+          "line_id",
+          "fulfillment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "order_item_fulfillments",
+        "columnsTo": [
+          "line_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "order_item_fulfillments_line_id_dine_in_order_items_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "line_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "dine_in_order_items",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "participant_credentials_rXIaenoz6MLB_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "participant_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_participants",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "payment_items_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "payment_items_line_id_dine_in_order_items_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "line_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "dine_in_order_items",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "allocation_payment",
+        "nameExplicit": true,
+        "columns": [
+          "visit_id",
+          "payment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "payments",
+        "columnsTo": [
+          "visit_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "allocation_line",
+        "nameExplicit": true,
+        "columns": [
+          "visit_id",
+          "line_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "dine_in_order_items",
+        "columnsTo": [
+          "visit_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "full_reversal",
+        "nameExplicit": true,
+        "columns": [
+          "payment_id",
+          "amount_millimes"
+        ],
+        "schemaTo": "public",
+        "tableTo": "payments",
+        "columnsTo": [
+          "id",
+          "amount_millimes"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "payments_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "visit_join_requests_table_id_restaurant_tables_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "table_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "restaurant_tables",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "visit_join_requests_participant_id_visit_participants_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "participant_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_participants",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "visit_participants_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "participant_assignment",
+        "nameExplicit": true,
+        "columns": [
+          "visit_id",
+          "assignment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_tables",
+        "columnsTo": [
+          "visit_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "visit_tables_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "visit_tables_table_id_restaurant_tables_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "table_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "restaurant_tables",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "activity_events_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "assistance_requests_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "cancellation_requests_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "command_receipts_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "order_item_events_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "order_item_fulfillments_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "participant_credentials_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "payment_items_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "payment_reversals_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "payments_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preparation_stations",
+        "name": "preparation_stations_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "realtime_outbox_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_settings",
+        "name": "restaurant_settings_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "table_visits_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "visit_join_requests_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "visit_participants_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "visit_tables_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "command_receipts_actor_scope_operation_key_digest_unique",
+        "nameExplicit": false,
+        "columns": [
+          "actor_scope",
+          "operation",
+          "key_digest"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_order_items",
+        "name": "dine_in_order_items_visit_id_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_orders",
+        "name": "dine_in_orders_visit_id_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "order_item_fulfillments_line_id_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "line_id",
+          "id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "payment_items_payment_id_line_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "payment_id",
+          "line_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "payments_visit_id_bill_revision_unique",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "bill_revision"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "payments_visit_id_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "payments_id_amount_millimes_unique",
+        "nameExplicit": false,
+        "columns": [
+          "id",
+          "amount_millimes"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "visit_participants_visit_id_guest_number_unique",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "guest_number"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "visit_participants_visit_id_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "visit_tables_visit_id_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "visit_tables_visit_id_id_table_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "id",
+          "table_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "visit_tables_table_id_generation_unique",
+        "nameExplicit": false,
+        "columns": [
+          "table_id",
+          "generation"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "participant_credentials_digest_key",
+        "nameExplicit": false,
+        "columns": [
+          "digest"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "payment_reversals_command_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "command_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "payment_reversals_payment_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "payment_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "payments_command_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "command_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preparation_stations",
+        "name": "preparation_stations_name_key",
+        "nameExplicit": false,
+        "columns": [
+          "name"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "assistance_requests",
+        "name": "assistance_valid",
+        "value": "revision > 0 AND type IN ('waiter','water','cutlery','bill','other') AND state IN ('requested','acknowledged','resolved','cancelled')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cancellation_requests",
+        "name": "cancellation_valid",
+        "value": "quantity > 0 AND revision > 0 AND status IN ('pending','approved','rejected') AND (status = 'pending') = (decided_at IS NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "command_receipts",
+        "name": "receipt_valid",
+        "value": "key_digest ~ '^[0-9a-f]{64}$' AND request_digest ~ '^[0-9a-f]{64}$' AND result_revision > 0 AND response_code BETWEEN 100 AND 599",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "dine_in_orders",
+        "name": "ticket_origin",
+        "value": "revision > 0 AND num_nonnulls(visit_id, assignment_id, participant_id, origin) IN (0, 4) AND (origin IS NULL OR origin IN ('guest','staff'))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_events",
+        "name": "event_valid",
+        "value": "quantity > 0 AND to_state IN ('pending','confirmed','preparing','ready','served','rejected','cancelled','discarded') AND from_state IN ('pending','confirmed','preparing','ready','served','rejected','cancelled','discarded')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "order_item_fulfillments",
+        "name": "fulfillment_valid",
+        "value": "quantity > 0 AND revision > 0 AND state IN ('pending','confirmed','preparing','ready','served','rejected','cancelled','discarded')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "participant_credentials",
+        "name": "credential_digest",
+        "value": "digest ~ '^[0-9a-f]{64}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_items",
+        "name": "allocation_valid",
+        "value": "quantity > 0 AND unit_millimes BETWEEN 0 AND 9007199254740991 AND total_millimes BETWEEN 0 AND 9007199254740991 AND total_millimes = quantity * unit_millimes AND jsonb_typeof(snapshot)='object'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payment_reversals",
+        "name": "reversal_reason",
+        "value": "btrim(reason) <> ''",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "payment_valid",
+        "value": "bill_revision > 0 AND method IN ('cash','card','other') AND amount_millimes > 0 AND amount_millimes BETWEEN 0 AND 9007199254740991",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
+        "name": "payment_cash",
+        "value": "cash_received_millimes IS NULL OR (method='cash' AND cash_received_millimes >= amount_millimes AND cash_received_millimes BETWEEN 0 AND 9007199254740991)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "preparation_stations",
+        "name": "station_valid",
+        "value": "revision > 0 AND btrim(name) <> ''",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "realtime_outbox",
+        "name": "outbox_valid",
+        "value": "attempts >= 0 AND version > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_settings",
+        "name": "settings_valid",
+        "value": "id=1 AND revision > 0 AND mode IN ('open','paused','closed') AND btrim(timezone) <> '' AND jsonb_typeof(thresholds)='object' AND jsonb_typeof(assistance_policy)='object' AND jsonb_typeof(limits)='object'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "restaurant_tables",
+        "name": "tables_generation",
+        "value": "occupancy_generation > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "visit_state",
+        "value": "state IN ('open','bill_requested','closed','exceptional')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "visit_gate",
+        "value": "ordering_gate IN ('open','locked') AND (state = 'open' OR ordering_gate = 'locked')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "visit_revisions",
+        "value": "revision > 0 AND bill_revision > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "visit_request",
+        "value": "state <> 'bill_requested' OR requested_at IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "visit_terminal",
+        "value": "(closed_at IS NOT NULL) = (state IN ('closed','exceptional'))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "visit_exception",
+        "value": "state <> 'exceptional' OR (closure_kind IN ('walkout','waiver','erroneous','other') AND closure_kind IS NOT NULL AND reason IS NOT NULL AND btrim(reason) <> '' AND unresolved_millimes IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "table_visits",
+        "name": "visit_balance",
+        "value": "unresolved_millimes BETWEEN 0 AND 9007199254740991",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "join_shape",
+        "value": "qr_version > 0 AND generation > 0 AND device_digest ~ '^[0-9a-f]{64}$' AND match_number ~ '^[0-9]{4}$' AND expires_at = created_at + 300000 AND (nickname IS NULL OR length(nickname) <= 40)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "join_state",
+        "value": "state IN ('pending','approved','rejected','expired') AND (state = 'pending') = (decided_at IS NULL) AND (state = 'approved') = (participant_id IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_join_requests",
+        "name": "join_exchange",
+        "value": "(encrypted_exchange IS NULL) = (exchange_expires_at IS NULL) AND (encrypted_exchange IS NULL OR state = 'approved')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_participants",
+        "name": "guest_details",
+        "value": "guest_number > 0 AND (nickname IS NULL OR length(nickname) <= 40)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_tables",
+        "name": "assignment_period",
+        "value": "generation > 0 AND released_at >= assigned_at",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

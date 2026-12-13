@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getInitialMigrationFiles } from "../support/migrations.mjs";
 
 const projectRoot = fileURLToPath(new URL("../../", import.meta.url));
-const { migrationPath } = getInitialMigrationFiles(projectRoot);
 const suffix = randomUUID().replaceAll("-", "");
 const containerName = `clickmenu-pg17-${suffix.slice(0, 12)}`;
 const databaseName = `tracking_test_${suffix}`;
@@ -203,13 +201,16 @@ try {
   assert.match(version.stdout, /^17\./);
   console.log(`PostgreSQL version: ${version.stdout}`);
 
-  const migrationSql = readFileSync(migrationPath, "utf8");
-  assertCommand(psql(migrationSql), "Executing the complete initial schema migration");
+  const directory = path.join(projectRoot, "drizzle");
+  for (const name of readdirSync(directory).sort()) {
+    const sql = readFileSync(path.join(directory, name, "migration.sql"), "utf8");
+    assertCommand(psql(sql), `Executing migration ${name}`);
+  }
   assertCommand(psql(`
     INSERT INTO restaurant_tables (id, label, qr_token_hash, created_at, updated_at)
     VALUES ('recovery-table', 'Recovery test', '${"a".repeat(64)}', 1, 1);
   `), "Creating the required order table reference");
-  console.log("PASS setup: complete initial schema migration executed");
+  console.log("PASS setup: complete migration chain executed");
 
   const nonce = randomBytes(12).toString("base64");
   const ciphertext = randomBytes(43).toString("base64");

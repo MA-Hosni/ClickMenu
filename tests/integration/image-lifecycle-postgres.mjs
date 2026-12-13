@@ -41,7 +41,7 @@ async function migrate({ lifecycle = true, older = true } = {}) {
   try {
     const directories = readdirSync(path.join(root, "drizzle"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
     for (const directory of directories) {
-      if (directory.endsWith("_image_lifecycle") ? !lifecycle : !older) continue;
+      if (directory >= "20261210210856_image_lifecycle" ? !lifecycle : !older) continue;
       const source = readFileSync(path.join(root, "drizzle", directory, "migration.sql"), "utf8");
       for (const statement of source.split(/^--> statement-breakpoint\s*$/mu).map((part) => part.trim()).filter(Boolean)) await client.query(statement);
     }

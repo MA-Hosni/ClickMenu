@@ -33,7 +33,7 @@ The committed migrations are for a clean database. They do not migrate legacy ac
 | Production build / server | `npm run build` / `npm run start` |
 | Lint / type check | `npm run lint` / `npx tsc --noEmit` |
 | Unit tests | `npm test` |
-| PostgreSQL integration tests | `npm run test:integration:tracking-recovery`, `npm run test:integration:catalog-review`, `npm run test:integration:transactions`, `npm run test:integration:dine-in-orders` |
+| PostgreSQL integration tests | `npm run test:integration:tracking-recovery`, `npm run test:integration:catalog-review`, `npm run test:integration:transactions`, `npm run test:integration:dine-in-orders`, `npm run test:integration:image-lifecycle`, `npm run test:integration:schema` |
 | Generate / apply migration | `npm run db:generate` / `npm run db:migrate` |
 | Drizzle Studio | `npm run db:studio` |
 | Set/reset admin password | `npm run admin:password` / `npm run admin:password -- --reset` |
