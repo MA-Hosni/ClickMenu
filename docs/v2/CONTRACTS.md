@@ -123,7 +123,7 @@ Use [engineering dictionary](ENGINEERING.md#architecture-and-data-dictionary) fo
 | order_item_fulfillments | lineId, quantity, state, revision, changedAt. Index line and active state. Lock line, split positive counts and validate conservation at commit. |
 | order_item_events | lineId, fulfillmentId, fromState?, toState, quantity, actorRef, reason?, commandId. Index line and time. Preserve every movement. |
 | cancellation_requests | fulfillmentId, requesterId, quantity, status, revision, decidedAt?, reason?. Unique pending request per split group. |
-| payments | visitId, billRevision, method, amountMillimes, cashReceivedMillimes?, deviceId, commandId. Unique visit and settled revision. Record actual due only. |
+| payments | visitId, billRevision, itemCount (number of payment_items rows including free lines), method, amountMillimes, cashReceivedMillimes?, deviceId, commandId. Unique visit and settled revision. Record actual due only. |
 | payment_items | paymentId, lineId, quantity, unitMillimes, totalMillimes, snapshot. Unique payment and line. Sum equals payment. Track net allocated units per original line under visit lock. |
 | payment_reversals | paymentId unique, amountMillimes, reason, deviceId, commandId. Equal full payment only. Prior receipts stay intact. |
 | assistance_requests | visitId, participantId, type, state, revision, acknowledgedAt?, lastReminderAt?, resolvedAt?. Unique active visit/type. Bill request shares visit command. |

@@ -20,7 +20,7 @@ Existing schema source is db/schema.ts. Keep restaurant_catalogs, menu_images, r
 | order_item_fulfillments | line, positive quantity, state, revision and transition times. Split groups transactionally. Enforce sum = original quantity at commit under line lock and validate with invariant tests. |
 | order_item_events | append-only movement, quantity, old/new state, time, actor and reason. |
 | cancellation_requests | fulfillment, quantity, requester, status, decision, times. Bound outstanding requests by available quantity. |
-| payments | visit, command key, method, amount, time, device and bill revision. Immutable. |
+| payments | visit, command key, method, amount, time, device, bill revision and detail row count. Immutable. Count and total must match at commit, including zero-price lines. |
 | payment_items | payment, original line, settled quantities and price/option snapshots. Sum equals payment. No double allocation of settled units. |
 | payment_reversals | unique original payment, full amount, reason, actor and timestamp. No deletion or second reversal. |
 | assistance_requests | visit, type, origin, state, acknowledgement and reminder times. Unique active visit/type. Bill request projected from same transaction. |

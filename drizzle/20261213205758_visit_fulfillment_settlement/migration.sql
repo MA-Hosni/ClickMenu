@@ -121,6 +121,7 @@ CREATE TABLE "payments" (
 	"command_id" text NOT NULL UNIQUE,
 	"visit_id" text NOT NULL,
 	"bill_revision" bigint NOT NULL,
+	"item_count" integer NOT NULL,
 	"method" text NOT NULL,
 	"cash_received_millimes" bigint,
 	CONSTRAINT "payments_visit_id_bill_revision_unique" UNIQUE("visit_id","bill_revision"),
@@ -363,8 +364,11 @@ BEGIN
   IF TG_TABLE_NAME = 'payments' THEN target := NEW.id;
   ELSE target := NEW.payment_id;
   END IF;
-  IF (SELECT amount_millimes FROM payments WHERE id = target) IS DISTINCT FROM
-    (SELECT sum(total_millimes) FROM payment_items WHERE payment_id = target)
+  -- The immutable header fixes the number of detail rows, including free items.
+  -- Once committed, even a single additional row exceeds that count.
+  IF (SELECT ROW(item_count::bigint, amount_millimes::numeric) FROM payments WHERE id = target)
+    IS DISTINCT FROM
+    (SELECT ROW(count(*), sum(total_millimes)) FROM payment_items WHERE payment_id = target)
     OR EXISTS (SELECT FROM payment_items i JOIN dine_in_order_items l ON l.id = i.line_id
       WHERE i.payment_id = target AND i.unit_millimes <> l.unit_price_millimes)
   THEN

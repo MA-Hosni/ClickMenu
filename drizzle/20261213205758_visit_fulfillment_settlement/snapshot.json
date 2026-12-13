@@ -3134,6 +3134,22 @@
       "row": {
         "schema": "public",
         "table": "payments",
+        "name": "item_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "payments",
         "name": "method",
         "type": "text",
         "typeSchema": null,

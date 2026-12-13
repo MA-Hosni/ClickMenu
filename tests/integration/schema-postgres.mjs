@@ -188,7 +188,7 @@ async function rehearse(database) {
     await query(receipt);
     await reject(receipt.replace("'cmd'", "'retry'"), "23505");
     await reject("UPDATE command_receipts SET result_revision=2");
-    await scenario(query, scalar, reject);
+    await scenario(database, query, scalar, reject);
     console.log(database, "passed");
   } finally {
     await client.end();
@@ -267,7 +267,7 @@ try {
   rmSync(root, { recursive: true, force: true });
 }
 
-async function scenario(query, scalar, reject) {
+async function scenario(database, query, scalar, reject) {
   await query(`
  INSERT INTO table_visits(id,created_at,last_activity_at) VALUES ('v',1,1),('next',1,1);
  INSERT INTO visit_tables(id,created_at,visit_id,table_id,generation,assigned_at) VALUES ('a1',1,'v','a',1,1);
@@ -285,7 +285,7 @@ async function scenario(query, scalar, reject) {
  UPDATE visit_join_requests SET state='approved',participant_id='g',decided_at=2;
  INSERT INTO participant_credentials(id,created_at,participant_id,digest,issued_at) VALUES ('c',2,'g',repeat('c',64),2);
  INSERT INTO dine_in_orders(id,visit_id,assignment_id,participant_id,origin,tracking_token_hash,idempotency_key_hash,request_hash,table_id,table_label_snapshot,subtotal_millimes,total_millimes,created_at,updated_at)
- VALUES ('ticket','v','a1','g','guest',repeat('b',64),repeat('c',64),repeat('d',64),'a','A',13600,13600,3,3)`);
+ VALUES ('ticket','v','a1','g','guest',repeat('b',64),repeat('c',64),repeat('d',64),'a','A',14600,14600,3,3)`);
   assert.equal(
     await scalar(
       "SELECT visit_id AS value FROM dine_in_orders WHERE tracking_token_hash=repeat('b',64)"
@@ -324,15 +324,32 @@ async function scenario(query, scalar, reject) {
   await reject(
     "UPDATE dine_in_orders SET subtotal_millimes=1,total_millimes=1"
   );
-  const payment = (id, revision, total) => `
- INSERT INTO payments(id,created_at,amount_millimes,device_id,command_id,visit_id,bill_revision,method)
- VALUES ('${id}',5,${total},'pos','cmd-${id}','v',${revision},'cash');
+  await query(`
+    INSERT INTO dine_in_order_items(id,order_id,visit_id,line_number,product_name_snapshot,quantity,unit_price_millimes,line_subtotal_millimes,option_snapshots)
+    VALUES ('free','ticket','v',2,'Water',1,0,0,'[]'),
+           ('extra','ticket','v',3,'Sauce',1,0,0,'[]'),
+           ('side','ticket','v',4,'Bread',1,1000,1000,'[]');
+    INSERT INTO order_item_fulfillments(id,created_at,line_id,quantity,state,changed_at)
+    VALUES ('water',4,'free',1,'confirmed',4), ('sauce',4,'extra',1,'confirmed',4),
+           ('bread',4,'side',1,'confirmed',4)`);
+  const append = (id, lineId, price = 0) => `
+    INSERT INTO payment_items(id,created_at,visit_id,payment_id,line_id,quantity,unit_millimes,total_millimes,snapshot)
+    VALUES ('${id}-${lineId}',5,'v','${id}','${lineId}',1,${price},${price},'{}')`;
+  const payment = (id, revision, total, itemCount = 1) => `
+ INSERT INTO payments(id,created_at,amount_millimes,device_id,command_id,visit_id,bill_revision,item_count,method)
+ VALUES ('${id}',5,${total},'pos','cmd-${id}','v',${revision},${itemCount},'cash');
  INSERT INTO payment_items(id,created_at,visit_id,payment_id,line_id,quantity,unit_millimes,total_millimes,snapshot)
  VALUES ('item-${id}',5,'v','${id}','l',2,6800,13600,'{"name":"Test dish"}')`;
   await reject(payment("wrong", 1, 1));
+  await reject(payment("incomplete", 1, 13600, 2));
   assert.equal(await scalar("SELECT count(*)::int AS value FROM payments"), 0);
   assert.equal(await scalar("SELECT count(*)::int AS value FROM payment_items"), 0);
   await query(payment("paid", 1, 13600));
+  await reject(append("paid", "free"));
+  await reject(append("paid", "side", 1000));
+  await reject("UPDATE payments SET item_count=2");
+  await reject("UPDATE payment_items SET snapshot='{}'");
+  await reject("DELETE FROM payments");
   await reject(payment("duplicate", 1, 13600), "23505");
   await reject(payment("again", 2, 13600));
   await reject("UPDATE payments SET amount_millimes=1");
@@ -340,13 +357,40 @@ async function scenario(query, scalar, reject) {
   await reject(
     "UPDATE order_item_fulfillments SET state='cancelled' WHERE id='one'"
   );
+
+  // Both sessions stage distinct valid free lines before either attempts to commit.
+  const other = new pg.Client(connection(database));
+  await other.connect();
+  try {
+    await query("BEGIN");
+    await other.query("BEGIN");
+    await query(append("paid", "extra"));
+    await other.query(append("paid", "free"));
+    await Promise.all([
+      reject("COMMIT"),
+      assert.rejects(other.query("COMMIT"), { code: "23514" }),
+    ]);
+  } finally {
+    await other.end();
+  }
+  assert.equal(await scalar("SELECT count(*)::int AS value FROM payment_items"), 1);
+
   const reverse = `INSERT INTO payment_reversals(id,created_at,amount_millimes,device_id,command_id,payment_id,reason)
  VALUES ('r',6,13600,'pos','undo','paid','Correction')`;
   await reject(reverse.replace("13600", "6800"), "23503");
   await query(reverse);
   await reject(reverse.replace("'r',", "'r2',").replace("'undo'", "'undo2'"), "23505");
   await reject("DELETE FROM payment_reversals");
-  await query(payment("corrected", 2, 13600));
+  await reject(append("paid", "free"));
+  await reject(append("paid", "side", 1000));
+  await query([
+    payment("corrected", 2, 14600, 3),
+    append("corrected", "free"),
+    append("corrected", "side", 1000),
+  ].join(";"));
+  assert.equal(await scalar("SELECT count(*)::int AS value FROM payment_items WHERE payment_id='corrected'"), 3);
+  await reject(append("corrected", "extra"));
+
   await query(`UPDATE order_item_fulfillments SET state='served',revision=revision+1,changed_at=7;
  UPDATE table_visits SET state='closed',closed_at=8,ordering_gate='locked' WHERE id='v';
  UPDATE visit_tables SET released_at=8;

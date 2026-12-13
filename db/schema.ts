@@ -623,6 +623,7 @@ export const payments = pgTable(
     ...settlement(),
     visitId: visit(),
     billRevision: amount("bill_revision"),
+    itemCount: integer("item_count").notNull(),
     method: required("method"),
     cashReceivedMillimes: ms("cash_received_millimes"),
   },
