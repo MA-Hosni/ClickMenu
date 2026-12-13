@@ -4,10 +4,12 @@
 
 - D00 merged via [PR #40](https://github.com/MA-Hosni/ClickMenu/pull/40) at `2804f7b2b1936a1cd4a7ff247e1d53e87f8bc79c`. [Head CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49152311586). All four planning files matched the reviewed contents on main.
 - R00 evidence review, 2026-12-13, branch `docs/r00-review-reconciliation` from that merge. [PR #41](https://github.com/MA-Hosni/ClickMenu/pull/41) merged at b1f1eaca6a6d43da0f7380e5b556e01e3ddc8c1f. [PR #42](https://github.com/MA-Hosni/ClickMenu/pull/42) merged at 29520ef98dbeaf381bb27fa821b362edd3904da0 after successful CI. Its [approved sequence](../REMEDIATION_REGISTER.md#owner-approved-r00-sequence-2026-12-13) and operator-only BR-59 govern. V2 implementation has not started.
-- BUG-10 fixed via owner merge of [PR #43](https://github.com/MA-Hosni/ClickMenu/pull/43) at 4991e455c492af77e7932606731c77a4ec81dfcb with [green CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49154980049). Register now has 46 fixed, 10 confirmed, four rejected and seven accepted risks.
-- R00 / SEC-7 in review in [PR #44](https://github.com/MA-Hosni/ClickMenu/pull/44), fix/health-probes from 4991e45. On 2026-12-13 the owner confirmed no external consumers. Implementation 11413b23d29858f382158782330d7c99adc87a32 adds scoped bearer authorization to GET /api/health/db before driver loading, alongside public GET /api/health/live. Leave DB_READINESS_SECRET unset to keep readiness disabled. No hosted configuration changes or migration. To disable future probes, remove that secret and redeploy. Reverting the protection would restore public database access.
+- BUG-10 fixed via owner merge of [PR #43](https://github.com/MA-Hosni/ClickMenu/pull/43) at 4991e455c492af77e7932606731c77a4ec81dfcb with [green CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49154980049).
+- SEC-7 fixed via owner merge at 0a7535a04633bdef1da21fd54b8a3e4a2ca14bb0 with [green CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49156401221) in [PR #44](https://github.com/MA-Hosni/ClickMenu/pull/44), fix/health-probes from 4991e45. On 2026-12-13 the owner confirmed no external consumers. Implementation 11413b23d29858f382158782330d7c99adc87a32 adds scoped bearer authorization to GET /api/health/db before driver loading, alongside public GET /api/health/live. Leave DB_READINESS_SECRET unset to keep readiness disabled. No hosted configuration changes or migration. To disable future probes, remove that secret and redeploy. Reverting the protection would restore public database access.
 - Node 26.13.1 passed npm test (530), npx tsc --noEmit, npm run lint, npm run build and git diff --check. Local production HTTP smoke with a loopback TCP listener counted zero connections for liveness, disabled or rejected requests and exactly one for an authorized request against a simulated outage (503). Success and deadline covered with injected unit probes. No live Neon, PostgreSQL integration or browser suites run locally.
-- While open, check head CI and human diff feedback. Keep SEC-7 confirmed until verified merge. Then reconcile the register and proceed to UX-8. Verify an eligible uploaded image produces the absolute Preview HTTPS og:image URL without writing to potentially shared Preview resources. Do not advance to C01 until R00 reconciliation.
+- UX-8 verified on the [PR #44 Preview](https://clickmenu-b3czdsq6w-mohamed-alis-projects-ac51de3a.vercel.app/menu) at 5b021ae. The rendered image URL used the correct HTTPS deployment origin and returned HTTP 200 with JPEG data. This supersedes the earlier missing-image observation. No hosted writes. Seven focused tests passed via node --import ./tests/support/next-server-only.mjs --test tests/lib/metadata-origin.test.mjs tests/lib/health-live.test.mjs tests/features/health/database-readiness.test.mjs.
+- R00 closeout in review on [docs/ux8-preview-check](https://github.com/MA-Hosni/ClickMenu/pulls?q=is%3Apr+head%3Adocs%2Fux8-preview-check) from 0a7535a. Register and handoff only. Recount and git diff --check passed. No full local suite rerun for docs. Revert the documentation commit if its evidence needs correction. Of 67 findings, 48 fixed, 8 confirmed, 4 rejected and 7 accepted risks. All eight confirmed IDs match the approved dispositions below. No deferrals were counted as fixes.
+- While open, address review feedback only. After owner merge and green CI, verify the merge SHA and start C01 as a separate contract review. Map actual schema, routes and stores to ENGINEERING.md, document open decisions and obtain owner approval before D02. No database reset or V2 runtime changes authorized by this closeout.
 
 ## Mandatory resume protocol for every agent
 
@@ -27,7 +29,7 @@
 - Open review comments, blockers, approved amendments, remaining risks
 - Next exact action, prerequisite and acceptance test. State what must not be started.
 
-## R00 | Reconcile first
+## R00 | Historical reconciliation baseline
 
 Re-read the current register and any pending validation rows. Recount by status, examine linked PRs and verify evidence. Do not mass-close or silently defer findings. Route each unresolved issue to focused remediation, verified closure or explicit owner disposition. Keep the register authoritative. Separate test deployment readiness from any commercial launch.
 
@@ -72,7 +74,7 @@ IDs are work packages, not assigned GitHub PR numbers. All after D00 are planned
 - Five isolated browser contexts represent two customers, waiter, kitchen and cashier. Test two approvals, concurrent rounds, partial rejection, transfer, assistance acknowledgement, bill/reopen, pending payment block, pay while cooking, served, release, fresh party. Verify old access denied. Run without Pusher and with reconnect. Exercise English, French and Arabic RTL, keyboard/focus, touch, narrow screens, contrast and visual alerts. Never claim device testing from simulated tests.
 - C01 must settle remaining specifics with the owner where absent, including exact schemas and routes, legacy code retirement, correction of mistaken kitchen transitions, cancellation versus preparation precedence, exception handling with unfinished food, joining while paused, numeric limits and timer defaults, credential transport, retry worker hosting, workload targets and hosted reset scope. Record answers before dependent work. Proposed implementation choices in ENGINEERING.md cannot override approved behavior.
 
-## R00 evidence log • 2026-12-13
+## Initial R00 evidence log • 2026-12-13
 
 Recounted [register at baseline](https://github.com/MA-Hosni/ClickMenu/blob/2804f7b2b1936a1cd4a7ff247e1d53e87f8bc79c/docs/REMEDIATION_REGISTER.md) by row. 45 fixed (including BUG-3), 11 confirmed, four rejected, seven accepted risks. VAL-1 through VAL-5 are recorded verified, separate from the 67. No status changes. No other open PR found at review start. Existing baseline evidence remains historical.
 
@@ -96,5 +98,5 @@ Recounted [register at baseline](https://github.com/MA-Hosni/ClickMenu/blob/2804
 
 - BR-59 option A preserves UX-2. Keep image diagnostics operator-only. No staff capacity counts or audit panel.
 - The evidence table above records the initial review. Owner approved deferral of UX-4 to K07, UX-5 to V05/U14, ARCH-3 and DEAD-3 to C01/D02. Confirm actual behavior and any residual issue before closing. Keep ARCH-7 pinned for a separate later review.
-- OPS-1 gates hosted reset. OPS-2 and OPS-3 gate commercial launch. Device testing does not authorize release. All 11 findings remain confirmed at this checkpoint.
+- OPS-1 gates hosted reset. OPS-2 and OPS-3 gate commercial launch. Device testing does not authorize release. All 11 were confirmed at that initial checkpoint. The live checkpoint above supersedes those counts.
 - PR #41 merged head 5b7be26 passed [CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49153209626). Recheck latest head after these amendments. No application tests run locally.
