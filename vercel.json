@@ -1,8 +1,10 @@
 {
-  "crons": [
-    {
+  "schedules": {
+    "image-cleanup": {
       "path": "/api/admin/images/cleanup",
-      "schedule": "0 0 * * *"
+      "schedule": "0 0 * * *",
+      "timezone": "UTC",
+      "requestMethod": "GET"
     }
-  ]
+  }
 }

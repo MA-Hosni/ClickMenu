@@ -206,7 +206,7 @@ Requires the singleton administrator session and same origin. The body is the JP
 
 ### GET /api/admin/images/cleanup
 
-Runs one bounded cleanup batch. GET requires `Authorization: Bearer <CRON_SECRET>` and is used by Vercel's daily schedule. Administrator sessions use `POST /api/admin/images/cleanup` with the same origin as the application. Both methods return counts only (`selected`, `deleted`, `failed`, `retained`). Removal is eventual, and cached browser copies may remain for the existing immutable cache lifetime.
+Runs one bounded cleanup batch. GET requires `Authorization: Bearer <CRON_SECRET>` and is used by Vercel's daily schedule. Vercel Preview rejects this GET. Administrator sessions use `POST /api/admin/images/cleanup` with the same origin as the application. Both methods return counts only (`selected`, `deleted`, `failed`, `retained`). Removal is eventual, and cached browser copies may remain for the existing immutable cache lifetime.
 
 ### Admin restaurant tables
 

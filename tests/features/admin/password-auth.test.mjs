@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { describe, it } from "node:test";
 import "../../support/register-types.mjs";
@@ -52,6 +53,17 @@ function createMemoryStore() {
 const password = "Restaurant-Admin-2026!";
 
 describe("single administrator password authentication", () => {
+  it("loads the password hasher in standalone Node without the Next server-only preload", () => {
+    const env = { ...process.env };
+    delete env.NODE_OPTIONS;
+    const output = execFileSync(process.execPath, [
+      "--import", "./tests/support/register-types.mjs",
+      "-e",
+      'require("./features/admin/auth/password-auth.ts").hashAdminPassword("Synthetic-Admin-47!").then(hash => console.log(hash.startsWith("argon2id$")))',
+    ], { env, encoding: "utf8" });
+    assert.equal(output.trim(), "true");
+  });
+
   it("validates password strength and hashes with Argon2id", async () => {
     await assert.rejects(hashAdminPassword("short1!"), /12–128 characters/);
     await assert.rejects(hashAdminPassword("lowercaseonlypassword"), /three character types/);

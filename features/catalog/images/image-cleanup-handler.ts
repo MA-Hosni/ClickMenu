@@ -12,6 +12,7 @@ export function createImageCleanupHandler(dependencies: {
   getCurrentUser: () => Promise<RequestIdentity | null>;
   cleanup: () => Promise<{ selected: number; deleted: number; failed: number; retained: number }>;
   secret?: () => string | undefined;
+  environment?: () => string | undefined;
 }) {
   return async function GET(request: Request): Promise<Response> {
     try {
@@ -23,7 +24,7 @@ export function createImageCleanupHandler(dependencies: {
         requireSecureTransport(request);
         requireAdmin(await dependencies.getCurrentUser());
         assertSameOrigin(request);
-      } else if (!cronAuthenticated) {
+      } else if ((dependencies.environment?.() ?? process.env.VERCEL_ENV) === "preview" || !cronAuthenticated) {
         return jsonResponse({ error: "Not found." }, 404);
       }
       const result = await dependencies.cleanup();
