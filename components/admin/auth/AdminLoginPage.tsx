@@ -6,7 +6,7 @@ import { useAdmin } from "../../../features/admin/AdminProvider";
 import SignInPanel from "./SignInPanel";
 
 export default function AdminLoginPage() {
-  const { user, loading, reload, t } = useAdmin();
+  const { user, loading, sessionError, reload, t } = useAdmin();
   const router = useRouter();
 
   useEffect(() => {
@@ -20,7 +20,10 @@ export default function AdminLoginPage() {
           <p className="text-[0.8125rem] text-admin-muted">{t.opening}</p>
         </div>
       ) : user ? null : (
-        <SignInPanel onSignedIn={() => void reload(t)} />
+        <>
+          {sessionError && <p role="alert" className="text-admin-error mb-4">{sessionError}</p>}
+          <SignInPanel onSignedIn={() => void reload()} />
+        </>
       )}
     </main>
   );

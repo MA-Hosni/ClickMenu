@@ -163,7 +163,7 @@ export default function TndPriceReview() {
             variant="outline"
             disabled={saving}
             onClick={() => {
-              if (window.confirm(t.confirmReloadSaved)) void reload(t);
+              if (window.confirm(t.confirmReloadSaved)) void reload();
             }}
           >
             {t.reloadSaved}

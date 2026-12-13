@@ -83,7 +83,7 @@ export default function AdminPageContent({
               type="button"
               className="bg-none border-0 underline flex items-center gap-1.25 p-0 [@media(max-width:640px)]:min-h-10"
               onClick={() => {
-                if (window.confirm(t.confirmReloadSaved)) void reload(t);
+                if (window.confirm(t.confirmReloadSaved)) void reload();
               }}
             >
               {t.reloadSaved}
@@ -93,7 +93,7 @@ export default function AdminPageContent({
               type="button"
               className="bg-none border-0 underline flex items-center gap-1.25 p-0 [@media(max-width:640px)]:min-h-10"
               onClick={() => {
-                if (!dirty || window.confirm(t.confirmReload)) void reload(t);
+                if (!dirty || window.confirm(t.confirmReload)) void reload();
               }}
             >
               <RefreshCw size={14} />
