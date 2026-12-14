@@ -4,6 +4,8 @@ import { randomBytes } from "node:crypto"
 import { readdirSync, readFileSync } from "node:fs"
 import pg from "pg"
 import "../support/register-types.mjs"
+import { createTestCatalog } from "../support/catalog-fixture.mjs"
+import { checkCurrentWorkflows } from "./migration-stages.mjs"
 
 const load = createRequire(import.meta.url)
 
@@ -17,6 +19,9 @@ export async function testAdmin(config) {
     NODE_ENV: "development",
     CLICKMENU_V2_ENABLED: "false",
     REALTIME_ENABLED: "false",
+    DINE_IN_ORDER_INTAKE_ENABLED: "true",
+    TABLE_QR_RECOVERY_KEY: randomBytes(32).toString("base64"),
+    ORDER_TRACKING_RECOVERY_KEY: randomBytes(32).toString("base64"),
     ABLY_CHANNEL_NAMESPACE: "test",
     ABLY_API_KEY: "test.key:" + randomBytes(32).toString("base64"),
     VERCEL_ENV: "development",
@@ -81,6 +86,9 @@ export async function testAdmin(config) {
     const apply = (name) => query(readFileSync("drizzle/" + name + "/migration.sql", "utf8"))
     for (const name of files.slice(0, 3)) await apply(name)
     await initializeAdminPassword(store, password)
+    await query(`UPDATE restaurant_catalogs SET payload=$1, revision=1, price_reviewed_revision=1,
+      price_reviewed_at=1 WHERE id=1`, [JSON.stringify({ ...createTestCatalog(), revision: 1 })])
+    await checkCurrentWorkflows(3, query, password)
     const legacy = await signIn()
     assert.ok(await getSessionUser(store, legacy))
     assert.equal((await call("sessions", legacy)).status, 404)
@@ -89,7 +97,11 @@ export async function testAdmin(config) {
     const created = Number(await scalar("SELECT created_at FROM sessions"))
     assert.ok(await store.getSessionUser(legacyHash, created + SESSION_TTL_MS - 1))
     assert.equal(await store.getSessionUser(legacyHash, created + SESSION_TTL_MS), null)
-    for (const name of files.slice(3)) await apply(name)
+    for (const stage of [4, 5]) {
+      await apply(files[stage - 1])
+      await checkCurrentWorkflows(stage, query, password)
+    }
+    for (const name of files.slice(5)) await apply(name)
     assert.equal(await scalar("SELECT device_id FROM sessions"), null)
     assert.ok(await getSessionUser(store, legacy))
     process.env.CLICKMENU_V2_ENABLED = "true"

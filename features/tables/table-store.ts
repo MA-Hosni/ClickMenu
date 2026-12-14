@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { hasDatabaseRows } from "../../db/result";
 import { getDb } from "../../db";
 import { restaurantTables } from "../../db/schema";
 import type {
@@ -60,12 +61,15 @@ export function createRestaurantTableStore(): RestaurantTableStore {
       return Boolean(row);
     },
     async insert(table: RestaurantTable & { qrTokenHash: string }) {
-      const [row] = await db
-        .insert(restaurantTables)
-        .values(table)
-        .onConflictDoNothing()
-        .returning({ id: restaurantTables.id });
-      return Boolean(row);
+      // Drizzle expands omitted columns to DEFAULT, including occupancy_generation
+      // on installations where that column does not exist yet.
+      const result = await db.execute(sql`
+        INSERT INTO restaurant_tables (id, label, qr_token_hash, qr_status, qr_version, created_at, updated_at)
+        VALUES (${table.id}, ${table.label}, ${table.qrTokenHash}, ${table.qrStatus},
+                ${table.qrVersion}, ${table.createdAt}, ${table.updatedAt})
+        ON CONFLICT DO NOTHING RETURNING id
+      `);
+      return hasDatabaseRows(result);
     },
     async update(id: string, changes: TableChanges, updatedAt: number, expectedStatus?: RestaurantTable["qrStatus"]) {
       const [row] = await db
