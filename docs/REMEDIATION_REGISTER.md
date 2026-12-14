@@ -167,7 +167,9 @@ These claims remain in the register for traceability and must not be silently re
 This sequence supersedes the earlier priority order for development. At approval, 11 findings were confirmed. BUG-10, SEC-7 and UX-8 are now fixed. The eight remaining confirmed items have owner-approved dispositions. Scheduling approval is not remediation evidence. The owner uses hosted Production for device testing. No launch, reset or intake change is authorized here.
 
 - Completed before C01: BUG-10 via PR #43, SEC-7 via PR #44 and UX-8 through the read-only Preview check recorded above.
-- During V2, address UX-4 with the kitchen workflow and UX-5 with participant recovery. Check remaining legacy link-loss limitations explicitly. Address ARCH-3 and review DEAD-3 during the fresh database design and rebuild. Verify consumers before any archive retirement.
+- [Owner amendment of 14 December 2026](v2/ENGINEERING.md) revises scheduling only. All eight confirmed findings remain open.
+- M04 reviews UX-4 against whole-order transitions and reasoned unpaid cancellation. Preparation correction remains deferred. M02 and M03 test UX-5 against credential loss, ownership reset and private tracking recovery. Reset cannot restore a lost tracking link. Personal identity recovery moves to [V3](v2/V3_BACKLOG.md).
+- M02 through M04 must verify ARCH-3 runtime revision comparisons across readers and writers. A D02 column alone cannot close it. M07 reviews DEAD-3 consumers and deployed evidence before any separate retirement decision. Keep both histories.
 - Keep ARCH-7 pinned at the current paired ORM/Kit versions. Revisit together in a separate compatibility review before a version change.
 - OPS-1 remains a prerequisite for any hosted reset. Verify actual database and object storage isolation and migration ownership. OPS-2 and OPS-3 remain commercial launch prerequisites, including rollback, monitoring and deliberate intake readiness.
 - UX-2 remains an accepted risk. BR-59 option A keeps image storage diagnostics operator-only. No staff quota counts or lifecycle audit panel.
