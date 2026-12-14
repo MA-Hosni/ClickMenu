@@ -19,24 +19,33 @@ export function checkedMillimes(value: string) {
 
 // Caller holds the visit lock. Aggregate the entire ledger, then load only the
 // requested detail page. Missing lines, duplicate groups and drift fail closed.
-export async function readBill(tx: DatabaseTransaction, visit: Visit, owner: boolean, page: number) {
-  const result = await tx.execute<{ accepted: string; pending: string; valid: boolean; count: number }>(sql`
+export async function ledger(tx: DatabaseTransaction, visit: Visit) {
+  const result = await tx.execute<{ accepted: string; pending: string; valid: boolean; count: number; unfinished: number; allocations: number }>(sql`
     WITH lines AS (
       SELECT o.id, o.status, i.line_subtotal_millimes AS amount, f.state,
         (i.id IS NOT NULL AND i.visit_id IS NOT DISTINCT FROM o.visit_id
           AND f.id IS NOT NULL AND f.quantity=i.quantity
           AND i.unit_price_millimes::numeric*i.quantity=i.line_subtotal_millimes
+          AND sum(i.line_subtotal_millimes) OVER (PARTITION BY o.id)=o.total_millimes
           AND count(*) OVER (PARTITION BY i.id)=1
           AND f.state=CASE WHEN o.status='completed' THEN 'served' ELSE o.status END) AS valid
       FROM dine_in_orders o LEFT JOIN dine_in_order_items i ON i.order_id=o.id
       LEFT JOIN order_item_fulfillments f ON f.line_id=i.id WHERE o.visit_id=${visit.id}
     )
     SELECT count(DISTINCT id)::int AS count, bool_and(valid) AS valid,
+      count(DISTINCT id) FILTER (WHERE status NOT IN ('completed','cancelled','rejected'))::int AS unfinished,
+      count(*) FILTER (WHERE status='completed')::int AS allocations,
       coalesce(sum(amount) FILTER (WHERE state IN ('confirmed','preparing','served')),0)::text AS accepted,
       coalesce(sum(amount) FILTER (WHERE state='pending'),0)::text AS pending FROM lines
   `)
   const summary = result.rows[0]
   if (!summary.valid) throw new ApiError("unavailable", 503)
+  return { ...summary, accepted: checkedMillimes(summary.accepted), pending: checkedMillimes(summary.pending) }
+}
+
+export async function readBill(tx: DatabaseTransaction, visit: Visit, owner: boolean, page: number,
+  summary?: Awaited<ReturnType<typeof ledger>>) {
+  summary ??= await ledger(tx, visit)
   const offset = page * 10
   if (offset >= summary.count) stale()
   const orders = await tx.select({
@@ -51,7 +60,7 @@ export async function readBill(tx: DatabaseTransaction, visit: Visit, owner: boo
     .orderBy(dineInOrderItems.lineNumber)
   return {
     billRevision: String(visit.billRevision), requested: visit.requestedAt !== null,
-    accepted: checkedMillimes(summary.accepted), pending: checkedMillimes(summary.pending), count: summary.count, page,
+    accepted: summary.accepted, pending: summary.pending, count: summary.count, page,
     rounds: orders.map((order, index) => {
       const items = lines.filter(line => line.order === order.id).map(line => ({
         name: line.name, quantity: line.quantity, unit: line.unit, total: line.total,

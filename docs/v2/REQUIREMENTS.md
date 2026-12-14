@@ -109,7 +109,7 @@ Each row classifies the original decision as a whole. I = already implemented at
 | BR-42 | P | Live visuals and optional staff audio, defer vibration (M04) |
 | BR-43 | P | Anonymous use stays, defer guest numbering and nicknames (M02) |
 | BR-44 | M | Redacted current bill for all valid QR holders (M03) |
-| BR-45 | M | Thanks and explicit Order Again after release (M06) |
+| BR-45 | M | Thanks and explicit Order Again after paid release (M05 functionality, M06 integration) |
 | BR-46 | P | Browse and preserve cart, no approval step (M02–06) |
 | BR-47 | D | Physical matching number |
 | BR-48 | M | First order replaces approval in atomic activation (M02) |

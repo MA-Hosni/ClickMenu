@@ -1,9 +1,10 @@
+import { operationError } from "../operation-error"
 import { withDelivery } from "../../staff-delivery"
 import { changeAvailability } from "../../../../features/catalog/availability"
 import { processTicket } from "../../../../features/orders/session"
 import { enabled } from "../../../../features/realtime/ably"
 import { isRestaurantTableId } from "../../../../features/tables/table-operations"
-import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requireSecureTransport, routeError } from "../../../../lib/api-security"
+import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requireSecureTransport } from "../../../../lib/api-security"
 import { enforceLimit } from "../../../../lib/rate-limit"
 import { clientIp, postgresRateLimitStore } from "../../../../lib/rate-limit-store"
 
@@ -30,13 +31,6 @@ export const POST = withDelivery(async (request) => {
     return jsonResponse(await processTicket(cookie, key, ticket, expectedRevision, status,
       typeof reason === "string" ? reason.trim() : undefined))
   } catch (error) {
-    const status = error instanceof ApiError ? error.status : 503
-    const codes: Record<number, string> = {
-      400: "invalid_request", 401: "authentication_required", 403: "forbidden", 404: "not_found",
-      413: "body_too_large", 415: "unsupported_media_type", 429: "rate_limited", 503: "unavailable",
-    }
-    if (status === 409) return routeError(error)
-    return routeError(new ApiError(codes[status] ?? "unavailable", status,
-      error instanceof ApiError ? error.retryAfterSeconds : undefined))
+    return operationError(error)
   }
 })

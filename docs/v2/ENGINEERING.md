@@ -1,6 +1,6 @@
 # Engineering plan | Restaurant MVP
 
-The [14 December amendment](REQUIREMENTS.md) replaces the [former plan](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754cf85fcfebf4494b0c1dede3000/docs/v2/ENGINEERING.md). D00 planning, R00 remediation review, C01 original contracts, D02 canonical database and I03 foundations are complete. See [checkpoint and rollout](HANDOFF.md). M01 changes documentation only. No other milestones are implemented by this PR.
+The [14 December amendment](REQUIREMENTS.md) replaces the [former plan](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754cf85fcfebf4494b0c1dede3000/docs/v2/ENGINEERING.md). D00 planning, R00 remediation review, C01 original contracts, D02 canonical database and I03 foundations are complete. See [checkpoint and rollout](HANDOFF.md). M01 changed documentation only. M02 through M04 have merged. M05 implements the [settlement contract](CONTRACTS.md#m05-settlement-and-release) for review.
 
 ## Delivery sequence
 
@@ -33,6 +33,8 @@ Create one pending order_item_fulfillments group per submitted line for its enti
 **M05.** Lock and recompute from preserved lines and groups. D02 permits allocations before completion in some states, so enforce the stricter terminal rule in the command. For a positive bill create payments with the reviewed bill revision and one payment_items allocation per completed line, full quantity, exact unit and total, same visit and immutable snapshot. Include free lines. item_count counts allocation rows, never units. Validate sum, safe integer range and net quantity. Preserve late-insert, update, delete and reversal protections. No reversal command. Unique visit plus bill revision alone cannot stop payment at a later revision. Serialize on the visit, reject existing payment or terminal state and close in that transaction.
 
 Use closed for paid and zero outcomes, distinguished by payment presence. Use exceptional with reason and unresolved_millimes for unpaid. The existing generic closure_kind value other can encode unpaid without a classification UI. Set closed_at, lock ordering, revoke proof, release assignment and advance generations and revisions atomically. Compute collections from payment history accounting for reversals, never completed order counts or unpaid losses.
+
+M05 uses the existing staff receipt runner and common ledger. Staff history reads a closed visit by ID with a payment and its full reversal if present. The order dashboard shows operational completed-order value, which can include unpaid items. Only payment amount less reversal contributes to collections. M06 owns the history list and integrated presentation. Keep legacy history separate.
 
 **M06.** Reuse restaurant_settings mode with open for on and closed for off, treating any non-open value as disabled for intake. Retain required configuration and revision checks without exposing advanced modes. Preserve catalog draft conflicts, image lifecycle, private operator diagnostics and separate normalized and legacy history.
 

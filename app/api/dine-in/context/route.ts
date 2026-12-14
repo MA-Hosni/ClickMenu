@@ -4,6 +4,7 @@ import { enforceLimit } from "../../../../lib/rate-limit"
 import { clientIp, postgresRateLimitStore } from "../../../../lib/rate-limit-store"
 import { enabled } from "../../../../features/realtime/ably"
 import { hashTableToken } from "../../../../features/tables/table-operations"
+import { hashIdempotencyKey } from "../../../../features/orders/crypto"
 import { readBill } from "../../../../features/orders/session"
 import { lockSeat, observeSeat } from "../../../../features/orders/ownership"
 
@@ -17,7 +18,16 @@ export async function POST(request: Request) {
     await enforceLimit(store, "contextPerIp", ip)
     const body = await readBoundedJson(request, 8192)
     if (!body || typeof body !== "object" || !("tableToken" in body) ||
-        typeof body.tableToken !== "string" || Object.keys(body).some(k => k !== "page" && k !== "tableToken")) throw new ApiError("invalid_request", 400)
+        typeof body.tableToken !== "string" ||
+        Object.keys(body).some(k => !["page", "tableToken", "restart", "completed"].includes(k)))
+      throw new ApiError("invalid_request", 400)
+    const marker = "restart" in body ? body.restart : undefined
+    const completed = "completed" in body ? body.completed : undefined
+    if (marker !== undefined && (typeof marker !== "string" || !/^[a-f0-9]{64}$/.test(marker)) ||
+        completed !== undefined && (!marker || typeof completed !== "string" ||
+          !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(completed)))
+      throw new ApiError("invalid_request", 400)
+    const restart = marker ? { marker, completed, pendingHash: hashIdempotencyKey(request.headers.get("Idempotency-Key")) } : undefined
     const qrHash = hashTableToken(body.tableToken)
     if (!qrHash) {
       await enforceLimit(store, "contextInvalidPerIp", ip)
@@ -28,7 +38,7 @@ export async function POST(request: Request) {
       throw new ApiError("invalid_request", 400)
     const result = await withDatabaseTransaction(async tx => {
       const seat = await lockSeat(tx, { qrHash })
-      const access = await observeSeat(tx, seat, request.headers.get("cookie") ?? "", requestIsSecure(request))
+      const access = await observeSeat(tx, seat, request.headers.get("cookie") ?? "", requestIsSecure(request), restart)
       const session = seat.active ? await readBill(tx, seat.active.visit, access.state === "owner", page) : null
       return { ...access, session }
     }).catch(async error => {
@@ -36,7 +46,8 @@ export async function POST(request: Request) {
         await enforceLimit(store, "contextInvalidPerIp", ip)
       throw error
     })
-    const response = jsonResponse({ state: result.state, claim: result.claim, session: result.session })
+    const response = jsonResponse({ state: result.state, claim: result.claim, session: result.session, paid: result.paid,
+      restart: result.restart, restarted: result.restarted, submitted: result.submitted })
     response.headers.set("Cache-Control", "private, no-store")
     for (const cookie of result.cookies ?? []) response.headers.append("Set-Cookie", cookie)
     return response

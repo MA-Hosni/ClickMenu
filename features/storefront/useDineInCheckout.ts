@@ -141,7 +141,7 @@ export function useDineInCheckout({
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
   const [context, setContext] = useState<{
     token: string; state: string; claim?: string; session?: Awaited<ReturnType<typeof readBill>>;
-    previousClaim?: string;
+    previousClaim?: string; restart?: string;
   } | null>(null);
   const sequence = useRef(0);
   const page = useRef(0);
@@ -149,97 +149,6 @@ export function useDineInCheckout({
   const reading = useRef(false);
   const quietUntil = useRef(0);
   const observed = sessionCheckout && context?.token === tableToken ? context : null;
-  const refreshContext = useCallback(async (reason: "auto" | "review" | "update" = "auto", target?: number) => {
-    if (!sessionCheckout || !isRegisteredTableToken(tableToken) || document.hidden) return;
-    // Foreground events often arrive together. Only explicit navigation or a
-    // mutation can supersede a read that may already be holding the table lock.
-    if (reason === "auto" && (reading.current || Date.now() < quietUntil.current)) return;
-    reading.current = true;
-    const version = ++sequence.current;
-    if (target !== undefined) page.current = target;
-    try {
-      if (!navigator.onLine || Date.now() < retryAt.current) throw new Error("Context unavailable");
-      await withDineInTableLock(tableToken, async () => {
-        if (version !== sequence.current) return;
-        if (Date.now() < retryAt.current) throw new Error("Context throttled");
-        const response = await fetch("/api/dine-in/context", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tableToken, page: page.current }), signal: AbortSignal.timeout(10000),
-        });
-        if (!response.ok) {
-          const delay = Number(response.headers.get("retry-after"));
-          if (response.status === 429 || delay > 0) {
-            const seconds = Number.isFinite(delay) && delay > 0 ? delay : 15;
-            retryAt.current = Date.now() + seconds * 1000 + Math.random() * 3000;
-          }
-          if (response.status === 409 && version === sequence.current) page.current = 0;
-          throw new Error("Context unavailable");
-        }
-        const { state, claim, session } = await response.json();
-        if (version !== sequence.current) return;
-        setContext(current => {
-          // Focus/reconnect must not turn a stale cart into a new claim.
-          const previousClaim = current?.claim ?? current?.previousClaim;
-          if (reason !== "review" && current?.token === tableToken && previousClaim && previousClaim !== claim)
-            return { token: tableToken, state: claim ? "changed" : state, session, previousClaim };
-          return { token: tableToken, state, claim, session };
-        });
-      });
-    } catch {
-      if (version === sequence.current) setContext(current => {
-        if (current?.token === tableToken && current.state === "unavailable") return current;
-        const previousClaim = current?.token === tableToken ? current.claim ?? current.previousClaim : undefined;
-        return { token: tableToken, state: "unavailable", previousClaim };
-      });
-    } finally {
-      if (version === sequence.current) {
-        reading.current = false;
-        quietUntil.current = navigator.onLine ? Date.now() + 2000 : 0;
-      }
-    }
-  }, [sessionCheckout, tableToken]);
-
-  useEffect(() => {
-    if (!sessionCheckout) return;
-    const requests = sequence;
-    page.current = 0;
-    let lastActive = Date.now();
-    const refresh = () => {
-      lastActive = Date.now();
-      if (!document.hidden) void refreshContext();
-      else {
-        sequence.current++;
-        reading.current = false;
-        quietUntil.current = 0;
-        setContext(current => current && { ...current, session: undefined });
-      }
-    };
-    const activity = () => {
-      if (Date.now() - lastActive > 300000) refresh();
-      lastActive = Date.now();
-    };
-    refresh();
-    const timer = setInterval(() => {
-      if (!document.hidden && Date.now() - lastActive < 300000) void refreshContext();
-    }, 15000);
-    window.addEventListener("online", refresh);
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    document.addEventListener("pointerdown", activity);
-    document.addEventListener("keydown", activity);
-    return () => {
-      requests.current++;
-      reading.current = false;
-      quietUntil.current = 0;
-      clearInterval(timer);
-      window.removeEventListener("online", refresh);
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-      document.removeEventListener("pointerdown", activity);
-      document.removeEventListener("keydown", activity);
-    };
-  }, [refreshContext, sessionCheckout]);
-
   const storageReadGeneration = useRef(0);
   const activeState = state.ownerToken === tableToken ? state : emptyState(tableToken);
   const ready = activeState.ready && storefrontReady;
@@ -268,6 +177,142 @@ export function useDineInCheckout({
       setCart(cartFromDineInPayload(stored.operation.payload));
     else if (stored.kind === "completed") setCart([]);
   }, [setCart, updateOwnedState]);
+
+  const refreshContext = useCallback(async (reason: "auto" | "review" | "update" = "auto", target?: number, restart?: string) => {
+    if (!sessionCheckout || !isRegisteredTableToken(tableToken) || document.hidden) return;
+    // Foreground events often arrive together. Only explicit navigation or a
+    // mutation can supersede a read that may already be holding the table lock.
+    if (reason === "auto" && (reading.current || Date.now() < quietUntil.current)) return;
+    reading.current = true;
+    const version = ++sequence.current;
+    if (target !== undefined) page.current = target;
+    try {
+      if (!navigator.onLine || Date.now() < retryAt.current) throw new Error("Context unavailable");
+      return await withDineInTableLock(tableToken, async () => {
+        if (version !== sequence.current) return;
+        if (Date.now() < retryAt.current) throw new Error("Context throttled");
+        const storage = restart ? getDineInStorage() : null;
+        const stored = restart ? await reconcilePendingDineInSubmission(storage, tableToken) : null;
+        if (stored?.kind === "unknown") return false;
+        const completed = stored?.kind === "completed" ? stored.orderId : undefined;
+        const headers = new Headers({ "Content-Type": "application/json" });
+        if (stored?.kind === "retryable") headers.set("Idempotency-Key", stored.operation.idempotencyKey);
+        const response = await fetch("/api/dine-in/context", {
+          method: "POST", headers,
+          body: JSON.stringify({ tableToken, page: page.current, restart, completed }), signal: AbortSignal.timeout(10000),
+        });
+        if (!response.ok) {
+          const delay = Number(response.headers.get("retry-after"));
+          if (response.status === 429 || delay > 0) {
+            const seconds = Number.isFinite(delay) && delay > 0 ? delay : 15;
+            retryAt.current = Date.now() + seconds * 1000 + Math.random() * 3000;
+          }
+          if (response.status === 409 && version === sequence.current) page.current = 0;
+          throw new Error("Context unavailable");
+        }
+        const { state, claim, session, paid, restart: marker, restarted, submitted } = await response.json();
+        if (version !== sequence.current) return;
+        if (restart && !paid && state !== "other" &&
+            (!["available", "unowned", "owner"].includes(state) || typeof claim !== "string" || !/^[a-f0-9]{64}$/.test(claim)))
+          return false;
+        if (restart && storage && stored && !paid) {
+          // The table lock spans the authoritative check and local cleanup. A
+          // competing restart or replacement owner only causes a storage reread.
+          if (restarted === true && submitted === true && state === "available") {
+            if (stored.kind === "retryable") {
+              await consumeSubmittedCart(storage, tableToken, stored.operation);
+              await removePendingDineInSubmission(storage, tableToken, { kind: "pending", operation: stored.operation }, "abandon");
+            } else if (stored.kind === "completed") {
+              await removePendingDineInSubmission(storage, tableToken, stored, "new-order");
+            }
+          }
+          const latest = await reconcilePendingDineInSubmission(storage, tableToken);
+          const draft = await loadDineInCart(storage, tableToken);
+          if (version !== sequence.current) return;
+          applyStorageState(tableToken, latest, false);
+          if (latest.kind === "none") setCart(draft);
+        }
+        setContext(current => {
+          // Focus/reconnect must not turn a stale cart into a new claim.
+          const previousClaim = current?.claim ?? current?.previousClaim;
+          if (paid === true) return { token: tableToken, state: "paid", restart: marker, previousClaim };
+          if (reason !== "review" && !restart && current?.token === tableToken && previousClaim && previousClaim !== claim)
+            return { token: tableToken, state: claim ? "changed" : state, session, previousClaim };
+          return { token: tableToken, state, claim, session };
+        });
+        return !paid;
+      });
+    } catch {
+      if (restart) return false;
+      if (version === sequence.current) setContext(current => {
+        if (current?.token === tableToken && current.state === "unavailable") return current;
+        const previousClaim = current?.token === tableToken ? current.claim ?? current.previousClaim : undefined;
+        return { token: tableToken, state: "unavailable", previousClaim };
+      });
+    } finally {
+      if (version === sequence.current) {
+        reading.current = false;
+        quietUntil.current = navigator.onLine ? Date.now() + 2000 : 0;
+      }
+    }
+  }, [applyStorageState, sessionCheckout, setCart, tableToken]);
+
+  useEffect(() => {
+    if (!sessionCheckout) return;
+    const requests = sequence;
+    page.current = 0;
+    let lastActive = Date.now();
+    const refresh = () => {
+      lastActive = Date.now();
+      if (!document.hidden) void refreshContext();
+      else {
+        sequence.current++;
+        reading.current = false;
+        quietUntil.current = 0;
+        setContext(current => current && { ...current, session: undefined });
+      }
+    };
+    const activity = () => {
+      if (Date.now() - lastActive > 300000) refresh();
+      lastActive = Date.now();
+    };
+    refresh();
+    const timer = setInterval(() => {
+      if (!document.hidden && Date.now() - lastActive < 300000) void refreshContext();
+    }, 15000);
+    const invalidate = (event?: Event) => {
+      sequence.current++;
+      reading.current = false;
+      quietUntil.current = 0;
+      setContext(current => current && (event?.type === "offline" ? { ...current, session: undefined } : { token: current.token, state: "unavailable",
+        previousClaim: current.claim ?? current.previousClaim }));
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) { invalidate(); refresh(); }
+    };
+    window.addEventListener("offline", invalidate);
+    window.addEventListener("pagehide", invalidate);
+    window.addEventListener("pageshow", restored);
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    document.addEventListener("pointerdown", activity);
+    document.addEventListener("keydown", activity);
+    return () => {
+      requests.current++;
+      reading.current = false;
+      quietUntil.current = 0;
+      clearInterval(timer);
+      window.removeEventListener("offline", invalidate);
+      window.removeEventListener("pagehide", invalidate);
+      window.removeEventListener("pageshow", restored);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("pointerdown", activity);
+      document.removeEventListener("keydown", activity);
+    };
+  }, [refreshContext, sessionCheckout]);
 
   useEffect(() => {
     if (!storefrontReady || !isRegisteredTableToken(tableToken)) return;
@@ -587,11 +632,18 @@ export function useDineInCheckout({
     }
   }, [activeState.completedOrderId, activeState.receipt, activeState.receiptAcknowledged, activeState.receiptOperation, applyStorageState, restoreDraft, tableToken, updateOwnedState]);
 
+  async function orderAgain() {
+    if (!observed?.restart || !ready || activeState.submitState.kind === "submitting") return false;
+    return refreshContext("update", 0, observed.restart);
+  }
+
   const setCustomerName = useCallback((customerName: string) => updateOwnedState(tableToken, (current) => ({ ...current, customerName })), [tableToken, updateOwnedState]);
   const setNotes = useCallback((notes: string) => updateOwnedState(tableToken, (current) => ({ ...current, notes })), [tableToken, updateOwnedState]);
 
   return {
     ready,
+    orderAgain,
+    paid: Boolean(observed?.restart),
     ownership: sessionCheckout ? observed?.state ?? "loading" : null,
     tableToken,
     session: observed?.session,

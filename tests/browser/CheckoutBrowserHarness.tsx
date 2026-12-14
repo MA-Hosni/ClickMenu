@@ -9,7 +9,11 @@ import { useDineInCheckout } from "../../features/storefront/useDineInCheckout";
 import { postBrowserTestSubmission } from "./checkout-test-transport";
 import DishPhoto from "../../components/customer/shared/DishPhoto";
 
-import { catalog } from "./fixture-catalog";
+import { catalog as base } from "./fixture-catalog";
+
+const catalog = { ...base, items: [...base.items, {
+  ...base.items[0], id: "test-drink", name: { en: "Juice", fr: "Jus", ar: "عصير" },
+}] };
 
 
 // This test-only transport targets a path with no application handler. Playwright
@@ -47,6 +51,13 @@ export default function CheckoutBrowserHarness({ tableToken }: { tableToken: str
         if (/^[DEF]/.test(tableToken)) await saveDineInCart(localStorage, tableToken, draft);
         setCart(draft);
       }}>Add synthetic item</button>
+      <button type="button" onClick={async () => {
+        const draft = catalog.items.map(({ id }) => ({
+          itemId: id, optionIds: [], quantity: 1, key: cartKey(id),
+        }));
+        await saveDineInCart(localStorage, tableToken, draft);
+        setCart(draft);
+      }}>Add two products</button>
       <button type="button" data-testid="open-checkout" onClick={() => setOpen(true)}>Open checkout</button>
       <DineInCheckout
         open={open}
