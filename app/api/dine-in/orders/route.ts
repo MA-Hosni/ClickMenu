@@ -1,12 +1,13 @@
+import { withDelivery } from "../../staff-delivery";
 import { createDineInOrderPostHandler } from "../../../../features/orders/order-api";
 import { submitDineInOrder } from "../../../../features/orders/order-service";
 import { checkoutEnabled, isDineInOrderIntakeEnabled } from "../../../../features/orders/order-intake";
 import { ApiError, requestIsSecure } from "../../../../lib/api-security";
 import { postgresRateLimitStore } from "../../../../lib/rate-limit-store";
 
-export const POST = createDineInOrderPostHandler({
+export const POST = withDelivery(createDineInOrderPostHandler({
   isIntakeEnabled: checkoutEnabled,
-  submit(body, key, charge, request) {
+  async submit(body, key, charge, request) {
     if (isDineInOrderIntakeEnabled()) return submitDineInOrder.submit(body, key, charge);
     if (!body || typeof body !== "object" || !("claim" in body) ||
         typeof body.claim !== "string" || !/^[a-f0-9]{64}$/.test(body.claim))
@@ -17,4 +18,4 @@ export const POST = createDineInOrderPostHandler({
     });
   },
   getRateLimitStore: postgresRateLimitStore,
-});
+}), { createdOnly: true });

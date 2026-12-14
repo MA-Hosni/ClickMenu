@@ -14,6 +14,25 @@ export async function generateCheckoutFixture(directory, root) {
     "app/admin/login/page.jsx": 'export { default } from "@/app/admin/login/page";',
     "app/admin/menu/page.jsx": 'export { default } from "@/app/admin/menu/page";',
     "app/admin/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
+    "app/live/layout.jsx": `import Link from "next/link";
+      import { AdminProvider } from "@/features/admin/AdminProvider";
+      import AdminShell from "@/components/admin/layout/AdminShell";
+      export default function Layout({children}) {
+        return <AdminProvider operations><AdminShell sessionSync realtime>
+          <Link href="/live/categories">Leave board</Link>
+          <Link href="/live/orders">Return to board</Link>
+          {children}
+        </AdminShell></AdminProvider>
+      }`,
+    "app/live/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
+    "app/live/categories/page.jsx": 'export default function Page(){return "Outside board"}',
+    "app/staff/layout.jsx": `import { AdminProvider } from "@/features/admin/AdminProvider";
+      import AdminShell from "@/components/admin/layout/AdminShell";
+      export default function Layout({children}) {
+        return <AdminProvider operations><AdminShell sessionSync realtime={false}>{children}</AdminShell></AdminProvider>
+      }`,
+    "app/staff/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
+    "app/staff/menu/page.jsx": 'export { default } from "@/app/admin/menu/page";',
     "app/browser-test/checkout/[token]/page.jsx": 'export { default } from "@/tests/browser/checkout-page";',
     "app/browser-test/health/route.js": 'export { GET } from "@/tests/browser/health-route";',
     "app/t/[token]/page.jsx": 'export { default } from "@/app/t/[token]/page";',
@@ -28,6 +47,7 @@ export async function generateCheckoutFixture(directory, root) {
           "@vercel/analytics/next$": path.join(root, "tests/browser/fixture-telemetry.tsx"),
           "@vercel/speed-insights/next$": path.join(root, "tests/browser/fixture-telemetry.tsx"),
           "@/features/catalog/catalog-store$": path.join(root, "tests/browser/fixture-stores.ts"),
+          "@ably/pubsub-device$": path.join(root, "tests/browser/fixture-ably.mjs"),
           "@": root,
         })});
         return config;

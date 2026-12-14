@@ -9,6 +9,7 @@ import { Sheet } from "../../ui/sheet";
 import DineInOrderDetailDrawer from "./DineInOrderDetailDrawer";
 import DineInOrderTicket from "./DineInOrderTicket";
 import DineInOrdersSummary from "./DineInOrdersSummary";
+import { createDineInIdempotencyKey } from "../../../features/storefront/dine-in-order";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import { requestDineInOrderCardAction } from "../../../features/admin/dine-in-order-card-actions";
@@ -71,7 +72,8 @@ function playNotificationSound(context: AudioContext | null) {
  * current, plus the summary figures the kitchen reads first.
  */
 export default function DineInOrdersPanel() {
-  const { user } = useAdmin();
+  const { user, loading, operationalReads } = useAdmin();
+  const retry = useRef<{ body: string; key: string } | null>(null);
   const { t, language } = useAdminCopy();
   const [controller] = useState(() => createDineInOrdersController());
   const [state, setState] = useState<DineInOrdersState>(() => controller.getSnapshot());
@@ -87,17 +89,24 @@ export default function DineInOrdersPanel() {
   const audioContext = useRef<AudioContext | null>(null);
   const soundEnabledRef = useRef(false);
   const latestPendingOrderRef = useRef<{ orderId: string; createdAt: string } | null | undefined>(undefined);
+  const summaryRetryAt = useRef(0);
   const summaryRequest = useRef(0);
   const locale = language === "ar" ? "ar-TN" : language === "fr" ? "fr-TN" : "en-TN";
 
   const loadSummary = useCallback(async () => {
+    if (summaryRetryAt.current > Date.now()) return summaryRetryAt.current - Date.now();
     const requestId = ++summaryRequest.current;
     try {
-      const response = await fetch("/api/admin/dine-in/orders/summary", { cache: "no-store" });
-      if (!response.ok) throw new Error();
+      const response = await fetch("/api/admin/dine-in/orders/summary", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!response.ok) {
+        if (requestId === summaryRequest.current) setSummaryError(true);
+        const delay = Number(response.headers.get("Retry-After")) * 1000 || 5000;
+        summaryRetryAt.current = Date.now() + delay;
+        return delay;
+      }
       const next = parseDineInOrdersDashboardSummary(await response.json());
       if (!next) throw new Error();
-      if (requestId !== summaryRequest.current) return;
+      if (requestId !== summaryRequest.current) return 0;
 
       const previous = latestPendingOrderRef.current;
       const isNew = isNewerPendingOrder(next.latestPendingOrder, previous);
@@ -114,27 +123,53 @@ export default function DineInOrdersPanel() {
 
       setSummary(next);
       setSummaryError(false);
+      return 0;
     } catch {
       if (requestId === summaryRequest.current) setSummaryError(true);
+      return 5000;
     }
   }, []);
 
   const refreshAll = useCallback(async (background = false) => {
-    await Promise.all([
+    const [, delay] = await Promise.all([
       controller.refresh({ background }),
       loadSummary(),
     ]);
+    return Math.max(delay, controller.retryDelay());
   }, [controller, loadSummary]);
 
   useEffect(() => { soundEnabledRef.current = soundEnabled; }, [soundEnabled]);
 
   useEffect(() => {
-    if (!user) return;
-    const unsubscribe = controller.subscribe(setState);
+    if (!user || loading) return;
+    const requests = summaryRequest;
+    let disposed = false;
+    let resume: (() => void) | undefined;
+    const busy = (state: DineInOrdersState) =>
+      state.loading || state.refreshing || state.backgroundRefreshing || state.loadingMore;
+    const unsubscribe = controller.subscribe(next => {
+      setState(next);
+      if (!busy(next)) resume?.();
+    });
     void controller.start();
     const summaryTimer = window.setTimeout(() => { void loadSummary(); }, 0);
-    const stopAutoRefresh = startDineInOrdersAutoRefresh(
-      () => refreshAll(true),
+    const read = async () => {
+      // Keep the shared reconciler busy until the older snapshot has settled.
+      // It coalesces additional events and owns the single retry timer.
+      while (!disposed && busy(controller.getSnapshot())) {
+        await new Promise<void>(resolve => { resume = resolve; });
+        resume = undefined;
+      }
+      if (disposed || document.hidden) return 0;
+      const retry = Math.max(controller.retryDelay(), summaryRetryAt.current - Date.now());
+      if (retry > 0) return retry;
+      const delay = await refreshAll(true);
+      if (!delay && controller.getSnapshot().backgroundRefreshFailed) throw new Error("Dashboard unavailable");
+      return delay;
+    };
+    operationalReads?.add(read);
+    const stopAutoRefresh = operationalReads ? () => operationalReads.delete(read) : startDineInOrdersAutoRefresh(
+      async () => { await refreshAll(true); },
       {
         startInterval(callback, milliseconds) {
           const interval = window.setInterval(callback, milliseconds);
@@ -148,11 +183,16 @@ export default function DineInOrdersPanel() {
       },
     );
     return () => {
+      disposed = true;
+      resume?.();
       stopAutoRefresh();
+      requests.current++;
+      void audioContext.current?.close().catch(() => undefined);
+      audioContext.current = null;
       window.clearTimeout(summaryTimer);
       unsubscribe();
     };
-  }, [controller, loadSummary, refreshAll, user]);
+  }, [controller, loadSummary, refreshAll, user, loading, operationalReads]);
 
   function toggleSound() {
     const next = !soundEnabled;
@@ -181,7 +221,32 @@ export default function DineInOrdersPanel() {
     setBusyOrderId(orderId);
     setActionError(null);
     setActionErrorOrderId(null);
-    const result = await requestDineInOrderCardAction(orderId, action);
+    const ticket = state.orders.find(order => order.orderId === orderId);
+    if (!ticket || !!ticket.session !== action.session) {
+      setBusyOrderId(null);
+      return;
+    }
+    if (action.session) {
+      const body = JSON.stringify({ ticket: orderId, expectedRevision: String(ticket.revision), ...action.command });
+      try {
+        if (retry.current?.body !== body) retry.current = { body, key: createDineInIdempotencyKey() };
+        const result = await fetch("/api/admin/operations", {
+          method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": retry.current.key },
+          body, signal: AbortSignal.timeout(10000),
+        });
+        if (result.ok) retry.current = null;
+        else {
+          setActionErrorOrderId(orderId);
+          setActionError(result.status === 409 ? "conflict" : result.status === 401 ? "unauthorized" : "unavailable");
+        }
+        await refreshAll();
+      } catch {
+        setActionErrorOrderId(orderId);
+        setActionError("network");
+      } finally { setBusyOrderId(null); }
+      return;
+    }
+    const result = await requestDineInOrderCardAction(orderId, action.command);
     if (result.error) {
       setActionError(result.error);
       setActionErrorOrderId(orderId);
@@ -202,6 +267,11 @@ export default function DineInOrdersPanel() {
     <>
       <section aria-label={t.dineInOrdersHeading}>
         <DineInOrdersSummary summary={summary} />
+        {!!summary?.billRequests?.length && (
+          <p role="status" className="my-3 rounded-md bg-admin-attention-bg p-3 text-admin-attention-ink">
+            {t.billRequested} · {summary.billRequests.map(label => t.dineInTable(label)).join(" · ")}
+          </p>
+        )}
         {summaryError && (
           <p
             className="mt-2 mb-0 py-2.25 px-3 border-s-[3px] border-admin-attention-ink bg-admin-quiet-bg text-admin-muted text-[0.8125rem]"
@@ -319,7 +389,8 @@ export default function DineInOrdersPanel() {
         <ol className="mt-1 mb-0 p-0 list-none">
           {state.orders.map((order) => (
             <DineInOrderTicket
-              key={order.orderId}
+              key={order.session ? order.orderId + order.revision : order.orderId}
+              checkedAt={state.lastCheckedAt}
               order={order}
               language={language}
               isNew={state.newOrderIds.includes(order.orderId)}
@@ -361,6 +432,7 @@ export default function DineInOrdersPanel() {
         {selectedOrderId && (
           <DineInOrderDetailDrawer
             orderId={selectedOrderId}
+            readOnly={!state.orders.some(order => order.orderId === selectedOrderId && !order.session)}
             latestListStatus={state.orders.find((order) => order.orderId === selectedOrderId)?.status ?? null}
             onStatusUpdated={(orderId, status) => {
               controller.updateOrderStatus(orderId, status);

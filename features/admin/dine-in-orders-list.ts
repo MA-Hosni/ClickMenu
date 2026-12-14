@@ -23,6 +23,8 @@ export interface DineInOrderSummary {
   tableLabel: string;
   totalMillimes: number;
   revision: number;
+  session?: boolean;
+  locked?: boolean;
   customerNotes: string | null;
   items: { productName: string; quantity: number; lineTotalMillimes: number; options: string[] }[];
 }
@@ -137,7 +139,9 @@ export function parseDineInOrderPage(value: unknown, expectedLimit: number): Din
 
   const orders = value.orders.map((candidate): DineInOrderSummary => {
     if (!isRecord(candidate) ||
-      Object.keys(candidate).sort().join(",") !==
+      ("session" in candidate && (typeof candidate.session !== "boolean" || typeof candidate.locked !== "boolean")) ||
+      ("locked" in candidate && !("session" in candidate)) ||
+      Object.keys(candidate).filter(key => key !== "session" && key !== "locked").sort().join(",") !==
         "createdAt,customerName,customerNotes,items,orderId,revision,status,tableLabel,totalMillimes" ||
       typeof candidate.orderId !== "string" || !UUID_PATTERN.test(candidate.orderId) ||
       typeof candidate.createdAt !== "string" || !parseDineInCreatedAt(candidate.createdAt) ||
@@ -174,6 +178,7 @@ export function parseDineInOrderPage(value: unknown, expectedLimit: number): Din
       tableLabel: candidate.tableLabel,
       totalMillimes: candidate.totalMillimes,
       revision: candidate.revision,
+      ...(candidate.session === true ? { session: true, locked: candidate.locked === true } : {}),
       customerNotes: candidate.customerNotes,
       items,
     };
@@ -200,7 +205,7 @@ async function requestPage(
   if (cursor) query.set("cursor", cursor);
 
   const response = await fetcher(`/api/admin/dine-in/orders?${query.toString()}`, {
-    cache: "no-store",
+    cache: "no-store", signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error("Dine-in orders could not be loaded.");
   return parseDineInOrderPage(await response.json(), PAGE_SIZE);
@@ -209,6 +214,14 @@ async function requestPage(
 export function createDineInOrdersController(
   fetcher: typeof fetch = fetch,
 ) {
+  let retryAt = 0;
+  const guardedFetch: typeof fetch = async (url, init) => {
+    if (Date.now() < retryAt) throw new Error("Order list throttled");
+    const response = await fetcher(url, init);
+    const seconds = Number(response.headers?.get("Retry-After"));
+    if (seconds > 0) retryAt = Date.now() + seconds * 1000;
+    return response;
+  };
   let state: DineInOrdersState = {
     view: "in_progress",
     scope: "all",
@@ -265,7 +278,7 @@ export function createDineInOrdersController(
     options: { background?: boolean; statusRevisionAtRequest?: number } = {},
   ) {
     try {
-      const page = await requestPage(fetcher, view, scope, null);
+      const page = await requestPage(guardedFetch, view, scope, null);
       if (requestGeneration !== generation) return;
       const background = options.background === true;
       const newlyDiscovered = background && initialized
@@ -350,6 +363,7 @@ export function createDineInOrdersController(
 
   return {
     getSnapshot,
+    retryDelay: () => Math.max(0, retryAt - Date.now()),
     subscribe,
     updateOrderStatus(orderId: string, status: DineInOrderStatus, revision?: number) {
       statusRevision += 1;
@@ -428,7 +442,7 @@ export function createDineInOrdersController(
       const statusRevisionAtRequest = statusRevision;
       update({ ...state, loadingMore: true, loadMoreError: false });
       try {
-        const page = await requestPage(fetcher, view, scope, cursor);
+        const page = await requestPage(guardedFetch, view, scope, cursor);
         if (requestGeneration !== generation || state.view !== view || state.nextCursor !== cursor) return;
         const incoming = page.orders.map((order) => {
           knownOrderIds.add(order.orderId);

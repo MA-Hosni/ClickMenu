@@ -209,7 +209,10 @@ export async function testAdmin(config, profile) {
     )
     assert.deepEqual(await counts(), before)
     assert.equal(await scalar("SELECT session_revision FROM admin_credentials"), rev)
+    assert.equal(sent.length, 1) // Domain commands commit without publishing.
+    await dispatchSessions()
     assert.equal(sent.length, 2)
+    assert.equal(sent.at(-1).data.version, "10")
     console.log(
       "PASS atomic command, concurrent duplicates, lost response, reauthorization, conflict and rollback"
     )
@@ -327,7 +330,7 @@ export async function testAdmin(config, profile) {
       await count("activity_events")
     )
     const { checkOwnership } = await import("./ownership.mjs")
-    const checkExpiredReset = await checkOwnership(query, d, profile)
+    const checkExpiredReset = await checkOwnership(query, d, profile, await signIn("Counter", next))
     await query("UPDATE sessions SET created_at=created_at-43200000")
     await checkExpiredReset()
     assert.equal((await call("grant", d, grant)).status, 401)

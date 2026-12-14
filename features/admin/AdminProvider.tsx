@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import type { Catalog, Language } from "../../lib/types";
+import { createDineInIdempotencyKey } from "../storefront/dine-in-order";
 import { createEmptyCatalog } from "../catalog/menu-data";
 import { validateCatalog } from "../catalog/catalog-validation";
 import { reconcileCatalogSave } from "./reconcileCatalogSave";
@@ -28,6 +29,10 @@ import { pickText } from "../../lib/text";
 type CatalogUpdater = (current: Catalog) => Catalog;
 
 interface AdminContextValue {
+  operationalReads: Set<() => Promise<number>> | null;
+  pendingAvailability: (id: string) => boolean | undefined;
+  markAvailabilityEdit: (id: string, edited: boolean) => void;
+  quickAvailability: (id: string, available: boolean) => Promise<void>;
   user: { name: string } | null;
   catalog: Catalog;
   saved: Catalog;
@@ -56,7 +61,16 @@ interface AdminContextValue {
 
 const AdminContext = createContext<AdminContextValue | null>(null);
 
-export function AdminProvider({ children }: { children: ReactNode }) {
+export function AdminProvider({ children, operations = false }: { children: ReactNode; operations?: boolean }) {
+  const [operationalReads] = useState(() => operations ? new Set<() => Promise<number>>() : null);
+  const quickRetry = useRef<{ body: string; key: string } | null>(null);
+  // Comparing booleans alone loses an edit that toggles back to the starting value.
+  const quick = useRef<{ product: string; edited: boolean } | null>(null);
+  const pendingAvailability = useCallback((id: string) =>
+    quick.current?.product === id ? quick.current.edited : undefined, []);
+  const markAvailabilityEdit = useCallback((id: string, edited: boolean) => {
+    if (quick.current?.product === id) quick.current.edited = edited;
+  }, []);
   const saveInProgress = useRef(false);
   const [user, setUser] = useState<{ name: string } | null>(null);
   const [catalog, setCatalog] = useState<Catalog>(createEmptyCatalog);
@@ -173,6 +187,40 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearNotice = useCallback(() => setNotice(""), []);
+
+  const quickAvailability = useCallback(async (product: string, available: boolean) => {
+    if (!operationalReads || dirty || saveInProgress.current || uncertainSave.current) return;
+    const body = JSON.stringify({ product, available, expectedRevision: String(saved.revision) });
+    const pending = { product, edited: false };
+    quick.current = pending;
+    saveInProgress.current = true;
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      if (quickRetry.current?.body !== body) quickRetry.current = { body, key: createDineInIdempotencyKey() };
+      const response = await fetch("/api/admin/operations", {
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": quickRetry.current.key },
+        body, signal: AbortSignal.timeout(10000),
+      });
+      setConflict(response.status === 409);
+      if (!response.ok) throw new Error();
+      const revision = Number((await response.json()).revision);
+      if (revision !== saved.revision + 1) throw new Error();
+      const patch = (value: Catalog) => ({ ...value, revision,
+        items: value.items.map(item => item.id === product ? { ...item, available } : item) });
+      setSaved(patch(saved));
+      setCatalog(pending.edited ? current => ({ ...current, revision }) : patch);
+      quickRetry.current = null;
+      setNotice(t.availabilityReview);
+    } catch {
+      setError(t.errorSave);
+    } finally {
+      quick.current = null;
+      saveInProgress.current = false;
+      setSaving(false);
+    }
+  }, [dirty, operationalReads, saved, t]);
 
   const saveCatalog = useCallback(async () => {
     if (saveInProgress.current) return;
@@ -312,6 +360,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       updateCatalog,
       clearNotice,
       saveCatalog,
+      operationalReads,
+      quickAvailability,
+      pendingAvailability,
+      markAvailabilityEdit,
       signOut,
       setDashboardLanguage,
     }),
@@ -339,6 +391,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       updateCatalog,
       clearNotice,
       saveCatalog,
+      operationalReads,
+      quickAvailability,
+      pendingAvailability,
+      markAvailabilityEdit,
       signOut,
       setDashboardLanguage,
     ],

@@ -40,6 +40,7 @@ ClickMenu is The Hood's restaurant menu and QR based dine-in ordering applicatio
 - Only `/t/[token]` establishes registered-table context. Validate table tokens against active stored token hashes. `/menu` query parameters do not establish table identity.
 - The server derives order prices, totals, and availability from the saved catalog. Intake is disabled unless server-only `DINE_IN_ORDER_INTAKE_ENABLED` equals exactly `true`. Preserve idempotency, tracking-token protections, and server/client order transition agreement. Existing checkout forbids cancellation from `preparing`. For M04 session tickets, follow the owner amendment allowing staff cancellation of unpaid orders with a mandatory reason. Customers can cancel only pending tickets.
 - Admin menu, category, and restaurant settings share one catalog draft in `AdminProvider`; preserve saved snapshots, dirty state, validation, revision conflicts, and edits made while saves are in flight. QR generation uses saved settings.
+- Preserve the 14 December 2026 M04 amendments in docs/v2/CONTRACTS.md. Keep visible authenticated Orders monitoring active without input. Only the locked single-dish availability command may carry forward a valid price review. Full catalog saves always invalidate it.
 - The normalized dine-in order history and retained legacy history are separate stores and read paths. Never combine them into one list.
 - Menu image bytes use private S3-compatible storage; PostgreSQL stores metadata. Keep storage credentials server-only.
 

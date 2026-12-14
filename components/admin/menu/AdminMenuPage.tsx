@@ -16,7 +16,7 @@ export default function AdminMenuPage() {
 }
 
 function MenuWorkspace() {
-  const { user, catalog, saved, saving, uiLanguage, t, updateCatalog, clearNotice, priceDrafts, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
+  const { user, catalog, saved, saving, pendingAvailability, markAvailabilityEdit, uiLanguage, t, updateCatalog, clearNotice, priceDrafts, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
   const [filter, setFilter] = useState<Category | "all">("all");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<{
@@ -24,6 +24,7 @@ function MenuWorkspace() {
     original: MenuItem | null;
     revision: number;
     openedDuringSave?: boolean;
+    availabilityEdited?: boolean;
     photo?: PhotoDraft;
     prices: ReadonlyMap<string, string>;
   } | null>(null);
@@ -59,6 +60,8 @@ function MenuWorkspace() {
   function discardDish() {
     if (!editing) return;
     const { id } = editing;
+    if (editing.availabilityEdited !== undefined)
+      markAvailabilityEdit(id, editing.availabilityEdited);
     const savedItem = saved.items.find((item) => item.id === id);
     // A pending save can advance the revision after a newer draft was reopened.
     const restoreOpeningDraft = savedItem !== undefined && (
@@ -67,6 +70,9 @@ function MenuWorkspace() {
     );
     const openingPhoto = restoreOpeningDraft ? editing.photo : undefined;
     let original = restoreOpeningDraft ? editing.original : savedItem;
+    // Keep the opening draft's other fields, photos and price inputs on discard.
+    if (original && savedItem && editing.availabilityEdited === false && saved.revision === editing.revision + 1)
+      original = { ...original, available: savedItem.available };
     if (original && openingPhoto?.committedImageId) {
       original = { ...original, image: { kind: "uploaded", imageId: openingPhoto.committedImageId } };
     }
@@ -112,6 +118,7 @@ function MenuWorkspace() {
               original: item,
               revision: saved.revision,
               openedDuringSave: saving,
+              availabilityEdited: pendingAvailability(id),
               photo: photoDrafts.get(id),
               prices: new Map([...priceDrafts].filter(([key]) => key === id || key.startsWith(id + "/"))),
             });

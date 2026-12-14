@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 
 interface CatalogReviewState {
@@ -12,41 +12,58 @@ interface CatalogReviewState {
 }
 
 export default function TndPriceReview() {
-  const { saved, dirty, saving, t, reload } = useAdmin();
+  const { saved, dirty, saving, t, reload, operationalReads } = useAdmin();
   const [review, setReview] = useState<CatalogReviewState | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingReview, setSavingReview] = useState(false);
-  const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [commandError, setError] = useState("");
+  const error = commandError || (loadFailed ? t.tndReviewLoadError : "");
   const [notice, setNotice] = useState("");
   const [staleRevision, setStaleRevision] = useState<number | null>(null);
 
-  const refreshReview = useCallback(async () => {
-    setLoading(true);
+  const sequence = useRef(0);
+  const refreshReview = useCallback(async (background = false) => {
+    const current = ++sequence.current;
+    if (!background) setLoading(true);
     try {
-      const response = await fetch("/api/admin/catalog/review", { cache: "no-store" });
+      const response = await fetch("/api/admin/catalog/review", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (background && !response.ok) return Number(response.headers.get("Retry-After")) * 1000 || 5000;
       const data = await response.json();
+      if (current !== sequence.current) return 0;
       if (!response.ok) throw new Error(t.tndReviewLoadError);
       setReview(data as CatalogReviewState);
-      setError("");
+      setLoadFailed(false);
+      return 0;
     } catch {
+      if (background || current !== sequence.current) return 5000;
       setReview(null);
-      setError(t.tndReviewLoadError);
+      setLoadFailed(true);
+      return 5000;
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
   }, [t.tndReviewLoadError]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void refreshReview(), 0);
+    const timer = window.setTimeout(() => { setNotice(""); setError(""); void refreshReview(); }, 0);
     return () => window.clearTimeout(timer);
   }, [refreshReview, saved.revision]);
+
+  // A remote save may invalidate the review. Never replace a local catalog draft.
+  useEffect(() => {
+    if (!operationalReads || loading || savingReview || saving || dirty) return;
+    const read = () => refreshReview(true);
+    operationalReads.add(read);
+    return () => { operationalReads.delete(read); };
+  }, [operationalReads, loading, savingReview, saving, dirty, refreshReview]);
 
   const reviewed = Boolean(
     !dirty &&
       review &&
       review.revision === saved.revision &&
       review.reviewedRevision === saved.revision &&
-      review.reviewedAt !== null,
+      review.reviewedAt !== null && Number.isSafeInteger(review.reviewedAt) && review.reviewedAt > 0,
   );
   const currentStateKnown = Boolean(review && review.revision === saved.revision);
 

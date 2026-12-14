@@ -4,6 +4,7 @@
  */
 
 export interface DineInOrdersDashboardSummary {
+  billRequests?: string[];
   pendingCount: number;
   preparingCount: number;
   todayDoneOrderCount: number;
@@ -29,7 +30,9 @@ function isCount(value: unknown): value is number {
 export function parseDineInOrdersDashboardSummary(
   value: unknown,
 ): DineInOrdersDashboardSummary | null {
-  if (!isRecord(value) || Object.keys(value).sort().join(",") !== SUMMARY_KEYS) return null;
+  if (!isRecord(value) || Object.keys(value).filter(k => k !== "billRequests").sort().join(",") !== SUMMARY_KEYS) return null;
+  const bills = value.billRequests;
+  if (bills !== undefined && (!Array.isArray(bills) || !bills.every(label => typeof label === "string"))) return null;
   if (!isCount(value.pendingCount) || !isCount(value.preparingCount) ||
     !isCount(value.todayDoneOrderCount) || !isCount(value.todayInKitchenTotalMillimes) ||
     !isCount(value.todayTotalMillimes)) return null;
@@ -45,6 +48,7 @@ export function parseDineInOrdersDashboardSummary(
   }
 
   return {
+    ...(bills ? { billRequests: bills } : {}),
     pendingCount: value.pendingCount,
     preparingCount: value.preparingCount,
     todayDoneOrderCount: value.todayDoneOrderCount,

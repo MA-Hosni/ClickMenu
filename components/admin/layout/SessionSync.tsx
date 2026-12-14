@@ -6,9 +6,11 @@ import { useAdmin } from "../../../features/admin/AdminProvider"
 import { reconcile } from "../../../features/realtime/reconcile"
 import { connectStaff } from "../../../features/realtime/staff-client"
 
-export default function SessionSync({ realtime }: { realtime: boolean }) {
-  const { user, t, uiLanguage, reload } = useAdmin()
+export default function SessionSync({ realtime, orders }: { realtime: boolean; orders: boolean }) {
+  const { user, t, uiLanguage, reload, operationalReads } = useAdmin()
   const [status, setStatus] = useState({ live: false, last: 0 })
+  const [paused, setPaused] = useState(false)
+  const monitor = useRef<(visible: boolean) => void>(() => {})
   const refresh = useRef<() => void>(() => {})
 
   useEffect(() => {
@@ -18,44 +20,60 @@ export default function SessionSync({ realtime }: { realtime: boolean }) {
       async () => {
         const response = await fetch("/api/me", { cache: "no-store", signal: AbortSignal.timeout(5000) })
         if (!response.ok) return Number(response.headers.get("Retry-After")) * 1000 || 5000
-        if (!(await response.json()).user && !disposed) await reload()
-        return 0
+        if (!(await response.json()).user) {
+          if (!disposed) await reload()
+          return 0
+        }
+        if (disposed || !operationalReads || document.hidden) return 0
+        return Math.max(0, ...await Promise.all([...operationalReads].map(read => read())))
       },
       (live, last) => setStatus({ live, last })
     )
     refresh.current = view.refresh
     let close: (() => void) | undefined
-    let timer: ReturnType<typeof setTimeout>
-    function pause() {
-      view.pause(true)
-      view.connection(false)
-      close?.()
-      close = undefined
+    monitor.current = (visible) => {
+      setPaused(!visible)
+      view.pause(!visible)
+      if (!visible) {
+        view.connection(false)
+        close?.()
+        close = undefined
+      } else if (realtime) close ??= connectStaff(view)
     }
-    function active() {
-      clearTimeout(timer)
-      if (document.hidden) return pause()
-      view.pause(false)
-      if (realtime) close ??= connectStaff(view)
-      timer = setTimeout(pause, 5 * 60000)
-    }
-    const events = ["visibilitychange", "pointerdown", "keydown", "scroll"]
-    events.forEach((name) => document.addEventListener(name, active))
-    active()
-    void view.refresh()
+    window.addEventListener("online", view.refresh)
+    monitor.current(!document.hidden)
+    if (!document.hidden) void view.refresh()
     return () => {
+      window.removeEventListener("online", view.refresh)
       disposed = true
       view.stop()
       close?.()
-      clearTimeout(timer)
-      events.forEach((name) => document.removeEventListener(name, active))
+      monitor.current = () => {}
     }
-  }, [user, realtime, reload])
+  }, [user, realtime, reload, operationalReads])
+
+  // Navigation changes the idle policy without rebuilding the staff connection.
+  useEffect(() => {
+    if (!user) return
+    let timer: ReturnType<typeof setTimeout>
+    function active() {
+      clearTimeout(timer)
+      monitor.current(!document.hidden)
+      if (!orders && !document.hidden) timer = setTimeout(() => monitor.current(false), 300000)
+    }
+    const events = orders ? ["visibilitychange"] : ["visibilitychange", "pointerdown", "keydown", "scroll"]
+    events.forEach(name => document.addEventListener(name, active))
+    active()
+    return () => {
+      clearTimeout(timer)
+      events.forEach(name => document.removeEventListener(name, active))
+    }
+  }, [user, orders])
 
   if (!user) return null
   return (
     <div className="flex items-center gap-3 px-4 py-1 text-xs">
-      <span>{status.live ? t.sessionLive : t.sessionFallback}</span>
+      <span>{paused ? t.sessionPaused : status.live ? t.sessionLive : t.sessionFallback}</span>
       {status.last > 0 && (
         <span>
           {t.sessionSync} {new Date(status.last).toLocaleTimeString(uiLanguage)}

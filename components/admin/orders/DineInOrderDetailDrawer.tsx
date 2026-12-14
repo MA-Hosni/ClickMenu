@@ -41,10 +41,12 @@ const SECONDARY_BUTTON =
 export default function DineInOrderDetailDrawer({
   orderId,
   latestListStatus,
+  readOnly,
   onStatusUpdated,
   onReconcile,
 }: {
   orderId: string;
+  readOnly: boolean;
   latestListStatus: DineInOrderStatus | null;
   onStatusUpdated(orderId: string, status: DineInOrderTargetStatus): void;
   onReconcile(): void;
@@ -210,7 +212,7 @@ export default function DineInOrderDetailDrawer({
             </p>
           )}
 
-          {getDineInOrderStatusActions(detail.status).length > 0 && (
+          {!readOnly && getDineInOrderStatusActions(detail.status).length > 0 && (
             <section className="mt-5.5" aria-labelledby="dine-in-order-actions-heading" aria-busy={state.statusUpdating}>
               <h3 id="dine-in-order-actions-heading" className="mt-0 mb-2.5 text-[1rem]">{t.dineInOrderActionsHeading}</h3>
               <div className="flex flex-wrap gap-2">

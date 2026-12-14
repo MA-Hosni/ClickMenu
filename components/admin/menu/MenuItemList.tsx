@@ -34,7 +34,7 @@ export default function MenuItemList({
   onAddItem?: () => void;
   onSelectItem?: (id: string) => void;
 }) {
-  const { user, catalog, uiLanguage, t, updateCatalog } = useAdmin();
+  const { user, catalog, uiLanguage, t, updateCatalog, operationalReads, saving, dirty, quickAvailability } = useAdmin();
   function toggleAvailability(id: string) {
     updateCatalog((current) => ({
       ...current,
@@ -44,6 +44,7 @@ export default function MenuItemList({
 
   return (
                   <>
+                    {operationalReads && !dirty && <p className="text-sm text-admin-muted">{t.availabilityReview}</p>}
                     <div
                       className="flex gap-6.5 border-b border-admin-line overflow-x-auto scrollbar-thin [@media(max-width:640px)]:gap-5.5"
                       aria-label={t.filterCategories}
@@ -157,8 +158,10 @@ export default function MenuItemList({
                                 item.available,
                                 !!user,
                               )}
-                              disabled={!user}
-                              onClick={() => toggleAvailability(item.id)}
+                              disabled={!user || (operationalReads !== null && saving)}
+                              onClick={() => operationalReads && !dirty
+                                ? void quickAvailability(item.id, !item.available)
+                                : toggleAvailability(item.id)}
                             >
                               <span
                                 className={cn(

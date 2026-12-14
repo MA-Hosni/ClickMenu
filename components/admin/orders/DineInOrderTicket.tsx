@@ -50,6 +50,7 @@ export default function DineInOrderTicket({
   isNew,
   busyOrderId,
   actionError,
+  checkedAt,
   onOpen,
   onAction,
 }: {
@@ -57,16 +58,20 @@ export default function DineInOrderTicket({
   language: Language;
   isNew: boolean;
   busyOrderId: string | null;
+  checkedAt: number | null;
   actionError: DineInOrderCardActionError | null;
   onOpen(orderId: string): void;
   onAction(orderId: string, action: DineInOrderCardActionRequest): void;
 }) {
   const { t } = useAdminCopy();
   const [confirmingReject, setConfirmingReject] = useState(false);
+  const [reason, setReason] = useState<string | null>(null);
   const createdAt = parseDineInCreatedAt(order.createdAt);
   const busy = busyOrderId !== null;
   const updating = busyOrderId === order.orderId;
-  const availableActions = getDineInOrderCardActions(order.status);
+  const availableActions: ReturnType<typeof getDineInOrderCardActions> = order.session && order.status === "pending"
+    ? ["rejected"]
+    : getDineInOrderCardActions(order.status);
   const statusActions = availableActions.filter((target): target is "preparing" | "completed" =>
     target === "preparing" || target === "completed");
   const locale = language === "ar" ? "ar-TN" : language === "fr" ? "fr-TN" : "en-TN";
@@ -89,6 +94,11 @@ export default function DineInOrderTicket({
           </span>
           <span className="text-admin-muted text-[0.8125rem] wrap-break-word">
             {customer}
+            {order.session && checkedAt && createdAt && (
+              <span className="ms-2 tabular-nums">
+                #{order.orderId.slice(0, 8)} · {Math.max(0, Math.floor((checkedAt - createdAt.getTime()) / 60000))} {t.elapsedMinutes}
+              </span>
+            )}
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-2">
@@ -133,17 +143,41 @@ export default function DineInOrderTicket({
 
       <DineInOrderNote note={order.customerNotes} label={t.dineInOrderNotesLabel} />
 
-      <div
+      {!order.locked && <div
         className="flex flex-wrap items-center gap-2 mt-4.5"
         aria-busy={updating}
         onClick={(event) => { event.stopPropagation(); }}
       >
+        {order.session && order.status === "pending" && (
+          <Button variant="unstyled" type="button" className={CARD_ACTION_PRIMARY} disabled={busy}
+            onClick={() => onAction(order.orderId, { session: true, command: { status: "confirmed" } })}>
+            {t.dineInOrderActions.confirmed}
+          </Button>
+        )}
+        {order.session && !["rejected", "cancelled"].includes(order.status) && (reason === null ? (
+          <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy}
+            onClick={() => { setConfirmingReject(false); setReason(""); }}>{t.dineInOrderActions.cancelled}</Button>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 w-full" role="group" aria-label={t.dineInCancelConfirmPrompt}>
+            <label className="grid gap-1 w-full">
+              {t.cancelReason}
+              <input className="border rounded-md p-2" required disabled={busy} maxLength={500} value={reason}
+                onChange={event => setReason(event.target.value)} />
+            </label>
+            <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy || !reason.trim()}
+              onClick={() => onAction(order.orderId, { session: true, command: { status: "cancelled", reason: reason.trim() } })}>
+              {t.dineInCancelConfirmed}
+            </Button>
+            <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy}
+              onClick={() => setReason(null)}>{t.dineInKeepOrder}</Button>
+          </div>
+        ))}
         {availableActions.includes("confirm_and_prepare") && (
           <Button variant="unstyled"
             type="button"
             className={CARD_ACTION_PRIMARY}
             disabled={busy}
-            onClick={() => onAction(order.orderId, { confirmAndPrepareRevision: order.revision })}
+            onClick={() => onAction(order.orderId, { session: false, command: { confirmAndPrepareRevision: order.revision } })}
           >
             <ChefHat size={16} aria-hidden="true" />
             {updating ? t.dineInOrderUpdating : t.dineInOrderConfirmPrepare}
@@ -155,7 +189,7 @@ export default function DineInOrderTicket({
             className={CARD_ACTION_PRIMARY}
             key={target}
             disabled={busy}
-            onClick={() => onAction(order.orderId, { status: target })}
+            onClick={() => onAction(order.orderId, { session: !!order.session, command: { status: target } })}
           >
             {target === "completed" ? <Check size={16} aria-hidden="true" /> : <ChefHat size={16} aria-hidden="true" />}
             {updating ? t.dineInOrderUpdating : t.dineInOrderActions[target]}
@@ -172,7 +206,7 @@ export default function DineInOrderTicket({
               type="button"
               className="inline-flex items-center justify-center gap-2 min-h-11 px-3.5 py-2.25 border border-admin-error rounded-[6px] bg-admin-error text-white cursor-pointer hover:brightness-[0.92] focus-visible:outline-offset-2"
               disabled={busy}
-              onClick={() => onAction(order.orderId, { status: "rejected" })}
+              onClick={() => onAction(order.orderId, { session: !!order.session, command: { status: "rejected" } })}
             >
               <X size={16} aria-hidden="true" />{t.dineInRejectConfirmed}
             </Button>
@@ -181,11 +215,11 @@ export default function DineInOrderTicket({
             </Button>
           </div>
         ) : (
-          <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy} onClick={() => setConfirmingReject(true)}>
+          <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy} onClick={() => { setReason(null); setConfirmingReject(true); }}>
             <X size={16} aria-hidden="true" />{t.dineInOrderActions.rejected}
           </Button>
         ))}
-      </div>
+      </div>}
 
       {actionError && !updating && (
         <p

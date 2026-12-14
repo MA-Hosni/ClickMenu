@@ -71,12 +71,13 @@ export default function MenuItemEditor({
   onBack: () => void;
   onDiscard: () => void;
 }) {
-  const { catalog, uiLanguage, t, updateCatalog, clearNotice, saving, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
+  const { catalog, uiLanguage, t, updateCatalog, markAvailabilityEdit, clearNotice, saving, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
   const [language, setLanguage] = useState<Language>(uiLanguage);
   const categories = catalog.categories;
   const photo = photoDrafts.get(item.id);
 
   function editItem(patch: Partial<MenuItem>) {
+    if (patch.available !== undefined) markAvailabilityEdit(item.id, true);
     updateCatalog((current) => ({
       ...current,
       items: current.items.map((row) => row.id === item.id ? { ...row, ...patch } : row),

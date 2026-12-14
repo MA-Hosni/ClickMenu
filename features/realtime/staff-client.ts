@@ -64,16 +64,23 @@ export function connectStaff(
         },
       }))
       const channel = current.channels.get(initial.channel)
+      let subscribed = false
       function sync() {
         if (client !== current || stopped) return
         if (current.connection.state === "failed" || channel.state === "failed") return reconnect(0)
-        const live = current.connection.state === "connected" && channel.state === "attached"
+        const live = subscribed && current.connection.state === "connected" && channel.state === "attached"
         if (live) failures = 0
         view.connection(live)
       }
       current.connection.on(sync)
       channel.on(sync)
-      await channel.subscribe("sessions.changed", (message) => view.invalidate(message.data))
+      for (const name of ["sessions.changed", "operations.changed"]) {
+        await channel.subscribe(name, (message) => {
+          if (!stopped && client === current) view.invalidate(message.data)
+        })
+        if (stopped || client !== current) return
+      }
+      subscribed = true
       sync()
     } catch (error) {
       reconnect(error)

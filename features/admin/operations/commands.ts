@@ -8,7 +8,6 @@ import { sha256 } from "../../../lib/crypto"
 import { hashIdempotencyKey } from "../../orders/crypto"
 import { authorizeStaff } from "../auth/staff"
 import { recordActivity } from "./activity"
-import { dispatchSessions } from "../../realtime/outbox"
 import { enabled } from "../../realtime/ably"
 
 type Outcome = { unchanged?: boolean; resourceId: string; revision: number; status: 200 | 201 | 202 }
@@ -21,17 +20,15 @@ type Command = {
   // Validated, normalized, non-secret fields in contract order, including target and expected revision.
   canonical: readonly (string | number | boolean | null)[]
   authorize(tx: DatabaseTransaction): Promise<void>
-  execute(tx: DatabaseTransaction, commandId: string): Promise<Outcome>
+  execute(tx: DatabaseTransaction, commandId: string, deviceRef: string): Promise<Outcome>
 }
 
 export async function runStaffCommand(command: Command) {
-  const result = await runCommand(command, "admin:1", async tx => {
+  return runCommand(command, "admin:1", async tx => {
     const staff = await authorizeStaff(tx, command.cookie)
     await command.authorize(tx)
     return { actorScope: "admin:1", deviceRef: staff.deviceId, actorKind: "staff" }
   })
-  await dispatchSessions()
-  return result
 }
 
 // The lock namespace is known before taking any domain locks. The actual
@@ -67,7 +64,7 @@ export async function runCommand(
     }
     const id = randomUUID()
     // The operation owns domain checks, expected revision and any required invalidations in tx.
-    const { resourceId, revision, status, unchanged } = await command.execute(tx, id)
+    const { resourceId, revision, status, unchanged } = await command.execute(tx, id, deviceRef)
     if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("Invalid revision")
     await tx
       .insert(receipts)

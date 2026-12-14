@@ -748,7 +748,7 @@ for (const status of [200, 409]) {
     await expect(page.getByLabel(/Dish name/i)).toHaveValue("Changed during review");
     await page.getByRole("button", { name: "Done editing", exact: true }).first().click();
     if (status === 409) {
-      await expect(page.getByText(/The saved catalog changed\./)).toBeVisible();
+      await expect(page.getByText("The saved catalog changed. Reload and try again.")).toBeVisible();
       page.once("dialog", (dialog) => dialog.dismiss());
       await page.getByRole("button", { name: "Reload saved menu" }).click();
       await expect(page.getByRole("strong").filter({ hasText: "Changed during review" })).toBeVisible();
@@ -1325,5 +1325,339 @@ test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => 
   await expect(rtlBody).toBeVisible();
   assert.equal(await rtlBody.evaluate((node) => getComputedStyle(node).direction), "rtl");
   assert.ok(await drawer.evaluate((node) => node.scrollWidth <= node.clientWidth));
+  isolated.assertIsolated();
+});
+
+for (const live of [false, true]) test(`passive Orders monitors 30 minutes, pauses and resumes (realtime ${live})`, async ({isolated}) => {
+  const page = await isolated.context.newPage();
+  await page.clock.install();
+  let reads = 0, incoming = false, authorized = true;
+  await page.route("**/api/me", route => route.fulfill({json:{user:authorized ? {name:"Staff"} : null}}));
+  await page.route("**/api/realtime/auth", route => route.fulfill({json:{token:"fixture",channel:"staff"}}));
+  await page.route("**/api/admin/catalog", route => route.fulfill({json:{revision:0}}));
+  await page.route("**/api/admin/dine-in/orders/summary", route => route.fulfill({ json: {
+    pendingCount: Number(incoming), preparingCount:0, todayDoneOrderCount:0, todayTotalMillimes:0,
+    todayInKitchenTotalMillimes:0, latestPendingOrder:null, billRequests:[],
+  }}));
+  await page.route("**/api/admin/dine-in/orders?*", route => {
+    reads++;
+    return route.fulfill({json:{
+      orders: incoming ? [{orderId:firstOrderId,session:true,locked:false,status:"pending",revision:1,
+        createdAt:"1800000000000",customerName:null,customerNotes:null,tableLabel:"9",totalMillimes:2000,
+        items:[{productName:"Passive tea",quantity:1,lineTotalMillimes:2000,options:[]}]}] : [],
+      pagination:{limit:25,nextCursor:null},
+    }});
+  });
+  await page.goto(live ? "/live/orders" : "/staff/orders");
+  const status = page.getByText(live ? "Session connected" : "Session polling");
+  await expect(status).toBeVisible();
+  await expect.poll(() => reads).toBeGreaterThan(0);
+  await page.clock.fastForward(310000);
+  incoming = true;
+  await page.clock.fastForward(live ? 61000 : 6000);
+  await expect(page.getByText("Passive tea")).toBeVisible();
+  const before = reads;
+  await page.clock.fastForward(1500000);
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  if (live) {
+    await page.evaluate(() => window.setConnection("disconnected"));
+    await expect(page.getByText("Session polling")).toBeVisible();
+    incoming = false;
+    await page.clock.fastForward(6000);
+    await expect(page.getByText("Passive tea")).toHaveCount(0);
+    incoming = true;
+    await page.evaluate(() => window.setConnection("connected"));
+    await expect(page.getByText("Passive tea")).toBeVisible();
+    await expect(status).toBeVisible();
+  }
+  const hide = hidden => page.evaluate(value => {
+    Object.defineProperty(document, "hidden", { configurable:true, value });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+  await hide(true);
+  await expect(page.getByText("Monitoring paused")).toBeAttached();
+  const paused = reads;
+  await page.clock.fastForward(600000);
+  assert.equal(reads,paused);
+  await hide(false);
+  await expect.poll(() => reads).toBeGreaterThan(paused);
+  await expect(status).toBeVisible();
+  if (live) {
+    for (let i = 0; i < 2; i++) {
+      await page.getByText("Leave board").click();
+      await expect(page.getByText("Outside board")).toBeVisible();
+      await page.getByText("Return to board").click();
+      await expect(page.getByText("Passive tea")).toBeVisible();
+    }
+    assert.deepEqual(await page.evaluate(() => window.staffStats), {opened:2,closed:1,subscriptions:4});
+    await page.getByText("Leave board").click();
+    await expect(page.getByText("Outside board")).toBeVisible();
+    await page.clock.fastForward(301000);
+    await expect(page.getByText("Monitoring paused")).toBeVisible();
+    await page.getByText("Return to board").click();
+    await expect(status).toBeVisible();
+    authorized = false;
+    await page.clock.fastForward(61000);
+    await expect.poll(() => page.evaluate(() => window.staffStats.closed)).toBe(3);
+  }
+  isolated.assertIsolated();
+});
+
+test("staff fallback board processes rounds, alerts once and confirms reasoned cancellation", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await page.addInitScript(() => {
+    window.tones = 0;
+    const original = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.tones++; original.apply(this, args); };
+  });
+  const mock = (path, body) => page.route(new URL(path, baseURL).href, route => route.fulfill({ json: body() }));
+  await mock("/api/me", () => ({ user: { name: "Staff" } }));
+  await mock("/api/admin/catalog", () => ({ revision: 0 }));
+  let status = "pending", revision = 1, orderId = firstOrderId;
+  const time = () => orderId === firstOrderId ? "1800000000000" : "1800000010000";
+  await mock("/api/admin/dine-in/orders/summary", () => ({
+    pendingCount: 1, preparingCount: 0, todayDoneOrderCount: 0, todayInKitchenTotalMillimes: 0, todayTotalMillimes: 0,
+    latestPendingOrder: { orderId, createdAt: time() }, billRequests: ["7"],
+  }));
+  await page.route("**/api/admin/dine-in/orders?*", route => route.fulfill({ json: {
+    orders: [{ orderId, status, session: true, locked: false, revision, createdAt: time(), customerName: null, customerNotes: null,
+      tableLabel: "7", totalMillimes: 2000, items: [{productName:"Mint tea", quantity:2, lineTotalMillimes:2000, options:[]}] }],
+    pagination: { limit: 25, nextCursor: null },
+  } }));
+  const actions = [];
+  await page.route("**/api/admin/operations", route => {
+    const body = route.request().postDataJSON();
+    assert.match(route.request().headers()["idempotency-key"], /^[\w-]{43}$/);
+    assert.equal(body.expectedRevision, String(revision));
+    assert.equal(body.ticket, orderId);
+    actions.push(body);
+    status = body.status;
+    return route.fulfill({ json: {revision: String(++revision)} });
+  });
+  await page.goto("/staff/orders");
+  const button = name => page.getByRole("button", {name, exact:true});
+  await expect(page.getByText(/Bill requested/)).toBeVisible();
+  await expect(page.getByText(/Mint tea/)).toBeVisible();
+  await button("Sound off").click();
+  assert.equal(await page.evaluate(() => window.tones), 0);
+  for (const label of ["Confirm order", "Start preparing", "Mark as done"]) await button(label).click();
+  await expect(button("Mark as done")).toHaveCount(0);
+  orderId = secondOrderId;
+  revision = 1;
+  status = "pending";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(button("Confirm order")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.tones)).toBe(1);
+  await button("Cancel order").click();
+  await expect(button("Yes, cancel order")).toBeDisabled();
+  await page.getByLabel("Reason for cancellation").fill("Sold out");
+  await button("Yes, cancel order").click();
+  await expect(button("Cancel order")).toHaveCount(0);
+  assert.deepEqual(actions.map(a => a.status), ["confirmed","preparing","completed","cancelled"]);
+  assert.equal(actions.at(-1).reason,"Sold out");
+  assert.equal(await page.evaluate(() => window.tones),1);
+  isolated.assertIsolated();
+});
+
+test("staff quick availability sends only one dish and the saved revision", async ({ isolated }) => {
+  const {page} = await photoEditor(isolated);
+  let revision = 1;
+  await page.route("**/api/admin/catalog/review", route => {
+    assert.equal(route.request().method(), "GET");
+    return route.fulfill({json:{revision,reviewedRevision:revision,reviewedAt:1700000000000}});
+  });
+  await page.route("**/api/admin/operations", route => {
+    assert.deepEqual(route.request().postDataJSON(),{product:"test-product",available:false,expectedRevision:"1"});
+    revision++;
+    return route.fulfill({json:{revision:String(revision)}});
+  });
+  await page.goto("/staff/menu");
+  const toggle = page.locator("button[aria-pressed]").filter({hasText:/Available|Sold out/i});
+  await expect(toggle).toHaveAttribute("aria-pressed","true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed","false");
+  await expect(page.getByText("Saved catalog revision 2 is marked reviewed.")).toBeVisible();
+  await expect(page.getByText(/Review TND prices again/)).toHaveCount(0);
+  await page.route("**/api/admin/catalog/review", route => route.fulfill({json:{revision:2,reviewedRevision:null,reviewedAt:null}}));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("Saved catalog revision 2 has not been reviewed.")).toBeVisible();
+  isolated.assertIsolated();
+});
+
+test("availability rejection keeps the customer's round and shows actionable feedback", async ({ isolated }) => {
+  const token = "D".repeat(43);
+  await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
+    json: { state: "owner", claim: "b".repeat(64) },
+  }));
+  isolated.setResponder(() => ({ status: 400, body: { code: "invalid_selection" } }));
+  const page = await newPage(isolated, token);
+  await openCheckout(page, { addItem: true });
+  await page.getByRole("button", { name: "Place dine-in order" }).click();
+  await expect(page.getByText(/A dish or option may no longer be available/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
+  assert.equal((await readPrimary(page, token)).payloadJson, isolated.requests[0].body);
+  isolated.assertIsolated();
+});
+
+test("staff messages reconcile stale initial, manual and background reads without polling", async ({isolated}) => {
+  const page = await isolated.context.newPage();
+  await page.addInitScript(() => {
+    window.tones = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.tones++; start.apply(this, args); };
+  });
+  await page.clock.install();
+  let reads = 0, active = 0, peak = 0, bill = false, name = "Old ticket", status = "pending";
+  let orderId = firstOrderId;
+  let hold = Promise.withResolvers();
+  const created = () => orderId === firstOrderId ? "1800000000000" : "1800000010000";
+  await page.route("**/api/me", route => route.fulfill({json:{user:{name:"Staff"}}}));
+  await page.route("**/api/admin/catalog", route => route.fulfill({json:{revision:0}}));
+  await page.route("**/api/realtime/auth", route => route.fulfill({json:{token:"fixture",channel:"staff"}}));
+  await page.route("**/api/admin/dine-in/orders/summary", route => route.fulfill({json:{
+    pendingCount:1, preparingCount:0, todayDoneOrderCount:0, todayTotalMillimes:0, todayInKitchenTotalMillimes:0,
+    latestPendingOrder:{orderId,createdAt:created()}, billRequests:bill ? ["7"] : [],
+  }}));
+  await page.route("**/api/admin/dine-in/orders?*", async route => {
+    const ticket = {orderId,status,session:true,locked:false,revision:1,createdAt:created(),
+      customerName:null,customerNotes:null,tableLabel:"7",totalMillimes:2000,
+      items:[{productName:name,quantity:1,lineTotalMillimes:2000,options:[]}]};
+    reads++;
+    peak = Math.max(peak, ++active);
+    await hold.promise;
+    active--;
+    await route.fulfill({json:{orders:[ticket],pagination:{limit:25,nextCursor:null}}});
+  });
+  const emit = (...versions) => page.evaluate(values => {
+    for (const version of values) window.emitStaff({type:"operations.changed",aggregateId:"a".repeat(36),
+      id:"event-"+version,version:String(version)});
+  },versions);
+  const button = name => page.getByRole("button",{name,exact:true});
+  await page.goto("/live/orders");
+  await expect(page.getByText("Session connected")).toBeVisible();
+  await expect.poll(() => active).toBe(1);
+  name = "Initial change";
+  await emit(1);
+  hold.resolve();
+  await expect(page.getByText(name)).toBeVisible();
+  await button("Sound off").click();
+  hold = Promise.withResolvers();
+  await expect(button("Refresh")).toHaveCount(2);
+  await button("Refresh").last().click();
+  await expect.poll(() => active).toBe(1);
+  orderId = secondOrderId;
+  name = "Incoming tea";
+  const pending = reads;
+  const auth = page.waitForResponse("**/api/me");
+  await emit(2,3,4,4,3);
+  await auth;
+  hold.resolve();
+  await expect(page.getByText(name)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.tones)).toBe(1);
+  assert.ok(reads <= pending+2);
+  hold = Promise.withResolvers();
+  await emit(5);
+  await expect.poll(() => active).toBe(1);
+  status = "confirmed";
+  await emit(6,7,8);
+  hold.resolve();
+  await expect(button("Start preparing")).toBeVisible();
+  // A different pending round disappears from the active filter on customer cancellation.
+  orderId = firstOrderId;
+  name = "Customer round";
+  status = "pending";
+  await emit(9);
+  await expect(page.getByText(name)).toBeVisible();
+  status = "cancelled";
+  bill = true;
+  await emit(10);
+  await expect(page.getByText(/Bill requested/)).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+  const settled = reads;
+  await emit(10,9,2);
+  await page.clock.runFor(100);
+  assert.equal(reads,settled);
+  await page.evaluate(() => window.setConnection("disconnected"));
+  await expect(page.getByText("Session polling")).toBeVisible();
+  await page.evaluate(() => window.setConnection("connected"));
+  await expect(page.getByText("Session connected")).toBeVisible();
+  bill = false;
+  await emit(11);
+  await expect(page.getByText(/Bill requested/)).toHaveCount(0);
+  assert.equal(peak,1);
+  assert.equal(await page.evaluate(() => window.tones),1);
+  await page.getByText("Leave board").click();
+  await expect(page.getByText("Outside board")).toBeVisible();
+  const left = reads;
+  await emit(12);
+  await page.clock.runFor(100);
+  assert.equal(reads,left);
+  isolated.assertIsolated();
+});
+
+for (const mode of ["discard","edit","failure","conflict"]) test("quick availability with open editor: "+mode, async ({isolated}) => {
+  const {page,requests,save} = await photoEditor(isolated);
+  const pending = Promise.withResolvers();
+  await page.route("**/api/admin/operations", async route => {
+    await pending.promise;
+    await route.fulfill({status:mode==="failure"?503:mode==="conflict"?409:200,json:{revision:"2"}});
+  });
+  await page.goto("/staff/menu");
+  const toggle = page.locator("button[aria-pressed]").filter({hasText:/Available|Sold out/i});
+  const edit = page.getByRole("button",{name:"Edit",exact:true});
+  await toggle.click();
+  await edit.click();
+  const available = page.getByLabel("Available to order",{exact:true});
+  const title = page.getByLabel(/Dish name/i);
+  await title.fill("Edited sandwich");
+  if (mode==="edit") {
+    await available.uncheck();
+    await available.check();
+  }
+  pending.resolve();
+  if (mode==="failure" || mode==="conflict") {
+    await expect(page.getByText(/Your menu could not be saved/)).toBeVisible();
+    await expect(available).toBeChecked();
+    await expect(title).toHaveValue("Edited sandwich");
+  } else {
+    await expect(page.getByRole("button",{name:"Save changes",exact:true})).toBeEnabled();
+    await expect(title).toHaveValue("Edited sandwich");
+    if (mode==="discard") {
+      await page.getByRole("button",{name:"Discard dish edits"}).click();
+      await expect(toggle).toHaveAttribute("aria-pressed","false");
+      await edit.click();
+      await title.fill("Later edit");
+    } else await expect(available).toBeChecked();
+    await save();
+    await expect.poll(() => requests.length).toBe(1);
+    assert.equal(requests[0][1].items[0].available,mode==="edit");
+    assert.equal(requests[0][1].revision,2);
+  }
+  isolated.assertIsolated();
+});
+
+test("background review recovery clears only read errors", async ({isolated}) => {
+  const {page} = await photoEditor(isolated);
+  let failed = true, reviewed = false;
+  await page.route("**/api/admin/catalog/review", route => route.fulfill({
+    status:failed || route.request().method()==="POST" ? 503 : 200,
+    json:{revision:1,reviewedRevision:reviewed?1:null,reviewedAt:reviewed?1700000000000:null},
+  }));
+  await page.goto("/staff/menu");
+  const loadError = page.getByText(/price-review status could not be loaded/);
+  await expect(loadError).toBeVisible();
+  failed = false;
+  const sync = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await sync();
+  await expect(page.getByText(/revision 1 has not been reviewed/)).toBeVisible();
+  await expect(loadError).toHaveCount(0);
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button",{name:"I checked every TND price"}).click();
+  const mutation = page.getByText(/could not be reviewed/);
+  await expect(mutation).toBeVisible();
+  reviewed = true;
+  await sync();
+  await expect(page.getByText(/revision 1 is marked reviewed/)).toBeVisible();
+  await expect(mutation).toBeVisible();
   isolated.assertIsolated();
 });

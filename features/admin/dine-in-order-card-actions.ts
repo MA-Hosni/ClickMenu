@@ -4,9 +4,15 @@ import { getDineInOrderStatusActions } from "./dine-in-order-detail";
 export type DineInOrderCardAction = "confirm_and_prepare" | "preparing" | "completed" | "rejected";
 
 /** What the board asks the server to do with one order. */
+type StatusChange = { status: Exclude<DineInOrderStatus, "pending" | "cancelled">; reason?: never };
+type LegacyAction =
+  | { status: Exclude<DineInOrderStatus, "pending">; reason?: never }
+  | { confirmAndPrepareRevision: number; reason?: never };
+type SessionAction = StatusChange | { status: "cancelled"; reason: string };
+
 export type DineInOrderCardActionRequest =
-  | { status: Exclude<DineInOrderStatus, "pending"> }
-  | { confirmAndPrepareRevision: number };
+  | { session: true; command: SessionAction }
+  | { session: false; command: LegacyAction };
 
 export function requiresDineInDestructiveConfirmation(status: DineInOrderStatus): boolean {
   return status === "rejected" || status === "cancelled";
@@ -28,7 +34,7 @@ export type DineInOrderCardActionResult =
 
 export async function requestDineInOrderCardAction(
   orderId: string,
-  action: DineInOrderCardActionRequest,
+  action: LegacyAction,
   fetcher: typeof fetch = fetch,
 ): Promise<DineInOrderCardActionResult> {
   const body = "confirmAndPrepareRevision" in action

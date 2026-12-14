@@ -162,11 +162,12 @@ it("bounds active polling, honors Retry-After, and pauses in the background", as
 
 it("shares the staff connection, reauthorizes renewal and degrades after revocation", async (t) => {
   const { connectStaff } = load("../../../features/realtime/staff-client.ts")
+  const subscriptions = []
   const channel = {
     state: "attached",
     on() {},
     async subscribe(name) {
-      assert.equal(name, "sessions.changed")
+      subscriptions.push(name)
     },
   }
   const connection = {
@@ -221,9 +222,52 @@ it("shares the staff connection, reauthorizes renewal and degrades after revocat
     connection.state = "connected"
     connection.sync()
     assert.equal((await renew()).token, null)
+    assert.deepEqual(subscriptions, ["sessions.changed", "operations.changed"])
     assert.deepEqual(transitions, [true, false, true, false])
     assert.equal(closed, 1)
   } finally {
     close()
   }
+})
+
+it("isolates operational versions and ignores duplicate or delayed invalidations", async () => {
+  let reads = 0
+  const view = reconcile(async () => { reads++; return 0 }, () => {})
+  const visit = "5e0def58-4f71-4634-bed1-16bc3137d42d"
+  const change = { ...event, type: "operations.changed", aggregateId: visit }
+  try {
+    view.invalidate(change)
+    await Promise.resolve()
+    view.invalidate(change)
+    view.invalidate({...change, version:"2", id:"old"})
+    assert.equal(reads,1)
+    view.invalidate({...change, aggregateId:"catalog", version:"1", id:"menu"})
+    await Promise.resolve()
+    view.invalidate({...event, id:"auth"})
+    assert.equal(reads,3)
+  } finally { view.stop() }
+})
+
+it("keeps invalidation bursts behind failure backoff and longer Retry-After deadlines", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100 })
+  t.mock.method(Math, "random", () => 0)
+  let reads = 0
+  const view = reconcile(async () => {
+    reads++
+    if (reads === 1) throw Error("offline")
+    return reads === 2 ? 20000 : 0
+  }, () => {})
+  try {
+    await view.refresh()
+    view.invalidate(event)
+    t.mock.timers.tick(4999)
+    assert.equal(reads, 1)
+    t.mock.timers.tick(1)
+    await Promise.resolve()
+    view.connection(true)
+    t.mock.timers.tick(19999)
+    assert.equal(reads, 2)
+    t.mock.timers.tick(1)
+    assert.equal(reads, 3)
+  } finally { view.stop() }
 })

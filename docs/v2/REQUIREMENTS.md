@@ -1,5 +1,13 @@
 # ClickMenu V2 | Daily restaurant ordering
 
+## Owner amendments of 14 December 2026 following M04 review
+
+These decisions supersede the original general idle and review rules only in the following cases.
+
+- **M04-A.** A visible, authenticated Orders screen must keep receiving tickets even after hours without input. Pause hidden screens, refresh on return and retain all session limits. Other admin screens and customer inactivity rules are unchanged.
+- **M04-B.** Removing or restoring one reviewed dish through quick availability must keep other reviewed dishes orderable. Preserve the existing approval only for a verified availability-only change under the [catalog contract](CONTRACTS.md#m04-restaurant-processing). Never create an approval this way. Full saves still require fresh review.
+
+
 **Owner amendment · 14 December 2026 · target 20 December 2026.** This specification supersedes conflicting decisions in the [original 74 requirements](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754cf85fcfebf4494b0c1dede3000/docs/v2/REQUIREMENTS.md) and cancels V04 and the rest of the original implementation queue. Deliver a complete ordering, billing and table reuse cycle first. The [roadmap](ENGINEERING.md) defines sequencing, the [contracts](CONTRACTS.md) define safeguards and acceptance, and the [handoff](HANDOFF.md) distinguishes shipped work from plans. Only the owner can change scope.
 
 ## Table and access
