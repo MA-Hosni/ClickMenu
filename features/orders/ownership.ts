@@ -83,7 +83,7 @@ function fingerprint({ table, active }: Seat, digest: string) {
     String(active?.visit.revision ?? 0), active ? "unowned" : "available", digest)
 }
 
-export async function observeSeat(tx: DatabaseTransaction, seat: Seat, cookie: string, secure: boolean) {
+export async function observeSeat(tx: DatabaseTransaction, seat: Seat, cookie: string, secure: boolean, restart = false) {
   const { proofs, prefix } = candidates(seat, cookie, secure)
   const owner = seat.active?.credential
   if (owner) return proofs.some(p => p.digest === owner.digest)
@@ -94,7 +94,20 @@ export async function observeSeat(tx: DatabaseTransaction, seat: Seat, cookie: s
   if (previous) {
     const [used] = await tx.select({ id: participantCredentials.id }).from(participantCredentials)
       .where(eq(participantCredentials.digest, previous.digest))
-    if (!used) return { state, claim: fingerprint(seat, previous.digest) }
+    // A retired proof can acknowledge only its own immediately preceding paid
+    // visit. Never return its ID, amount or bill, or reuse the proof for ordering.
+    if (!seat.active && !restart && (used || proofs.length > 1)) {
+      const result = await tx.execute<{ paid: number }>(sql`SELECT 1 AS paid FROM participant_credentials c
+        JOIN visit_participants s ON s.id=c.participant_id
+        JOIN visit_tables a ON a.id=s.assignment_id
+        JOIN table_visits v ON v.id=a.visit_id
+        JOIN payments p ON p.visit_id=v.id
+        WHERE c.digest IN (${sql.join(proofs.map(p => sql`${p.digest}`), sql`, `)}) AND a.table_id=${seat.table.id}
+          AND a.generation=${seat.table.generation - 1} AND c.revoked_at=v.closed_at
+          AND s.revoked_at=v.closed_at AND v.state='closed'`)
+      if (result.rows.length) return { state, paid: true }
+    }
+    if (!used && (!restart || proofs.length === 1)) return { state, claim: fingerprint(seat, previous.digest) }
   }
   const value = randomBytes(32).toString("base64url")
   const name = prefix + cookieTag(seat.table.id, value)

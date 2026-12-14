@@ -206,7 +206,10 @@ export async function checkOwnership(query, staff, profile, counter) {
   }
   const { checkProcessing } = await import("./processing.mjs")
   const retry = await checkProcessing({ query, post, tables, race, staff, counter, key, context, checkout, resetInfo, failAt })
+  const { checkSettlement } = await import("./settlement.mjs")
+  const replayPayment = await checkSettlement({query, post, tables, race, staff, counter, key, context, checkout, resetInfo, failAt})
   return async () => {
+    assert.equal((await replayPayment()).status, 401)
     assert.equal((await retry()).status, 401)
     assert.equal((await revoke()).status, 401)
     console.log("PASS first order, lost response, ownership races, reset and fresh reclaim")

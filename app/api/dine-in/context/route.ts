@@ -17,7 +17,8 @@ export async function POST(request: Request) {
     await enforceLimit(store, "contextPerIp", ip)
     const body = await readBoundedJson(request, 8192)
     if (!body || typeof body !== "object" || !("tableToken" in body) ||
-        typeof body.tableToken !== "string" || Object.keys(body).some(k => k !== "page" && k !== "tableToken")) throw new ApiError("invalid_request", 400)
+        typeof body.tableToken !== "string" || ("restart" in body && body.restart !== true) ||
+        Object.keys(body).some(k => k !== "page" && k !== "tableToken" && k !== "restart")) throw new ApiError("invalid_request", 400)
     const qrHash = hashTableToken(body.tableToken)
     if (!qrHash) {
       await enforceLimit(store, "contextInvalidPerIp", ip)
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
       throw new ApiError("invalid_request", 400)
     const result = await withDatabaseTransaction(async tx => {
       const seat = await lockSeat(tx, { qrHash })
-      const access = await observeSeat(tx, seat, request.headers.get("cookie") ?? "", requestIsSecure(request))
+      const access = await observeSeat(tx, seat, request.headers.get("cookie") ?? "", requestIsSecure(request), "restart" in body)
       const session = seat.active ? await readBill(tx, seat.active.visit, access.state === "owner", page) : null
       return { ...access, session }
     }).catch(async error => {
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
         await enforceLimit(store, "contextInvalidPerIp", ip)
       throw error
     })
-    const response = jsonResponse({ state: result.state, claim: result.claim, session: result.session })
+    const response = jsonResponse({ state: result.state, claim: result.claim, session: result.session, paid: result.paid })
     response.headers.set("Cache-Control", "private, no-store")
     for (const cookie of result.cookies ?? []) response.headers.append("Set-Cookie", cookie)
     return response

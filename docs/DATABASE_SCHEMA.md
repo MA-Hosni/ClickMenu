@@ -43,6 +43,10 @@ Order status values are `pending`, `confirmed`, `preparing`, `completed`, `rejec
 
 Catalog item and option prices are integer amounts at scale 1,000. The authenticated price-review workflow validates the catalog and records an administrator attestation for the exact saved revision. It does not certify commercial correctness. Every full catalog save clears that review. The owner-approved M04-B exception (14 December 2026) advances an already valid reviewed revision only on the locked single-dish availability path. It preserves the original review timestamp and audit event, including when restoring a previously unavailable dish. `POST /api/dine-in/orders` requires a persisted review matching the exact current catalog revision and validates it while holding the catalog row lock. The initial schema uses currency-neutral review metadata and has no currency column; historical legacy order JSON remains preserved and only a read-only, fulfillment-neutral projection is exposed in admin history.
 
+### Settlement of session orders
+
+M05 uses the existing five migrations. A paid visit closes with one payment and one immutable allocation per completed line, including free lines. A zero balance closes without payment. An unpaid departure is exceptional with closure kind other, a reason and the exact positive unresolved amount. See the [settlement contract](v2/CONTRACTS.md#m05-settlement-and-release) for the application locks that serialize these outcomes. The schema also supports deferred workflows, so the one-payment policy depends on using that command path. Revenue for a visit is payments less reversals, never ticket totals.
+
 ### Legacy order partition
 
 Only orders retain a temporary legacy storage partition. The sole runtime value comes from the server-only `LEGACY_RESTAURANT_STORAGE_KEY` in `lib/legacy-restaurant-key.ts`; it does not determine identity or authorization.

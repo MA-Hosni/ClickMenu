@@ -112,6 +112,19 @@ export default function DineInCheckout({
     }
   }
 
+  if (checkout.paid) return (
+    <Modal open={open} onClose={onClose} label={t.paidThanks} closeLabel={t.close} drawer>
+      <section className="grid gap-5 p-7">
+        <h2 role="status">{t.paidThanks}</h2>
+        <Button disabled={!checkout.ready} onClick={async () => {
+          if (await checkout.orderAgain()) onClose();
+          else setTrackingActionMessage(t.dineErrorStorage);
+        }}>{t.orderAgain}</Button>
+        {trackingActionMessage && <p role="alert">{trackingActionMessage}</p>}
+      </section>
+    </Modal>
+  );
+
   async function orderSomethingElse() {
     if (await checkout.startNewOrder()) onClose();
   }
@@ -122,8 +135,8 @@ export default function DineInCheckout({
         <h2 className="flex items-center gap-3.5 text-[2.1875rem] [@media(max-width:760px)]:text-[2rem]">{checkout.receipt ? t.dineReceiptTitle : t.cart}<span className="flex size-6.75 items-center justify-center rounded-full bg-card font-sans text-[0.8125rem]">{totals.itemCount}</span></h2>
         <Button variant="unstyled" className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-background hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" onClick={onClose} aria-label={t.close}><X size={22} /></Button>
       </div>
-      {!orderingAvailable && (!checkout.receipt || checkout.ownership === "unavailable") && <p role="status" className="mx-6 mt-5 bg-primary-tint px-4 py-3 text-[0.95rem]">{ownershipMessage || t.orderingUnavailable}</p>}
-      {checkout.ownership && !checkout.receipt && !orderingAvailable && (
+      {!orderingAvailable && (!checkout.receipt || checkout.ownership !== "owner") && <p role="status" className="mx-6 mt-5 bg-primary-tint px-4 py-3 text-[0.95rem]">{ownershipMessage || t.orderingUnavailable}</p>}
+      {checkout.ownership && (!checkout.receipt || checkout.ownership === "changed") && !orderingAvailable && (
         <Button className="mx-6 mt-2" type="button" onClick={() => void checkout.refreshContext()}>{t.dineRefreshAccess}</Button>
       )}
       {checkout.receipt ? (

@@ -45,11 +45,11 @@ export default function RestaurantPage({
     storefrontReady: !storefront.loading && !storefront.error,
   });
   const orderTotals = reconcileDineInCart(storefront.cart, storefront.catalog.items);
-  const orderingAvailable = dineInMode && dineInCheckout.ready && !dineInCheckout.pending && !dineInCheckout.receipt;
+  const orderingAvailable = dineInMode && !dineInCheckout.paid && dineInCheckout.ready && !dineInCheckout.pending && !dineInCheckout.receipt;
   const orderTable = tableLabel;
 
   function addToCart(item: MenuItem, options: string[], quantity: number) {
-    if (!dineInMode || dineInCheckout.pending || dineInCheckout.receipt) return;
+    if (!dineInMode || dineInCheckout.paid || dineInCheckout.pending || dineInCheckout.receipt) return;
     storefront.addItem(item, options, quantity);
   }
 
@@ -100,14 +100,14 @@ export default function RestaurantPage({
         restaurantName={restaurantName}
         language={storefront.language}
       />
-      {dineInMode && (storefront.cart.length > 0 || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0) && !cartOpen && (
+      {dineInMode && (storefront.cart.length > 0 || dineInCheckout.paid || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0) && !cartOpen && (
         <Button variant="unstyled"
           className="fixed bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-4.25 bg-primary text-primary-foreground py-3 pr-5 pl-3 border border-primary-edge rounded-[50px] min-w-90 text-[0.875rem] shadow-[0_5px_25px_var(--shadow-color)] active:translate-y-px [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:w-[90%] [@media(max-width:760px)]:max-w-105 [@media(max-width:760px)]:bottom-4 [@media(max-width:760px)]:gap-3 [@media(max-width:760px)]:text-[0.8125rem] print:hidden"
           onClick={() => setCartOpen(true)}
         >
-          {storefront.cart.length > 0 && <span className="flex items-center justify-center size-7.75 rounded-full bg-primary-veil">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
-          <span className="min-w-0 flex-1">{dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
-          {!dineInCheckout.receipt && !dineInCheckout.pending && storefront.cart.length > 0 && orderTotals.subtotalMillimes !== null && (
+          {!dineInCheckout.paid && storefront.cart.length > 0 && <span className="flex items-center justify-center size-7.75 rounded-full bg-primary-veil">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
+          <span className="min-w-0 flex-1">{dineInCheckout.paid ? storefront.t.paidThanks : dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
+          {!dineInCheckout.paid && !dineInCheckout.receipt && !dineInCheckout.pending && storefront.cart.length > 0 && orderTotals.subtotalMillimes !== null && (
             <span className="shrink-0 whitespace-nowrap">{formatTndPrice(orderTotals.subtotalMillimes, storefront.language)}</span>
           )}
           <ArrowRight size={19} />

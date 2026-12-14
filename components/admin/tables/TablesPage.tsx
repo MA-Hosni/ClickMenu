@@ -9,10 +9,14 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import { useTableManagement } from "../../../features/tables/useTableManagement";
+import { useAdmin } from "../../../features/admin/AdminProvider";
+import Settlement from "./Settlement";
 import { Input } from "../../ui/input";
 
 export default function TablesPage() {
   const { t, language } = useAdminCopy();
+  const { operationalReads } = useAdmin();
+  const [reviewing, setReviewing] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const {
     tables, labels, setLabels, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
@@ -122,6 +126,15 @@ export default function TablesPage() {
                   {table.qrStatus === "active" ? t.activeStatus : table.qrStatus === "inactive" ? t.inactiveStatus : t.deletedStatus}
                 </span>
               </div>
+              {operationalReads && table.qrStatus === "active" && (
+                <div>
+                  <Button type="button" aria-expanded={reviewing === table.id}
+                    onClick={() => setReviewing(reviewing === table.id ? null : table.id)}>
+                    {t.settlement.review}
+                  </Button>
+                  {reviewing === table.id && <Settlement tableId={table.id} />}
+                </div>
+              )}
               <form
                 className="flex flex-wrap items-end gap-3"
                 onSubmit={(event) => {

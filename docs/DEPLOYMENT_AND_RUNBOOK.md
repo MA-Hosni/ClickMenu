@@ -10,6 +10,16 @@ Keep hosted flags off. No new migration, key, provider setup or reset. For dispo
 
 Run npm run test:integration:schema with CLICKMENU_TEST_CHROME=1 and installed Chrome for the real cookie restart check. All database targets are disposable. The separate test:browser:checkout harness uses synthetic transport. Never mix enabled and QR-only writers on a session database. Pause intake before rollback, isolate session data and restore only a compatible writer. Do not enable hosted sessions before the [owner cutover](v2/HANDOFF.md#owner-cutover-at-m07). Settlement and release are incomplete.
 
+### M05 isolated settlement rehearsal
+
+Use only the M04 disposable setup below with five migrations. Keep hosted flags disabled. The owner reports preparing restricted production Ably credentials in Vercel and replacing the exposed credential. No secrets were retrieved or independently verified. No provider or database change is required for this PR.
+
+1. From Tables → Saved tables open Review bill for the active QR. Resolve every unfinished ticket in Orders. Check all pages against the table, order status, options and submitted prices. On any conflict review again, even for the same amount.
+2. Record cash, card or other only after receiving the full amount. Confirm table, method and amount. For zero confirm zero closure. For a departed party with a positive balance enter the reason and explicitly confirm unpaid closure. No payment is created for either exception.
+3. On a lost response retry the same confirmation with its frozen key. Do not collect twice. Check closed history by visit ID and staff activity if the result remains uncertain. Never edit payment rows or reopen a visit. Escalate mistakes to the owner.
+4. With mocked transport unavailable, check staff reconciliation and use the same QR for the next party. Confirm no old shared orders, no restored ownership and a fresh checkout only by deliberate action.
+5. Before rollback pause intake and settlement, drain in-flight transactions and reconcile committed visits. Retain all records. Use only a compatible writer. Never roll back by erasing financial history or resuming legacy checkout over open sessions. Owner-controlled hosted preparation stays at M07.
+
 ### M04 isolated restaurant rehearsal
 
 Keep both hosted flags off. Use all five existing migrations on disposable PostgreSQL 17, the M02 keys and bootstrap, an active QR, a reviewed test catalog and two staff logins. For isolated testing only set CLICKMENU_V2_ENABLED and DINE_IN_ORDER_INTAKE_ENABLED to true. Start with REALTIME_ENABLED=false. Check new rounds, the bill request banner, confirmation, preparation, completion, reasoned cancellation and conflicting staff actions. Under the 14 December M04-B amendment, hide a reviewed dish, order another, restore the dish and order it without reviewing again. Verify unchanged review time and an unavailable selection error while hidden. An unapproved menu still needs human review. A dirty catalog still uses the normal save flow. A failed conflicting save leaves the local draft intact. Copy unsaved edits and keep original photo files before confirming reload. Reload replaces the draft with the saved catalog. Reapply the edits, verify availability and prices, then save and review the full menu.

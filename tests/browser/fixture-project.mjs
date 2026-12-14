@@ -31,6 +31,7 @@ export async function generateCheckoutFixture(directory, root) {
       export default function Layout({children}) {
         return <AdminProvider operations><AdminShell sessionSync realtime={false}>{children}</AdminShell></AdminProvider>
       }`,
+    "app/staff/tables/page.jsx": 'export { default } from "@/app/admin/tables/page";',
     "app/staff/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
     "app/staff/menu/page.jsx": 'export { default } from "@/app/admin/menu/page";',
     "app/browser-test/checkout/[token]/page.jsx": 'export { default } from "@/tests/browser/checkout-page";',

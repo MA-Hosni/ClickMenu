@@ -14,6 +14,7 @@ import {
   createPendingDineInSubmission,
   getDineInStorage,
   loadDineInCart,
+  saveDineInCart,
   consumeSubmittedCart,
   isRegisteredTableToken,
   dineInOrderSessionHistoryKey,
@@ -141,7 +142,7 @@ export function useDineInCheckout({
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
   const [context, setContext] = useState<{
     token: string; state: string; claim?: string; session?: Awaited<ReturnType<typeof readBill>>;
-    previousClaim?: string;
+    previousClaim?: string; paid?: boolean;
   } | null>(null);
   const sequence = useRef(0);
   const page = useRef(0);
@@ -149,7 +150,7 @@ export function useDineInCheckout({
   const reading = useRef(false);
   const quietUntil = useRef(0);
   const observed = sessionCheckout && context?.token === tableToken ? context : null;
-  const refreshContext = useCallback(async (reason: "auto" | "review" | "update" = "auto", target?: number) => {
+  const refreshContext = useCallback(async (reason: "auto" | "review" | "update" | "restart" = "auto", target?: number) => {
     if (!sessionCheckout || !isRegisteredTableToken(tableToken) || document.hidden) return;
     // Foreground events often arrive together. Only explicit navigation or a
     // mutation can supersede a read that may already be holding the table lock.
@@ -164,7 +165,7 @@ export function useDineInCheckout({
         if (Date.now() < retryAt.current) throw new Error("Context throttled");
         const response = await fetch("/api/dine-in/context", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tableToken, page: page.current }), signal: AbortSignal.timeout(10000),
+          body: JSON.stringify({ tableToken, page: page.current, ...(reason === "restart" ? { restart: true } : {}) }), signal: AbortSignal.timeout(10000),
         });
         if (!response.ok) {
           const delay = Number(response.headers.get("retry-after"));
@@ -175,12 +176,13 @@ export function useDineInCheckout({
           if (response.status === 409 && version === sequence.current) page.current = 0;
           throw new Error("Context unavailable");
         }
-        const { state, claim, session } = await response.json();
+        const { state, claim, session, paid } = await response.json();
         if (version !== sequence.current) return;
         setContext(current => {
           // Focus/reconnect must not turn a stale cart into a new claim.
           const previousClaim = current?.claim ?? current?.previousClaim;
-          if (reason !== "review" && current?.token === tableToken && previousClaim && previousClaim !== claim)
+          if (paid === true) return { token: tableToken, state: "paid", paid: true, previousClaim };
+          if (reason !== "review" && reason !== "restart" && current?.token === tableToken && previousClaim && previousClaim !== claim)
             return { token: tableToken, state: claim ? "changed" : state, session, previousClaim };
           return { token: tableToken, state, claim, session };
         });
@@ -222,6 +224,19 @@ export function useDineInCheckout({
     const timer = setInterval(() => {
       if (!document.hidden && Date.now() - lastActive < 300000) void refreshContext();
     }, 15000);
+    const invalidate = (event?: Event) => {
+      sequence.current++;
+      reading.current = false;
+      quietUntil.current = 0;
+      setContext(current => current && (event?.type === "offline" ? { ...current, session: undefined } : { token: current.token, state: "unavailable",
+        previousClaim: current.claim ?? current.previousClaim }));
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) { invalidate(); refresh(); }
+    };
+    window.addEventListener("offline", invalidate);
+    window.addEventListener("pagehide", invalidate);
+    window.addEventListener("pageshow", restored);
     window.addEventListener("online", refresh);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
@@ -232,6 +247,9 @@ export function useDineInCheckout({
       reading.current = false;
       quietUntil.current = 0;
       clearInterval(timer);
+      window.removeEventListener("offline", invalidate);
+      window.removeEventListener("pagehide", invalidate);
+      window.removeEventListener("pageshow", restored);
       window.removeEventListener("online", refresh);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
@@ -587,11 +605,35 @@ export function useDineInCheckout({
     }
   }, [activeState.completedOrderId, activeState.receipt, activeState.receiptAcknowledged, activeState.receiptOperation, applyStorageState, restoreDraft, tableToken, updateOwnedState]);
 
+  async function orderAgain() {
+    if (!observed?.paid || !ready || activeState.submitState.kind === "submitting") return false;
+    if ((activeState.receipt || activeState.completedOrderId) && !await startNewOrder()) return false;
+    if (activeState.pending && !activeState.receipt) await abandonPending();
+    try {
+      const cleared = await withDineInTableLock(tableToken, async () => {
+        const storage = getDineInStorage();
+        if (!storage || (await reconcilePendingDineInSubmission(storage, tableToken)).kind !== "none") return false;
+        await saveDineInCart(storage, tableToken, []);
+        if ((await loadDineInCart(storage, tableToken)).length) return false;
+        setCart([]);
+        updateOwnedState(tableToken, current => ({
+          ...emptyState(tableToken), ready: true, pendingStatus: "none", orderHistory: current.orderHistory,
+        }));
+        return true;
+      });
+      if (!cleared) return false;
+      await refreshContext("restart", 0);
+      return true;
+    } catch { return false; }
+  }
+
   const setCustomerName = useCallback((customerName: string) => updateOwnedState(tableToken, (current) => ({ ...current, customerName })), [tableToken, updateOwnedState]);
   const setNotes = useCallback((notes: string) => updateOwnedState(tableToken, (current) => ({ ...current, notes })), [tableToken, updateOwnedState]);
 
   return {
     ready,
+    orderAgain,
+    paid: observed?.paid === true,
     ownership: sessionCheckout ? observed?.state ?? "loading" : null,
     tableToken,
     session: observed?.session,
