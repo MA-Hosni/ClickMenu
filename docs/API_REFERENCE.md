@@ -1,5 +1,7 @@
 # HTTP API reference
 
+This describes implemented routes. The [14 December MVP contracts](v2/CONTRACTS.md) govern future session workflows. Existing QR checkout and status rules remain in effect before cutover.
+
 Route handlers live under app/api/. JSON responses use a generic { "error": "..." } body for handled errors. Mutations require an Origin header matching the request origin. Protected admin routes require the singleton administrator identity validated from the hashed session cookie.
 
 ## Global browser response headers
