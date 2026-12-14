@@ -21,6 +21,7 @@ describe("hashed singleton administrator sessions", () => {
     assert.equal(readSessionToken(`${SESSION_COOKIE}=invalid`), null);
     assert.match(sessionCookie(token, true), /HttpOnly; SameSite=Lax/);
     assert.match(sessionCookie(token, true), /; Secure/);
+    assert.match(sessionCookie(token, true), /Max-Age=43200;/);
     assert.doesNotMatch(sessionCookie(token, false), /; Secure/);
   });
 
@@ -47,6 +48,6 @@ describe("hashed singleton administrator sessions", () => {
     );
     await endSession(store, `${SESSION_COOKIE}=${token}`);
     assert.equal(deleted, expectedHash);
-    assert.equal(SESSION_TTL_MS, 30 * 24 * 60 * 60_000);
+    assert.equal(SESSION_TTL_MS, 12 * 60 * 60_000);
   });
 });

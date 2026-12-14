@@ -56,7 +56,7 @@ All paths below are under `/api`. Keep [existing contracts](../API_REFERENCE.md)
 
 The dictionary below describes the final requirements. Temporary D02 exceptions for owner review follow the existing workflow sequence.
 
-- I03 must issue real session device IDs before requiring them. Device labels stay optional. Current login supplies neither. Session duration and authorization remain unchanged here.
+- I03 issues a random device reference for each authenticated browser session on migrated databases. Device labels stay optional. The fifth migration enforces IDs on new rows without assigning historical IDs. See the [handoff](HANDOFF.md) for rollout.
 - O06 must supply visit, assignment, participant and origin together, bind every line to that visit and create conserving fulfillment groups atomically. Until then checkout omits the entire context. Partial links, unscoped lines on visit tickets and fulfillment on unscoped lines fail. Require these links with the writer switch and removal of incompatible fixtures. Never infer membership from order or table IDs.
 - Keep the six existing summary states until the fulfillment projection and its readers support ready in K07. Group state already supports ready. Switch stale-write checks to explicit revision with the corresponding commands (ARCH-3). No workflow or decision is retired.
 
@@ -109,7 +109,7 @@ Use [engineering dictionary](ENGINEERING.md#architecture-and-data-dictionary) fo
 - restaurant_tables retains unique label, QR version, digests and recovery. Add occupancyGeneration independent of qrVersion. Increment on party turnover, transfer away and assignment changes. A first activation can bind outstanding requests from its empty generation to that single party under lock. Never attach stale requests across release. For combined tables retain the participant's originating assignment for delivery. A whole transfer to one target maps all participants there. Multiple targets require explicit destination mapping in the staff command.
 - dine_in_orders gains visitId, participantId, origin, revision and assignmentId for new tickets. Keep tableId, label snapshot, immutable submitted totals and recovery fields. Separate updatedAt from revision (ARCH-3). dine_in_order_items retains original line and prices plus stationIdSnapshot?. Keep original header status as compatibility summary only. Derive active stage from earliest outstanding quantity (pending, confirmed, preparing, ready). When none remain use completed if any served, otherwise rejected if all rejected, otherwise cancelled. Expose actual breakdown alongside summary. Never use this summary to authorize transitions or calculate a bill.
 - orders and legacy_orders_archive remain separate under C1. Verify deployed counts and schema history before any future retirement. Do not combine histories.
-- admin_credentials, admin_audit_events and rate_limits retain current roles. sessions gains deviceId and optional label. Apply the approved 12-hour TTL at issuance (current session module uses 30 days). Enforce the shorter limit on existing sessions via createdAt. Browser expiry cannot extend server validity.
+- admin_credentials, admin_audit_events and rate_limits retain current roles. sessions gains deviceId and optional label. Apply the approved absolute 12-hour TTL at issuance. Enforce the shorter limit on existing sessions via createdAt. Browser expiry cannot extend server validity.
 
 ### New relations and required indexes
 

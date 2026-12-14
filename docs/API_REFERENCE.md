@@ -61,11 +61,25 @@ Returns { "user": null } without an authenticated session or the current user su
 
 ### POST /api/auth/login
 
-Requires same origin and JSON { "password": "..." }. The server verifies against the singleton administrator credential, applies a 10-attempt-per-IP/15-minute bucket to all attempts and a 30-failed-password-attempts-per-account/15-minute bucket. Account failures are serialized across instances; successful authentication clears only the account failure bucket. Rate-limit responses include integer `Retry-After` seconds, rounded up to the rejecting fixed-window reset. The server returns a display-only administrator identity with the existing HttpOnly session cookie on success.
+Requires same origin and JSON { "password": "..." }. The server verifies against the singleton administrator credential, applies a 10-attempt-per-IP/15-minute bucket to all attempts and a 30-failed-password-attempts-per-account/15-minute bucket. Account failures are serialized across instances; successful authentication clears only the account failure bucket. Rate-limit responses include integer `Retry-After` seconds, rounded up to the rejecting fixed-window reset. The server returns a display-only administrator identity with a 12-hour HttpOnly session cookie on success. Sessions expire at the earlier of stored expiry or 12 hours from issuance. Login also accepts an optional deviceLabel (up to 40 characters without control or format characters). A fresh random reference identifies this browser session on migrated databases. It carries no authority and does not identify an employee.
 
 ### POST /api/auth/signout
 
 Requires same origin, deletes the current session when one is present, and clears the session cookie.
+
+### Staff foundations
+
+These routes return 404 unless CLICKMENU_V2_ENABLED is exactly true. They require a current administrator session with a device reference. Responses are private and no-store. New POSTs require same origin and JSON up to 8192 bytes. Errors include a stable code. Examples include authentication_required (401), forbidden (403), invalid_request (400), body_too_large (413), rate_limited (429 with Retry-After) and unavailable (503).
+
+| Method and path | Request and result |
+|---|---|
+| GET /api/admin/sessions | Up to 100 newest active sessions with deviceId, optional deviceLabel, createdAt, expiresAt and current. |
+| GET /api/admin/activity | Up to 50 events, newest first. Pass the previous nextCursor as cursor until null. |
+| POST /api/admin/sessions/revoke-all | currentPassword. Invalidate all sessions including this one, clear cookie and return signedOut. |
+| POST /api/admin/auth/change-password | currentPassword and newPassword. Same invalidation and response. Existing password policy applies. |
+| POST /api/realtime/auth | Only audience equal to staff. Returns channel and a subscribe-only JWT valid for at most five minutes and bounded by session expiry. Requires REALTIME_ENABLED and isolated Ably configuration. Renew via the same endpoint. |
+
+Sensitive credential operations use separate IP and account buckets with login limits, charging authenticated attempts to the account. Grants allow 120 attempts per IP per 10 minutes. Auth operations never cache credentials or replay login or grant responses from command receipts.
 
 ### GET /api/admin/catalog
 

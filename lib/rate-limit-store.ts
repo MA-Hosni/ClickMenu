@@ -81,7 +81,7 @@ export function postgresRateLimitStore(
         await transaction.execute(sql`
           SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0::bigint))
         `);
-        return callback();
+        return callback(transaction);
       });
     },
   };

@@ -4,6 +4,20 @@
 
 Read-only verification on 12 December 2026 found a Ready Git-triggered Production deployment for `main` at `97dc2c2` and a Ready Preview deployment for PR #32 at `e67d300`. The project uses the Next.js preset and Node.js 26.x. Both build logs show `next build` with no migration step. GitHub Actions runs quality and disposable database tests. It has no deployment or live migration step. The observed build path does not establish whether Production domain assignment waits for Actions. Confirm this in Vercel before scheduling a schema-sensitive merge. [Vercel Git deployments](https://vercel.com/docs/git)
 
+### I03 compatibility before cutover
+
+Keep `CLICKMENU_V2_ENABLED` and `REALTIME_ENABLED` off for existing checkout. Maintain the existing QR and tracking recovery keys, approved catalog and intake setting. No migration or reset is needed to deploy this compatibility fix. Rehearse `npm run test:integration:schema` with Docker PostgreSQL 17. It runs the same authenticated and checkout workflows while retaining rows through each upgrade.
+
+| Applied canonical migrations | Supported behavior with both flags off |
+|---|---|
+| 1–3, through image lifecycle | Login uses historical fields. Table creation, editing, QR rotation, browsing, checkout, retry, tracking and admin reads and transitions use only available columns. |
+| 1–4, through visit/fulfillment/settlement | Same workflows. New sessions carry device IDs. PostgreSQL initializes occupancy generation and order revision to 1. Current orders and items have no visit context. |
+| 1–5, through administrator session security | Same workflows. New session writes require a genuine device ID. Existing historical sessions retain their original data and the 12-hour cap. |
+
+Before migration five, ensure all login writers use I03 device issuance. Afterward roll back only to a compatible writer. Keep older deployments away from the migrated database. Enable staff foundations only on migration five or later under the [I03 rollout gates](v2/HANDOFF.md#safe-rollout-and-rollback). The master flag closes QR-only intake. Hosted cutover remains owner-controlled at T17 after OPS-1.
+
+The pinned Drizzle insert builder emits omitted columns with DEFAULT. PostgreSQL still resolves those names before applying defaults. Keep explicit shared-column inserts for table creation and current checkout until older targets are retired. Replace the checkout projections with genuine visit and fulfillment writes in O06. Remove the session column probe only when every supported target has device columns. Recheck generated reads and writes against the oldest supported schema with each extension.
+
 ### Neon migrations and environment separation
 
 - Apply reviewed migrations as an explicit release step from the release commit. Confirm the Neon project, branch, database and migration ledger before running `npm run db:migrate` with the intended direct `DATABASE_URL`. Drizzle records changes in `public.__drizzle_migrations`. The default Neon runtime uses `DATABASE_URL_POOLED`. Verify that both URLs target the same database in each environment. Run compatible additive migrations before new code needs them. Schedule incompatible changes and traffic cutover together.

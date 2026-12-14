@@ -501,6 +501,7 @@ export const adminCredentials = pgTable("admin_credentials", {
   id: integer("id").primaryKey(),
   passwordHash: text("password_hash").notNull(),
   credentialVersion: integer("credential_version").notNull().default(1),
+  sessionRevision: revision("session_revision"),
   passwordChangedAt: bigint("password_changed_at", { mode: "number" }),
 }, (table) => [
   check("admin_credentials_singleton_check", sql`${table.id} = 1`),
@@ -522,7 +523,9 @@ export const sessions = pgTable("sessions", {
   credentialVersion: integer("credential_version").notNull().default(0),
   expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
-});
+}, () => [
+  rule("sessions_device_required", "device_id IS NOT NULL AND btrim(device_id) <> ''"),
+]);
 
 // Request rate-limit counters.
 export const rateLimits = pgTable("rate_limits", {

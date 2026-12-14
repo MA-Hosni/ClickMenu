@@ -26,9 +26,10 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "test:integration:schema": "node tests/integration/schema-postgres.mjs"
+    "test:integration:schema": "node --import ./tests/support/next-server-only.mjs tests/integration/schema-postgres.mjs"
   },
   "dependencies": {
+    "@ably/pubsub-device": "3.4.0",
     "@aws-sdk/client-s3": "^3.1183.0",
     "@aws-sdk/s3-request-presigner": "^3.1183.0",
     "@base-ui/react": "^1.9.0",

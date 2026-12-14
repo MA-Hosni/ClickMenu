@@ -4,13 +4,14 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useAdmin } from "../../../features/admin/AdminProvider";
+import SessionSync from "./SessionSync";
 import AdminHeader from "./AdminHeader";
 import AdminPageContent from "./AdminPageContent";
 import AdminSidebar from "./AdminSidebar";
 const sections = ["menu", "categories", "orders", "restaurant", "tables"] as const;
 type AdminSection = (typeof sections)[number];
 
-export default function AdminShell({ children }: { children: ReactNode }) {
+export default function AdminShell({ children, sessionSync, realtime }: { children: ReactNode; sessionSync: boolean; realtime: boolean }) {
   const pathname = usePathname();
   const [navigationOpen, setNavigationOpen] = useState(false);
   const { uiLanguage } = useAdmin();
@@ -36,6 +37,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
           navigationOpen={navigationOpen}
           onNavigationToggle={() => setNavigationOpen((open) => !open)}
         />
+        {sessionSync && <SessionSync realtime={realtime} />}
         {routeSection === "login" ? (
           children
         ) : (

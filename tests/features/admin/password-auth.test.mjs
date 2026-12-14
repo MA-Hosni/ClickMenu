@@ -85,6 +85,9 @@ describe("single administrator password authentication", () => {
     const login = await loginAdminWithPassword(store, { password }, 200);
     assert.deepEqual(login.user, { name: "The Hood" });
     assert.equal(store.sessions.size, 1);
+    await assert.rejects(loginAdminWithPassword(store, { password, deviceLabel: password }), { status: 400 });
+    await assert.rejects(loginAdminWithPassword(store, { password, deviceLabel: "x".repeat(41) }), { status: 400 });
+    assert.equal(store.sessions.size, 1);
     assert.ok(store.sessions.has(await sha256(login.token)));
     assert.equal(await getSessionUser(store, `${SESSION_COOKIE}=${login.token}`, 201) !== null, true);
     await assert.rejects(loginAdminWithPassword(store, { password: "wrong" }, 202), (error) => error instanceof ApiError && error.status === 401);

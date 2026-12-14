@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
-import { dineInOrderItems, dineInOrders, restaurantCatalogs, restaurantTables } from "../../db/schema";
+import { dineInOrders, restaurantCatalogs, restaurantTables } from "../../db/schema";
 import { withDatabaseTransaction } from "../../db/transaction";
 import type { DatabaseTransaction } from "../../db/transaction";
 
@@ -94,7 +94,7 @@ export interface DineInOrderPersistence<Transaction> {
   insertItems(transaction: Transaction, items: NewDineInOrderItem[]): Promise<InsertedDineInOrderItem[]>;
 }
 
-export type DineInOrderTransaction = Pick<DatabaseTransaction, "execute" | "select" | "insert">;
+export type DineInOrderTransaction = Pick<DatabaseTransaction, "execute" | "select">;
 
 export type DineInOrderTransactionRunner = <Result>(
   callback: (transaction: DineInOrderTransaction) => Promise<Result>,
@@ -173,33 +173,71 @@ export function createPostgresDineInOrderPersistence(
       return row?.qrTokenHash ? { ...row, qrTokenHash: row.qrTokenHash } : null;
     },
 
+    // Project only current checkout columns until the visit-aware writer replaces
+    // these inserts. Drizzle's values() also names omitted columns with DEFAULT.
     async insertOrder(transaction, order) {
-      const [row] = await transaction
-        .insert(dineInOrders)
-        .values(order)
-        .onConflictDoNothing({ target: dineInOrders.idempotencyKeyHash })
-        .returning({
-          id: dineInOrders.id,
-          tableLabelSnapshot: dineInOrders.tableLabelSnapshot,
-          status: dineInOrders.status,
-          subtotalMillimes: dineInOrders.subtotalMillimes,
-          totalMillimes: dineInOrders.totalMillimes,
-          createdAt: dineInOrders.createdAt,
-          updatedAt: dineInOrders.updatedAt,
-        });
-      return row ?? null;
+      const { rows } = await transaction.execute<{
+        id: string;
+        table_label_snapshot: string;
+        status: string;
+        subtotal_millimes: string;
+        total_millimes: string;
+        created_at: string;
+        updated_at: string;
+      }>(sql`
+        INSERT INTO dine_in_orders (
+          id, tracking_token_hash, idempotency_key_hash, request_hash, table_id, table_label_snapshot,
+          status, subtotal_millimes, total_millimes, customer_name, customer_notes,
+          tracking_recovery_version, tracking_recovery_nonce, tracking_recovery_ciphertext,
+          tracking_recovery_auth_tag, created_at, updated_at
+        ) VALUES (
+          ${order.id}, ${order.trackingTokenHash}, ${order.idempotencyKeyHash}, ${order.requestHash},
+          ${order.tableId}, ${order.tableLabelSnapshot}, ${order.status}, ${order.subtotalMillimes},
+          ${order.totalMillimes}, ${order.customerName}, ${order.customerNotes},
+          ${order.trackingRecoveryVersion}, ${order.trackingRecoveryNonce}, ${order.trackingRecoveryCiphertext},
+          ${order.trackingRecoveryAuthTag}, ${order.createdAt}, ${order.updatedAt}
+        ) ON CONFLICT (idempotency_key_hash) DO NOTHING
+        RETURNING id, table_label_snapshot, status, subtotal_millimes, total_millimes, created_at, updated_at
+      `);
+      const row = rows[0];
+      if (!row) return null;
+      // Raw PostgreSQL results return bigint as text. The service verifies safe
+      // integer amounts and timestamps against the original snapshot before commit.
+      return {
+        id: row.id,
+        tableLabelSnapshot: row.table_label_snapshot,
+        status: row.status,
+        subtotalMillimes: Number(row.subtotal_millimes),
+        totalMillimes: Number(row.total_millimes),
+        createdAt: Number(row.created_at),
+        updatedAt: Number(row.updated_at),
+      };
     },
 
     async insertItems(transaction, items) {
-      return transaction
-        .insert(dineInOrderItems)
-        .values(items)
-        .returning({
-          lineNumber: dineInOrderItems.lineNumber,
-          quantity: dineInOrderItems.quantity,
-          unitPriceMillimes: dineInOrderItems.unitPriceMillimes,
-          lineSubtotalMillimes: dineInOrderItems.lineSubtotalMillimes,
-        });
+      const values = items.map(item => sql`(
+        ${item.id}, ${item.orderId}, ${item.lineNumber}, ${item.productIdSnapshot},
+        ${item.productNameSnapshot}, ${item.quantity}, ${item.unitPriceMillimes},
+        ${item.lineSubtotalMillimes}, ${JSON.stringify(item.optionSnapshots)}::jsonb
+      )`);
+      const { rows } = await transaction.execute<{
+        line_number: number;
+        quantity: number;
+        unit_price_millimes: string;
+        line_subtotal_millimes: string;
+      }>(sql`
+        INSERT INTO dine_in_order_items (
+          id, order_id, line_number, product_id_snapshot, product_name_snapshot, quantity,
+          unit_price_millimes, line_subtotal_millimes, option_snapshots
+        ) VALUES ${sql.join(values, sql`, `)}
+        RETURNING line_number, quantity, unit_price_millimes, line_subtotal_millimes
+      `);
+      return rows.map(row => ({
+        lineNumber: row.line_number,
+        quantity: row.quantity,
+        unitPriceMillimes: Number(row.unit_price_millimes),
+        lineSubtotalMillimes: Number(row.line_subtotal_millimes),
+      }));
     },
   };
 }

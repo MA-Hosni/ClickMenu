@@ -13,7 +13,9 @@ function securityHeaders(localPhotoPreview = false) {
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' https:${localPhotoPreview ? " blob:" : ""}`,
     "font-src 'self'",
-    "connect-src 'self'",
+    localPhotoPreview && process.env.CLICKMENU_V2_ENABLED === "true" && process.env.REALTIME_ENABLED === "true"
+      ? "connect-src 'self' wss://main.realtime.ably.net"
+      : "connect-src 'self'",
     "frame-src 'none'",
     "media-src 'none'",
     "worker-src 'none'",

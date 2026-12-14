@@ -79,7 +79,7 @@ export async function hashAdminPassword(value: unknown): Promise<string> {
   return `argon2id$${ARGON2_MEMORY_KIB}$${ARGON2_PASSES}$${ARGON2_PARALLELISM}$${salt.toString("base64url")}$${digest.toString("base64url")}`;
 }
 
-async function verifyPassword(password: string, storedHash: string | null) {
+export async function verifyPassword(password: string, storedHash: string | null) {
   const parts = storedHash?.split("$");
   const isValidFormat =
     parts?.length === 6 &&
@@ -102,12 +102,17 @@ export async function loginAdminWithPassword(
     body && typeof body === "object" && "password" in body && typeof body.password === "string"
       ? body.password
       : "";
+  const label = body && typeof body === "object" && "deviceLabel" in body ? body.deviceLabel : null;
+  if (label != null && (typeof label !== "string" || (password && label.includes(password)) || [...label].length > 40 || /[\p{Cc}\p{Cf}]/u.test(label)))
+    throw new ApiError("Invalid device label.", 400);
   const credential = await store.getAdminCredential();
   const valid = await verifyPassword(password, credential?.passwordHash ?? null);
   if (!credential || !valid) throw new ApiError("The password is incorrect.", 401);
   const token = crypto.randomBytes(32).toString("hex");
   await store.deleteExpiredSessions(now);
   await store.createSession({
+    deviceId: randomUUID(),
+    deviceLabel: label?.trim() || null,
     tokenHash: await sha256(token),
     credentialVersion: credential.credentialVersion,
     expiresAt: now + SESSION_TTL_MS,

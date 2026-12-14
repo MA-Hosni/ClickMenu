@@ -4,7 +4,7 @@ import { sha256 } from "../../../lib/crypto";
 export { sha256 } from "../../../lib/crypto";
 
 export const SESSION_COOKIE = "tabletap_session";
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60_000;
+export const SESSION_TTL_MS = 12 * 60 * 60_000;
 
 export interface AdminIdentity {
   name: string;
@@ -21,13 +21,15 @@ export interface AuthStore {
   initializePassword(passwordHash: string, eventId: string, now: number): Promise<boolean>;
   resetPassword(passwordHash: string, eventId: string, now: number): Promise<boolean>;
   createSession(session: {
+    deviceId: string;
+    deviceLabel: string | null;
     tokenHash: string;
     credentialVersion: number;
     expiresAt: number;
     createdAt: number;
   }): Promise<void>;
   getSessionUser(tokenHash: string, now: number): Promise<AdminIdentity | null>;
-  deleteSession(tokenHash: string): Promise<void>;
+  deleteSession(tokenHash: string): Promise<boolean | void>;
   deleteExpiredSessions(now: number): Promise<void>;
 }
 
@@ -62,9 +64,9 @@ export async function getSessionUser(
 export async function endSession(
   store: AuthStore,
   cookieHeader: string | null,
-): Promise<void> {
+): Promise<boolean> {
   const token = readSessionToken(cookieHeader);
-  if (token) await store.deleteSession(await sha256(token));
+  return token ? Boolean(await store.deleteSession(await sha256(token))) : false;
 }
 
 export function sameSecret(left: string, right: string): boolean {

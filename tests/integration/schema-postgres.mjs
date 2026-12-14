@@ -144,7 +144,8 @@ async function rehearse(database) {
     } else {
       console.log("Skipping interactive admin CLI (requires Linux util-linux script)");
     }
-    await query("INSERT INTO sessions(token_hash,credential_version,expires_at,created_at) VALUES ('test',1,2,1)");
+    await reject("INSERT INTO sessions(token_hash,credential_version,expires_at,created_at) VALUES ('test',1,2,1)");
+    await query("INSERT INTO sessions(device_id,token_hash,credential_version,expires_at,created_at) VALUES ('device','test',1,2,1)");
     const catalog = createTestCatalog();
     await query(
       "INSERT INTO restaurant_catalogs(payload,revision,price_reviewed_revision,price_reviewed_at,updated_at) VALUES ($1,1,1,1,1) ON CONFLICT (id) DO UPDATE SET payload=$1, revision=1, price_reviewed_revision=1, price_reviewed_at=1",
@@ -258,6 +259,9 @@ try {
       await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");
       await rehearse(database);
     }
+    await admin.query("CREATE DATABASE admin_test TEMPLATE template0");
+    const { testAdmin } = await import("./admin-foundations.mjs");
+    await testAdmin(connection("admin_test"));
   } finally {
     await admin.end();
   }
