@@ -5,7 +5,7 @@ import RestaurantPage from "../../../components/customer/restaurant/RestaurantPa
 import { createRestaurantTableStore } from "@/features/tables/table-store";
 import { createTableOperations } from "@/features/tables/table-operations";
 import { readPublicCatalog } from "@/features/catalog/catalog-store";
-import { isDineInOrderIntakeEnabled } from "@/features/orders/order-intake";
+import { checkoutEnabled } from "@/features/orders/order-intake";
 import { loadPublicTableMenu } from "../../../lib/public-table-menu";
 
 export const metadata: Metadata = {
@@ -38,7 +38,7 @@ async function ResolvedTableMenu({
   const data = await loadPublicTableMenu(token, {
     resolveTable: tables.resolve,
     readCatalog: readPublicCatalog,
-    isIntakeEnabled: isDineInOrderIntakeEnabled,
+    isIntakeEnabled: checkoutEnabled,
   });
   if (!data) {
     return (
@@ -57,6 +57,7 @@ async function ResolvedTableMenu({
       dineInTableToken={token}
       initialCatalog={data.catalog}
       intakeEnabled={data.intakeEnabled}
+      sessionCheckout={process.env.CLICKMENU_V2_ENABLED === "true"}
     />
   );
 }

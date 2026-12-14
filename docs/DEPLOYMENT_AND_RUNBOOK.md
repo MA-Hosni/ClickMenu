@@ -4,6 +4,12 @@
 
 Read-only verification on 12 December 2026 found a Ready Git-triggered Production deployment for `main` at `97dc2c2` and a Ready Preview deployment for PR #32 at `e67d300`. The project uses the Next.js preset and Node.js 26.x. Both build logs show `next build` with no migration step. GitHub Actions runs quality and disposable database tests. It has no deployment or live migration step. The observed build path does not establish whether Production domain assignment waits for Actions. Confirm this in Vercel before scheduling a schema-sensitive merge. [Vercel Git deployments](https://vercel.com/docs/git)
 
+### M02 isolated rehearsal
+
+Keep hosted flags off. No new migration, key, provider setup or reset. For disposable local PostgreSQL 17 use all five migrations, initialized administrator, reviewed catalog, active QR and existing TABLE_QR_RECOVERY_KEY and ORDER_TRACKING_RECOVERY_KEY. Set CLICKMENU_V2_ENABLED and DINE_IN_ORDER_INTAKE_ENABLED exactly true only for isolated session testing. REALTIME_ENABLED can stay false. The QR recovery key also derives a table-specific candidate authentication key. Keep keys stable across replicas and restarts. Key loss can require staff ownership reset and can break QR or tracking recovery.
+
+Run npm run test:integration:schema with CLICKMENU_TEST_CHROME=1 and installed Chrome for the real cookie restart check. All database targets are disposable. The separate test:browser:checkout harness uses synthetic transport. Never mix enabled and QR-only writers on a session database. Pause intake before rollback, isolate session data and restore only a compatible writer. Do not enable hosted sessions before the [owner cutover](v2/HANDOFF.md#owner-cutover-at-m07). Processing, settlement and release are incomplete.
+
 ### I03 compatibility before cutover
 
 Keep `CLICKMENU_V2_ENABLED` and `REALTIME_ENABLED` off for existing checkout. Maintain the existing QR and tracking recovery keys, approved catalog and intake setting. No migration or reset is needed to deploy this compatibility fix. Rehearse `npm run test:integration:schema` with Docker PostgreSQL 17. It runs the same authenticated and checkout workflows while retaining rows through each upgrade.
@@ -14,7 +20,7 @@ Keep `CLICKMENU_V2_ENABLED` and `REALTIME_ENABLED` off for existing checkout. Ma
 | 1–4, through visit/fulfillment/settlement | Same workflows. New sessions carry device IDs. PostgreSQL initializes occupancy generation and order revision to 1. Current orders and items have no visit context. |
 | 1–5, through administrator session security | Same workflows. New session writes require a genuine device ID. Existing historical sessions retain their original data and the 12-hour cap. |
 
-Before migration five, ensure all login writers use I03 device issuance. Afterward roll back only to a compatible writer. Keep older deployments away from the migrated database. Enable staff foundations only on migration five or later under the [I03 rollout gates](v2/HANDOFF.md#safe-rollout-and-rollback). The master flag closes QR-only intake. Hosted cutover remains owner-controlled at M07 after OPS-1 and the [release rehearsals](v2/ENGINEERING.md#m07-release-checklist).
+Before migration five, ensure all login writers use I03 device issuance. Afterward roll back only to a compatible writer. Keep older deployments away from the migrated database. Enable staff foundations only on migration five or later under the [I03 rollout gates](v2/HANDOFF.md#safe-rollout-and-rollback). The master flag closes QR-only intake and selects M02 claim validation. Hosted cutover remains owner-controlled at M07 after OPS-1 and the [release rehearsals](v2/ENGINEERING.md#m07-release-checklist).
 
 The pinned Drizzle insert builder emits omitted columns with DEFAULT. PostgreSQL still resolves those names before applying defaults. Keep explicit shared-column inserts for table creation and current checkout until older targets are retired. M02 adds genuine visit and fulfillment writes behind the gate. Preserve existing checkout projections for disabled workflows until those targets retire. Remove the session column probe only when every supported target has device columns. Recheck generated reads and writes against the oldest supported schema with each extension.
 

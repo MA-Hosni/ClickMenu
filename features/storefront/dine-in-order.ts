@@ -12,6 +12,7 @@ export function isRegisteredTableToken(value: unknown): value is string {
 }
 
 export interface DineInOrderPayload {
+  claim?: string;
   tableToken: string;
   customerName?: string;
   notes?: string;
@@ -54,7 +55,7 @@ export interface DineInLockManager {
 
 export type DineInSubmissionResult =
   | { receipt: { orderId: string; trackingToken: string; status: string; createdAt: number }; error: null }
-  | { receipt: null; error: "intake-disabled" | "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" };
+  | { receipt: null; error: "ownership-changed" | "intake-disabled" | "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" };
 
 export function isDineInIntakeUnavailable(
   intakeEnabled: boolean,
@@ -66,7 +67,7 @@ export function isDineInIntakeUnavailable(
 export function isTerminalDineInSubmissionError(
   error: DineInSubmissionResult["error"] | "coordination" | "terminal-storage" | "operation-changed",
 ): boolean {
-  return error === "idempotency-conflict" || error === "table-unavailable";
+  return error === "ownership-changed" || error === "idempotency-conflict" || error === "table-unavailable";
 }
 
 export function canSubmitWithPendingState(state: PendingDineInStorageState["kind"] | "loading"): boolean {
@@ -758,6 +759,8 @@ export async function postDineInSubmission(
     if (response.status !== 200 && response.status !== 201) {
       let code: unknown;
       try { code = (await response.json() as { code?: unknown }).code; } catch {}
+      if (response.status === 409 && code === "stale_revision")
+        return { receipt: null, error: "ownership-changed" };
       if (response.status === 409 && code === "idempotency_conflict")
         return { receipt: null, error: "idempotency-conflict" };
       if (response.status === 409 && (code === "catalog_not_ready" || code === "catalog_not_reviewed"))
@@ -817,7 +820,8 @@ export function parsePendingDineInSubmission(
   const request = payload as Record<string, unknown>;
   if (
     !["tableToken", "customerName", "notes", "items"].every((key) => Object.hasOwn(request, key) || key === "customerName" || key === "notes") ||
-    Object.keys(request).some((key) => !["tableToken", "customerName", "notes", "items"].includes(key)) ||
+    Object.keys(request).some((key) => !["tableToken", "customerName", "notes", "items", "claim"].includes(key)) ||
+    (request.claim !== undefined && (typeof request.claim !== "string" || !/^[a-f0-9]{64}$/.test(request.claim))) ||
     request.tableToken !== tableToken || !Array.isArray(request.items) ||
     request.items.length < 1 || request.items.length > MAX_ITEMS ||
     request.items.some((item) =>
@@ -837,6 +841,7 @@ export function parsePendingDineInSubmission(
     ...(typeof request.customerName === "string" && request.customerName ? { customerName: request.customerName } : {}),
     ...(typeof request.notes === "string" && request.notes ? { notes: request.notes } : {}),
     items: request.items as DineInOrderPayload["items"],
+    ...(typeof request.claim === "string" ? { claim: request.claim } : {}),
   };
   if (JSON.stringify(canonicalPayload) !== row.payloadJson) return null;
 

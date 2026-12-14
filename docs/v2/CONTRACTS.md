@@ -1,6 +1,6 @@
 # MVP contracts | 14 December 2026
 
-These are implementation requirements for M02–M07. The [API reference](../API_REFERENCE.md) describes existing behavior. Do not infer a deployed endpoint from this plan. The [owner specification](REQUIREMENTS.md) supersedes conflicting [C01 contracts](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754cf85fcfebf4494b0c1dede3000/docs/v2/CONTRACTS.md).
+These are implementation requirements for M02–M07. M02 covers initial ownership and reset only. See the [live checkpoint](HANDOFF.md) for review status. The [API reference](../API_REFERENCE.md) describes existing behavior. Do not infer a deployed endpoint from this plan. The [owner specification](REQUIREMENTS.md) supersedes conflicting [C01 contracts](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754cf85fcfebf4494b0c1dede3000/docs/v2/CONTRACTS.md).
 
 ## Decision continuity
 
@@ -19,9 +19,11 @@ Resolve shared reads through the active table assignment each time. Return only 
 
 ## Ownership and recovery
 
-A proposed M02 protocol is to establish a server-generated high-entropy persistent browser secret before submitting, so losing the commit response cannot lose the only proof. Use a host-only Secure HttpOnly SameSite=Lax cookie. A candidate secret grants no access until its digest is bound in the successful transaction. Scope proof to the observed table and visit. Do not reuse a revoked or previous-session credential for fresh claims. No raw proof in URLs, logs, receipts, events or shared data.
+M02 establishes a server-generated 32-byte browser secret before submission. Use POST /api/dine-in/context with the active QR. Per-table cookie names carry a 128-bit HMAC tag derived using HKDF-SHA256 with the existing QR recovery key, table ID and a separate ordering label. Distinct concurrent candidates cannot overwrite each other. The lifetime is 30 days from issuance. HTTPS uses the __Host- prefix, Path=/ and Secure. Plain HTTP is for isolated development only. Use a host-only Secure HttpOnly SameSite=Lax cookie. A candidate secret grants no access until its digest is bound in the successful transaction. Scope proof to the observed table and visit. Do not reuse a revoked or previous-session credential for fresh claims. No raw proof in URLs, logs, receipts, events or shared data.
 
 Bind the submitted intent to the observed table, QR validity, generation, expected vacancy or visit, and ownership state and revision. Distinguish first claim, explicit fresh claim after reset and owner round. Recheck under lock. Never downgrade a failed owner write into a claim. On conflict preserve cart, reconcile and require a fresh deliberate action for different context. Disable submission when another browser owns the table. No automatic rebind of queued work on refresh.
+
+The persisted claim is a non-authorizing SHA-256 fingerprint of table ID, QR hash, occupancy generation, observed vacancy or visit, revision, claim kind and candidate digest. Bind the order request hash to the normalized business hash, QR hash, original claim and proof digest. A new owner of the same slot cannot recover an earlier owner's receipt. An authorized identical staff reset replay returns its original result before checking the fresh-mutation revision. It cannot revoke a newly bound credential.
 
 Keep existing order idempotency key hash, canonical request hash, unique insert and protected tracking recovery. Include observed context in the normalized intent. Reauthorize exact actor and request on replay before returning a committed result, including a first claim whose own commit changed vacancy. Check replay before applying new-write preconditions. A changed payload conflicts. Lost responses retry the same payload and key, never create a second ticket or claim the next session. Revocation and closure override replay. No recovery through public IDs.
 

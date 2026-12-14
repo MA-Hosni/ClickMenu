@@ -1,6 +1,6 @@
 # HTTP API reference
 
-This describes implemented routes. The [14 December MVP contracts](v2/CONTRACTS.md) govern future session workflows. Existing QR checkout and status rules remain in effect before cutover.
+This describes implemented routes. The [14 December MVP contracts](v2/CONTRACTS.md) govern session workflows. Existing QR checkout and status rules remain in effect with the master flag off.
 
 Route handlers live under app/api/. JSON responses use a generic { "error": "..." } body for handled errors. Mutations require an Origin header matching the request origin. Protected admin routes require the singleton administrator identity validated from the hashed session cookie.
 
@@ -22,7 +22,15 @@ Matched responses receive `X-Content-Type-Options: nosniff`, `Referrer-Policy: s
 
 This legacy creation endpoint is retired and always returns 410. It does not parse the request, read the catalog, or write an order. New order creation is available only through the QR-gated normalized dine-in endpoint.
 
+### POST /api/dine-in/context
+
+M02 only. With CLICKMENU_V2_ENABLED off this and the reset routes return 404. Use same-origin JSON over HTTPS in production. Send only `{ "tableToken": "…" }` (8 KiB maximum). Active QR required. No-store. IP limit 600 per ten minutes. Returns state `available`, `unowned` (reset), `owner` or `other`. Only the first two return a 64-character lowercase hex `claim` for the exact observed checkout context. A persistent HttpOnly candidate cookie may be issued. Browsing creates no visit or authority. Do not log cookies, capabilities or request bodies.
+
 ### POST /api/dine-in/orders
+
+**M02 override when CLICKMENU_V2_ENABLED=true.** Include the observed `claim` in addition to the fields below and send the same browser cookies. QR-only requests fail with 400. Only vacancy and fresh unowned claims can create a ticket. Store the original payload including claim and retry it unchanged. The claim is a concurrency check, insufficient for authorization without the bound cookie. Active QR and current proof are required for receipt replay. A stale or unauthorized claim returns 409 `stale_revision`. Reconcile and preserve the cart for deliberate review. A new key does not authorize additional rounds. No legacy status change or confirm-and-prepare is available on a session ticket.
+
+**Existing checkout contract** (applies unchanged with the master flag off).
 
 Creates a normalized dine-in order from the saved, reviewed catalog. The registered-table customer checkout calls this endpoint, but order intake remains disabled by default. Requests must be same-origin JSON over HTTPS in production and are rate-limited per client IP.
 
@@ -56,6 +64,10 @@ Resolves an opaque table QR token server-side and renders the menu and customer 
 The development-only browser harness uses synthetic data and a mocked transport; it is not a production persistence test. Checkout controls may be present in a valid table context while the server intake flag is disabled; submissions remain rejected until the server flag is explicitly enabled.
 
 ## Admin and session routes
+
+### GET and POST /api/admin/ownership/reset
+
+M02 staff only. GET with `?tableId=<UUID>` returns the current owned table context as tableId, visitId, generation and expectedRevision (both counters as decimal strings). No credential data. POST that exact JSON object plus `confirmed: true` with the standard 32-byte Base64URL Idempotency-Key. Same origin, 8 KiB maximum, 120 per IP per ten minutes. Both operations require current device-backed staff authentication. The response to a successful reset or matching authorized retry contains resourceId, revision and status 200. Reuse the same key on lost response. Changed input, different stale commands and wrong occupancy conflict (409). A repeated reset receipt never revokes a replacement owner. No staff UI yet.
 
 ### GET /api/me
 

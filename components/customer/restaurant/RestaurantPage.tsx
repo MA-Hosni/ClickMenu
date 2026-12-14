@@ -23,18 +23,21 @@ export default function RestaurantPage({
   dineInTableToken,
   initialCatalog,
   intakeEnabled = true,
+  sessionCheckout = false,
 }: {
   menuOnly?: boolean;
   tableLabel?: string;
   dineInTableToken?: string;
   initialCatalog?: Catalog;
   intakeEnabled?: boolean;
+  sessionCheckout?: boolean;
 }) {
   const dineInMode = Boolean(dineInTableToken);
   const storefront = useStorefront(tableLabel, initialCatalog, dineInTableToken);
   const [cartOpen, setCartOpen] = useState(false);
   const restaurantName = storefront.catalog.settings.name || "The Hood";
   const dineInCheckout = useDineInCheckout({
+    sessionCheckout,
     tableToken: dineInTableToken ?? "",
     menuItems: storefront.catalog.items,
     cart: storefront.cart,

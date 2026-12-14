@@ -1,9 +1,11 @@
 import "server-only";
 
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { hasDatabaseRows } from "../../db/result";
+import { withDatabaseTransaction } from "../../db/transaction";
+import { enabled } from "../realtime/ably";
 import { getDb } from "../../db";
-import { restaurantTables } from "../../db/schema";
+import { restaurantTables, visitTables } from "../../db/schema";
 import type {
   RestaurantTable,
   RestaurantTableStore,
@@ -72,6 +74,18 @@ export function createRestaurantTableStore(): RestaurantTableStore {
       return hasDatabaseRows(result);
     },
     async update(id: string, changes: TableChanges, updatedAt: number, expectedStatus?: RestaurantTable["qrStatus"]) {
+      if (changes.qrStatus === "inactive" && enabled()) {
+        return withDatabaseTransaction(async tx => {
+          const [row] = await tx.select({ status: restaurantTables.qrStatus }).from(restaurantTables)
+            .where(eq(restaurantTables.id, id)).for("update");
+          if (!row || (expectedStatus && row.status !== expectedStatus)) return false;
+          const [occupied] = await tx.select({ id: visitTables.id }).from(visitTables)
+            .where(and(eq(visitTables.tableId, id), isNull(visitTables.releasedAt)));
+          if (occupied) return false;
+          await tx.update(restaurantTables).set({ ...changes, updatedAt, occupancyGeneration: sql`occupancy_generation + 1` }).where(eq(restaurantTables.id, id));
+          return true;
+        });
+      }
       const [row] = await db
         .update(restaurantTables)
         .set({ ...changes, updatedAt })

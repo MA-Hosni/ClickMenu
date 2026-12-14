@@ -41,7 +41,7 @@ export type DineInPendingStatus = "loading" | "none" | "retryable" | "terminal-c
 export type DineInSubmitState =
   | { kind: "idle" }
   | { kind: "submitting" }
-  | { kind: "error"; reason: "intake-disabled" | "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" | "terminal-storage" | "coordination" | "operation-changed" };
+  | { kind: "error"; reason: "ownership-changed" | "intake-disabled" | "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" | "terminal-storage" | "coordination" | "operation-changed" };
 
 interface CheckoutState {
   ownerToken: string;
@@ -124,6 +124,7 @@ export function useDineInCheckout({
   cart,
   setCart,
   storefrontReady,
+  sessionCheckout = false,
   submitOperation = postDineInSubmission,
 }: {
   tableToken: string;
@@ -131,9 +132,48 @@ export function useDineInCheckout({
   cart: CartItem[];
   setCart: (cart: CartItem[]) => void;
   storefrontReady: boolean;
+  sessionCheckout?: boolean;
   submitOperation?: typeof postDineInSubmission;
 }) {
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
+  const [context, setContext] = useState<{ token: string; state: string; claim?: string } | null>(null);
+  const observed = sessionCheckout && context?.token === tableToken ? context : null;
+  const refreshContext = useCallback(async (review = false) => {
+    if (!sessionCheckout || !isRegisteredTableToken(tableToken)) return;
+    try {
+      await withDineInTableLock(tableToken, async () => {
+        const response = await fetch("/api/dine-in/context", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tableToken }),
+        });
+        if (!response.ok) throw new Error("Context unavailable");
+        const { state, claim } = await response.json();
+        setContext(current => {
+          // Focus/reconnect must not turn a stale cart into a new claim.
+          if (!review && current?.token === tableToken && claim &&
+              (current.state === "changed" || (current.claim && current.claim !== claim)))
+            return { token: tableToken, state: "changed" };
+          return { token: tableToken, state, claim };
+        });
+      });
+    } catch {
+      setContext(current => current?.token === tableToken && (current.claim || current.state === "changed")
+        ? current : { token: tableToken, state: "unavailable" });
+    }
+  }, [sessionCheckout, tableToken]);
+
+  useEffect(() => {
+    if (!sessionCheckout) return;
+    const refresh = () => { void refreshContext(); };
+    refresh();
+    window.addEventListener("online", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [refreshContext, sessionCheckout]);
+
   const storageReadGeneration = useRef(0);
   const activeState = state.ownerToken === tableToken ? state : emptyState(tableToken);
   const ready = activeState.ready && storefrontReady;
@@ -226,6 +266,7 @@ export function useDineInCheckout({
     updateOwnedState(ownerToken, (current) => ({ ...current, submitState: { kind: "submitting" } }));
     const result = await submitOperation(operation);
     if (!result.receipt) {
+      if (result.error === "ownership-changed") void refreshContext();
       if (result.error === "idempotency-conflict") {
         const storage = getDineInStorage();
         const persisted = await markPendingDineInTerminal(storage, ownerToken, operation);
@@ -243,6 +284,7 @@ export function useDineInCheckout({
       return;
     }
 
+    if (sessionCheckout) setContext({ token: ownerToken, state: "owner" });
     persistTrackingCapability(result.receipt.orderId, result.receipt.trackingToken);
     const orderHistory = await rememberDineInOrderInSession(getDineInStorage(), ownerToken, {
       orderId: result.receipt.orderId,
@@ -261,7 +303,7 @@ export function useDineInCheckout({
       orderHistory,
       submitState: { kind: "idle" },
     }));
-  }, [submitOperation, updateOwnedState]);
+  }, [refreshContext, sessionCheckout, submitOperation, updateOwnedState]);
 
   const acknowledgeReceipt = useCallback(async () => {
     const receipt = activeState.receipt;
@@ -299,6 +341,7 @@ export function useDineInCheckout({
   }, [activeState, setCart, tableToken, updateOwnedState]);
 
   const submit = useCallback(async () => {
+    if (sessionCheckout && (observed?.state === "other" || (!activeState.pending && !observed?.claim))) return;
     if (!ready || !canSubmitWithPendingState(activeState.pendingStatus) ||
       activeState.submitState.kind === "submitting" || activeState.receipt) return;
     if (activeState.submitState.kind === "error" &&
@@ -336,6 +379,7 @@ export function useDineInCheckout({
         }
         let operation: PendingDineInSubmission;
         try {
+          if (observed?.claim) payload.payload.claim = observed.claim;
           operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload.payload);
         } catch {
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "storage" } }));
@@ -351,7 +395,7 @@ export function useDineInCheckout({
     } catch {
       updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "coordination" } }));
     }
-  }, [activeState, applyStorageState, cart, menuItems, ready, send, tableToken, updateOwnedState]);
+  }, [activeState, applyStorageState, cart, menuItems, observed, ready, send, sessionCheckout, tableToken, updateOwnedState]);
 
   const reloadPending = useCallback(async () => {
     try {
@@ -456,6 +500,8 @@ export function useDineInCheckout({
 
   return {
     ready,
+    ownership: sessionCheckout ? observed?.state ?? "loading" : null,
+    refreshContext: () => refreshContext(true),
     pendingStatus: activeState.pendingStatus,
     pending: activeState.pending,
     completedOrderId: activeState.completedOrderId,
