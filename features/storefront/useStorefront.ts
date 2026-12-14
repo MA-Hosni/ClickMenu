@@ -10,7 +10,7 @@ import {
 } from "../../lib/cart";
 import { useLocale } from "../../lib/use-locale";
 import { copy } from "./i18n/copy";
-import { getDineInStorage, loadDineInCart, saveDineInCart } from "./dine-in-order";
+import { getDineInStorage, loadDineInCart, saveDineInCart, tableCartStorageKey, withDineInTableLock } from "./dine-in-order";
 
 
 const RESTAURANT_KEY = "the-hood";
@@ -32,6 +32,7 @@ export function useStorefront(
   tableContext = "",
   initialCatalog?: Catalog,
   dineInTableToken?: string,
+  sessions = false,
 ) {
   const [catalog, setCatalog] = useState<Catalog>(
     () => initialCatalog ?? createEmptyCatalog(),
@@ -108,7 +109,7 @@ export function useStorefront(
   }, [cartScope, dineInTableToken, initialCatalog, reloadCount, tableContext]);
 
   useEffect(() => {
-    if (!cartStateCanPersist(cartState, loadedScope, cartScope)) return;
+    if (sessions || !cartStateCanPersist(cartState, loadedScope, cartScope)) return;
     const storage = getDineInStorage();
     if (storage) {
       if (dineInTableToken) void saveDineInCart(storage, dineInTableToken, cartState.items);
@@ -116,7 +117,32 @@ export function useStorefront(
         try { storage.setItem(cartScope, JSON.stringify(cartState.items)); } catch {}
       }
     }
-  }, [cartScope, cartState, dineInTableToken, loadedScope]);
+  }, [cartScope, cartState, dineInTableToken, loadedScope, sessions]);
+
+  useEffect(() => {
+    if (!sessions || !dineInTableToken) return;
+    const storage = getDineInStorage();
+    if (!storage) return;
+    const sync = async (event: StorageEvent) => {
+      if (event.key !== await tableCartStorageKey(dineInTableToken)) return;
+      const items = await loadDineInCart(storage, dineInTableToken);
+      setCartState(current => current.scope === cartScope ? { scope: cartScope, items } : current);
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [cartScope, dineInTableToken, sessions]);
+
+  const editCart = useCallback((change: (items: CartItem[]) => CartItem[]) => {
+    const apply = () => setCartState(current => current.scope === cartScope
+      ? { scope: cartScope, items: change(current.items) } : current);
+    const storage = getDineInStorage();
+    if (!sessions || !storage || !dineInTableToken) return apply();
+    void withDineInTableLock(dineInTableToken, async () => {
+      const items = change(await loadDineInCart(storage, dineInTableToken));
+      await saveDineInCart(storage, dineInTableToken, items);
+      setCartState(current => current.scope === cartScope ? { scope: cartScope, items } : current);
+    }).catch(apply);
+  }, [cartScope, dineInTableToken, sessions]);
 
   useEffect(() => {
     if (!notice) return;
@@ -126,18 +152,14 @@ export function useStorefront(
 
   const addItem = useCallback(
     (item: MenuItem, optionIds: string[] = [], quantity = 1) => {
-      setCartState((current) => current.scope === cartScope
-        ? { scope: cartScope, items: addCartItem(current.items, item, optionIds, quantity) }
-        : current);
+      editCart(items => addCartItem(items, item, optionIds, quantity));
       setNotice(t.saved);
     },
-    [cartScope, setCartState, t.saved],
+    [editCart, t.saved],
   );
   const changeQuantity = useCallback((key: string, quantity: number) => {
-    setCartState((current) => current.scope === cartScope
-      ? { scope: cartScope, items: updateCartQuantity(current.items, key, quantity) }
-      : current);
-  }, [cartScope, setCartState]);
+    editCart(items => updateCartQuantity(items, key, quantity));
+  }, [editCart]);
   const clearCart = useCallback(() => {
     setCartState((current) => current.scope === cartScope
       ? { scope: cartScope, items: [] }

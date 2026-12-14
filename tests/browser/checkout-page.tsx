@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import CheckoutBrowserHarness from "./CheckoutBrowserHarness";
 import { isLoopbackBrowserTestRequest } from "./request-guard";
 
-const syntheticTokens = new Set(["A".repeat(43), "C".repeat(43), "D".repeat(43)]);
+const syntheticTokens = new Set(["A".repeat(43), "C".repeat(43), "D".repeat(43), "E".repeat(43), "F".repeat(43)]);
 
 export default async function CheckoutBrowserPage({ params }: { params: Promise<{ token: string }> }) {
   if (process.env.NODE_ENV !== "development" || process.env.CLICKMENU_CHECKOUT_BROWSER_TEST !== "1")

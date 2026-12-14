@@ -4,6 +4,7 @@ import { enforceLimit } from "../../../../lib/rate-limit"
 import { clientIp, postgresRateLimitStore } from "../../../../lib/rate-limit-store"
 import { enabled } from "../../../../features/realtime/ably"
 import { hashTableToken } from "../../../../features/tables/table-operations"
+import { readBill } from "../../../../features/orders/session"
 import { lockSeat, observeSeat } from "../../../../features/orders/ownership"
 
 export async function POST(request: Request) {
@@ -14,12 +15,20 @@ export async function POST(request: Request) {
     await enforceLimit(postgresRateLimitStore(), "orderTrackingPerIp", "context:" + clientIp(request))
     const body = await readBoundedJson(request, 8192)
     if (!body || typeof body !== "object" || !("tableToken" in body) ||
-        typeof body.tableToken !== "string" || Object.keys(body).length !== 1) throw new ApiError("invalid_request", 400)
+        typeof body.tableToken !== "string" || Object.keys(body).some(k => k !== "page" && k !== "tableToken")) throw new ApiError("invalid_request", 400)
     const qrHash = hashTableToken(body.tableToken)
     if (!qrHash) throw new ApiError("table_unavailable", 404)
-    const result = await withDatabaseTransaction(async tx =>
-      observeSeat(tx, await lockSeat(tx, { qrHash }), request.headers.get("cookie") ?? "", requestIsSecure(request)))
-    const response = jsonResponse({ state: result.state, claim: result.claim })
+    const page = "page" in body ? body.page : 0
+    if (typeof page !== "number" || !Number.isSafeInteger(page) || page < 0 || page > 214748364)
+      throw new ApiError("invalid_request", 400)
+    const result = await withDatabaseTransaction(async tx => {
+      const seat = await lockSeat(tx, { qrHash })
+      const access = await observeSeat(tx, seat, request.headers.get("cookie") ?? "", requestIsSecure(request))
+      const session = seat.active ? await readBill(tx, seat.active.visit, access.state === "owner", page) : null
+      return { ...access, session }
+    })
+    const response = jsonResponse({ state: result.state, claim: result.claim, session: result.session })
+    response.headers.set("Cache-Control", "private, no-store")
     for (const cookie of result.cookies ?? []) response.headers.append("Set-Cookie", cookie)
     return response
   } catch (error) {

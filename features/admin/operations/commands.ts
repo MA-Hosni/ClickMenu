@@ -11,7 +11,7 @@ import { recordActivity } from "./activity"
 import { dispatchSessions } from "../../realtime/outbox"
 import { enabled } from "../../realtime/ably"
 
-type Outcome = { resourceId: string; revision: number; status: 200 | 201 | 202 }
+type Outcome = { unchanged?: boolean; resourceId: string; revision: number; status: 200 | 201 | 202 }
 type Command = {
   cookie: string | null
   key: string | null
@@ -24,20 +24,33 @@ type Command = {
   execute(tx: DatabaseTransaction, commandId: string): Promise<Outcome>
 }
 
-// For retryable staff commands only. Authentication and order recovery have separate contracts.
 export async function runStaffCommand(command: Command) {
+  const result = await runCommand(command, "admin:1", async tx => {
+    const staff = await authorizeStaff(tx, command.cookie)
+    await command.authorize(tx)
+    return { actorScope: "admin:1", deviceRef: staff.deviceId, actorKind: "staff" }
+  })
+  await dispatchSessions()
+  return result
+}
+
+// The lock namespace is known before taking any domain locks. The actual
+// receipt scope is always derived server-side after authorization.
+export async function runCommand(
+  command: Omit<Command, "authorize" | "cookie">,
+  namespace: string,
+  authorize: (tx: DatabaseTransaction) => Promise<{ actorScope: string; deviceRef: string; actorKind: string }>
+) {
   if (!enabled()) throw new ApiError("not_found", 404)
   const keyDigest = hashIdempotencyKey(command.key)
   if (!keyDigest || (command.reason && [...command.reason].length > 500))
     throw new ApiError("invalid_request", 400)
-  const actorScope = "admin:1"
   const { operation, targetKind, reason } = command
   const requestDigest = await sha256(JSON.stringify([targetKind, reason ?? null, command.canonical]))
-  const lock = JSON.stringify([actorScope, operation, keyDigest])
-  const outcome = await withDatabaseTransaction(async (tx) => {
+  const lock = JSON.stringify([namespace, operation, keyDigest])
+  return withDatabaseTransaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`)
-    const staff = await authorizeStaff(tx, command.cookie)
-    await command.authorize(tx)
+    const { actorScope, deviceRef, actorKind } = await authorize(tx)
     const [saved] = await tx
       .select()
       .from(receipts)
@@ -54,7 +67,7 @@ export async function runStaffCommand(command: Command) {
     }
     const id = randomUUID()
     // The operation owns domain checks, expected revision and any required invalidations in tx.
-    const { resourceId, revision, status } = await command.execute(tx, id)
+    const { resourceId, revision, status, unchanged } = await command.execute(tx, id)
     if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("Invalid revision")
     await tx
       .insert(receipts)
@@ -69,9 +82,9 @@ export async function runStaffCommand(command: Command) {
         resultRevision: revision,
         responseCode: status,
       })
-    await recordActivity(tx, {
-      actorKind: "staff",
-      deviceRef: staff.deviceId,
+    if (!unchanged) await recordActivity(tx, {
+      actorKind,
+      deviceRef,
       action: operation,
       targetKind,
       targetId: resourceId,
@@ -81,6 +94,4 @@ export async function runStaffCommand(command: Command) {
     })
     return { resourceId, revision: String(revision), status }
   })
-  await dispatchSessions()
-  return outcome
 }

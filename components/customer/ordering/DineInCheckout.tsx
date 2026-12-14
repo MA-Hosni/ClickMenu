@@ -11,6 +11,7 @@ import { isDineInIntakeUnavailable, isTerminalDineInSubmissionError, reconcileDi
 import type { useDineInCheckout } from "../../../features/storefront/useDineInCheckout";
 import { copy } from "../../../features/storefront/i18n/copy";
 import { loadTrackingCapability, trackingLink } from "../../../features/storefront/order-tracking";
+import SessionBill from "./SessionBill";
 import Modal from "../shared/Modal";
 import DishPhoto from "../shared/DishPhoto";
 import { Input } from "../../ui/input";
@@ -42,7 +43,7 @@ export default function DineInCheckout({
   const totals = reconcileDineInCart(cart, catalog.items);
   const locked = Boolean(checkout.pending) || checkout.submitState.kind === "submitting";
   const ownershipMessage = checkout.ownership === "other" ? t.dineOtherDevice
-    : checkout.ownership === "owner" && !checkout.pending ? t.dineThisDevice
+    : checkout.ownership === "loading" ? t.trackingLoading
     : checkout.ownership === "changed" ? t.dineOwnershipChanged
     : checkout.ownership === "unavailable" ? t.dineErrorUnavailable : "";
   const orderingAvailable = !ownershipMessage && checkout.ownership !== "loading" && !isDineInIntakeUnavailable(
@@ -58,14 +59,14 @@ export default function DineInCheckout({
     "rate-limit": t.dineErrorRateLimit,
     "table-unavailable": t.dineErrorTableUnavailable,
     invalid: t.dineErrorInvalid,
-    network: t.dineErrorNetwork,
+    network: typeof navigator !== "undefined" && !navigator.onLine ? t.offlineOrder : t.dineErrorNetwork,
     server: t.dineErrorServer,
     storage: t.dineErrorStorage,
     "terminal-storage": t.dineErrorTerminalStorage,
     coordination: t.dineErrorCoordination,
     "operation-changed": t.dineErrorOperationChanged,
   }[checkout.submitState.reason];
-  const canStart = !checkout.ownership || checkout.ownership === "available" || checkout.ownership === "unowned";
+  const canStart = !checkout.ownership || checkout.ownership === "owner" || checkout.ownership === "available" || checkout.ownership === "unowned";
   const terminalError = checkout.submitState.kind === "error" && isTerminalDineInSubmissionError(checkout.submitState.reason);
 
   async function saveOrShareTrackingLink(orderId: string, token: string, share: boolean) {
@@ -80,7 +81,7 @@ export default function DineInCheckout({
   }
 
   function tableOrderHistory() {
-    if (!checkout.orderHistory.length || typeof window === "undefined") return null;
+    if (checkout.ownership || !checkout.orderHistory.length || typeof window === "undefined") return null;
     try {
       const orders = checkout.orderHistory.flatMap((entry) => {
         const token = loadTrackingCapability(window.localStorage, entry.orderId);
@@ -168,7 +169,7 @@ export default function DineInCheckout({
         <section className="grid gap-4 px-6 pt-7 pb-8" role="status">
           <h3>{t.dineReceiptTitle}</h3>
           <p>{t.dineReceiptAcknowledgedElsewhere}</p>
-          {checkout.completedOrderId && <p>{t.dineOrderIdLabel}: <code>{checkout.completedOrderId}</code></p>}
+          {!checkout.ownership && checkout.completedOrderId && <p>{t.dineOrderIdLabel}: <code>{checkout.completedOrderId}</code></p>}
           {tableOrderHistory()}
           {canStart && <Button variant="unstyled" className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" type="button" onClick={() => void orderSomethingElse()}>{t.orderSomethingElse}</Button>}
         </section>
@@ -254,6 +255,7 @@ export default function DineInCheckout({
           </Button>
         </div>
       )}
+      {checkout.session && <SessionBill checkout={checkout} language={language} />}
     </Modal>
   );
 }

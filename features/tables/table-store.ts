@@ -36,6 +36,11 @@ export function createRestaurantTableStore(): RestaurantTableStore {
         .select({
           id: restaurantTables.id,
           label: restaurantTables.label,
+          ...(enabled() ? { billRequested: sql<boolean>`exists (
+            select 1 from visit_tables a join table_visits v on v.id=a.visit_id
+            where a.table_id=restaurant_tables.id and a.released_at is null
+              and v.state='open' and v.requested_at is not null
+          )` } : {}),
           qrStatus: restaurantTables.qrStatus,
           qrVersion: restaurantTables.qrVersion,
           createdAt: restaurantTables.createdAt,

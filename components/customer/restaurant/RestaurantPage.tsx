@@ -33,7 +33,7 @@ export default function RestaurantPage({
   sessionCheckout?: boolean;
 }) {
   const dineInMode = Boolean(dineInTableToken);
-  const storefront = useStorefront(tableLabel, initialCatalog, dineInTableToken);
+  const storefront = useStorefront(tableLabel, initialCatalog, dineInTableToken, sessionCheckout);
   const [cartOpen, setCartOpen] = useState(false);
   const restaurantName = storefront.catalog.settings.name || "The Hood";
   const dineInCheckout = useDineInCheckout({
@@ -67,7 +67,7 @@ export default function RestaurantPage({
         restaurantName={restaurantName}
         language={storefront.language}
         itemCount={storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}
-        showCart={dineInMode && (storefront.cart.length > 0 || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0)}
+        showCart={dineInMode && (sessionCheckout || storefront.cart.length > 0 || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0)}
         onLanguageChange={changeLanguage}
         onOpenCart={() => setCartOpen(true)}
       />
@@ -107,7 +107,7 @@ export default function RestaurantPage({
         >
           {storefront.cart.length > 0 && <span className="flex items-center justify-center size-7.75 rounded-full bg-primary-veil">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
           <span className="min-w-0 flex-1">{dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
-          {!dineInCheckout.receipt && !dineInCheckout.pending && orderTotals.subtotalMillimes !== null && (
+          {!dineInCheckout.receipt && !dineInCheckout.pending && storefront.cart.length > 0 && orderTotals.subtotalMillimes !== null && (
             <span className="shrink-0 whitespace-nowrap">{formatTndPrice(orderTotals.subtotalMillimes, storefront.language)}</span>
           )}
           <ArrowRight size={19} />

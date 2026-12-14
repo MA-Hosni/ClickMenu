@@ -250,7 +250,8 @@ export async function rememberDineInOrderInSession(
 
 export async function loadDineInCart(storage: StringStorage, tableToken: string): Promise<CartItem[]> {
   try {
-    return restoreDineInCart(JSON.parse(storage.getItem(await tableCartStorageKey(tableToken)) || "[]"));
+    const saved = JSON.parse(storage.getItem(await tableCartStorageKey(tableToken)) || "[]");
+    return restoreDineInCart(Array.isArray(saved) ? saved : saved?.items);
   } catch {
     return [];
   }
@@ -258,10 +259,27 @@ export async function loadDineInCart(storage: StringStorage, tableToken: string)
 
 export async function saveDineInCart(storage: StringStorage, tableToken: string, cart: CartItem[]): Promise<void> {
   try {
-    storage.setItem(await tableCartStorageKey(tableToken), JSON.stringify(cart));
+    const key = await tableCartStorageKey(tableToken);
+    let consumed: string | undefined;
+    try { consumed = JSON.parse(storage.getItem(key) || "null")?.consumed; } catch { /* Replace malformed cart data. */ }
+    storage.setItem(key, JSON.stringify(consumed ? { consumed, items: cart } : cart));
   } catch {
     // Browser storage can be unavailable in private/restricted browsing modes.
   }
+}
+
+// Under the table Web Lock, persist the remaining draft and the operation
+// it consumed atomically. Replaying an unacknowledged receipt cannot subtract twice.
+export async function consumeSubmittedCart(storage: StringStorage, token: string, operation: PendingDineInSubmission) {
+  const key = await tableCartStorageKey(token);
+  const saved = JSON.parse(storage.getItem(key) || "[]");
+  const consumed = await deriveTableStorageId(operation.idempotencyKey);
+  if (saved?.consumed === consumed) return;
+  const submitted = cartFromDineInPayload(operation.payload);
+  const items = restoreDineInCart(Array.isArray(saved) ? saved : saved?.items).map(line => ({
+    ...line, quantity: line.quantity - (submitted.find(s => s.key === line.key)?.quantity ?? 0),
+  })).filter(line => line.quantity > 0);
+  storage.setItem(key, JSON.stringify({ consumed, items }));
 }
 
 function hasOnlyKeys(value: Record<string, unknown>, allowed: string[]): boolean {
