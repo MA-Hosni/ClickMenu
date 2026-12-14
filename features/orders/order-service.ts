@@ -2,7 +2,7 @@ import "server-only";
 
 import { enabled } from "../realtime/ably";
 import type { DatabaseTransaction } from "../../db/transaction";
-import { authorizeReplay, claimSeat, lockSeat, orderIntent, recordInitialOrder, stale, type CheckoutProof } from "./ownership";
+import { authorizeReplay, claimSeat, lockSeat, orderIntent, recordOrder, stale, type CheckoutProof } from "./ownership";
 import { randomUUID } from "node:crypto";
 import { upgradeStoredCatalog } from "../catalog/catalog-validation";
 import {
@@ -312,7 +312,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
         )
           throw new Error("The persisted order totals failed verification.");
 
-        if (binding) await recordInitialOrder(transaction, items, binding.deviceRef, createdAt);
+        if (binding) await recordOrder(transaction, items, binding.deviceRef, createdAt, binding.action);
         return {
           orderId: id,
           trackingToken,

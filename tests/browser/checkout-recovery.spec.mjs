@@ -104,6 +104,48 @@ test("competing phones keep the losing cart and cannot resubmit into an owned ta
   } finally { await second.context.close(); }
 });
 
+test("shared Wi-Fi coalesces lifecycle bursts and honors Retry-After without rebinding the cart", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await page.clock.install();
+  let reads = 0;
+  const gate = Promise.withResolvers();
+  await isolated.context.route("**/api/dine-in/context", async route => {
+    reads++;
+    if (reads === 1) await gate.promise;
+    if (reads === 2) return route.fulfill({ status: 429, headers: { "Retry-After": "60" }, json: {} });
+    return route.fulfill({ json: reads === 1 ? { state: "owner", claim: "a".repeat(64) }
+      : { state: "unowned", claim: "b".repeat(64) } });
+  });
+  const burst = () => page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("online"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.goto(`/browser-test/checkout/${"D".repeat(43)}`);
+  await openCheckout(page, { addItem: true });
+  await expect.poll(() => reads).toBe(1);
+  await burst();
+  gate.resolve();
+  const place = page.getByRole("button", { name: "Place dine-in order" });
+  await expect(place).toBeEnabled();
+  await burst();
+  assert.equal(reads, 1);
+  await page.clock.fastForward(15000);
+  await expect(page.getByText(/Orders and bill are temporarily unavailable/)).toBeVisible();
+  await expect(place).toBeDisabled();
+  await page.clock.fastForward(50000);
+  await burst();
+  await page.getByRole("button", { name: "Check ordering access" }).click();
+  assert.equal(reads, 2);
+  await page.clock.fastForward(15000);
+  await burst();
+  await expect(page.getByText(/Ordering access changed/)).toBeVisible();
+  await expect(place).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
+  assert.equal(reads, 3);
+  assert.equal(isolated.requests.length, 0);
+});
+
 test("parallel tabs and reload retain the original claim for a lost response", async ({ isolated }) => {
   const token = "D".repeat(43);
   const claim = "e".repeat(64);
@@ -123,6 +165,96 @@ test("parallel tabs and reload retain the original claim for a lost response", a
   assert.equal(JSON.parse(isolated.requests[0].body).claim, claim);
   assert.deepEqual(isolated.requests[1], isolated.requests[0]);
   isolated.assertIsolated();
+});
+
+test("owner continues shopping, retries round two and controls a bill shared with another phone", async ({ isolated, browser }) => {
+  const viewer = await createBrowserSession(browser);
+  const token = "D".repeat(43);
+  let requested = false, cancelled = false;
+  const actions = [];
+  try {
+    for (const phone of [isolated, viewer]) {
+      await phone.context.route("**/api/dine-in/context", route => {
+        const owner = phone === isolated;
+        const count = new Set(isolated.requests.map(r => r.key)).size;
+        const rounds = Array.from({ length: count }, (_, i) => ({
+          number: i + 1, time: 1800000000000 + i, status: i === 0 && cancelled ? "cancelled" : "pending",
+          items: [{ name: "Coffee", quantity: 1, total: 4000, unit: 4000, options: [] }], total: 4000,
+          ...(owner && (!cancelled || i) ? { cancel: { ticket: firstOrderId, revision: "1" } } : {}),
+        }));
+        return route.fulfill({ json: {
+          state: !count ? "available" : owner ? "owner" : "other",
+          claim: owner ? (count ? "b" : "a").repeat(64) : undefined,
+          session: count ? { page: 0, count, rounds, accepted: 0, pending: (count - Number(cancelled))*4000, requested } : null,
+        } });
+      });
+    }
+    await isolated.context.route("**/api/dine-in/session", route => {
+      const { action } = route.request().postDataJSON();
+      actions.push(action);
+      if (action === "request") requested = true;
+      else cancelled = true;
+      return route.fulfill({ json: { revision: "2" } });
+    });
+    const a = await newPage(isolated, token);
+    await openCheckout(a, { addItem: true });
+    await submitOrder(a);
+    await a.getByRole("button", { name: "Request bill" }).click();
+    await expect(a.getByText("Bill requested")).toBeVisible();
+    const b = await newPage(viewer, token);
+    await openCheckout(b);
+    await expect(b.getByText("Orders and bill")).toBeVisible();
+    await expect(b.getByText(/Coffee × 1/)).toBeVisible();
+    await expect(b.getByRole("button", { name: "Cancel this order" })).toHaveCount(0);
+    await a.getByRole("button", { name: "Cancel this order" }).click();
+    await expect(a.getByText("This order was cancelled.")).toBeVisible();
+    await a.getByRole("button", { name: "Order something else" }).click();
+    await openCheckout(a, { addItem: true });
+    isolated.setResponder(() => ({ status: 500, body: {} }));
+    await a.getByRole("button", { name: "Place dine-in order" }).click();
+    await expect(a.getByRole("button", { name: /Retry/ })).toBeEnabled();
+    await a.reload();
+    await openCheckout(a);
+    isolated.setResponder(null);
+    await a.getByRole("button", { name: /Retry/ }).click();
+    await expect(a.getByText(/Coffee × 1/)).toHaveCount(2);
+    assert.deepEqual(isolated.requests[1], isolated.requests[2]);
+    assert.notEqual(isolated.requests[0].key, isolated.requests[1].key);
+    assert.equal(JSON.parse(isolated.requests[1].body).items.length, 1);
+    assert.deepEqual(actions, ["request", "cancel"]);
+    viewer.assertIsolated();
+    isolated.assertIsolated();
+  } finally { await viewer.context.close(); }
+});
+
+for (const [letter, label] of [["E", "Commandes et addition"], ["F", "الطلبات والحساب"]]) {
+  test("shared bill in " + label, async ({ isolated }) => {
+    await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
+      json: { state: "other", session: { accepted: 1000, pending: 0, requested: false, rounds: [], count: 0, page: 0 } },
+    }));
+    const page = await newPage(isolated, letter.repeat(43));
+    await openCheckout(page);
+    await expect(page.getByText(label)).toBeVisible();
+    await expect(page.locator("main")).toHaveAttribute("dir", letter === "F" ? "rtl" : "ltr");
+  });
+}
+
+test("offline round stays frozen until a deliberate online retry", async ({ isolated }) => {
+  const token = "D".repeat(43);
+  await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
+    json: { state: "owner", claim: "b".repeat(64) },
+  }));
+  const page = await newPage(isolated, token);
+  await openCheckout(page, { addItem: true });
+  await isolated.context.setOffline(true);
+  await page.getByRole("button", { name: "Place dine-in order" }).click();
+  await expect(page.getByText(/Offline\. Your saved order/)).toBeVisible();
+  const frozen = await readPrimary(page, token);
+  assert.equal(isolated.requests.length, 0);
+  await isolated.context.setOffline(false);
+  await page.getByRole("button", { name: /Retry/ }).click();
+  await expect(page.getByRole("heading", { name: "Order received", exact: true })).toBeVisible();
+  assert.deepEqual(isolated.requests, [{ key: frozen.idempotencyKey, body: frozen.payloadJson }]);
 });
 
 async function newPage(session, token = tokenA) {

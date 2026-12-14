@@ -10,6 +10,18 @@ Keep hosted flags off. No new migration, key, provider setup or reset. For dispo
 
 Run npm run test:integration:schema with CLICKMENU_TEST_CHROME=1 and installed Chrome for the real cookie restart check. All database targets are disposable. The separate test:browser:checkout harness uses synthetic transport. Never mix enabled and QR-only writers on a session database. Pause intake before rollback, isolate session data and restore only a compatible writer. Do not enable hosted sessions before the [owner cutover](v2/HANDOFF.md#owner-cutover-at-m07). Processing, settlement and release are incomplete.
 
+### M03 isolated rehearsal
+
+Use the M02 prerequisites and existing keys. No additional migration or service. Test with two isolated browser profiles and one active QR. Verify a second owner round, viewer redaction, pending cancellation and a bill request followed by another order. Verify the staff indicator via authenticated GET /api/admin/tables. Use test fixtures for future statuses and turnover. The current customer fallback uses bounded context reads with no customer Ably grants. Keep hosted flags off and do not mix writers. Pause intake before rollback. Preserve current visit data and use a compatible session writer.
+
+#### Shared Wi-Fi context budget
+
+Twenty active visible browsers at four scheduled reads per minute generate 80/minute or 800/ten minutes before and after the fix. The old tracking-sized context bucket rejected request 601 at 450 seconds with 150 seconds to wait. The separate context bucket allows 240/minute per trusted IP, leaving 160/minute for arrivals, navigation, checkout reconciliation and lifecycle events at that baseline. A focus, visibility and reconnect burst during one read adds zero requests. Existing tracking and write limits are independent and unchanged.
+
+The aggregate guard charges before parsing and bounds QR lookups even for changing tokens. Invalid QR strings and missing or inactive tables also cost one failure against 120/IP/ten minutes. A well-formed unknown token still needs a lookup to distinguish it from a legitimate scan. Exhausting the failure bucket alone leaves valid customers able to read. Both counters use hashed IP subjects in existing PostgreSQL storage. No per-token counter growth. A saturated aggregate can still throttle everyone behind that IP until the minute resets.
+
+At continuous activity the baseline is 4,800 calls/hour, each with a counter upsert and, for valid requests, a locked context transaction including bill reads for occupied tables. This can keep Neon awake and consume Vercel invocations and egress. The limit is an abuse ceiling, not a free-tier capacity guarantee. Check actual usage with the owner before cutover. No additional service or paid capacity. Keep the 15-second fallback isolated from future M04 invalidations.
+
 ### I03 compatibility before cutover
 
 Keep `CLICKMENU_V2_ENABLED` and `REALTIME_ENABLED` off for existing checkout. Maintain the existing QR and tracking recovery keys, approved catalog and intake setting. No migration or reset is needed to deploy this compatibility fix. Rehearse `npm run test:integration:schema` with Docker PostgreSQL 17. It runs the same authenticated and checkout workflows while retaining rows through each upgrade.

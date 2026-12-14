@@ -71,9 +71,9 @@ export async function checkOwnership(query, staff, profile) {
   const before = await counts()
   await query(`CREATE FUNCTION fail_write() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN RAISE EXCEPTION 'simulated write failure'; END $$`)
-  async function failAt(name, action) {
+  async function failAt(name, action, status = 500) {
     await query("CREATE TRIGGER inject AFTER INSERT ON " + name + " FOR EACH ROW EXECUTE FUNCTION fail_write()")
-    try { assert.equal((await action()).status, 500, name) }
+    try { assert.equal((await action()).status, status, name) }
     finally { await query("DROP TRIGGER inject ON " + name) }
   }
   for (const name of relations) {
@@ -170,6 +170,7 @@ export async function checkOwnership(query, staff, profile) {
     UPDATE visit_tables SET released_at=assigned_at+1;
     UPDATE restaurant_tables SET occupancy_generation=occupancy_generation+1`)
   assert.equal((await send(next)).status, 409)
+  assert.equal((await observe()).session, null)
   const fresh = await observe()
   const duplicates = await race(() => send(fresh), () => send(fresh))
   assert.deepEqual(duplicates.map(r => r.status).sort(), [200, 201])
@@ -197,6 +198,8 @@ export async function checkOwnership(query, staff, profile) {
   assert.equal(state.qr_status, deactivated ? "inactive" : "active")
   assert.equal(state.visit_id === null, deactivated)
 
+  const { checkRounds } = await import("./rounds.mjs")
+  await checkRounds({ query, post, tables, race, staff, key, context, checkout, resetInfo, failAt })
   if (process.env.CLICKMENU_TEST_CHROME === "1") {
     await checkPersistentBrowser(profile, context, checkout, { ...body, tableToken: otherToken })
   }

@@ -68,6 +68,19 @@ it("preserves the exact observed claim through retry and rejects malformed conte
   assert.equal(isTerminalDineInSubmissionError(result.error), true);
 });
 
+it("consumes a confirmed round once without erasing later additions", async () => {
+  const storage = memoryStorage();
+  const payload = { tableToken: tokenA, items: [{ productId: item.id, quantity: 1, optionIds: [] }] };
+  const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload);
+  const [line] = cartFromDineInPayload(payload);
+  await saveDineInCart(storage, tokenA, [{ ...line, quantity: 2 }]);
+  await dine.consumeSubmittedCart(storage, tokenA, operation);
+  assert.deepEqual(await loadDineInCart(storage, tokenA), [line]);
+  await saveDineInCart(storage, tokenA, [{ ...line, quantity: 3 }]);
+  await dine.consumeSubmittedCart(storage, tokenA, operation);
+  assert.equal((await loadDineInCart(storage, tokenA))[0].quantity, 3);
+});
+
 function memoryStorage(initial = new Map()) {
   return {
     values: initial,

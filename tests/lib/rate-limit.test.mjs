@@ -28,6 +28,34 @@ function memoryStore() {
 }
 
 describe("fixed-window rate limits", () => {
+  it("keeps context reads available across two full shared Wi-Fi windows", async () => {
+    const store = memoryStore();
+    const ip = "192.0.2.10";
+    for (const start of [0, 600_000]) {
+      for (let tick = 0; tick < 40; tick++) {
+        const now = start + tick * 15_000;
+        // Twenty active browsers, five more join midway, one extra refresh each minute.
+        const phones = tick < 20 ? 20 : 25;
+        for (let phone = 0; phone < phones; phone++) {
+          await enforceLimit(store, "contextPerIp", ip, now);
+          if (tick % 4 === 0) await enforceLimit(store, "contextPerIp", ip, now);
+        }
+        if (tick === 30) assert.equal((await enforceLimit(store, "orderPerIp", ip, now)).count, 1);
+      }
+    }
+  });
+
+  it("bounds aggregate and invalid reads independently of checkout and tracking", async () => {
+    const store = memoryStore();
+    const ip = "192.0.2.10";
+    for (const [name, limit, delay] of [["contextInvalidPerIp", 120, 600], ["contextPerIp", 240, 60]]) {
+      for (let i = 0; i < limit; i++) await enforceLimit(store, name, ip, 0);
+      await assert.rejects(enforceLimit(store, name, ip, 0), { status: 429, retryAfterSeconds: delay });
+    }
+    for (const name of ["orderTrackingPerIp", "orderPerIp", "contextPerIp"])
+      assert.equal((await enforceLimit(store, name, ip, 60_000)).count, 1);
+  });
+
   it("allows requests 1 through N and rejects N+1 with an upward-rounded reset", async () => {
     const store = memoryStore();
     const now = 898_999;

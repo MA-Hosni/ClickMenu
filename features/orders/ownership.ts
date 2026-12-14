@@ -86,7 +86,8 @@ function fingerprint({ table, active }: Seat, digest: string) {
 export async function observeSeat(tx: DatabaseTransaction, seat: Seat, cookie: string, secure: boolean) {
   const { proofs, prefix } = candidates(seat, cookie, secure)
   const owner = seat.active?.credential
-  if (owner) return { state: proofs.some(p => p.digest === owner.digest) ? "owner" : "other" }
+  if (owner) return proofs.some(p => p.digest === owner.digest)
+    ? { state: "owner", claim: roundIntent(seat, owner.id) } : { state: "other" }
   const state = seat.active ? "unowned" : "available"
   const attrs = "; Path=/; HttpOnly; SameSite=Lax" + (secure ? "; Secure" : "")
   const previous = proofs[0]
@@ -110,8 +111,31 @@ export function authorizeReplay(seat: Seat, proof: CheckoutProof, visitId: strin
   return owner.digest
 }
 
+// Assignment generation and credential ID form the ownership epoch. Ticket
+// changes must not invalidate other deliberate rounds from the same owner.
+function roundIntent({ table, active }: Seat, credentialId: string) {
+  return hash("round", table.id, table.qrHash!, String(table.generation), active!.visit.id,
+    active!.assignment.id, credentialId)
+}
+
+export function requireOwner(seat: Seat, proof: CheckoutProof) {
+  const active = seat.active
+  if (!active?.credential || proof.claim !== roundIntent(seat, active.credential.id)) stale()
+  authorizeReplay(seat, proof, active.visit.id)
+  return active
+}
+
 export async function claimSeat(tx: DatabaseTransaction, seat: Seat, proof: CheckoutProof, now: number) {
-  if (seat.active?.credential) stale()
+  if (seat.active?.credential) {
+    const { visit, assignment, slot, credential } = requireOwner(seat, proof)
+    await tx.update(tableVisits).set({
+      revision: visit.revision + 1, billRevision: visit.billRevision + 1, lastActivityAt: now,
+    }).where(eq(tableVisits.id, visit.id))
+    return {
+      links: { visitId: visit.id, assignmentId: assignment.id, participantId: slot.id },
+      deviceRef: credential.id, digest: credential.digest, action: "ordering.round",
+    }
+  }
   const candidate = candidates(seat, proof.cookie, proof.secure).proofs
     .find(p => fingerprint(seat, p.digest) === proof.claim)
   if (!candidate) stale()
@@ -137,10 +161,10 @@ export async function claimSeat(tx: DatabaseTransaction, seat: Seat, proof: Chec
     id: randomUUID(), createdAt: now, participantId: links.participantId, issuedAt: now, digest: candidate.digest,
   }).onConflictDoNothing().returning({ id: participantCredentials.id })
   if (!bound) stale()
-  return { links, deviceRef: bound.id, digest: candidate.digest }
+  return { links, deviceRef: bound.id, digest: candidate.digest, action: "ordering.claim" }
 }
 
-export async function recordInitialOrder(tx: DatabaseTransaction, items: NewDineInOrderItem[], deviceRef: string, now: number) {
+export async function recordOrder(tx: DatabaseTransaction, items: NewDineInOrderItem[], deviceRef: string, now: number, action: string) {
   const commandId = randomUUID()
   const groups = items.map(item => ({
     id: randomUUID(), createdAt: now, lineId: item.id, quantity: item.quantity, state: "pending", changedAt: now,
@@ -151,7 +175,7 @@ export async function recordInitialOrder(tx: DatabaseTransaction, items: NewDine
     quantity: group.quantity, toState: group.state, actorRef: deviceRef, commandId,
   })))
   await recordActivity(tx, {
-    actorKind: "guest", deviceRef, action: "ordering.claim", targetKind: "order",
+    actorKind: "guest", deviceRef, action, targetKind: "order",
     targetId: items[0].orderId, outcome: "success", commandId,
   })
 }

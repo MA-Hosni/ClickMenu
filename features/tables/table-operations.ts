@@ -24,7 +24,7 @@ export type RestaurantTable = {
   createdAt: number;
   updatedAt: number;
 };
-type RestaurantTableSummary = Omit<RestaurantTable, "qrTokenHash">;
+type RestaurantTableSummary = Omit<RestaurantTable, "qrTokenHash"> & { billRequested?: boolean };
 
 export type TableChanges = { label?: string; qrStatus?: RestaurantTableQrStatus };
 
@@ -209,7 +209,9 @@ export function createTableOperations(
 
   return {
     async list() {
-      return (await store.list()).map(publicTable);
+      return (await store.list()).map(row => ({ ...publicTable(row),
+        ...(row.billRequested === undefined ? {} : { billRequested: row.billRequested }),
+      }));
     },
 
     async create(value: unknown) {
