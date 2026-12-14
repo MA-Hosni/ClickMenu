@@ -11,21 +11,25 @@ export interface DineInOrderApiDependencies {
   submit(
     request: unknown,
     idempotencyKey: unknown,
-    chargeNewOrderTable?: (stableTableId: string) => Promise<void>,
+    chargeNewOrderTable: (stableTableId: string) => Promise<void>,
+    transport: Request,
   ): Promise<DineInOrderReceipt>;
   getRateLimitStore(): RateLimitStore;
   getClientIp?(request: Request): string;
 }
 
 function handledError(error: unknown): Response | null {
-  if (error instanceof ApiError)
+  if (error instanceof ApiError) {
+    const code = error.message === "stale_revision" || error.message === "table_unavailable"
+      ? error.message : error.status === 429 ? "rate_limited" : "request_rejected";
     return jsonResponse(
-      { code: error.status === 429 ? "rate_limited" : "request_rejected", error: error.message },
+      { code, error: error.message },
       error.status,
       error.status === 429
         ? { "Retry-After": String(Math.max(1, error.retryAfterSeconds ?? 1)) }
         : {},
     );
+  }
   if (error instanceof DineInOrderServiceError) {
     const status = error.code === "idempotency_conflict" ? 409 : 404;
     return jsonResponse({ code: error.code, error: error.message }, status);
@@ -63,13 +67,9 @@ export function createDineInOrderPostHandler(dependencies: DineInOrderApiDepende
 
       const body = await readBoundedJson(request, 20_000);
       const key = request.headers.get("idempotency-key");
-      const receipt = await dependencies.submit(body, key, (stableTableId) =>
-        enforceLimit(
-          limits,
-          "orderPerTable",
-          `order:table:${stableTableId}`,
-        ).then(() => undefined),
-      );
+      const receipt = await dependencies.submit(body, key, async (stableTableId) => {
+        await enforceLimit(limits, "orderPerTable", `order:table:${stableTableId}`);
+      }, request);
       return jsonResponse({
         orderId: receipt.orderId,
         trackingToken: receipt.trackingToken,

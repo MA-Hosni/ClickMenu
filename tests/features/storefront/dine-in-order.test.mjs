@@ -54,6 +54,20 @@ const item = {
   price: 1250,
   options: [{ id: "extra-1", label: { en: "Egg", fr: "Oeuf", ar: "بيض" }, price: 250 }],
 };
+it("preserves the exact observed claim through retry and rejects malformed context", async () => {
+  const payload = { tableToken: tokenA, items: [{productId: item.id, quantity: 1, optionIds: []}], claim: "a".repeat(64) };
+  const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload);
+  const record = { version: 2, state: "pending", idempotencyKey: operation.idempotencyKey, payloadJson: operation.payloadJson };
+  assert.deepEqual(parsePendingDineInSubmission(record, tokenA), operation);
+  assert.equal(parsePendingDineInSubmission({ ...record, payloadJson: JSON.stringify({...payload, claim: true}) }, tokenA), null);
+  const result = await postDineInSubmission(operation, async (_, init) => {
+    assert.equal(init.body, record.payloadJson);
+    return Response.json({ code: "stale_revision" }, { status: 409 });
+  });
+  assert.equal(result.error, "ownership-changed");
+  assert.equal(isTerminalDineInSubmissionError(result.error), true);
+});
+
 function memoryStorage(initial = new Map()) {
   return {
     values: initial,

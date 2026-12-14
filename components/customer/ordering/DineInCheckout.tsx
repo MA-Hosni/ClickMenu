@@ -41,11 +41,16 @@ export default function DineInCheckout({
   const t = copy[language];
   const totals = reconcileDineInCart(cart, catalog.items);
   const locked = Boolean(checkout.pending) || checkout.submitState.kind === "submitting";
-  const orderingAvailable = !isDineInIntakeUnavailable(
+  const ownershipMessage = checkout.ownership === "other" ? t.dineOtherDevice
+    : checkout.ownership === "owner" && !checkout.pending ? t.dineThisDevice
+    : checkout.ownership === "changed" ? t.dineOwnershipChanged
+    : checkout.ownership === "unavailable" ? t.dineErrorUnavailable : "";
+  const orderingAvailable = !ownershipMessage && checkout.ownership !== "loading" && !isDineInIntakeUnavailable(
     intakeEnabled,
     checkout.submitState.kind === "error" ? checkout.submitState.reason : undefined,
   );
   const errorText = checkout.submitState.kind !== "error" ? "" : {
+    "ownership-changed": t.dineOwnershipChanged,
     "intake-disabled": "",
     unavailable: t.dineErrorUnavailable,
     "idempotency-conflict": t.dineErrorIdempotencyConflict,
@@ -60,6 +65,7 @@ export default function DineInCheckout({
     coordination: t.dineErrorCoordination,
     "operation-changed": t.dineErrorOperationChanged,
   }[checkout.submitState.reason];
+  const canStart = !checkout.ownership || checkout.ownership === "available" || checkout.ownership === "unowned";
   const terminalError = checkout.submitState.kind === "error" && isTerminalDineInSubmissionError(checkout.submitState.reason);
 
   async function saveOrShareTrackingLink(orderId: string, token: string, share: boolean) {
@@ -115,7 +121,10 @@ export default function DineInCheckout({
         <h2 className="flex items-center gap-3.5 text-[2.1875rem] [@media(max-width:760px)]:text-[2rem]">{checkout.receipt ? t.dineReceiptTitle : t.cart}<span className="flex size-6.75 items-center justify-center rounded-full bg-card font-sans text-[0.8125rem]">{totals.itemCount}</span></h2>
         <Button variant="unstyled" className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-background hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" onClick={onClose} aria-label={t.close}><X size={22} /></Button>
       </div>
-      {!orderingAvailable && !checkout.receipt && <p role="status" className="mx-6 mt-5 bg-primary-tint px-4 py-3 text-[0.95rem]">{t.orderingUnavailable}</p>}
+      {!orderingAvailable && !checkout.receipt && <p role="status" className="mx-6 mt-5 bg-primary-tint px-4 py-3 text-[0.95rem]">{ownershipMessage || t.orderingUnavailable}</p>}
+      {checkout.ownership && !checkout.receipt && !orderingAvailable && (
+        <Button className="mx-6 mt-2" type="button" onClick={() => void checkout.refreshContext()}>{t.dineRefreshAccess}</Button>
+      )}
       {checkout.receipt ? (
         <section className="grid gap-4 px-6 pt-7 pb-8" role="status">
           <h3>{t.dineReceiptTitle}</h3>
@@ -144,7 +153,7 @@ export default function DineInCheckout({
           ) : (
             <p role="status">{t.dineReceiptAcknowledged}</p>
           )}
-          <Button variant="unstyled" className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" type="button" onClick={() => void orderSomethingElse()}>{t.orderSomethingElse}</Button>
+          {canStart && <Button variant="unstyled" className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" type="button" onClick={() => void orderSomethingElse()}>{t.orderSomethingElse}</Button>}
           {tableOrderHistory()}
         </section>
       ) : checkout.pendingStatus === "unknown" ? (
@@ -161,7 +170,7 @@ export default function DineInCheckout({
           <p>{t.dineReceiptAcknowledgedElsewhere}</p>
           {checkout.completedOrderId && <p>{t.dineOrderIdLabel}: <code>{checkout.completedOrderId}</code></p>}
           {tableOrderHistory()}
-          <Button variant="unstyled" className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" type="button" onClick={() => void orderSomethingElse()}>{t.orderSomethingElse}</Button>
+          {canStart && <Button variant="unstyled" className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" type="button" onClick={() => void orderSomethingElse()}>{t.orderSomethingElse}</Button>}
         </section>
       ) : !cart.length ? (
         <div className="flex flex-col items-center gap-5 px-7.5 py-16.25 text-center">
@@ -213,7 +222,7 @@ export default function DineInCheckout({
           )}
           {!totals.valid && !checkout.pending && <p role="alert" className="text-[0.9rem] text-destructive">{t.dineCartInvalid}</p>}
           {errorText && <p role="alert" className="text-[0.9rem] text-destructive">{errorText}</p>}
-          {checkout.pending && checkout.submitState.kind === "error" && checkout.submitState.reason === "idempotency-conflict" && (
+          {checkout.pending && (checkout.ownership === "other" || (checkout.submitState.kind === "error" && ["idempotency-conflict", "ownership-changed"].includes(checkout.submitState.reason))) && (
             <>
               <p role="alert" className="text-[0.9rem] text-destructive">{t.dineAbandonWarning}</p>
               <Button variant="unstyled" className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" type="button" onClick={() => void checkout.abandonPending()}>{t.dineAbandonConflict}</Button>

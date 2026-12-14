@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { dineInOrders } from "../../db/schema";
 import { withDatabaseTransaction } from "../../db/transaction";
 import type { DatabaseTransaction } from "../../db/transaction";
@@ -25,7 +25,11 @@ async function lockOrder(transaction: StatusTransaction, orderId: string): Promi
   const [current] = await transaction
     .select({ id: dineInOrders.id, status: dineInOrders.status, updatedAt: dineInOrders.updatedAt })
     .from(dineInOrders)
-    .where(eq(dineInOrders.id, orderId))
+    .where(and(
+      eq(dineInOrders.id, orderId),
+      // The third migration has no visit_id column. Never advance a session header alone.
+      sql`to_jsonb(dine_in_orders)->>'visit_id' IS NULL`,
+    ))
     .limit(1)
     .for("update");
   return current ?? null;

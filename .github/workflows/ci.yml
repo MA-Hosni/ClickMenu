@@ -74,5 +74,7 @@ jobs:
           npm run test:integration:dine-in-orders
           npm run test:integration:catalog-review
           npm run test:integration:image-lifecycle
-      - name: Rehearse migrations and verify administrator foundations with mocked Ably
+      - name: Rehearse migrations, admin foundations and table ownership with mocked Ably
+        env:
+          CLICKMENU_TEST_CHROME: "1"
         run: npm run test:integration:schema

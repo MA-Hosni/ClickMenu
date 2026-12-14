@@ -1,11 +1,13 @@
 import "server-only";
 
+import type { TicketLinks } from "./ownership";
 import { and, eq, sql } from "drizzle-orm";
 import { dineInOrders, restaurantCatalogs, restaurantTables } from "../../db/schema";
 import { withDatabaseTransaction } from "../../db/transaction";
 import type { DatabaseTransaction } from "../../db/transaction";
 
 export interface ExistingDineInOrder {
+  visitId?: string | null;
   id: string;
   trackingTokenHash: string;
   idempotencyKeyHash: string;
@@ -32,6 +34,7 @@ export interface LockedRestaurantTable {
 }
 
 export interface NewDineInOrder {
+  links?: TicketLinks;
   id: string;
   trackingTokenHash: string;
   idempotencyKeyHash: string;
@@ -52,6 +55,7 @@ export interface NewDineInOrder {
 }
 
 export interface NewDineInOrderItem {
+  visitId?: string;
   id: string;
   orderId: string;
   lineNumber: number;
@@ -87,14 +91,14 @@ export interface InsertedDineInOrderItem {
 export interface DineInOrderPersistence<Transaction> {
   withTransaction<Result>(callback: (transaction: Transaction) => Promise<Result>): Promise<Result>;
   lockIdempotencyKey(transaction: Transaction, idempotencyKeyHash: string): Promise<void>;
-  findByIdempotencyKeyHash(transaction: Transaction, hash: string): Promise<ExistingDineInOrder | null>;
+  findByIdempotencyKeyHash(transaction: Transaction, hash: string, session?: boolean): Promise<ExistingDineInOrder | null>;
   lockCatalog(transaction: Transaction): Promise<LockedCatalogRecord | null>;
   lockActiveTable(transaction: Transaction, tokenHash: string): Promise<LockedRestaurantTable | null>;
   insertOrder(transaction: Transaction, order: NewDineInOrder): Promise<InsertedDineInOrder | null>;
   insertItems(transaction: Transaction, items: NewDineInOrderItem[]): Promise<InsertedDineInOrderItem[]>;
 }
 
-export type DineInOrderTransaction = Pick<DatabaseTransaction, "execute" | "select">;
+export type DineInOrderTransaction = DatabaseTransaction;
 
 export type DineInOrderTransactionRunner = <Result>(
   callback: (transaction: DineInOrderTransaction) => Promise<Result>,
@@ -121,10 +125,11 @@ export function createPostgresDineInOrderPersistence(
     `);
     },
 
-    async findByIdempotencyKeyHash(transaction, hash) {
+    async findByIdempotencyKeyHash(transaction, hash, session = false) {
       const [row] = await transaction
         .select({
           id: dineInOrders.id,
+          ...(session ? { visitId: dineInOrders.visitId } : {}),
           trackingTokenHash: dineInOrders.trackingTokenHash,
           idempotencyKeyHash: dineInOrders.idempotencyKeyHash,
           requestHash: dineInOrders.requestHash,
@@ -173,8 +178,8 @@ export function createPostgresDineInOrderPersistence(
       return row?.qrTokenHash ? { ...row, qrTokenHash: row.qrTokenHash } : null;
     },
 
-    // Project only current checkout columns until the visit-aware writer replaces
-    // these inserts. Drizzle's values() also names omitted columns with DEFAULT.
+    // Use explicit columns on both paths. Drizzle's values() also names omitted
+    // columns with DEFAULT, breaking checkout on migration three.
     async insertOrder(transaction, order) {
       const { rows } = await transaction.execute<{
         id: string;
@@ -190,12 +195,14 @@ export function createPostgresDineInOrderPersistence(
           status, subtotal_millimes, total_millimes, customer_name, customer_notes,
           tracking_recovery_version, tracking_recovery_nonce, tracking_recovery_ciphertext,
           tracking_recovery_auth_tag, created_at, updated_at
+          ${order.links ? sql`, visit_id, assignment_id, participant_id, origin` : sql``}
         ) VALUES (
           ${order.id}, ${order.trackingTokenHash}, ${order.idempotencyKeyHash}, ${order.requestHash},
           ${order.tableId}, ${order.tableLabelSnapshot}, ${order.status}, ${order.subtotalMillimes},
           ${order.totalMillimes}, ${order.customerName}, ${order.customerNotes},
           ${order.trackingRecoveryVersion}, ${order.trackingRecoveryNonce}, ${order.trackingRecoveryCiphertext},
           ${order.trackingRecoveryAuthTag}, ${order.createdAt}, ${order.updatedAt}
+          ${order.links ? sql`, ${order.links.visitId}, ${order.links.assignmentId}, ${order.links.participantId}, 'guest'` : sql``}
         ) ON CONFLICT (idempotency_key_hash) DO NOTHING
         RETURNING id, table_label_snapshot, status, subtotal_millimes, total_millimes, created_at, updated_at
       `);
@@ -219,6 +226,7 @@ export function createPostgresDineInOrderPersistence(
         ${item.id}, ${item.orderId}, ${item.lineNumber}, ${item.productIdSnapshot},
         ${item.productNameSnapshot}, ${item.quantity}, ${item.unitPriceMillimes},
         ${item.lineSubtotalMillimes}, ${JSON.stringify(item.optionSnapshots)}::jsonb
+        ${item.visitId ? sql`, ${item.visitId}` : sql``}
       )`);
       const { rows } = await transaction.execute<{
         line_number: number;
@@ -229,6 +237,7 @@ export function createPostgresDineInOrderPersistence(
         INSERT INTO dine_in_order_items (
           id, order_id, line_number, product_id_snapshot, product_name_snapshot, quantity,
           unit_price_millimes, line_subtotal_millimes, option_snapshots
+          ${items[0].visitId ? sql`, visit_id` : sql``}
         ) VALUES ${sql.join(values, sql`, `)}
         RETURNING line_number, quantity, unit_price_millimes, line_subtotal_millimes
       `);

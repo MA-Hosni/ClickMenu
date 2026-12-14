@@ -75,6 +75,56 @@ async function createBrowserSession(browser) {
   };
 }
 
+test("competing phones keep the losing cart and cannot resubmit into an owned table", async ({ isolated, browser }) => {
+  const second = await createBrowserSession(browser);
+  const token = "D".repeat(43);
+  let committed = false;
+  try {
+    for (const phone of [isolated, second]) {
+      await phone.context.route("**/api/dine-in/context", route => route.fulfill({
+        json: committed ? { state: phone === isolated ? "owner" : "other" }
+          : { state: "available", claim: (phone === isolated ? "a" : "b").repeat(64) },
+      }));
+    }
+    const [a, b] = await Promise.all([newPage(isolated, token), newPage(second, token)]);
+    await Promise.all([openCheckout(a, { addItem: true }), openCheckout(b, { addItem: true })]);
+    const place = b.getByRole("button", { name: "Place dine-in order" });
+    await expect(place).toBeEnabled();
+    await submitOrder(a);
+    committed = true;
+    assert.equal(JSON.parse(isolated.requests[0].body).claim, "a".repeat(64));
+    second.setResponder(() => ({ status: 409, body: { code: "stale_revision" } }));
+    await place.click();
+    await expect(b.getByText(/Another device is managing/)).toBeVisible();
+    await expect(b.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
+    await expect(b.getByRole("button", { name: /Retry/ })).toBeDisabled();
+    assert.equal(second.requests.length, 1);
+    second.assertIsolated();
+    isolated.assertIsolated();
+  } finally { await second.context.close(); }
+});
+
+test("parallel tabs and reload retain the original claim for a lost response", async ({ isolated }) => {
+  const token = "D".repeat(43);
+  const claim = "e".repeat(64);
+  await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
+    json: isolated.requests.length ? { state: "owner" } : { state: "available", claim },
+  }));
+  const [a, b] = await Promise.all([newPage(isolated, token), newPage(isolated, token)]);
+  await openCheckout(a, { addItem: true });
+  isolated.setResponder(() => ({ status: 500, body: {} }));
+  await a.getByRole("button", { name: "Place dine-in order" }).click();
+  await expect(b.getByTestId("pending-state")).toHaveText("retryable");
+  await b.reload();
+  await openCheckout(b);
+  isolated.setResponder(null);
+  await b.getByRole("button", { name: /Retry/ }).click();
+  await expect(b.getByRole("heading", { name: "Order received", exact: true })).toBeVisible();
+  assert.equal(JSON.parse(isolated.requests[0].body).claim, claim);
+  assert.deepEqual(isolated.requests[1], isolated.requests[0]);
+  isolated.assertIsolated();
+});
+
 async function newPage(session, token = tokenA) {
   const page = await session.context.newPage();
   await page.goto(`/browser-test/checkout/${token}`);

@@ -261,7 +261,7 @@ try {
     }
     await admin.query("CREATE DATABASE admin_test TEMPLATE template0");
     const { testAdmin } = await import("./admin-foundations.mjs");
-    await testAdmin(connection("admin_test"));
+    await testAdmin(connection("admin_test"), join(root, "chrome"));
   } finally {
     await admin.end();
   }

@@ -25,6 +25,7 @@ export default function CheckoutBrowserHarness({ tableToken }: { tableToken: str
     cart,
     setCart,
     storefrontReady: true,
+    sessionCheckout: tableToken === "D".repeat(43),
     submitOperation: submitSyntheticOrder,
   });
 

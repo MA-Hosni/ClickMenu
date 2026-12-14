@@ -9,7 +9,7 @@ import { checkCurrentWorkflows } from "./migration-stages.mjs"
 
 const load = createRequire(import.meta.url)
 
-export async function testAdmin(config) {
+export async function testAdmin(config, profile) {
   assert.equal(config.host, "127.0.0.1")
   assert.equal(config.database, "admin_test")
   Object.assign(process.env, {
@@ -326,7 +326,10 @@ export async function testAdmin(config) {
       new Set([...page.events, ...more.events].map((row) => row.id)).size,
       await count("activity_events")
     )
+    const { checkOwnership } = await import("./ownership.mjs")
+    const checkExpiredReset = await checkOwnership(query, d, profile)
     await query("UPDATE sessions SET created_at=created_at-43200000")
+    await checkExpiredReset()
     assert.equal((await call("grant", d, grant)).status, 401)
     console.log(
       "PASS credential race, revoke-all, password change, audit redaction, expired and revoked access"
