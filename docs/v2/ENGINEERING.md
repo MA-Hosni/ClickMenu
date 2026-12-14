@@ -1,6 +1,6 @@
 # Engineering plan | Restaurant MVP
 
-The [14 December amendment](REQUIREMENTS.md) replaces the [former plan](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754cf85fcfebf4494b0c1dede3000/docs/v2/ENGINEERING.md). D00 planning, R00 remediation review, C01 original contracts, D02 canonical database and I03 foundations are complete. See [checkpoint and rollout](HANDOFF.md). M01 changed documentation only. M02 through M04 have merged. M05 implements the [settlement contract](CONTRACTS.md#m05-settlement-and-release) for review.
+The [14 December amendment](REQUIREMENTS.md) replaces the [former plan](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754cf85fcfebf4494b0c1dede3000/docs/v2/ENGINEERING.md). D00 planning, R00 remediation review, C01 original contracts, D02 canonical database and I03 foundations are complete. See [checkpoint and rollout](HANDOFF.md). M01 changed documentation only. M02 through M05 and [M06-A](M06_PLAN.md) have merged. Maintain the [visual register](M06_REGISTER.md) at each M06 checkpoint.
 
 ## Delivery sequence
 
@@ -36,7 +36,7 @@ Use closed for paid and zero outcomes, distinguished by payment presence. Use ex
 
 M05 uses the existing staff receipt runner and common ledger. Staff history reads a closed visit by ID with a payment and its full reversal if present. The order dashboard shows operational completed-order value, which can include unpaid items. Only payment amount less reversal contributes to collections. M06 owns the history list and integrated presentation. Keep legacy history separate.
 
-**M06.** Reuse restaurant_settings mode with open for on and closed for off, treating any non-open value as disabled for intake. Retain required configuration and revision checks without exposing advanced modes. Preserve catalog draft conflicts, image lifecycle, private operator diagnostics and separate normalized and legacy history.
+**M06-C, owner approved for later implementation.** Explicitly initialize a missing restaurant_settings row once with id 1, revision 1, mode closed, timezone Africa/Tunis and empty objects for thresholds, assistance_policy and limits. Make concurrent attempts idempotent without overwriting existing configuration. Never initialize from a customer request or GET. Never automatically enable ordering. Reuse restaurant_settings mode with open for on and closed for off, treating any non-open value as disabled for intake. Retain required configuration and revision checks without exposing advanced modes. Preserve catalog draft conflicts, image lifecycle, private operator diagnostics and separate normalized and legacy history.
 
 ### M04 review amendments approved 14 December 2026
 

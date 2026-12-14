@@ -39,8 +39,16 @@ export function useTableManagement() {
   const [qrSvg, setQrSvg] = useState<{ url: string; svg: string } | null>(null);
   const [recoveryMessage, setRecoveryMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  function retryLoad() {
+    setLoading(true);
+    setLoadFailed(false);
+    setLoadAttempt((attempt) => attempt + 1);
+  }
 
   useEffect(() => {
     let active = true;
@@ -52,6 +60,7 @@ export function useTableManagement() {
       })
       .then((data) => {
         if (!active) return;
+        setLoadFailed(false);
         setTables(data);
         setLabels(Object.fromEntries(data.map((table) => [table.id, table.label])));
         try {
@@ -75,12 +84,12 @@ export function useTableManagement() {
           try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
         }
       })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : t.tableRequestError);
+      .catch(() => {
+        if (active) setLoadFailed(true);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [t.qrPendingRecovery, t.qrRotationOutdated, t.tableRequestError]);
+  }, [loadAttempt, t.qrPendingRecovery, t.qrRotationOutdated, t.tableRequestError]);
 
   useEffect(() => {
     let active = true;
@@ -269,7 +278,7 @@ export function useTableManagement() {
   const currentQrSvg = selectedQr && qrSvg?.url === selectedQr.url ? qrSvg.svg : "";
   return {
     tables, labels, setLabels, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
-    recoveryMessage, loading, saving, error, currentQrSvg, createTable, updateTable,
+    recoveryMessage, loading, loadFailed, retryLoad, saving, error, currentQrSvg, createTable, updateTable,
     deleteQr, submitRotation, rotateQr, activateTable, generateQr, recoverLatestQr,
   };
 }

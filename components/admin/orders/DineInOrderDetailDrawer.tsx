@@ -82,7 +82,7 @@ export default function DineInOrderDetailDrawer({
 
   return (
     <SheetContent
-      className="w-[min(34rem,100vw)]! max-w-screen! h-dvh! p-0! overflow-hidden border-admin-line! bg-admin-surface! text-admin-ink font-sans text-[0.875rem] leading-normal"
+      className="w-[min(34rem,100vw)] max-w-screen h-dvh overflow-hidden border-admin-line! bg-admin-surface! text-admin-ink font-sans text-[0.875rem] leading-normal"
       side="right"
       showCloseButton={false}
       closeLabel={t.close}
@@ -91,7 +91,7 @@ export default function DineInOrderDetailDrawer({
     >
       <SheetHeader className="flex-none flex-row items-start justify-between gap-4.5 pt-6 pr-7 pb-4.5 pl-7 border-b border-admin-line">
         <div>
-          <SheetTitle className="m-0 text-admin-ink font-sans text-[1.25rem] font-semibold">
+          <SheetTitle className="m-0 text-admin-ink font-sans tracking-normal text-[1.25rem] font-semibold">
             {detail
               ? t.dineInOrderDetailTitle(detail.orderId.slice(0, 8).toUpperCase())
               : t.dineInOrderDetailHeading}
@@ -166,7 +166,7 @@ export default function DineInOrderDetailDrawer({
 
       {detail && createdAt && (
         <div className="min-h-0 overflow-y-auto pt-5 pr-7 pb-7.5 pl-7 overscroll-contain">
-          <dl className="grid grid-cols-2 gap-x-4.5 gap-y-3.5 m-0">
+          <dl className="grid grid-cols-2 max-[360px]:grid-cols-1 gap-x-4.5 gap-y-3.5 m-0">
             <div className="min-w-0">
               <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderTableLabel}</dt>
               <dd className="mt-0.75 mb-0 wrap-break-word font-medium">{t.dineInTable(detail.tableLabel)}</dd>
@@ -189,7 +189,7 @@ export default function DineInOrderDetailDrawer({
             <div className="min-w-0">
               <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderStatusLabel}</dt>
               <dd className="mt-0.75 mb-0 wrap-break-word font-medium">
-                <span className={`text-[0.75rem] font-semibold whitespace-nowrap ${STATUS_TEXT[detail.status]}`}>
+                <span className={`text-sm font-semibold ${STATUS_TEXT[detail.status]}`}>
                   {t.dineInStatus[detail.status]}
                 </span>
               </dd>
@@ -278,11 +278,11 @@ export default function DineInOrderDetailDrawer({
                 <dl className="flex items-baseline justify-between gap-4.5 mt-2.5 mb-0">
                   <div className="flex-[1_1_50%] min-w-0">
                     <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderUnitPrice}</dt>
-                    <dd className="mt-0.75 mb-0 wrap-break-word">{formatDineInTotal(item.unitPriceMillimes, language)}</dd>
+                    <dd className="mt-0.75 mb-0 money">{formatDineInTotal(item.unitPriceMillimes, language)}</dd>
                   </div>
                   <div className="flex-[1_1_50%] min-w-0 flex-col items-end">
                     <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderLineTotal}</dt>
-                    <dd className="mt-0.75 mb-0 wrap-break-word">{formatDineInTotal(item.lineTotalMillimes, language)}</dd>
+                    <dd className="mt-0.75 mb-0 money">{formatDineInTotal(item.lineTotalMillimes, language)}</dd>
                   </div>
                 </dl>
                 {item.options.length > 0 && (
@@ -304,11 +304,11 @@ export default function DineInOrderDetailDrawer({
           <dl className="grid gap-2.5 mt-4.5 mb-0">
             <div className="flex items-baseline justify-between gap-3">
               <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderSubtotal}</dt>
-              <dd className="mt-0.75 mb-0 wrap-break-word">{formatDineInTotal(detail.subtotalMillimes, language)}</dd>
+              <dd className="mt-0.75 mb-0 money">{formatDineInTotal(detail.subtotalMillimes, language)}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3 pt-2.5 border-t border-admin-line text-[1rem] font-semibold">
               <dt className="text-admin-muted text-[0.75rem]">{t.dineInOrderTotal}</dt>
-              <dd className="mt-0.75 mb-0 wrap-break-word">{formatDineInTotal(detail.totalMillimes, language)}</dd>
+              <dd className="mt-0.75 mb-0 money">{formatDineInTotal(detail.totalMillimes, language)}</dd>
             </div>
           </dl>
         </div>

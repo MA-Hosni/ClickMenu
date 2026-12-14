@@ -2,9 +2,19 @@
 
 ## Live checkpoint
 
+**M06-B · ready for independent review.** [M06-A #54](https://github.com/MA-Hosni/ClickMenu/pull/54) merged at 74f263f1635bfe095f65f2ea03fe8d3732c04b1d. Clean synchronized main matched the tree of c03fe786078a1644f76009b09d6b0e8226117804 with [passing quality and PostgreSQL jobs](https://github.com/MA-Hosni/ClickMenu/actions/runs/49411152601). No outstanding reviews on #54 or open PRs at preflight.
+
+Read the [plan](M06_PLAN.md), [register](M06_REGISTER.md) and [before/after evidence](m06-b/README.md). Update the register and this checkpoint every phase. B covers shared visual tokens, responsive menus and tickets, localized titles and review copy, logical drawers, focus, QR containment and distinct table failure/retry and empty states. Preserve M04-A, M04-B, settlement recovery and cross-tab restart. No schema, hosted or feature flag changes.
+
+Local checks passed with 545 unit tests, 75 Chrome tests, lint, TypeScript and an isolated production build. Disposable PostgreSQL 17 passed tracking (34), catalog (10), transactions (5), orders (36), images (12) and the canonical schema suite including fresh, upgrade, replay, disabled stages 3–5 and I03 through M05. See the gallery for visual checks and limits. Keep the M07 shared-IP capacity, smoke discovery and hosted/device gates open.
+
+**Next action.** Independently review B. Wait for explicit M06-C implementation authorization. The owner approved explicit, concurrency-safe, idempotent initialization only for a missing restaurant_settings row in C with id 1, revision 1, mode closed, timezone Africa/Tunis and empty objects for thresholds, assistance_policy and limits. Preserve existing configuration. Never initialize via GET or customer requests or enable ordering automatically. No provisioning in B.
+
+### Historical M06-A checkpoint
+
 **14 December 2026 · M06-A planning only.** [M05 #53](https://github.com/MA-Hosni/ClickMenu/pull/53) merged at 1f7ba5a964fa1678aef3506d55ea43eefc7266b4. Clean synchronized main matched the tree of 66f6809e05cf589150f96e015611d10aebefda34 with [passing head CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49391503069). No separate merge run or open PR found. Two review threads still showed unresolved despite the settlement recovery and paid close changes. Order Again showed resolved.
 
-Read the [owner-approved interface direction and proposed plan](M06_PLAN.md) and [99 baseline captures](m06-a/README.md). Local Chrome used disposable PostgreSQL 17, five migrations and synthetic data. No application implementation, hosted action, CI rerun or CodeRabbit request. Preserve M04-A, M04-B and M05 recovery. **Wait for owner approval of implementation and confirm absent restaurant_settings provisioning.** Then recheck main, read the installed guides and start plan slice 1. Keep M07 gates open.
+Read the [owner-approved interface direction and proposed plan](M06_PLAN.md) and [99 baseline captures](m06-a/README.md). Local Chrome used disposable PostgreSQL 17, five migrations and synthetic data. No application implementation, hosted action, CI rerun or CodeRabbit request. Preserve M04-A, M04-B and M05 recovery. The owner subsequently approved B and the C initialization policy above.
 
 ## Earlier milestones and evidence
 

@@ -143,13 +143,13 @@ export default function MenuItemList({
                                 </span>
                               </div>
                             </div>
-                            <span className="text-end text-[0.8125rem] whitespace-nowrap tabular-nums [@media(max-width:640px)]:col-start-2 [@media(max-width:640px)]:row-start-1 [@media(max-width:640px)]:self-end">
+                            <span className="money justify-self-end text-sm font-medium [@media(max-width:640px)]:col-start-2 [@media(max-width:640px)]:row-start-1 [@media(max-width:640px)]:self-end">
                               {formatTndPrice(item.price, uiLanguage)}
                             </span>
                             <Button variant="unstyled"
                               type="button"
                               className={cn(
-                                "border-0 bg-none p-[6px_0] flex items-center gap-1.75 text-[0.8125rem]! text-admin-ink text-start [@media(max-width:640px)]:col-start-2 [@media(max-width:640px)]:row-start-2 [@media(max-width:640px)]:text-[0.6875rem]! [@media(max-width:640px)]:justify-end [@media(max-width:640px)]:min-h-8 [@media(max-width:640px)]:gap-1.25",
+                                "border-0 bg-none p-[6px_0] flex items-center gap-1.75 text-[0.8125rem]! text-admin-ink text-start [@media(max-width:640px)]:col-start-2 [@media(max-width:640px)]:row-start-2 [@media(max-width:640px)]:text-[0.8125rem]! [@media(max-width:640px)]:justify-end [@media(max-width:640px)]:min-h-8 [@media(max-width:640px)]:gap-1.25",
                                 !item.available && "text-admin-muted",
                               )}
                               aria-pressed={item.available}
@@ -173,7 +173,7 @@ export default function MenuItemList({
                             </Button>
                             {user ? (
                               <Button variant="unstyled"
-                                className="flex items-center justify-end gap-0.75 bg-none border-0 text-[0.8125rem]! p-[8px_0] [@media(max-width:640px)]:col-start-1 [@media(max-width:640px)]:col-end-3 [@media(max-width:640px)]:row-start-3 [@media(max-width:640px)]:min-h-8.5 rtl:[&>svg.lucide-chevron-right]:-scale-x-100"
+                                className="flex items-center justify-end gap-0.75 bg-none border-0 text-[0.8125rem]! p-[8px_0] [@media(max-width:640px)]:col-start-1 [@media(max-width:640px)]:col-end-3 [@media(max-width:640px)]:row-start-3 [@media(max-width:640px)]:min-h-11 rtl:[&>svg.lucide-chevron-right]:-scale-x-100"
                                 type="button"
                                 onClick={() => onSelectItem?.(item.id)}
                               >

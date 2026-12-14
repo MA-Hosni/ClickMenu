@@ -71,7 +71,7 @@ export default function RestaurantHero({
         <div className="overflow-hidden leading-0">
           <Photo
             src="/images/toast.jpg"
-            alt="Avocado toast with tomatoes on a ceramic plate"
+            alt={t.toastAlt}
             className="h-122.5 w-full object-[center_54%] animate-[hero-drift_22s_ease-in-out_infinite_alternate] origin-[60%_40%] [@media(max-width:1100px)]:h-107.5 [@media(max-width:760px)]:h-75 [@media(max-width:760px)]:object-[center_55%]"
             eager
           />
@@ -79,7 +79,7 @@ export default function RestaurantHero({
         <div className="absolute bottom-0 w-46.25 -inset-s-16.25 bg-background pt-2.25 px-2.25 pb-0 [@media(max-width:1100px)]:w-37.5 [@media(max-width:1100px)]:-inset-s-5 [@media(max-width:760px)]:w-30 [@media(max-width:760px)]:inset-s-0 [@media(max-width:760px)]:bottom-2 [@media(max-width:760px)]:pt-1.5 [@media(max-width:760px)]:px-1.5 [@media(max-width:760px)]:pb-0">
           <Photo
             src="/images/coffee.jpg"
-            alt="Freshly made coffee"
+            alt={t.coffeeAlt}
             className="h-45 w-full object-[center_60%] [@media(max-width:1100px)]:h-35 [@media(max-width:760px)]:h-30"
             eager
           />

@@ -36,7 +36,7 @@ export default function MenuItemDetails({
   const t = copy[language];
 
   return (
-    <Modal open={!!item} onClose={onClose} label={t.customize} closeLabel={t.close}>
+    <Modal language={language} open={!!item} onClose={onClose} label={t.customize} closeLabel={t.close}>
       {item && (
         <>
           <div className="relative h-58.75 [&>img]:w-full [&>img]:h-full [@media(max-width:760px)]:h-52.5">
@@ -47,7 +47,7 @@ export default function MenuItemDetails({
               eager
             />
             <Button variant="unstyled"
-              className="absolute top-3 inset-e-3 flex size-11 shrink-0 items-center justify-center rounded-full bg-background border-0 hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0"
+              className="absolute top-3 end-3 flex size-11 shrink-0 items-center justify-center rounded-full bg-background border-0 hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0"
               onClick={onClose}
               aria-label={t.close}
             >
@@ -59,7 +59,7 @@ export default function MenuItemDetails({
               <h2 className="text-[2.125rem] leading-none [@media(max-width:760px)]:text-[1.8125rem]">
                 {pickText(item.name, language)}
               </h2>
-              <strong className="text-[0.9375rem] font-medium whitespace-nowrap">
+              <strong className="text-[0.9375rem] font-medium money">
                 {formatTndPrice(item.price, language)}
               </strong>
             </div>
@@ -95,7 +95,7 @@ export default function MenuItemDetails({
                           }
                         />
                         <span>{pickText(option.label, language)}</span>
-                        <strong className="ms-auto font-normal whitespace-nowrap">
+                        <strong className="ms-auto font-normal money">
                           +{formatTndPrice(option.price, language)}
                         </strong>
                       </label>
@@ -106,7 +106,7 @@ export default function MenuItemDetails({
                         className="flex items-center gap-2.5 py-3 text-[1rem]"
                       >
                         <span>{pickText(option.label, language)}</span>
-                        <strong className="ms-auto font-normal whitespace-nowrap">
+                        <strong className="ms-auto font-normal money">
                           +{formatTndPrice(option.price, language)}
                         </strong>
                       </div>
@@ -116,7 +116,7 @@ export default function MenuItemDetails({
             {orderingEnabled && <div className="mt-7 flex items-center gap-3.5 [@media(max-width:760px)]:gap-2.5">
               <div className="inline-flex h-10 shrink-0 items-center rounded-[30px] border border-border [@media(max-width:760px)]:h-11">
                 <Button variant="unstyled"
-                  aria-label="Decrease quantity"
+                  aria-label={t.dineDecrease}
                   className="flex h-9.5 w-9 items-center justify-center bg-transparent border-0 [@media(max-width:760px)]:h-10.5 [@media(max-width:760px)]:w-8.75 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0"
                   disabled={quantity <= 1}
                   onClick={() => onQuantityChange(quantity - 1)}
@@ -127,7 +127,7 @@ export default function MenuItemDetails({
                   {quantity}
                 </output>
                 <Button variant="unstyled"
-                  aria-label="Increase quantity"
+                  aria-label={t.dineIncrease}
                   className="flex h-9.5 w-9 items-center justify-center bg-transparent border-0 [@media(max-width:760px)]:h-10.5 [@media(max-width:760px)]:w-8.75 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0"
                   disabled={quantity >= 99}
                   onClick={() => onQuantityChange(quantity + 1)}

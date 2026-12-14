@@ -18,11 +18,11 @@ export default function DineInOrdersSummary({
 
   return (
     <div
-      className="grid max-w-225 grid-cols-3 gap-x-7 m-0 pt-4.5 pb-4 border-y border-admin-line [@media(max-width:700px)]:grid-cols-2 [@media(max-width:700px)]:gap-x-5 [@media(max-width:700px)]:gap-y-3.5 [@media(max-width:700px)]:py-3.5"
+      className="grid max-w-225 grid-cols-3 gap-x-7 m-0 pt-4.5 pb-4 border-y border-admin-line [@media(max-width:700px)]:grid-cols-2 [@media(max-width:700px)]:gap-x-5 [@media(max-width:700px)]:gap-y-2 [@media(max-width:700px)]:py-3"
       aria-label={t.dineInSummaryHeading}
     >
       <div className="grid content-start gap-1 min-w-0">
-        <span className="text-admin-muted text-[0.75rem] font-medium">{t.dineInSummaryToConfirm}</span>
+        <span className="text-admin-muted text-[0.8125rem] font-medium">{t.dineInSummaryToConfirm}</span>
         <strong
           className={
             pending
@@ -34,18 +34,18 @@ export default function DineInOrdersSummary({
         </strong>
       </div>
       <div className="grid content-start gap-1 min-w-0">
-        <span className="text-admin-muted text-[0.75rem] font-medium">{t.dineInSummaryPreparing}</span>
+        <span className="text-admin-muted text-[0.8125rem] font-medium">{t.dineInSummaryPreparing}</span>
         <strong className="text-[1.75rem] font-semibold leading-[1.1] tabular-nums [@media(max-width:700px)]:text-[1.375rem] [@media(max-width:700px)]:wrap-break-word">
           {summary ? summary.preparingCount : "—"}
         </strong>
       </div>
       <div className="grid content-start gap-1 min-w-0 [@media(max-width:700px)]:col-span-2">
-        <span className="text-admin-muted text-[0.75rem] font-medium">{t.dineInSummaryToday}</span>
-        <strong className="text-[1.75rem] font-semibold leading-[1.1] tabular-nums [@media(max-width:700px)]:text-[1.375rem] [@media(max-width:700px)]:wrap-break-word">
+        <span className="text-admin-muted text-[0.8125rem] font-medium">{t.dineInSummaryToday}</span>
+        <strong className="money text-xl font-semibold leading-tight">
           {summary ? formatDineInTotal(summary.todayTotalMillimes, language) : "—"}
         </strong>
         {summary && (
-          <small className="text-admin-muted text-[0.75rem] tabular-nums">
+          <small className="text-admin-muted text-[0.8125rem] tabular-nums">
             {t.dineInTodaySubline(
               summary.todayDoneOrderCount,
               formatDineInTotal(summary.todayInKitchenTotalMillimes, language),

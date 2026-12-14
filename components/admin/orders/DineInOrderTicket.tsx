@@ -79,16 +79,16 @@ export default function DineInOrderTicket({
 
   return (
     <li
-      className={`relative pt-4 pr-0 pb-4.5 pl-4 text-[0.8125rem] cursor-pointer border-b border-admin-line border-s-[3px] ${STATUS_RAIL[order.status]}`}
+      className={`relative pt-4 pe-0 pb-4.5 ps-4 text-[0.8125rem] cursor-pointer border-b border-admin-line border-s-[3px] ${STATUS_RAIL[order.status]}`}
       onClick={() => onOpen(order.orderId)}
     >
       <Button variant="unstyled"
         type="button"
-        className="group grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-4.5 gap-y-1 p-0 border-0 bg-transparent text-admin-ink text-start cursor-pointer focus-visible:outline-offset-2"
+        className="group grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-4.5 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-2 [overflow-wrap:anywhere] gap-y-1 p-0 border-0 bg-transparent text-admin-ink text-start cursor-pointer focus-visible:outline-offset-2"
         aria-label={t.dineInOrderOpen(t.dineInTable(order.tableLabel), customer)}
         onClick={() => onOpen(order.orderId)}
       >
-        <span className="grid gap-0.5 min-w-0">
+        <span className="grid gap-0.5 min-w-0 max-sm:col-span-2">
           <span className="text-[1rem] font-semibold text-admin-accent group-hover:underline group-hover:underline-offset-[3px]">
             {t.dineInTable(order.tableLabel)}
           </span>
@@ -102,7 +102,7 @@ export default function DineInOrderTicket({
           </span>
         </span>
         <span className="flex flex-wrap items-center gap-2">
-          <span className={`text-[0.75rem] font-semibold whitespace-nowrap ${STATUS_TEXT[order.status]}`}>
+          <span className={`text-sm font-semibold ${STATUS_TEXT[order.status]}`}>
             {t.dineInStatus[order.status]}
           </span>
           {isNew && (
@@ -111,8 +111,8 @@ export default function DineInOrderTicket({
             </span>
           )}
         </span>
-        <span className="grid justify-items-end gap-0.5">
-          <strong className="text-[1rem] tabular-nums">
+        <span className="grid justify-items-end gap-0.5 text-end">
+          <strong className="text-base money">
             {formatDineInTotal(order.totalMillimes, language)}
           </strong>
           {createdAt && (
@@ -124,17 +124,17 @@ export default function DineInOrderTicket({
             </time>
           )}
         </span>
-        <ChevronRight className="self-center text-admin-control group-hover:text-admin-accent" size={18} aria-hidden="true" />
+        <ChevronRight className="max-sm:hidden rtl:rotate-180 self-center text-admin-muted group-hover:text-admin-accent" size={18} aria-hidden="true" />
       </Button>
 
       <ul className="grid gap-1.5 mt-3.5 mb-0 p-0 list-none">
         {order.items.map((item, index) => (
           <li key={`${order.orderId}-${index}`} className="flex justify-between gap-3.5 p-0 text-[0.8125rem] tabular-nums">
-            <span className="min-w-0 wrap-break-word">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
               {t.dineInOrderQuantity(item.quantity)} {item.productName}
-              {item.options.length > 0 && <small className="text-admin-muted"> ({item.options.join(", ")})</small>}
+              {item.options.length > 0 && <small className="text-admin-muted text-[0.8125rem]"> ({item.options.join(", ")})</small>}
             </span>
-            <strong className="flex-none text-[0.8125rem] font-medium tabular-nums">
+            <strong className="flex-none text-sm font-medium money">
               {formatDineInTotal(item.lineTotalMillimes, language)}
             </strong>
           </li>

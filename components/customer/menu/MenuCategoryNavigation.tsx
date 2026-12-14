@@ -43,7 +43,8 @@ export default function MenuCategoryNavigation({
 
   return (
     <div
-      className="flex gap-2 overflow-x-auto py-1.25 pb-4.5 scrollbar-none [&::-webkit-scrollbar]:hidden [@media(max-width:760px)]:gap-px [@media(max-width:760px)]:pb-4 [@media(max-width:760px)]:pe-[5.55vw] [@media(max-width:760px)]:me-[-5.55vw]"
+      className="flex gap-2 overflow-x-auto scroll-px-2 px-1 py-1.25 pb-4.5 scrollbar-none [&::-webkit-scrollbar]:hidden [@media(max-width:760px)]:gap-px [@media(max-width:760px)]:pb-4 max-w-full"
+      role="group"
       aria-label={label}
       ref={tabsRef}
       data-more-start={tabsMore.start || undefined}
@@ -57,7 +58,7 @@ export default function MenuCategoryNavigation({
           onClick={(event) => {
             onSelect(category.id);
             event.currentTarget.scrollIntoView({
-              behavior: "smooth",
+              behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
               block: "nearest",
               inline: "nearest",
             });

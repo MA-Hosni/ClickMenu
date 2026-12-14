@@ -1,0 +1,53 @@
+# M06 visual improvement register
+
+[Approved plan](M06_PLAN.md) · [M06-A baseline](m06-a/README.md) · [M06-B comparison](m06-b/README.md) · [Handoff](HANDOFF.md)
+
+Every M06 agent must update this register and handoff with evidence, remaining limitations and the next review gate. Keep earlier findings and the December 14 amendments. “Review” means implemented in B and awaiting independent review. “Open” means the full acceptance evidence is still required. A baseline screenshot, existing API or shared primitive does not complete a future interface.
+
+The phase assignments translate the plan's slices into a review sequence. B covers foundations. C covers protected data, ordering configuration and history foundations. D covers the Tables workspace. E covers staff workflows and navigation. F covers diner integration. G covers integrated validation. Only B is authorized now. Review sequencing with the owner before beginning the next phase.
+
+## Shared foundations
+
+| ID | Phase / status | Work and required evidence |
+|---|---|---|
+| S1 | B · Review | Typography and spacing. Preserve editorial type on the menu, readable sans-serif operational figures, Arabic line height and long labels. Compare the menu, editor, ticket and QR sheets. |
+| S2 | B · Review | Semantic color. Distinguish state with text, verify muted, danger, notice and input contrast on actual surfaces. Check non-color cues and keyboard rings. |
+| S3 | B · Review | Buttons, inputs and safe areas. Show wrapping labels, editable fields at 16px on phones, frequent 44px targets, bottom inset and a reachable last action. Physical keyboard/inset checks remain in G. |
+| S4 | B · Review | Generated QR must fit without hiding overflow. Check long synthetic links at eight widths, unchanged clipboard value, SVG download, print media, rotation and return focus. |
+| S5 | B · Review | Complete French review instructions, buttons, errors, account and table strings. Exercise approved, unapproved, failed and stale states. Verify English and Arabic parity with typed dictionary and browser tests. |
+| S6 | B · Review | RTL logical end and motion for customer and staff sheets, full phone width, mixed-direction numbers, directional arrows and localized controls. Verify Escape, focus return and reduced motion. |
+| S7 | B · Review | Loading, empty, stale, success, failure, disabled, pending and uncertain states. Failed table reads must offer a retry without an empty prompt. Keep original settlement recovery available. |
+| S8 | B · Review | Responsive visual evidence. Check English, Arabic and French menus and queues at 320, 375, 390, 430, 768, 1024, 1280 and 1440px. Include enlarged text and targeted automated accessibility checks. |
+| S9 | G · Open | Recheck every integrated state with actual focus order, keyboard navigation, text scaling, browser zoom, safe areas, virtual keyboards, screen readers, reduced motion, contrast and long/empty lists. Record defects by locale and viewport with new visual pairs. Carry physical release gates to M07. |
+
+## Customer
+
+| ID | Phase / status | Work and required evidence |
+|---|---|---|
+| C1 | B · Review | Long names, title and price alignment, wrapping Add action and bounded mobile category rail. Check 320px French, Arabic currency isolation and keyboard access to last category. |
+| C2 | F · Open | Product image prominence and title rhythm. Compare tall photos, missing images, sold-out, long names and extra options at phone and desktop sizes. Retain search and dietary filters. |
+| C3 | F · Open | Customization. Review readable option names, adjustments, selection, quantities, live total, long scroll and safe dismissal in all languages. |
+| C4 | F · Open | Cart and checkout refinement. Keep unsent quantities, notes, server price and availability errors, blocked state, retry and private tracking clear. Test disconnected checkout and return. |
+| C5 | F · Open | Contextual Cart, Orders and Bill. Exercise available, owner, read-only, unowned, frozen and paid contexts. Read-only viewers need direct bill access without an irrelevant empty cart or unauthorized actions. |
+| C6 | F · Open | Explain ownership, reset and loss without identifying diners. Preserve another phone's draft and require deliberate fresh intent. Test stale tabs and turnover. |
+| C7 | F · Open | Status and bill hierarchy. Show time, status, options, distinct variants and excluded charges in independent rounds. Separate accepted from pending. Verify owner-only cancellation and nonblocking bill request over multiple pages. |
+| C8 | F · Open | Payment thanks and Order Again messaging. Distinguish dismissal, recovery and intentional fresh ordering. Rerun all restart cases, including concurrent tabs, lost network and 429. No previous-party exposure. |
+
+## Administration
+
+| ID | Phase / status | Work and required evidence |
+|---|---|---|
+| A1 | B · Review | Professional hierarchy. Check ticket table, elapsed time, status and totals without overlap. Compare active, reviewed and interrupted states on compact screens. |
+| A2 | C · Open | Protected batch table overview and closed-session history list. Verify stable pagination and Africa/Tunis midnight, rename snapshots, distinct outcomes, reversals, no joined-line multiplication and no per-card requests. |
+| A3 | C · Open | Ordering switch foundation. Apply [approved initialization](M06_PLAN.md#p--owner-decision-for-m06-c) explicitly. Race initializers and new rounds, preserve existing settings, deployment gate, replay and all non-intake service. |
+| A4 | D · Open | Operational Tables landing content and responsive cards. Differentiate occupied, available, unknown and QR status. Show amount, count, elapsed, bill request and unfinished work. Check fresh and stale summaries. |
+| A5 | D · Open | Separate management from service. Exercise label, create, deactivate, QR recovery, rotation, print and ownership reset. Retain same QR after normal turnover. |
+| A6 | D · Open | Settlement drawer with all pages, immutable totals, eligibility, blocking work and explicit recovery. Check mobile and mirrored desktop. Exercise lost response after replacement occupancy. |
+| A7 | D · Open | Custom accessible financial confirmation. Show original table, amount, method or exception and reason. Require explicit action, safe initial focus, double-submit prevention and conflict review. Test paid, zero and unpaid paths. |
+| A8 | E · Open | Five-section shell and default Tables entry. Verify collapsible desktop sidebar, fixed mobile bar, aliases, language, sign-out, drafts, keyboard and RTL order. |
+| A9 | E · Open | Incoming order visibility, responsive cards, filters, details, reasons and notifications. Prove M04-A passive monitoring, hidden pause, recovery, optional sound deduplication and stale protection. |
+| A10 | E · Open | Integrated Products and Categories. Refine editing, options, image lifecycle and save scope. Show revision conflict and genuine review states. Prove M04-B carry-forward versus full-save invalidation. |
+| A11 | E · Open | Financial History UI. Check Today, Yesterday, range, table and outcome filtering, read-only detail, paid, zero and unpaid records, private reason, older sources kept separate. |
+| A12 | E · Open | Settings surface. Preserve restaurant details and distinguish the saved switch from effective deployment blocks. Verify existing orders, bill requests and settlement while intake is off. |
+
+No transfer, participant management, split settlement, analytics, new primary destinations or other deferred V3 functionality belongs to this register.

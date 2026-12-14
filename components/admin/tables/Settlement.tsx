@@ -158,22 +158,30 @@ export default function Settlement({ tableId }: { tableId: string }) {
   }
 
   return (
-    <section aria-busy={busy} className="mt-4 grid gap-3 text-sm">
-      {message && <p role="status">{copy[message]}</p>}
+    <section aria-busy={busy} className="mt-4 grid grid-cols-1 gap-3 text-sm">
+      {message && (
+        <p role="status" className={`rounded-md px-3 py-2 font-medium ${
+          message === "closed" ? "bg-admin-success-bg text-admin-on" :
+          message === "failed" ? "bg-admin-error-bg text-admin-error" :
+          "bg-admin-attention-bg text-admin-attention-ink"
+        }`}>
+          {copy[message]}
+        </p>
+      )}
       {retry ? <Button disabled={busy} onClick={() => void send()}>{copy.retry}</Button>
         : review === undefined ? message
           ? <Button onClick={() => void read()}>{copy.review}</Button>
           : <p role="status">{t.tablesLoading}</p>
         : review === null ? <p role="status">{copy.available}</p>
         : <>
-          <strong>{t.dineInTable(review.label)} · {review.requested && t.billRequested}</strong>
+          <strong>{t.dineInTable(review.label)}{review.requested && <> · {t.billRequested}</>}</strong>
           {review.rounds.map(round => (
             <div className="border-b border-admin-line pb-2" key={round.number}>
               <b>{copy.round} {round.number} · {t.dineInStatus[round.status as keyof typeof t.dineInStatus]}</b>
               {round.items.map((item, index) => (
                 <div key={index} className="my-1">
-                  {item.name} · {item.quantity} × {money(item.unit)} = {money(item.total)}
-                  {item.options.map((option, i) => <div key={i} className="text-admin-muted">{option.name} +{money(option.price)}</div>)}
+                  {item.name} · {item.quantity} × <bdi className="money">{money(item.unit)}</bdi> = <bdi className="money">{money(item.total)}</bdi>
+                  {item.options.map((option, i) => <div key={i} className="text-admin-muted">{option.name} +<bdi className="money">{money(option.price)}</bdi></div>)}
                 </div>
               ))}
             </div>
@@ -182,8 +190,8 @@ export default function Settlement({ tableId }: { tableId: string }) {
             {review.page > 0 && <Button disabled={busy} onClick={() => void read(review.page - 1)}>{copy.previous}</Button>}
             {(review.page + 1) * 10 < review.count && <Button disabled={busy} onClick={() => void read(review.page + 1)}>{copy.next}</Button>}
           </div>
-          <p>{copy.accepted} · {money(review.accepted)}</p>
-          <strong>{copy.outstanding} · {money(review.outstanding)}</strong>
+          <p>{copy.accepted} · <bdi className="money">{money(review.accepted)}</bdi></p>
+          <strong className="text-lg">{copy.outstanding} · <bdi className="money">{money(review.outstanding)}</bdi></strong>
           {!review.eligible ? <p role="status">{copy.unfinished} · {review.unfinished}</p>
             : review.outstanding === 0 ? <Button disabled={busy} onClick={() => confirm("zero")}>{copy.zero}</Button>
             : <>

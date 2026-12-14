@@ -19,22 +19,22 @@ export default function RestaurantInfo({
         className="grid grid-cols-[56%_44%] items-center pt-25 pb-27.5 w-[min(1320px,88%)] mx-auto [@media(max-width:1100px)]:w-[90%] [@media(max-width:760px)]:grid-cols-1 [@media(max-width:760px)]:pt-17.5 [@media(max-width:760px)]:pb-16.25 [@media(max-width:760px)]:gap-0"
       >
         <div
-          className="pe-12.5 [@media(max-width:1100px)]:pe-6.25 [@media(max-width:760px)]:pt-0 [@media(max-width:760px)]:pr-[12%] [@media(max-width:760px)]:pb-0 [@media(max-width:760px)]:pl-0"
+          className="pe-12.5 [@media(max-width:1100px)]:pe-6.25 [@media(max-width:760px)]:pt-0 [@media(max-width:760px)]:pe-[12%] [@media(max-width:760px)]:pb-0 [@media(max-width:760px)]:ps-0"
           data-reveal
         >
           <Photo
             src="/images/cafe.jpg"
-            alt="Café interior with wooden tables and natural light"
+            alt={t.cafeAlt}
             className="h-107.5 w-full object-[center_65%] [@media(max-width:760px)]:h-70"
           />
         </div>
         <div
-          className="bg-card py-11.25 px-11.5 -ms-1.25 [@media(max-width:1100px)]:p-8.5 [@media(max-width:760px)]:p-7.5 [@media(max-width:760px)]:m-[-25px_0_0_12%] [@media(max-width:760px)]:z-1"
+          className="bg-card py-11.25 px-11.5 -ms-1.25 [@media(max-width:1100px)]:p-8.5 [@media(max-width:760px)]:p-[min(7vw,1.875rem)] [@media(max-width:760px)]:mt-[-25px] [@media(max-width:760px)]:ms-[12%] [overflow-wrap:anywhere] [@media(max-width:760px)]:z-1"
           data-reveal
           style={{ "--reveal-i": 1 } as React.CSSProperties}
         >
           <Leaf size={30} strokeWidth={1.25} />
-          <h2 className="text-[clamp(2.25rem,4vw,3.625rem)] mt-6 [@media(max-width:760px)]:text-[2.625rem] [@media(max-width:760px)]:mt-5">
+          <h2 className="text-[clamp(2.25rem,4vw,3.625rem)] mt-6 [@media(max-width:760px)]:text-[min(2.625rem,16vw)] [@media(max-width:760px)]:mt-5">
             {t.about.split("\n").map((line, index) => (
               <span key={index} className="block">
                 {line}
@@ -58,7 +58,7 @@ export default function RestaurantInfo({
         className="grid grid-cols-[1.2fr_1fr_1fr] items-center gap-12.5 pb-25 w-[min(1320px,88%)] mx-auto [@media(max-width:1100px)]:gap-6.25 [@media(max-width:1100px)]:w-[90%] [@media(max-width:760px)]:grid-cols-1 [@media(max-width:760px)]:gap-7 [@media(max-width:760px)]:pb-16.25"
       >
         <h2
-          className="text-[3rem] max-w-62.5 [@media(max-width:1100px)]:text-[2.5rem] [@media(max-width:760px)]:text-[2.8125rem] [@media(max-width:760px)]:max-w-none [@media(max-width:760px)]:mb-1.25"
+          className="[overflow-wrap:anywhere] text-[3rem] max-w-62.5 [@media(max-width:1100px)]:text-[2.5rem] [@media(max-width:760px)]:text-[2.8125rem] [@media(max-width:760px)]:max-w-none [@media(max-width:760px)]:mb-1.25"
           data-reveal
         >
           {t.visitTitle}

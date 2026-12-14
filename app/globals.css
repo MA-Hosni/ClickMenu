@@ -155,7 +155,7 @@
   --accent-foreground: #252b20;
   --destructive: #9a302d;
   --border: #dedfd5;
-  --input: #cdd0c3;
+  --input: #797f70;
   --ring: #a77c35;
 
   --foreground-soft: #444a3e;
@@ -178,7 +178,7 @@
   --admin-ink: #252b20;
   --admin-muted: #656b5f;
   --admin-line: #e8e9e2;
-  --admin-control: #c9cec1;
+  --admin-control: #808675;
   --admin-accent: #3f4c2f;
   --admin-active: #edeee8;
   --admin-error: #9a302d;
@@ -193,7 +193,7 @@
   --admin-chip: #e6e8dd;
   --admin-row-line: #f0f1ec;
   --admin-on: #4f6942;
-  --admin-off: #a7aba1;
+  --admin-off: var(--admin-muted);
   --admin-success-bg: #f1f4ed;
   --admin-error-bg: #faf0ed;
   --admin-notice-bg: #f2f1e9;
@@ -284,7 +284,7 @@
   --admin-chip: #2b3125;
   --admin-row-line: #262c20;
   --admin-on: #a3b77f;
-  --admin-off: #5d6354;
+  --admin-off: var(--admin-muted);
   --admin-success-bg: #222b1b;
   --admin-error-bg: #33201c;
   --admin-notice-bg: #26261d;
@@ -385,11 +385,6 @@
     min-width: 0;
   }
 
-  :focus-visible {
-    outline: 3px solid var(--ring);
-    outline-offset: 4px;
-  }
-
   /* Arabic: letter-spacing breaks the joins between letters, and Naskh
      reaches higher and lower than Latin, so headings need more line height. */
   html[lang="ar"] :is(h1, h2) {
@@ -397,14 +392,36 @@
     line-height: 1.35;
   }
 
-  /* The dashboard draws its own focus ring and its own disabled cursor. */
-  [data-admin-root] :focus-visible {
-    outline: 2px solid var(--admin-accent);
-    outline-offset: 3px;
-  }
-
   [data-admin-root] button:disabled {
     cursor: default;
+  }
+}
+
+/* Keep keyboard focus visible across both surfaces and portalled controls. */
+:is(a, button, input, textarea, select, [tabindex]):focus-visible:not([tabindex="-1"]) {
+  outline: 2px solid var(--primary-strong);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--background);
+}
+
+.money {
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  direction: ltr;
+}
+
+:lang(ar):is(h1, h2, h3, [data-slot="button"], label) {
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  :is([data-slot="input"], [data-slot="textarea"]):not([type="checkbox"], [type="radio"]) {
+    font-size: 1rem;
+  }
+  [data-slot="button"]:not([role="tab"]) {
+    min-height: 44px;
   }
 }
 
@@ -456,34 +473,6 @@ html.motion-ok [data-reveal].is-in {
   to {
     opacity: 0;
     transform: translateY(16px) scale(0.98);
-  }
-}
-
-@keyframes drawer-in {
-  from {
-    transform: translateX(32px);
-    opacity: 0;
-  }
-}
-
-@keyframes drawer-out {
-  to {
-    transform: translateX(32px);
-    opacity: 0;
-  }
-}
-
-@keyframes drawer-in-rtl {
-  from {
-    transform: translateX(-32px);
-    opacity: 0;
-  }
-}
-
-@keyframes drawer-out-rtl {
-  to {
-    transform: translateX(-32px);
-    opacity: 0;
   }
 }
 
@@ -572,25 +561,36 @@ html.motion-ok [data-reveal].is-in {
 [data-slot="dialog-content"][data-modal][data-open] {
   animation: dialog-rise var(--dur-standard) var(--ease-out);
 }
-[data-slot="sheet-content"][data-modal][data-drawer][data-open] {
-  animation: drawer-in 300ms var(--ease-drawer);
-}
 [data-slot="dialog-content"][data-modal][data-closed] {
   animation: dialog-out 180ms var(--ease-in) forwards;
 }
-[data-slot="sheet-content"][data-modal][data-drawer][data-closed] {
-  animation: drawer-out 200ms var(--ease-in) forwards;
+/* Inline-end placement is logical. Mirror the motion as well as the edge. */
+[data-slot="sheet-content"][data-side="right"]:dir(rtl)[data-open] {
+  animation-name: ui-sheet-left-in;
 }
-[dir="rtl"] [data-slot="sheet-content"][data-modal][data-drawer][data-open] {
-  animation-name: drawer-in-rtl;
+[data-slot="sheet-content"][data-side="right"]:dir(rtl)[data-closed] {
+  animation-name: ui-sheet-left-out;
 }
-[dir="rtl"] [data-slot="sheet-content"][data-modal][data-drawer][data-closed] {
-  animation-name: drawer-out-rtl;
+[data-slot="sheet-content"][data-side="left"]:dir(rtl)[data-open] {
+  animation-name: ui-sheet-right-in;
 }
-[data-slot="sheet-content"][data-modal][data-drawer] {
-  right: 0;
-  left: auto;
-  inset-inline-end: auto;
+[data-slot="sheet-content"][data-side="left"]:dir(rtl)[data-closed] {
+  animation-name: ui-sheet-right-out;
+}
+[data-slot="sheet-content"]:is([data-side="left"], [data-side="right"]) {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------
+   End sheets occupy the complete phone viewport.
+   ------------------------------------------------------------------ */
+@media (max-width: 640px) {
+  [data-slot="sheet-content"]:is([data-side="left"], [data-side="right"]) {
+    width: 100%;
+  }
 }
 
 /* ------------------------------------------------------------------
@@ -625,6 +625,7 @@ html.motion-ok [data-reveal].is-in {
   html {
     scroll-behavior: auto;
   }
+  button:active { translate: none; }
   *,
   *::before,
   *::after {
