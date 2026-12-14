@@ -112,10 +112,17 @@ export default function DineInCheckout({
     }
   }
 
+  const closeButton = (
+    <Button variant="unstyled" className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-background hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" onClick={onClose} aria-label={t.close}><X size={22} /></Button>
+  );
+
   if (checkout.paid) return (
     <Modal open={open} onClose={onClose} label={t.paidThanks} closeLabel={t.close} drawer>
       <section className="grid gap-5 p-7">
-        <h2 role="status">{t.paidThanks}</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 role="status">{t.paidThanks}</h2>
+          {closeButton}
+        </div>
         <Button disabled={!checkout.ready} onClick={async () => {
           if (await checkout.orderAgain()) onClose();
           else setTrackingActionMessage(t.dineErrorUnavailable);
@@ -133,7 +140,7 @@ export default function DineInCheckout({
     <Modal open={open} onClose={onClose} label={t.cart} closeLabel={t.close} drawer>
       <div className="sticky top-0 z-1 flex items-center justify-between border-b border-border bg-background px-7 py-6 [@media(max-width:760px)]:px-5 [@media(max-width:760px)]:py-4.75">
         <h2 className="flex items-center gap-3.5 text-[2.1875rem] [@media(max-width:760px)]:text-[2rem]">{checkout.receipt ? t.dineReceiptTitle : t.cart}<span className="flex size-6.75 items-center justify-center rounded-full bg-card font-sans text-[0.8125rem]">{totals.itemCount}</span></h2>
-        <Button variant="unstyled" className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-background hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" onClick={onClose} aria-label={t.close}><X size={22} /></Button>
+        {closeButton}
       </div>
       {!orderingAvailable && (!checkout.receipt || checkout.ownership !== "owner") && <p role="status" className="mx-6 mt-5 bg-primary-tint px-4 py-3 text-[0.95rem]">{ownershipMessage || t.orderingUnavailable}</p>}
       {checkout.ownership && (!checkout.receipt || checkout.ownership === "changed") && !orderingAvailable && (

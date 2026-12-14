@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { settlementRecovery, type SettlementAttempt } from "../../../features/admin/settlement-recovery";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import type { reviewSettlement } from "../../../features/orders/settlement";
 import { createDineInIdempotencyKey } from "../../../features/storefront/dine-in-order";
@@ -9,7 +10,6 @@ import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 
 type Review = NonNullable<Awaited<ReturnType<typeof reviewSettlement>>>;
-type Attempt = { body: string; key: string };
 
 export default function Settlement({ tableId }: { tableId: string }) {
   const { operationalReads, t, uiLanguage } = useAdmin();
@@ -17,21 +17,25 @@ export default function Settlement({ tableId }: { tableId: string }) {
   const money = (value: number) => formatTndPrice(value, uiLanguage);
   const [review, setReview] = useState<Review | null>();
   const [reason, setReason] = useState("");
-  const [message, setMessage] = useState<"changed" | "closed" | "failed" | null>(null);
+  const [message, setMessage] = useState<"changed" | "closed" | "uncertain" | "failed" | null>(null);
   const [busy, setBusy] = useState(false);
-  const [retry, setRetry] = useState<Attempt | null>(null);
+  const recovery = useRef<ReturnType<typeof settlementRecovery> | null>(null);
+  const [retry, setRetry] = useState<string | null>(null);
   const sending = useRef(false);
   const sequence = useRef(0);
   const displayed = useRef<Review | null>(null);
   const blocked = useRef(false);
 
+  const fetchReview = useCallback((page: number) =>
+    fetch(`/api/admin/settlement?tableId=${tableId}&page=${page}`, {
+      cache: "no-store", signal: AbortSignal.timeout(8000),
+    }), [tableId]);
+
   const read = useCallback(async (page = 0, background = false) => {
     if (sending.current || (background && blocked.current)) return 0;
     const version = ++sequence.current;
     try {
-      const response = await fetch(`/api/admin/settlement?tableId=${tableId}&page=${page}`, {
-        cache: "no-store", signal: AbortSignal.timeout(8000),
-      });
+      const response = await fetchReview(page);
       if (!response.ok) {
         if (version === sequence.current) {
           setReview(undefined);
@@ -41,6 +45,15 @@ export default function Settlement({ tableId }: { tableId: string }) {
       }
       const next: Review | null = await response.json();
       if (version !== sequence.current) return 0;
+      recovery.current = settlementRecovery(response.headers);
+      const pending = recovery.current.read();
+      if (pending) {
+        blocked.current = true;
+        setReview(undefined);
+        setMessage("uncertain");
+        setRetry(pending);
+        return 0;
+      }
       const old = displayed.current;
       if (old && next && (old.visitId !== next.visitId || old.expectedRevision !== next.expectedRevision || old.billRevision !== next.billRevision)) {
         blocked.current = true;
@@ -63,7 +76,7 @@ export default function Settlement({ tableId }: { tableId: string }) {
       }
       return 5000;
     }
-  }, [tableId]);
+  }, [fetchReview]);
 
   useEffect(() => {
     const requests = sequence;
@@ -77,28 +90,56 @@ export default function Settlement({ tableId }: { tableId: string }) {
     };
   }, [operationalReads, read]);
 
-  async function send(attempt: Attempt) {
-    if (sending.current) return;
+  async function send(attempt?: SettlementAttempt) {
+    const vault = recovery.current;
+    if (sending.current || !vault) return;
     sending.current = true;
     blocked.current = true;
-    sequence.current++;
+    const version = ++sequence.current;
     setBusy(true);
+    let record = retry;
     try {
+      if (attempt) record = await vault.save(attempt);
+      else {
+        // A different login may have replaced the cookie since the panel opened.
+        // Check the current session before decrypting any saved financial data.
+        const access = await fetchReview(0);
+        if (!access.ok || access.headers.get("X-Settlement-Scope") !== vault.scope) {
+          setRetry(null);
+          setMessage("failed");
+          return;
+        }
+      }
+      if (!record) throw new Error();
+      if (version !== sequence.current) return;
+      const frozen = attempt ?? await vault.open(record);
+      // A remount may already have recovered this attempt. Never overwrite a
+      // later record or substitute the table's current bill for the old one.
+      if (vault.read() !== record) throw new Error();
       const response = await fetch("/api/admin/settlement", {
-        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": attempt.key },
-        body: attempt.body, signal: AbortSignal.timeout(10000),
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": frozen.key,
+          "X-Settlement-Scope": vault.scope },
+        body: frozen.body, signal: AbortSignal.timeout(10000),
       });
+      if (response.status === 401 || response.status === 403) {
+        setRetry(null);
+        setMessage("failed");
+        return;
+      }
       if (!response.ok && response.status !== 409) throw new Error();
+      if (response.ok && (await response.json()).resourceId !== JSON.parse(frozen.body).visitId) throw new Error();
+      if (version !== sequence.current) return;
+      vault.clear(record);
       setRetry(null);
       setMessage(response.ok ? "closed" : "changed");
+      blocked.current = !response.ok;
+    } catch {
+      setMessage(record ? "uncertain" : "failed");
+      setRetry(record);
+    } finally {
       setReview(undefined);
       displayed.current = null;
       setReason("");
-      blocked.current = !response.ok;
-    } catch {
-      setMessage("failed");
-      setRetry(attempt);
-    } finally {
       sending.current = false;
       setBusy(false);
     }
@@ -119,7 +160,7 @@ export default function Settlement({ tableId }: { tableId: string }) {
   return (
     <section aria-busy={busy} className="mt-4 grid gap-3 text-sm">
       {message && <p role="status">{copy[message]}</p>}
-      {retry ? <Button disabled={busy} onClick={() => void send(retry)}>{copy.retry}</Button>
+      {retry ? <Button disabled={busy} onClick={() => void send()}>{copy.retry}</Button>
         : review === undefined ? message
           ? <Button onClick={() => void read()}>{copy.review}</Button>
           : <p role="status">{t.tablesLoading}</p>

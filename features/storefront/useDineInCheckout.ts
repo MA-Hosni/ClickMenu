@@ -212,6 +212,9 @@ export function useDineInCheckout({
         }
         const { state, claim, session, paid, restart: marker, restarted, submitted } = await response.json();
         if (version !== sequence.current) return;
+        if (restart && !paid && state !== "other" &&
+            (!["available", "unowned", "owner"].includes(state) || typeof claim !== "string" || !/^[a-f0-9]{64}$/.test(claim)))
+          return false;
         if (restart && storage && stored && !paid) {
           // The table lock spans the authoritative check and local cleanup. A
           // competing restart or replacement owner only causes a storage reread.

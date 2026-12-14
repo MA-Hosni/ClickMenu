@@ -1671,7 +1671,7 @@ test("Tables blocks unfinished work and confirms only a freshly reviewed bill, w
   await mock("/api/admin/tables", {tables:[{id:tableId,label:"5",qrStatus:"active",qrVersion:1,isActive:true}]});
   let revision = 1, closed = false;
   const submitted = [];
-  await page.route("**/api/admin/settlement?*", route => route.fulfill({json:closed ? null : {
+  await page.route("**/api/admin/settlement?*", route => route.fulfill({headers:recoveryHeaders(1),json:closed ? null : {
     tableId, visitId, generation:"2", label:"5", expectedRevision:String(revision), billRevision:String(revision), requested:true,
     outstanding:10000, accepted:10000, pending:0, count:1, page:0, eligible:revision>1, unfinished:Number(revision===1),
     rounds:[{number:1,status:revision===1?"preparing":"completed",items:[
@@ -1859,7 +1859,7 @@ test("an occupied replacement table stays read-only on Order Again", async ({iso
   isolated.assertIsolated();
 });
 
-for (const interrupt of ["reload","network"]) {
+for (const interrupt of ["reload","network","429"]) {
   test(`Order Again preserves storage through ${interrupt} during restart`, async ({isolated}) => {
     const {a,b,again,token,draft,occupy} = await paidTabs(isolated);
     await a.keyboard.press("Escape");
@@ -1871,6 +1871,7 @@ for (const interrupt of ["reload","network"]) {
       if (!route.request().postDataJSON().restart) return route.fallback();
       entered.resolve();
       await release.promise;
+      if (interrupt==="429") return route.fulfill({status:429,headers:{"Retry-After":"60"},json:{}});
       if (interrupt==="network") return route.abort("failed");
       await route.fulfill({json:{state:"available",claim:"c".repeat(64),restarted:true,submitted:true}});
     });
@@ -1891,6 +1892,121 @@ for (const interrupt of ["reload","network"]) {
     assert.deepEqual(await draft(),cart);
     assert.deepEqual(await readPrimary(a,token),saved);
     assert.equal(isolated.requests.length,1);
+    isolated.assertIsolated();
+  });
+}
+
+for (const outcome of ["paid","zero","unpaid"]) {
+  test(`recover uncertain ${outcome} after collapse, table switch, reuse and reload`, async ({isolated}) => {
+    const page = await isolated.context.newPage();
+    const ids = [firstOrderId,secondOrderId];
+    const visitId = "00000000-0000-4000-8000-000000000005";
+    const calls = [];
+    let session = 1;
+    const mock = (path,json) => page.route("**"+path,route=>route.fulfill({json}));
+    await mock("/api/me",{user:{name:"Staff"}});
+    await mock("/api/admin/catalog",{revision:0});
+    await mock("/api/admin/tables",{tables:ids.map((id,i)=>({id,label:String(5+i),qrStatus:"active",qrVersion:1,isActive:true}))});
+    await page.route("**/api/admin/settlement?*",route=>{
+      if (!session) return route.fulfill({status:401,json:{error:"authentication_required"}});
+      const tableId = new URL(route.request().url()).searchParams.get("tableId");
+      const amount = outcome==="zero" ? 0 : 10000;
+      const scope = tableId===firstOrderId ? session : 9;
+      return route.fulfill({headers:recoveryHeaders(scope),json:tableId===secondOrderId ? null : {
+        tableId, visitId:calls.length ? secondOrderId : visitId, generation:calls.length?"4":"2", label:"5",
+        expectedRevision:"7",billRevision:"5",outstanding:amount,accepted:amount,eligible:true,rounds:[],page:0,count:1,
+      }});
+    });
+    await page.route("**/api/admin/settlement",route=>{
+      const request = route.request();
+      calls.push({key:request.headers()["idempotency-key"],body:request.postData(),scope:request.headers()["x-settlement-scope"]});
+      if (calls.length===1) return route.abort("failed");
+      return route.fulfill({json:{resourceId:visitId,status:200,revision:"8"}});
+    });
+    page.on("dialog",dialog=>dialog.accept());
+    const tab = page.getByRole("tab",{name:"Saved tables"});
+    const button = name=>page.getByRole("button",{name,exact:true});
+    const toggle = i=>page.locator("article").nth(i).getByRole("button",{name:"Review bill"}).first().click();
+    await page.goto("/staff/tables");
+    await tab.click();
+    await toggle(0);
+    if (outcome==="unpaid") await page.getByLabel("Reason for unpaid departure").fill("private departure reason");
+    await button({paid:"Cash",zero:"Close zero balance",unpaid:"Close unpaid"}[outcome]).click();
+    const retry = button("Retry confirmation");
+    await expect(retry).toBeVisible();
+    await toggle(0);
+    await toggle(0);
+    await expect(retry).toBeVisible({timeout:3000});
+    await toggle(1);
+    await expect(page.getByText("Table available")).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    await toggle(0);
+    await expect(retry).toBeVisible();
+    const saved = await page.evaluate(()=>JSON.stringify(sessionStorage));
+    for (const secret of [calls[0].key,visitId,"private departure reason",recoveryHeaders(1)["x-settlement-key"]])
+      assert.equal(saved.includes(secret),false);
+    session=2;
+    await retry.click();
+    await expect(page.getByText(/Unable to verify/)).toBeVisible();
+    assert.equal(calls.length,1);
+    for (const current of [0,2,1]) {
+      session=current;
+      await page.reload();
+      await tab.click();
+      await toggle(0);
+      if (!session) await expect(page.getByText(/Unable to verify/)).toBeVisible();
+      else if (session===2) await expect(button(outcome==="zero"?"Close zero balance":"Cash")).toBeVisible();
+      else await expect(page.getByText(/Settlement unconfirmed/)).toBeVisible();
+      await expect(retry).toHaveCount(session===1?1:0);
+    }
+    assert.equal(calls.length,1);
+    await retry.click();
+    await expect(page.getByText("Session closed")).toBeVisible();
+    assert.deepEqual(calls[0],calls[1]);
+    assert.equal(calls[0].scope,recoveryHeaders(1)["x-settlement-scope"]);
+    assert.equal(JSON.parse(calls[1].body).visitId,visitId);
+    if (outcome==="unpaid") assert.equal(JSON.parse(calls[1].body).reason,"private departure reason");
+    await page.reload();
+    await tab.click();
+    await toggle(0);
+    await expect(button(outcome==="zero"?"Close zero balance":"Cash")).toBeVisible();
+    await expect(retry).toHaveCount(0);
+    isolated.assertIsolated();
+  });
+}
+
+function recoveryHeaders(scope) {
+  return {"x-settlement-scope":Buffer.alloc(16,scope).toString("hex"),"x-settlement-key":Buffer.alloc(32,scope).toString("base64")};
+}
+
+for (const [width,letter,close,again] of [[375,"D","Close","Order again"],[390,"E","Fermer","Commander à nouveau"],[375,"F","إغلاق","اطلب مجددًا"],[1280,"D","Close","Order again"]]) {
+  test(`paid drawer dismisses without restart at ${width}px in ${letter}`, async ({isolated})=>{
+    const token=letter.repeat(43);
+    let restarts=0, paid=false;
+    await isolated.context.route("**/api/dine-in/context",route=>{
+      if (route.request().postDataJSON().restart) restarts++;
+      return route.fulfill({json:paid?{state:"available",paid:true,restart:"e".repeat(64)}:{state:"available",claim:"a".repeat(64)}});
+    });
+    const page=await newPage(isolated,token);
+    await page.setViewportSize({width,height:800});
+    await page.getByRole("button",{name:"Add two products"}).click();
+    paid=true;
+    await page.reload();
+    const storage=()=>page.evaluate(()=>JSON.stringify(localStorage));
+    const before=await storage();
+    for (const keyboard of [false,true]) {
+      await openCheckout(page);
+      const dialog=page.getByRole("dialog");
+      const control=dialog.getByRole("button",{name:close,exact:true});
+      await expect(dialog.getByRole("button",{name:again})).toBeVisible();
+      await expect(control).toBeInViewport({timeout:3000});
+      if (keyboard) await page.keyboard.press("Escape");
+      else await control.click();
+      await expect(dialog).toHaveCount(0);
+      assert.equal(await storage(),before);
+    }
+    assert.equal(restarts,0);
+    assert.equal(isolated.requests.length,0);
     isolated.assertIsolated();
   });
 }

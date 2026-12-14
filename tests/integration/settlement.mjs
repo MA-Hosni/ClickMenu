@@ -58,6 +58,17 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   })
   const close = (body,id=key(),cookie=staff) => post(POST,body,cookie,id)
   const compete = async (a,b) => (await race(a,b,tableId)).map(r=>r.status).sort()
+  async function raceAndReplayClosure(command) {
+    const ids = [key(),key()]
+    const send = i => close(command,ids[i],i===0 ? staff : counter)
+    const results = await race(()=>send(0),()=>send(1),tableId)
+    assert.deepEqual(results.map(r=>r.status).sort(),[200,409])
+    const winner = results.findIndex(r=>r.ok)
+    const receipt = await results[winner].json()
+    assert.deepEqual(await (await send(winner)).json(),receipt)
+    assert.equal((await query("SELECT count(*) FROM payments WHERE visit_id=$1",[command.visitId])).rows[0].count,"0")
+    assert.equal((await query("SELECT count(*) FROM activity_events WHERE target_id=$1 AND action='staff.settle'",[command.visitId])).rows[0].count,"1")
+  }
   const released = async view => {
     assert.equal(await review(),null)
     const row = (await query(`SELECT v.ordering_gate,v.closed_at, a.released_at,s.revoked_at,
@@ -133,7 +144,21 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   const originalAfter = next.after, originalFetch = globalThis.fetch
   const callbacks = []
   const id = key()
-  const replay = () => close(body,id)
+  const access = await get({tableId})
+  const scope = access.headers.get("x-settlement-scope")
+  const wrappingKey = access.headers.get("x-settlement-key")
+  assert.match(scope,/^[0-9a-f]{32}$/)
+  assert.equal(Buffer.from(wrappingKey,"base64").length,32)
+  assert.match(access.headers.get("cache-control"),/private, no-store/)
+  const different = await get({tableId},counter)
+  assert.notEqual(different.headers.get("x-settlement-scope"),scope)
+  assert.notEqual(different.headers.get("x-settlement-key"),wrappingKey)
+  const scoped = (cookie,originalScope=scope) => POST(new Request("https://localhost/",{
+    method:"POST",body:JSON.stringify(body),headers:{cookie,origin:"https://localhost",
+      "content-type":"application/json","idempotency-key":id,"x-settlement-scope":originalScope},
+  }))
+  assert.equal((await scoped(counter)).status,401)
+  const replay = () => scoped(staff)
   const snapshot = async () => (await query(`SELECT
     (SELECT count(*) FROM payments) AS payments, (SELECT count(*) FROM payment_items) AS lines,
     (SELECT count(*) FROM activity_events) AS events, (SELECT count(*) FROM command_receipts) AS receipts,
@@ -205,6 +230,9 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   assert.equal(await review(),null)
   assert.equal((await order([dish,free],firstProof,originalKey)).status,409)
   const replacement = await submit()
+  const reopened = await get({tableId})
+  assert.equal(reopened.headers.get("x-settlement-key"),wrappingKey)
+  assert.equal(reopened.headers.get("x-settlement-scope"),scope)
   const partyB = await review()
   assert.notEqual(partyB.visitId,view.visitId)
   assert.equal(partyB.count,1)
@@ -217,9 +245,11 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   assert.deepEqual(await (await replay()).json(),receipt)
   assert.equal((await close(body)).status,409)
   assert.deepEqual(await review(),partyB)
+  assert.equal((await query("SELECT count(*) FROM payment_items WHERE visit_id=$1",[view.visitId])).rows[0].count,"3")
+  assert.equal((await scoped(counter)).status,401)
   assert.equal((await move(replacement,"rejected")).status,200)
   const zero = intent(await review(),"zero")
-  assert.deepEqual(await compete(()=>close(zero),()=>close(zero,key(),counter)),[200,409])
+  await raceAndReplayClosure(zero)
   await released(partyB)
   assert.equal((await history(partyB.visitId)).outcome,"zero")
   phone = await scan(again.cookie,returning.restart)
@@ -240,7 +270,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   await complete(await submit())
   const unpaid = intent(await review(),"unpaid")
   assert.equal((await close({...unpaid,reason:"  "})).status,400)
-  assert.deepEqual(await compete(()=>close(unpaid),()=>close(unpaid,key(),counter)),[200,409])
+  await raceAndReplayClosure(unpaid)
   const loss = await history(unpaid.visitId)
   assert.equal(loss.reason,unpaid.reason)
   assert.equal(loss.outstanding,11000)
@@ -293,5 +323,17 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   }
   assert.equal((await query("SELECT count(*) FROM payments WHERE visit_id=$1",[view.visitId])).rows[0].count,"1")
   console.log("PASS M05 three-round turnover, exact allocations, ten rollback stages, payment methods, races and closure history")
-  return replay
+  const { endSession } = load("../../features/admin/auth/session.ts")
+  const { postgresAuthStore } = load("../../features/admin/auth/auth-store.ts")
+  await endSession(postgresAuthStore(),counter)
+  const loggedOut = await get({tableId},counter)
+  assert.equal(loggedOut.status,401)
+  assert.equal(loggedOut.headers.has("x-settlement-key"),false)
+  assert.equal((await scoped(counter,different.headers.get("x-settlement-scope"))).status,401)
+  return async () => {
+    const expired = await get({tableId})
+    assert.equal(expired.status,401)
+    assert.equal(expired.headers.has("x-settlement-key"),false)
+    return replay()
+  }
 }
