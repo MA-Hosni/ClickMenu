@@ -44,7 +44,7 @@ export default function TndPriceReview() {
   }, [t.tndReviewLoadError]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void refreshReview(), 0);
+    const timer = window.setTimeout(() => { setNotice(""); void refreshReview(); }, 0);
     return () => window.clearTimeout(timer);
   }, [refreshReview, saved.revision]);
 
@@ -61,7 +61,7 @@ export default function TndPriceReview() {
       review &&
       review.revision === saved.revision &&
       review.reviewedRevision === saved.revision &&
-      review.reviewedAt !== null,
+      review.reviewedAt !== null && Number.isSafeInteger(review.reviewedAt) && review.reviewedAt > 0,
   );
   const currentStateKnown = Boolean(review && review.revision === saved.revision);
 

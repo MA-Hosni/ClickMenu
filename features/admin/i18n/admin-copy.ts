@@ -93,7 +93,7 @@ const en = {
   cancelReason: "Reason for cancellation",
   billRequested: "Bill requested",
   elapsedMinutes: "min",
-  availabilityReview: "Availability changes save immediately. Review TND prices again to resume ordering.",
+  availabilityReview: "Quick availability changes save immediately and keep any valid price approval.",
   dineInOrderNew: DINE_IN_ORDERS_COPY.en.newOrder,
   dineInOrderDetailHeading: "Order details",
   dineInOrderDetailTitle: (reference: string) => `Order ${reference}`,
@@ -197,6 +197,7 @@ const en = {
   retryLoading: "Retry loading",
   confirmReload: "Reload the menu and discard your unsaved changes?",
   sessionLive: "Session connected",
+  sessionPaused: "Monitoring paused",
   sessionFallback: "Session polling",
   sessionSync: "Last checked",
   errorSignIn: "We could not check your sign-in. Please try again.",
@@ -216,7 +217,7 @@ const en = {
   tndReviewNoConversion:
     "Prices are stored as integer millimes. This confirmation does not certify that prices are commercially correct.",
   tndReviewEditInvalidates:
-    "Any later catalog save creates a new revision and clears this review.",
+    "Saving the full menu clears price approval.",
   tndReviewConfirm:
     "Confirm that you manually entered or checked every product and option price in TND for the current saved revision. This records your review; it does not verify commercial correctness.",
   tndReviewButton: "I checked every TND price",
@@ -415,7 +416,7 @@ const fr: AdminCopy = {
   cancelReason: "Motif d’annulation",
   billRequested: "Addition demandée",
   elapsedMinutes: "min",
-  availabilityReview: "La disponibilité est enregistrée immédiatement. Revérifiez les prix en TND pour reprendre les commandes.",
+  availabilityReview: "La disponibilité est enregistrée immédiatement et toute validation des prix en cours reste valable.",
   dineInOrderNew: DINE_IN_ORDERS_COPY.fr.newOrder,
   dineInOrderDetailHeading: "Détail de la commande",
   dineInOrderDetailTitle: (reference) => `Commande ${reference}`,
@@ -540,6 +541,10 @@ const fr: AdminCopy = {
   retryLoading: "Réessayer",
   confirmReload: "Recharger la carte et abandonner vos modifications ?",
   sessionLive: "Session connectée",
+  sessionPaused: "Suivi en pause",
+  tndReviewReviewed: (revision) => `Les prix de la version ${revision} sont validés.`,
+  tndReviewUnreviewed: (revision) => `Les prix de la version ${revision} doivent être vérifiés.`,
+  tndReviewEditInvalidates: "Enregistrer la carte complète annule la validation des prix.",
   sessionFallback: "Vérification périodique",
   sessionSync: "Dernière vérification",
   errorSignIn: "Impossible de vérifier votre connexion. Réessayez.",
@@ -728,7 +733,7 @@ const ar: AdminCopy = {
   cancelReason: "سبب الإلغاء",
   billRequested: "طلب الحساب",
   elapsedMinutes: "د",
-  availabilityReview: "تُحفظ تغييرات التوفر فورًا. راجع الأسعار بالدينار التونسي مجددًا لاستئناف الطلبات.",
+  availabilityReview: "تُحفظ تغييرات التوفر السريعة فورًا مع الاحتفاظ بأي مراجعة سارية للأسعار.",
   dineInOrderNew: DINE_IN_ORDERS_COPY.ar.newOrder,
   dineInOrderDetailHeading: "تفاصيل الطلب",
   dineInOrderDetailTitle: (reference) => `الطلب ${reference}`,
@@ -846,6 +851,7 @@ const ar: AdminCopy = {
   retryLoading: "إعادة المحاولة",
   confirmReload: "إعادة تحميل القائمة وتجاهل التغييرات غير المحفوظة؟",
   sessionLive: "الجلسة متصلة",
+  sessionPaused: "المتابعة متوقفة مؤقتًا",
   sessionFallback: "تحقق دوري من الجلسة",
   sessionSync: "آخر تحقق",
   errorSignIn: "تعذّر التحقق من تسجيل دخولك. حاول مرة أخرى.",
@@ -865,7 +871,7 @@ const ar: AdminCopy = {
   tndReviewNoConversion:
     "تُخزّن الأسعار بوحدة المليم الصحيحة. ولا تؤكد هذه المراجعة صحة الأسعار التجارية.",
   tndReviewEditInvalidates:
-    "كل حفظ لاحق ينشئ نسخة جديدة ويلغي هذه المراجعة.",
+    "حفظ القائمة كاملة يلغي مراجعة الأسعار.",
   tndReviewConfirm:
     "أكد أنك أدخلت أو تحققت يدوياً من سعر كل منتج وخيار بالدينار التونسي للنسخة المحفوظة الحالية. يسجل هذا تأكيدك ولا يتحقق من صحة الأسعار التجارية.",
   tndReviewButton: "تحققت من جميع الأسعار بالدينار التونسي",

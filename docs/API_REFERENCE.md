@@ -108,7 +108,7 @@ M04 requires CLICKMENU_V2_ENABLED=true, a current device-bound administrator ses
 Send exactly one of the following bodies. Use the decimal string form of the revision actually displayed. Never automatically replace a stale revision.
 
 - Ticket command `{"ticket":"<order UUID>","expectedRevision":"1","status":"confirmed"}`. Allowed targets are confirmed, rejected, preparing, completed and cancelled. Only cancelled adds a required nonblank `reason` of up to 500 code points after trimming. See [transition rules](v2/CONTRACTS.md#m04-restaurant-processing).
-- Availability command `{"product":"<saved dish id>","expectedRevision":"7","available":false}`. Uses the saved catalog revision. A change clears the existing price review. Explicitly review the new revision before checkout.
+- Availability command `{"product":"<saved dish id>","expectedRevision":"7","available":false}`. Uses the saved catalog revision. M04-B (14 December 2026) carries forward only valid approval of the locked revision for a single availability toggle, including re-enabling a reviewed dish. No new review event or timestamp. Full saves still invalidate review. Read /api/admin/catalog/review for authoritative status.
 
 Success and authorized replay return HTTP 200 with resourceId, decimal revision and status 200. Keep the same body and key after response loss. A conflicting key, stale revision or ineligible transition returns 409. Other errors include malformed input (400), expired or missing staff authority (401), forbidden origin (403), disabled route or unknown resource (404), excessive body (413), throttling (429 with Retry-After) and service failure (503). No cookie, device proof, receipt digest or event grant in the result.
 
@@ -135,7 +135,7 @@ Requires the singleton administrator session. Returns the saved catalog revision
 
 ### POST /api/admin/catalog/review
 
-Requires the singleton administrator session, same origin, and JSON `{ "expectedRevision": 7 }`. The server validates the saved catalog and records the authenticated administrator's confirmation against that exact revision. Review timestamps and audit events are generated server-side; client review flags or timestamps are not accepted. A stale revision returns 409, a malformed request returns 400, and an invalid catalog returns 422. Any later successful catalog save increments its revision and clears both review fields atomically.
+Requires the singleton administrator session, same origin, and JSON `{ "expectedRevision": 7 }`. The server validates the saved catalog and records the authenticated administrator's confirmation against that exact revision. Review timestamps and audit events are generated server-side; client review flags or timestamps are not accepted. A stale revision returns 409, a malformed request returns 400, and an invalid catalog returns 422. Any later successful full catalog save increments its revision and clears both review fields atomically.
 
 ### GET /api/admin/dine-in/orders
 

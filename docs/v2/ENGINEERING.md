@@ -36,6 +36,12 @@ Use closed for paid and zero outcomes, distinguished by payment presence. Use ex
 
 **M06.** Reuse restaurant_settings mode with open for on and closed for off, treating any non-open value as disabled for intake. Retain required configuration and revision checks without exposing advanced modes. Preserve catalog draft conflicts, image lifecycle, private operator diagnostics and separate normalized and legacy history.
 
+### M04 review amendments approved 14 December 2026
+
+M04-A keeps the shared staff controller running on visible Orders without an idle timer. Test passive monitoring past 30 minutes, disconnect, reconnect, visibility, navigation cleanup and loss of authority. M04-B carries verified review metadata on the locked single-flag path only. Race checkout and full edits against it. Prove both dishes orderable after restoring availability without intervening review, and verify rollback, immutable history and audit provenance.
+
+M07 release gate. Rehearse 80 active customers sharing one public IP. At 15-second intervals they generate 320 scheduled context reads/minute against 240/minute, before foreground and retry traffic. Resolve legitimate capacity within the free budget before release. No limiter changes in M04. Also fix the separate app-health.spec.ts smoke-runner discovery issue in M07.
+
 ## Schema review boundary
 
 No blocking storage gap identified for the above mapping. D02 permits more than the MVP. Neither the active credential index per participant nor the payment index per revision guarantees exclusivity across a visit by itself. Test every writer under lock. If separate database enforcement becomes necessary, propose single-slot or single-settlement uniqueness separately with compatibility and deferred-use analysis. Do not silently restrict historical data or disable triggers. Before tightening nullable checkout links or device constraints, prove all writers supply genuine data and old fixtures are handled at cutover. No migration in M01.

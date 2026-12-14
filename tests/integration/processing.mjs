@@ -105,18 +105,84 @@ export async function checkProcessing({query, post, tables, race, staff, counter
     assert.deepEqual(await raceStatus(() => move(t,"completed",3), () => move(t,"cancelled",3,"mistake")), [200,409])
     const previous = await readCatalog()
     const change = {product,available:false,expectedRevision:String(previous.revision)}
-    const [sold,attempt] = await race(() => staffPost(change), order, "catalog")
+    const review = await reviewCatalogPrices(previous.revision, "staff-review")
+    const provenance = async () => (await query("SELECT * FROM admin_audit_events WHERE action='catalog_prices_reviewed' ORDER BY id")).rows
+    const approvals = await provenance()
+    assert.ok(approvals.some(row => row.actor === "staff-review"))
+    const catalogRow = async () => (await query("SELECT * FROM restaurant_catalogs WHERE id=1")).rows[0]
+    const reviewed = await catalogRow()
+    const historyLines = async () => (await query("SELECT * FROM dine_in_order_items WHERE order_id=$1 ORDER BY id",[ticket])).rows
+    const originalLines = await historyLines()
+    await failAt("activity_events", () => staffPost(change), 503)
+    assert.deepEqual(await catalogRow(), reviewed)
+    assert.equal((await staffPost({...change,priceReviewedAt:1})).status,400)
+    const toggleKey = key()
+    const [sold,attempt] = await race(() => staffPost(change, toggleKey), order, "catalog")
     assert.equal(sold.status,200)
-    assert.ok([201,409].includes(attempt.status))
+    const otherDish = () => post(checkout, {tableToken,claim,items:[{productId:"second-test-dish",quantity:1,optionIds:[]}]},cookie)
+    assert.equal((await otherDish()).status,201,"dish B stays orderable without another review")
+    assert.ok([201,400].includes(attempt.status))
+    assert.equal((await staffPost(change,toggleKey)).status,200)
+    assert.equal((await catalogRow()).price_reviewed_revision, previous.revision+1)
+    assert.equal(Number((await catalogRow()).price_reviewed_at),review.reviewedAt)
     await assert.rejects(saveCatalog(previous), {status:409})
     const soldOut = await readCatalog()
     assert.deepEqual(soldOut,{...previous,revision:previous.revision+1,
       items:previous.items.map(i=>i.id===product?{...i,available:false}:i)})
-    await reviewCatalogPrices(soldOut.revision,"test")
+
     assert.equal((await order()).status,400)
     assert.equal((await staffPost({...change,available:true})).status,409)
     assert.equal((await staffPost({...change,available:true,expectedRevision:String(soldOut.revision)})).status,200)
-    await reviewCatalogPrices(soldOut.revision+1,"test")
+    assert.equal((await order()).status,201)
+    assert.equal(Number((await catalogRow()).price_reviewed_at),review.reviewedAt)
+    assert.deepEqual(await provenance(),approvals)
+    assert.deepEqual(await historyLines(),originalLines)
+    // Every full save, even a non-price edit, cancels approval. A quick
+    // change cannot manufacture the missing review or revive older metadata.
+    for (const edit of [
+      menu => { menu.items[0].price++ },
+      menu => { menu.items[0].options[0].price++ },
+      menu => { menu.settings.tagline = "Updated menu" },
+    ]) {
+      const menu = await readCatalog()
+      edit(menu)
+      const full = await saveCatalog(menu)
+      assert.equal((await catalogRow()).price_reviewed_revision, null)
+      assert.equal((await otherDish()).status,409)
+      const disable = {...change, expectedRevision:String(full.revision)}
+      assert.equal((await staffPost(disable)).status,200)
+      assert.equal((await catalogRow()).price_reviewed_at,null)
+      assert.equal((await otherDish()).status,409)
+      // Review while A is unavailable. Its product and option prices still count.
+      const approval = await reviewCatalogPrices(full.revision+1,"test")
+      const enable = {...disable,available:true,expectedRevision:String(full.revision+1)}
+      assert.equal((await staffPost(enable)).status,200)
+      assert.equal(Number((await catalogRow()).price_reviewed_at),approval.reviewedAt)
+      assert.equal((await order()).status,201)
+    }
+    assert.deepEqual(await historyLines(),originalLines)
+    await assert.rejects(query("UPDATE restaurant_catalogs SET price_reviewed_revision=revision-1"),{code:"23514"})
+    await assert.rejects(query("UPDATE restaurant_catalogs SET price_reviewed_at=NULL"),{code:"23514"})
+    for (const timestamp of [0,-1,Date.now()+86400000]) {
+      await query("UPDATE restaurant_catalogs SET price_reviewed_revision=revision,price_reviewed_at=$1",[timestamp])
+      const menu = await readCatalog()
+      assert.equal((await staffPost({...change,available:!menu.items[0].available,expectedRevision:String(menu.revision)})).status,200)
+      const row = await catalogRow()
+      assert.equal(row.price_reviewed_revision,null)
+      assert.equal(row.price_reviewed_at,null)
+      assert.equal((await otherDish()).status,409)
+    }
+    const disabled = await catalogRow()
+    const broken = JSON.parse(disabled.payload)
+    broken.items[0].options[0].price = -1
+    await query("UPDATE restaurant_catalogs SET payload=$1",[JSON.stringify(broken)])
+    await assert.rejects(reviewCatalogPrices(disabled.revision,"test"),{status:422})
+    const restore = {...change,available:true,expectedRevision:String(disabled.revision)}
+    assert.equal((await staffPost(restore)).status,503)
+    assert.equal((await catalogRow()).price_reviewed_revision,null)
+    await query("UPDATE restaurant_catalogs SET payload=$1",[disabled.payload])
+    assert.equal((await staffPost(restore)).status,200)
+    await reviewCatalogPrices(disabled.revision+1,"test")
     const latest = await readCatalog()
     const edited = {...latest,settings:{...latest.settings,tagline:"Evening menu"}}
     const [toggle,edit] = await race(

@@ -1328,6 +1328,81 @@ test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => 
   isolated.assertIsolated();
 });
 
+for (const live of [false, true]) test(`passive Orders monitors 30 minutes, pauses and resumes (realtime ${live})`, async ({isolated}) => {
+  const page = await isolated.context.newPage();
+  await page.clock.install();
+  let reads = 0, incoming = false, authorized = true;
+  await page.route("**/api/me", route => route.fulfill({json:{user:authorized ? {name:"Staff"} : null}}));
+  await page.route("**/api/realtime/auth", route => route.fulfill({json:{token:"fixture",channel:"staff"}}));
+  await page.route("**/api/admin/catalog", route => route.fulfill({json:{revision:0}}));
+  await page.route("**/api/admin/dine-in/orders/summary", route => route.fulfill({ json: {
+    pendingCount: Number(incoming), preparingCount:0, todayDoneOrderCount:0, todayTotalMillimes:0,
+    todayInKitchenTotalMillimes:0, latestPendingOrder:null, billRequests:[],
+  }}));
+  await page.route("**/api/admin/dine-in/orders?*", route => {
+    reads++;
+    return route.fulfill({json:{
+      orders: incoming ? [{orderId:firstOrderId,session:true,locked:false,status:"pending",revision:1,
+        createdAt:"1800000000000",customerName:null,customerNotes:null,tableLabel:"9",totalMillimes:2000,
+        items:[{productName:"Passive tea",quantity:1,lineTotalMillimes:2000,options:[]}]}] : [],
+      pagination:{limit:25,nextCursor:null},
+    }});
+  });
+  await page.goto(live ? "/live/orders" : "/staff/orders");
+  const status = page.getByText(live ? "Session connected" : "Session polling");
+  await expect(status).toBeVisible();
+  await expect.poll(() => reads).toBeGreaterThan(0);
+  await page.clock.fastForward(310000);
+  incoming = true;
+  await page.clock.fastForward(live ? 61000 : 6000);
+  await expect(page.getByText("Passive tea")).toBeVisible();
+  const before = reads;
+  await page.clock.fastForward(1500000);
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  if (live) {
+    await page.evaluate(() => window.setConnection("disconnected"));
+    await expect(page.getByText("Session polling")).toBeVisible();
+    incoming = false;
+    await page.clock.fastForward(6000);
+    await expect(page.getByText("Passive tea")).toHaveCount(0);
+    incoming = true;
+    await page.evaluate(() => window.setConnection("connected"));
+    await expect(page.getByText("Passive tea")).toBeVisible();
+    await expect(status).toBeVisible();
+  }
+  const hide = hidden => page.evaluate(value => {
+    Object.defineProperty(document, "hidden", { configurable:true, value });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, hidden);
+  await hide(true);
+  await expect(page.getByText("Monitoring paused")).toBeAttached();
+  const paused = reads;
+  await page.clock.fastForward(600000);
+  assert.equal(reads,paused);
+  await hide(false);
+  await expect.poll(() => reads).toBeGreaterThan(paused);
+  await expect(status).toBeVisible();
+  if (live) {
+    for (let i = 0; i < 2; i++) {
+      await page.getByText("Leave board").click();
+      await expect(page.getByText("Outside board")).toBeVisible();
+      await page.getByText("Return to board").click();
+      await expect(page.getByText("Passive tea")).toBeVisible();
+    }
+    assert.deepEqual(await page.evaluate(() => window.staffStats), {opened:2,closed:1,subscriptions:4});
+    await page.getByText("Leave board").click();
+    await expect(page.getByText("Outside board")).toBeVisible();
+    await page.clock.fastForward(301000);
+    await expect(page.getByText("Monitoring paused")).toBeVisible();
+    await page.getByText("Return to board").click();
+    await expect(status).toBeVisible();
+    authorized = false;
+    await page.clock.fastForward(61000);
+    await expect.poll(() => page.evaluate(() => window.staffStats.closed)).toBe(3);
+  }
+  isolated.assertIsolated();
+});
+
 test("staff fallback board processes rounds, alerts once and confirms reasoned cancellation", async ({ isolated }) => {
   const page = await isolated.context.newPage();
   await page.addInitScript(() => {
@@ -1386,16 +1461,26 @@ test("staff fallback board processes rounds, alerts once and confirms reasoned c
 
 test("staff quick availability sends only one dish and the saved revision", async ({ isolated }) => {
   const {page} = await photoEditor(isolated);
+  let revision = 1;
+  await page.route("**/api/admin/catalog/review", route => {
+    assert.equal(route.request().method(), "GET");
+    return route.fulfill({json:{revision,reviewedRevision:revision,reviewedAt:1700000000000}});
+  });
   await page.route("**/api/admin/operations", route => {
     assert.deepEqual(route.request().postDataJSON(),{product:"test-product",available:false,expectedRevision:"1"});
-    return route.fulfill({json:{revision:"2"}});
+    revision++;
+    return route.fulfill({json:{revision:String(revision)}});
   });
   await page.goto("/staff/menu");
   const toggle = page.locator("button[aria-pressed]").filter({hasText:/Available|Sold out/i});
   await expect(toggle).toHaveAttribute("aria-pressed","true");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed","false");
-  await expect(page.getByText(/Review TND prices again/).first()).toBeVisible();
+  await expect(page.getByText("Saved catalog revision 2 is marked reviewed.")).toBeVisible();
+  await expect(page.getByText(/Review TND prices again/)).toHaveCount(0);
+  await page.route("**/api/admin/catalog/review", route => route.fulfill({json:{revision:2,reviewedRevision:null,reviewedAt:null}}));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("Saved catalog revision 2 has not been reviewed.")).toBeVisible();
   isolated.assertIsolated();
 });
 
