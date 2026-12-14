@@ -46,7 +46,9 @@ export function reconcile(read: () => Promise<number>, update: (live: boolean, l
       : connected
         ? 60000
         : 5000
-    schedule(again && !failures ? 0 : delay)
+    // Invalidation bursts must not bypass failure backoff or a longer Retry-After.
+    if (failures) retryAt = Math.max(retryAt, Date.now() + delay)
+    schedule(failures ? retryAt - Date.now() : again ? 0 : delay)
     again = false
   }
 

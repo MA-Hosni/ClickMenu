@@ -8,7 +8,6 @@ import { sha256 } from "../../../lib/crypto"
 import { hashIdempotencyKey } from "../../orders/crypto"
 import { authorizeStaff } from "../auth/staff"
 import { recordActivity } from "./activity"
-import { dispatchSessions } from "../../realtime/outbox"
 import { enabled } from "../../realtime/ably"
 
 type Outcome = { unchanged?: boolean; resourceId: string; revision: number; status: 200 | 201 | 202 }
@@ -25,13 +24,11 @@ type Command = {
 }
 
 export async function runStaffCommand(command: Command) {
-  const result = await runCommand(command, "admin:1", async tx => {
+  return runCommand(command, "admin:1", async tx => {
     const staff = await authorizeStaff(tx, command.cookie)
     await command.authorize(tx)
     return { actorScope: "admin:1", deviceRef: staff.deviceId, actorKind: "staff" }
   })
-  await dispatchSessions()
-  return result
 }
 
 // The lock namespace is known before taking any domain locks. The actual

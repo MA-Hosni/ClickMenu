@@ -72,7 +72,7 @@ function playNotificationSound(context: AudioContext | null) {
  * current, plus the summary figures the kitchen reads first.
  */
 export default function DineInOrdersPanel() {
-  const { user, operationalReads } = useAdmin();
+  const { user, loading, operationalReads } = useAdmin();
   const retry = useRef<{ body: string; key: string } | null>(null);
   const { t, language } = useAdminCopy();
   const [controller] = useState(() => createDineInOrdersController());
@@ -141,14 +141,28 @@ export default function DineInOrdersPanel() {
   useEffect(() => { soundEnabledRef.current = soundEnabled; }, [soundEnabled]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || loading) return;
     const requests = summaryRequest;
-    const unsubscribe = controller.subscribe(setState);
+    let disposed = false;
+    let resume: (() => void) | undefined;
+    const busy = (state: DineInOrdersState) =>
+      state.loading || state.refreshing || state.backgroundRefreshing || state.loadingMore;
+    const unsubscribe = controller.subscribe(next => {
+      setState(next);
+      if (!busy(next)) resume?.();
+    });
     void controller.start();
     const summaryTimer = window.setTimeout(() => { void loadSummary(); }, 0);
     const read = async () => {
-      const current = controller.getSnapshot();
-      if (current.loading || current.refreshing || current.backgroundRefreshing) return 0;
+      // Keep the shared reconciler busy until the older snapshot has settled.
+      // It coalesces additional events and owns the single retry timer.
+      while (!disposed && busy(controller.getSnapshot())) {
+        await new Promise<void>(resolve => { resume = resolve; });
+        resume = undefined;
+      }
+      if (disposed || document.hidden) return 0;
+      const retry = Math.max(controller.retryDelay(), summaryRetryAt.current - Date.now());
+      if (retry > 0) return retry;
       const delay = await refreshAll(true);
       if (!delay && controller.getSnapshot().backgroundRefreshFailed) throw new Error("Dashboard unavailable");
       return delay;
@@ -169,6 +183,8 @@ export default function DineInOrdersPanel() {
       },
     );
     return () => {
+      disposed = true;
+      resume?.();
       stopAutoRefresh();
       requests.current++;
       void audioContext.current?.close().catch(() => undefined);
@@ -176,7 +192,7 @@ export default function DineInOrdersPanel() {
       window.clearTimeout(summaryTimer);
       unsubscribe();
     };
-  }, [controller, loadSummary, refreshAll, user, operationalReads]);
+  }, [controller, loadSummary, refreshAll, user, loading, operationalReads]);
 
   function toggleSound() {
     const next = !soundEnabled;
@@ -206,8 +222,12 @@ export default function DineInOrdersPanel() {
     setActionError(null);
     setActionErrorOrderId(null);
     const ticket = state.orders.find(order => order.orderId === orderId);
-    if (ticket?.session && "status" in action) {
-      const body = JSON.stringify({ ticket: orderId, expectedRevision: String(ticket.revision), ...action });
+    if (!ticket || !!ticket.session !== action.session) {
+      setBusyOrderId(null);
+      return;
+    }
+    if (action.session) {
+      const body = JSON.stringify({ ticket: orderId, expectedRevision: String(ticket.revision), ...action.command });
       try {
         if (retry.current?.body !== body) retry.current = { body, key: createDineInIdempotencyKey() };
         const result = await fetch("/api/admin/operations", {
@@ -226,7 +246,7 @@ export default function DineInOrdersPanel() {
       } finally { setBusyOrderId(null); }
       return;
     }
-    const result = await requestDineInOrderCardAction(orderId, action);
+    const result = await requestDineInOrderCardAction(orderId, action.command);
     if (result.error) {
       setActionError(result.error);
       setActionErrorOrderId(orderId);

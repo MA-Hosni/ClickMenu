@@ -1,3 +1,4 @@
+import { withDelivery } from "../../../staff-delivery"
 import { eq } from "drizzle-orm"
 import { participantCredentials, tableVisits } from "../../../../../db/schema"
 import { withDatabaseTransaction } from "../../../../../db/transaction"
@@ -31,7 +32,7 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST(request: Request) {
+export const POST = withDelivery(async (request) => {
   try {
     if (!enabled()) throw new ApiError("not_found", 404)
     requireSecureTransport(request)
@@ -69,4 +70,4 @@ export async function POST(request: Request) {
   } catch (error) {
     return routeError(error)
   }
-}
+})

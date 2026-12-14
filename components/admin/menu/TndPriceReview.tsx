@@ -16,7 +16,9 @@ export default function TndPriceReview() {
   const [review, setReview] = useState<CatalogReviewState | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingReview, setSavingReview] = useState(false);
-  const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [commandError, setError] = useState("");
+  const error = commandError || (loadFailed ? t.tndReviewLoadError : "");
   const [notice, setNotice] = useState("");
   const [staleRevision, setStaleRevision] = useState<number | null>(null);
 
@@ -31,12 +33,12 @@ export default function TndPriceReview() {
       if (current !== sequence.current) return 0;
       if (!response.ok) throw new Error(t.tndReviewLoadError);
       setReview(data as CatalogReviewState);
-      if (!background) setError("");
+      setLoadFailed(false);
       return 0;
     } catch {
       if (background || current !== sequence.current) return 5000;
       setReview(null);
-      setError(t.tndReviewLoadError);
+      setLoadFailed(true);
       return 5000;
     } finally {
       if (!background) setLoading(false);
@@ -44,7 +46,7 @@ export default function TndPriceReview() {
   }, [t.tndReviewLoadError]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { setNotice(""); void refreshReview(); }, 0);
+    const timer = window.setTimeout(() => { setNotice(""); setError(""); void refreshReview(); }, 0);
     return () => window.clearTimeout(timer);
   }, [refreshReview, saved.revision]);
 

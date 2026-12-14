@@ -224,7 +224,7 @@ const en = {
   tndReviewSaving: "Recording review…",
   tndReviewSuccess: "This saved TND revision has been marked reviewed.",
   tndReviewLoadError: "The saved price-review status could not be loaded.",
-  tndReviewConflict: "The saved catalog changed. Its current revision is unreviewed; reload and try again.",
+  tndReviewConflict: "The saved catalog changed. Reload and try again.",
   tndReviewInvalidCatalog: "Correct all invalid catalog fields and prices, save the menu, then review the new revision.",
   tndReviewFailed: "This catalog revision could not be reviewed. Reload and try again.",
   catalogSetup:
@@ -542,6 +542,7 @@ const fr: AdminCopy = {
   confirmReload: "Recharger la carte et abandonner vos modifications ?",
   sessionLive: "Session connectée",
   sessionPaused: "Suivi en pause",
+  tndReviewConflict: "La carte enregistrée a changé. Rechargez-la et réessayez.",
   tndReviewReviewed: (revision) => `Les prix de la version ${revision} sont validés.`,
   tndReviewUnreviewed: (revision) => `Les prix de la version ${revision} doivent être vérifiés.`,
   tndReviewEditInvalidates: "Enregistrer la carte complète annule la validation des prix.",
@@ -878,7 +879,7 @@ const ar: AdminCopy = {
   tndReviewSaving: "جارٍ تسجيل المراجعة…",
   tndReviewSuccess: "تم تسجيل مراجعة هذه النسخة المحفوظة بالدينار التونسي.",
   tndReviewLoadError: "تعذّر تحميل حالة مراجعة الأسعار المحفوظة.",
-  tndReviewConflict: "تغيرت القائمة المحفوظة. النسخة الحالية غير مراجعة؛ أعد تحميلها وحاول مرة أخرى.",
+  tndReviewConflict: "تغيرت القائمة المحفوظة. أعد تحميلها وحاول مرة أخرى.",
   tndReviewInvalidCatalog: "صحح جميع حقول وأسعار القائمة غير الصالحة، ثم احفظ القائمة وراجع النسخة الجديدة.",
   tndReviewFailed: "تعذّرت مراجعة هذه النسخة. أعد تحميل القائمة وحاول مرة أخرى.",
   catalogSetup:

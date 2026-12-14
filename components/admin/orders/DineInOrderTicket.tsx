@@ -150,7 +150,7 @@ export default function DineInOrderTicket({
       >
         {order.session && order.status === "pending" && (
           <Button variant="unstyled" type="button" className={CARD_ACTION_PRIMARY} disabled={busy}
-            onClick={() => onAction(order.orderId, { status: "confirmed" })}>
+            onClick={() => onAction(order.orderId, { session: true, command: { status: "confirmed" } })}>
             {t.dineInOrderActions.confirmed}
           </Button>
         )}
@@ -165,7 +165,7 @@ export default function DineInOrderTicket({
                 onChange={event => setReason(event.target.value)} />
             </label>
             <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy || !reason.trim()}
-              onClick={() => onAction(order.orderId, { status: "cancelled", reason: reason.trim() })}>
+              onClick={() => onAction(order.orderId, { session: true, command: { status: "cancelled", reason: reason.trim() } })}>
               {t.dineInCancelConfirmed}
             </Button>
             <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy}
@@ -177,7 +177,7 @@ export default function DineInOrderTicket({
             type="button"
             className={CARD_ACTION_PRIMARY}
             disabled={busy}
-            onClick={() => onAction(order.orderId, { confirmAndPrepareRevision: order.revision })}
+            onClick={() => onAction(order.orderId, { session: false, command: { confirmAndPrepareRevision: order.revision } })}
           >
             <ChefHat size={16} aria-hidden="true" />
             {updating ? t.dineInOrderUpdating : t.dineInOrderConfirmPrepare}
@@ -189,7 +189,7 @@ export default function DineInOrderTicket({
             className={CARD_ACTION_PRIMARY}
             key={target}
             disabled={busy}
-            onClick={() => onAction(order.orderId, { status: target })}
+            onClick={() => onAction(order.orderId, { session: !!order.session, command: { status: target } })}
           >
             {target === "completed" ? <Check size={16} aria-hidden="true" /> : <ChefHat size={16} aria-hidden="true" />}
             {updating ? t.dineInOrderUpdating : t.dineInOrderActions[target]}
@@ -206,7 +206,7 @@ export default function DineInOrderTicket({
               type="button"
               className="inline-flex items-center justify-center gap-2 min-h-11 px-3.5 py-2.25 border border-admin-error rounded-[6px] bg-admin-error text-white cursor-pointer hover:brightness-[0.92] focus-visible:outline-offset-2"
               disabled={busy}
-              onClick={() => onAction(order.orderId, { status: "rejected" })}
+              onClick={() => onAction(order.orderId, { session: !!order.session, command: { status: "rejected" } })}
             >
               <X size={16} aria-hidden="true" />{t.dineInRejectConfirmed}
             </Button>

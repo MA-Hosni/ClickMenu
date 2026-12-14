@@ -4,7 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm"
 import type { DatabaseTransaction } from "../../db/transaction"
 import { dineInOrders, dineInOrderItems, orderItemEvents, orderItemFulfillments, payments, tableVisits } from "../../db/schema"
 import { ApiError } from "../../lib/api-error"
-import { dispatchSessions, invalidateStaff } from "../realtime/outbox"
+import { invalidateStaff } from "../realtime/outbox"
 import { runCommand, runStaffCommand } from "../admin/operations/commands"
 import { lockSeat, requireOwner, stale, type CheckoutProof } from "./ownership"
 
@@ -97,7 +97,6 @@ export async function ownerCommand(qrHash: string, proof: CheckoutProof, key: st
     deviceRef = active.credential.id
     return { actorKind: "guest", actorScope: JSON.stringify([visit.id, deviceRef]), deviceRef }
   })
-  await dispatchSessions()
   return { revision: result.revision }
 }
 

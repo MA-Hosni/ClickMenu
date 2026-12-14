@@ -247,3 +247,27 @@ it("isolates operational versions and ignores duplicate or delayed invalidations
     assert.equal(reads,3)
   } finally { view.stop() }
 })
+
+it("keeps invalidation bursts behind failure backoff and longer Retry-After deadlines", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100 })
+  t.mock.method(Math, "random", () => 0)
+  let reads = 0
+  const view = reconcile(async () => {
+    reads++
+    if (reads === 1) throw Error("offline")
+    return reads === 2 ? 20000 : 0
+  }, () => {})
+  try {
+    await view.refresh()
+    view.invalidate(event)
+    t.mock.timers.tick(4999)
+    assert.equal(reads, 1)
+    t.mock.timers.tick(1)
+    await Promise.resolve()
+    view.connection(true)
+    t.mock.timers.tick(19999)
+    assert.equal(reads, 2)
+    t.mock.timers.tick(1)
+    assert.equal(reads, 3)
+  } finally { view.stop() }
+})

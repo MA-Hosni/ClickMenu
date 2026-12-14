@@ -209,7 +209,10 @@ export async function testAdmin(config, profile) {
     )
     assert.deepEqual(await counts(), before)
     assert.equal(await scalar("SELECT session_revision FROM admin_credentials"), rev)
+    assert.equal(sent.length, 1) // Domain commands commit without publishing.
+    await dispatchSessions()
     assert.equal(sent.length, 2)
+    assert.equal(sent.at(-1).data.version, "10")
     console.log(
       "PASS atomic command, concurrent duplicates, lost response, reauthorization, conflict and rollback"
     )

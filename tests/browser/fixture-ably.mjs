@@ -11,10 +11,12 @@ export function createClient() {
       };
     },
   };
+  const handlers = new Map();
+  window.emitStaff = data => handlers.get(data.type)?.({ data });
   const channel = {
     state: "attached",
     on() {},
-    async subscribe() { stats.subscriptions++; },
+    async subscribe(name, handler) { handlers.set(name, handler); stats.subscriptions++; },
   };
-  return { connection, channels: { get: () => channel }, close() { stats.closed++; } };
+  return { connection, channels: { get: () => channel }, close() { handlers.clear(); stats.closed++; } };
 }

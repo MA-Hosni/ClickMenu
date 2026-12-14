@@ -748,7 +748,7 @@ for (const status of [200, 409]) {
     await expect(page.getByLabel(/Dish name/i)).toHaveValue("Changed during review");
     await page.getByRole("button", { name: "Done editing", exact: true }).first().click();
     if (status === 409) {
-      await expect(page.getByText(/The saved catalog changed\./)).toBeVisible();
+      await expect(page.getByText("The saved catalog changed. Reload and try again.")).toBeVisible();
       page.once("dialog", (dialog) => dialog.dismiss());
       await page.getByRole("button", { name: "Reload saved menu" }).click();
       await expect(page.getByRole("strong").filter({ hasText: "Changed during review" })).toBeVisible();
@@ -1496,5 +1496,168 @@ test("availability rejection keeps the customer's round and shows actionable fee
   await expect(page.getByText(/A dish or option may no longer be available/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
   assert.equal((await readPrimary(page, token)).payloadJson, isolated.requests[0].body);
+  isolated.assertIsolated();
+});
+
+test("staff messages reconcile stale initial, manual and background reads without polling", async ({isolated}) => {
+  const page = await isolated.context.newPage();
+  await page.addInitScript(() => {
+    window.tones = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.tones++; start.apply(this, args); };
+  });
+  await page.clock.install();
+  let reads = 0, active = 0, peak = 0, bill = false, name = "Old ticket", status = "pending";
+  let orderId = firstOrderId;
+  let hold = Promise.withResolvers();
+  const created = () => orderId === firstOrderId ? "1800000000000" : "1800000010000";
+  await page.route("**/api/me", route => route.fulfill({json:{user:{name:"Staff"}}}));
+  await page.route("**/api/admin/catalog", route => route.fulfill({json:{revision:0}}));
+  await page.route("**/api/realtime/auth", route => route.fulfill({json:{token:"fixture",channel:"staff"}}));
+  await page.route("**/api/admin/dine-in/orders/summary", route => route.fulfill({json:{
+    pendingCount:1, preparingCount:0, todayDoneOrderCount:0, todayTotalMillimes:0, todayInKitchenTotalMillimes:0,
+    latestPendingOrder:{orderId,createdAt:created()}, billRequests:bill ? ["7"] : [],
+  }}));
+  await page.route("**/api/admin/dine-in/orders?*", async route => {
+    const ticket = {orderId,status,session:true,locked:false,revision:1,createdAt:created(),
+      customerName:null,customerNotes:null,tableLabel:"7",totalMillimes:2000,
+      items:[{productName:name,quantity:1,lineTotalMillimes:2000,options:[]}]};
+    reads++;
+    peak = Math.max(peak, ++active);
+    await hold.promise;
+    active--;
+    await route.fulfill({json:{orders:[ticket],pagination:{limit:25,nextCursor:null}}});
+  });
+  const emit = (...versions) => page.evaluate(values => {
+    for (const version of values) window.emitStaff({type:"operations.changed",aggregateId:"a".repeat(36),
+      id:"event-"+version,version:String(version)});
+  },versions);
+  const button = name => page.getByRole("button",{name,exact:true});
+  await page.goto("/live/orders");
+  await expect(page.getByText("Session connected")).toBeVisible();
+  await expect.poll(() => active).toBe(1);
+  name = "Initial change";
+  await emit(1);
+  hold.resolve();
+  await expect(page.getByText(name)).toBeVisible();
+  await button("Sound off").click();
+  hold = Promise.withResolvers();
+  await expect(button("Refresh")).toHaveCount(2);
+  await button("Refresh").last().click();
+  await expect.poll(() => active).toBe(1);
+  orderId = secondOrderId;
+  name = "Incoming tea";
+  const pending = reads;
+  const auth = page.waitForResponse("**/api/me");
+  await emit(2,3,4,4,3);
+  await auth;
+  hold.resolve();
+  await expect(page.getByText(name)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.tones)).toBe(1);
+  assert.ok(reads <= pending+2);
+  hold = Promise.withResolvers();
+  await emit(5);
+  await expect.poll(() => active).toBe(1);
+  status = "confirmed";
+  await emit(6,7,8);
+  hold.resolve();
+  await expect(button("Start preparing")).toBeVisible();
+  // A different pending round disappears from the active filter on customer cancellation.
+  orderId = firstOrderId;
+  name = "Customer round";
+  status = "pending";
+  await emit(9);
+  await expect(page.getByText(name)).toBeVisible();
+  status = "cancelled";
+  bill = true;
+  await emit(10);
+  await expect(page.getByText(/Bill requested/)).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+  const settled = reads;
+  await emit(10,9,2);
+  await page.clock.runFor(100);
+  assert.equal(reads,settled);
+  await page.evaluate(() => window.setConnection("disconnected"));
+  await expect(page.getByText("Session polling")).toBeVisible();
+  await page.evaluate(() => window.setConnection("connected"));
+  await expect(page.getByText("Session connected")).toBeVisible();
+  bill = false;
+  await emit(11);
+  await expect(page.getByText(/Bill requested/)).toHaveCount(0);
+  assert.equal(peak,1);
+  assert.equal(await page.evaluate(() => window.tones),1);
+  await page.getByText("Leave board").click();
+  await expect(page.getByText("Outside board")).toBeVisible();
+  const left = reads;
+  await emit(12);
+  await page.clock.runFor(100);
+  assert.equal(reads,left);
+  isolated.assertIsolated();
+});
+
+for (const mode of ["discard","edit","failure","conflict"]) test("quick availability with open editor: "+mode, async ({isolated}) => {
+  const {page,requests,save} = await photoEditor(isolated);
+  const pending = Promise.withResolvers();
+  await page.route("**/api/admin/operations", async route => {
+    await pending.promise;
+    await route.fulfill({status:mode==="failure"?503:mode==="conflict"?409:200,json:{revision:"2"}});
+  });
+  await page.goto("/staff/menu");
+  const toggle = page.locator("button[aria-pressed]").filter({hasText:/Available|Sold out/i});
+  const edit = page.getByRole("button",{name:"Edit",exact:true});
+  await toggle.click();
+  await edit.click();
+  const available = page.getByLabel("Available to order",{exact:true});
+  const title = page.getByLabel(/Dish name/i);
+  await title.fill("Edited sandwich");
+  if (mode==="edit") {
+    await available.uncheck();
+    await available.check();
+  }
+  pending.resolve();
+  if (mode==="failure" || mode==="conflict") {
+    await expect(page.getByText(/Your menu could not be saved/)).toBeVisible();
+    await expect(available).toBeChecked();
+    await expect(title).toHaveValue("Edited sandwich");
+  } else {
+    await expect(page.getByRole("button",{name:"Save changes",exact:true})).toBeEnabled();
+    await expect(title).toHaveValue("Edited sandwich");
+    if (mode==="discard") {
+      await page.getByRole("button",{name:"Discard dish edits"}).click();
+      await expect(toggle).toHaveAttribute("aria-pressed","false");
+      await edit.click();
+      await title.fill("Later edit");
+    } else await expect(available).toBeChecked();
+    await save();
+    await expect.poll(() => requests.length).toBe(1);
+    assert.equal(requests[0][1].items[0].available,mode==="edit");
+    assert.equal(requests[0][1].revision,2);
+  }
+  isolated.assertIsolated();
+});
+
+test("background review recovery clears only read errors", async ({isolated}) => {
+  const {page} = await photoEditor(isolated);
+  let failed = true, reviewed = false;
+  await page.route("**/api/admin/catalog/review", route => route.fulfill({
+    status:failed || route.request().method()==="POST" ? 503 : 200,
+    json:{revision:1,reviewedRevision:reviewed?1:null,reviewedAt:reviewed?1700000000000:null},
+  }));
+  await page.goto("/staff/menu");
+  const loadError = page.getByText(/price-review status could not be loaded/);
+  await expect(loadError).toBeVisible();
+  failed = false;
+  const sync = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await sync();
+  await expect(page.getByText(/revision 1 has not been reviewed/)).toBeVisible();
+  await expect(loadError).toHaveCount(0);
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button",{name:"I checked every TND price"}).click();
+  const mutation = page.getByText(/could not be reviewed/);
+  await expect(mutation).toBeVisible();
+  reviewed = true;
+  await sync();
+  await expect(page.getByText(/revision 1 is marked reviewed/)).toBeVisible();
+  await expect(mutation).toBeVisible();
   isolated.assertIsolated();
 });

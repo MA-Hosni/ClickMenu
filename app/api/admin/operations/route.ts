@@ -1,3 +1,4 @@
+import { withDelivery } from "../../staff-delivery"
 import { changeAvailability } from "../../../../features/catalog/availability"
 import { processTicket } from "../../../../features/orders/session"
 import { enabled } from "../../../../features/realtime/ably"
@@ -6,7 +7,7 @@ import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requireSecur
 import { enforceLimit } from "../../../../lib/rate-limit"
 import { clientIp, postgresRateLimitStore } from "../../../../lib/rate-limit-store"
 
-export async function POST(request: Request) {
+export const POST = withDelivery(async (request) => {
   try {
     if (!enabled()) throw new ApiError("not_found", 404)
     requireSecureTransport(request)
@@ -29,6 +30,13 @@ export async function POST(request: Request) {
     return jsonResponse(await processTicket(cookie, key, ticket, expectedRevision, status,
       typeof reason === "string" ? reason.trim() : undefined))
   } catch (error) {
-    return routeError(error)
+    const status = error instanceof ApiError ? error.status : 503
+    const codes: Record<number, string> = {
+      400: "invalid_request", 401: "authentication_required", 403: "forbidden", 404: "not_found",
+      413: "body_too_large", 415: "unsupported_media_type", 429: "rate_limited", 503: "unavailable",
+    }
+    if (status === 409) return routeError(error)
+    return routeError(new ApiError(codes[status] ?? "unavailable", status,
+      error instanceof ApiError ? error.retryAfterSeconds : undefined))
   }
-}
+})
