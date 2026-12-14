@@ -104,6 +104,48 @@ test("competing phones keep the losing cart and cannot resubmit into an owned ta
   } finally { await second.context.close(); }
 });
 
+test("shared Wi-Fi coalesces lifecycle bursts and honors Retry-After without rebinding the cart", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await page.clock.install();
+  let reads = 0;
+  const gate = Promise.withResolvers();
+  await isolated.context.route("**/api/dine-in/context", async route => {
+    reads++;
+    if (reads === 1) await gate.promise;
+    if (reads === 2) return route.fulfill({ status: 429, headers: { "Retry-After": "60" }, json: {} });
+    return route.fulfill({ json: reads === 1 ? { state: "owner", claim: "a".repeat(64) }
+      : { state: "unowned", claim: "b".repeat(64) } });
+  });
+  const burst = () => page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("online"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.goto(`/browser-test/checkout/${"D".repeat(43)}`);
+  await openCheckout(page, { addItem: true });
+  await expect.poll(() => reads).toBe(1);
+  await burst();
+  gate.resolve();
+  const place = page.getByRole("button", { name: "Place dine-in order" });
+  await expect(place).toBeEnabled();
+  await burst();
+  assert.equal(reads, 1);
+  await page.clock.fastForward(15000);
+  await expect(page.getByText(/Orders and bill are temporarily unavailable/)).toBeVisible();
+  await expect(place).toBeDisabled();
+  await page.clock.fastForward(50000);
+  await burst();
+  await page.getByRole("button", { name: "Check ordering access" }).click();
+  assert.equal(reads, 2);
+  await page.clock.fastForward(15000);
+  await burst();
+  await expect(page.getByText(/Ordering access changed/)).toBeVisible();
+  await expect(place).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
+  assert.equal(reads, 3);
+  assert.equal(isolated.requests.length, 0);
+});
+
 test("parallel tabs and reload retain the original claim for a lost response", async ({ isolated }) => {
   const token = "D".repeat(43);
   const claim = "e".repeat(64);

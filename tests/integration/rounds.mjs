@@ -137,6 +137,46 @@ export async function checkRounds({ query, post, tables, race, staff, key, conte
   assert.equal((await act(request, billKey)).status, 409)
   assert.equal((await order(same, variants)).status, 409)
   assert.equal((await order()).status, 409)
+  // Same trusted ingress identity for every phone. Advance only the limiter clock
+  // in this isolated fixture so wall-clock minute boundaries cannot affect counts.
+  const second = new URL((await tables.create("WiFi")).url).pathname.split("/").pop()
+  const clock = Date.now
+  const start = Math.ceil(clock() / 600000) * 600000
+  let now = start
+  Date.now = () => now
+  try {
+    const join = await post(context, { tableToken: second })
+    const proof = join.headers.get("set-cookie").split(";")[0]
+    const intent = { tableToken: second, claim: (await join.json()).claim, items }
+    for (let tick = 0; tick < 80; tick++) {
+      now = start + tick * 15000
+      if (tick === 30) assert.equal((await post(checkout, intent, proof)).status, 201)
+      const phones = Array.from({ length: tick < 20 ? 20 : 24 }, (_, i) => i)
+      await Promise.all(phones.map(async i => {
+        const otherTable = i % 2 === 1
+        const response = await post(context, { tableToken: otherTable ? second : tableToken },
+          i === 1 ? proof : "")
+        assert.equal(response.status, 200)
+        const data = await response.json()
+        if (!otherTable) assert.equal(data.state, "unowned")
+        else if (tick >= 30) assert.equal(data.state, i === 1 ? "owner" : "other")
+        else assert.equal(data.state, "available")
+      }))
+    }
+    now = start + 1200000
+    for (let n = 0; n < 120; n++)
+      assert.equal((await post(context, { tableToken: n % 2 ? key() : "bad" })).status, 404)
+    const blocked = await post(context, { tableToken: key() })
+    assert.equal(blocked.status, 429)
+    assert.equal(blocked.headers.get("retry-after"), "600")
+    assert.equal((await post(context, { tableToken: second }, proof)).status, 200)
+    for (let n = 122; n < 240; n++) assert.equal((await post(context, {})).status, 400)
+    const excess = await post(context, { tableToken: second })
+    assert.equal(excess.status, 429)
+    assert.equal(excess.headers.get("retry-after"), "60")
+  } finally {
+    Date.now = clock
+  }
   await query("UPDATE restaurant_catalogs SET payload=$1", [catalog])
   console.log("PASS owner rounds, replay, shared redaction, mixed bill, cancellation, bill request and revocation")
 }

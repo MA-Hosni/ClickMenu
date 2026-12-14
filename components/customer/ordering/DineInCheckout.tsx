@@ -45,7 +45,7 @@ export default function DineInCheckout({
   const ownershipMessage = checkout.ownership === "other" ? t.dineOtherDevice
     : checkout.ownership === "loading" ? t.trackingLoading
     : checkout.ownership === "changed" ? t.dineOwnershipChanged
-    : checkout.ownership === "unavailable" ? t.dineErrorUnavailable : "";
+    : checkout.ownership === "unavailable" ? t.contextUnavailable : "";
   const orderingAvailable = !ownershipMessage && checkout.ownership !== "loading" && !isDineInIntakeUnavailable(
     intakeEnabled,
     checkout.submitState.kind === "error" ? checkout.submitState.reason : undefined,
@@ -122,7 +122,7 @@ export default function DineInCheckout({
         <h2 className="flex items-center gap-3.5 text-[2.1875rem] [@media(max-width:760px)]:text-[2rem]">{checkout.receipt ? t.dineReceiptTitle : t.cart}<span className="flex size-6.75 items-center justify-center rounded-full bg-card font-sans text-[0.8125rem]">{totals.itemCount}</span></h2>
         <Button variant="unstyled" className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-background hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" onClick={onClose} aria-label={t.close}><X size={22} /></Button>
       </div>
-      {!orderingAvailable && !checkout.receipt && <p role="status" className="mx-6 mt-5 bg-primary-tint px-4 py-3 text-[0.95rem]">{ownershipMessage || t.orderingUnavailable}</p>}
+      {!orderingAvailable && (!checkout.receipt || checkout.ownership === "unavailable") && <p role="status" className="mx-6 mt-5 bg-primary-tint px-4 py-3 text-[0.95rem]">{ownershipMessage || t.orderingUnavailable}</p>}
       {checkout.ownership && !checkout.receipt && !orderingAvailable && (
         <Button className="mx-6 mt-2" type="button" onClick={() => void checkout.refreshContext()}>{t.dineRefreshAccess}</Button>
       )}

@@ -141,39 +141,61 @@ export function useDineInCheckout({
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
   const [context, setContext] = useState<{
     token: string; state: string; claim?: string; session?: Awaited<ReturnType<typeof readBill>>;
+    previousClaim?: string;
   } | null>(null);
   const sequence = useRef(0);
   const page = useRef(0);
   const retryAt = useRef(0);
+  const reading = useRef(false);
+  const quietUntil = useRef(0);
   const observed = sessionCheckout && context?.token === tableToken ? context : null;
-  const refreshContext = useCallback(async (review = false, target?: number) => {
-    if (!sessionCheckout || !isRegisteredTableToken(tableToken)) return;
+  const refreshContext = useCallback(async (reason: "auto" | "review" | "update" = "auto", target?: number) => {
+    if (!sessionCheckout || !isRegisteredTableToken(tableToken) || document.hidden) return;
+    // Foreground events often arrive together. Only explicit navigation or a
+    // mutation can supersede a read that may already be holding the table lock.
+    if (reason === "auto" && (reading.current || Date.now() < quietUntil.current)) return;
+    reading.current = true;
     const version = ++sequence.current;
     if (target !== undefined) page.current = target;
     try {
+      if (!navigator.onLine || Date.now() < retryAt.current) throw new Error("Context unavailable");
       await withDineInTableLock(tableToken, async () => {
-        if (version !== sequence.current || Date.now() < retryAt.current) return;
+        if (version !== sequence.current) return;
+        if (Date.now() < retryAt.current) throw new Error("Context throttled");
         const response = await fetch("/api/dine-in/context", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ tableToken, page: page.current }), signal: AbortSignal.timeout(10000),
         });
         if (!response.ok) {
-          if (response.status === 429) retryAt.current = Date.now() + Number(response.headers.get("retry-after") || 15) * 1000;
-          if (response.status === 409) page.current = 0;
+          const delay = Number(response.headers.get("retry-after"));
+          if (response.status === 429 || delay > 0) {
+            const seconds = Number.isFinite(delay) && delay > 0 ? delay : 15;
+            retryAt.current = Date.now() + seconds * 1000 + Math.random() * 3000;
+          }
+          if (response.status === 409 && version === sequence.current) page.current = 0;
           throw new Error("Context unavailable");
         }
         const { state, claim, session } = await response.json();
         if (version !== sequence.current) return;
         setContext(current => {
           // Focus/reconnect must not turn a stale cart into a new claim.
-          if (!review && current?.token === tableToken && claim &&
-              (current.state === "changed" || (current.claim && current.claim !== claim)))
-            return { token: tableToken, state: "changed", session };
+          const previousClaim = current?.claim ?? current?.previousClaim;
+          if (reason !== "review" && current?.token === tableToken && previousClaim && previousClaim !== claim)
+            return { token: tableToken, state: claim ? "changed" : state, session, previousClaim };
           return { token: tableToken, state, claim, session };
         });
       });
     } catch {
-      if (version === sequence.current) setContext({ token: tableToken, state: "unavailable" });
+      if (version === sequence.current) setContext(current => {
+        if (current?.token === tableToken && current.state === "unavailable") return current;
+        const previousClaim = current?.token === tableToken ? current.claim ?? current.previousClaim : undefined;
+        return { token: tableToken, state: "unavailable", previousClaim };
+      });
+    } finally {
+      if (version === sequence.current) {
+        reading.current = false;
+        quietUntil.current = navigator.onLine ? Date.now() + 2000 : 0;
+      }
     }
   }, [sessionCheckout, tableToken]);
 
@@ -187,6 +209,8 @@ export function useDineInCheckout({
       if (!document.hidden) void refreshContext();
       else {
         sequence.current++;
+        reading.current = false;
+        quietUntil.current = 0;
         setContext(current => current && { ...current, session: undefined });
       }
     };
@@ -205,6 +229,8 @@ export function useDineInCheckout({
     document.addEventListener("keydown", activity);
     return () => {
       requests.current++;
+      reading.current = false;
+      quietUntil.current = 0;
       clearInterval(timer);
       window.removeEventListener("online", refresh);
       window.removeEventListener("focus", refresh);
@@ -308,7 +334,7 @@ export function useDineInCheckout({
       ? { receipt: null, error: "network" as const }
       : await submitOperation(operation);
     if (!result.receipt) {
-      if (result.error === "ownership-changed") void refreshContext();
+      if (result.error === "ownership-changed") void refreshContext("update");
       if (result.error === "idempotency-conflict") {
         const storage = getDineInStorage();
         const persisted = await markPendingDineInTerminal(storage, ownerToken, operation);
@@ -333,7 +359,7 @@ export function useDineInCheckout({
       if (storage) {
         await consumeSubmittedCart(storage, ownerToken, operation);
       }
-      void refreshContext(true, 0);
+      void refreshContext("review", 0);
     }
     persistTrackingCapability(result.receipt.orderId, result.receipt.trackingToken);
     const orderHistory = await rememberDineInOrderInSession(getDineInStorage(), ownerToken, {
@@ -570,7 +596,7 @@ export function useDineInCheckout({
     tableToken,
     session: observed?.session,
     claim: observed?.state === "owner" ? observed.claim : undefined,
-    refreshContext: (target?: number) => refreshContext(true, target),
+    refreshContext: (target?: number) => refreshContext(observed?.state === "changed" ? "review" : "update", target),
     pendingStatus: activeState.pendingStatus,
     pending: activeState.pending,
     completedOrderId: activeState.completedOrderId,
