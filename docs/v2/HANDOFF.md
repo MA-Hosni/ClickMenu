@@ -10,7 +10,11 @@ Local checks passed with 545 unit tests, 75 Chrome tests, lint, TypeScript and a
 
 **Independent visual review.** The owner reviewed all 13 pairs on [#55](https://github.com/MA-Hosni/ClickMenu/pull/55). The [corrected editor](m06-b/editor.jpg) now matches the [1024×820 Shakshuka baseline](m06-a/editor.jpg). The register keeps staff density (A9–A10), customer hierarchy, bill access and payment thanks (C2, C5, C8), and Arabic and device checks (S9–S10) open for E, F and G.
 
-**Next action.** Verify the corrected evidence and register before accepting B. Wait for explicit M06-C implementation authorization. The owner approved explicit, concurrency-safe, idempotent initialization only for a missing restaurant_settings row in C with id 1, revision 1, mode closed, timezone Africa/Tunis and empty objects for thresholds, assistance_policy and limits. Preserve existing configuration. Never initialize via GET or customer requests or enable ordering automatically. No provisioning in B.
+**PR #55 corrective pass.** The owner approved the editor evidence and register. Four review findings now await independent verification. See [additional visual pairs](m06-b/README.md#focused-review-corrections) for cart motion and bidirectional prices. A delayed retry originally replaced the just-created table with an empty list. Initial and retry loading now gate creation at both button and submit handler until a successful read. Recovery notices use translation keys so switching language no longer reloads the list or discards label drafts. The rotation test now requires a visible changed QR SVG inside the QR container instead of matching the close icon.
+
+Local rerun passed 545 unit tests, 83 Chrome tests, all six disposable PostgreSQL suites (97 focused assertions plus the canonical schema suite), lint, TypeScript and an isolated production build. Print media was emulated. Physical printing and device checks remain open.
+
+**Next action.** Independently verify the four corrections before accepting B. Wait for explicit M06-C implementation authorization. The owner approved explicit, concurrency-safe, idempotent initialization only for a missing restaurant_settings row in C with id 1, revision 1, mode closed, timezone Africa/Tunis and empty objects for thresholds, assistance_policy and limits. Preserve existing configuration. Never initialize via GET or customer requests or enable ordering automatically. No provisioning in B.
 
 ### Historical M06-A checkpoint
 

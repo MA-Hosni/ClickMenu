@@ -20,7 +20,7 @@ export default function TablesPage() {
   const [copied, setCopied] = useState(false);
   const {
     tables, labels, setLabels, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
-    recoveryMessage, loading, loadFailed, retryLoad, saving, error, currentQrSvg, createTable, updateTable,
+    recoveryMessage, loading, loadFailed, retryLoad, saving, error, currentQrSvg, canCreate, createTable, updateTable,
     deleteQr, submitRotation, rotateQr, activateTable, generateQr, recoverLatestQr,
   } = useTableManagement();
 
@@ -95,7 +95,7 @@ export default function TablesPage() {
                   <Input className="block w-full mt-2 min-h-11 border border-admin-control rounded-md bg-admin-surface px-3 py-2.5 text-admin-ink text-sm outline-offset-2" value={newLabel} maxLength={40} onChange={(event) => setNewLabel(event.target.value)} required />
                 </label>
                 <p className="mt-2 mb-5 text-xs leading-5 text-admin-muted">{t.createQrHint}</p>
-                <Button variant="unstyled" className="inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-admin-ink text-admin-on-ink min-h-10 px-4 py-2 text-sm font-medium hover:bg-admin-ink-hover disabled:opacity-50" type="submit" disabled={saving || !newLabel.trim()}>{t.createTable}</Button>
+                <Button variant="unstyled" className="inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-admin-ink text-admin-on-ink min-h-10 px-4 py-2 text-sm font-medium hover:bg-admin-ink-hover disabled:opacity-50" type="submit" disabled={!canCreate}>{t.createTable}</Button>
               </form>
               {selectedQr && <div className="mt-6 flex flex-wrap items-center gap-3">
                 <span dir="ltr" className="min-w-0 basis-full select-all text-sm leading-5 text-admin-muted [overflow-wrap:anywhere]">{selectedQr.url}</span>

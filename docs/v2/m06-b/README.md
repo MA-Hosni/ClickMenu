@@ -20,6 +20,17 @@ Local Chrome with synthetic service data, disposable PostgreSQL 17 and five migr
 | Arabic load failure · 390 | [Before](../m06-a/error.jpg) | [After](error.jpg) | Actionable retry without an empty prompt |
 | Arabic empty list · 390 | [Before](empty-before.jpg) | [After](empty.jpg) | Empty prompt only after a successful read |
 
+## Focused review corrections
+
+Additional local Chrome captures at 375×820 use the isolated synthetic menu fixture, Arabic and reduced motion. Both cart captures show the pointer held down. The product dialog shows the first option selected and a wrapping second label. No QR values appear.
+
+| Case | Before | After | Measured result |
+|---|---|---|---|
+| Floating cart | [Before](cart-before.jpg) | [After](cart-after.jpg) | Before the fix the 337.5px button jumped from x=18.75 to 187.5 on press. It now stays at 18.75. |
+| Option prices | [Before](options-before.jpg) | [After](options-after.jpg) | Price left edges moved from 187.22, 36 and 193.78px to a common 36px. The amount remains LTR within the RTL row. |
+
+The cart regression measures before, held and released rectangles at 320, 375 and 390px in English and Arabic with both motion preferences. The option regression checks geometry in English, French and Arabic for browsing and ordering. These focused cases supplement the original 13 comparisons.
+
 ## Observations and limits
 
 - Independent review caught a product-list loading frame in the original editor comparison. The replacement matches the M06-A viewport and dish. Capture followed the saved review response, opening Edit, font readiness and photo decoding. Both frames show the individual form and preview. The isolated staff route uses a synthetic account and does not highlight the production Menu route.

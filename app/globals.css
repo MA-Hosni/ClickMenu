@@ -358,8 +358,10 @@
     opacity: 0.48;
   }
 
-  button:active {
-    translate: 0 1px;
+  @media (prefers-reduced-motion: no-preference) {
+    button:active {
+      translate: 0 1px;
+    }
   }
 
   a {
@@ -625,7 +627,6 @@ html.motion-ok [data-reveal].is-in {
   html {
     scroll-behavior: auto;
   }
-  button:active { translate: none; }
   *,
   *::before,
   *::after {

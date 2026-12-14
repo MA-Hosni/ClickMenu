@@ -84,7 +84,7 @@ export default function MenuItemDetails({
                       >
                         <input
                           type="checkbox"
-                          className="size-4.5 accent-primary"
+                          className="size-4.5 shrink-0 accent-primary"
                           checked={options.includes(option.id)}
                           onChange={(event) =>
                             onOptionsChange(
@@ -94,9 +94,9 @@ export default function MenuItemDetails({
                             )
                           }
                         />
-                        <span>{pickText(option.label, language)}</span>
-                        <strong className="ms-auto font-normal money">
-                          +{formatTndPrice(option.price, language)}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{pickText(option.label, language)}</span>
+                        <strong className="ms-auto font-normal">
+                          <bdi className="money">+{formatTndPrice(option.price, language)}</bdi>
                         </strong>
                       </label>
                     ))
@@ -105,9 +105,9 @@ export default function MenuItemDetails({
                         key={option.id}
                         className="flex items-center gap-2.5 py-3 text-[1rem]"
                       >
-                        <span>{pickText(option.label, language)}</span>
-                        <strong className="ms-auto font-normal money">
-                          +{formatTndPrice(option.price, language)}
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{pickText(option.label, language)}</span>
+                        <strong className="ms-auto font-normal">
+                          <bdi className="money">+{formatTndPrice(option.price, language)}</bdi>
                         </strong>
                       </div>
                     ))}

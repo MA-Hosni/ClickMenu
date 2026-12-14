@@ -6,6 +6,12 @@ Every M06 agent must update this register and handoff with evidence, remaining l
 
 The phase assignments translate the plan's slices into a review sequence. B covers foundations. C covers protected data, ordering configuration and history foundations. D covers the Tables workspace. E covers staff workflows and navigation. F covers diner integration. G covers integrated validation. Only B is authorized now. Review sequencing with the owner before beginning the next phase.
 
+## M06-B review corrections · awaiting independent verification
+
+- S3/S6 · [Press and price evidence](m06-b/README.md#focused-review-corrections). Keep the floating cart centered throughout pointer activation. Respect reduced motion while preserving ordinary press feedback. Check option prices at the logical end of both interactive and browsing rows with long labels.
+- S7 · Initial and retried table reads must finish successfully before creation. Keep typed input editable and exercise Enter, direct form submission, failed creation, retry, label drafts across language changes, reload and navigation.
+- S4 · Check the rotated graphic inside the QR container, its changed content, size, ready state, print visibility, download, exact clipboard value, narrow layout and return focus. A visible close icon cannot satisfy the graphic check.
+
 ## Shared foundations
 
 | ID | Phase / status | Work and required evidence |
