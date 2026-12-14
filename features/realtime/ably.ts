@@ -39,9 +39,10 @@ export function staffGrant(expiresAt: number, now = Date.now()) {
   return { channel: config.channel, token: data + "." + signature }
 }
 
-export type StaffEvent = { id: string; type: "sessions.changed"; aggregateId: "sessions"; version: string }
+export type StaffEvent = { id: string; type: "sessions.changed" | "operations.changed"; aggregateId: string; version: string }
 
-export async function publish(config: NonNullable<ReturnType<typeof realtimeConfig>>, event: StaffEvent) {
+export async function publish(config: NonNullable<ReturnType<typeof realtimeConfig>>, event: StaffEvent | StaffEvent[]) {
+  const message = (data: StaffEvent) => ({ name: data.type, data })
   const response = await fetch(
     `https://main.realtime.ably.net/channels/${encodeURIComponent(config.channel)}/messages`,
     {
@@ -52,7 +53,7 @@ export async function publish(config: NonNullable<ReturnType<typeof realtimeConf
         Authorization: "Basic " + Buffer.from(config.key).toString("base64"),
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ name: event.type, data: event }),
+      body: JSON.stringify(Array.isArray(event) ? event.map(message) : message(event)),
     }
   )
   if (!response.ok) throw new Error("Invalidation unavailable")

@@ -1,3 +1,4 @@
+import { invalidateStaff } from "../../realtime/outbox";
 import "server-only";
 
 import { ApiError } from "../../../lib/api-security";
@@ -228,6 +229,7 @@ export async function saveCatalogWithImages(expectedRevision: number, payload: s
       payload, revision, updatedAt, priceReviewedRevision: null, priceReviewedAt: null,
     }).where(and(eq(restaurantCatalogs.id, CATALOG_ID), eq(restaurantCatalogs.revision, expectedRevision))).returning({ id: restaurantCatalogs.id });
     if (!updated.length) return false;
+    await invalidateStaff(transaction, "catalog", revision);
     for (const id of newIds) {
       await transaction.update(menuImages).set({ status: "attached", attachedAt: sql`COALESCE(${menuImages.attachedAt}, ${updatedAt})`, detachedAt: null, expiresAt: null })
         .where(and(eq(menuImages.id, id), eq(menuImages.catalogId, CATALOG_ID)));

@@ -5,7 +5,7 @@ export type DineInOrderCardAction = "confirm_and_prepare" | "preparing" | "compl
 
 /** What the board asks the server to do with one order. */
 export type DineInOrderCardActionRequest =
-  | { status: Exclude<DineInOrderStatus, "pending"> }
+  | { status: Exclude<DineInOrderStatus, "pending">; reason?: string }
   | { confirmAndPrepareRevision: number };
 
 export function requiresDineInDestructiveConfirmation(status: DineInOrderStatus): boolean {

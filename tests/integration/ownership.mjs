@@ -10,7 +10,7 @@ const post = (handler, body, cookie = "", id = key()) => handler(new Request(ori
   body: JSON.stringify(body),
 }))
 
-export async function checkOwnership(query, staff, profile) {
+export async function checkOwnership(query, staff, profile, counter) {
   process.env.REALTIME_ENABLED = "false"
   const { createRestaurantTableStore } = load("../../features/tables/table-store.ts")
   const { createTableOperations } = load("../../features/tables/table-operations.ts")
@@ -86,7 +86,8 @@ export async function checkOwnership(query, staff, profile) {
   // Hold the physical row on the fixture connection until two distinct backends queue.
   async function race(first, second, target = table.id) {
     await query("BEGIN")
-    await query("SELECT id FROM restaurant_tables WHERE id=$1 FOR UPDATE", [target])
+    if (target === "catalog") await query("SELECT id FROM restaurant_catalogs WHERE id=1 FOR UPDATE")
+    else await query("SELECT id FROM restaurant_tables WHERE id=$1 FOR UPDATE", [target])
     const pending = Promise.all([first(), second()])
     try {
       const until = Date.now() + 5000
@@ -203,7 +204,10 @@ export async function checkOwnership(query, staff, profile) {
   if (process.env.CLICKMENU_TEST_CHROME === "1") {
     await checkPersistentBrowser(profile, context, checkout, { ...body, tableToken: otherToken })
   }
+  const { checkProcessing } = await import("./processing.mjs")
+  const retry = await checkProcessing({ query, post, tables, race, staff, counter, key, context, checkout, resetInfo, failAt })
   return async () => {
+    assert.equal((await retry()).status, 401)
     assert.equal((await revoke()).status, 401)
     console.log("PASS first order, lost response, ownership races, reset and fresh reclaim")
   }

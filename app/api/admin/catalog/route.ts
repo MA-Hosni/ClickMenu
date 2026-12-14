@@ -1,3 +1,4 @@
+import { withDelivery } from "../../staff-delivery";
 import { getCurrentUser } from "../../../auth";
 import {
   jsonResponse,
@@ -8,10 +9,10 @@ import { readCatalog, saveCatalog } from "@/features/catalog/catalog-store";
 import { createAdminCatalogPutHandler } from "@/features/catalog/admin-catalog-handlers";
 import { createEmptyCatalog } from "@/features/catalog/menu-data";
 
-export const PUT = createAdminCatalogPutHandler({
+export const PUT = withDelivery(createAdminCatalogPutHandler({
   getCurrentUser,
   saveCatalog,
-});
+}));
 
 export async function GET() {
   try {

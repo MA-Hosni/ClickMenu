@@ -1327,3 +1327,89 @@ test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => 
   assert.ok(await drawer.evaluate((node) => node.scrollWidth <= node.clientWidth));
   isolated.assertIsolated();
 });
+
+test("staff fallback board processes rounds, alerts once and confirms reasoned cancellation", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await page.addInitScript(() => {
+    window.tones = 0;
+    const original = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.tones++; original.apply(this, args); };
+  });
+  const mock = (path, body) => page.route(new URL(path, baseURL).href, route => route.fulfill({ json: body() }));
+  await mock("/api/me", () => ({ user: { name: "Staff" } }));
+  await mock("/api/admin/catalog", () => ({ revision: 0 }));
+  let status = "pending", revision = 1, orderId = firstOrderId;
+  const time = () => orderId === firstOrderId ? "1800000000000" : "1800000010000";
+  await mock("/api/admin/dine-in/orders/summary", () => ({
+    pendingCount: 1, preparingCount: 0, todayDoneOrderCount: 0, todayInKitchenTotalMillimes: 0, todayTotalMillimes: 0,
+    latestPendingOrder: { orderId, createdAt: time() }, billRequests: ["7"],
+  }));
+  await page.route("**/api/admin/dine-in/orders?*", route => route.fulfill({ json: {
+    orders: [{ orderId, status, session: true, locked: false, revision, createdAt: time(), customerName: null, customerNotes: null,
+      tableLabel: "7", totalMillimes: 2000, items: [{productName:"Mint tea", quantity:2, lineTotalMillimes:2000, options:[]}] }],
+    pagination: { limit: 25, nextCursor: null },
+  } }));
+  const actions = [];
+  await page.route("**/api/admin/operations", route => {
+    const body = route.request().postDataJSON();
+    assert.match(route.request().headers()["idempotency-key"], /^[\w-]{43}$/);
+    assert.equal(body.expectedRevision, String(revision));
+    assert.equal(body.ticket, orderId);
+    actions.push(body);
+    status = body.status;
+    return route.fulfill({ json: {revision: String(++revision)} });
+  });
+  await page.goto("/staff/orders");
+  const button = name => page.getByRole("button", {name, exact:true});
+  await expect(page.getByText(/Bill requested/)).toBeVisible();
+  await expect(page.getByText(/Mint tea/)).toBeVisible();
+  await button("Sound off").click();
+  assert.equal(await page.evaluate(() => window.tones), 0);
+  for (const label of ["Confirm order", "Start preparing", "Mark as done"]) await button(label).click();
+  await expect(button("Mark as done")).toHaveCount(0);
+  orderId = secondOrderId;
+  revision = 1;
+  status = "pending";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(button("Confirm order")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.tones)).toBe(1);
+  await button("Cancel order").click();
+  await expect(button("Yes, cancel order")).toBeDisabled();
+  await page.getByLabel("Reason for cancellation").fill("Sold out");
+  await button("Yes, cancel order").click();
+  await expect(button("Cancel order")).toHaveCount(0);
+  assert.deepEqual(actions.map(a => a.status), ["confirmed","preparing","completed","cancelled"]);
+  assert.equal(actions.at(-1).reason,"Sold out");
+  assert.equal(await page.evaluate(() => window.tones),1);
+  isolated.assertIsolated();
+});
+
+test("staff quick availability sends only one dish and the saved revision", async ({ isolated }) => {
+  const {page} = await photoEditor(isolated);
+  await page.route("**/api/admin/operations", route => {
+    assert.deepEqual(route.request().postDataJSON(),{product:"test-product",available:false,expectedRevision:"1"});
+    return route.fulfill({json:{revision:"2"}});
+  });
+  await page.goto("/staff/menu");
+  const toggle = page.locator("button[aria-pressed]").filter({hasText:/Available|Sold out/i});
+  await expect(toggle).toHaveAttribute("aria-pressed","true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed","false");
+  await expect(page.getByText(/Review TND prices again/).first()).toBeVisible();
+  isolated.assertIsolated();
+});
+
+test("availability rejection keeps the customer's round and shows actionable feedback", async ({ isolated }) => {
+  const token = "D".repeat(43);
+  await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
+    json: { state: "owner", claim: "b".repeat(64) },
+  }));
+  isolated.setResponder(() => ({ status: 400, body: { code: "invalid_selection" } }));
+  const page = await newPage(isolated, token);
+  await openCheckout(page, { addItem: true });
+  await page.getByRole("button", { name: "Place dine-in order" }).click();
+  await expect(page.getByText(/A dish or option may no longer be available/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
+  assert.equal((await readPrimary(page, token)).payloadJson, isolated.requests[0].body);
+  isolated.assertIsolated();
+});

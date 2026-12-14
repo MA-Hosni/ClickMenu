@@ -101,6 +101,17 @@ These routes return 404 unless CLICKMENU_V2_ENABLED is exactly true. They requir
 
 Sensitive credential operations use separate IP and account buckets with login limits, charging authenticated attempts to the account. Grants allow 120 attempts per IP per 10 minutes. Auth operations never cache credentials or replay login or grant responses from command receipts.
 
+### POST /api/admin/operations
+
+M04 requires CLICKMENU_V2_ENABLED=true, a current device-bound administrator session, secure production transport, same origin, JSON up to 8 KiB and an Idempotency-Key containing 32 random bytes as unpadded base64url. The trusted-IP bucket is separate from checkout and allows 200 attempts per ten minutes.
+
+Send exactly one of the following bodies. Use the decimal string form of the revision actually displayed. Never automatically replace a stale revision.
+
+- Ticket command `{"ticket":"<order UUID>","expectedRevision":"1","status":"confirmed"}`. Allowed targets are confirmed, rejected, preparing, completed and cancelled. Only cancelled adds a required nonblank `reason` of up to 500 code points after trimming. See [transition rules](v2/CONTRACTS.md#m04-restaurant-processing).
+- Availability command `{"product":"<saved dish id>","expectedRevision":"7","available":false}`. Uses the saved catalog revision. A change clears the existing price review. Explicitly review the new revision before checkout.
+
+Success and authorized replay return HTTP 200 with resourceId, decimal revision and status 200. Keep the same body and key after response loss. A conflicting key, stale revision or ineligible transition returns 409. Other errors include malformed input (400), expired or missing staff authority (401), forbidden origin (403), disabled route or unknown resource (404), excessive body (413), throttling (429 with Retry-After) and service failure (503). No cookie, device proof, receipt digest or event grant in the result.
+
 ### GET /api/admin/catalog
 
 Requires the singleton administrator session. Returns The Hood's stored catalog or an empty setup catalog when no catalog has been saved.
@@ -127,6 +138,8 @@ Requires the singleton administrator session. Returns the saved catalog revision
 Requires the singleton administrator session, same origin, and JSON `{ "expectedRevision": 7 }`. The server validates the saved catalog and records the authenticated administrator's confirmation against that exact revision. Review timestamps and audit events are generated server-side; client review flags or timestamps are not accepted. A stale revision returns 409, a malformed request returns 400, and an invalid catalog returns 422. Any later successful catalog save increments its revision and clears both review fields atomically.
 
 ### GET /api/admin/dine-in/orders
+
+With the master flag enabled, rows also include booleans `session` and `locked`. Session tickets use their own positive revision, distinct from update time. Paid or closed tickets expose no mutation controls. Use only POST /api/admin/operations for session tickets. The legacy example and shortcut below apply to non-session rows.
 
 Requires the singleton administrator session. Reads only the normalized `dine_in_orders` history; the legacy `/api/admin/orders` endpoint and legacy order store are separate.
 
@@ -167,6 +180,8 @@ Orders are sorted newest first by `created_at DESC, id DESC`. The cursor preserv
 `createdAt` is the exact stored epoch-millisecond BIGINT encoded as a decimal string. `totalMillimes` is a safe integer amount at scale 1,000; the API does not convert it to floating point or include a currency code. `revision` is the order's current transition revision and is the value to send as `revision` in the `confirm_and_prepare` body. `items` carries the saved product names, quantities, line totals, and option names only. A null `nextCursor` means the page is the last page. Responses are non-cacheable. Errors use the shared `{ "error": "..." }` response: 400 for invalid query input, 401 without a valid administrator session, and generic 503 for unexpected database or infrastructure failures.
 
 ### GET /api/admin/dine-in/orders/summary
+
+With the master flag enabled, the summary adds `billRequests`, an array of current table labels ordered by request time across open assigned visits. These notifications are independent of ticket filters. Dashboard totals are operational amounts, never proof of revenue.
 
 Requires the singleton administrator session. Returns the counters the admin orders board reads before the list itself.
 
@@ -219,6 +234,8 @@ Requires the singleton administrator session. The `id` path parameter must be a 
 The item names, prices, and option selections come from the immutable order snapshots, not the current catalog. `createdAt` is the exact stored BIGINT epoch-millisecond value as decimal text. Amounts are JSON integers at scale 1,000, validated against the database's supported safe-integer range; no floating-point conversion or currency code is used. The response omits database item IDs, product lookup data, tracking tokens and hashes, idempotency hashes, and tracking-recovery fields.
 
 ### PATCH /api/admin/dine-in/orders/[id]
+
+Legacy non-session orders only. Both forms exclude session-backed orders under lock.
 
 Requires the singleton administrator session and a same-origin JSON request. The `id` must be a lowercase UUID. The body must contain exactly one field, for example `{ "status": "confirmed" }`. Allowed targets are `confirmed`, `rejected`, `preparing`, `completed`, and `cancelled`.
 

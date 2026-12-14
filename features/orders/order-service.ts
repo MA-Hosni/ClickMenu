@@ -1,4 +1,5 @@
 import "server-only";
+import { invalidateStaff } from "../realtime/outbox";
 
 import { enabled } from "../realtime/ably";
 import type { DatabaseTransaction } from "../../db/transaction";
@@ -312,7 +313,10 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
         )
           throw new Error("The persisted order totals failed verification.");
 
-        if (binding) await recordOrder(transaction, items, binding.deviceRef, createdAt, binding.action);
+        if (binding && seat) {
+          await recordOrder(transaction, items, binding.deviceRef, createdAt, binding.action);
+          await invalidateStaff(transaction, binding.links.visitId, (seat.active?.visit.revision ?? 0) + 1);
+        }
         return {
           orderId: id,
           trackingToken,

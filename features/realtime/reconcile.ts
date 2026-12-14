@@ -9,7 +9,7 @@ export function reconcile(read: () => Promise<number>, update: (live: boolean, l
   let failures = 0,
     last = 0,
     retryAt = 0
-  let version = BigInt(0)
+  const versions = new Map<string, bigint>()
   const seen = new Set<string>()
 
   function schedule(delay: number) {
@@ -68,18 +68,20 @@ export function reconcile(read: () => Promise<number>, update: (live: boolean, l
       if (!data || typeof data !== "object") return
       const { type, aggregateId, version: next, id } = data as Record<string, unknown>
       if (
-        type !== "sessions.changed" ||
-        aggregateId !== "sessions" ||
+        typeof aggregateId !== "string" ||
+        !(type === "sessions.changed" && aggregateId === "sessions" ||
+          type === "operations.changed" && (aggregateId === "catalog" || /^[a-f0-9-]{36}$/.test(aggregateId))) ||
         typeof id !== "string" ||
         typeof next !== "string" ||
         !/^\d{1,19}$/.test(next) ||
         seen.has(id) ||
-        BigInt(next) <= version
+        BigInt(next) <= (versions.get(aggregateId) ?? BigInt(0))
       )
         return
       if (seen.size >= 100) seen.clear()
       seen.add(id)
-      version = BigInt(next)
+      if (versions.size >= 500) versions.clear()
+      versions.set(aggregateId, BigInt(next))
       void refresh()
     },
     stop() {

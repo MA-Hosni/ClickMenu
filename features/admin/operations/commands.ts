@@ -21,7 +21,7 @@ type Command = {
   // Validated, normalized, non-secret fields in contract order, including target and expected revision.
   canonical: readonly (string | number | boolean | null)[]
   authorize(tx: DatabaseTransaction): Promise<void>
-  execute(tx: DatabaseTransaction, commandId: string): Promise<Outcome>
+  execute(tx: DatabaseTransaction, commandId: string, deviceRef: string): Promise<Outcome>
 }
 
 export async function runStaffCommand(command: Command) {
@@ -67,7 +67,7 @@ export async function runCommand(
     }
     const id = randomUUID()
     // The operation owns domain checks, expected revision and any required invalidations in tx.
-    const { resourceId, revision, status, unchanged } = await command.execute(tx, id)
+    const { resourceId, revision, status, unchanged } = await command.execute(tx, id, deviceRef)
     if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("Invalid revision")
     await tx
       .insert(receipts)

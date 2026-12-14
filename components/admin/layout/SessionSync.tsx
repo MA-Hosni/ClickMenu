@@ -7,7 +7,7 @@ import { reconcile } from "../../../features/realtime/reconcile"
 import { connectStaff } from "../../../features/realtime/staff-client"
 
 export default function SessionSync({ realtime }: { realtime: boolean }) {
-  const { user, t, uiLanguage, reload } = useAdmin()
+  const { user, t, uiLanguage, reload, operationalReads } = useAdmin()
   const [status, setStatus] = useState({ live: false, last: 0 })
   const refresh = useRef<() => void>(() => {})
 
@@ -18,8 +18,12 @@ export default function SessionSync({ realtime }: { realtime: boolean }) {
       async () => {
         const response = await fetch("/api/me", { cache: "no-store", signal: AbortSignal.timeout(5000) })
         if (!response.ok) return Number(response.headers.get("Retry-After")) * 1000 || 5000
-        if (!(await response.json()).user && !disposed) await reload()
-        return 0
+        if (!(await response.json()).user) {
+          if (!disposed) await reload()
+          return 0
+        }
+        if (disposed || !operationalReads || document.hidden) return 0
+        return Math.max(0, ...await Promise.all([...operationalReads].map(read => read())))
       },
       (live, last) => setStatus({ live, last })
     )
@@ -41,16 +45,18 @@ export default function SessionSync({ realtime }: { realtime: boolean }) {
     }
     const events = ["visibilitychange", "pointerdown", "keydown", "scroll"]
     events.forEach((name) => document.addEventListener(name, active))
+    window.addEventListener("online", view.refresh)
     active()
     void view.refresh()
     return () => {
+      window.removeEventListener("online", view.refresh)
       disposed = true
       view.stop()
       close?.()
       clearTimeout(timer)
       events.forEach((name) => document.removeEventListener(name, active))
     }
-  }, [user, realtime, reload])
+  }, [user, realtime, reload, operationalReads])
 
   if (!user) return null
   return (

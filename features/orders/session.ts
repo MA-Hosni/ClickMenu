@@ -2,9 +2,10 @@ import "server-only"
 import { randomUUID } from "node:crypto"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import type { DatabaseTransaction } from "../../db/transaction"
-import { dineInOrders, dineInOrderItems, orderItemEvents, orderItemFulfillments, tableVisits } from "../../db/schema"
+import { dineInOrders, dineInOrderItems, orderItemEvents, orderItemFulfillments, payments, tableVisits } from "../../db/schema"
 import { ApiError } from "../../lib/api-error"
-import { runCommand } from "../admin/operations/commands"
+import { dispatchSessions, invalidateStaff } from "../realtime/outbox"
+import { runCommand, runStaffCommand } from "../admin/operations/commands"
 import { lockSeat, requireOwner, stale, type CheckoutProof } from "./ownership"
 
 type Visit = typeof tableVisits.$inferSelect
@@ -85,31 +86,10 @@ export async function ownerCommand(qrHash: string, proof: CheckoutProof, key: st
           return { resourceId: visit.id, revision: visit.revision, status: 200, unchanged: true }
         await tx.update(tableVisits).set({ requestedAt: now, requestedBy: deviceRef, revision, lastActivityAt: now })
           .where(eq(tableVisits.id, visit.id))
+        await invalidateStaff(tx, visit.id, revision)
         return { resourceId: visit.id, revision, status: 200 }
       }
-      const [ticket] = await tx.select({ revision: dineInOrders.revision, status: dineInOrders.status })
-        .from(dineInOrders).where(and(eq(dineInOrders.id, input.ticket), eq(dineInOrders.visitId, visit.id))).for("update")
-      if (!ticket || ticket.status !== "pending" || String(ticket.revision) !== input.revision) stale()
-      const lines = await tx.select({ id: dineInOrderItems.id, quantity: dineInOrderItems.quantity })
-        .from(dineInOrderItems).where(eq(dineInOrderItems.orderId, input.ticket)).orderBy(dineInOrderItems.id).for("update")
-      if (!lines.length) stale()
-      const groups = await tx.select().from(orderItemFulfillments)
-        .where(inArray(orderItemFulfillments.lineId, lines.map(l => l.id)))
-        .orderBy(orderItemFulfillments.lineId, orderItemFulfillments.id).for("update")
-      if (groups.length !== lines.length || groups.some((g, i) =>
-        g.state !== "pending" || g.lineId !== lines[i].id || g.quantity !== lines[i].quantity)) stale()
-      await tx.update(orderItemFulfillments).set({
-        state: "cancelled", revision: sql`revision + 1`, changedAt: now,
-      }).where(inArray(orderItemFulfillments.id, groups.map(g => g.id)))
-      await tx.insert(orderItemEvents).values(groups.map(g => ({
-        id: randomUUID(), lineId: g.lineId, fulfillmentId: g.id, quantity: g.quantity,
-        fromState: "pending", toState: "cancelled", actorRef: deviceRef, commandId, createdAt: now,
-      })))
-      await tx.update(dineInOrders).set({ status: "cancelled", revision: ticket.revision + 1, updatedAt: now })
-        .where(eq(dineInOrders.id, input.ticket))
-      await tx.update(tableVisits).set({ revision, billRevision: visit.billRevision + 1, lastActivityAt: now })
-        .where(eq(tableVisits.id, visit.id))
-      return { resourceId: input.ticket, revision: ticket.revision + 1, status: 200 }
+      return moveTicket(tx, visit, input.ticket, input.revision, "cancelled", deviceRef, commandId, true)
     },
   }, "customer:" + proof.claim, async tx => {
     const active = requireOwner(await lockSeat(tx, { qrHash }), proof)
@@ -117,5 +97,69 @@ export async function ownerCommand(qrHash: string, proof: CheckoutProof, key: st
     deviceRef = active.credential.id
     return { actorKind: "guest", actorScope: JSON.stringify([visit.id, deviceRef]), deviceRef }
   })
+  await dispatchSessions()
   return { revision: result.revision }
+}
+
+export function canProcess(from: string, to: string, reason?: string) {
+  if (to === "cancelled")
+    return !!reason?.trim() && ["pending", "confirmed", "preparing", "completed"].includes(from)
+  return (from === "pending" && (to === "confirmed" || to === "rejected")) ||
+    (from === "confirmed" && to === "preparing") || (from === "preparing" && to === "completed")
+}
+
+async function moveTicket(tx: DatabaseTransaction, visit: Visit, ticketId: string, expectedRevision: string,
+  status: string, deviceRef: string, commandId: string, customer: boolean, reason?: string) {
+  const now = Date.now()
+  const revision = visit.revision + 1
+  const [paid] = await tx.select({ id: payments.id }).from(payments).where(eq(payments.visitId, visit.id)).limit(1)
+  if (paid) stale()
+  const [ticket] = await tx.select({ revision: dineInOrders.revision, status: dineInOrders.status })
+    .from(dineInOrders).where(and(eq(dineInOrders.id, ticketId), eq(dineInOrders.visitId, visit.id))).for("update")
+  if (!ticket || String(ticket.revision) !== expectedRevision) stale()
+  const from = ticket.status
+  if (customer ? from !== "pending" || status !== "cancelled" : !canProcess(from, status, reason))
+    throw new ApiError("invalid_transition", 409)
+  const previous = from === "completed" ? "served" : from
+  const next = status === "completed" ? "served" : status
+  const lines = await tx.select({ id: dineInOrderItems.id, quantity: dineInOrderItems.quantity })
+    .from(dineInOrderItems).where(eq(dineInOrderItems.orderId, ticketId)).orderBy(dineInOrderItems.id).for("update")
+  if (!lines.length) stale()
+  const groups = await tx.select().from(orderItemFulfillments)
+    .where(inArray(orderItemFulfillments.lineId, lines.map(l => l.id)))
+    .orderBy(orderItemFulfillments.lineId, orderItemFulfillments.id).for("update")
+  if (groups.length !== lines.length || groups.some((g, i) =>
+    g.state !== previous || g.lineId !== lines[i].id || g.quantity !== lines[i].quantity)) stale()
+  await tx.update(orderItemFulfillments).set({
+    state: next, revision: sql`revision + 1`, changedAt: now,
+  }).where(inArray(orderItemFulfillments.id, groups.map(g => g.id)))
+  await tx.insert(orderItemEvents).values(groups.map(g => ({
+    id: randomUUID(), lineId: g.lineId, fulfillmentId: g.id, quantity: g.quantity,
+    fromState: previous, toState: next, reason, actorRef: deviceRef, commandId, createdAt: now,
+  })))
+  await tx.update(dineInOrders).set({ status, revision: ticket.revision + 1, updatedAt: now })
+    .where(eq(dineInOrders.id, ticketId))
+  await tx.update(tableVisits).set({ revision, billRevision: visit.billRevision + 1, lastActivityAt: now })
+    .where(eq(tableVisits.id, visit.id))
+  await invalidateStaff(tx, visit.id, revision)
+  return { resourceId: ticketId, revision: ticket.revision + 1, status: 200 as const }
+}
+
+export function processTicket(cookie: string | null, key: string | null, ticket: string,
+  expectedRevision: string, status: string, reason?: string) {
+  let visit: Visit
+  return runStaffCommand({
+    cookie, key, operation: "staff.ticket", targetKind: "order", reason,
+    canonical: [ticket, expectedRevision, status],
+    async authorize(tx) {
+      // Resolve immutable routing fields only. Never lock a ticket ahead of its table.
+      const [route] = await tx.select({ tableId: dineInOrders.tableId, visitId: dineInOrders.visitId,
+        assignment: dineInOrders.assignmentId }).from(dineInOrders).where(eq(dineInOrders.id, ticket))
+      if (!route?.visitId) throw new ApiError("not_found", 404)
+      const { active } = await lockSeat(tx, { tableId: route.tableId })
+      if (!active || active.visit.id !== route.visitId || active.assignment.id !== route.assignment) stale()
+      visit = active.visit
+    },
+    execute: (tx, id, device) => moveTicket(tx, visit, ticket, expectedRevision, status, device, id, false, reason),
+  })
 }
