@@ -1725,8 +1725,8 @@ test("paid owner starts fresh without submitting a previous round or reopening i
   await isolated.context.route("**/api/dine-in/context", route => {
     if (route.request().postDataJSON().restart) restarted = true;
     const owned = isolated.requests.length > 0;
-    return route.fulfill({json:restarted ? {state:"available",claim:"c".repeat(64)}
-      : paid ? {state:"available",paid:true,session:null}
+    return route.fulfill({json:restarted ? {state:"available",restarted:true,submitted:true,claim:"c".repeat(64)}
+      : paid ? {state:"available",paid:true,restart:"e".repeat(64),session:null}
       : {state:owned?"owner":"available",claim:(owned?"b":"a").repeat(64)}});
   });
   const page = await newPage(isolated,token);
@@ -1750,3 +1750,147 @@ test("paid owner starts fresh without submitting a previous round or reopening i
   assert.notEqual(isolated.requests[0].key,isolated.requests[1].key);
   isolated.assertIsolated();
 });
+
+async function paidTabs(isolated, acknowledge = false) {
+  const token = "D".repeat(43);
+  let state = "available";
+  const restart = "e".repeat(64);
+  await isolated.context.route("**/api/dine-in/context", route => {
+    const request = route.request().postDataJSON();
+    const restarted = state === "paid" && request.restart === restart;
+    if (restarted) state = "available";
+    const submitted = restarted && (request.completed === firstOrderId ||
+      route.request().headers()["idempotency-key"] === isolated.requests[0]?.key);
+    const claim = state === "other" ? undefined : (isolated.requests.length ? "c" : "a").repeat(64);
+    return route.fulfill({json:state === "paid" ? {state:"available",paid:true,restart,session:null}
+      : {state, restarted, submitted, claim}});
+  });
+  const a = await newPage(isolated,token);
+  await openCheckout(a,{addItem:true});
+  await submitOrder(a);
+  if (acknowledge) {
+    await a.getByRole("button",{name:"I saved the tracking link"}).click();
+    await expect.poll(async () => (await readPrimary(a,token))?.state).toBe("completed");
+  }
+  state = "paid";
+  await a.reload();
+  const b = await newPage(isolated,token);
+  const again = page => page.getByRole("button",{name:"Order again",exact:true});
+  for (const tab of [a,b]) {
+    await openCheckout(tab);
+    await expect(again(tab)).toBeVisible();
+  }
+  const key = "tabletap:dine-in-cart:v2:"+await scopedId(a,token);
+  const draft = () => a.evaluate(key => JSON.parse(localStorage.getItem(key)),key);
+  return {a,b,again,draft,token,occupy(value){state=value;}};
+}
+
+test("a stale paid tab cannot erase a two-product draft after Order Again", async ({isolated}) => {
+  const {a,b,again,draft} = await paidTabs(isolated);
+  await again(a).click();
+  await a.getByRole("button",{name:"Add two products"}).click();
+  const saved = await draft();
+  assert.equal(saved.items.length,2);
+  await again(b).click();
+  await expect(b.getByRole("dialog")).toHaveCount(0);
+  assert.deepEqual(await draft(),saved);
+  assert.equal(isolated.requests.length,1);
+  await openCheckout(b);
+  await expect(b.getByRole("heading",{name:"Juice"})).toBeVisible();
+  isolated.assertIsolated();
+});
+
+test("simultaneous Order Again clicks share one fresh context without resubmitting", async ({isolated}) => {
+  const {a,b,again,draft,token} = await paidTabs(isolated,true);
+  const release = await waitUntilLockHeld(a,token);
+  await Promise.all([again(a).click(),again(b).click()]);
+  await release();
+  for (const page of [a,b]) {
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await openCheckout(page);
+    await expect(page.getByRole("heading",{name:"Your table is waiting."})).toBeVisible();
+  }
+  assert.deepEqual((await draft()).items,[]);
+  assert.equal(await readPrimary(a,token),null);
+  assert.equal(isolated.requests.length,1);
+  isolated.assertIsolated();
+});
+
+for (const outcome of ["pending","committed","acknowledged"]) {
+  test(`stale Order Again preserves a replacement ${outcome} operation`, async ({isolated}) => {
+    const {a,b,again,draft,token,occupy} = await paidTabs(isolated);
+    await again(a).click();
+    await openCheckout(a,{addItem:true});
+    if (outcome==="pending") {
+      isolated.setResponder(() => ({status:503,body:{}}));
+      await a.getByRole("button",{name:"Place dine-in order"}).click();
+      await expect(a.getByRole("button",{name:/Retry/})).toBeEnabled();
+    } else {
+      occupy("owner");
+      await submitOrder(a);
+      if (outcome==="acknowledged") {
+        await a.getByRole("button",{name:"I saved the tracking link"}).click();
+        await expect.poll(async () => (await readPrimary(a,token))?.state).toBe("completed");
+      }
+    }
+    const saved = await readPrimary(a,token);
+    const cart = await draft();
+    assert.ok(saved);
+    await again(b).click();
+    await expect(b.getByRole("dialog")).toHaveCount(0);
+    assert.deepEqual(await readPrimary(a,token),saved);
+    assert.deepEqual(await draft(),cart);
+    assert.equal(isolated.requests.length,2);
+    isolated.assertIsolated();
+  });
+}
+
+test("an occupied replacement table stays read-only on Order Again", async ({isolated}) => {
+  const {a,b,again,occupy,token} = await paidTabs(isolated);
+  const saved = await readPrimary(a,token);
+  occupy("other");
+  await again(b).click();
+  await expect(b.getByRole("dialog")).toHaveCount(0);
+  await openCheckout(b);
+  await expect(b.getByText(/Another device is managing/)).toBeVisible();
+  await expect(b.getByRole("button",{name:/Retry/})).toBeDisabled();
+  assert.deepEqual(await readPrimary(a,token),saved);
+  assert.equal(isolated.requests.length,1);
+  isolated.assertIsolated();
+});
+
+for (const interrupt of ["reload","network"]) {
+  test(`Order Again preserves storage through ${interrupt} during restart`, async ({isolated}) => {
+    const {a,b,again,token,draft,occupy} = await paidTabs(isolated);
+    await a.keyboard.press("Escape");
+    await a.getByRole("button",{name:"Add two products"}).click();
+    const saved = await readPrimary(a,token);
+    const cart = await draft();
+    const entered = Promise.withResolvers(), release = Promise.withResolvers();
+    await b.route("**/api/dine-in/context", async route => {
+      if (!route.request().postDataJSON().restart) return route.fallback();
+      entered.resolve();
+      await release.promise;
+      if (interrupt==="network") return route.abort("failed");
+      await route.fulfill({json:{state:"available",claim:"c".repeat(64),restarted:true,submitted:true}});
+    });
+    await again(b).click();
+    await entered.promise;
+    if (interrupt==="reload") {
+      occupy("other");
+      await b.reload();
+    }
+    release.resolve();
+    if (interrupt==="reload") {
+      await openCheckout(b);
+      await expect(b.getByText(/Another device is managing/)).toBeVisible();
+    } else {
+      await expect(b.getByRole("alert")).toContainText(/temporarily unavailable/);
+      await expect(again(b)).toBeEnabled();
+    }
+    assert.deepEqual(await draft(),cart);
+    assert.deepEqual(await readPrimary(a,token),saved);
+    assert.equal(isolated.requests.length,1);
+    isolated.assertIsolated();
+  });
+}

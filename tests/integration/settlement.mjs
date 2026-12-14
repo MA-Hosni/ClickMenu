@@ -31,8 +31,8 @@ export async function checkSettlement({query, post, tables, race, staff, counter
     assert.equal(response.status,200)
     return response.json()
   }
-  const scan = async (cookie="",restart=false) => {
-    const response = await post(context,{tableToken,...(restart?{restart}: {})},cookie)
+  const scan = async (cookie="",restart,orderKey,completed) => {
+    const response = await post(context,{tableToken,restart,completed},cookie,orderKey)
     assert.equal(response.status,200)
     return {...await response.json(),cookie:response.headers.getSetCookie().at(-1)?.split(";")[0] ?? cookie}
   }
@@ -192,7 +192,15 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   assert.equal((await scan(phone.cookie+"; "+old.cookie)).paid,true)
   assert.equal(returning.paid,true)
   assert.equal(returning.claim,undefined)
-  const again = await scan(returning.cookie,true)
+  assert.match(returning.restart,/^[a-f0-9]{64}$/)
+  assert.equal((await scan(returning.cookie,"0".repeat(64))).paid,true)
+  assert.equal((await scan(returning.cookie,returning.restart,key())).submitted,false)
+  assert.equal((await scan(returning.cookie,returning.restart,undefined,first)).submitted,true)
+  assert.equal((await scan(returning.cookie,returning.restart,undefined,tableId)).submitted,false)
+  const again = await scan(returning.cookie,returning.restart,originalKey)
+  assert.equal(again.restarted,true)
+  assert.equal(again.submitted,true)
+  assert.equal((await scan(again.cookie,returning.restart,originalKey)).restarted,undefined)
   assert.notEqual(again.cookie,old.cookie)
   assert.equal(await review(),null)
   assert.equal((await order([dish,free],firstProof,originalKey)).status,409)
@@ -202,6 +210,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   assert.equal(partyB.count,1)
   assert.equal(partyB.accepted,0)
   assert.equal((await scan(old.cookie)).state,"other")
+  assert.equal((await scan(old.cookie,returning.restart,originalKey)).state,"other")
   assert.equal((await order([dish],old)).status,409)
   for (const input of [{action:"request"},{action:"cancel",ticket:replacement,revision:"1"}])
     assert.equal((await post(owner,{tableToken,claim:old.claim,...input},old.cookie)).status,409)
@@ -213,7 +222,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   assert.deepEqual(await compete(()=>close(zero),()=>close(zero,key(),counter)),[200,409])
   await released(partyB)
   assert.equal((await history(partyB.visitId)).outcome,"zero")
-  phone = await scan(again.cookie,true)
+  phone = await scan(again.cookie,returning.restart)
   for (const freeOnly of [true,false]) {
     const ticket = await submit(freeOnly?[free]:[dish])
     if (freeOnly) await complete(ticket)

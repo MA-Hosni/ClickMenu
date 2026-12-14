@@ -118,7 +118,7 @@ export default function DineInCheckout({
         <h2 role="status">{t.paidThanks}</h2>
         <Button disabled={!checkout.ready} onClick={async () => {
           if (await checkout.orderAgain()) onClose();
-          else setTrackingActionMessage(t.dineErrorStorage);
+          else setTrackingActionMessage(t.dineErrorUnavailable);
         }}>{t.orderAgain}</Button>
         {trackingActionMessage && <p role="alert">{trackingActionMessage}</p>}
       </section>

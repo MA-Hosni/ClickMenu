@@ -52,7 +52,7 @@ Require confirmation, table and visit IDs, generation, expected visit revision, 
 
 On an authorized identical retry return the original receipt reference before looking for a current assignment. A fresh command locks the seat, sorted tickets, lines and groups before settlement. Forbid any prior payment. Revoke the slot and credential, lock ordering, end the assignment and advance generation, visit and bill revisions in the settlement transaction. Preserve immutable staff activity, receipt and configured invalidation. Dispatch after response.
 
-A valid QR never retrieves closed history. Only the retiring owner's cookie on the immediately vacated paid table permits a thank-you indicator. It grants no read of the old bill and no checkout claim. Explicit Order Again clears the previous local order and requests fresh context. If occupied, apply normal active-session authorization. Do not submit on restart. Preserve private tracking separately.
+A valid QR never retrieves closed history. Only the retiring owner's cookie on the immediately vacated paid table permits a thank-you indicator. It grants no read of the old bill and no checkout claim. Explicit Order Again rechecks the [observed paid context](../API_REFERENCE.md#get-and-post-apiadminsettlement) within the browser's per-table Web Lock before cleanup. Retire only a matching paid submission or completion using the existing expected-record check. Consume submitted quantities once using the frozen key. Never blank the shared cart. Reread the surviving draft and pending state under the same lock. A stale tab must preserve another tab's draft, pending request, completion and replacement ownership. Ignore superseded responses and keep local data on network failure. If occupied, apply normal active-session authorization. Do not submit on restart. Preserve private tracking separately.
 
 ## Command and transaction rules
 
@@ -90,7 +90,7 @@ Use separate browser contexts A and B on the same valid QR and an authenticated 
 14. Race payment confirmations with different keys, then retry the winner. Verify one payment and one immutable allocation set.
 15. Confirm payment for completed tickets. Verify closed visit, revoked authority, released assignment and immediate same-QR availability in one commit.
 16. Scan after release and start another party. Neither shared reads nor cached UI show earlier data. Old queued writes fail.
-17. From thanks choose Order Again. Verify no activation until successful submission, then a distinct session and bill.
+17. From thanks choose Order Again. Verify no activation until successful submission, then a distinct session and bill. Repeat with two paid tabs. After one adds two products the other's restart must leave both intact. Race clicks, change occupancy and interrupt the response with reload or disconnection.
 18. Reject unpaid close without a reason. Confirm with reason and verify outstanding amount, unpaid history and zero collections from that session.
 19. Close a finished zero balance including a rejected-only case. Verify no payment and immediate release.
 20. Drop the response after first and later commits. Reconcile with original keys. Verify one ticket each, retained ownership and protected tracking recovery.
