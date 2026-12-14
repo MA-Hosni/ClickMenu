@@ -19,19 +19,20 @@ The phase assignments translate the plan's slices into a review sequence. B cove
 | S7 | B · Review | Loading, empty, stale, success, failure, disabled, pending and uncertain states. Failed table reads must offer a retry without an empty prompt. Keep original settlement recovery available. |
 | S8 | B · Review | Responsive visual evidence. Check English, Arabic and French menus and queues at 320, 375, 390, 430, 768, 1024, 1280 and 1440px. Include enlarged text and targeted automated accessibility checks. |
 | S9 | G · Open | Recheck every integrated state with actual focus order, keyboard navigation, text scaling, browser zoom, safe areas, virtual keyboards, screen readers, reduced motion, contrast and long/empty lists. Record defects by locale and viewport with new visual pairs. Carry physical release gates to M07. |
+| S10 | G · Open | Run a dedicated Arabic typography and RTL pass. Check shaping, line height, clipping, mirrored placement and mixed-direction prices. Repeat narrow layouts with scaled text, keyboard focus and physical safe areas. Record screenshots and verify financial readability in each language. |
 
 ## Customer
 
 | ID | Phase / status | Work and required evidence |
 |---|---|---|
 | C1 | B · Review | Long names, title and price alignment, wrapping Add action and bounded mobile category rail. Check 320px French, Arabic currency isolation and keyboard access to last category. |
-| C2 | F · Open | Product image prominence and title rhythm. Compare tall photos, missing images, sold-out, long names and extra options at phone and desktop sizes. Retain search and dietary filters. |
+| C2 | F · Open | Give food photography greater prominence and clarify the hierarchy of product name, description, price and action. Improve mobile category navigation and verify discoverability of the active and last categories in both directions. Compare tall photos, missing images, sold-out, long names and extra options at phone and desktop sizes. Retain search and dietary filters. |
 | C3 | F · Open | Customization. Review readable option names, adjustments, selection, quantities, live total, long scroll and safe dismissal in all languages. |
 | C4 | F · Open | Cart and checkout refinement. Keep unsent quantities, notes, server price and availability errors, blocked state, retry and private tracking clear. Test disconnected checkout and return. |
 | C5 | F · Open | Contextual Cart, Orders and Bill. Exercise available, owner, read-only, unowned, frozen and paid contexts. Read-only viewers need direct bill access without an irrelevant empty cart or unauthorized actions. |
 | C6 | F · Open | Explain ownership, reset and loss without identifying diners. Preserve another phone's draft and require deliberate fresh intent. Test stale tabs and turnover. |
 | C7 | F · Open | Status and bill hierarchy. Show time, status, options, distinct variants and excluded charges in independent rounds. Separate accepted from pending. Verify owner-only cancellation and nonblocking bill request over multiple pages. |
-| C8 | F · Open | Payment thanks and Order Again messaging. Distinguish dismissal, recovery and intentional fresh ordering. Rerun all restart cases, including concurrent tabs, lost network and 429. No previous-party exposure. |
+| C8 | F · Open | [Paid confirmation](m06-b/paid.jpg). Remove excessive empty space. Compose a restrained success indicator, clear payment confirmation, welcoming thank-you, visible dismissal and explicit Order Again. Preserve all M05 financial, recovery and ownership safeguards. Distinguish dismissal, recovery and intentional fresh ordering. Rerun all restart cases, including concurrent tabs, lost network and 429. No previous-party exposure. |
 
 ## Administration
 
@@ -45,8 +46,8 @@ The phase assignments translate the plan's slices into a review sequence. B cove
 | A6 | D · Open | Settlement drawer with all pages, immutable totals, eligibility, blocking work and explicit recovery. Check mobile and mirrored desktop. Exercise lost response after replacement occupancy. |
 | A7 | D · Open | Custom accessible financial confirmation. Show original table, amount, method or exception and reason. Require explicit action, safe initial focus, double-submit prevention and conflict review. Test paid, zero and unpaid paths. |
 | A8 | E · Open | Five-section shell and default Tables entry. Verify collapsible desktop sidebar, fixed mobile bar, aliases, language, sign-out, drafts, keyboard and RTL order. |
-| A9 | E · Open | Incoming order visibility, responsive cards, filters, details, reasons and notifications. Prove M04-A passive monitoring, hidden pause, recovery, optional sound deduplication and stale protection. |
-| A10 | E · Open | Integrated Products and Categories. Refine editing, options, image lifecycle and save scope. Show revision conflict and genuine review states. Prove M04-B carry-forward versus full-save invalidation. |
+| A9 | E · Open | [375×820 Orders](m06-b/queue-375-en.jpg) starts the first ticket about 605px down. Move incoming work significantly higher, aiming for the first third of a typical phone screen where practical (about 273px here). Measure again across languages. Consolidate redundant refresh controls, reduce technical connection detail prominence and shrink summary and filter height. Keep status, recovery and filters accessible with readable labels, keyboard focus and comfortable touch targets. Retain responsive cards, details, reasons and notifications. Prove M04-A passive monitoring, hidden pause, recovery, optional sound deduplication and stale protection. |
+| A10 | E · Open | Integrated Products and Categories. Compact approved price-review information so products and availability controls get immediate priority. Verify first-screen visibility, accessible controls and prominent warnings when review is required. Refine editing, options, image lifecycle and save scope. Show revision conflict and genuine review states. Prove M04-B carry-forward versus full-save invalidation. |
 | A11 | E · Open | Financial History UI. Check Today, Yesterday, range, table and outcome filtering, read-only detail, paid, zero and unpaid records, private reason, older sources kept separate. |
 | A12 | E · Open | Settings surface. Preserve restaurant details and distinguish the saved switch from effective deployment blocks. Verify existing orders, bill requests and settlement while intake is off. |
 

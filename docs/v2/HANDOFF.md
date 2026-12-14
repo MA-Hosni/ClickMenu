@@ -8,7 +8,9 @@ Read the [plan](M06_PLAN.md), [register](M06_REGISTER.md) and [before/after evid
 
 Local checks passed with 545 unit tests, 75 Chrome tests, lint, TypeScript and an isolated production build. Disposable PostgreSQL 17 passed tracking (34), catalog (10), transactions (5), orders (36), images (12) and the canonical schema suite including fresh, upgrade, replay, disabled stages 3–5 and I03 through M05. See the gallery for visual checks and limits. Keep the M07 shared-IP capacity, smoke discovery and hosted/device gates open.
 
-**Next action.** Independently review B. Wait for explicit M06-C implementation authorization. The owner approved explicit, concurrency-safe, idempotent initialization only for a missing restaurant_settings row in C with id 1, revision 1, mode closed, timezone Africa/Tunis and empty objects for thresholds, assistance_policy and limits. Preserve existing configuration. Never initialize via GET or customer requests or enable ordering automatically. No provisioning in B.
+**Independent visual review.** The owner reviewed all 13 pairs on [#55](https://github.com/MA-Hosni/ClickMenu/pull/55). The [corrected editor](m06-b/editor.jpg) now matches the [1024×820 Shakshuka baseline](m06-a/editor.jpg). The register keeps staff density (A9–A10), customer hierarchy, bill access and payment thanks (C2, C5, C8), and Arabic and device checks (S9–S10) open for E, F and G.
+
+**Next action.** Verify the corrected evidence and register before accepting B. Wait for explicit M06-C implementation authorization. The owner approved explicit, concurrency-safe, idempotent initialization only for a missing restaurant_settings row in C with id 1, revision 1, mode closed, timezone Africa/Tunis and empty objects for thresholds, assistance_policy and limits. Preserve existing configuration. Never initialize via GET or customer requests or enable ordering automatically. No provisioning in B.
 
 ### Historical M06-A checkpoint
 
