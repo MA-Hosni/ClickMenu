@@ -2,6 +2,12 @@
 
 ## Live checkpoint
 
+**14 December 2026 · M06-A planning only.** [M05 #53](https://github.com/MA-Hosni/ClickMenu/pull/53) merged at 1f7ba5a964fa1678aef3506d55ea43eefc7266b4. Clean synchronized main matched the tree of 66f6809e05cf589150f96e015611d10aebefda34 with [passing head CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49391503069). No separate merge run or open PR found. Two review threads still showed unresolved despite the settlement recovery and paid close changes. Order Again showed resolved.
+
+Read the [owner-approved interface direction and proposed plan](M06_PLAN.md) and [99 baseline captures](m06-a/README.md). Local Chrome used disposable PostgreSQL 17, five migrations and synthetic data. No application implementation, hosted action, CI rerun or CodeRabbit request. Preserve M04-A, M04-B and M05 recovery. **Wait for owner approval of implementation and confirm absent restaurant_settings provisioning.** Then recheck main, read the installed guides and start plan slice 1. Keep M07 gates open.
+
+## Earlier milestones and evidence
+
 **14 December 2026.** M01 merged via [PR #49](https://github.com/MA-Hosni/ClickMenu/pull/49) at 69c95905c6f8096b584e98d5f8dae719a57e0cdb. Local and fetched main matched, clean tree, no open PRs. The merge tree matched 9a5cfdc27e819fd3a1a4fbd8d3f7e5288e38e5fc with [passing Actions](https://github.com/MA-Hosni/ClickMenu/actions/runs/49233299248). No separate merge run returned. The simplified M01 roadmap supersedes V04 and the original sequence.
 
 M02 merged via [PR #50](https://github.com/MA-Hosni/ClickMenu/pull/50) at 3d58442fa1399ba689846d6aa612da60ddc7bbe3. Local and fetched main matched the reviewed tree f0cf51733244898112a764a90f9e12a2d1703f28 with [passing head CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49237976390). No separate merge run returned. Clean worktree, no open PRs, submitted reviews or unresolved review threads at start.
@@ -10,7 +16,7 @@ M03 merged via [PR #51](https://github.com/MA-Hosni/ClickMenu/pull/51) at 885bef
 
 M04 merged via [PR #52](https://github.com/MA-Hosni/ClickMenu/pull/52) at 160f21864a60b6562eff110ed5bd93cafa7f7551. Clean local and fetched main matched, no open PRs. Same tree as 9a2e4bb326e540746b7c14c2039666b3725b9fd3 with [both jobs green](https://github.com/MA-Hosni/ClickMenu/actions/runs/49370563673). No separate merge run returned. Six resolved threads and one outdated unresolved thread about owner delivery, already handled via withDelivery.
 
-**M05 [draft #53](https://github.com/MA-Hosni/ClickMenu/pull/53) for review** on feat/m05-settlement-session-turnover. Preserve M04-A and M04-B. Next, review the diff and latest Actions against [the settlement contract](CONTRACTS.md#m05-settlement-and-release). After owner approval and merge verify fetched main, tree and reviews. M06 interface integration is next only with explicit authorization. No automatic merge or hosted activation.
+**M05 implementation evidence · merged via #53.** Preserve the [settlement contract](CONTRACTS.md#m05-settlement-and-release) and both M04 amendments.
 
 - Tables → Saved tables → Review bill uses [the protected API](../API_REFERENCE.md#get-and-post-apiadminsettlement). features/orders/settlement.ts locks and recomputes the complete immutable ledger. Paid, zero and unpaid releases revoke authority, increment generation and commit with history, activity, receipt and configured invalidation. Identical authorized retries return the saved result even after reuse. Changed inputs require fresh review. History is by closed visit, with net collections from payments less reversals. The History UI stays in M06.
 - The immediate paid owner can acknowledge payment while vacant and choose Order Again. Other viewers get no old shared projection. No empty visit, automatic resubmission or payment gateway. A fresh party supersedes the acknowledgement. Private order tracking stays separate.
