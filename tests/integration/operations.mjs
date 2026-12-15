@@ -37,7 +37,14 @@ export async function checkSettings({ query, staff, counter, key, post, observe,
   assert.equal(phone.orderingEnabled, false)
   assert.equal("savedEnabled" in phone, false)
   assert.equal((await send(phone)).status, 503)
-  assert.equal((await change(true, 1)).status, 409)
+  for (const body of [{ enabled: true }, { enabled: true, expectedRevision: "01" }]) {
+    const invalid = await post(settings.POST, body, staff)
+    assert.equal(invalid.status, 400)
+    assert.equal((await invalid.json()).error, "invalid_request")
+  }
+  const missing = await change(true, 1)
+  assert.equal(missing.status, 409)
+  assert.equal((await missing.json()).error, "stale_revision")
   const snapshot = async () => (await query("SELECT * FROM restaurant_settings")).rows
   assert.deepEqual(await snapshot(), [])
   const init = readFileSync("scripts/initialize-restaurant-settings.sql", "utf8")
@@ -50,6 +57,10 @@ export async function checkSettings({ query, staff, counter, key, post, observe,
   assert.deepEqual(await snapshot(), [{ id: 1, revision: "1", mode: "closed", timezone: "Africa/Tunis",
     thresholds: {}, assistance_policy: {}, limits: {} }])
   assert.equal((await send(phone)).status, 503)
+  const unknown = { tableToken: key() }
+  const disabled = await send(phone, unknown)
+  assert.equal(disabled.status, 503)
+  assert.equal((await disabled.json()).code, "ordering_disabled")
   await query(`UPDATE restaurant_settings SET thresholds='{"a":1}', assistance_policy='{"b":2}', limits='{"c":3}'`)
   const [before] = await snapshot()
   const keys = [key(), key()]
@@ -59,7 +70,12 @@ export async function checkSettings({ query, staff, counter, key, post, observe,
   const replay = () => change(true, 1, keys[winner])
   assert.deepEqual(await (await replay()).json(), await results[winner].json())
   assert.equal((await change(false, 1, keys[winner])).status, 409)
-  assert.equal((await change(false, 1)).status, 409)
+  const stale = await change(false, 1)
+  assert.equal(stale.status, 409)
+  assert.equal((await stale.json()).error, "stale_revision")
+  const unavailable = await send(phone, unknown)
+  assert.equal(unavailable.status, 404)
+  assert.equal((await unavailable.json()).code, "table_unavailable")
   assert.equal((await query(init)).rowCount, 0)
   assert.deepEqual(await snapshot(), [{ ...before, mode: "open", revision: "2" }])
   assert.equal((await query("SELECT * FROM activity_events WHERE action='staff.ordering'")).rowCount, 1)
@@ -156,11 +172,28 @@ export async function checkLists({ query, staff, tableId, detail, tables }) {
   assert.equal(b.nextCursor,null)
   const prior = await read(history,staff,{tableId,from:"2025-12-01",to:"2025-12-01"})
   assert.deepEqual(prior.sessions.map(s=>s.visitId),[ids[2]])
-  for (const period of ["today","yesterday"]) {
-    const result = await read(history,staff,{period})
-    const expected = await query(`SELECT ((now() AT TIME ZONE 'Africa/Tunis')::date - $1::int)::text AS day`,[period==="today"?0:1])
-    assert.equal(result.from,expected.rows[0].day)
-    assert.equal(result.to,result.from)
+  const { staffRead } = load("../../app/api/admin/staff-read.ts")
+  const { closedHistory } = load("../../features/admin/operations/history.ts")
+  for (const instant of [midnight - 1, midnight, midnight + 1]) {
+    // Keep session authorization on real time. Only the history read sees the fixture clock.
+    const now = Date.now
+    const GET = staffRead(async (tx, params) => {
+      try {
+        Date.now = () => instant
+        return await closedHistory(tx, params)
+      } finally { Date.now = now }
+    })
+    for (const period of ["today", "yesterday"]) {
+      const result = await read({ GET }, staff, { period, tableId })
+      assert.equal(Date.now, now)
+      const expected = await query(`SELECT ((to_timestamp($1::double precision / 1000)
+        AT TIME ZONE 'Africa/Tunis')::date - $2::int)::text AS day`, [instant, period === "today" ? 0 : 1])
+      assert.equal(result.from, expected.rows[0].day)
+      assert.equal(result.to, result.from)
+      const visits = result.from === day.from ? ids.slice(0, 2).sort().reverse()
+        : result.from === "2025-12-01" ? [ids[2]] : []
+      assert.deepEqual(result.sessions.map(s => s.visitId), visits)
+    }
   }
   for (const params of [{from:"2025-02-29"},{from:"2025-12-03"},{period:"today"},{outcome:"other"},
     {limit:51},{tableId:"bad"},{cursor:first.nextCursor},{cursor:a.nextCursor,outcome:"paid"},
