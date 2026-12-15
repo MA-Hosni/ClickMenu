@@ -2354,7 +2354,7 @@ async function workspace(isolated, language = "en") {
     const t = tables.find((t) => t.id === id);
     const zero = t.accepted === 0;
     return r.fulfill({
-      headers: recoveryHeaders(Number(t.label)),
+      headers: recoveryHeaders(Number(id.slice(-1))),
       json: t.occupied
         ? {
             ...t,
@@ -2540,7 +2540,7 @@ test("Workspace pages retain whole totals and stale confirmations cannot target 
   const { page, state, tables } = await workspace(isolated);
   let reads = 0;
   const routes = [];
-  const label = "Terrasse côté jardin طاولة 12 · Patio";
+  let label = "Terrasse côté jardin طاولة 12 · Patio";
   await page.route("**/api/admin/tables/overview*", (route) => {
     const cursor = new URL(route.request().url()).searchParams.get("cursor");
     routes.push(cursor);
@@ -2605,6 +2605,11 @@ test("Workspace pages retain whole totals and stale confirmations cannot target 
   await expect(sheet.getByText("Round 11")).toBeVisible();
   await expect(total).toHaveText(/123.*456\.789 TND/);
   await expect(btn("Previous")).toBeVisible();
+  label = "Upper terrace";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(sheet.locator('[data-slot="sheet-title"]')).toHaveText(label);
+  await btn("Review bill").click();
+  await expect(sheet.getByText("Round 11")).toBeVisible();
   await btn("Other").click();
   await expect(btn("Cancel")).toBeFocused();
   const assertBillFits = async () =>
@@ -2723,5 +2728,82 @@ test("Workspace distinguishes empty, rate limited and expired access", async ({ 
   await expect(page.getByText("Table status unavailable")).toBeVisible();
   await expect(cards).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  isolated.assertIsolated();
+});
+
+test("Table rename updates the mounted drawer without rebinding a confirmation or recovery", async ({ isolated }) => {
+  const { page, tables, state } = await workspace(isolated);
+  const table = tables[0];
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  const title = sheet.locator('[data-slot="sheet-title"]');
+  const dialog = page.locator('[data-slot="dialog-content"]');
+  const button = (name) => sheet.getByRole("button", { name, exact: true });
+  await page.goto("/staff/tables");
+  await page.locator("[data-service-table]").first().click();
+  await expect(title).toHaveText("Table 5");
+  await expect(button("Cash")).toBeVisible();
+  const mounted = await sheet.locator("section[aria-busy]").elementHandle();
+
+  // Another staff client edits the persisted label seen by both protected reads.
+  table.label = "Terrace";
+  await refresh();
+  await button("Review bill").click();
+  await button("Cash").click();
+  await expect(dialog.getByRole("heading")).toContainText("Terrace");
+  await expect(title).toHaveText("Terrace");
+  table.label = "Garden";
+  await refresh();
+  await expect(dialog).toHaveCount(0);
+  await expect(title).toHaveText("Garden");
+  await expect(page.getByText(/The bill changed/)).toBeVisible();
+  assert.equal(state.posts.length, 0);
+
+  await button("Review bill").click();
+  await button("Card").click();
+  state.lost = true;
+  await confirmAction(page);
+  await expect(button("Retry confirmation")).toBeVisible();
+  const saved = () => page.evaluate(() => JSON.stringify(sessionStorage));
+  const original = await saved();
+  assert.equal(original.includes("Garden"), false);
+  table.label = "Patio";
+  await refresh();
+  await expect(title).toHaveText("Patio");
+  await expect(sheet.getByText(/Previous confirmation · Garden/)).toBeVisible();
+  table.visitId = firstOrderId;
+  table.generation = "4";
+  table.label = "Patio North";
+  await refresh();
+  await expect(title).toHaveText("Patio North");
+  await expect(sheet.getByText(/Previous confirmation · Garden/)).toBeVisible();
+  assert.equal(await mounted.evaluate((node) => node.isConnected), true);
+  assert.equal(await saved(), original);
+  assert.equal(state.posts.length, 1);
+  state.lost = false;
+  await button("Retry confirmation").click();
+  await expect(sheet.getByText("Session closed")).toBeVisible();
+  assert.equal(state.posts[0].visitId, secondOrderId);
+  assert.deepEqual(state.posts[1], state.posts[0]);
+  isolated.assertIsolated();
+});
+
+test("Table rename survives a failed overview and wraps a long Arabic label", async ({ isolated }) => {
+  const { page, tables, state } = await workspace(isolated, "ar");
+  await page.setViewportSize({ width: 320, height: 820 });
+  await page.goto("/staff/tables");
+  await page.locator("[data-service-table]").first().click();
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  const title = sheet.locator('[data-slot="sheet-title"]');
+  await expect(sheet.getByText("Chakchouka")).toBeVisible();
+  state.fail = true;
+  tables[0].label = "الشرفة المطلة على الحديقة · Terrace 5";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator("main [role=alert]")).toBeAttached();
+  await expect(title).toHaveText("طاولة 5");
+  state.fail = false;
+  await expect(title).toHaveText(tables[0].label, { timeout: 12000 });
+  assert.equal(await sheet.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
+  assert.equal(state.posts.length, 0);
   isolated.assertIsolated();
 });

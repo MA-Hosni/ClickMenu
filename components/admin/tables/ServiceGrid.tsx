@@ -55,6 +55,9 @@ export default function ServiceGrid() {
         throw new Error();
       if (!controller.signal.aborted) {
         setData(next);
+        setSelected((current) =>
+          current && (next.tables.find((table) => table.tableId === current.tableId) ?? current),
+        );
         setFailed(false);
       }
       return 0;

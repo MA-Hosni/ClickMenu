@@ -52,6 +52,7 @@ export default function Settlement({
   const sending = useRef(false);
   const sequence = useRef(0);
   const displayed = useRef<Review | null>(null);
+  const resumePage = useRef(0);
   const blocked = useRef(false);
 
   const fetchReview = useCallback(
@@ -67,6 +68,7 @@ export default function Settlement({
     async (page = 0, background = false) => {
       if (sending.current) return 0;
       if (background && blocked.current) return 0;
+      resumePage.current = 0;
       const version = ++sequence.current;
       try {
         const response = await fetchReview(page);
@@ -102,23 +104,24 @@ export default function Settlement({
         setPrior(undefined);
         setRetry(null);
         const old = displayed.current;
-        if (
-          old &&
-          (!next ||
+        if (old) {
+          const changedBill = !next ||
             old.visitId !== next.visitId ||
             old.expectedRevision !== next.expectedRevision ||
             old.generation !== next.generation ||
-            old.label !== next.label ||
             old.outstanding !== next.outstanding ||
-            old.billRevision !== next.billRevision)
-        ) {
-          setConfirmation(undefined);
-          blocked.current = true;
-          displayed.current = null;
-          setReview(undefined);
-          setReason("");
-          setMessage("changed");
-          return 0;
+            old.billRevision !== next.billRevision;
+          if (changedBill || old.label !== next.label) {
+            // A rename still requires explicit review, but the same bill keeps its page.
+            if (!changedBill) resumePage.current = old.page;
+            setConfirmation(undefined);
+            blocked.current = true;
+            displayed.current = null;
+            setReview(undefined);
+            setReason("");
+            setMessage("changed");
+            return 0;
+          }
         }
         if (!next || !old) setReason("");
         displayed.current = next;
@@ -391,7 +394,7 @@ export default function Settlement({
               disabled={busy}
               onClick={() => {
                 setResetMessage(undefined);
-                void read();
+                void read(resumePage.current);
               }}
             >
               {copy.review}
