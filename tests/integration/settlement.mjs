@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { checkSummary, checkLists } from "./operations.mjs"
 import { createRequire } from "node:module"
 const load = createRequire(import.meta.url)
 
@@ -71,6 +72,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   }
   const released = async view => {
     assert.equal(await review(),null)
+    await checkSummary(staff,tableId,null)
     const row = (await query(`SELECT v.ordering_gate,v.closed_at, a.released_at,s.revoked_at,
       c.revoked_at AS proof,t.occupancy_generation FROM table_visits v JOIN visit_tables a ON a.visit_id=v.id
       JOIN restaurant_tables t ON t.id=a.table_id JOIN visit_participants s ON s.visit_id=v.id
@@ -99,6 +101,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   const first = await submit([dish,free],originalKey)
   for (const [i,status] of ["confirmed","preparing","completed"].entries()) {
     const view = await review()
+    await checkSummary(staff,tableId,view)
     assert.equal(view.unfinished,1)
     for (const outcome of ["paid","zero","unpaid"]) {
       const response = await close(intent(view,outcome))
@@ -120,6 +123,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   assert.equal((await close(intent(two))).status,409)
   const view = await review()
   assert.equal(view.outstanding,21000)
+  await checkSummary(staff,tableId,view)
   assert.equal(view.outstanding,two.outstanding)
   assert.equal(view.count,3)
   assert.equal(view.requested,false)
@@ -234,6 +238,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   assert.equal(reopened.headers.get("x-settlement-key"),wrappingKey)
   assert.equal(reopened.headers.get("x-settlement-scope"),scope)
   const partyB = await review()
+  await checkSummary(staff,tableId,partyB)
   assert.notEqual(partyB.visitId,view.visitId)
   assert.equal(partyB.count,1)
   assert.equal(partyB.accepted,0)
@@ -284,6 +289,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
     if (method==="card") assert.equal((await post(owner,{tableToken,claim:phone.claim,action:"request"},phone.cookie)).status,200)
     const reviewNow = await review()
     assert.equal(reviewNow.requested,method==="card")
+    await checkSummary(staff,tableId,reviewNow)
     const pay = intent(reviewNow,"paid",method)
     assert.deepEqual(await compete(()=>close(pay),()=>close(pay,key(),counter)),[200,409])
     assert.equal((await history(pay.visitId)).method,method)
@@ -324,6 +330,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   assert.equal((await query("SELECT count(*) FROM payments WHERE visit_id=$1",[view.visitId])).rows[0].count,"1")
   console.log("PASS M05 three-round turnover, exact allocations, ten rollback stages, payment methods, races and closure history")
   const { endSession } = load("../../features/admin/auth/session.ts")
+  await checkLists({query,staff,tableId,detail:history,tables})
   const { postgresAuthStore } = load("../../features/admin/auth/auth-store.ts")
   await endSession(postgresAuthStore(),counter)
   const loggedOut = await get({tableId},counter)

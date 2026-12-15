@@ -10,7 +10,7 @@ const post = (handler, body, cookie = "", id = key()) => handler(new Request(ori
   body: JSON.stringify(body),
 }))
 
-export async function checkOwnership(query, staff, profile, counter) {
+export async function checkOwnership(query, staff, profile, counter, config) {
   process.env.REALTIME_ENABLED = "false"
   const { createRestaurantTableStore } = load("../../features/tables/table-store.ts")
   const { createTableOperations } = load("../../features/tables/table-operations.ts")
@@ -39,6 +39,8 @@ export async function checkOwnership(query, staff, profile, counter) {
   assert.equal((await post(context, { tableToken })).status, 404)
   assert.equal((await post(reset, {}, staff)).status, 404)
   process.env.CLICKMENU_V2_ENABLED = "true"
+  const { checkSettings } = await import("./operations.mjs")
+  const control = await checkSettings({ query, staff, counter, key, post, observe, send, config })
   const [a, b] = await Promise.all([observe(), observe()])
   assert.equal((await post(checkout, body)).status, 400)
   assert.equal((await observe(a.cookie)).claim, a.claim)
@@ -208,7 +210,10 @@ export async function checkOwnership(query, staff, profile, counter) {
   const retry = await checkProcessing({ query, post, tables, race, staff, counter, key, context, checkout, resetInfo, failAt })
   const { checkSettlement } = await import("./settlement.mjs")
   const replayPayment = await checkSettlement({query, post, tables, race, staff, counter, key, context, checkout, resetInfo, failAt})
+  const { checkSwitchRaces } = await import("./operations.mjs")
+  await checkSwitchRaces({control, query, staff, post, tables, checkout, context, key, failAt})
   return async () => {
+    await control.expired()
     assert.equal((await replayPayment()).status, 401)
     assert.equal((await retry()).status, 401)
     assert.equal((await revoke()).status, 401)

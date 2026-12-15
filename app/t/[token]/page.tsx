@@ -5,7 +5,7 @@ import RestaurantPage, { TableMenuStatus } from "../../../components/customer/re
 import { createRestaurantTableStore } from "@/features/tables/table-store";
 import { createTableOperations } from "@/features/tables/table-operations";
 import { readPublicCatalog } from "@/features/catalog/catalog-store";
-import { checkoutEnabled } from "@/features/orders/order-intake";
+import { isDineInOrderIntakeEnabled } from "@/features/orders/order-intake";
 import { loadPublicTableMenu } from "../../../lib/public-table-menu";
 
 export const metadata: Metadata = {
@@ -38,7 +38,7 @@ async function ResolvedTableMenu({
   const data = await loadPublicTableMenu(token, {
     resolveTable: tables.resolve,
     readCatalog: readPublicCatalog,
-    isIntakeEnabled: checkoutEnabled,
+    isIntakeEnabled: isDineInOrderIntakeEnabled,
   });
   if (!data) {
     return <TableMenuStatus />;

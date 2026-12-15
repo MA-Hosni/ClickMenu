@@ -4,13 +4,17 @@
 
 Every M06 agent must update this register and handoff with evidence, remaining limitations and the next review gate. Keep earlier findings and the December 14 amendments. “Review” means implemented in B and awaiting independent review. “Open” means the full acceptance evidence is still required. A baseline screenshot, existing API or shared primitive does not complete a future interface.
 
-The phase assignments translate the plan's slices into a review sequence. B covers foundations. C covers protected data, ordering configuration and history foundations. D covers the Tables workspace. E covers staff workflows and navigation. F covers diner integration. G covers integrated validation. Only B is authorized now. Review sequencing with the owner before beginning the next phase.
+The phase assignments translate the plan's slices into a review sequence. B covers foundations. C covers protected data, ordering configuration and history foundations. D covers the Tables workspace. E covers staff workflows and navigation. F covers diner integration. G covers integrated validation. B merged in #55. Only C is authorized now. Review sequencing with the owner before beginning the next phase.
 
 ## M06-B review corrections · awaiting independent verification
 
 - S3/S6 · [Press and price evidence](m06-b/README.md#focused-review-corrections). Keep the floating cart centered throughout pointer activation. Respect reduced motion while preserving ordinary press feedback. Check option prices at the logical end of both interactive and browsing rows with long labels.
 - S7 · Initial and retried table reads must finish successfully before creation. Keep typed input editable and exercise Enter, direct form submission, failed creation, retry, label drafts across language changes, reload and navigation.
 - S4 · Check the rotated graphic inside the QR container, its changed content, size, ready state, print visibility, download, exact clipboard value, narrow layout and return focus. A visible close icon cannot satisfy the graphic check.
+
+## M06-C server evidence · awaiting independent review
+
+The protected overview and History reads support A2. Ordering preference, closed-only initialization and checkout locking support A3. See [contracts](../API_REFERENCE.md#m06-c-operational-reads-and-ordering) and [handler tests](../../tests/integration/operations.mjs). No visual item is closed by these server tests. Keep the table cards, financial confirmation, filter UX, switch presentation and all E–G acceptance evidence open.
 
 ## Shared foundations
 

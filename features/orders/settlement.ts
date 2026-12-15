@@ -1,6 +1,6 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
-import { eq, sql } from "drizzle-orm"
+import { eq, sql, type SQL } from "drizzle-orm"
 import { participantCredentials, payments, restaurantTables, tableVisits, visitParticipants, visitTables } from "../../db/schema"
 import type { DatabaseTransaction } from "../../db/transaction"
 import { ApiError } from "../../lib/api-error"
@@ -29,27 +29,49 @@ export async function reviewSettlement(tx: DatabaseTransaction, tableId: string,
   }
 }
 
-// History is keyed by the closed visit. Never follow a table to its next party.
+// The list and protected detail share the snapshot and reversal accounting.
+// Never join payment amounts to ticket lines or follow today's table label.
+export type ClosedRow = {
+  visitId: string; closedAt: string; tableId: string; label: string; outcome: "paid" | "zero" | "unpaid"
+  method: string | null; paidAt: string | null; outstanding: string; collected: string; finalAmount: string
+}
+
+export function closedSessions(filter: SQL) {
+  return sql`
+    SELECT v.id AS "visitId", v.closed_at AS "closedAt", o.table_id AS "tableId",
+      o.table_label_snapshot AS label,
+      CASE WHEN v.state='exceptional' THEN 'unpaid' WHEN p.amount IS NULL THEN 'zero' ELSE 'paid' END AS outcome,
+      p.method, p.paid_at AS "paidAt", coalesce(v.unresolved_millimes,0)::text AS outstanding,
+      CASE WHEN v.state='exceptional' THEN '0' ELSE coalesce(p.collected,0)::text END AS collected,
+      coalesce(p.amount,v.unresolved_millimes,0)::text AS "finalAmount"
+    FROM table_visits v
+    CROSS JOIN LATERAL (
+      SELECT table_id, table_label_snapshot FROM dine_in_orders
+      WHERE visit_id=v.id ORDER BY created_at,id LIMIT 1
+    ) o
+    CROSS JOIN LATERAL (
+      SELECT sum(p.amount_millimes) AS amount, sum(p.amount_millimes-coalesce(r.amount_millimes,0)) AS collected,
+        max(p.method) AS method, max(p.created_at) AS paid_at
+      FROM payments p LEFT JOIN payment_reversals r ON r.payment_id=p.id WHERE p.visit_id=v.id
+    ) p
+    WHERE v.closed_at IS NOT NULL AND ${filter}
+  `
+}
+
+export function closedSummary(row: ClosedRow) {
+  return {
+    ...row, closedAt: Number(row.closedAt), paidAt: row.paidAt === null ? null : Number(row.paidAt),
+    outstanding: checkedMillimes(row.outstanding), collected: checkedMillimes(row.collected),
+    finalAmount: checkedMillimes(row.finalAmount),
+  }
+}
+
 export async function settlementHistory(tx: DatabaseTransaction, visitId: string, page: number) {
   const [visit] = await tx.select().from(tableVisits).where(eq(tableVisits.id, visitId))
   if (!visit || visit.closedAt === null) throw new ApiError("not_found", 404)
-  const rows = await tx.execute<{ tableId: string; label: string; method: string | null; paidAt: string | null;
-    amount: string | null; collected: string }>(sql`
-    SELECT o.table_id AS "tableId", o.table_label_snapshot AS label, p.method, p.created_at::text AS "paidAt",
-      p.amount_millimes::text AS amount, (coalesce(p.amount_millimes,0)-coalesce(r.amount_millimes,0))::text AS collected
-    FROM dine_in_orders o LEFT JOIN payments p ON p.visit_id=o.visit_id
-    LEFT JOIN payment_reversals r ON r.payment_id=p.id
-    WHERE o.visit_id=${visitId} ORDER BY o.created_at,o.id LIMIT 1`)
-  const row = rows.rows[0]
-  if (!row) throw new ApiError("not_found", 404)
-  return {
-    visitId, closedAt: visit.closedAt, tableId: row.tableId, label: row.label,
-    outcome: visit.state === "exceptional" ? "unpaid" : row.method ? "paid" : "zero",
-    method: row.method, paidAt: row.paidAt === null ? null : Number(row.paidAt), reason: visit.reason,
-    outstanding: visit.unresolvedMillimes ?? 0, collected: checkedMillimes(row.collected),
-    finalAmount: row.amount === null ? visit.unresolvedMillimes ?? 0 : checkedMillimes(row.amount),
-    ...await readBill(tx, visit, false, page),
-  }
+  const { rows } = await tx.execute<ClosedRow>(closedSessions(sql`v.id=${visitId}`))
+  if (!rows[0]) throw new ApiError("not_found", 404)
+  return { ...closedSummary(rows[0]), reason: visit.reason, ...await readBill(tx, visit, false, page) }
 }
 
 function positive(value: unknown) {

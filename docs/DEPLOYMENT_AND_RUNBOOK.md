@@ -1,5 +1,14 @@
 # Deployment and operations
 
+## M06-C owner procedure for ordering
+
+**No hosted action now.** Keep hosted flags disabled. This prerequisite applies to every earlier session-enabled rehearsal below. Legacy mode continues to use its existing deployment guard without accessing settings.
+
+1. On disposable local PostgreSQL 17 now, or only during a separately approved owner-controlled M07 cutover, verify the intended database and all five canonical migrations. Leave intake disabled. In a trusted SQL console run [initialize-restaurant-settings.sql](../scripts/initialize-restaurant-settings.sql) exactly once. A repeat is safe. This is an explicit operator script, outside migration and application startup.
+2. Verify with `SELECT id, revision, mode, timezone, thresholds, assistance_policy, limits FROM restaurant_settings WHERE id=1;`. A missing row becomes 1, revision 1, closed, Africa/Tunis with three empty JSON objects. Existing rows are untouched, including open ones. A no-row INSERT result means another initializer or prior configuration already supplied the row. Do not overwrite it.
+3. When separately authorized for session testing, sign in with a current staff session. Check [ordering settings](API_REFERENCE.md#get-and-post-apiadminsettingsordering) before changing anything. A null revision means provisioning is incomplete. Never enable intake as a side effect of provisioning. For a deliberate switch use the reviewed current revision and a fresh command key. On response loss replay those same inputs and key. On conflict reread before deciding. Confirm effectiveEnabled and rehearse a blocked cart, permitted checkout, retry and closing existing service.
+4. To pause new orders set the restaurant preference off with the current revision and verify. Allow service to finish and reconcile all unsettled visits and uncertain commands. Before reverting to an older build that lacks this gate, disable deployment intake and drain active visits. Preserve configuration, receipts and all history. Never use a schema downgrade or reset as a rollback.
+
 ## Vercel release path
 
 Read-only verification on 12 December 2026 found a Ready Git-triggered Production deployment for `main` at `97dc2c2` and a Ready Preview deployment for PR #32 at `e67d300`. The project uses the Next.js preset and Node.js 26.x. Both build logs show `next build` with no migration step. GitHub Actions runs quality and disposable database tests. It has no deployment or live migration step. The observed build path does not establish whether Production domain assignment waits for Actions. Confirm this in Vercel before scheduling a schema-sensitive merge. [Vercel Git deployments](https://vercel.com/docs/git)
@@ -181,7 +190,7 @@ Local PostgreSQL tests execute the production TypeScript order service and Drizz
 4. From a trusted interactive terminal with the target environment's selected database configuration, run `npm run admin:password` to initialize the administrator credential. Neon uses `DATABASE_URL_POOLED`; local PostgreSQL uses `DATABASE_URL` with `DATABASE_DRIVER=postgres`. Use `-- --reset` only for an intentional reset; this increments the credential version and revokes all sessions.
 5. Set `SITE_URL` to the one canonical public origin. Production must use HTTPS and configure the trusted ingress contract below; local metadata retains its localhost default.
 6. Configure TABLE_QR_RECOVERY_KEY before enabling table QR rotation.
-7. Configure the same stable server-only `ORDER_TRACKING_RECOVERY_KEY` on every runtime instance before any normalized dine-in submissions. Keep `DINE_IN_ORDER_INTAKE_ENABLED` absent or set to `false`. Only the exact server-side value `true` enables `POST /api/dine-in/orders`; request data cannot change it. This switch remains disabled until checkout, tracking, staff processing, and operational review are complete.
+7. Configure the same stable server-only `ORDER_TRACKING_RECOVERY_KEY` on every runtime instance before any normalized dine-in submissions. Keep `DINE_IN_ORDER_INTAKE_ENABLED` absent or set to `false`. The exact server-side value `true` is required for new orders; request data cannot change it. This switch remains disabled until checkout, tracking, staff processing, and operational review are complete.
 8. Install with npm ci, run lint/tests/type-check/build, then deploy the production build with npm run start or a compatible Next.js runtime.
 
 The final sellable deployment should use a new Neon database and a new private object-storage bucket rather than resetting existing infrastructure in place. Verify the cleanup schedule and scoped secret in the deployed environment. Deletion remains eventual and browser caches retain the existing lifetime.
@@ -196,7 +205,7 @@ An empty database does not receive generated menu data. Public `GET /api/catalog
 
 Create each physical table in `/admin/tables` and use its generated QR code for that table. QR URLs contain opaque tokens, not table IDs. Rotating a QR token invalidates its previous token. Review the saved catalog revision using the TND price review control after checking its prices. Any subsequent full catalog save invalidates that review and requires review of the new exact revision. Empty catalogs cannot accept orders.
 
-Do not enable order intake as part of initial setup. The feature flag remains absent or `false`; with it disabled, the normalized order endpoint returns 503 and does not persist an order. Checkout acceptance requires a deliberate server-side configuration change after the workflow has been reviewed.
+Do not enable order intake as part of initial setup. The feature flag remains absent or `false`; with it disabled, fresh eligible submissions return 503 and do not persist an order. Authorized exact session retries can still return committed results. Checkout acceptance requires a deliberate server-side configuration change after the workflow has been reviewed.
 
 ## Operational checks
 

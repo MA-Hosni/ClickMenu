@@ -141,7 +141,7 @@ export function useDineInCheckout({
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
   const [context, setContext] = useState<{
     token: string; state: string; claim?: string; session?: Awaited<ReturnType<typeof readBill>>;
-    previousClaim?: string; restart?: string;
+    previousClaim?: string; restart?: string; orderingEnabled?: boolean;
   } | null>(null);
   const sequence = useRef(0);
   const page = useRef(0);
@@ -210,7 +210,7 @@ export function useDineInCheckout({
           if (response.status === 409 && version === sequence.current) page.current = 0;
           throw new Error("Context unavailable");
         }
-        const { state, claim, session, paid, restart: marker, restarted, submitted } = await response.json();
+        const { state, claim, session, orderingEnabled, paid, restart: marker, restarted, submitted } = await response.json();
         if (version !== sequence.current) return;
         if (restart && !paid && state !== "other" &&
             (!["available", "unowned", "owner"].includes(state) || typeof claim !== "string" || !/^[a-f0-9]{64}$/.test(claim)))
@@ -238,7 +238,7 @@ export function useDineInCheckout({
           if (paid === true) return { token: tableToken, state: "paid", restart: marker, previousClaim };
           if (reason !== "review" && !restart && current?.token === tableToken && previousClaim && previousClaim !== claim)
             return { token: tableToken, state: claim ? "changed" : state, session, previousClaim };
-          return { token: tableToken, state, claim, session };
+          return { token: tableToken, state, claim, session, orderingEnabled };
         });
         return !paid;
       });
@@ -379,7 +379,7 @@ export function useDineInCheckout({
       ? { receipt: null, error: "network" as const }
       : await submitOperation(operation);
     if (!result.receipt) {
-      if (result.error === "ownership-changed") void refreshContext("update");
+      if (result.error === "ownership-changed" || result.error === "intake-disabled") void refreshContext("update");
       if (result.error === "idempotency-conflict") {
         const storage = getDineInStorage();
         const persisted = await markPendingDineInTerminal(storage, ownerToken, operation);
@@ -462,7 +462,8 @@ export function useDineInCheckout({
   }, [activeState, setCart, tableToken, updateOwnedState]);
 
   const submit = useCallback(async () => {
-    if (sessionCheckout && (observed?.state === "other" || (!activeState.pending && !observed?.claim))) return;
+    if (sessionCheckout && (observed?.state === "other" ||
+        (!activeState.pending && (!observed?.claim || observed.orderingEnabled !== true)))) return;
     if (!ready || !canSubmitWithPendingState(activeState.pendingStatus) ||
       activeState.submitState.kind === "submitting" || activeState.receipt) return;
     if (activeState.submitState.kind === "error" &&
@@ -645,6 +646,7 @@ export function useDineInCheckout({
     orderAgain,
     paid: Boolean(observed?.restart),
     ownership: sessionCheckout ? observed?.state ?? "loading" : null,
+    orderingEnabled: sessionCheckout ? observed?.orderingEnabled === true : undefined,
     tableToken,
     session: observed?.session,
     claim: observed?.state === "owner" ? observed.claim : undefined,

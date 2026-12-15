@@ -243,8 +243,10 @@ it("isolates operational versions and ignores duplicate or delayed invalidations
     assert.equal(reads,1)
     view.invalidate({...change, aggregateId:"catalog", version:"1", id:"menu"})
     await Promise.resolve()
+    view.invalidate({...change, aggregateId:"ordering", version:"1", id:"switch"})
+    await Promise.resolve()
     view.invalidate({...event, id:"auth"})
-    assert.equal(reads,3)
+    assert.equal(reads,4)
   } finally { view.stop() }
 })
 

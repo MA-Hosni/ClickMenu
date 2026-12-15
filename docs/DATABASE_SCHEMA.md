@@ -2,6 +2,12 @@
 
 The current schema is defined in `db/schema.ts`. Checked-in migrations and their snapshots are under `drizzle/` in timestamped directories. Apply the committed sequence with `npm run db:migrate`. PostgreSQL is accessed through Drizzle ORM using Neon by default, or the explicit local PostgreSQL driver.
 
+## M06-C operational data
+
+All five committed migrations remain unchanged. The optional singleton restaurant_settings is read by V2 session checkout. Only the [explicit operator script](../scripts/initialize-restaurant-settings.sql) provisions an absent row, closed at revision 1 in Africa/Tunis with empty thresholds, assistance_policy and limits. It never changes an existing row. Staff changes touch only mode and revision. See [rollout](DEPLOYMENT_AND_RUNBOOK.md#m06-c-owner-procedure-for-ordering).
+
+No new table stores summary totals. Active assignment, orders, line snapshots and full-quantity fulfillment determine the overview. Closed visit history uses the first ticket label and actual payments less reversals. Protected list responses never include payment credentials or the unpaid reason.
+
 ## Tables
 
 | Table | Stored data |

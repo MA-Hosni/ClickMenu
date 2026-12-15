@@ -6,7 +6,7 @@
 
 1. Check out this review revision, including the hidden .agents directory and skills-lock.json. In a sparse checkout include both and docs/v2. No npm install, skill installer, account setup, hooks, engine or runtime change is needed for these instructions.
 2. Open the repository root in a fresh Codex session. Check the five names below in skill discovery. If a name is missing, inspect its linked entry directly and check the checkout before installing anything. Do not add a second global copy.
-3. Start with AGENTS.md, the [handoff](HANDOFF.md) and the [plan](M06_PLAN.md). Apply the owner’s scope before any generic instructions. M06-B is limited to the approved visual foundations. Check the live handoff before starting any subsequent phase.
+3. Start with AGENTS.md, the [handoff](HANDOFF.md) and the [plan](M06_PLAN.md). Apply the owner’s scope before any generic instructions. M06-B foundations are merged. M06-C is limited to protected data, settings and checkout enforcement. Check the live handoff before starting any subsequent phase.
 
 | Entry | Source and integrity |
 |---|---|

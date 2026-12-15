@@ -1,6 +1,6 @@
 import "server-only"
 import { randomUUID } from "node:crypto"
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm"
 import type { DatabaseTransaction } from "../../db/transaction"
 import { dineInOrders, dineInOrderItems, orderItemEvents, orderItemFulfillments, payments, tableVisits } from "../../db/schema"
 import { ApiError } from "../../lib/api-error"
@@ -17,12 +17,12 @@ export function checkedMillimes(value: string) {
   return amount
 }
 
-// Caller holds the visit lock. Aggregate the entire ledger, then load only the
-// requested detail page. Missing lines, duplicate groups and drift fail closed.
-export async function ledger(tx: DatabaseTransaction, visit: Visit) {
-  const result = await tx.execute<{ accepted: string; pending: string; valid: boolean; count: number; unfinished: number; allocations: number }>(sql`
+// Both detail and the paged overview use the same per-visit ledger in
+// their own statement snapshot. Only the visit selection differs.
+export function visitLedger(filter: SQL) {
+  return sql`
     WITH lines AS (
-      SELECT o.id, o.status, i.line_subtotal_millimes AS amount, f.state,
+      SELECT o.visit_id, o.id, o.status, i.line_subtotal_millimes AS amount, f.state,
         (i.id IS NOT NULL AND i.visit_id IS NOT DISTINCT FROM o.visit_id
           AND f.id IS NOT NULL AND f.quantity=i.quantity
           AND i.unit_price_millimes::numeric*i.quantity=i.line_subtotal_millimes
@@ -30,16 +30,22 @@ export async function ledger(tx: DatabaseTransaction, visit: Visit) {
           AND count(*) OVER (PARTITION BY i.id)=1
           AND f.state=CASE WHEN o.status='completed' THEN 'served' ELSE o.status END) AS valid
       FROM dine_in_orders o LEFT JOIN dine_in_order_items i ON i.order_id=o.id
-      LEFT JOIN order_item_fulfillments f ON f.line_id=i.id WHERE o.visit_id=${visit.id}
+      LEFT JOIN order_item_fulfillments f ON f.line_id=i.id WHERE ${filter}
     )
-    SELECT count(DISTINCT id)::int AS count, bool_and(valid) AS valid,
+    SELECT visit_id, count(DISTINCT id)::int AS count, bool_and(valid) AS valid,
       count(DISTINCT id) FILTER (WHERE status NOT IN ('completed','cancelled','rejected'))::int AS unfinished,
       count(*) FILTER (WHERE status='completed')::int AS allocations,
       coalesce(sum(amount) FILTER (WHERE state IN ('confirmed','preparing','served')),0)::text AS accepted,
-      coalesce(sum(amount) FILTER (WHERE state='pending'),0)::text AS pending FROM lines
-  `)
+      coalesce(sum(amount) FILTER (WHERE state='pending'),0)::text AS pending FROM lines GROUP BY visit_id
+  `
+}
+
+export async function ledger(tx: DatabaseTransaction, visit: Visit) {
+  const result = await tx.execute<{ accepted: string; pending: string; valid: boolean; count: number; unfinished: number; allocations: number }>(
+    visitLedger(sql`o.visit_id=${visit.id}`)
+  )
   const summary = result.rows[0]
-  if (!summary.valid) throw new ApiError("unavailable", 503)
+  if (!summary?.valid) throw new ApiError("unavailable", 503)
   return { ...summary, accepted: checkedMillimes(summary.accepted), pending: checkedMillimes(summary.pending) }
 }
 

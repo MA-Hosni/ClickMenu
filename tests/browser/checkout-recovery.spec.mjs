@@ -75,6 +75,32 @@ async function createBrowserSession(browser) {
   };
 }
 
+for (const [prefix, place, unavailable, refresh] of [
+  ["D", "Place dine-in order", "Ordering is temporarily unavailable", "Check ordering access"],
+  ["E", "Envoyer la commande sur place", "La commande est temporairement indisponible", "Vérifier l’accès à la commande"],
+  ["F", "إرسال طلب داخل المطعم", "الطلب غير متاح مؤقتًا", "تحقق من صلاحية الطلب"],
+]) {
+  test(`ordering switch preserves the cart and waits for a deliberate submission in ${prefix}`, async ({ isolated }) => {
+    let orderingEnabled = false;
+    await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
+      json: { state: "available", claim: "a".repeat(64), orderingEnabled },
+    }));
+    const page = await newPage(isolated, prefix.repeat(43));
+    await openCheckout(page, { addItem: true });
+    const button = page.getByRole("button", { name: place });
+    await expect(page.getByText(unavailable, { exact: false })).toBeVisible();
+    await expect(button).toBeDisabled();
+    orderingEnabled = true;
+    await page.getByRole("button", { name: refresh }).click();
+    await expect(button).toBeEnabled();
+    assert.equal(isolated.requests.length, 0);
+    await button.click();
+    await expect.poll(() => isolated.requests.length).toBe(1);
+    assert.deepEqual(JSON.parse(isolated.requests[0].body).items, [item]);
+    isolated.assertIsolated();
+  });
+}
+
 test("competing phones keep the losing cart and cannot resubmit into an owned table", async ({ isolated, browser }) => {
   const second = await createBrowserSession(browser);
   const token = "D".repeat(43);
@@ -83,7 +109,7 @@ test("competing phones keep the losing cart and cannot resubmit into an owned ta
     for (const phone of [isolated, second]) {
       await phone.context.route("**/api/dine-in/context", route => route.fulfill({
         json: committed ? { state: phone === isolated ? "owner" : "other" }
-          : { state: "available", claim: (phone === isolated ? "a" : "b").repeat(64) },
+          : { state: "available", orderingEnabled: true, claim: (phone === isolated ? "a" : "b").repeat(64) },
       }));
     }
     const [a, b] = await Promise.all([newPage(isolated, token), newPage(second, token)]);
@@ -113,8 +139,8 @@ test("shared Wi-Fi coalesces lifecycle bursts and honors Retry-After without reb
     reads++;
     if (reads === 1) await gate.promise;
     if (reads === 2) return route.fulfill({ status: 429, headers: { "Retry-After": "60" }, json: {} });
-    return route.fulfill({ json: reads === 1 ? { state: "owner", claim: "a".repeat(64) }
-      : { state: "unowned", claim: "b".repeat(64) } });
+    return route.fulfill({ json: reads === 1 ? { state: "owner", orderingEnabled: true, claim: "a".repeat(64) }
+      : { state: "unowned", orderingEnabled: true, claim: "b".repeat(64) } });
   });
   const burst = () => page.evaluate(() => {
     window.dispatchEvent(new Event("focus"));
@@ -150,7 +176,7 @@ test("parallel tabs and reload retain the original claim for a lost response", a
   const token = "D".repeat(43);
   const claim = "e".repeat(64);
   await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
-    json: isolated.requests.length ? { state: "owner" } : { state: "available", claim },
+    json: isolated.requests.length ? { state: "owner" } : { state: "available", orderingEnabled: true, claim },
   }));
   const [a, b] = await Promise.all([newPage(isolated, token), newPage(isolated, token)]);
   await openCheckout(a, { addItem: true });
@@ -184,6 +210,7 @@ test("owner continues shopping, retries round two and controls a bill shared wit
         }));
         return route.fulfill({ json: {
           state: !count ? "available" : owner ? "owner" : "other",
+          orderingEnabled: true,
           claim: owner ? (count ? "b" : "a").repeat(64) : undefined,
           session: count ? { page: 0, count, rounds, accepted: 0, pending: (count - Number(cancelled))*4000, requested } : null,
         } });
@@ -242,7 +269,7 @@ for (const [letter, label] of [["E", "Commandes et addition"], ["F", "الطلب
 test("offline round stays frozen until a deliberate online retry", async ({ isolated }) => {
   const token = "D".repeat(43);
   await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
-    json: { state: "owner", claim: "b".repeat(64) },
+    json: { state: "owner", orderingEnabled: true, claim: "b".repeat(64) },
   }));
   const page = await newPage(isolated, token);
   await openCheckout(page, { addItem: true });
@@ -1487,7 +1514,7 @@ test("staff quick availability sends only one dish and the saved revision", asyn
 test("availability rejection keeps the customer's round and shows actionable feedback", async ({ isolated }) => {
   const token = "D".repeat(43);
   await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
-    json: { state: "owner", claim: "b".repeat(64) },
+    json: { state: "owner", orderingEnabled: true, claim: "b".repeat(64) },
   }));
   isolated.setResponder(() => ({ status: 400, body: { code: "invalid_selection" } }));
   const page = await newPage(isolated, token);
@@ -1725,9 +1752,9 @@ test("paid owner starts fresh without submitting a previous round or reopening i
   await isolated.context.route("**/api/dine-in/context", route => {
     if (route.request().postDataJSON().restart) restarted = true;
     const owned = isolated.requests.length > 0;
-    return route.fulfill({json:restarted ? {state:"available",restarted:true,submitted:true,claim:"c".repeat(64)}
+    return route.fulfill({json:restarted ? {state:"available",orderingEnabled:true,restarted:true,submitted:true,claim:"c".repeat(64)}
       : paid ? {state:"available",paid:true,restart:"e".repeat(64),session:null}
-      : {state:owned?"owner":"available",claim:(owned?"b":"a").repeat(64)}});
+      : {state:owned?"owner":"available",orderingEnabled:true,claim:(owned?"b":"a").repeat(64)}});
   });
   const page = await newPage(isolated,token);
   await openCheckout(page,{addItem:true});
@@ -1763,7 +1790,7 @@ async function paidTabs(isolated, acknowledge = false) {
       route.request().headers()["idempotency-key"] === isolated.requests[0]?.key);
     const claim = state === "other" ? undefined : (isolated.requests.length ? "c" : "a").repeat(64);
     return route.fulfill({json:state === "paid" ? {state:"available",paid:true,restart,session:null}
-      : {state, restarted, submitted, claim}});
+      : {state, restarted, submitted, orderingEnabled:true, claim}});
   });
   const a = await newPage(isolated,token);
   await openCheckout(a,{addItem:true});
@@ -1873,7 +1900,7 @@ for (const interrupt of ["reload","network","429"]) {
       await release.promise;
       if (interrupt==="429") return route.fulfill({status:429,headers:{"Retry-After":"60"},json:{}});
       if (interrupt==="network") return route.abort("failed");
-      await route.fulfill({json:{state:"available",claim:"c".repeat(64),restarted:true,submitted:true}});
+      await route.fulfill({json:{state:"available",orderingEnabled:true,claim:"c".repeat(64),restarted:true,submitted:true}});
     });
     await again(b).click();
     await entered.promise;
@@ -1985,7 +2012,7 @@ for (const [width,letter,close,again] of [[375,"D","Close","Order again"],[390,"
     let restarts=0, paid=false;
     await isolated.context.route("**/api/dine-in/context",route=>{
       if (route.request().postDataJSON().restart) restarts++;
-      return route.fulfill({json:paid?{state:"available",paid:true,restart:"e".repeat(64)}:{state:"available",claim:"a".repeat(64)}});
+      return route.fulfill({json:paid?{state:"available",paid:true,restart:"e".repeat(64)}:{state:"available",orderingEnabled:true,claim:"a".repeat(64)}});
     });
     const page=await newPage(isolated,token);
     await page.setViewportSize({width,height:800});

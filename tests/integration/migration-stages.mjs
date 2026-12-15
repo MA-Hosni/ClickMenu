@@ -9,6 +9,8 @@ const load = createRequire(import.meta.url)
 export async function checkCurrentWorkflows(stage, query, password) {
   assert.equal(process.env.CLICKMENU_V2_ENABLED, "false")
   assert.equal(process.env.REALTIME_ENABLED, "false")
+  const { disabledReads } = await import("./operations.mjs")
+  await disabledReads()
   const { postgresAuthStore } = load("../../features/admin/auth/auth-store.ts")
   const { loginAdminWithPassword } = load("../../features/admin/auth/password-auth.ts")
   const { getSessionUser, sessionCookie, endSession } = load("../../features/admin/auth/session.ts")
