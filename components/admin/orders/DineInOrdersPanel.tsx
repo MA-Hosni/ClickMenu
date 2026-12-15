@@ -321,14 +321,20 @@ export default function DineInOrdersPanel() {
               <Button key={tab} variant="unstyled" type="button" aria-pressed={state.view === tab}
                 className={cn("min-h-11 min-w-8 rounded-none border-0 border-b-2 px-0 text-sm",
                   state.view === tab ? "border-admin-accent font-semibold text-admin-ink" : "border-transparent text-admin-muted hover:text-admin-ink")}
-                onClick={() => { void controller.setView(tab); }}>
+                onClick={() => {
+                  if (state.view !== tab && !busyOrderId) setActionError(null);
+                  void controller.setView(tab);
+                }}>
                 {t.dineInOrdersView[tab]}
               </Button>
             ))}
           </div>
           <select value={state.scope} aria-label={t.dineInScopeLabel}
             className="min-h-11 max-w-full cursor-pointer bg-admin-surface text-sm font-medium text-admin-accent"
-            onChange={event => void controller.setScope(event.target.value === "today" ? "today" : "all")}>
+            onChange={event => {
+              if (!busyOrderId) setActionError(null);
+              void controller.setScope(event.target.value === "today" ? "today" : "all");
+            }}>
             <option value="all">{t.dineInScopeAllTime}</option>
             <option value="today">{t.dineInScopeToday}</option>
           </select>

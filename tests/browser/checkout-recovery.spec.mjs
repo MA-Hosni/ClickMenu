@@ -2959,3 +2959,84 @@ test("E1 retries, filters, legacy controls and conflicting staff commands", asyn
   await expect(page.getByText(/Completed today/)).toBeVisible()
   isolated.assertIsolated()
 })
+
+async function reviewTicket(isolated, status, language = "en", width = 375) {
+  await isolated.context.addCookies([{name:"clickmenu-admin-language", value:language, url:baseURL}])
+  const page = await isolated.context.newPage()
+  await page.setViewportSize({width, height:width === 375 ? 820 : 940})
+  await page.clock.install({time:new Date("2026-12-15T11:42:00Z")})
+  const ticket = {orderId:firstOrderId, tableLabel:"5", customerName:null, customerNotes:null,
+    createdAt:String(Date.parse("2026-12-15T11:20:00Z")), status, session:true, locked:false, revision:4,
+    totalMillimes:19500, items:[
+      {productName:"Shakshuka",quantity:1,options:["Extra egg","Harissa"],lineTotalMillimes:12500},
+      {productName:"Mint tea · شاي بالنعناع",quantity:2,options:[],lineTotalMillimes:7000},
+    ]}
+  const orders = [ticket]
+  await page.route("**/api/me", r=>r.fulfill({json:{user:{name:"Staff"}}}))
+  await page.route("**/api/admin/catalog", r=>r.fulfill({json:{revision:0}}))
+  await page.route("**/api/admin/dine-in/orders/summary", r=>r.fulfill({json:{
+    pendingCount:status==="pending"?1:0, preparingCount:0, todayDoneOrderCount:1, todayTotalMillimes:19500,
+    todayInKitchenTotalMillimes:0, latestPendingOrder:null, billRequests:[],
+  }}))
+  await page.route("**/api/admin/dine-in/orders?*",r=>r.fulfill({json:{
+    orders:new URL(r.request().url()).searchParams.get("status")==="in_progress" && status==="completed" ? [] : orders,
+    pagination:{limit:25,nextCursor:null},
+  }}))
+  await page.goto("/staff/orders")
+  const button = name=>page.getByRole("button",{name,exact:true})
+  if (status==="completed") await button(language==="ar"?"المنتهية":"Finished").click()
+  const heading = page.locator("[data-ticket-heading]")
+  await expect(heading).toBeVisible()
+  return {page, ticket, orders, button, heading}
+}
+
+for (const [result,language,width] of [
+  ["locked","en",375], ["locked","ar",375], ["locked","en",1440],
+  ["removed","en",375], ["actionable","en",375],
+]) test(`E1 review cancellation conflict ${result} ${language} ${width}`, async ({isolated})=>{
+  const {page,ticket,orders,button,heading} = await reviewTicket(isolated,"completed",language,width)
+  const arabic = language==="ar"
+  const cancel = button(arabic?"إلغاء الطلب":"Cancel order")
+  await page.route("**/api/admin/operations",r=>{
+    assert.equal(r.request().postDataJSON().reason,"Private reason")
+    if (result==="removed") orders.pop()
+    ticket.locked = result==="locked"
+    ticket.revision++
+    return r.fulfill({status:409,json:{error:"stale_revision",detail:"Internal details"}})
+  })
+  await cancel.click()
+  await page.getByRole("textbox").fill("Private reason")
+  await button(arabic?"نعم، ألغِ الطلب":"Yes, cancel order").click()
+  await expect(page.getByRole("textbox")).toHaveCount(0)
+  await expect(heading).toHaveCount(result==="removed"?0:1)
+  await expect(cancel).toHaveCount(result==="actionable"?1:0)
+  const alert = page.getByRole("main").getByRole("alert")
+  await expect(alert).toHaveCount(1,{timeout:2000})
+  await expect(alert).toBeVisible()
+  await expect(alert).toContainText(arabic?"تغيّر الطلب":"The order changed")
+  await expect(page.locator("body")).not.toContainText(/Private reason|Internal details/)
+  if (result==="locked") {
+    await expect(page.locator("ol > li").getByRole("button")).toHaveCount(1)
+    await expect(page.locator("ol > li").getByRole("alert")).toBeVisible()
+  }
+  if (result==="actionable") await page.getByLabel("Date scope").selectOption("today")
+  else await button(arabic?"قيد التنفيذ":"In progress").click()
+  await expect(alert).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
+for (const mode of ["cancel","reject","lock","elsewhere"]) test(`E1 review passive revision ${mode}`,async ({isolated})=>{
+  const {page,ticket,button,heading} = await reviewTicket(isolated,mode==="reject"?"pending":"completed")
+  await button(mode==="reject"?"Reject order":"Cancel order").click()
+  const control = mode==="reject"?button("Keep order"):page.getByRole("textbox")
+  if (mode!=="reject") await control.fill("Draft reason")
+  await expect(control).toBeFocused()
+  const elsewhere = button("All")
+  if (mode==="elsewhere") await elsewhere.focus()
+  if (mode==="lock") ticket.locked=true
+  else ticket.revision++
+  await page.clock.fastForward(6000)
+  await expect(control).toHaveCount(0)
+  await expect(mode==="elsewhere"?elsewhere:heading).toBeFocused({timeout:1500})
+  isolated.assertIsolated()
+})

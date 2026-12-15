@@ -59,3 +59,15 @@ English, 1440 × 940. The queue starts with sound off. The following sequence en
 - The initial implementation left icons above their labels and a display face on the operational heading. The second pass removed redundant glyphs, aligned the sound and refresh controls, restored sans-serif headings and gave destructive confirmation labels room to wrap. The order heading now exposes its visible content to assistive technology. A focused axe check of the final main region at 375px reported zero violations in English, French and Arabic.
 - The responsive tests check document width and the first action. The narrow English test also doubles root text size. Physical safe areas, actual browser zoom, screen readers and audio permissions on service hardware still need device verification. The gallery uses default text scale. Pending requests, failures, long content and large text can legitimately displace the first ticket.
 - Review A9 independently before sign-off. Menu, financial History, Settings and primary navigation remain separate phases.
+
+## Independent review corrections
+
+A staff member tries to cancel a completed, unpaid order at Table 5. Another staff member closes the session first. The isolated Chrome fixture returns HTTP 409 and refreshes Finished with the same ticket locked. These captures show the actual Orders components using synthetic responses. No live settlement was made.
+
+| English · 375 × 820 | Arabic RTL · 375 × 820 | English · 1440 × 940 |
+| --- | --- | --- |
+| [<img src="locked-en-375.jpg" width="210" alt="Completed order with one conflict warning and no cancellation action">](locked-en-375.jpg) | [<img src="locked-ar-375.jpg" width="210" alt="Arabic read-only ticket with localized warning below the total">](locked-ar-375.jpg) | [<img src="locked-en-1440.jpg" width="380" alt="Finished queue with the locked Table 5 ticket and its conflict warning">](locked-en-1440.jpg) |
+
+At `78419f6` all three locked cases lost the warning. The corrected workspace shows one alert inside a retained ticket, even when its controls disappear. A removed ticket uses the panel alert. Changing the filter after reconciliation clears the old warning. Neither the private reason nor the internal response detail appears in the alert.
+
+The [browser regressions](../../../tests/browser/checkout-recovery.spec.mjs) also check passive updates. A revision change during rejection or cancellation, or a lock without a revision change, previously left focus on the document body. Focus now returns to that ticket's heading if its departing controls held focus. Staff who already moved to another control keep their place.

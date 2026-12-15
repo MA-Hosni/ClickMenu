@@ -52,7 +52,7 @@ type TicketProps = {
 };
 
 export default function DineInOrderTicket({
-  order, language, isNew, checkedAt, onOpen, ...actions
+  order, language, isNew, checkedAt, onOpen, actionError, ...actions
 }: TicketProps) {
   const { t } = useAdminCopy();
   const createdAt = parseDineInCreatedAt(order.createdAt);
@@ -104,11 +104,25 @@ export default function DineInOrderTicket({
         <strong className="money text-base">{formatDineInTotal(order.totalMillimes, language)}</strong>
       </div>
       {!order.locked && <TicketActions key={order.revision} order={order} {...actions} />}
+      {actionError && actions.busyOrderId !== order.orderId && (
+        <p className="bg-admin-error-bg p-2 text-admin-error" role="alert">
+          {t.dineInOrderUpdateErrors[actionError]}
+        </p>
+      )}
     </li>
   );
 }
 
-function TicketActions({ order, actionError, busyOrderId, onAction }: Pick<TicketProps, "order" | "actionError" | "busyOrderId" | "onAction">) {
+// React detaches this ref before removing controls on revision changes or settlement.
+function restoreTicketFocus(controls: HTMLDivElement) {
+  return () => {
+    if (controls.contains(document.activeElement)) {
+      controls.closest("li")?.querySelector<HTMLButtonElement>("[data-ticket-heading]")?.focus();
+    }
+  };
+}
+
+function TicketActions({ order, busyOrderId, onAction }: Pick<TicketProps, "order" | "busyOrderId" | "onAction">) {
   const { t } = useAdminCopy();
   const [confirmingReject, setConfirmingReject] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
@@ -130,8 +144,7 @@ function TicketActions({ order, actionError, busyOrderId, onAction }: Pick<Ticke
   }
 
   return (
-    <>
-      <div className="flex flex-wrap gap-x-1" aria-busy={updating}
+      <div ref={restoreTicketFocus} className="flex flex-wrap gap-x-1" aria-busy={updating}
         onKeyDown={event => { if (event.key === "Escape" && (confirmingReject || reason !== null)) keep(); }}>
         {confirmingReject ? (
           <div className="w-full space-y-2" role="group" aria-label={t.dineInRejectConfirmPrompt}>
@@ -201,9 +214,5 @@ function TicketActions({ order, actionError, busyOrderId, onAction }: Pick<Ticke
           </>
         )}
       </div>
-      {actionError && !updating && <p className="bg-admin-error-bg p-2 text-admin-error" role="alert">
-        {t.dineInOrderUpdateErrors[actionError]}
-      </p>}
-    </>
   );
 }
