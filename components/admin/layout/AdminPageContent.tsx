@@ -22,7 +22,9 @@ export default function AdminPageContent({
     user,
     catalog,
     loading,
+    catalogUnavailable,
     saving,
+    saveUncertain,
     error,
     conflict,
     notice,
@@ -35,6 +37,8 @@ export default function AdminPageContent({
   useEffect(() => {
     if (!loading && !user) router.replace("/admin/login");
   }, [loading, router, user]);
+  const menu = section === "menu" || section === "categories";
+  const recovering = saveUncertain && (menu || section === "restaurant") && user && !loading && !catalogUnavailable;
   const titles = {
     menu: [t.titleMenu, t.introMenu],
     categories: [t.titleSections, t.introSections],
@@ -42,26 +46,27 @@ export default function AdminPageContent({
     restaurant: [t.titleRestaurant, t.introRestaurant],
     tables: operationalReads ? [t.service.title, ""] : [t.titleTables, t.introTables],
   } as const;
-  const [title, intro] = titles[section];
+  const [title, intro] = titles[menu ? "menu" : section];
 
   return (
     <main className="bg-admin-surface border border-admin-line rounded-[16px] m-[0_8px_8px_0] p-8 min-h-[calc(100vh-72px)] [@media(max-width:1150px)]:p-6 [@media(max-width:900px)]:m-[0_8px_8px] [@media(max-width:900px)]:p-6.5 [@media(max-width:640px)]:m-0! [@media(max-width:640px)]:p-[24px_18px]! [@media(max-width:640px)]:border-0 [@media(max-width:640px)]:rounded-none [@media(max-width:640px)]:min-h-[calc(100vh-64px)]">
       <title>{`${title} · ClickMenu`}</title>
-      {section !== "orders" && <div className={section === "tables" && operationalReads ? "sr-only" : "flex flex-wrap items-center justify-between gap-3 mb-5"}>
+      {section !== "orders" && <div className={menu ? "flex flex-wrap items-center justify-between gap-1 -mt-4 sm:-mt-2" : section === "tables" && operationalReads ? "sr-only" : "flex flex-wrap items-center justify-between gap-3 mb-5"}>
         <div>
-          <h1 className="text-[1.625rem] font-medium leading-[1.2] tracking-[-0.6px] mb-2 font-sans [@media(max-width:640px)]:text-[1.5rem]">
+          <h1 className={menu ? "font-sans text-xl font-semibold tracking-tight sm:text-2xl" : "text-[1.625rem] font-medium leading-[1.2] tracking-[-0.6px] mb-2 font-sans [@media(max-width:640px)]:text-[1.5rem]"}>
             {title}
           </h1>
-          <p className="text-admin-muted text-[0.8125rem] [@media(max-width:640px)]:hidden">
+          {!menu && <p className="text-admin-muted text-[0.8125rem] [@media(max-width:640px)]:hidden">
             {intro}
-          </p>
+          </p>}
         </div>
-        {user && section !== "tables" && (
+        {user && section !== "tables" && !(saveUncertain && !dirty) && (
           <Button variant="unstyled"
             type="button"
             className="border border-transparent rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] bg-admin-ink text-admin-on-ink hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg! disabled:text-admin-disabled-ink! [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:p-[8px_10px] [@media(max-width:640px)]:whitespace-normal [@media(max-width:640px)]:min-w-25.5"
+            aria-description={menu ? t.menuWorkspace.saveScope : undefined}
             onClick={() => void saveCatalog()}
-            disabled={loading || saving || (!dirty && catalog.revision > 0)}
+            disabled={loading || (menu && catalogUnavailable) || saving || (!dirty && catalog.revision > 0)}
           >
             <Save size={16} />
             {saving
@@ -74,12 +79,22 @@ export default function AdminPageContent({
           </Button>
         )}
       </div>}
-      {error && (
+      {menu && <span className="sr-only" role="status">{saving ? t.saving : dirty ? t.unsaved : ""}</span>}
+      {recovering && (
+        <div role="alert" className="my-3 flex flex-wrap items-center justify-between gap-x-3 border-s-4 border-admin-attention-ink bg-admin-attention-bg px-3 py-2 text-sm text-admin-attention-ink">
+          <p>{saveUncertain === "checkFailed" && !conflict ? t.menuWorkspace.checkFailed : t.menuWorkspace.uncertain}</p>
+          <Button variant="unstyled" type="button" className="min-h-11 font-semibold underline" disabled={saving}
+            onClick={() => void saveCatalog({ checkOnly: true })}>
+            {t.menuWorkspace.check}
+          </Button>
+        </div>
+      )}
+      {error && (!recovering || conflict) && (
         <div
           className="flex items-start justify-between flex-wrap gap-2.5 bg-admin-error-bg p-[12px_16px] rounded-[6px] mb-4.5 text-[0.8125rem]"
           role="alert"
         >
-          <p className="text-admin-error">{error}</p>
+          <p className="text-admin-error">{error}{menu && conflict && <> {t.menuWorkspace.conflict}</>}</p>
           {conflict ? (
             <Button variant="unstyled"
               type="button"
@@ -113,7 +128,7 @@ export default function AdminPageContent({
           <p>{notice}</p>
         </div>
       )}
-      {dirty && (
+      {dirty && !menu && (
         <p className="text-admin-muted text-[0.8125rem] m-[-8px_0_22px]">
           {t.unsaved}
         </p>
@@ -140,12 +155,12 @@ export default function AdminPageContent({
         </>
       ) : (
         <>
-          {user && catalog.revision === 0 && section !== "orders" && section !== "tables" && (
+          {user && !(menu && catalogUnavailable) && catalog.revision === 0 && section !== "orders" && section !== "tables" && (
             <p className="text-[0.8125rem] bg-admin-notice-bg rounded-[6px] p-[14px_16px] leading-[1.6] m-0 mb-6">
               {t.catalogSetup}
             </p>
           )}
-          {children}
+          {!(menu && catalogUnavailable) && children}
         </>
       )}
     </main>

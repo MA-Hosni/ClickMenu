@@ -59,7 +59,7 @@ export default function TndPriceReview() {
   }, [operationalReads, loading, savingReview, saving, dirty, refreshReview]);
 
   const reviewed = Boolean(
-    !dirty &&
+    !dirty && !loading &&
       review &&
       review.revision === saved.revision &&
       review.reviewedRevision === saved.revision &&
@@ -101,44 +101,48 @@ export default function TndPriceReview() {
 
   return (
     <section
-      className="grid gap-3 border-b border-admin-line py-5 text-sm leading-relaxed sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6"
+      className={reviewed || loading || dirty ? "text-sm" : "my-3 grid gap-3 rounded-md border-s-4 border-admin-attention-ink bg-admin-attention-bg p-3 text-sm leading-relaxed lg:grid-cols-2"}
       aria-labelledby="tnd-price-review-title"
     >
-      <div>
+      <div className={reviewed || loading || dirty ? "sr-only" : undefined}>
         <h2
           className="font-sans text-base font-semibold tracking-normal leading-snug"
           id="tnd-price-review-title"
         >
           {t.tndReviewTitle}
         </h2>
-        {!reviewed && <p className="mt-1 text-admin-muted">{t.tndReviewExplanation}</p>}
+        {!reviewed && !loading && !dirty && <p className="mt-1">{t.tndReviewExplanation} {t.menuWorkspace.includeUnavailable}</p>}
       </div>
-      <div className="grid justify-items-start gap-2">
-        {loading ? (
-          <p className="text-admin-muted" role="status">
-            {t.tndReviewLoading}
-          </p>
-        ) : reviewed ? (
-          <p className="font-medium text-admin-on" role="status">
-            {t.tndReviewReviewed(saved.revision)}
-          </p>
-        ) : dirty ? (
-          <p className="text-admin-muted" role="status">
-            {t.tndReviewUnsaved}
-          </p>
-        ) : !currentStateKnown ? (
-          <p className="text-admin-muted" role="status">
-            {t.tndReviewRefreshRequired}
-          </p>
-        ) : (
-          <p className="text-admin-muted" role="status">
-            {t.tndReviewUnreviewed(saved.revision)}
-          </p>
+      <div className="grid min-w-0 justify-items-start gap-2">
+        <div className="min-w-0" role="status" aria-live="polite">
+          {loading ? (
+            <p className="py-1.5 text-admin-muted">
+              {t.tndReviewLoading}
+            </p>
+          ) : reviewed ? (
+            <details className="text-[0.8125rem]">
+              <summary className="cursor-pointer min-h-9 py-1.5 font-medium text-admin-on">
+                {t.tndReviewReviewed(saved.revision)}
+              </summary>
+              <p className="pb-2 text-admin-muted">{t.tndReviewEditInvalidates} {t.tndReviewNoConversion}</p>
+            </details>
+          ) : dirty ? (
+            <p className="py-2 text-admin-attention-ink">
+              {t.tndReviewUnsaved}
+            </p>
+          ) : loadFailed ? null : !currentStateKnown ? (
+            <p className="text-admin-muted">
+              {t.tndReviewRefreshRequired}
+            </p>
+          ) : (
+            <p className="text-admin-muted">
+              {t.tndReviewUnreviewed(saved.revision)}
+            </p>
+          )}
+        </div>
+        {!reviewed && !loading && !dirty && (
+          <p>{t.tndReviewNoConversion} {t.tndReviewEditInvalidates}</p>
         )}
-        {!reviewed && <p className="text-admin-muted">{t.tndReviewNoConversion}</p>}
-        <p className="text-admin-muted">
-          {t.tndReviewEditInvalidates}
-        </p>
         {error && (
           <p
             className="flex items-start justify-between flex-wrap gap-2.5 bg-admin-error-bg p-[12px_16px] rounded-[6px] text-sm text-admin-error"
@@ -164,9 +168,8 @@ export default function TndPriceReview() {
             {t.reloadSaved}
           </Button>
         )}
-        {!reviewed && <Button variant="outline"
+        {!reviewed && !dirty && !loading && <Button variant="outline" className="min-h-11 h-auto max-w-full whitespace-normal"
           type="button"
-          className="min-h-11 max-w-full"
           onClick={() => void confirmReview()}
           disabled={
             loading || savingReview || saving || dirty || saved.revision < 1 ||

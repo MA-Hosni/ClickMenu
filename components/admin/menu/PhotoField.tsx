@@ -31,7 +31,7 @@ export default function PhotoField({
       <div className="flex flex-wrap items-center gap-[8px_18px] mt-2">
         <Button variant="unstyled"
           type="button"
-          className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
+          className="border border-admin-control rounded-[6px] inline-flex min-h-11 items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-normal [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
           onClick={() => input.current?.click()}
         >
           <ImageUp size={16} />
@@ -39,7 +39,7 @@ export default function PhotoField({
         </Button>
         <Button variant="unstyled"
           type="button"
-          className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
+          className="inline-flex min-h-11 items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
           onClick={() => setShowLink((open) => !open)}
           aria-expanded={showLink}
         >
@@ -49,7 +49,7 @@ export default function PhotoField({
         {(value || staged) && (
           <Button variant="unstyled"
             type="button"
-            className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
+            className="inline-flex min-h-11 items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
           onClick={() => onChange(null)}
           >
             {t.removePhoto}
@@ -70,6 +70,7 @@ export default function PhotoField({
       {showLink && (
           <Input
           className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
+          dir="ltr"
           aria-label={t.photoLink}
           value={value?.kind === "external" ? value.url : ""}
           onChange={(e) => onChange(e.target.value ? { kind: "external", url: e.target.value } : null)}

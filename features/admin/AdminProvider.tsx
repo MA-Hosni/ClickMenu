@@ -38,8 +38,10 @@ interface AdminContextValue {
   saved: Catalog;
   loading: boolean;
   saving: boolean;
+  saveUncertain: "pending" | "checkFailed" | null;
   error: string;
   sessionError: string;
+  catalogUnavailable: boolean;
   conflict: boolean;
   notice: string;
   dirty: boolean;
@@ -54,7 +56,7 @@ interface AdminContextValue {
   reload: () => Promise<void>;
   updateCatalog: (updater: CatalogUpdater) => void;
   clearNotice: () => void;
-  saveCatalog: () => Promise<void>;
+  saveCatalog: (options?: { checkOnly: boolean }) => Promise<void>;
   signOut: () => Promise<boolean>;
   setDashboardLanguage: (language: Language) => void;
 }
@@ -88,6 +90,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
   const [priceDrafts, setPriceDrafts] = useState(() => new Map<string, string>());
   const [photoDrafts, setPhotoDrafts] = useState(() => new Map<string, PhotoDraft>());
   const currentPhotos = useRef(photoDrafts);
+  const [saveUncertain, setSaveUncertain] = useState<AdminContextValue["saveUncertain"]>(null);
   const uncertainSave = useRef<{
     submitted: Catalog;
     expected: Catalog;
@@ -147,6 +150,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       currentPhotos.current = new Map();
       setPhotoDrafts(currentPhotos.current);
       uncertainSave.current = null;
+      setSaveUncertain(null);
       setPriceDrafts(new Map());
       setShowPriceErrors(false);
     } catch {
@@ -212,7 +216,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       setSaved(patch(saved));
       setCatalog(pending.edited ? current => ({ ...current, revision }) : patch);
       quickRetry.current = null;
-      setNotice(t.availabilityReview);
+      setNotice(t.menuWorkspace.success);
     } catch {
       setError(t.errorSave);
     } finally {
@@ -222,30 +226,15 @@ export function AdminProvider({ children, operations = false }: { children: Reac
     }
   }, [dirty, operationalReads, saved, t]);
 
-  const saveCatalog = useCallback(async () => {
-    if (saveInProgress.current) return;
+  const saveCatalog = useCallback(async ({ checkOnly = false } = {}) => {
+    if (saveInProgress.current || (checkOnly && !uncertainSave.current)) return;
 
     setError("");
     setConflict(false);
     setNotice("");
-    if (invalidPrice) {
-      setShowPriceErrors(true);
-      return;
-    }
-    setShowPriceErrors(false);
-    const submittedDraft = structuredClone(catalog);
-    let checked: Catalog;
-    try {
-      checked = validateCatalog({
-        ...submittedDraft,
-        items: submittedDraft.items.map((item) => photoDrafts.has(item.id) ? { ...item, image: null } : item),
-      });
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t.errorFields);
-      return;
-    }
     saveInProgress.current = true;
     setSaving(true);
+    let checkFailed = false;
     function acceptSave(submitted: Catalog, result: Catalog, photos: ReadonlyMap<string, PhotoDraft>) {
       const remaining = new Map(currentPhotos.current);
       const accepted = new Set<string>();
@@ -272,7 +261,9 @@ export function AdminProvider({ children, operations = false }: { children: Reac
         if (!latestResponse.ok) throw new Error(t.errorSave);
         const latest = validateCatalog(await latestResponse.json());
         if (JSON.stringify(latest) === JSON.stringify(previous.expected)) {
-          acceptSave(previous.submitted, latest, previous.photos);
+          // Discard may have removed the staged file before we could verify its upload.
+          if (!dirty) acceptSave(saved, latest, new Map());
+          else acceptSave(previous.submitted, latest, previous.photos);
           return;
         }
         if (latest.revision !== previous.submitted.revision) {
@@ -280,7 +271,21 @@ export function AdminProvider({ children, operations = false }: { children: Reac
           throw new Error(t.errorSave);
         }
         uncertainSave.current = null;
+        if (checkOnly || !dirty) {
+          setNotice(t.menuWorkspace.unchanged);
+          return;
+        }
       }
+      if (invalidPrice) {
+        setShowPriceErrors(true);
+        return;
+      }
+      setShowPriceErrors(false);
+      const submittedDraft = structuredClone(catalog);
+      const checked = validateCatalog({
+        ...submittedDraft,
+        items: submittedDraft.items.map((item) => photoDrafts.has(item.id) ? { ...item, image: null } : item),
+      });
       const photos = new Map(checked.items.flatMap((item) => {
         const draft = photoDrafts.get(item.id);
         return draft ? [[item.id, draft] as const] : [];
@@ -316,14 +321,14 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       }
       acceptSave(submittedDraft, validateCatalog(data), photos);
     } catch (cause) {
-      setError(
-        cause instanceof Error ? localizeError(cause.message, t) : t.errorSave,
-      );
+      checkFailed = checkOnly;
+      setError(cause instanceof Error ? localizeError(cause.message, t) : t.errorSave);
     } finally {
       saveInProgress.current = false;
+      setSaveUncertain(uncertainSave.current ? (checkFailed ? "checkFailed" : "pending") : null);
       setSaving(false);
     }
-  }, [catalog, invalidPrice, photoDrafts, t]);
+  }, [catalog, dirty, invalidPrice, photoDrafts, saved, t]);
 
   const signOut = useCallback(async () => {
     if (saveInProgress.current) return false;
@@ -343,8 +348,10 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       saved,
       loading,
       saving,
+      saveUncertain,
       error: priceError || error,
       sessionError,
+      catalogUnavailable: typeof failure !== "string",
       conflict,
       notice,
       dirty,
@@ -373,9 +380,11 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       saved,
       loading,
       saving,
+      saveUncertain,
       priceError,
       error,
       sessionError,
+      failure,
       conflict,
       notice,
       dirty,

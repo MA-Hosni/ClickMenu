@@ -2,13 +2,15 @@
 
 import { Button } from "@/components/ui/button";
 
-import { ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import type { Category, Language, MenuCategory, MenuItem } from "../../../lib/types";
 import { formatTndPrice } from "../../../lib/money";
 import { pickText } from "../../../lib/text";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import { cn } from "cn";
 import DishPhoto from "@/components/customer/shared/DishPhoto";
+import AdminDishPhoto from "./AdminDishPhoto";
+import { parsePriceDraft } from "../../../features/admin/price-draft";
 import { Input } from "../../ui/input";
 
 const label = (text: { en: string; fr: string; ar: string }, language: Language) => pickText(text, language);
@@ -21,7 +23,7 @@ export default function MenuItemList({
   onFilterChange,
   onSearchChange,
   onShowAll,
-  onAddItem,
+  outside,
   onSelectItem,
 }: {
   categories: MenuCategory[];
@@ -31,181 +33,160 @@ export default function MenuItemList({
   onFilterChange: (filter: Category | "all") => void;
   onSearchChange: (search: string) => void;
   onShowAll: () => void;
-  onAddItem?: () => void;
+  outside: boolean;
   onSelectItem?: (id: string) => void;
 }) {
-  const { user, catalog, uiLanguage, t, updateCatalog, operationalReads, saving, dirty, quickAvailability } = useAdmin();
+  const {
+    user,
+    catalog,
+    uiLanguage,
+    t,
+    updateCatalog,
+    operationalReads,
+    saving,
+    saveUncertain,
+    dirty,
+    quickAvailability,
+    priceDrafts,
+    photoDrafts,
+    clearNotice,
+    conflict,
+  } = useAdmin();
   function toggleAvailability(id: string) {
+    clearNotice();
     updateCatalog((current) => ({
       ...current,
-      items: current.items.map((item) => item.id === id ? { ...item, available: !item.available } : item),
+      items: current.items.map((item) => (item.id === id ? { ...item, available: !item.available } : item)),
     }));
   }
 
+  const copy = t.menuWorkspace;
+  const immediate = Boolean(operationalReads) && !dirty;
   return (
-                  <>
-                    {operationalReads && !dirty && <p className="text-sm text-admin-muted">{t.availabilityReview}</p>}
-                    <div
-                      className="flex gap-6.5 border-b border-admin-line overflow-x-auto scrollbar-thin [@media(max-width:640px)]:gap-5.5"
-                      aria-label={t.filterCategories}
-                    >
-                      <Button variant="unstyled"
-                        type="button"
-                        className={cn(
-                          "text-admin-muted bg-none border-0 border-b-2 border-b-transparent p-[10px_0_13px] whitespace-nowrap text-[0.8125rem] [@media(max-width:640px)]:min-h-11",
-                          filter === "all" && "border-b-admin-accent text-admin-ink",
-                        )}
-                        onClick={() => onFilterChange("all")}
-                      >
-                        {t.allDishes}
-                      </Button>
-                      {categories.map((category) => (
-                        <Button variant="unstyled"
-                          type="button"
-                          key={category.id}
-                          className={cn(
-                            "text-admin-muted bg-none border-0 border-b-2 border-b-transparent p-[10px_0_13px] whitespace-nowrap text-[0.8125rem] [@media(max-width:640px)]:min-h-11",
-                            filter === category.id &&
-                              "border-b-admin-accent text-admin-ink",
-                          )}
-                          onClick={() => onFilterChange(category.id)}
-                        >
-                          {label(category.name, uiLanguage)}
-                        </Button>
-                      ))}
-                    </div>
-                    <div className="mt-6 mb-3 flex items-center justify-between gap-5 [@media(max-width:640px)]:gap-3 [@media(max-width:640px)]:mt-5">
-                      <label className="border border-admin-control rounded-[6px] flex items-center gap-2 p-[0_10px] max-w-75 w-full h-9 text-admin-muted focus-within:outline-2 focus-within:outline-admin-accent focus-within:outline-offset-2 [@media(max-width:640px)]:h-11">
-                        <Search size={17} />
-                        <Input
-                          className="w-full border-0 outline-0 bg-none text-[0.8125rem] text-admin-ink"
-                          type="search"
-                          aria-label={t.searchDishes}
-                          placeholder={t.findDish}
-                          value={search}
-                          onChange={(e) => onSearchChange(e.target.value)}
-                        />
-                      </label>
-                      <div className="flex items-center gap-5 [@media(max-width:640px)]:gap-2.5">
-                        <span className="text-admin-muted text-[0.8125rem] whitespace-nowrap [@media(max-width:640px)]:hidden">
-                          {t.dishCount(items.length)}
-                        </span>
-                        {user && categories.length === 0 && (
-                          <p className="text-[0.8125rem] text-admin-muted leading-[1.65] my-4.5">
-                            {t.addCategoryBeforeDish}
-                          </p>
-                        )}
-                        {user && (
-                          <Button variant="unstyled"
-                            className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
-                            type="button"
-                            onClick={onAddItem}
-                            disabled={categories.length === 0 || catalog.items.length >= 100}
-                          >
-                            <Plus size={16} />
-                            {t.addDish}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="grid grid-cols-[minmax(0,1fr)_120px_140px_62px] gap-6 items-center text-admin-muted text-[0.8125rem] p-[12px_0] [@media(max-width:1150px)]:grid-cols-[minmax(0,1fr)_95px_110px_48px] [@media(max-width:1150px)]:gap-4 [@media(max-width:640px)]:hidden">
-                        <span>{t.columnDish}</span>
-                        <span className="text-end">{t.columnPrice}</span>
-                        <span>{t.columnAvailability}</span>
-                        <span />
-                      </div>
-                      {items.length ? (
-                        items.map((item) => (
-                          <div
-                            className="grid grid-cols-[minmax(0,1fr)_120px_140px_62px] gap-6 items-center p-[16px_0] border-b border-admin-row-line [@media(max-width:1150px)]:grid-cols-[minmax(0,1fr)_95px_110px_48px] [@media(max-width:1150px)]:gap-4 [@media(max-width:640px)]:grid-cols-[minmax(0,1fr)_87px] [@media(max-width:640px)]:gap-[3px_8px] [@media(max-width:640px)]:relative"
-                            key={item.id}
-                          >
-                            <div className="flex items-center gap-3.5 min-w-0 [@media(max-width:640px)]:col-start-1 [@media(max-width:640px)]:row-[1/3] [@media(max-width:640px)]:gap-2.75">
-                              <DishPhoto
-                                src={item.image}
-                                alt={label(item.name, uiLanguage)}
-                                className="rounded-[6px] w-15 h-15 object-cover bg-admin-paper shrink-0 [&>svg]:w-5.5 [&>svg]:h-5.5 [&>span]:hidden [&.photo-fallback]:gap-0 [&.photo-fallback]:text-[0] [@media(max-width:640px)]:w-13.75 [@media(max-width:640px)]:h-16.25"
-                              />
-                              <div>
-                                <strong className="block text-[0.875rem] font-medium [@media(max-width:640px)]:text-[0.8125rem]">
-                                  {label(item.name, uiLanguage)}
-                                </strong>
-                                <span className="block text-[0.8125rem] text-admin-muted mt-1.25 [@media(max-width:640px)]:text-[0.6875rem]">
-                                  {(() => {
-                                    const section = categories.find(
-                                      (c) => c.id === item.category,
-                                    );
-                                    return section
-                                      ? label(section.name, uiLanguage)
-                                      : "";
-                                  })()}
-                                </span>
-                              </div>
-                            </div>
-                            <span className="money justify-self-end text-sm font-medium [@media(max-width:640px)]:col-start-2 [@media(max-width:640px)]:row-start-1 [@media(max-width:640px)]:self-end">
-                              {formatTndPrice(item.price, uiLanguage)}
-                            </span>
-                            <Button variant="unstyled"
-                              type="button"
-                              className={cn(
-                                "border-0 bg-none p-[6px_0] flex items-center gap-1.75 text-[0.8125rem]! text-admin-ink text-start [@media(max-width:640px)]:col-start-2 [@media(max-width:640px)]:row-start-2 [@media(max-width:640px)]:text-[0.8125rem]! [@media(max-width:640px)]:justify-end [@media(max-width:640px)]:min-h-8 [@media(max-width:640px)]:gap-1.25",
-                                !item.available && "text-admin-muted",
-                              )}
-                              aria-pressed={item.available}
-                              aria-label={t.availabilityLabel(
-                                label(item.name, uiLanguage),
-                                item.available,
-                                !!user,
-                              )}
-                              disabled={!user || (operationalReads !== null && saving)}
-                              onClick={() => operationalReads && !dirty
-                                ? void quickAvailability(item.id, !item.available)
-                                : toggleAvailability(item.id)}
-                            >
-                              <span
-                                className={cn(
-                                  "size-1.5 bg-admin-on rounded-full",
-                                  !item.available && "bg-admin-off",
-                                )}
-                              />
-                              {item.available ? t.available : t.soldOut}
-                            </Button>
-                            {user ? (
-                              <Button variant="unstyled"
-                                className="flex items-center justify-end gap-0.75 bg-none border-0 text-[0.8125rem]! p-[8px_0] [@media(max-width:640px)]:col-start-1 [@media(max-width:640px)]:col-end-3 [@media(max-width:640px)]:row-start-3 [@media(max-width:640px)]:min-h-11 rtl:[&>svg.lucide-chevron-right]:-scale-x-100"
-                                type="button"
-                                onClick={() => onSelectItem?.(item.id)}
-                              >
-                                {t.edit} <ChevronRight size={14} />
-                              </Button>
-                            ) : (
-                              <span className="text-[0.6875rem] text-admin-muted text-end [@media(max-width:640px)]:hidden">
-                                {t.preview}
-                              </span>
-                            )}
-                          </div>
-                        ))
-                      ) : (
-                        <div className="p-[30px_0]">
-                          <p className="mb-2.5">{t.noMatches}</p>
-                          <Button variant="unstyled"
-                            type="button"
-                            className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
-                            onClick={() => {
-                              onShowAll();
-                            }}
-                          >
-                            {t.showAll}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                    {!user && (
-                      <p className="text-[0.8125rem] text-admin-muted leading-[1.65] my-4.5">
-                        {t.sampleNote}
-                      </p>
-                    )}
-                  </>
+    <>
+      <div className="flex flex-wrap items-center gap-2 pb-1">
+        <label className="relative min-w-0 flex-[2_1_8rem] sm:max-w-sm">
+          <Search size={16} className="absolute start-3 top-3.5 text-admin-muted" aria-hidden />
+          <Input
+            type="search"
+            aria-label={t.searchDishes}
+            placeholder={t.findDish}
+            className="h-11 w-full rounded-md border border-admin-control ps-9 text-base sm:text-sm"
+            value={search}
+            onChange={(e) => onSearchChange(e.target.value)}
+          />
+        </label>
+        <select
+          aria-label={t.filterCategories}
+          value={filter}
+          onChange={(e) => onFilterChange(e.target.value)}
+          className="h-11 min-w-0 max-w-full flex-[1_1_7rem] rounded-md border border-admin-control bg-admin-surface px-2 text-sm sm:max-w-56"
+        >
+          <option value="all">{t.allDishes}</option>
+          {categories.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {label(entry.name, uiLanguage)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-wrap justify-between gap-x-3 pb-1 text-[0.8125rem] text-admin-muted">
+        <span>{t.dishCount(items.length)}</span>
+        <span id="availability-scope">{saveUncertain ? copy.paused : immediate ? copy.instant : copy.draft}</span>
+      </div>
+      {!categories.length && <p>{t.addCategoryBeforeDish}</p>}
+      {catalog.items.length >= 100 && <p>{copy.limit}</p>}
+      {outside && (
+        <p role="status" className="py-2 text-admin-attention-ink">
+          {copy.outside}
+        </p>
+      )}
+      <ul className="@container divide-y divide-admin-row-line border-y border-admin-line">
+        {items.map((item) => {
+          const name = label(item.name, uiLanguage);
+          const category = categories.find((entry) => entry.id === item.category);
+          const raw = priceDrafts.get(item.id);
+          const invalid = raw !== undefined && parsePriceDraft(raw).error;
+          const photo = photoDrafts.get(item.id);
+          const imageStyle =
+            "size-16 rounded-md object-cover @min-[17rem]:max-sm:row-span-3 sm:size-[4.5rem] [&>span]:hidden";
+          return (
+            <li
+              key={item.id}
+              data-product={item.id}
+              aria-labelledby={`name-${item.id}`}
+              className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 pt-2.5 pb-1 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:gap-x-5 sm:py-3"
+            >
+              {photo ? (
+                <AdminDishPhoto file={photo.file} src={item.image} alt={name} className={imageStyle} />
+              ) : (
+                <DishPhoto src={item.image} alt={name} className={imageStyle} />
+              )}
+              <div className="min-w-0">
+                <strong id={`name-${item.id}`} className="block text-[0.96875rem] font-semibold leading-snug">
+                  <bdi>{name || t.newDish}</bdi>
+                </strong>
+                <span className="text-[0.8125rem] text-admin-muted">
+                  {category && label(category.name, uiLanguage)}
+                </span>
+              </div>
+              <div className="min-w-0 font-semibold @max-[17rem]:col-span-full sm:text-end">
+                {invalid ? (
+                  <span className="text-admin-error">{copy.invalid}</span>
+                ) : (
+                  <span className="money">{formatTndPrice(item.price, uiLanguage)}</span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 @min-[17rem]:max-sm:col-start-2 @max-[17rem]:col-span-full sm:gap-x-4">
+                <Button
+                  variant="unstyled"
+                  type="button"
+                  aria-pressed={item.available}
+                  aria-label={t.availabilityLabel(name, item.available, !!user)}
+                  aria-describedby="availability-scope"
+                  disabled={!user || saving || !!saveUncertain || (immediate && conflict)}
+                  onClick={() =>
+                    immediate ? void quickAvailability(item.id, !item.available) : toggleAvailability(item.id)
+                  }
+                  className={cn(
+                    "inline-flex min-h-11 max-w-full items-center gap-2 text-start text-sm font-medium disabled:opacity-60 sm:w-32",
+                    item.available ? "text-admin-on" : "text-admin-off",
+                  )}
+                >
+                  <span
+                    aria-hidden
+                    className="flex h-5 w-9 shrink-0 items-center rounded-full border border-current px-0.5"
+                  >
+                    <span className={cn("size-3.5 rounded-full bg-current", item.available && "ms-auto")} />
+                  </span>
+                  {item.available ? t.available : t.soldOut}
+                </Button>
+                <Button
+                  variant="unstyled"
+                  type="button"
+                  data-edit={item.id}
+                  aria-describedby={`name-${item.id}`}
+                  onClick={() => onSelectItem?.(item.id)}
+                  disabled={!user}
+                  className="inline-flex min-h-11 items-center justify-end gap-1 text-sm font-semibold text-admin-ink hover:underline sm:w-24"
+                >
+                  {t.edit} <ChevronRight size={16} className="rtl:rotate-180" aria-hidden />
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {!items.length && (
+        <div role="status" className="py-6 text-center">
+          <p>{catalog.items.length ? t.noMatches : copy.empty}</p>
+          {!!catalog.items.length && (
+            <Button type="button" variant="outline" className="mt-3" onClick={onShowAll}>
+              {t.showAll}
+            </Button>
+          )}
+        </div>
+      )}
+    </>
   );
 }

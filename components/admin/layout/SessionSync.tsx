@@ -6,7 +6,7 @@ import { useAdmin } from "../../../features/admin/AdminProvider"
 import { reconcile } from "../../../features/realtime/reconcile"
 import { connectStaff } from "../../../features/realtime/staff-client"
 
-export default function SessionSync({ realtime, orders }: { realtime: boolean; orders: boolean }) {
+export default function SessionSync({ realtime, orders, menu }: { realtime: boolean; orders: boolean; menu?: boolean }) {
   const { user, t, uiLanguage, reload, operationalReads } = useAdmin()
   const [status, setStatus] = useState({ live: false, last: 0 })
   const [paused, setPaused] = useState(false)
@@ -72,16 +72,16 @@ export default function SessionSync({ realtime, orders }: { realtime: boolean; o
 
   if (!user) return null
   return (
-    <div className={orders
+    <div className={menu ? "flex flex-wrap items-center justify-between gap-x-2 px-4 text-[0.8125rem] text-admin-muted" : orders
       ? "flex flex-wrap items-center justify-between gap-x-2 px-4 pb-1 text-[0.8125rem] text-admin-muted"
       : "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1 text-[0.8125rem] [overflow-wrap:anywhere]"}>
       <span className={orders && !status.live ? "text-admin-attention-ink font-medium" : undefined}>{paused ? t.sessionPaused : status.live ? t.sessionLive : t.sessionFallback}</span>
       {status.last > 0 && (
         <span>
-          {t.sessionSync} {new Date(status.last).toLocaleTimeString(uiLanguage, orders ? { hour:"2-digit", minute:"2-digit" } : undefined)}
+          <span className={menu ? "max-sm:sr-only" : undefined}>{t.sessionSync}</span> {new Date(status.last).toLocaleTimeString(uiLanguage, orders || menu ? { hour:"2-digit", minute:"2-digit" } : undefined)}
         </span>
       )}
-      {!orders && <Button variant="unstyled" type="button" className="underline" onClick={() => refresh.current()}>
+      {!orders && <Button variant="unstyled" type="button" className={menu ? "min-h-9 underline" : "underline"} onClick={() => refresh.current()}>
         {t.dineInOrdersRefresh}
       </Button>}
     </div>

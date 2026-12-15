@@ -42,6 +42,7 @@ function PriceInput({ draftKey, price, onPrice }: {
         className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
         type="text"
         inputMode="decimal"
+        dir="ltr"
         value={text}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
@@ -54,7 +55,7 @@ function PriceInput({ draftKey, price, onPrice }: {
         }}
         onBlur={() => {
           setBlurred(true);
-          if (!parsePriceDraft(text).error) setPriceText(draftKey, undefined);
+          if (text === formatMajorUnitsInput(price)) setPriceText(draftKey, undefined);
         }}
       />
       {error && <small id={errorId} className="block mt-1 text-admin-error">{t[error]}</small>}
@@ -69,9 +70,9 @@ export default function MenuItemEditor({
 }: {
   item: MenuItem;
   onBack: () => void;
-  onDiscard: () => void;
+  onDiscard?: () => void;
 }) {
-  const { catalog, uiLanguage, t, updateCatalog, markAvailabilityEdit, clearNotice, saving, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
+  const { catalog, priceDrafts, uiLanguage, t, updateCatalog, markAvailabilityEdit, clearNotice, saving, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
   const [language, setLanguage] = useState<Language>(uiLanguage);
   const categories = catalog.categories;
   const photo = photoDrafts.get(item.id);
@@ -99,19 +100,22 @@ export default function MenuItemEditor({
   }
 
   return (
-                  <div>
-                    <Button variant="unstyled"
-                      className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline mb-5 rtl:[&>svg.lucide-arrow-left]:-scale-x-100"
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-x-5 pb-3">
+                    <Button variant="unstyled" data-done
+                      className="inline-flex min-h-11 items-center gap-2 font-semibold text-admin-accent hover:underline rtl:[&>svg]:-scale-x-100"
                       type="button"
                       onClick={onBack}
                     >
                       <ArrowLeft size={15} />
                       {t.doneEditing}
                     </Button>
-                    <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(250px,0.7fr)] gap-10 items-start [@media(max-width:1150px)]:gap-6 [@media(max-width:1150px)]:grid-cols-[minmax(0,1fr)_250px] [@media(max-width:900px)]:grid-cols-[minmax(0,1fr)_240px] [@media(max-width:640px)]:flex [@media(max-width:640px)]:flex-col-reverse [@media(max-width:640px)]:gap-6">
-                      <div className="[@media(max-width:640px)]:w-full">
+                    <p className="text-[0.8125rem] text-admin-muted">{t.menuWorkspace.scope}</p>
+                    </div>
+                    <div className="grid min-w-0 items-start gap-3 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,32%)] xl:gap-10">
+                      <div className="min-w-0">
                         <div
-                          className="inline-flex border-b border-admin-line gap-5.5 mb-6.25 [@media(max-width:640px)]:w-full [@media(max-width:640px)]:justify-between"
+                          role="group" className="mb-4 flex flex-wrap gap-x-5 border-b border-admin-line"
                           aria-label={t.editTranslation}
                         >
                           {languages.map((lang) => (
@@ -120,8 +124,10 @@ export default function MenuItemEditor({
                               className={cn(
                                 "border-0 border-b-2 border-b-transparent bg-none p-[8px_0] text-admin-muted text-[0.8125rem] [@media(max-width:640px)]:min-h-11",
                                 language === lang.id &&
-                                  "text-admin-ink border-b-admin-accent",
+                                  "text-admin-accent font-semibold border-b-admin-accent",
                               )}
+                              aria-pressed={language === lang.id}
+                              lang={lang.id}
                               onClick={() => setLanguage(lang.id)}
                               key={lang.id}
                             >
@@ -129,7 +135,7 @@ export default function MenuItemEditor({
                             </Button>
                           ))}
                         </div>
-                        <label className="block text-[0.8125rem] font-medium mb-5">
+                        <label className="block text-sm font-medium mb-4">
                           {t.dishName} ·{" "}
                           {
                             languages.find((lang) => lang.id === language)
@@ -150,12 +156,12 @@ export default function MenuItemEditor({
                             }
                           />
                         </label>
-                        <label className="block text-[0.8125rem] font-medium mb-5">
+                        <label className="block text-sm font-medium mb-4">
                           {t.description}
                           <Textarea
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 resize-y leading-[1.6] [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
                             dir={language === "ar" ? "rtl" : "ltr"}
-                            rows={3}
+                            rows={2}
                             value={item.description[language]}
                             maxLength={500}
                             onChange={(e) =>
@@ -171,12 +177,12 @@ export default function MenuItemEditor({
                             {t.translationHint}
                           </small>
                         </label>
-                        <div className="grid grid-cols-2 gap-5 [@media(max-width:640px)]:gap-3.5">
-                          <label className="block text-[0.8125rem] font-medium mb-5">
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-3">
+                          <label className="block text-sm font-medium mb-4">
                             {t.priceTnd}
                             <PriceInput draftKey={item.id} price={item.price} onPrice={(price) => editItem({ price })} />
                           </label>
-                          <label className="block text-[0.8125rem] font-medium mb-5">
+                          <label className="block text-sm font-medium mb-4">
                             {t.section}
                             <select
                               className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
@@ -205,7 +211,7 @@ export default function MenuItemEditor({
                             editItem({ image });
                           }}
                         />
-                        <label className="block text-[0.8125rem] font-medium mb-5">
+                        <label className="block text-sm font-medium mb-4">
                           {t.labels}
                           <Input
                             className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
@@ -226,15 +232,15 @@ export default function MenuItemEditor({
                         </label>
                         <fieldset className="mb-5">
                           <legend className="text-[0.8125rem] font-medium mb-2">{t.dietaryFlags}</legend>
-                          <div className="grid grid-cols-2 gap-2.5">
+                          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-2">
                             {DIETARY_FLAGS.map((flag) => {
                               const flagLabel = flag === "gluten_free" ? t.dietaryGlutenFree
                                 : flag === "vegetarian" ? t.dietaryVegetarian
                                   : flag === "vegan" ? t.dietaryVegan : t.dietarySpicy;
                               return (
-                              <label key={flag} className="flex items-center gap-2.5 text-[0.8125rem]">
+                              <label key={flag} className="flex min-h-11 items-center gap-2.5 text-sm">
                                 <input
-                                  className="size-4 accent-admin-ink"
+                                  className="size-5 shrink-0 accent-admin-accent"
                                   type="checkbox"
                                   checked={item.dietaryFlags.includes(flag)}
                                   onChange={(event) => editItem({
@@ -247,9 +253,9 @@ export default function MenuItemEditor({
                             })}
                           </div>
                         </fieldset>
-                        <label className="flex items-center gap-2.5 text-[0.8125rem] m-[6px_0_28px]">
+                        <label className="flex min-h-11 items-center gap-2.5 text-sm m-[6px_0_28px]">
                           <input
-                            className="size-4 accent-admin-ink"
+                            className="size-5 shrink-0 accent-admin-accent"
                             type="checkbox"
                             checked={item.available}
                             onChange={(e) =>
@@ -259,8 +265,8 @@ export default function MenuItemEditor({
                           <span>{t.availableToOrder}</span>
                         </label>
                         <section className="border-t border-admin-line pt-5.5">
-                          <div className="flex items-center justify-between mb-2.5">
-                            <h2 className="text-[1rem] font-medium m-0">{t.extrasTitle}</h2>
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 mb-2.5">
+                            <h2 className="font-sans text-base font-semibold m-0">{t.extrasTitle}</h2>
                             <Button variant="unstyled"
                               type="button"
                               className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-ink text-[0.8125rem]! hover:underline"
@@ -287,10 +293,11 @@ export default function MenuItemEditor({
                               {t.addExtra}
                             </Button>
                           </div>
+                          {item.options.length >= 12 && <p role="status">{t.menuWorkspace.optionLimit}</p>}
                           {item.options.length ? (
                             item.options.map((option, index) => (
                               <div
-                                className="grid grid-cols-[minmax(0,1fr)_100px_25px] gap-3 items-center [@media(max-width:640px)]:grid-cols-[minmax(0,1fr)_92px_30px] [@media(max-width:640px)]:gap-2"
+                                className="grid grid-cols-[minmax(0,1fr)_minmax(6rem,28%)_2.75rem] items-end gap-2 max-sm:grid-cols-[minmax(0,1fr)_2.75rem] max-sm:[&>label:first-child]:col-span-full"
                                 key={option.id}
                               >
                                 <label className="block text-[0.8125rem] font-medium m-0 mb-4">
@@ -316,7 +323,7 @@ export default function MenuItemEditor({
                                 </label>
                                 <Button variant="unstyled"
                                   type="button"
-                                  className="border-0 bg-none w-6.25 h-10 grid place-items-center mt-2.5 [@media(max-width:640px)]:h-11 [@media(max-width:640px)]:w-7.5"
+                                  className="mb-4 grid size-11 place-items-center rounded-md text-admin-error hover:bg-admin-paper"
                                   aria-label={t.removeExtra(
                                     label(option.label, uiLanguage),
                                   )}
@@ -338,7 +345,7 @@ export default function MenuItemEditor({
                             </p>
                           )}
                         </section>
-                        <div className="mt-6.5 pt-5.5 border-t border-admin-line flex items-center justify-between gap-4">
+                        <div className="mt-6.5 pt-5.5 border-t border-admin-line flex flex-wrap items-center justify-between gap-3">
                           <Button variant="unstyled"
                             type="button"
                             className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-error text-[0.8125rem]! hover:underline disabled:text-admin-muted"
@@ -348,10 +355,11 @@ export default function MenuItemEditor({
                             <Trash2 size={15} />
                             {t.deleteDish}
                           </Button>
-                          <Button type="button" variant="outline" disabled={saving} onClick={onDiscard}>
+                          <Button type="button" variant="outline" className="min-h-11 h-auto whitespace-normal" disabled={saving || !onDiscard} onClick={onDiscard}>
                             {t.discardDishEdits}
                           </Button>
-                          <Button variant="outline"
+                          {!onDiscard && <p role="status" className="text-sm text-admin-attention-ink">{t.menuWorkspace.missingCategory}</p>}
+                          <Button className="min-h-11 h-auto whitespace-normal bg-admin-ink text-admin-on-ink"
                             type="button"
                             onClick={onBack}
                           >
@@ -359,32 +367,32 @@ export default function MenuItemEditor({
                           </Button>
                         </div>
                       </div>
-                      <aside className="bg-admin-paper sticky top-7 rounded-[8px] overflow-hidden [@media(max-width:640px)]:static [@media(max-width:640px)]:grid [@media(max-width:640px)]:grid-cols-[110px_minmax(0,1fr)] [@media(max-width:640px)]:w-full [@media(max-width:640px)]:[&>img]:h-full [@media(max-width:640px)]:[&>img]:min-h-36.25 [@media(max-width:640px)]:[&>img]:aspect-auto">
+                      <aside className="order-first grid min-w-0 grid-cols-[minmax(4rem,24%)_minmax(0,1fr)] items-center overflow-hidden rounded-lg bg-admin-paper lg:sticky lg:top-6 lg:order-last lg:block">
                         <AdminDishPhoto
                           file={photo?.file}
                           src={item.image}
                           alt={label(item.name, language)}
-                          className="w-full aspect-[1.25] object-cover block"
+                          className="block w-full aspect-square object-cover lg:aspect-[1.3] [&>span]:hidden"
                         />
                         <div
-                          className="p-6 [@media(max-width:640px)]:p-3.75"
+                          className="min-w-0 p-3 lg:p-5"
                           dir={language === "ar" ? "rtl" : "ltr"}
                         >
-                          <span className="text-[0.8125rem] text-admin-muted [@media(max-width:640px)]:text-[0.6875rem]">
+                          <span className="text-[0.8125rem] text-admin-muted max-lg:sr-only">
                             {t.menuPreview}
                           </span>
                           {/* Shows exactly what customers see, fallbacks included. */}
                           <h2 className="font-serif font-normal text-[1.5rem] leading-[1.2] m-[14px_0_10px] [@media(max-width:640px)]:text-[1.25rem] [@media(max-width:640px)]:m-[7px_0]">
                             {label(item.name, language) || t.previewName}
                           </h2>
-                          <p className="text-[0.8125rem] leading-[1.7] text-admin-muted m-0 mb-6 [@media(max-width:640px)]:hidden">
+                          <p className="text-[0.8125rem] leading-[1.7] text-admin-muted m-0 mb-5 max-lg:hidden">
                             {label(item.description, language) ||
                               t.previewDescription}
                           </p>
-                          <strong className="text-[0.9375rem] font-medium block tabular-nums [@media(max-width:640px)]:text-[0.8125rem]">
-                            {formatTndPrice(item.price, language)}
+                          <strong className="money font-semibold">
+                            {parsePriceDraft(priceDrafts.get(item.id) ?? formatMajorUnitsInput(item.price)).error ? t.menuWorkspace.invalid : formatTndPrice(item.price, language)}
                           </strong>
-                          <span className="block text-[0.8125rem] text-admin-muted mt-2 [@media(max-width:640px)]:text-[0.6875rem]">
+                          <span className="block text-[0.8125rem] text-admin-muted lg:mt-2">
                             {item.available
                               ? t.availableToOrder
                               : t.currentlySoldOut}
