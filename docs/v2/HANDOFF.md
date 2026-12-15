@@ -2,6 +2,16 @@
 
 ## Live checkpoint
 
+**M06-E1 · Staff Orders · A9 implemented for independent review.** [M06-D #57](https://github.com/MA-Hosni/ClickMenu/pull/57) merged at 451de5b82b04498a8e930ef817b0eb5c1c25c15b. [Sentry #58](https://github.com/MA-Hosni/ClickMenu/pull/58) merged at c0070cc2483c27b6006c09a5f5f1019463f138e4 and [correction #59](https://github.com/MA-Hosni/ClickMenu/pull/59) at c0987463c96a5e2a911924e2ee6bc2b2f7393c0b, the synchronized E1 base. [Base CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49518064145).
+
+- The owner confirmed corrected production browser ingestion, the correct release, homepage classification as `/`, no visible recurrence of the processing warning and successful production-triggered email delivery. M07 still owns server ingestion, private source-map verification and symbolication. Keep OPS-2 open. E1 changed no monitoring configuration and sent no live test event.
+- [Compare the 15 pairs](m06-e1/README.md) and [review A9](M06_REGISTER.md). At 375 × 820 the first ticket moved from 605/629/613 to 250 CSS px in English/French/Arabic. Confirm moved from 793/816/800 to 477/477/478. Long content and alerts can push actions lower. Service retains the M04-A controller, separate Archive, one queue refresh, optional sound and retained work on read failure. Ticket controls guard rapid submission and reset destructive confirmation on revision changes.
+- The production build passed in isolation. The five disposable PostgreSQL suites passed 97 checks. Schema rehearsal covered fresh and upgraded databases, disabled stages 3–5, I03 through M06-C and M02 Chrome. Browser gallery fixtures are synthetic and separate from PostgreSQL evidence. Physical safe areas, actual zoom, audio permissions and screen readers remain device checks.
+- Full checkout validation passed TypeScript, lint, 554 unit tests and 104 isolated Chrome tests (10 E1). Focused axe checks of the Orders main region at 375px found no violations across the three languages. All 214 local documentation and image references checked in the gallery, plan, register and handoff resolved.
+- Next action is independent review of E1, especially queue focus after actions, mixed-script tickets, passive monitoring and recovery. No automatic merge. M06-E remains incomplete. Wait for owner authorization before E2 Menu. A8, A10–A12, M06-F/G and M07 gates remain open.
+
+## Historical Sentry processing checkpoint
+
 **15 December 2026 · Sentry processing correction before M06-E.** [PR #58](https://github.com/MA-Hosni/ClickMenu/pull/58) merged at c0070cc2483c27b6006c09a5f5f1019463f138e4. [Base CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49507339601) passed. The owner verified production browser ingestion with the correct release and environment. Sentry discarded an empty exception frames array. The homepage was classified as other.
 
 - Isolated Chrome reproduced both defects in a serialized envelope. The corrected capture reports `/` with no stacktrace for the same anonymous exception. No synthetic frame is added. The [tests](../../tests/lib/monitoring.test.mjs) check all 12 pages and 35 handlers, including exact matches before dynamic segments. Unknown paths remain other.
