@@ -79,3 +79,23 @@ At 375 × 820, compare the original separate section page with the Categories ta
 The visible ring marks the keyboard destination. Browser assertions check list, editor and category page widths and focus on entering the editor. At 375px they also bound the first row at 328px and check both actions in the viewport. At 320px with doubled root text the large amount originally reached x=360. It now gets a full line in narrow containers. Exact coordinates above are measurements from the gallery run. Longer translations, dirty notices and text enlargement can move controls down.
 
 A local axe scan of main content in three languages at 375px found no automated violations on the list, editor or categories. Physical keyboards, mobile browsers, screen readers, real zoom and device safe areas still need hands-on checks.
+
+## Independent review corrections
+
+Independent visual review accepted the layout above. Those images preserve the first submission, including the former “Section” labels. These 375 × 820 captures show the corrected terms and recovery states in isolated Chrome with synthetic catalog responses.
+
+| Language | Empty category protected by editor | Discarded move · restored category | Lost photo save · check before toggling |
+|---|---|---|---|
+| English | [<img src="review-en-held.jpg" width="205" alt="en · Temporary protection with zero products">](review-en-held.jpg) | [<img src="review-en-restored.jpg" width="205" alt="en · Restored assignment in editor">](review-en-restored.jpg) | [<img src="review-en-recovery.jpg" width="205" alt="en · Explicit recovery with availability paused">](review-en-recovery.jpg) |
+| French | [<img src="review-fr-held.jpg" width="205" alt="fr · Temporary protection with zero products">](review-fr-held.jpg) | [<img src="review-fr-restored.jpg" width="205" alt="fr · Restored assignment in editor">](review-fr-restored.jpg) | [<img src="review-fr-recovery.jpg" width="205" alt="fr · Explicit recovery with availability paused">](review-fr-recovery.jpg) |
+| Arabic RTL | [<img src="review-ar-held.jpg" width="205" alt="ar · Temporary protection with zero products">](review-ar-held.jpg) | [<img src="review-ar-restored.jpg" width="205" alt="ar · Restored assignment in editor">](review-ar-restored.jpg) | [<img src="review-ar-recovery.jpg" width="205" alt="ar · Explicit recovery with availability paused">](review-ar-recovery.jpg) |
+
+[<img src="review-en-released.jpg" width="205" alt="en · Delete enabled after finishing the move">](review-en-released.jpg)
+
+**After Done editing**, Breakfast still shows zero dishes and its delete button is enabled. Compare the first English capture. Temporary protection follows the category ID available to Discard. Reordering leaves that identity unchanged.
+
+**Reproduction on 791ee73.** Moving the only dish, deleting its original category and discarding restored a missing ID. The select displayed Drinks while validation rejected the dish before any PUT. The corrected test saves the restored dish and a separate French category edit, then finishes a second move, deletes the empty category and verifies the saved references.
+
+**Save recovery.** With either a committed or uncommitted lost photo save, discarding the replacement previously showed Saved and offered immediate availability. Clicking sent no command. Check save status now reads the catalog without publishing. A failed check keeps the controls paused. Tests verify one upload and one original PUT, followed by an explicit availability command at the verified revision. Newer name and invalid option input survive a check.
+
+The clean matched list still measured 313.5 CSS pixels to the first row in all three languages (314 rounded). The automated limit stays at 328px. The reviewed-price disclosure now updates within a persistent polite status region. Browser checks cover its DOM semantics. Physical screen-reader speech remains unverified.

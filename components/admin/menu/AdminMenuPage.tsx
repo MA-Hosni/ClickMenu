@@ -25,6 +25,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
     catalog,
     saved,
     saving,
+    saveUncertain,
     pendingAvailability,
     markAvailabilityEdit,
     uiLanguage,
@@ -98,18 +99,20 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
     clearNotice();
   }
 
+  // Category deletion and Discard must use the same snapshot, even across a save.
+  const savedItem = editing && saved.items.find((item) => item.id === editing.id);
+  const restoreOpeningDraft = editing && savedItem &&
+    (saved.revision === editing.revision ||
+      (editing.openedDuringSave && saved.revision === editing.revision + 1));
+  const restoreItem = restoreOpeningDraft ? editing.original : savedItem;
+  const missingCategory = !!restoreItem && !catalog.categories.some(entry => entry.id === restoreItem.category);
+
   function discardDish() {
-    if (!editing) return;
+    if (!editing || missingCategory) return;
     const { id } = editing;
     if (editing.availabilityEdited !== undefined) markAvailabilityEdit(id, editing.availabilityEdited);
-    const savedItem = saved.items.find((item) => item.id === id);
-    // A pending save can advance the revision after a newer draft was reopened.
-    const restoreOpeningDraft =
-      savedItem !== undefined &&
-      (saved.revision === editing.revision ||
-        (editing.openedDuringSave && saved.revision === editing.revision + 1));
     const openingPhoto = restoreOpeningDraft ? editing.photo : undefined;
-    let original = restoreOpeningDraft ? editing.original : savedItem;
+    let original = restoreItem;
     // Keep the opening draft's other fields, photos and price inputs on discard.
     if (
       original &&
@@ -169,11 +172,11 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
         )}
       </div>
       <div hidden={tab === "products" && Boolean(selected)}>
-        <TndPriceReview />
+        {!saveUncertain && <TndPriceReview />}
       </div>
       <TabsContent value="products" keepMounted ref={products}>
         {selected && editing ? (
-          <MenuItemEditor key={selected.id} item={selected} onBack={finish} onDiscard={discardDish} />
+          <MenuItemEditor key={selected.id} item={selected} onBack={finish} onDiscard={missingCategory ? undefined : discardDish} />
         ) : (
           <MenuItemList
             categories={catalog.categories}
@@ -212,7 +215,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
         )}
       </TabsContent>
       <TabsContent value="categories">
-        <CategoriesPage />
+        <CategoriesPage protectedCategory={restoreItem?.category ?? (editing?.openedDuringSave ? editing.original?.category : undefined)} />
       </TabsContent>
     </Tabs>
   );

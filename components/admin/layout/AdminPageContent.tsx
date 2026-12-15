@@ -24,6 +24,7 @@ export default function AdminPageContent({
     loading,
     catalogUnavailable,
     saving,
+    saveUncertain,
     error,
     conflict,
     notice,
@@ -37,6 +38,7 @@ export default function AdminPageContent({
     if (!loading && !user) router.replace("/admin/login");
   }, [loading, router, user]);
   const menu = section === "menu" || section === "categories";
+  const recovering = saveUncertain && (menu || section === "restaurant") && user && !loading && !catalogUnavailable;
   const titles = {
     menu: [t.titleMenu, t.introMenu],
     categories: [t.titleSections, t.introSections],
@@ -58,7 +60,7 @@ export default function AdminPageContent({
             {intro}
           </p>}
         </div>
-        {user && section !== "tables" && (
+        {user && section !== "tables" && !(saveUncertain && !dirty) && (
           <Button variant="unstyled"
             type="button"
             className="border border-transparent rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] bg-admin-ink text-admin-on-ink hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg! disabled:text-admin-disabled-ink! [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:p-[8px_10px] [@media(max-width:640px)]:whitespace-normal [@media(max-width:640px)]:min-w-25.5"
@@ -78,7 +80,16 @@ export default function AdminPageContent({
         )}
       </div>}
       {menu && <span className="sr-only" role="status">{saving ? t.saving : dirty ? t.unsaved : ""}</span>}
-      {error && (
+      {recovering && (
+        <div role="alert" className="my-3 flex flex-wrap items-center justify-between gap-x-3 border-s-4 border-admin-attention-ink bg-admin-attention-bg px-3 py-2 text-sm text-admin-attention-ink">
+          <p>{saveUncertain === "checkFailed" && !conflict ? t.menuWorkspace.checkFailed : t.menuWorkspace.uncertain}</p>
+          <Button variant="unstyled" type="button" className="min-h-11 font-semibold underline" disabled={saving}
+            onClick={() => void saveCatalog({ checkOnly: true })}>
+            {t.menuWorkspace.check}
+          </Button>
+        </div>
+      )}
+      {error && (!recovering || conflict) && (
         <div
           className="flex items-start justify-between flex-wrap gap-2.5 bg-admin-error-bg p-[12px_16px] rounded-[6px] mb-4.5 text-[0.8125rem]"
           role="alert"

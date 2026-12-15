@@ -14,12 +14,14 @@ export const MAX_CATEGORIES = 20;
 export default function CategoriesPanel({
   categories,
   items,
+  protectedCategory,
   editable,
   newId,
   onChange,
 }: {
   categories: MenuCategory[];
   items: MenuItem[];
+  protectedCategory?: string;
   editable: boolean;
   newId: () => string;
   onChange: (categories: MenuCategory[]) => void;
@@ -75,6 +77,9 @@ export default function CategoriesPanel({
         {categories.length >= MAX_CATEGORIES && <p role="status">{t.menuWorkspace.categoryLimit}</p>}
         {categories.map((entry, index) => {
           const count = used(entry.id);
+          const held = !count && entry.id === protectedCategory;
+          const reason = count ? t.sectionInUse : held ? t.menuWorkspace.held
+            : categories.length === 1 ? t.menuWorkspace.minimum : undefined;
           return (
             <section
               className="grid min-w-0 gap-2 border-t border-admin-line py-3"
@@ -124,17 +129,18 @@ export default function CategoriesPanel({
                   type="button"
                   className="border-0 bg-none size-11 grid place-items-center rounded-md hover:bg-admin-paper justify-center p-[8px_0] gap-1.75 text-[0.8125rem]! text-admin-error disabled:text-admin-muted disabled:opacity-35"
                   aria-label={t.deleteSection(nameOf(entry))}
-                  title={count ? t.sectionInUse : categories.length === 1 ? t.menuWorkspace.minimum : undefined}
-                  aria-description={count ? t.sectionInUse : categories.length === 1 ? t.menuWorkspace.minimum : undefined}
-                  disabled={count > 0 || categories.length < 2}
+                  title={reason}
+                  aria-description={reason}
+                  disabled={Boolean(reason)}
                   onClick={() => {
-                    if (window.confirm(t.confirmDeleteSection(nameOf(entry))))
+                    if (!reason && window.confirm(t.confirmDeleteSection(nameOf(entry))))
                       onChange(categories.filter((_, i) => i !== index));
                   }}
                 >
                   <Trash2 size={16} />
                 </Button>
               </div>
+              {held && <p className="order-first text-sm text-admin-attention-ink">{reason}</p>}
             </section>
           );
         })}

@@ -44,6 +44,7 @@ export default function MenuItemList({
     updateCatalog,
     operationalReads,
     saving,
+    saveUncertain,
     dirty,
     quickAvailability,
     priceDrafts,
@@ -91,7 +92,7 @@ export default function MenuItemList({
       </div>
       <div className="flex flex-wrap justify-between gap-x-3 pb-1 text-[0.8125rem] text-admin-muted">
         <span>{t.dishCount(items.length)}</span>
-        <span id="availability-scope">{immediate ? copy.instant : copy.draft}</span>
+        <span id="availability-scope">{saveUncertain ? copy.paused : immediate ? copy.instant : copy.draft}</span>
       </div>
       {!categories.length && <p>{t.addCategoryBeforeDish}</p>}
       {catalog.items.length >= 100 && <p>{copy.limit}</p>}
@@ -143,7 +144,7 @@ export default function MenuItemList({
                   aria-pressed={item.available}
                   aria-label={t.availabilityLabel(name, item.available, !!user)}
                   aria-describedby="availability-scope"
-                  disabled={!user || saving || (immediate && conflict)}
+                  disabled={!user || saving || !!saveUncertain || (immediate && conflict)}
                   onClick={() =>
                     immediate ? void quickAvailability(item.id, !item.available) : toggleAvailability(item.id)
                   }

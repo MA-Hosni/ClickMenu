@@ -16,7 +16,7 @@ const en = {
   demoRestaurant: "The Hood",
   ownerNavigation: "Administrator navigation",
   navMenu: "Menu",
-  navSections: "Sections",
+  navSections: "Categories",
   navOrders: "Orders",
   navRestaurant: "Restaurant",
   navTables: "QR codes",
@@ -38,6 +38,13 @@ const en = {
   menuWorkspace: {
     products: "Products",
     categories: "Categories",
+    held: "Finish editing the dish before deleting this category. Discarding edits would return the dish here.",
+    missingCategory: "The previous category was removed. Finish editing to keep the current category.",
+    uncertain: "We couldn’t confirm the last menu save. Check the saved menu before changing availability.",
+    check: "Check save status",
+    checkFailed: "Couldn’t check the saved menu. Try checking again.",
+    paused: "Availability changes paused",
+    unchanged: "The saved menu is unchanged.",
     instant: "Availability saves immediately",
     draft: "Availability stays in the draft",
     scope: "Done keeps this draft. Save changes publishes the entire menu.",
@@ -56,7 +63,7 @@ const en = {
   },
   titleMenu: "Your menu",
   titleEditDish: "Edit dish",
-  titleSections: "Menu sections",
+  titleSections: "Menu categories",
   titleOrders: "Orders",
   titleRestaurant: "Restaurant details",
   titleTables: "QR codes",
@@ -300,7 +307,7 @@ const en = {
   catalogSetup:
     "Set up The Hood’s restaurant details, categories, and menu items, then save to publish the menu.",
   // Dish list
-  filterCategories: "Filter menu sections",
+  filterCategories: "Filter by category",
   allDishes: "All dishes",
   searchDishes: "Search dishes",
   findDish: "Find a dish…",
@@ -338,7 +345,7 @@ const en = {
   pricePrecision: "Use at most three decimal places.",
   priceInvalid: "Enter a price from 0 to 1000 using a decimal point.",
   priceDishError: (dish: string, reason: string) => `Check the price on ${dish}. ${reason}`,
-  section: "Section",
+  section: "Category",
   labels: "Labels",
   labelsPlaceholder: "popular, signature",
   labelsHint:
@@ -378,14 +385,14 @@ const en = {
     "Save your restaurant before sharing this code. Your menu is not published yet.",
   // Sections
   sectionsNote:
-    "Sections appear on your menu in this order. A section shows up for customers once it has at least one dish.",
-  addSection: "Add section",
-  newSection: "New section",
+    "Customers see categories in this order. Empty categories stay hidden.",
+  addSection: "Add category",
+  newSection: "New category",
   dishesInSection: (n: number) => `${n} ${n === 1 ? "dish" : "dishes"}`,
   moveUp: (name: string) => `Move ${name} up`,
   moveDown: (name: string) => `Move ${name} down`,
   deleteSection: (name: string) => `Delete ${name}`,
-  sectionInUse: "Move or delete its dishes before removing this section.",
+  sectionInUse: "Move or delete its dishes before removing this category.",
   // Photo
   photo: "Photo",
   removePhoto: "Remove photo",
@@ -423,8 +430,9 @@ const en = {
     string
   >,
   confirmDeleteSection: (name: string) =>
-    `Delete the “${name}” section? Save your menu to publish this change.`,
+    `Delete the “${name}” category? Save your menu to publish this change.`,
   serverErrors: {
+    categoryName: "Enter a category name in at least one language.",
     invalidPassword: "The password is incorrect.",
     menuConflict:
       "This menu changed in another tab. Reload it, then make your edits again.",
@@ -438,11 +446,12 @@ const fr: AdminCopy = {
   passwordLabel: "Mot de passe",
   translationLanguages: { en: "Anglais", fr: "Français", ar: "Arabe" },
   serverErrors: {
+    categoryName: "Saisissez le nom de la catégorie dans au moins une langue.",
     invalidPassword: "Le mot de passe est incorrect.",
     menuConflict: "La carte a changé dans un autre onglet. Rechargez-la puis refaites vos modifications.",
     tooMany: "Trop de tentatives. Patientez quelques minutes avant de réessayer.",
   },
-  catalogSetup: "Renseignez les informations du restaurant, les rubriques et les plats, puis enregistrez pour publier la carte.",
+  catalogSetup: "Renseignez les informations du restaurant, les catégories et les plats, puis enregistrez pour publier la carte.",
   tablesLoadError: "Impossible de charger la liste des tables.",
   tablesLoading: "Chargement des tables…",
   tablesEmpty: "Aucune table pour le moment.",
@@ -652,7 +661,7 @@ const fr: AdminCopy = {
   yourRestaurant: "Votre restaurant",
   ownerNavigation: "Navigation du restaurateur",
   navMenu: "Carte",
-  navSections: "Rubriques",
+  navSections: "Catégories",
   navOrders: "Commandes",
   navRestaurant: "Restaurant",
   navTables: "Codes QR",
@@ -691,6 +700,13 @@ const fr: AdminCopy = {
   menuWorkspace: {
     products: "Produits",
     categories: "Catégories",
+    held: "Terminez la modification du plat avant de supprimer cette catégorie. Si vous annulez, le plat y reviendra.",
+    missingCategory: "La catégorie précédente a été supprimée. Terminez la modification pour garder la catégorie actuelle.",
+    uncertain: "Le dernier enregistrement reste à confirmer. Vérifiez la carte enregistrée avant de modifier la disponibilité.",
+    check: "Vérifier l’enregistrement",
+    checkFailed: "Impossible de vérifier la carte enregistrée. Réessayez.",
+    paused: "Changements de disponibilité suspendus",
+    unchanged: "La carte enregistrée est inchangée.",
     instant: "Disponibilité enregistrée immédiatement",
     draft: "Disponibilité modifiée dans le brouillon",
     scope: "Terminé conserve le brouillon. Enregistrer publie toute la carte.",
@@ -709,7 +725,7 @@ const fr: AdminCopy = {
   },
   titleMenu: "Votre carte",
   titleEditDish: "Modifier le plat",
-  titleSections: "Rubriques de la carte",
+  titleSections: "Catégories de la carte",
   titleOrders: "Commandes",
   titleRestaurant: "Informations du restaurant",
   introMenu: "Un peu d’attention pour chaque plat.",
@@ -741,7 +757,7 @@ const fr: AdminCopy = {
   errorLoad: "Impossible de charger votre carte.",
   errorSave: "Impossible d’enregistrer votre carte. Réessayez.",
   errorFields: "Vérifiez les champs de votre carte.",
-  filterCategories: "Filtrer par rubrique",
+  filterCategories: "Filtrer par catégorie",
   allDishes: "Tous les plats",
   searchDishes: "Rechercher un plat",
   findDish: "Chercher un plat…",
@@ -761,7 +777,7 @@ const fr: AdminCopy = {
   sampleNote:
     "Carte d’exemple d’Olive & Ember. Prix et plats modifiables après connexion.",
   newDish: "Nouveau plat",
-  addCategoryBeforeDish: "Créez une rubrique avant d’ajouter un plat.",
+  addCategoryBeforeDish: "Créez une catégorie avant d’ajouter un plat.",
   newExtra: "Nouveau supplément",
   confirmDelete: (name) =>
     `Retirer « ${name} » de la carte ? Enregistrez pour publier ce changement.`,
@@ -773,7 +789,7 @@ const fr: AdminCopy = {
   description: "Description",
   translationHint:
     "Remplissez les langues de votre choix. Les autres affichent votre texte existant.",
-  section: "Rubrique",
+  section: "Catégorie",
   labels: "Étiquettes",
   labelsPlaceholder: "populaire, signature",
   labelsHint:
@@ -816,15 +832,15 @@ const fr: AdminCopy = {
   saveBeforeSharing:
     "Enregistrez votre restaurant avant de partager ce code. Votre carte n’est pas encore publiée.",
   sectionsNote:
-    "Les rubriques apparaissent dans cet ordre. Une rubrique s’affiche dès qu’elle contient un plat.",
-  addSection: "Ajouter une rubrique",
-  newSection: "Nouvelle rubrique",
+    "Les catégories apparaissent dans cet ordre sur la carte. Les catégories vides restent masquées.",
+  addSection: "Ajouter une catégorie",
+  newSection: "Nouvelle catégorie",
   dishesInSection: (n) => `${n} plat${n > 1 ? "s" : ""}`,
   moveUp: (name) => `Monter ${name}`,
   moveDown: (name) => `Descendre ${name}`,
   deleteSection: (name) => `Supprimer ${name}`,
   sectionInUse:
-    "Déplacez ou supprimez ses plats avant de retirer cette rubrique.",
+    "Déplacez ou supprimez ses plats avant de retirer cette catégorie.",
   photo: "Photo",
   removePhoto: "Supprimer la photo",
   useLink: "Utiliser un lien",
@@ -840,7 +856,7 @@ const fr: AdminCopy = {
   checking: "Vérification…",
   tryAgain: "Une erreur est survenue. Réessayez.",
   confirmDeleteSection: (name) =>
-    `Supprimer la rubrique « ${name} » ? Enregistrez la carte pour publier ce changement.`
+    `Supprimer la catégorie « ${name} » ? Enregistrez la carte pour publier ce changement.`
 };
 
 const ar: AdminCopy = {
@@ -853,7 +869,7 @@ const ar: AdminCopy = {
   demoRestaurant: "The Hood",
   ownerNavigation: "قائمة المسؤول",
   navMenu: "القائمة",
-  navSections: "الأقسام",
+  navSections: "الفئات",
   navOrders: "الطلبات",
   navRestaurant: "المطعم",
   navTables: "رموز QR",
@@ -874,6 +890,13 @@ const ar: AdminCopy = {
   menuWorkspace: {
     products: "المنتجات",
     categories: "الفئات",
+    held: "أنه تعديل الطبق قبل حذف هذه الفئة. سيعود الطبق إليها إذا تجاهلت التعديلات.",
+    missingCategory: "حُذفت الفئة السابقة. أنه التعديل للاحتفاظ بالفئة الحالية.",
+    uncertain: "تعذّر تأكيد آخر عملية حفظ. تحقّق من القائمة المحفوظة قبل تغيير التوفّر.",
+    check: "التحقّق من الحفظ",
+    checkFailed: "تعذّر التحقّق من القائمة المحفوظة. حاول مجددًا.",
+    paused: "تغيير التوفّر متوقف مؤقتًا",
+    unchanged: "لم تتغيّر القائمة المحفوظة.",
     instant: "تُحفظ تغييرات التوفّر فورًا",
     draft: "تغييرات التوفّر ضمن المسودة",
     scope: "«تم» يحتفظ بالمسودة. حفظ التغييرات ينشر القائمة كاملة.",
@@ -892,7 +915,7 @@ const ar: AdminCopy = {
   },
   titleMenu: "قائمتك",
   titleEditDish: "تعديل الطبق",
-  titleSections: "أقسام القائمة",
+  titleSections: "فئات القائمة",
   titleOrders: "الطلبات",
   orderSystemsLabel: "نظام الطلبات",
   dineInOrdersTab: "الخدمة",
@@ -1142,7 +1165,7 @@ const ar: AdminCopy = {
   tndReviewFailed: "تعذّرت مراجعة هذه النسخة. أعد تحميل القائمة وحاول مرة أخرى.",
   catalogSetup:
     "أضف تفاصيل مطعم The Hood والفئات والأطباق، ثم احفظ لنشر القائمة.",
-  filterCategories: "تصفية حسب القسم",
+  filterCategories: "تصفية حسب الفئة",
   allDishes: "كل الأطباق",
   searchDishes: "البحث عن طبق",
   findDish: "ابحث عن طبق…",
@@ -1160,9 +1183,9 @@ const ar: AdminCopy = {
   noMatches: "لا توجد أطباق مطابقة لبحثك.",
   showAll: "عرض كل الأطباق",
   sampleNote:
-    "قائمة The Hood فارغة حتى تضيف الأقسام والأطباق.",
+    "قائمة The Hood فارغة حتى تضيف الفئات والأطباق.",
   newDish: "طبق جديد",
-  addCategoryBeforeDish: "أنشئ قسمًا قبل إضافة طبق.",
+  addCategoryBeforeDish: "أنشئ فئة قبل إضافة طبق.",
   newExtra: "إضافة جديدة",
   confirmDelete: (name) =>
     `حذف «${name}» من القائمة؟ احفظ قائمتك لنشر هذا التغيير.`,
@@ -1178,7 +1201,7 @@ const ar: AdminCopy = {
   pricePrecision: "استخدم ثلاث خانات عشرية على الأكثر.",
   priceInvalid: "أدخل سعرًا بين 0 و1000 واستخدم نقطة للفصل العشري.",
   priceDishError: (dish: string, reason: string) => `تحقّق من السعر في طبق «${dish}». ${reason}`,
-  section: "القسم",
+  section: "الفئة",
   labels: "الوسوم",
   labelsPlaceholder: "مميز، خاص",
   labelsHint:
@@ -1213,14 +1236,14 @@ const ar: AdminCopy = {
   websiteHint: "اتركه فارغًا لاستخدام عنوان الموقع الحالي.",
   saveBeforeSharing: "احفظ مطعمك قبل مشاركة هذا الرمز. قائمتك لم تُنشر بعد.",
   sectionsNote:
-    "تظهر الأقسام في قائمتك بهذا الترتيب. يظهر القسم للزبائن عندما يحتوي على طبق واحد على الأقل.",
-  addSection: "إضافة قسم",
-  newSection: "قسم جديد",
+    "تظهر الفئات للزبائن بهذا الترتيب. لا تظهر الفئات الفارغة.",
+  addSection: "إضافة فئة",
+  newSection: "فئة جديدة",
   dishesInSection: (n) => `${n} ${n === 1 ? "طبق" : "أطباق"}`,
   moveUp: (name) => `تحريك ${name} للأعلى`,
   moveDown: (name) => `تحريك ${name} للأسفل`,
   deleteSection: (name) => `حذف ${name}`,
-  sectionInUse: "انقل أطباق هذا القسم أو احذفها قبل حذفه.",
+  sectionInUse: "انقل أطباق هذه الفئة أو احذفها قبل حذف الفئة.",
   photo: "الصورة",
   removePhoto: "إزالة الصورة",
   useLink: "استخدام رابط بدلًا من ذلك",
@@ -1242,8 +1265,9 @@ const ar: AdminCopy = {
   historicalOrderReadOnly: "السجل للقراءة فقط؛ حُذفت المبالغ لأن العملة الأصلية غير معروفة.",
   translationLanguages: { en: "الإنجليزية", fr: "الفرنسية", ar: "العربية" },
   confirmDeleteSection: (name) =>
-    `حذف قسم «${name}»؟ احفظ قائمتك لنشر هذا التغيير.`,
+    `حذف فئة «${name}»؟ احفظ قائمتك لنشر هذا التغيير.`,
   serverErrors: {
+    categoryName: "أدخل اسم الفئة بلغة واحدة على الأقل.",
     invalidPassword: "كلمة المرور غير صحيحة.",
     menuConflict:
       "تغيّرت هذه القائمة في علامة تبويب أخرى. أعد تحميلها ثم أعد تعديلاتك.",
@@ -1270,6 +1294,7 @@ export function useAdminCopy() {
  * dashboard's language; anything unrecognised is shown as it came.
  */
 const SERVER_MESSAGES: [RegExp, keyof AdminCopy["serverErrors"]][] = [
+  [/^Category name needs text in at least one language\.$/, "categoryName"],
   [/^The password is incorrect\./, "invalidPassword"],
   [/^This menu was changed in another tab/, "menuConflict"],
   [/^Too many /, "tooMany"],

@@ -70,7 +70,7 @@ export default function MenuItemEditor({
 }: {
   item: MenuItem;
   onBack: () => void;
-  onDiscard: () => void;
+  onDiscard?: () => void;
 }) {
   const { catalog, priceDrafts, uiLanguage, t, updateCatalog, markAvailabilityEdit, clearNotice, saving, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
   const [language, setLanguage] = useState<Language>(uiLanguage);
@@ -355,9 +355,10 @@ export default function MenuItemEditor({
                             <Trash2 size={15} />
                             {t.deleteDish}
                           </Button>
-                          <Button type="button" variant="outline" className="min-h-11 h-auto whitespace-normal" disabled={saving} onClick={onDiscard}>
+                          <Button type="button" variant="outline" className="min-h-11 h-auto whitespace-normal" disabled={saving || !onDiscard} onClick={onDiscard}>
                             {t.discardDishEdits}
                           </Button>
+                          {!onDiscard && <p role="status" className="text-sm text-admin-attention-ink">{t.menuWorkspace.missingCategory}</p>}
                           <Button className="min-h-11 h-auto whitespace-normal bg-admin-ink text-admin-on-ink"
                             type="button"
                             onClick={onBack}

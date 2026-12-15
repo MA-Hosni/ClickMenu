@@ -1509,6 +1509,9 @@ test("staff quick availability sends only one dish and the saved revision", asyn
   await page.route("**/api/admin/catalog/review", route => route.fulfill({json:{revision:2,reviewedRevision:null,reviewedAt:null}}));
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByText("Saved catalog revision 2 has not been reviewed.")).toBeVisible();
+  await page.route("**/api/admin/catalog/review", route => route.fulfill({json:{revision:2,reviewedRevision:2,reviewedAt:1700000000000}}));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator('main [role=status][aria-live=polite] summary')).toContainText("Saved catalog revision 2 is marked reviewed.");
   isolated.assertIsolated();
 });
 
@@ -3215,7 +3218,7 @@ test("E2 shared draft retains multilingual edits, raw prices, options and photos
   const tab = (name) => page.getByRole("tab", { name, exact: true })
   const search = page.getByRole("searchbox")
   await search.fill("Shak")
-  await page.getByLabel("Filter menu sections").selectOption("group-0")
+  await page.getByLabel("Filter by category").selectOption("group-0")
   await edit.click()
   const price = page.locator("input[inputmode=decimal]")
   const name = page.getByLabel(/Dish name/)
@@ -3253,7 +3256,7 @@ test("E2 shared draft retains multilingual edits, raw prices, options and photos
   await button("Done editing").first().click()
   await expect(edit).toBeFocused()
   await expect(search).toHaveValue("Shak")
-  await expect(page.getByLabel("Filter menu sections")).toHaveValue("group-0")
+  await expect(page.getByLabel("Filter by category")).toHaveValue("group-0")
   await button("Save changes").click()
   await expect(page.getByText(/revision 8 has not been reviewed/)).toBeVisible()
   const saved = server.writes[0]
@@ -3270,7 +3273,7 @@ test("E2 shared draft retains multilingual edits, raw prices, options and photos
   await expect(price.last()).toHaveValue("1.250")
   await button("Remove Fromage").click()
   await expect(price).toHaveCount(2)
-  await page.getByRole("combobox", { name: "Section", exact: true }).selectOption("group-1")
+  await page.getByRole("combobox", { name: "Category", exact: true }).selectOption("group-1")
   await button("Done editing").first().click()
   await expect(search).toBeFocused()
   await expect(page.getByText(/outside your filters/)).toBeVisible()
@@ -3327,13 +3330,13 @@ test("E2 categories deep link, keyboard order and shared draft across browser hi
   await page.locator('a[href="/admin/categories"]').first().click()
   await expect(page.getByRole("tab", { name: "Categories" })).toHaveAttribute("aria-selected", "true")
   await expect(button("Delete Breakfast")).toBeDisabled()
-  await button("Add section").click()
-  const region = page.getByRole("region", { name: "New section" })
+  await button("Add category").click()
+  const region = page.getByRole("region", { name: "New category" })
   await region.getByLabel("French").fill("Saison")
-  await button("Move New section up").press("Enter")
-  await expect(page.locator("fieldset section strong").nth(2)).toHaveText("New section")
+  await button("Move New category up").press("Enter")
+  await expect(page.locator("fieldset section strong").nth(2)).toHaveText("New category")
   page.once("dialog", (d) => d.accept())
-  await button("Delete New section").click()
+  await button("Delete New category").click()
   await expect(region).toHaveCount(0)
   await page.goBack()
   await expect(page.getByText("Garden eggs")).toBeVisible()
@@ -3369,8 +3372,8 @@ test("E2 empty catalog and failed read are distinct, load retry and draft-only f
   await expect(page.getByText(/No dishes yet/)).toBeVisible()
   await expect(button("Add dish")).toBeDisabled()
   await page.getByRole("tab", { name: "Categories" }).click()
-  await button("Add section").click()
-  await expect(button("Delete New section")).toBeDisabled()
+  await button("Add category").click()
+  await expect(button("Delete New category")).toBeDisabled()
   isolated.assertIsolated()
 })
 
@@ -3415,7 +3418,7 @@ test("E2 near maximum mixed catalog keeps controls and category limits usable", 
   await page.getByRole("searchbox").fill("honey")
   await expect(edit).toHaveCount(94)
   await page.getByRole("tab", { name: "Categories" }).click()
-  await expect(button("Add section")).toBeDisabled()
+  await expect(button("Add category")).toBeDisabled()
   isolated.assertIsolated()
 })
 
@@ -3461,3 +3464,165 @@ for (const [language, width, height] of [
     await checkWidth()
     isolated.assertIsolated()
   })
+
+async function moveLastDish(isolated) {
+  const fixture = await menuService(isolated)
+  const { page, server, edit } = fixture
+  server.catalog.items = server.catalog.items.slice(0, 2)
+  server.catalog.categories = server.catalog.categories.slice(0, 2)
+  server.catalog.items[1].category = "group-1"
+  await page.goto("/staff/menu")
+  await edit.first().click()
+  const category = page.locator("main").getByRole("combobox")
+  await category.selectOption("group-1")
+  const tabs = page.getByRole("tab")
+  await tabs.nth(1).click()
+  return { ...fixture, tabs, category }
+}
+
+test("E2 correction protects an empty category until discard or finish", async ({ isolated }) => {
+  const { page, button, tabs, server, edit, category } = await moveLastDish(isolated)
+  const remove = button("Delete Breakfast")
+  await expect(remove).toBeDisabled()
+  await expect(remove).toHaveAccessibleDescription(/Finish editing/)
+  await expect(page.getByRole("region", { name: "Breakfast" })).toContainText("0 dishes")
+  await page.getByRole("region", { name: "Drinks" }).getByLabel("French").fill("Boissons maison")
+  await button("Move Breakfast down").click()
+  await expect(remove).toBeDisabled()
+  await tabs.first().click()
+  await button("Discard dish edits").click()
+  await edit.first().click()
+  await expect(category).toHaveValue("group-0")
+  await button("Done editing").first().click()
+  await button("Save changes").click()
+  await expect(button("Saved")).toBeVisible()
+  assert.equal(server.catalog.items[0].category, "group-0")
+  assert.equal(server.catalog.categories[0].name.fr, "Boissons maison")
+  await edit.first().click()
+  await category.selectOption("group-1")
+  await button("Done editing").first().click()
+  await tabs.nth(1).click()
+  await expect(remove).toBeEnabled()
+  page.once("dialog", (d) => d.accept())
+  await remove.click()
+  await button("Save changes").click()
+  await expect(button("Saved")).toBeVisible()
+  assert.equal(server.writes.length, 2)
+  assert.deepEqual(
+    server.catalog.categories.map((c) => c.id),
+    ["group-1"],
+  )
+  assert.ok(server.catalog.items.every((p) => p.category === "group-1"))
+  isolated.assertIsolated()
+})
+
+test("E2 correction reopened editor retains the reversible draft after an in-flight save", async ({
+  isolated,
+}) => {
+  const { page, tabs, button, category, edit } = await moveLastDish(isolated)
+  await tabs.first().click()
+  await category.selectOption("group-0")
+  await page.getByLabel(/Dish name/).fill("Brunch")
+  await button("Done editing").first().click()
+  const pending = Promise.withResolvers()
+  await page.route(
+    "**/api/admin/catalog",
+    async (r) => {
+      await pending.promise
+      await r.fallback()
+    },
+    { times: 1 },
+  )
+  await button("Save changes").click()
+  await edit.first().click()
+  await category.selectOption("group-1")
+  await tabs.nth(1).click()
+  pending.resolve()
+  await expect(page.getByText(/Your menu is saved/)).toBeVisible()
+  await expect(button("Delete Breakfast")).toBeDisabled()
+  await tabs.first().click()
+  await button("Discard dish edits").click()
+  await edit.first().click()
+  await expect(category).toHaveValue("group-0")
+  await expect(page.getByLabel(/Dish name/)).toHaveValue("Brunch")
+  isolated.assertIsolated()
+})
+
+async function lostPhotoSave(isolated, committed) {
+  const fixture = await menuService(isolated)
+  const { page, server, edit } = fixture
+  let uploads = 0
+  await page.route("**/api/admin/images", (r) => {
+    uploads++
+    return r.fulfill({ status: 201, json: { imageId: "2".repeat(32) } })
+  })
+  await page.route("**/api/admin/catalog", (r) => {
+    if (r.request().method() !== "PUT") return r.fallback()
+    const body = r.request().postDataJSON()
+    server.writes.push(body)
+    if (committed) {
+      server.catalog = { ...body, revision: body.revision + 1 }
+      server.approved = false
+    }
+    return r.abort("failed")
+  })
+  await page.goto("/staff/menu")
+  await edit.first().click()
+  await page
+    .locator("input[type=file]")
+    .setInputFiles(fileURLToPath(new URL("../../public/images/bowl.jpg", import.meta.url)))
+  await fixture.button("Save changes").click()
+  await expect(page.locator("main").getByRole("alert")).toBeVisible()
+  return { ...fixture, uploads: () => uploads }
+}
+
+for (const committed of [true, false])
+  test(`E2 correction lost photo save committed=${committed}`, async ({ isolated }) => {
+    const { page, button, server, toggles, uploads } = await lostPhotoSave(isolated, committed)
+    await button("Discard dish edits").click()
+    await expect(toggles.first()).toBeDisabled()
+    await expect(page.getByText("Availability saves immediately")).toHaveCount(0)
+    await expect(button("Saved")).toHaveCount(0)
+    const check = button("Check save status")
+    await page.route("**/api/admin/catalog", (r) => r.fulfill({ status: 503, json: {} }), { times: 1 })
+    await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith("/api/admin/catalog") && r.status() === 503),
+      check.click(),
+    ])
+    await expect(page.locator("main").getByRole("alert")).toContainText("Couldn’t check the saved menu")
+    await expect(check).toBeEnabled()
+    await expect(toggles.first()).toBeDisabled()
+    assert.equal(server.quick.length, 0)
+    await check.click()
+    await expect(check).toHaveCount(0)
+    await expect(page.getByText("Availability saves immediately")).toBeVisible()
+    await expect(
+      page.getByText(committed ? /revision 8 has not been reviewed/ : /revision 7 is marked/),
+    ).toBeVisible()
+    await expect(page.locator("[data-product] img").first()).toHaveAttribute(
+      "src",
+      new RegExp((committed ? "2" : "1").repeat(32)),
+    )
+    await toggles.first().click()
+    await expect(toggles.first()).toHaveAttribute("aria-pressed", "false")
+    assert.deepEqual(server.quick, [
+      { product: "dish-0", available: false, expectedRevision: committed ? "8" : "7" },
+    ])
+    assert.equal(uploads(), 1)
+    assert.equal(server.writes.length, 1)
+    isolated.assertIsolated()
+  })
+
+test("E2 correction read-only save check keeps newer edits", async ({ isolated }) => {
+  const { page, button, server, uploads } = await lostPhotoSave(isolated, true)
+  await page.getByLabel(/Dish name/).fill("Garden brunch")
+  await page.locator("input[inputmode=decimal]").last().fill("2.1234")
+  await button("Check save status").click()
+  await expect(button("Check save status")).toHaveCount(0)
+  await expect(page.getByLabel(/Dish name/)).toHaveValue("Garden brunch")
+  await expect(page.locator("input[inputmode=decimal]").last()).toHaveValue("2.1234")
+  await expect(button("Save changes")).toBeEnabled()
+  assert.equal(uploads(), 1)
+  assert.equal(server.writes.length, 1)
+  isolated.assertIsolated()
+})

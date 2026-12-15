@@ -114,30 +114,32 @@ export default function TndPriceReview() {
         {!reviewed && !loading && !dirty && <p className="mt-1">{t.tndReviewExplanation} {t.menuWorkspace.includeUnavailable}</p>}
       </div>
       <div className="grid min-w-0 justify-items-start gap-2">
-        {loading ? (
-          <p className="py-1.5 text-admin-muted" role="status">
-            {t.tndReviewLoading}
-          </p>
-        ) : reviewed ? (
-          <details className="text-[0.8125rem]">
-            <summary className="cursor-pointer min-h-9 py-1.5 font-medium text-admin-on">
-              {t.tndReviewReviewed(saved.revision)}
-            </summary>
-            <p className="pb-2 text-admin-muted">{t.tndReviewEditInvalidates} {t.tndReviewNoConversion}</p>
-          </details>
-        ) : dirty ? (
-          <p className="py-2 text-admin-attention-ink" role="status">
-            {t.tndReviewUnsaved}
-          </p>
-        ) : loadFailed ? null : !currentStateKnown ? (
-          <p className="text-admin-muted" role="status">
-            {t.tndReviewRefreshRequired}
-          </p>
-        ) : (
-          <p className="text-admin-muted" role="status">
-            {t.tndReviewUnreviewed(saved.revision)}
-          </p>
-        )}
+        <div className="min-w-0" role="status" aria-live="polite">
+          {loading ? (
+            <p className="py-1.5 text-admin-muted">
+              {t.tndReviewLoading}
+            </p>
+          ) : reviewed ? (
+            <details className="text-[0.8125rem]">
+              <summary className="cursor-pointer min-h-9 py-1.5 font-medium text-admin-on">
+                {t.tndReviewReviewed(saved.revision)}
+              </summary>
+              <p className="pb-2 text-admin-muted">{t.tndReviewEditInvalidates} {t.tndReviewNoConversion}</p>
+            </details>
+          ) : dirty ? (
+            <p className="py-2 text-admin-attention-ink">
+              {t.tndReviewUnsaved}
+            </p>
+          ) : loadFailed ? null : !currentStateKnown ? (
+            <p className="text-admin-muted">
+              {t.tndReviewRefreshRequired}
+            </p>
+          ) : (
+            <p className="text-admin-muted">
+              {t.tndReviewUnreviewed(saved.revision)}
+            </p>
+          )}
+        </div>
         {!reviewed && !loading && !dirty && (
           <p>{t.tndReviewNoConversion} {t.tndReviewEditInvalidates}</p>
         )}
