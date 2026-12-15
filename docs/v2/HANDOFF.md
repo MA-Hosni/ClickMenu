@@ -2,6 +2,16 @@
 
 ## Live checkpoint
 
+**15 December 2026 · M06-C implemented for independent review.** [M06-B #55](https://github.com/MA-Hosni/ClickMenu/pull/55) merged at d201737bac91101f698fe3235ec707312ae97edd. Clean main matched origin/main and the tree of 5b783986548346deeba48973d7dd548fd8465b94 with [passing quality and PostgreSQL CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49424646691). No open PRs at preflight.
+
+- See the [protected API contracts](../API_REFERENCE.md#m06-c-operational-reads-and-ordering), [owner procedure](../DEPLOYMENT_AND_RUNBOOK.md#m06-c-owner-procedure-for-ordering), [plan](M06_PLAN.md) and [register](M06_REGISTER.md). Keep all earlier amendments. No settings dashboard or operational redesign in C.
+- The overview pages physical tables using a single shared M03 ledger statement. History uses first-ticket labels, Tunis calendar days, net collections and M05 detail. Keep QR management, settlement detail, encrypted recovery and ownership reset unchanged.
+- The ordering command uses staff receipts, row locking, revision checks, activity and configured staff invalidation. Context exposes only effective availability. Exact authorized order recovery precedes the fresh-write gate. Disablement preserves existing operations. All five migrations are unchanged. Never initialize through GET or customer traffic. The operator script inserts a missing closed singleton only. No hosted changes, secrets, new services or activation.
+- Local evidence includes 545 unit tests and 86 isolated Chrome tests including cart preservation in all three languages. Disposable PostgreSQL 17 passed the 97 focused assertions and canonical rehearsals with Chrome restart and stages 3–5. One and 50 table results both required five driver statements including BEGIN, two authorization reads and COMMIT. The [M06-C tests](../../tests/integration/operations.mjs) cover initialization, rollback, both lock orders, post-disable replay, reversal, unpaid amounts, rename and tied midnight pagination. TypeScript, lint, isolated build, production audit and migration drift checks passed.
+- **Next action.** Independently review C, its protected response shapes, operational SQL and lock tests. Wait for owner approval before starting M06-D. Keep all visual follow-ups open. No hosted preparation until the separately approved M07 gate. Preserve the 80-browser shared-IP and smoke discovery rehearsals, real-device tests and hosted provider verification.
+
+### Historical M06-B checkpoint
+
 **M06-B · ready for independent review.** [M06-A #54](https://github.com/MA-Hosni/ClickMenu/pull/54) merged at 74f263f1635bfe095f65f2ea03fe8d3732c04b1d. Clean synchronized main matched the tree of c03fe786078a1644f76009b09d6b0e8226117804 with [passing quality and PostgreSQL jobs](https://github.com/MA-Hosni/ClickMenu/actions/runs/49411152601). No outstanding reviews on #54 or open PRs at preflight.
 
 Read the [plan](M06_PLAN.md), [register](M06_REGISTER.md) and [before/after evidence](m06-b/README.md). Update the register and this checkpoint every phase. B covers shared visual tokens, responsive menus and tickets, localized titles and review copy, logical drawers, focus, QR containment and distinct table failure/retry and empty states. Preserve M04-A, M04-B, settlement recovery and cross-tab restart. No schema, hosted or feature flag changes.
@@ -14,7 +24,7 @@ Local checks passed with 545 unit tests, 75 Chrome tests, lint, TypeScript and a
 
 Local rerun passed 545 unit tests, 83 Chrome tests, all six disposable PostgreSQL suites (97 focused assertions plus the canonical schema suite), lint, TypeScript and an isolated production build. Print media was emulated. Physical printing and device checks remain open.
 
-**Next action.** Independently verify the four corrections before accepting B. Wait for explicit M06-C implementation authorization. The owner approved explicit, concurrency-safe, idempotent initialization only for a missing restaurant_settings row in C with id 1, revision 1, mode closed, timezone Africa/Tunis and empty objects for thresholds, assistance_policy and limits. Preserve existing configuration. Never initialize via GET or customer requests or enable ordering automatically. No provisioning in B.
+**Subsequent approval.** The owner merged B and authorized C. The owner approved explicit, concurrency-safe, idempotent initialization only for a missing restaurant_settings row in C with id 1, revision 1, mode closed, timezone Africa/Tunis and empty objects for thresholds, assistance_policy and limits. Preserve existing configuration. Never initialize via GET or customer requests or enable ordering automatically. No provisioning in B.
 
 ### Historical M06-A checkpoint
 

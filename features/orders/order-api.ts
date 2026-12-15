@@ -20,6 +20,8 @@ export interface DineInOrderApiDependencies {
 
 function handledError(error: unknown): Response | null {
   if (error instanceof ApiError) {
+    if (error.message === "ordering_disabled")
+      return jsonResponse({ code: error.message, error: "Ordering is temporarily unavailable." }, 503);
     const code = error.message === "stale_revision" || error.message === "table_unavailable"
       ? error.message : error.status === 429 ? "rate_limited" : "request_rejected";
     return jsonResponse(

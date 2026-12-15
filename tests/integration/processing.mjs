@@ -300,6 +300,10 @@ export async function checkProcessing({query, post: send, tables, race, staff, c
     assert.equal(history.orders.find(row => row.orderId === paid).locked, true)
     await query("UPDATE table_visits SET state='closed',ordering_gate='locked',closed_at=created_at+1 WHERE id=$1",[info.visitId])
     assert.equal((await accept()).status,409)
+    // The intentionally inconsistent closed fixture must not appear as live service.
+    const overview = load("../../app/api/admin/tables/overview/route.ts")
+    assert.equal((await overview.GET(new Request("https://localhost/",{headers:{cookie:staff}}))).status,503)
+    await query("UPDATE visit_tables SET released_at=assigned_at+1 WHERE visit_id=$1",[info.visitId])
     console.log("PASS M04 lifecycle, locked races, rollback, shared bill, availability, mocked outbox and paid protection")
     return accept
   } finally {

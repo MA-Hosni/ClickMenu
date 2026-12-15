@@ -330,7 +330,7 @@ export async function testAdmin(config, profile) {
       await count("activity_events")
     )
     const { checkOwnership } = await import("./ownership.mjs")
-    const checkExpiredReset = await checkOwnership(query, d, profile, await signIn("Counter", next))
+    const checkExpiredReset = await checkOwnership(query, d, profile, await signIn("Counter", next), config)
     await query("UPDATE sessions SET created_at=created_at-43200000")
     await checkExpiredReset()
     assert.equal((await call("grant", d, grant)).status, 401)

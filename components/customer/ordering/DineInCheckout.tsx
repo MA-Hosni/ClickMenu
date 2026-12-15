@@ -47,8 +47,8 @@ export default function DineInCheckout({
     : checkout.ownership === "changed" ? t.dineOwnershipChanged
     : checkout.ownership === "unavailable" ? t.contextUnavailable : "";
   const orderingAvailable = !ownershipMessage && checkout.ownership !== "loading" && !isDineInIntakeUnavailable(
-    intakeEnabled,
-    checkout.submitState.kind === "error" ? checkout.submitState.reason : undefined,
+    checkout.orderingEnabled ?? intakeEnabled,
+    !checkout.ownership && checkout.submitState.kind === "error" ? checkout.submitState.reason : undefined,
   );
   const errorText = checkout.submitState.kind !== "error" ? "" : {
     "ownership-changed": t.dineOwnershipChanged,
@@ -268,7 +268,8 @@ export default function DineInCheckout({
           {!checkout.pending && <p className="text-[0.86rem] leading-normal text-muted-foreground">{t.dinePendingDisclaimer}</p>}
           <Button variant="unstyled"
             className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5"
-            disabled={!orderingAvailable || !checkout.ready || checkout.submitState.kind === "submitting" || terminalError || (!checkout.pending && !totals.valid)}
+            disabled={(!orderingAvailable && !(checkout.pending && checkout.ownership && !ownershipMessage)) ||
+              !checkout.ready || checkout.submitState.kind === "submitting" || terminalError || (!checkout.pending && !totals.valid)}
             onClick={() => void checkout.submit()}
           >
             {checkout.submitState.kind === "submitting" ? t.dineSubmitting : checkout.pending ? t.dineRetry : t.dinePlaceOrder}

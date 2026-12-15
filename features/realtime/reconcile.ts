@@ -72,7 +72,7 @@ export function reconcile(read: () => Promise<number>, update: (live: boolean, l
       if (
         typeof aggregateId !== "string" ||
         !(type === "sessions.changed" && aggregateId === "sessions" ||
-          type === "operations.changed" && (aggregateId === "catalog" || /^[a-f0-9-]{36}$/.test(aggregateId))) ||
+          type === "operations.changed" && (aggregateId === "catalog" || aggregateId === "ordering" || /^[a-f0-9-]{36}$/.test(aggregateId))) ||
         typeof id !== "string" ||
         typeof next !== "string" ||
         !/^\d{1,19}$/.test(next) ||

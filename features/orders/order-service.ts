@@ -2,6 +2,8 @@ import "server-only";
 import { invalidateStaff } from "../realtime/outbox";
 
 import { enabled } from "../realtime/ably";
+import { orderingState } from "../admin/operations/ordering";
+import { ApiError } from "../../lib/api-error";
 import type { DatabaseTransaction } from "../../db/transaction";
 import { authorizeReplay, claimSeat, lockSeat, orderIntent, recordOrder, stale, type CheckoutProof } from "./ownership";
 import { randomUUID } from "node:crypto";
@@ -155,10 +157,12 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           return recoverExisting(existing, requestHash, identified.idempotencyKeyHash);
         }
 
-        // Lock order is catalog first, then active table. Catalog CAS saves and
+        // Lock catalog, session ordering settings, then table. Catalog CAS saves and
         // review updates cannot race price validation; QR edits cannot race the
         // active-token check. Competing updates serialize before this snapshot.
         const storedCatalog = await persistence.lockCatalog(transaction);
+        if (proof && !(await orderingState(transaction, true)).effectiveEnabled)
+          throw new ApiError("ordering_disabled", 503);
         if (!storedCatalog)
           throw new DineInOrderDomainError("catalog_not_ready", "The saved catalog is not ready for ordering.");
 
