@@ -47,7 +47,7 @@ export default function AdminSidebar({
   open: boolean;
   onNavigate: () => void;
 }) {
-  const { user, catalog, t } = useAdmin();
+  const { user, catalog, t, operationalReads } = useAdmin();
 
   return (
     <aside
@@ -112,7 +112,7 @@ export default function AdminSidebar({
                   : key === "restaurant"
                     ? t.navRestaurant
                     : key === "tables"
-                      ? t.navTables
+                      ? operationalReads ? t.service.title : t.navTables
                       : t.navRestaurant}
             <ChevronRight size={15} />
           </Link>

@@ -2,9 +2,9 @@
 
 [Approved plan](M06_PLAN.md) · [M06-A baseline](m06-a/README.md) · [M06-B comparison](m06-b/README.md) · [Handoff](HANDOFF.md)
 
-Every M06 agent must update this register and handoff with evidence, remaining limitations and the next review gate. Keep earlier findings and the December 14 amendments. “Review” means implemented in B and awaiting independent review. “Open” means the full acceptance evidence is still required. A baseline screenshot, existing API or shared primitive does not complete a future interface.
+Every M06 agent must update this register and handoff with evidence, remaining limitations and the next review gate. Keep earlier findings and the December 14 amendments. “Review” means implemented in the indicated phase and awaiting independent review. “Open” means the full acceptance evidence is still required. A baseline screenshot, existing API or shared primitive does not complete a future interface.
 
-The phase assignments translate the plan's slices into a review sequence. B covers foundations. C covers protected data, ordering configuration and history foundations. D covers the Tables workspace. E covers staff workflows and navigation. F covers diner integration. G covers integrated validation. B merged in #55. Only C is authorized now. Review sequencing with the owner before beginning the next phase.
+The phase assignments translate the plan's slices into a review sequence. B covers foundations. C covers protected data, ordering configuration and history foundations. D covers the Tables workspace. E covers staff workflows and navigation. F covers diner integration. G covers integrated validation. B merged in #55. C merged in #56. Only D is authorized now. Review sequencing with the owner before beginning the next phase.
 
 ## M06-B review corrections · awaiting independent verification
 
@@ -12,9 +12,18 @@ The phase assignments translate the plan's slices into a review sequence. B cove
 - S7 · Initial and retried table reads must finish successfully before creation. Keep typed input editable and exercise Enter, direct form submission, failed creation, retry, label drafts across language changes, reload and navigation.
 - S4 · Check the rotated graphic inside the QR container, its changed content, size, ready state, print visibility, download, exact clipboard value, narrow layout and return focus. A visible close icon cannot satisfy the graphic check.
 
-## M06-C server evidence · awaiting independent review
+## M06-C server evidence · merged in #56
 
-The protected overview and History reads support A2. Ordering preference, closed-only initialization and checkout locking support A3. See [contracts](../API_REFERENCE.md#m06-c-operational-reads-and-ordering) and [handler tests](../../tests/integration/operations.mjs). No visual item is closed by these server tests. Keep the table cards, financial confirmation, filter UX, switch presentation and all E–G acceptance evidence open.
+The protected overview and History reads support A2. Ordering preference, closed-only initialization and checkout locking support A3. See [contracts](../API_REFERENCE.md#m06-c-operational-reads-and-ordering) and [handler tests](../../tests/integration/operations.mjs). No visual item is closed by these server tests. The filter UX, switch presentation and all E–G acceptance evidence remain open.
+
+## M06-D · independent review required
+
+See the [matched gallery](m06-d/README.md) and [Chrome regressions](../../tests/browser/checkout-recovery.spec.mjs). The visual sign-off remains with the owner.
+
+- A4 · Check the [mixed grid](m06-d/grid-1440.jpg), [stale summary](m06-d/stale.jpg) and [failed read](m06-d/error.jpg). The tests exercise cursor navigation, stable request cues, loss of access and no prefetch of settlement detail.
+- A5 · Compare [Manage](m06-d/manage.jpg), [masked QR](m06-d/qr.jpg) and [reset](m06-d/reset.jpg). Keep management independent of turnover. The browser suite checks QR rotation and stale reset context. PostgreSQL covers actual reclaim races.
+- A6 · Inspect [mobile](m06-d/bill-375.jpg), [Arabic desktop](m06-d/bill-1024.jpg), [blocked](m06-d/blocked.jpg) and [recovery](m06-d/uncertain.jpg). Verify the eleventh round against the unchanged total and the original encrypted retry after reoccupation.
+- A7 · Compare [cash](m06-d/paid-375.jpg), [zero](m06-d/zero.jpg) and [unpaid](m06-d/unpaid.jpg). Verify focus, dismissal, duplicate submission and a changed revision at the same total.
 
 ## Shared foundations
 
@@ -51,10 +60,10 @@ The protected overview and History reads support A2. Ordering preference, closed
 | A1 | B · Review | Professional hierarchy. Check ticket table, elapsed time, status and totals without overlap. Compare active, reviewed and interrupted states on compact screens. |
 | A2 | C · Open | Protected batch table overview and closed-session history list. Verify stable pagination and Africa/Tunis midnight, rename snapshots, distinct outcomes, reversals, no joined-line multiplication and no per-card requests. |
 | A3 | C · Open | Ordering switch foundation. Apply [approved initialization](M06_PLAN.md#p--owner-decision-for-m06-c) explicitly. Race initializers and new rounds, preserve existing settings, deployment gate, replay and all non-intake service. |
-| A4 | D · Open | Operational Tables landing content and responsive cards. Differentiate occupied, available, unknown and QR status. Show amount, count, elapsed, bill request and unfinished work. Check fresh and stale summaries. |
-| A5 | D · Open | Separate management from service. Exercise label, create, deactivate, QR recovery, rotation, print and ownership reset. Retain same QR after normal turnover. |
-| A6 | D · Open | Settlement drawer with all pages, immutable totals, eligibility, blocking work and explicit recovery. Check mobile and mirrored desktop. Exercise lost response after replacement occupancy. |
-| A7 | D · Open | Custom accessible financial confirmation. Show original table, amount, method or exception and reason. Require explicit action, safe initial focus, double-submit prevention and conflict review. Test paid, zero and unpaid paths. |
+| A4 | D · Review | Operational Tables landing content and responsive cards. Differentiate occupied, available, unknown and QR status. Show amount, count, elapsed, bill request and unfinished work. Check fresh and stale summaries. |
+| A5 | D · Review | Separate management from service. Exercise label, create, deactivate, QR recovery, rotation, print and ownership reset. Retain same QR after normal turnover. |
+| A6 | D · Review | Settlement drawer with all pages, immutable totals, eligibility, blocking work and explicit recovery. Check mobile and mirrored desktop. Exercise lost response after replacement occupancy. |
+| A7 | D · Review | Custom accessible financial confirmation. Show original table, amount, method or exception and reason. Require explicit action, safe initial focus, double-submit prevention and conflict review. Test paid, zero and unpaid paths. |
 | A8 | E · Open | Five-section shell and default Tables entry. Verify collapsible desktop sidebar, fixed mobile bar, aliases, language, sign-out, drafts, keyboard and RTL order. |
 | A9 | E · Open | [375×820 Orders](m06-b/queue-375-en.jpg) starts the first ticket about 605px down. Move incoming work significantly higher, aiming for the first third of a typical phone screen where practical (about 273px here). Measure again across languages. Consolidate redundant refresh controls, reduce technical connection detail prominence and shrink summary and filter height. Keep status, recovery and filters accessible with readable labels, keyboard focus and comfortable touch targets. Retain responsive cards, details, reasons and notifications. Prove M04-A passive monitoring, hidden pause, recovery, optional sound deduplication and stale protection. |
 | A10 | E · Open | Integrated Products and Categories. Compact approved price-review information so products and availability controls get immediate priority. Verify first-screen visibility, accessible controls and prominent warnings when review is required. Refine editing, options, image lifecycle and save scope. Show revision conflict and genuine review states. Prove M04-B carry-forward versus full-save invalidation. |

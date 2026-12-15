@@ -1695,7 +1695,7 @@ test("Tables blocks unfinished work and confirms only a freshly reviewed bill, w
   const mock = (path, json) => page.route("**"+path, route => route.fulfill({json}));
   await mock("/api/me", {user:{name:"Staff"}});
   await mock("/api/admin/catalog", {revision:0});
-  await mock("/api/admin/tables", {tables:[{id:tableId,label:"5",qrStatus:"active",qrVersion:1,isActive:true}]});
+  await mockTables(page,[tableId]);
   let revision = 1, closed = false;
   const submitted = [];
   await page.route("**/api/admin/settlement?*", route => route.fulfill({headers:recoveryHeaders(1),json:closed ? null : {
@@ -1716,32 +1716,35 @@ test("Tables blocks unfinished work and confirms only a freshly reviewed bill, w
   });
   const button = name => page.getByRole("button",{name,exact:true});
   await page.goto("/staff/tables");
-  await page.getByRole("tab",{name:"Saved tables"}).click();
-  await button("Review bill").click();
+  await page.locator("[data-service-table]").click();
   await expect(page.getByText(/Unfinished orders/)).toBeVisible();
   await expect(button("Cash")).toHaveCount(0);
   revision++;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByText(/The bill changed/)).toBeVisible();
   await button("Review bill").last().click();
-  await expect(page.getByText(/Tea · 2/)).toBeVisible();
+  await expect(page.getByText("Tea")).toBeVisible();
   await expect(page.getByText(/Mint \+/)).toBeVisible();
+  await page.locator("summary").filter({hasText:"Close unpaid"}).click();
   await expect(button("Close unpaid")).toBeDisabled();
-  page.once("dialog", dialog => dialog.dismiss());
   await button("Cash").click();
+  await expect(button("Cancel")).toBeFocused();
+  await page.keyboard.press("Enter");
   assert.equal(submitted.length,0);
-  page.on("dialog", dialog => dialog.accept());
   await button("Cash").click();
+  await confirmAction(page);
   await expect(page.getByText(/The bill changed/)).toBeVisible();
   assert.equal(submitted.length,1);
   await button("Review bill").last().click();
   await button("Card").click();
+  await confirmAction(page);
   await button("Retry confirmation").click();
   await expect(page.getByText("Session closed")).toBeVisible();
   assert.deepEqual(submitted[1],submitted[2]);
   assert.notEqual(submitted[0].key,submitted[1].key);
   assert.deepEqual(submitted[1].body,{tableId,visitId,generation:"2",expectedRevision:"3",billRevision:"3",amount:10000,confirmed:true,outcome:"paid",method:"card"});
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await button("Review bill").click();
   await expect(page.getByText("Table available")).toBeVisible();
   isolated.assertIsolated();
 });
@@ -1933,7 +1936,7 @@ for (const outcome of ["paid","zero","unpaid"]) {
     const mock = (path,json) => page.route("**"+path,route=>route.fulfill({json}));
     await mock("/api/me",{user:{name:"Staff"}});
     await mock("/api/admin/catalog",{revision:0});
-    await mock("/api/admin/tables",{tables:ids.map((id,i)=>({id,label:String(5+i),qrStatus:"active",qrVersion:1,isActive:true}))});
+    await mockTables(page,ids);
     await page.route("**/api/admin/settlement?*",route=>{
       if (!session) return route.fulfill({status:401,json:{error:"authentication_required"}});
       const tableId = new URL(route.request().url()).searchParams.get("tableId");
@@ -1941,7 +1944,7 @@ for (const outcome of ["paid","zero","unpaid"]) {
       const scope = tableId===firstOrderId ? session : 9;
       return route.fulfill({headers:recoveryHeaders(scope),json:tableId===secondOrderId ? null : {
         tableId, visitId:calls.length ? secondOrderId : visitId, generation:calls.length?"4":"2", label:"5",
-        expectedRevision:"7",billRevision:"5",outstanding:amount,accepted:amount,eligible:true,rounds:[],page:0,count:1,
+        expectedRevision:"7",billRevision:"5",pending:0,outstanding:amount,accepted:amount,eligible:true,rounds:[],page:0,count:1,
       }});
     });
     await page.route("**/api/admin/settlement",route=>{
@@ -1950,23 +1953,25 @@ for (const outcome of ["paid","zero","unpaid"]) {
       if (calls.length===1) return route.abort("failed");
       return route.fulfill({json:{resourceId:visitId,status:200,revision:"8"}});
     });
-    page.on("dialog",dialog=>dialog.accept());
-    const tab = page.getByRole("tab",{name:"Saved tables"});
+    const close = () => page.keyboard.press("Escape");
     const button = name=>page.getByRole("button",{name,exact:true});
-    const toggle = i=>page.locator("article").nth(i).getByRole("button",{name:"Review bill"}).first().click();
+    const toggle = i=>page.locator("[data-service-table]").nth(i).click();
     await page.goto("/staff/tables");
-    await tab.click();
     await toggle(0);
+    if (outcome==="unpaid") await page.locator("summary").filter({hasText:"Close unpaid"}).click();
     if (outcome==="unpaid") await page.getByLabel("Reason for unpaid departure").fill("private departure reason");
     await button({paid:"Cash",zero:"Close zero balance",unpaid:"Close unpaid"}[outcome]).click();
+    await confirmAction(page);
     const retry = button("Retry confirmation");
     await expect(retry).toBeVisible();
-    await toggle(0);
+    await close();
     await toggle(0);
     await expect(retry).toBeVisible({timeout:3000});
+    await close();
     await toggle(1);
     await expect(page.getByText("Table available")).toBeVisible();
     await expect(retry).toHaveCount(0);
+    await close();
     await toggle(0);
     await expect(retry).toBeVisible();
     const saved = await page.evaluate(()=>JSON.stringify(sessionStorage));
@@ -1979,7 +1984,6 @@ for (const outcome of ["paid","zero","unpaid"]) {
     for (const current of [0,2,1]) {
       session=current;
       await page.reload();
-      await tab.click();
       await toggle(0);
       if (!session) await expect(page.getByText(/Unable to verify/)).toBeVisible();
       else if (session===2) await expect(button(outcome==="zero"?"Close zero balance":"Cash")).toBeVisible();
@@ -1994,7 +1998,6 @@ for (const outcome of ["paid","zero","unpaid"]) {
     assert.equal(JSON.parse(calls[1].body).visitId,visitId);
     if (outcome==="unpaid") assert.equal(JSON.parse(calls[1].body).reason,"private departure reason");
     await page.reload();
-    await tab.click();
     await toggle(0);
     await expect(button(outcome==="zero"?"Close zero balance":"Cash")).toBeVisible();
     await expect(retry).toHaveCount(0);
@@ -2133,7 +2136,7 @@ for (const retry of [false, true]) {
       return route.fulfill({ json: { table: created, url: baseURL + "/t/" + tokenA } });
     });
     const read = page.waitForRequest("**/api/admin/tables");
-    await page.goto("/staff/tables");
+    await page.goto("/staff/tables?manage=1");
     await read;
     if (retry) {
       const button = page.getByRole("button", { name: "Retry loading" });
@@ -2189,7 +2192,7 @@ test("table navigation ignores an abandoned read", async ({ isolated }) => {
     await gate.promise;
     await route.fulfill({ json: { tables: [] } });
   });
-  await Promise.all([page.waitForRequest("**/api/admin/tables"), page.goto("/staff/tables")]);
+  await Promise.all([page.waitForRequest("**/api/admin/tables"), page.goto("/staff/tables?manage=1")]);
   await page.goto("/menu");
   gate.resolve();
   await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
@@ -2213,7 +2216,7 @@ test("generated and rotated QR values survive narrow layouts, copy, print and do
   await page.route("**/api/admin/tables/*/rotate", route => route.fulfill({ json: { qrVersion: 2, url: rotated } }));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/staff/tables");
+  await page.goto("/staff/tables?manage=1");
   await page.getByRole("textbox", { name: "Table label" }).fill(table.label);
   await page.getByRole("button", { name: "Add table" }).click();
   const code = page.locator("[data-table-qr-code] svg");
@@ -2274,7 +2277,7 @@ test("French table failure offers retry without announcing an empty list", async
     ? { status: 503, json: { error: "Unavailable" } }
     : { json: { tables: [] } }));
   await page.setViewportSize({ width: 320, height: 710 });
-  await page.goto("/staff/tables");
+  await page.goto("/staff/tables?manage=1");
   await page.getByRole("tab", { name: "Tables enregistrées" }).click();
   const alert = page.getByRole("main").getByRole("alert");
   await expect(alert).toContainText("Impossible de charger la liste des tables");
@@ -2305,5 +2308,502 @@ test("French price review keeps its instructions and action localized on mobile"
   await expect(review).toContainText("Les prix de la version 1 doivent être vérifiés.");
   await expect(review.getByRole("button", { name: "J’ai vérifié tous les prix en TND" })).toBeVisible();
   assert.equal(await review.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  isolated.assertIsolated();
+});
+
+async function workspace(isolated, language = "en") {
+  const page = await isolated.context.newPage();
+  await isolated.context.addCookies([{ name: "clickmenu-admin-language", value: language, url: baseURL }]);
+  const start = Date.UTC(2026, 11, 15, 11, 0);
+  const tables = ["5", "6", "7", "8", "9", "10", "11", "12", "13"].map((label, i) => ({
+    id: firstOrderId.slice(0, -1) + (i + 1),
+    label,
+    qrStatus: i === 5 ? "inactive" : "active",
+    qrVersion: 1,
+    isActive: i !== 5,
+    occupied: i % 3 !== 1,
+    visitId: i % 3 === 1 ? null : secondOrderId,
+    generation: "2",
+    revision: "7",
+    billRevision: "5",
+    requested: i === 0,
+    startedAt: start + i * 180000,
+    count: 2,
+    unfinished: i === 2 ? 1 : 0,
+    pending: i === 2 ? 3000 : 0,
+    accepted: i === 3 ? 0 : 12500,
+  }));
+  const state = { fail: false, revision: "7", posts: [], reset: [], lost: false };
+  const mock = (path, json) => page.route("**" + path, (r) => r.fulfill({ json }));
+  await mock("/api/me", { user: { name: "Staff" } });
+  await mock("/api/admin/catalog", { revision: 0 });
+  await mock("/api/admin/tables", { tables });
+  await page.route("**/api/admin/tables/overview*", (r) =>
+    state.fail
+      ? r.fulfill({ status: 503, json: {} })
+      : r.fulfill({
+          json: {
+            serverTime: start + 2700000,
+            nextCursor: null,
+            tables: tables.map((t) => ({ ...t, tableId: t.id })),
+          },
+        }),
+  );
+  await page.route("**/api/admin/settlement?*", (r) => {
+    const id = new URL(r.request().url()).searchParams.get("tableId");
+    const t = tables.find((t) => t.id === id);
+    const zero = t.accepted === 0;
+    return r.fulfill({
+      headers: recoveryHeaders(Number(id.slice(-1))),
+      json: t.occupied
+        ? {
+            ...t,
+            tableId: id,
+            expectedRevision: state.revision,
+            outstanding: t.accepted,
+            page: 0,
+            eligible: !t.unfinished,
+            rounds: [
+              {
+                number: 1,
+                status: "completed",
+                items: [
+                  {
+                    name: zero ? "Water" : "Chakchouka",
+                    quantity: 1,
+                    unit: zero ? 0 : t.unfinished ? 12500 : 9500,
+                    total: zero ? 0 : t.unfinished ? 12500 : 9500,
+                    options: zero ? [] : [{ name: "Harissa", price: 500 }],
+                  },
+                ],
+              },
+              {
+                number: 2,
+                status: t.unfinished ? "pending" : "completed",
+                items: [
+                  { name: "Thé à la menthe", quantity: 2, unit: zero ? 0 : 1500, total: zero ? 0 : 3000, options: [] },
+                ],
+              },
+            ],
+          }
+        : null,
+    });
+  });
+  await page.route("**/api/admin/settlement", (r) => {
+    state.posts.push(r.request().postDataJSON());
+    return state.lost ? r.abort() : r.fulfill({ json: { resourceId: secondOrderId } });
+  });
+  await page.route("**/api/admin/ownership/reset*", (r) => {
+    if (r.request().method() === "POST") state.reset.push(r.request().postDataJSON());
+    return r.fulfill({
+      json: { tableId: firstOrderId, visitId: secondOrderId, generation: "2", expectedRevision: state.revision },
+    });
+  });
+  return { page, state, tables };
+}
+
+function mockTables(page, ids) {
+  return page.route("**/api/admin/tables/overview*", (r) =>
+    r.fulfill({
+      json: {
+        tables: ids.map((tableId, i) => ({
+          tableId,
+          label: String(5 + i),
+          qrStatus: "active",
+          occupied: i === 0,
+          accepted: 10000,
+          count: 1,
+          unfinished: 0,
+          startedAt: null,
+          visitId: secondOrderId,
+        })),
+        serverTime: Date.now(),
+        nextCursor: null,
+      },
+    }),
+  );
+}
+
+async function confirmAction(page) {
+  const dialog = page.locator('[data-slot="dialog-content"]');
+  await expect(dialog.getByRole("button").first()).toBeFocused();
+  await dialog.getByRole("button").last().click();
+}
+
+test("Workspace responsive service, bill and safe keyboard confirmation", async ({ isolated }) => {
+  test.setTimeout(120000);
+  for (const lang of ["en", "fr", "ar"]) {
+    const { page, state } = await workspace(isolated, lang);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/staff/tables");
+    const cards = page.locator("[data-service-table]");
+    const sheet = page.locator('[data-slot="sheet-content"]');
+    const dialog = page.locator('[data-slot="dialog-content"]');
+    await expect(cards).toHaveCount(9);
+    for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: width > 500 ? 940 : 820 });
+      const fits = async () =>
+        assert.deepEqual(
+          await page.evaluate(() =>
+            [
+              document.documentElement,
+              ...document.querySelectorAll(
+                '[data-slot="sheet-content"],[data-slot="dialog-content"],[data-service-table],.money',
+              ),
+            ]
+              .filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth)
+              .map((e) => e.outerHTML.slice(0, 100)),
+          ),
+          [],
+        );
+      await fits();
+      await cards.first().click();
+      await expect(sheet.getByText("Chakchouka")).toBeVisible();
+      await fits();
+      const box = await sheet.boundingBox();
+      assert.equal(lang === "ar" ? box.x : box.x + box.width, lang === "ar" ? 0 : width);
+      if (width <= 430) assert.equal(box.width, width);
+      await sheet.locator("fieldset button").first().click();
+      await expect(dialog.getByRole("button").first()).toBeFocused();
+      await fits();
+      await page.keyboard.press("Shift+Tab");
+      await expect(dialog.getByRole("button").last()).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(cards.first()).toBeFocused();
+    }
+    assert.equal(state.posts.length, 0);
+
+    await page.close();
+  }
+  isolated.assertIsolated();
+});
+
+test("Workspace recovery, blocking work, reset and overview interruption", async ({ isolated }) => {
+  const { page, state } = await workspace(isolated);
+  await page.setViewportSize({ width: 375, height: 820 });
+  await page.goto("/staff/tables");
+  const cards = page.locator("[data-service-table]");
+  const close = async () => {
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
+  };
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await cards.nth(1).click();
+  await expect(page.getByText("Table available")).toBeVisible();
+  await close();
+  await cards.nth(2).click();
+  await expect(page.getByText(/Unfinished orders/)).toBeVisible();
+  await expect(button("Card")).toHaveCount(0);
+  await close();
+  await cards.nth(3).click();
+  await button("Close zero balance").click();
+  await confirmAction(page);
+  await expect(page.getByText("Session closed")).toBeVisible();
+  assert.equal(state.posts[0].amount, 0);
+  await close();
+  await cards.first().click();
+  await page.locator("summary").filter({ hasText: "Reset ordering device" }).click();
+  await button("Reset ordering device").click();
+  await confirmAction(page);
+  await expect(page.getByText(/Ordering device reset/)).toBeVisible();
+  assert.deepEqual(state.reset, [
+    { tableId: firstOrderId, visitId: secondOrderId, generation: "2", expectedRevision: "7", confirmed: true },
+  ]);
+  await close();
+  await cards.first().click();
+  await page.locator("summary").filter({ hasText: "Close unpaid" }).click();
+  await page.getByLabel("Reason for unpaid departure").fill("Guests left before paying");
+  await button("Close unpaid").click();
+  state.lost = true;
+  await confirmAction(page);
+  await expect(button("Retry confirmation")).toBeVisible();
+  await close();
+  state.fail = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText(/may be out of date/)).toBeVisible();
+  await expect(cards).toHaveCount(9);
+  await page.reload();
+  await expect(page.getByText("Table status unavailable")).toBeVisible();
+  await expect(cards).toHaveCount(0);
+  state.fail = false;
+  await button("Retry loading").click();
+  await expect(cards).toHaveCount(9);
+  await page.getByRole("link", { name: "Manage", exact: true }).click();
+  await page.getByRole("tab", { name: "Saved tables" }).click();
+  await expect(page.locator("article")).toHaveCount(9);
+  isolated.assertIsolated();
+});
+
+test("Workspace pages retain whole totals and stale confirmations cannot target a new bill", async ({ isolated }) => {
+  const { page, state, tables } = await workspace(isolated);
+  let reads = 0;
+  const routes = [];
+  let label = "Terrasse côté jardin طاولة 12 · Patio";
+  await page.route("**/api/admin/tables/overview*", (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    routes.push(cursor);
+    const table = cursor ? tables[1] : { ...tables[0], label };
+    return route.fulfill({
+      json: {
+        serverTime: Date.now(),
+        nextCursor: cursor ? null : "more",
+        tables: [{ ...table, tableId: table.id, accepted: 123456789, count: 11 }],
+      },
+    });
+  });
+  await page.route("**/api/admin/settlement?*", (route) => {
+    reads++;
+    const index = Number(new URL(route.request().url()).searchParams.get("page"));
+    return route.fulfill({
+      headers: recoveryHeaders(1),
+      json: {
+        tableId: firstOrderId,
+        visitId: secondOrderId,
+        generation: "2",
+        expectedRevision: "7",
+        billRevision: state.revision,
+        label,
+        accepted: 123456789,
+        pending: 0,
+        outstanding: 123456789,
+        eligible: true,
+        count: 11,
+        page: index,
+        unfinished: 0,
+        rounds: Array.from({ length: index ? 1 : 10 }, (_, i) => ({
+          number: index * 10 + i + 1,
+          status: "completed",
+          items: [
+            {
+              name: "Crème brûlée à la fleur d’oranger · زهر البرتقال",
+              quantity: 1,
+              unit: index ? 123456789 : 0,
+              total: index ? 123456789 : 0,
+              options: [],
+            },
+          ],
+        })),
+      },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 710 });
+  await page.goto("/staff/tables");
+  const btn = (name) => page.getByRole("button", { name, exact: true });
+  await btn("Next").click();
+  await expect(page.getByText("Table 6", { exact: true })).toBeVisible();
+  await btn("Previous").click();
+  await expect(page.getByText(label)).toBeVisible();
+  assert.ok(routes.includes("more"));
+  assert.equal(reads, 0);
+  await page.locator("[data-service-table]").click();
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  const total = sheet.locator("strong .money");
+  await expect(total).toHaveText(/123.*456\.789 TND/);
+  await btn("Next").click();
+  await expect(sheet.getByText("Round 11")).toBeVisible();
+  await expect(total).toHaveText(/123.*456\.789 TND/);
+  await expect(btn("Previous")).toBeVisible();
+  label = "Upper terrace";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(sheet.locator('[data-slot="sheet-title"]')).toHaveText(label);
+  await btn("Review bill").click();
+  await expect(sheet.getByText("Round 11")).toBeVisible();
+  await btn("Other").click();
+  await expect(btn("Cancel")).toBeFocused();
+  const assertBillFits = async () =>
+    assert.equal(
+      await page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            '[data-slot="sheet-content"],[data-slot="dialog-content"],[data-slot="sheet-content"] div,[data-slot="dialog-content"] button',
+          ),
+        ].every((e) => e.scrollWidth <= e.clientWidth),
+      ),
+      true,
+    );
+  await assertBillFits();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await assertBillFits();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "";
+  });
+  state.revision = "8";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText(/The bill changed/)).toBeVisible();
+  await expect(btn("Cancel")).toHaveCount(0);
+  assert.equal(state.posts.length, 0);
+  await btn("Review bill").click();
+  state.revision = "9";
+  await page.locator("summary").filter({ hasText: "Reset ordering device" }).click();
+  await btn("Reset ordering device").click();
+  await expect(page.getByText(/The bill changed/)).toBeVisible();
+  assert.equal(state.reset.length, 0);
+  isolated.assertIsolated();
+});
+
+test("Workspace duplicate confirmation and bill-request refresh keep one target", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated);
+  await page.setViewportSize({ width: 375, height: 820 });
+  await page.goto("/staff/tables");
+  const cards = page.locator("[data-service-table]");
+  await expect(cards.first()).toContainText("Bill requested");
+  const previous = await cards.nth(1).boundingBox();
+  tables[0].requested = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(cards.first().getByText("Bill requested")).toBeHidden();
+  assert.deepEqual(await cards.nth(1).boundingBox(), previous);
+  const calls = [];
+  const gate = Promise.withResolvers();
+  await page.route("**/api/admin/settlement", async (route) => {
+    calls.push(route.request().postDataJSON());
+    await gate.promise;
+    await route.fulfill({ json: { resourceId: secondOrderId } });
+  });
+  await cards.first().click();
+  await page.getByRole("button", { name: "Cash" }).click();
+  const confirm = page.locator('[data-slot="dialog-content"] button').last();
+  await confirm.evaluate((button) => {
+    button.click();
+    button.click();
+  });
+  await expect.poll(() => calls.length).toBe(1);
+  gate.resolve();
+  await expect(page.getByText("Session closed")).toBeVisible();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "cash");
+  isolated.assertIsolated();
+});
+
+test("Workspace legacy management requires no operational reads", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await staffFixture(page);
+  await page.route("**/api/admin/tables", (route) => route.fulfill({ json: { tables: [] } }));
+  await page.goto("/legacy/tables");
+  await expect(page.getByRole("button", { name: "Add table" })).toBeVisible();
+  await expect(page.locator("[data-service-table]")).toHaveCount(0);
+  isolated.assertIsolated();
+});
+
+test("Workspace distinguishes empty, rate limited and expired access", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated);
+  let status = 200,
+    empty = true,
+    reads = 0;
+  await page.route("**/api/admin/tables/overview*", (r) => {
+    reads++;
+    return r.fulfill({
+      status,
+      headers: status === 429 ? { "Retry-After": "30" } : {},
+      json: {
+        tables: empty ? [] : tables.map((t) => ({ ...t, tableId: t.id })),
+        serverTime: Date.now(),
+        nextCursor: null,
+      },
+    });
+  });
+  await page.goto("/staff/tables");
+  await expect(page.getByText(/No tables yet/)).toBeVisible();
+  empty = false;
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await refresh();
+  const cards = page.locator("[data-service-table]");
+  await expect(cards).toHaveCount(9);
+  status = 429;
+  await refresh();
+  await expect(page.getByText(/may be out of date/)).toBeVisible();
+  const count = reads;
+  await page.getByRole("button", { name: "Retry loading" }).click();
+  await refresh();
+  assert.equal(reads, count);
+  status = 200;
+  await page.reload();
+  await cards.first().click();
+  await expect(page.getByRole("button", { name: "Cash" })).toBeVisible();
+  status = 401;
+  await refresh();
+  await expect(page.getByText("Table status unavailable")).toBeVisible();
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  isolated.assertIsolated();
+});
+
+test("Table rename updates the mounted drawer without rebinding a confirmation or recovery", async ({ isolated }) => {
+  const { page, tables, state } = await workspace(isolated);
+  const table = tables[0];
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  const title = sheet.locator('[data-slot="sheet-title"]');
+  const dialog = page.locator('[data-slot="dialog-content"]');
+  const button = (name) => sheet.getByRole("button", { name, exact: true });
+  await page.goto("/staff/tables");
+  await page.locator("[data-service-table]").first().click();
+  await expect(title).toHaveText("Table 5");
+  await expect(button("Cash")).toBeVisible();
+  const mounted = await sheet.locator("section[aria-busy]").elementHandle();
+
+  // Another staff client edits the persisted label seen by both protected reads.
+  table.label = "Terrace";
+  await refresh();
+  await button("Review bill").click();
+  await button("Cash").click();
+  await expect(dialog.getByRole("heading")).toContainText("Terrace");
+  await expect(title).toHaveText("Terrace");
+  table.label = "Garden";
+  await refresh();
+  await expect(dialog).toHaveCount(0);
+  await expect(title).toHaveText("Garden");
+  await expect(page.getByText(/The bill changed/)).toBeVisible();
+  assert.equal(state.posts.length, 0);
+
+  await button("Review bill").click();
+  await button("Card").click();
+  state.lost = true;
+  await confirmAction(page);
+  await expect(button("Retry confirmation")).toBeVisible();
+  const saved = () => page.evaluate(() => JSON.stringify(sessionStorage));
+  const original = await saved();
+  assert.equal(original.includes("Garden"), false);
+  table.label = "Patio";
+  await refresh();
+  await expect(title).toHaveText("Patio");
+  await expect(sheet.getByText(/Previous confirmation · Garden/)).toBeVisible();
+  table.visitId = firstOrderId;
+  table.generation = "4";
+  table.label = "Patio North";
+  await refresh();
+  await expect(title).toHaveText("Patio North");
+  await expect(sheet.getByText(/Previous confirmation · Garden/)).toBeVisible();
+  assert.equal(await mounted.evaluate((node) => node.isConnected), true);
+  assert.equal(await saved(), original);
+  assert.equal(state.posts.length, 1);
+  state.lost = false;
+  await button("Retry confirmation").click();
+  await expect(sheet.getByText("Session closed")).toBeVisible();
+  assert.equal(state.posts[0].visitId, secondOrderId);
+  assert.deepEqual(state.posts[1], state.posts[0]);
+  isolated.assertIsolated();
+});
+
+test("Table rename survives a failed overview and wraps a long Arabic label", async ({ isolated }) => {
+  const { page, tables, state } = await workspace(isolated, "ar");
+  await page.setViewportSize({ width: 320, height: 820 });
+  await page.goto("/staff/tables");
+  await page.locator("[data-service-table]").first().click();
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  const title = sheet.locator('[data-slot="sheet-title"]');
+  await expect(sheet.getByText("Chakchouka")).toBeVisible();
+  state.fail = true;
+  tables[0].label = "الشرفة المطلة على الحديقة · Terrace 5";
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator("main [role=alert]")).toBeAttached();
+  await expect(title).toHaveText("طاولة 5");
+  state.fail = false;
+  await expect(title).toHaveText(tables[0].label, { timeout: 12000 });
+  assert.equal(await sheet.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
+  assert.equal(state.posts.length, 0);
   isolated.assertIsolated();
 });

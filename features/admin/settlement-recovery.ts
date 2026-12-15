@@ -1,4 +1,4 @@
-export type SettlementAttempt = { body: string; key: string };
+export type SettlementAttempt = { body: string; key: string; label?: string };
 
 // Only the authorized table read supplies the key. Keep it in memory and
 // persist just the random IV and authenticated ciphertext in this tab.

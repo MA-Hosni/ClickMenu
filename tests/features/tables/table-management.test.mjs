@@ -760,7 +760,7 @@ describe("public table menu loading", () => {
   it("retires the manual QR page and leaves no reachable legacy QR generator", () => {
     const route = readFileSync(new URL("../../../app/admin/qr/page.tsx", import.meta.url), "utf8");
     const redirect = readFileSync(new URL("../../../components/admin/qr/QrPage.tsx", import.meta.url), "utf8");
-    assert.match(redirect, /redirect\(["']\/admin\/tables["']\)/);
+    assert.match(redirect, /redirect\(["']\/admin\/tables\?manage=1["']\)/);
     assert.doesNotMatch(route, /QrPanel/);
     assert.throws(() => readFileSync(new URL("../../../components/admin/qr/QrPanel.tsx", import.meta.url), "utf8"));
   });

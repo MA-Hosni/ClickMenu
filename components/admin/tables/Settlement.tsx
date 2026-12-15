@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "../../ui/dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { settlementRecovery, type SettlementAttempt } from "../../../features/admin/settlement-recovery";
 import { useAdmin } from "../../../features/admin/AdminProvider";
@@ -11,9 +13,35 @@ import { Input } from "../../ui/input";
 
 type Review = NonNullable<Awaited<ReturnType<typeof reviewSettlement>>>;
 
-export default function Settlement({ tableId }: { tableId: string }) {
+type Method = "cash" | "card" | "other";
+type Confirmation = { attempt: SettlementAttempt; outcome: "paid" | "unpaid" | "zero" | "reset"; detail: string };
+
+export default function Settlement({
+  tableId,
+  startedAt,
+  visitId,
+  refresh,
+}: {
+  tableId: string;
+  startedAt: number | null;
+  visitId: string | null;
+  refresh: () => Promise<number>;
+}) {
   const { operationalReads, t, uiLanguage } = useAdmin();
   const copy = t.settlement;
+  const c = t.service;
+  const cancel = useRef<HTMLButtonElement>(null);
+  const [confirmation, setConfirmation] = useState<Confirmation>();
+  const [prior, setPrior] = useState<{
+    label?: string;
+    visitId: string;
+    amount: number;
+    outcome: "paid" | "unpaid" | "zero";
+    method?: Method;
+    reason?: string;
+  }>();
+  const [receipt, setReceipt] = useState("");
+  const [resetMessage, setResetMessage] = useState<"resetDone" | "unowned" | "failed">();
   const money = (value: number) => formatTndPrice(value, uiLanguage);
   const [review, setReview] = useState<Review | null>();
   const [reason, setReason] = useState("");
@@ -24,59 +52,96 @@ export default function Settlement({ tableId }: { tableId: string }) {
   const sending = useRef(false);
   const sequence = useRef(0);
   const displayed = useRef<Review | null>(null);
+  const resumePage = useRef(0);
   const blocked = useRef(false);
 
-  const fetchReview = useCallback((page: number) =>
-    fetch(`/api/admin/settlement?tableId=${tableId}&page=${page}`, {
-      cache: "no-store", signal: AbortSignal.timeout(8000),
-    }), [tableId]);
+  const fetchReview = useCallback(
+    (page: number) =>
+      fetch(`/api/admin/settlement?tableId=${tableId}&page=${page}`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      }),
+    [tableId],
+  );
 
-  const read = useCallback(async (page = 0, background = false) => {
-    if (sending.current || (background && blocked.current)) return 0;
-    const version = ++sequence.current;
-    try {
-      const response = await fetchReview(page);
-      if (!response.ok) {
-        if (version === sequence.current) {
+  const read = useCallback(
+    async (page = 0, background = false) => {
+      if (sending.current) return 0;
+      if (background && blocked.current) return 0;
+      resumePage.current = 0;
+      const version = ++sequence.current;
+      try {
+        const response = await fetchReview(page);
+        if (version !== sequence.current) return 0;
+        if (!response.ok) {
+          setPrior(undefined);
+          setRetry(null);
+          setConfirmation(undefined);
           setReview(undefined);
           setMessage(response.status === 409 ? "changed" : "failed");
+          return Number(response.headers.get("Retry-After")) * 1000 || 5000;
         }
-        return Number(response.headers.get("Retry-After")) * 1000 || 5000;
-      }
-      const next: Review | null = await response.json();
-      if (version !== sequence.current) return 0;
-      recovery.current = settlementRecovery(response.headers);
-      const pending = recovery.current.read();
-      if (pending) {
-        blocked.current = true;
-        setReview(undefined);
-        setMessage("uncertain");
-        setRetry(pending);
+        const next: Review | null = await response.json();
+        if (version !== sequence.current) return 0;
+        const vault = settlementRecovery(response.headers);
+        if (recovery.current && recovery.current.scope !== vault.scope) {
+          setReceipt("");
+          throw new Error();
+        }
+        recovery.current = vault;
+        const pending = recovery.current.read();
+        if (pending) {
+          const saved = await vault.open(pending);
+          if (version !== sequence.current) return 0;
+          setPrior({ ...JSON.parse(saved.body), label: saved.label });
+          setConfirmation(undefined);
+          blocked.current = false;
+          setReview(undefined);
+          setMessage("uncertain");
+          setRetry(pending);
+          return 0;
+        }
+        setPrior(undefined);
+        setRetry(null);
+        const old = displayed.current;
+        if (old) {
+          const changedBill = !next ||
+            old.visitId !== next.visitId ||
+            old.expectedRevision !== next.expectedRevision ||
+            old.generation !== next.generation ||
+            old.outstanding !== next.outstanding ||
+            old.billRevision !== next.billRevision;
+          if (changedBill || old.label !== next.label) {
+            // A rename still requires explicit review, but the same bill keeps its page.
+            if (!changedBill) resumePage.current = old.page;
+            setConfirmation(undefined);
+            blocked.current = true;
+            displayed.current = null;
+            setReview(undefined);
+            setReason("");
+            setMessage("changed");
+            return 0;
+          }
+        }
+        if (!next || !old) setReason("");
+        displayed.current = next;
+        setReview(next);
+        setMessage(null);
+        blocked.current = false;
         return 0;
+      } catch {
+        if (version === sequence.current) {
+          setConfirmation(undefined);
+          setPrior(undefined);
+          setRetry(null);
+          setReview(undefined);
+          setMessage("failed");
+        }
+        return 5000;
       }
-      const old = displayed.current;
-      if (old && next && (old.visitId !== next.visitId || old.expectedRevision !== next.expectedRevision || old.billRevision !== next.billRevision)) {
-        blocked.current = true;
-        displayed.current = null;
-        setReview(undefined);
-        setReason("");
-        setMessage("changed");
-        return 0;
-      }
-      if (!next || !old) setReason("");
-      displayed.current = next;
-      setReview(next);
-      setMessage(null);
-      blocked.current = false;
-      return 0;
-    } catch {
-      if (version === sequence.current) {
-        setReview(undefined);
-        setMessage("failed");
-      }
-      return 5000;
-    }
-  }, [fetchReview]);
+    },
+    [fetchReview],
+  );
 
   useEffect(() => {
     const requests = sequence;
@@ -97,6 +162,7 @@ export default function Settlement({ tableId }: { tableId: string }) {
     blocked.current = true;
     const version = ++sequence.current;
     setBusy(true);
+    setConfirmation(undefined);
     let record = retry;
     try {
       if (attempt) record = await vault.save(attempt);
@@ -105,6 +171,7 @@ export default function Settlement({ tableId }: { tableId: string }) {
         // Check the current session before decrypting any saved financial data.
         const access = await fetchReview(0);
         if (!access.ok || access.headers.get("X-Settlement-Scope") !== vault.scope) {
+          setPrior(undefined);
           setRetry(null);
           setMessage("failed");
           return;
@@ -112,16 +179,23 @@ export default function Settlement({ tableId }: { tableId: string }) {
       }
       if (!record) throw new Error();
       if (version !== sequence.current) return;
-      const frozen = attempt ?? await vault.open(record);
+      const frozen = attempt ?? (await vault.open(record));
       // A remount may already have recovered this attempt. Never overwrite a
       // later record or substitute the table's current bill for the old one.
+      if (version !== sequence.current) return;
       if (vault.read() !== record) throw new Error();
       const response = await fetch("/api/admin/settlement", {
-        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": frozen.key,
-          "X-Settlement-Scope": vault.scope },
-        body: frozen.body, signal: AbortSignal.timeout(10000),
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": frozen.key,
+          "X-Settlement-Scope": vault.scope,
+        },
+        body: frozen.body,
+        signal: AbortSignal.timeout(10000),
       });
       if (response.status === 401 || response.status === 403) {
+        setPrior(undefined);
         setRetry(null);
         setMessage("failed");
         return;
@@ -130,10 +204,17 @@ export default function Settlement({ tableId }: { tableId: string }) {
       if (response.ok && (await response.json()).resourceId !== JSON.parse(frozen.body).visitId) throw new Error();
       if (version !== sequence.current) return;
       vault.clear(record);
+      setPrior(undefined);
+      if (response.ok) {
+        setReceipt(JSON.parse(frozen.body).visitId);
+        void refresh();
+      }
       setRetry(null);
       setMessage(response.ok ? "closed" : "changed");
-      blocked.current = !response.ok;
+      blocked.current = true;
     } catch {
+      if (record && attempt) setPrior({ ...JSON.parse(attempt.body), label: attempt.label });
+      blocked.current = !record;
       setMessage(record ? "uncertain" : "failed");
       setRetry(record);
     } finally {
@@ -145,67 +226,372 @@ export default function Settlement({ tableId }: { tableId: string }) {
     }
   }
 
-  function confirm(outcome: "paid" | "unpaid" | "zero", method?: "cash" | "card" | "other") {
+  function confirm(outcome: "paid" | "unpaid" | "zero", method?: Method) {
     if (!review?.eligible || busy || blocked.current || review !== displayed.current) return;
-    const { visitId, label, generation, expectedRevision, billRevision, outstanding: amount } = review;
-    const detail = method ? copy[method] : outcome === "unpaid" ? reason.trim() : "";
-    if (!window.confirm([t.dineInTable(label), copy[outcome], money(amount), detail].join("\n"))) return;
-    void send({
-      key: createDineInIdempotencyKey(),
-      body: JSON.stringify({ tableId, visitId, generation, expectedRevision, billRevision, amount, confirmed: true, outcome,
-        ...(method ? { method } : outcome === "unpaid" ? { reason: reason.trim() } : {}) }),
+    const { visitId, generation, expectedRevision, billRevision, outstanding: amount } = review;
+    setConfirmation({
+      outcome,
+      detail: method ? copy[method] : outcome === "unpaid" ? reason.trim() : "",
+      attempt: {
+        label: review.label,
+        key: createDineInIdempotencyKey(),
+        body: JSON.stringify({
+          tableId,
+          visitId,
+          generation,
+          expectedRevision,
+          billRevision,
+          amount,
+          confirmed: true,
+          outcome,
+          ...(method ? { method } : outcome === "unpaid" ? { reason: reason.trim() } : {}),
+        }),
+      },
     });
   }
 
+  async function reset(attempt?: SettlementAttempt) {
+    if (sending.current || !review || blocked.current) return;
+    sending.current = true;
+    const version = ++sequence.current;
+    setBusy(true);
+    setResetMessage(undefined);
+    setConfirmation(undefined);
+    const url = "/api/admin/ownership/reset";
+    try {
+      const response = await fetch(
+        attempt ? url : url + "?tableId=" + tableId,
+        attempt
+          ? {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "Idempotency-Key": attempt.key },
+              body: attempt.body,
+              signal: AbortSignal.timeout(10000),
+            }
+          : { cache: "no-store", signal: AbortSignal.timeout(8000) },
+      );
+      const context = await response.json();
+      if (version !== sequence.current) return;
+      if (!attempt && response.status === 404) return setResetMessage("unowned");
+      if (!response.ok && response.status !== 409) throw new Error();
+      if (
+        response.status === 409 ||
+        (!attempt &&
+          (context.tableId !== tableId ||
+            context.visitId !== review.visitId ||
+            context.generation !== review.generation ||
+            context.expectedRevision !== review.expectedRevision))
+      ) {
+        setMessage("changed");
+      } else if (!attempt) {
+        setConfirmation({
+          outcome: "reset",
+          detail: "",
+          attempt: {
+            key: createDineInIdempotencyKey(),
+            body: JSON.stringify({ ...context, confirmed: true }),
+          },
+        });
+        return;
+      } else {
+        setResetMessage("resetDone");
+        void refresh();
+      }
+      displayed.current = null;
+      blocked.current = true;
+      setReview(undefined);
+      setReason("");
+    } catch {
+      setResetMessage("failed");
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
+  const action =
+    confirmation &&
+    (confirmation.outcome === "reset"
+      ? c.reset
+      : confirmation.outcome === "paid"
+        ? c.record
+        : copy[confirmation.outcome]);
   return (
-    <section aria-busy={busy} className="mt-4 grid grid-cols-1 gap-3 text-sm">
-      {message && (
-        <p role="status" className={`rounded-md px-3 py-2 font-medium ${
-          message === "closed" ? "bg-admin-success-bg text-admin-on" :
-          message === "failed" ? "bg-admin-error-bg text-admin-error" :
-          "bg-admin-attention-bg text-admin-attention-ink"
-        }`}>
-          {copy[message]}
-        </p>
-      )}
-      {retry ? <Button disabled={busy} onClick={() => void send()}>{copy.retry}</Button>
-        : review === undefined ? message
-          ? <Button onClick={() => void read()}>{copy.review}</Button>
-          : <p role="status">{t.tablesLoading}</p>
-        : review === null ? <p role="status">{copy.available}</p>
-        : <>
-          <strong>{t.dineInTable(review.label)}{review.requested && <> · {t.billRequested}</>}</strong>
-          {review.rounds.map(round => (
-            <div className="border-b border-admin-line pb-2" key={round.number}>
-              <b>{copy.round} {round.number} · {t.dineInStatus[round.status as keyof typeof t.dineInStatus]}</b>
-              {round.items.map((item, index) => (
-                <div key={index} className="my-1">
-                  {item.name} · {item.quantity} × <bdi className="money">{money(item.unit)}</bdi> = <bdi className="money">{money(item.total)}</bdi>
-                  {item.options.map((option, i) => <div key={i} className="text-admin-muted">{option.name} +<bdi className="money">{money(option.price)}</bdi></div>)}
-                </div>
-              ))}
-            </div>
-          ))}
-          <div className="flex flex-wrap gap-2">
-            {review.page > 0 && <Button disabled={busy} onClick={() => void read(review.page - 1)}>{copy.previous}</Button>}
-            {(review.page + 1) * 10 < review.count && <Button disabled={busy} onClick={() => void read(review.page + 1)}>{copy.next}</Button>}
+    <section aria-busy={busy} className="flex min-h-0 flex-1 flex-col text-sm">
+      <div className="grid max-h-[35dvh] shrink-0 gap-1 overflow-y-auto border-b border-admin-line bg-admin-panel px-5 py-2">
+        {review && (
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
+            <span>
+              {c.occupied}
+              {startedAt !== null && visitId === review.visitId && (
+                <>
+                  {" "}
+                  · {c.start}{" "}
+                  <bdi>
+                    {new Date(startedAt).toLocaleTimeString(uiLanguage, {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      timeZone: "Africa/Tunis",
+                    })}
+                  </bdi>
+                </>
+              )}
+            </span>
+            <strong className={review.requested ? "text-admin-attention-ink" : "font-normal text-admin-muted"}>
+              {review.requested ? t.billRequested : c.noRequest}
+            </strong>
           </div>
-          <p>{copy.accepted} · <bdi className="money">{money(review.accepted)}</bdi></p>
-          <strong className="text-lg">{copy.outstanding} · <bdi className="money">{money(review.outstanding)}</bdi></strong>
-          {!review.eligible ? <p role="status">{copy.unfinished} · {review.unfinished}</p>
-            : review.outstanding === 0 ? <Button disabled={busy} onClick={() => confirm("zero")}>{copy.zero}</Button>
-            : <>
-              <p>{copy.paid}</p>
-              <div className="flex flex-wrap gap-2">
-                {(["cash", "card", "other"] as const).map(method =>
-                  <Button key={method} disabled={busy} onClick={() => confirm("paid", method)}>{copy[method]}</Button>)}
+        )}
+        {review === null && <p role="status">{copy.available}</p>}
+        {busy && <p role="status">{c.sending}</p>}
+        {!busy && message && (
+          <div
+            role="status"
+            className={`rounded-md p-3 font-medium ${
+              message === "closed"
+                ? "bg-admin-success-bg text-admin-on"
+                : message === "failed"
+                  ? "bg-admin-error-bg text-admin-error"
+                  : "bg-admin-attention-bg text-admin-attention-ink"
+            }`}
+          >
+            <p>{copy[message]}</p>
+            {message === "closed" && (
+              <p>
+                {c.released} · <bdi>{receipt.slice(0, 8)}</bdi>
+              </p>
+            )}
+          </div>
+        )}
+        {resetMessage && <p role="status">{resetMessage === "failed" ? copy.failed : c[resetMessage]}</p>}
+      </div>
+      <div
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        key={review?.page}
+      >
+        {retry ? (
+          <div className="grid gap-3 py-4">
+            {prior && (
+              <div>
+                <strong>
+                  {c.previous} · {prior.label && <>{t.dineInTable(prior.label)} · </>}
+                  <bdi>{prior.visitId.slice(0, 8)}</bdi>
+                </strong>
+                <p>
+                  {copy[prior.outcome]} · <bdi className="money">{money(prior.amount)}</bdi>
+                </p>
+                <p dir="auto">{prior.method ? copy[prior.method] : prior.reason}</p>
               </div>
-              <label>{copy.reason}
-                <Input disabled={busy} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} />
-              </label>
-              <Button disabled={busy || !reason.trim()} onClick={() => confirm("unpaid")}>{copy.unpaid}</Button>
-            </>}
-        </>}
+            )}
+            <Button className="min-h-11" disabled={busy} onClick={() => void send()}>
+              {copy.retry}
+            </Button>
+          </div>
+        ) : review === undefined ? (
+          message || resetMessage ? (
+            <Button
+              className="mt-4 min-h-11"
+              disabled={busy}
+              onClick={() => {
+                setResetMessage(undefined);
+                void read(resumePage.current);
+              }}
+            >
+              {copy.review}
+            </Button>
+          ) : (
+            <p role="status" className="py-4">
+              {t.tablesLoading}
+            </p>
+          )
+        ) : (
+          review && (
+            <>
+              {review.rounds.map((round) => (
+                <section className="border-b border-admin-line py-4" key={round.number}>
+                  <h3 className="mb-3 flex flex-wrap justify-between gap-1 font-sans text-sm font-semibold">
+                    {copy.round} {round.number}
+                    <span className={round.status === "pending" ? "text-admin-attention-ink" : "text-admin-muted"}>
+                      {t.dineInStatus[round.status as keyof typeof t.dineInStatus]}
+                    </span>
+                  </h3>
+                  {round.items.map((item, index) => (
+                    <div key={index} className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2">
+                      <div className="min-w-0 flex-[1_1_9rem]">
+                        <bdi className="font-medium">{item.name}</bdi>
+                        {item.options.map((option, i) => (
+                          <div key={i} className="text-admin-muted">
+                            {option.name} +<bdi className="money">{money(option.price)}</bdi>
+                          </div>
+                        ))}
+                        <div className="text-admin-muted">
+                          <bdi>
+                            {item.quantity} × <span className="money">{money(item.unit)}</span>
+                          </bdi>
+                        </div>
+                      </div>
+                      <span className="ms-auto">
+                        <bdi className="money font-semibold">{money(item.total)}</bdi>
+                      </span>
+                    </div>
+                  ))}
+                </section>
+              ))}
+              <div className="flex flex-wrap gap-2">
+                {review.page > 0 && (
+                  <Button
+                    className="mt-3 min-h-11"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void read(review.page - 1)}
+                  >
+                    {copy.previous}
+                  </Button>
+                )}
+                {(review.page + 1) * 10 < review.count && (
+                  <Button
+                    className="mt-3 min-h-11"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void read(review.page + 1)}
+                  >
+                    {copy.next}
+                  </Button>
+                )}
+              </div>
+              <details className="mt-3">
+                <summary className="cursor-pointer py-3 font-medium">{c.reset}</summary>
+                <p>{c.resetHelp}</p>
+                <Button className="mt-2 min-h-11" variant="outline" disabled={busy} onClick={() => void reset()}>
+                  {c.reset}
+                </Button>
+              </details>
+              {review.eligible && review.outstanding > 0 && (
+                <details>
+                  <summary className="cursor-pointer py-3 font-medium">{copy.unpaid}</summary>
+                  <label>
+                    {copy.reason}
+                    <Input
+                      className="my-2 min-h-11"
+                      disabled={busy}
+                      maxLength={500}
+                      value={reason}
+                      onChange={(event) => setReason(event.target.value)}
+                    />
+                  </label>
+                  <Button
+                    className="min-h-11"
+                    variant="outline"
+                    disabled={busy || !reason.trim()}
+                    onClick={() => confirm("unpaid")}
+                  >
+                    {copy.unpaid}
+                  </Button>
+                </details>
+              )}
+            </>
+          )
+        )}
+      </div>
+      {review && (
+        <div className="grid grid-cols-1 max-h-[48dvh] shrink-0 gap-2 overflow-y-auto border-t border-admin-line bg-admin-panel px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <div className="flex flex-wrap justify-between gap-x-2">
+            {t.dineInStatus.pending}
+            <bdi className="money">{money(review.pending)}</bdi>
+          </div>
+          <div className="flex flex-wrap justify-between gap-x-2">
+            {copy.accepted}
+            <bdi className="money">{money(review.accepted)}</bdi>
+          </div>
+          <strong className="flex flex-wrap justify-between gap-x-2 text-lg">
+            {copy.outstanding}
+            <bdi className="money text-[min(1em,9vw)]">{money(review.outstanding)}</bdi>
+          </strong>
+          {!review.eligible ? (
+            <p
+              role="status"
+              className="flex flex-wrap justify-between bg-admin-attention-bg p-3 text-admin-attention-ink"
+            >
+              {copy.unfinished} · {review.unfinished}
+              <Link prefetch={false} href="/admin/orders" className="font-semibold underline">
+                {t.navOrders}
+              </Link>
+            </p>
+          ) : review.outstanding === 0 ? (
+            <Button className="min-h-11" disabled={busy} onClick={() => confirm("zero")}>
+              {copy.zero}
+            </Button>
+          ) : (
+            <fieldset className="min-w-0">
+              <legend className="mb-2">{c.method}</legend>
+              <div className="flex flex-wrap gap-2">
+                {(["cash", "card", "other"] as const).map((method) => (
+                  <Button
+                    className="min-h-11 flex-1"
+                    key={method}
+                    disabled={busy}
+                    onClick={() => confirm("paid", method)}
+                  >
+                    {copy[method]}
+                  </Button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+        </div>
+      )}
+      <Dialog
+        open={!!confirmation}
+        onOpenChange={(open) => {
+          if (!open) setConfirmation(undefined);
+        }}
+      >
+        {confirmation && review && (
+          <DialogContent
+            lang={uiLanguage}
+            dir={uiLanguage === "ar" ? "rtl" : "ltr"}
+            initialFocus={cancel}
+            showCloseButton={false}
+            className="grid-cols-1 bg-admin-surface font-sans text-admin-ink max-sm:max-w-[calc(100%-2rem)] max-sm:p-[min(1rem,16px)] sm:max-w-md"
+          >
+            <DialogTitle className="font-sans text-lg">
+              {t.dineInTable(review.label)} · {confirmation.outcome === "reset" ? c.reset : copy[confirmation.outcome]}
+            </DialogTitle>
+            <DialogDescription>
+              {c.visit} · <bdi>{review.visitId.slice(0, 8)}</bdi>
+            </DialogDescription>
+            {confirmation.outcome === "reset" ? (
+              <p>{c.resetHelp}</p>
+            ) : (
+              <div>
+                <bdi className="money text-[min(1.25rem,8vw)] font-semibold">{money(review.outstanding)}</bdi>
+                <p dir="auto">{confirmation.detail}</p>
+              </div>
+            )}
+            <Button ref={cancel} variant="outline" className="min-h-11" onClick={() => setConfirmation(undefined)}>
+              {c.cancel}
+            </Button>
+            <Button
+              className="min-h-11 max-sm:px-2"
+              disabled={busy}
+              onClick={() =>
+                confirmation.outcome === "reset" ? void reset(confirmation.attempt) : void send(confirmation.attempt)
+              }
+            >
+              <span className="min-w-0">
+                {action} · {t.dineInTable(review.label)}
+                {confirmation.outcome !== "reset" && (
+                  <>
+                    {" "}
+                    · <bdi className="money text-[min(1em,7vw)]">{money(review.outstanding)}</bdi>
+                    {confirmation.outcome === "paid" && <> · {confirmation.detail}</>}
+                  </>
+                )}
+              </span>
+            </Button>
+          </DialogContent>
+        )}
+      </Dialog>
     </section>
   );
 }
