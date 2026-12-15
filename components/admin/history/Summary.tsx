@@ -50,6 +50,11 @@ export function Financials({ record, detail = false }: { record: Session; detail
           <bdi className="money text-base font-semibold">{formatTndPrice(value, language)}</bdi>
         </span>
       ))}
+      {record.outcome === "paid" && record.collected !== record.finalAmount && (
+        <span className="w-full text-end text-[0.8125rem] font-medium text-admin-attention-ink">
+          {h.collectionDifference}
+        </span>
+      )}
       {(detail || record.outstanding > 0) && (
         <span
           className={

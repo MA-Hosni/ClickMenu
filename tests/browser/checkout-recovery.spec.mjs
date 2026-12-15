@@ -4042,3 +4042,99 @@ for (const status of [401, 403])
   await expect(sheet).toHaveCount(0)
   isolated.assertIsolated()
 })
+
+test("E3 Tickets sends calendar dates unchanged and displays Tunis creation time", async ({ isolated }) => {
+  const { page, records } = await historyFixture(isolated)
+  const client = await isolated.context.newCDPSession(page)
+  await client.send("Emulation.setTimezoneOverride", { timezoneId: "America/Los_Angeles" })
+  const reads = []
+  await page.route("**/api/admin/dine-in/orders?*", (route) => {
+    assert.equal(route.request().method(), "GET")
+    const params = Object.fromEntries(new URL(route.request().url()).searchParams)
+    reads.push(params)
+    const ticket = {
+      orderId: firstOrderId,
+      tableLabel: "Terrace 5",
+      customerName: null,
+      customerNotes: null,
+      createdAt: String(Date.parse("2026-12-14T23:30:00Z")),
+      status: "completed",
+      session: true,
+      locked: true,
+      revision: 4,
+      totalMillimes: 12500,
+      items: [{ productName: "Shakshuka", quantity: 1, options: ["Extra egg"], lineTotalMillimes: 12500 }],
+    }
+    const earlier = {
+      ...ticket,
+      orderId: secondOrderId,
+      tableLabel: "Garden 2",
+      createdAt: String(Date.parse("2026-12-14T11:30:00Z")),
+    }
+    const orders = !params.to ? [] : params.from ? [ticket] : [ticket, earlier]
+    return route.fulfill({ json: { orders, pagination: { limit: 25, nextCursor: null } } })
+  })
+  await page.goto("/staff/history")
+  await expect(records).toHaveCount(8)
+  await page.getByLabel("Record source").selectOption("tickets")
+  await expect(page.getByText("No order matches this filter.")).toBeVisible()
+  await page.getByLabel("To", { exact: true }).fill("2026-12-15")
+  await expect(page.locator("main time")).toHaveCount(2)
+  assert.deepEqual(reads.at(-1), { limit: "25", to: "2026-12-15" })
+  await expect(page.locator("main time").first()).toContainText(/15.*(?:00|12):30/)
+  await expect(page.getByText("Garden 2", { exact: false })).toBeVisible()
+  await page.getByLabel("From", { exact: true }).fill("2026-12-15")
+  await expect(page.locator("main time")).toHaveCount(1)
+  assert.deepEqual(reads.at(-1), { limit: "25", from: "2026-12-15", to: "2026-12-15" })
+  await expect(page.getByText(/Shakshuka/)).toBeVisible()
+  await expect(page.getByText(/Garden 2/)).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
+const collectionNotes = {
+  en: "Net collection differs from the final amount.",
+  fr: "Le montant net encaissé diffère du montant final.",
+  ar: "يختلف صافي المقبوض عن المبلغ النهائي.",
+}
+for (const [language, width] of [
+  ["en", 320],
+  ["en", 375],
+  ["fr", 375],
+  ["ar", 375],
+  ["en", 1440],
+]) {
+  test(`E3 only a paid collection difference gets a note in ${language} at ${width}`, async ({
+    isolated,
+  }) => {
+    const { page, records, sheet } = await historyFixture(
+      isolated,
+      language,
+      width,
+      width === 1440 ? 940 : 820,
+    )
+    await page.goto("/staff/history")
+    await expect(records).toHaveCount(8)
+    const note = collectionNotes[language]
+    await expect(page.getByText(note, { exact: true })).toHaveCount(1)
+    await expect(records.nth(4)).toContainText(note)
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
+    await records.nth(4).click()
+    await expect(sheet.getByText(/Harissa maison/)).toBeVisible()
+    await expect(sheet.getByText(note)).toBeVisible()
+    await expect(sheet).toContainText(/21[.,]900/)
+    await expect(sheet.locator(".money").filter({ hasText: /^0[.,]000/ })).toHaveCount(2)
+    assert.ok(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await page.keyboard.press("Escape")
+    await expect(sheet).toHaveCount(0)
+    if (width === 375 && language === "en") {
+      for (const index of [0, 1, 3, 6]) {
+        await records.nth(index).click()
+        await expect(sheet.getByText(/Harissa maison|Eau fraîche/).first()).toBeVisible()
+        await expect(sheet.getByText(note)).toHaveCount(0)
+        await page.keyboard.press("Escape")
+        await expect(sheet).toHaveCount(0)
+      }
+    }
+    isolated.assertIsolated()
+  })
+}

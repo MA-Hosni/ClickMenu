@@ -768,6 +768,86 @@ try {
   pass("confirm-and-prepare applies both legal steps in one locked write, rejects a stale retry, and updates customer tracking");
   await resetOrders();
 
+  // Pin now() to one transaction even if the test crosses Tunis midnight.
+  const calendarClient = await pool.connect();
+  try {
+    await calendarClient.query("BEGIN");
+    const db = drizzle({ client: calendarClient, schema });
+    const { createDineInOrderListGetHandler } = requireTs("../../features/orders/order-list.ts");
+    const handler = createDineInOrderListGetHandler({
+      getCurrentUser: async () => ({ name: "Staff" }),
+      list: (options) => queryDineInOrderSummaries(db, options),
+    });
+    const request = (params) =>
+      handler(new Request("https://example.invalid/api/admin/dine-in/orders?" + new URLSearchParams(params)));
+    const page = async (params) => {
+      const response = await request(params);
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const ids = async (params = {}) => (await page(params)).orders.map((order) => order.orderId);
+    const offsets = [-1, 0, 60000, 1800000, 3599999, 3600000, 43200000, 86399999, 86400000];
+    const orderIds = offsets.map(() => randomUUID());
+    const {
+      rows: [clock],
+    } = await calendarClient.query(`
+      SELECT (now() AT TIME ZONE 'Africa/Tunis')::date::text AS day,
+        extract(epoch FROM ((now() AT TIME ZONE 'Africa/Tunis')::date::timestamp
+          AT TIME ZONE 'Africa/Tunis'))::bigint * 1000 AS start`);
+    const midnight = Number(clock.start);
+    for (const [index, offset] of offsets.entries()) {
+      await calendarClient.query(
+        `
+        INSERT INTO dine_in_orders (id, tracking_token_hash, request_hash, idempotency_key_hash,
+          table_id, table_label_snapshot, status, subtotal_millimes, total_millimes, created_at, updated_at)
+        VALUES ($1,$2,$3,$4,'table-1',$5,$6,1000,1000,$7,$7)
+      `,
+        [
+          orderIds[index],
+          ...Array.from({ length: 3 }, () => randomBytes(32).toString("hex")),
+          index === 3 ? "Olive garden" : "Patio",
+          index === 3 ? "confirmed" : "pending",
+          midnight + offset,
+        ],
+      );
+    }
+    const all = [...orderIds].reverse();
+    const range = { from: clock.day, to: clock.day };
+    for (const zone of ["UTC", "America/Los_Angeles"]) {
+      await calendarClient.query("SELECT set_config('TimeZone', $1, true)", [zone]);
+      assert.deepEqual(await ids(), all);
+      assert.deepEqual(await ids({ scope: "all" }), all);
+      assert.deepEqual(await ids({ from: clock.day }), all.slice(0, -1));
+      assert.deepEqual(await ids({ scope: "today" }), all.slice(0, -1));
+      assert.deepEqual(await ids({ scope: "today", status: "confirmed" }), [orderIds[3]]);
+      assert.deepEqual(await ids({ to: clock.day }), all.slice(1));
+      assert.deepEqual(await ids(range), all.slice(1, -1));
+      assert.deepEqual(await ids({ from: "2000-01-01", to: clock.day }), all.slice(1));
+      assert.deepEqual(await ids({ ...range, q: "olive" }), [orderIds[3]]);
+      const first = await page({ ...range, limit: 4 });
+      const cursor = first.pagination.nextCursor;
+      assert.ok(cursor);
+      assert.deepEqual(
+        [...first.orders.map((o) => o.orderId), ...(await ids({ ...range, limit: 4, cursor }))],
+        all.slice(1, -1),
+      );
+      assert.equal((await request({ to: clock.day, cursor })).status, 400);
+    }
+    for (const params of [
+      { from: "2026-13-01" },
+      { to: "2026-12-32" },
+      { from: "2026-12-16", to: "2026-12-15" },
+    ]) {
+      assert.equal((await request(params)).status, 400);
+    }
+    pass(
+      "protected ticket reads use Tunis midnight, inclusive dates, search and scoped pagination in two session zones",
+    );
+  } finally {
+    await calendarClient.query("ROLLBACK");
+    calendarClient.release();
+  }
+
   const dashboardTime = Date.now();
   const dashboardOrders = [
     ["20000000-0000-4000-8000-000000000001", "pending", 1000],
