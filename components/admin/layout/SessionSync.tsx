@@ -72,7 +72,7 @@ export default function SessionSync({ realtime, orders }: { realtime: boolean; o
 
   if (!user) return null
   return (
-    <div className="flex items-center gap-3 px-4 py-1 text-xs">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1 text-[0.8125rem] [overflow-wrap:anywhere]">
       <span>{paused ? t.sessionPaused : status.live ? t.sessionLive : t.sessionFallback}</span>
       {status.last > 0 && (
         <span>

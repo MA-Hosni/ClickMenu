@@ -2,7 +2,7 @@
 
 14 December 2026 · Planning baseline **1f7ba5a964fa1678aef3506d55ea43eefc7266b4** · [Handoff](HANDOFF.md) · [99 original screenshots](m06-a/README.md)
 
-**Approval boundary.** The owner approved the interface decisions below. This document proposes how to deliver them. Wait for explicit implementation approval. No M06 code, migration, production switch, deployment, review request or M07 work. Preserve [requirements](REQUIREMENTS.md), [engineering](ENGINEERING.md), [contracts](CONTRACTS.md), M04-A, M04-B and M05 corrections. The [V3 backlog](V3_BACKLOG.md) stays deferred. Costs remain 0 TND.
+**Approval boundary.** The owner approved the M06-A direction and independent visual assessment. Only M06-B foundations are authorized for implementation. Follow the [visual register](M06_REGISTER.md) and [comparison gallery](m06-b/README.md). The existing-interface descriptions below record M06-A. Preserve [requirements](REQUIREMENTS.md), [engineering](ENGINEERING.md), [contracts](CONTRACTS.md), M04-A, M04-B and M05 recovery. Keep [V3](V3_BACKLOG.md) deferred and costs at 0 TND.
 
 The most important change is the first screen after sign-in. A server needs to see who is waiting, which table has requested the bill and what is safe to collect. Today they get the menu editor. A diner checking a shared bill has a similar detour through a cart. Make those tasks direct while keeping the proven transaction and recovery paths.
 
@@ -227,12 +227,8 @@ Use the component dispositions in C. Keep business logic in features, route guar
 
 Before delivery run unit, type, lint, production build, browser suites, disposable PostgreSQL 17 integrations and migration stages, dependency audits, drift, whitespace and CI. Keep the M07 shared-IP capacity gap (80 × 4 = 320 scheduled reads/minute against 240), app-health.spec.ts smoke discovery, hosted preparation and physical-device release rehearsal open. Do not change rate limits or enable hosted flags in this phase.
 
-## P · Decision before implementation
+## P · Owner decision for M06-C
 
-**Pending explicit owner approval.** The restaurant_settings initialization described below is a recommendation only. This planning review does not authorize provisioning or M06-B.
+The owner approved explicit initialization of a **missing** restaurant_settings singleton with id 1, revision 1, mode closed, timezone Africa/Tunis and empty JSON objects for thresholds, assistance_policy and limits. Preserve any existing row. The M06-C operation must be idempotent and concurrency-safe. Never initialize through GET or customer traffic and never automatically enable ordering. The [schema](../../db/schema.ts) already has these fields. No implementation or provisioning in M06-B.
 
-The five sections, Tables landing, phone bar, payment confirmation, switch semantics and customer actions are approved. No font, icon, provider, schema or budget change is proposed.
-
-**One provisioning question.** The [schema](../../db/schema.ts) requires singleton mode, timezone, thresholds, assistance policy and limits. D02 creates the table but no application seed was found. Hosted state was not inspected. For an absent row, approve a first-run policy before coding that path. Recommended proposal is explicit initialization closed with Africa/Tunis and empty objects for the three unused policy fields if accepted by the owner, preserving any existing row. Alternative is owner-provisioned configuration before V2 activation. Never synthesize an open state from missing data or write on GET. Keep all policy fields out of the switch UI. No database action now.
-
-**Next action.** Owner reviews this plan and provisioning choice. Only after explicit implementation authorization, recheck synchronized main, outstanding reviews and installed guides, then begin slice 1 on a dedicated branch. Do not start M07.
+**Next action.** Independently review M06-B and update the [register](M06_REGISTER.md). Wait for owner authorization before M06-C. No hosted actions.

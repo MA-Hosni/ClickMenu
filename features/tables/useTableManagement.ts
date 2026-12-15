@@ -37,21 +37,37 @@ export function useTableManagement() {
   const [qrDrawerOpen, setQrDrawerOpen] = useState(false);
   const [pendingRotation, setPendingRotation] = useState<PendingRotation | null>(null);
   const [qrSvg, setQrSvg] = useState<{ url: string; svg: string } | null>(null);
-  const [recoveryMessage, setRecoveryMessage] = useState("");
+  const [recoveryKey, setRecoveryKey] = useState<
+    "qrPendingRecovery" | "qrRotationOutdated" | "qrGeneratedNotice" |
+    "qrDeletedNotice" | "qrRecoveredNotice" | "qrRetryRecovery" | null
+  >(null);
+  const recoveryMessage = recoveryKey ? t[recoveryKey] : "";
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  const canCreate = !loading && !loadFailed && !saving && Boolean(newLabel.trim());
+
+  function retryLoad() {
+    if (saving || loading) return;
+    setLoading(true);
+    setLoadFailed(false);
+    setLoadAttempt((attempt) => attempt + 1);
+  }
 
   useEffect(() => {
     let active = true;
     fetch("/api/admin/tables", { cache: "no-store" })
       .then(async (response) => {
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || t.tableRequestError);
+        if (!response.ok) throw new Error("Table list unavailable");
         return data.tables as TableRow[];
       })
       .then((data) => {
         if (!active) return;
+        setLoadFailed(false);
         setTables(data);
         setLabels(Object.fromEntries(data.map((table) => [table.id, table.label])));
         try {
@@ -66,21 +82,21 @@ export function useTableManagement() {
             (table.qrVersion === pending.expectedVersion || table.qrVersion === pending.expectedVersion + 1)
           ) {
             setPendingRotation(pending);
-            setRecoveryMessage(t.qrPendingRecovery);
+            setRecoveryKey("qrPendingRecovery");
           } else if (pending) {
             localStorage.removeItem(PENDING_ROTATION_KEY);
-            setRecoveryMessage(t.qrRotationOutdated);
+            setRecoveryKey("qrRotationOutdated");
           }
         } catch {
           try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
         }
       })
-      .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : t.tableRequestError);
+      .catch(() => {
+        if (active) setLoadFailed(true);
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [t.qrPendingRecovery, t.qrRotationOutdated, t.tableRequestError]);
+  }, [loadAttempt]);
 
   useEffect(() => {
     let active = true;
@@ -108,6 +124,7 @@ export function useTableManagement() {
 
   async function createTable(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canCreate) return;
     setSaving(true);
     setError("");
     try {
@@ -119,7 +136,7 @@ export function useTableManagement() {
       setTables((current) => [...current, data.table].sort((a, b) => a.label.localeCompare(b.label)));
       setLabels((current) => ({ ...current, [data.table.id]: data.table.label }));
       setSelectedQr({ tableId: data.table.id, label: data.table.label, url: data.url, recovered: false });
-      setRecoveryMessage(t.qrGeneratedNotice);
+      setRecoveryKey("qrGeneratedNotice");
       setNewLabel("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.tableRequestError);
@@ -173,7 +190,7 @@ export function useTableManagement() {
       setSelectedQr((current) => current?.tableId === table.id ? null : current);
       setPendingRotation((current) => current?.tableId === table.id ? null : current);
       try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
-      setRecoveryMessage(t.qrDeletedNotice);
+      setRecoveryKey("qrDeletedNotice");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.tableRequestError);
     } finally { setSaving(false); }
@@ -200,7 +217,7 @@ export function useTableManagement() {
         }
         setPendingRotation(null);
         try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
-        setRecoveryMessage(t.qrRotationOutdated);
+        setRecoveryKey("qrRotationOutdated");
         return;
       }
       const data = await parseResponse(response);
@@ -209,12 +226,12 @@ export function useTableManagement() {
         : entry));
       setSelectedQr({ tableId: table.id, label: table.label, url: data.url, recovered: data.recovered });
       setQrDrawerOpen(true);
-      setRecoveryMessage(data.recovered ? t.qrRecoveredNotice : t.qrGeneratedNotice);
+      setRecoveryKey(data.recovered ? "qrRecoveredNotice" : "qrGeneratedNotice");
       setPendingRotation(null);
       try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.tableRequestError);
-      setRecoveryMessage(t.qrRetryRecovery);
+      setRecoveryKey("qrRetryRecovery");
     } finally { setSaving(false); }
   }
 
@@ -224,7 +241,7 @@ export function useTableManagement() {
     try { localStorage.setItem(PENDING_ROTATION_KEY, JSON.stringify(pending)); }
     catch { setError(t.qrRecoveryStorageError); return; }
     setPendingRotation(pending);
-    setRecoveryMessage(t.qrPendingRecovery);
+    setRecoveryKey("qrPendingRecovery");
     await submitRotation(pending);
   }
 
@@ -236,7 +253,7 @@ export function useTableManagement() {
     try { localStorage.setItem(PENDING_ROTATION_KEY, JSON.stringify(pending)); }
     catch { setError(t.qrRecoveryStorageError); return; }
     setPendingRotation(pending);
-    setRecoveryMessage(t.qrPendingRecovery);
+    setRecoveryKey("qrPendingRecovery");
     await submitRotation(pending);
   }
 
@@ -246,7 +263,7 @@ export function useTableManagement() {
     try { localStorage.setItem(PENDING_ROTATION_KEY, JSON.stringify(pending)); }
     catch { setError(t.qrRecoveryStorageError); return; }
     setPendingRotation(pending);
-    setRecoveryMessage(t.qrPendingRecovery);
+    setRecoveryKey("qrPendingRecovery");
     await submitRotation(pending);
   }
 
@@ -260,7 +277,7 @@ export function useTableManagement() {
       if (data.qrVersion !== table.qrVersion) throw new Error(t.qrRotationOutdated);
       setSelectedQr({ tableId: table.id, label: table.label, url: data.url, recovered: true });
       setQrDrawerOpen(true);
-      setRecoveryMessage(t.qrRecoveredNotice);
+      setRecoveryKey("qrRecoveredNotice");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.tableRequestError);
     } finally { setSaving(false); }
@@ -269,7 +286,7 @@ export function useTableManagement() {
   const currentQrSvg = selectedQr && qrSvg?.url === selectedQr.url ? qrSvg.svg : "";
   return {
     tables, labels, setLabels, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
-    recoveryMessage, loading, saving, error, currentQrSvg, createTable, updateTable,
+    recoveryMessage, loading, loadFailed, retryLoad, saving, error, currentQrSvg, canCreate, createTable, updateTable,
     deleteQr, submitRotation, rotateQr, activateTable, generateQr, recoverLatestQr,
   };
 }

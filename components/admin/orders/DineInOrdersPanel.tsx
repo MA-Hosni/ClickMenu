@@ -281,7 +281,7 @@ export default function DineInOrdersPanel() {
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-5 mt-5 mb-0 border-b border-admin-line [@media(max-width:700px)]:items-stretch [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:gap-0">
+        <div className="flex items-center justify-between gap-5 mt-3 mb-0 border-b border-admin-line [@media(max-width:700px)]:items-stretch [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:gap-0">
           <div
             className="flex flex-wrap items-center gap-3.5 [@media(max-width:700px)]:gap-3 [@media(max-width:700px)]:justify-between"
             role="group"
@@ -327,12 +327,12 @@ export default function DineInOrdersPanel() {
                 </Button>
               ))}
             </div>
-            <span className="text-admin-muted text-[0.75rem] whitespace-nowrap [@media(max-width:700px)]:w-full">
+            <span className="text-admin-muted text-[0.8125rem] tabular-nums">
               {checkedAt ? t.dineInChecked(checkedAt) : t.dineInCheckedNever}
             </span>
             <Button variant="unstyled"
               type="button"
-              className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
+              className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-normal [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
               aria-pressed={soundEnabled}
               onClick={toggleSound}
             >
@@ -341,7 +341,7 @@ export default function DineInOrdersPanel() {
             </Button>
             <Button variant="unstyled"
               type="button"
-              className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
+              className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-normal [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
               onClick={() => void refreshAll()}
               disabled={busy}
             >
@@ -419,7 +419,7 @@ export default function DineInOrdersPanel() {
         {state.nextCursor && !state.loadMoreError && (
           <Button variant="unstyled"
             type="button"
-            className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 mt-4 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
+            className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 mt-4 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-normal [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
             onClick={() => void controller.loadMore()}
             disabled={state.loadingMore || state.refreshing || state.backgroundRefreshing}
           >

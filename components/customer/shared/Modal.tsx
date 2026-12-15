@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import type { ReactNode } from "react";
+import type { Language } from "../../../lib/types";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +19,7 @@ export default function Modal({
   onClose,
   children,
   label,
+  language,
   closeLabel,
   drawer = false,
 }: {
@@ -25,9 +27,11 @@ export default function Modal({
   onClose: () => void;
   children: ReactNode;
   label: string;
+  language: Language;
   closeLabel: string;
   drawer?: boolean;
 }) {
+  const locale = { lang: language, dir: language === "ar" ? "rtl" : "ltr" };
   const initialFocus = useRef<HTMLDivElement>(null);
   const content = (
     <div
@@ -44,13 +48,14 @@ export default function Modal({
     return (
       <Sheet open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
         <SheetContent
+          {...locale}
           initialFocus={initialFocus}
           data-modal=""
           data-drawer=""
           side="right"
           showCloseButton={false}
           closeLabel={closeLabel}
-          className="h-svh! max-h-svh! w-[min(500px,100%)]! max-w-none! overflow-y-auto! rounded-none! border-0! bg-background! p-0! text-foreground! shadow-none!"
+          className="h-dvh max-h-dvh w-[min(500px,100%)] max-w-none! overflow-y-auto! rounded-none! border-0! bg-background! text-foreground! shadow-none!"
         >
           <SheetTitle className="sr-only">{label}</SheetTitle>
           {content}
@@ -62,11 +67,12 @@ export default function Modal({
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose(); }}>
       <DialogContent
+        {...locale}
         initialFocus={initialFocus}
         data-modal=""
         showCloseButton={false}
         closeLabel={closeLabel}
-        className="block max-h-[92svh] w-[min(520px,calc(100%-28px))] max-w-none overflow-y-auto overscroll-contain rounded-[6px] border-0 bg-background p-0 text-base text-foreground shadow-none ring-0 dark:shadow-[inset_0_1px_0_#ffffff0f]"
+        className="block max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-2rem))] w-[min(520px,calc(100%-28px))] max-w-none overflow-y-auto overscroll-contain rounded-[6px] border-0 bg-background p-0 text-base text-foreground shadow-none ring-0 dark:shadow-[inset_0_1px_0_#ffffff0f]"
       >
         <DialogTitle className="sr-only">{label}</DialogTitle>
         {content}

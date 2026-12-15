@@ -21,7 +21,7 @@ export default function SessionBill({ checkout, language }: {
     pending: t.trackingStatusPending, confirmed: t.trackingStatusConfirmed, preparing: t.trackingStatusPreparing,
     completed: t.trackingStatusCompleted, rejected: t.trackingStatusRejected, cancelled: t.trackingStatusCancelled,
   };
-  const price = (n: number) => formatTndPrice(n, language);
+  const price = (n: number) => <bdi className="money">{formatTndPrice(n, language)}</bdi>;
 
   async function send(cancel?: { ticket: string; revision: string }) {
     if (!claim || busy) return;
@@ -45,7 +45,7 @@ export default function SessionBill({ checkout, language }: {
     }
   }
 
-  return <section className="grid gap-4 border-t border-border p-6" aria-label={t.sessionBill}>
+  return <section className="grid grid-cols-1 gap-4 border-t border-border p-6" aria-label={t.sessionBill}>
     <h3 className="font-serif text-2xl">{t.sessionBill}</h3>
     <div className="grid gap-1 rounded-xl bg-primary-tint p-4 tabular-nums" aria-live="polite">
       <strong>{t.accepted} · {price(session.accepted)}</strong>
@@ -60,11 +60,11 @@ export default function SessionBill({ checkout, language }: {
     {session.rounds.map(round => <article key={round.number} className="grid gap-2 border-t border-border pt-4">
       <h4 className="font-semibold">{t.tableOrderReference} {round.number} · {new Date(round.time).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" })}</h4>
       <p className="text-sm text-muted-foreground">{labels[round.status]}</p>
-      {round.items.map((item, index) => <div key={index} className="flex justify-between gap-2 tabular-nums">
+      {round.items.map((item, index) => <div key={index} className="flex flex-wrap justify-between gap-2 tabular-nums">
         <span>{item.name} × {item.quantity} · {price(item.unit)}
           {item.options.map((option, i) => <small className="block" key={i}>{option.name} · {price(option.price)}</small>)}
         </span>
-        <strong>{price(item.total)}</strong>
+        <strong className="ms-auto">{price(item.total)}</strong>
       </div>)}
       <strong className="text-end">{price(round.total)}</strong>
       {claim && round.cancel && <Button variant="outline" disabled={busy} onClick={() => void send(round.cancel)}>{t.cancelRound}</Button>}

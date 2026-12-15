@@ -50,7 +50,7 @@ export default function RestaurantHeader({
         <Link
           className="inline-flex items-center min-h-11 gap-2.25 font-serif text-[1.875rem] whitespace-nowrap font-semibold tracking-[-0.04em] [@media(max-width:1100px)]:text-[1.625rem] [@media(max-width:760px)]:text-[1.375rem] [@media(max-width:760px)]:gap-0.5 [@media(min-width:0px)_and_(max-width:350px)]:text-[1.25rem] [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:max-w-[calc(100%-112px)] [@media(min-width:0px)_and_(max-width:350px)]:max-w-[calc(100%-100px)] arabic:tracking-[normal] arabic:leading-[1.35]"
           href="/"
-          aria-label={`${restaurantName} home`}
+          aria-label={`${restaurantName} · ${t.home}`}
         >
           <RestaurantBrand />
           <span className="[@media(max-width:760px)]:overflow-hidden [@media(max-width:760px)]:text-ellipsis">
@@ -59,7 +59,7 @@ export default function RestaurantHeader({
         </Link>
         <nav
           className="flex items-center gap-9 mx-auto text-[0.9375rem] [@media(max-width:1100px)]:gap-5.5 [@media(max-width:760px)]:hidden"
-          aria-label="Main navigation"
+          aria-label={t.mainNavigation}
         >
           <a className="hover:text-link-hover" href="#menu">
             {t.menu}
@@ -73,10 +73,9 @@ export default function RestaurantHeader({
         </nav>
         <div className="flex items-center gap-5 [@media(max-width:760px)]:ms-auto [@media(max-width:760px)]:gap-2.25 [@media(min-width:0px)_and_(max-width:350px)]:gap-1.75">
           <label>
-            <span className="sr-only">Language</span>
+            <span className="sr-only">{t.languageLabel}</span>
             <select
               className="border-0 bg-transparent text-[0.8125rem] min-h-11 py-0 px-1 text-foreground cursor-pointer [@media(min-width:0px)_and_(max-width:350px)]:text-[0.75rem]"
-              aria-label="Language"
               value={language}
               onChange={(event) =>
                 onLanguageChange(event.target.value as Language)

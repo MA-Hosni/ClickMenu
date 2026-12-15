@@ -15,6 +15,8 @@ import MenuSection from "../menu/MenuSection";
 import RestaurantFooter from "./RestaurantFooter";
 import RestaurantHeader from "./RestaurantHeader";
 import RestaurantHero from "./RestaurantHero";
+import { useLocale } from "../../../lib/use-locale";
+import { copy } from "../../../features/storefront/i18n/copy";
 import RestaurantInfo from "./RestaurantInfo";
 
 export default function RestaurantPage({
@@ -63,6 +65,7 @@ export default function RestaurantPage({
 
   return (
     <>
+      {dineInMode && <title>{`${storefront.t.menu} · ${restaurantName}`}</title>}
       <RestaurantHeader
         restaurantName={restaurantName}
         language={storefront.language}
@@ -102,15 +105,15 @@ export default function RestaurantPage({
       />
       {dineInMode && (storefront.cart.length > 0 || dineInCheckout.paid || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0) && !cartOpen && (
         <Button variant="unstyled"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-4.25 bg-primary text-primary-foreground py-3 pr-5 pl-3 border border-primary-edge rounded-[50px] min-w-90 text-[0.875rem] shadow-[0_5px_25px_var(--shadow-color)] active:translate-y-px [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:w-[90%] [@media(max-width:760px)]:max-w-105 [@media(max-width:760px)]:bottom-4 [@media(max-width:760px)]:gap-3 [@media(max-width:760px)]:text-[0.8125rem] print:hidden"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-4.25 bg-primary text-primary-foreground py-3 pe-5 ps-3 border border-primary-edge rounded-[50px] min-w-90 text-[0.875rem] shadow-[0_5px_25px_var(--shadow-color)] motion-safe:active:translate-y-px [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:w-[90%] [@media(max-width:760px)]:max-w-105 [@media(max-width:760px)]:bottom-[calc(1rem+env(safe-area-inset-bottom))] [@media(max-width:760px)]:gap-3 [@media(max-width:760px)]:text-[0.8125rem] print:hidden"
           onClick={() => setCartOpen(true)}
         >
           {!dineInCheckout.paid && storefront.cart.length > 0 && <span className="flex items-center justify-center size-7.75 rounded-full bg-primary-veil">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
           <span className="min-w-0 flex-1">{dineInCheckout.paid ? storefront.t.paidThanks : dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
           {!dineInCheckout.paid && !dineInCheckout.receipt && !dineInCheckout.pending && storefront.cart.length > 0 && orderTotals.subtotalMillimes !== null && (
-            <span className="shrink-0 whitespace-nowrap">{formatTndPrice(orderTotals.subtotalMillimes, storefront.language)}</span>
+            <span className="shrink-0 money">{formatTndPrice(orderTotals.subtotalMillimes, storefront.language)}</span>
           )}
-          <ArrowRight size={19} />
+          <ArrowRight className="shrink-0 rtl:rotate-180" size={19} />
         </Button>
       )}
       <div
@@ -140,5 +143,18 @@ export default function RestaurantPage({
         onQuantityChange={changeQuantity}
       />}
     </>
+  );
+}
+
+export function TableMenuStatus({ loading = false }: { loading?: boolean }) {
+  const [language] = useLocale("storefront");
+  const t = copy[language];
+  if (loading) return <p role="status" className="table-menu-loading">{t.menuLoading}</p>;
+  return (
+    <main className="grid min-h-[60vh] place-content-center gap-4 px-6 py-12 text-center">
+      <title>{`${t.qrUnavailable} · ClickMenu`}</title>
+      <h1 className="text-3xl leading-tight">{t.qrUnavailable}</h1>
+      <p className="text-muted-foreground">{t.qrHelp}</p>
+    </main>
   );
 }

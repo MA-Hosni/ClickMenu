@@ -78,7 +78,7 @@ export default function SignInPanel({
         >
           <KeyRound size={16} />
           {busy ? t.checking : t.signIn}
-          <ArrowRight size={16} />
+          <ArrowRight className="rtl:rotate-180" size={16} />
         </Button>
       </form>
       {error && (

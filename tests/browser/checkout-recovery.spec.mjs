@@ -536,13 +536,13 @@ test("carries forward legacy locale, switches language and keeps separate admin 
   await page.goto("/menu");
   await expect(page.getByRole("heading", { name: "ساندويتش تجريبي", exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await page.getByLabel("Language").selectOption("fr");
+  await page.getByRole("combobox", { name: "اللغة" }).selectOption("fr");
   await expect(page.getByRole("heading", { name: "Sandwich test", exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   const reloaded = await page.reload();
   assert.match(await reloaded.text(), /<html[^>]* lang="fr" dir="ltr"/u);
-  await page.getByLabel("Language").selectOption("ar");
+  await page.getByRole("combobox", { name: "Langue" }).selectOption("ar");
   const tracking = await page.goto(`/track/${firstOrderId}`);
   assert.match(await tracking.text(), /<html[^>]* lang="ar" dir="rtl"/u);
   const admin = await page.goto("/admin/menu");
@@ -1979,7 +1979,7 @@ function recoveryHeaders(scope) {
   return {"x-settlement-scope":Buffer.alloc(16,scope).toString("hex"),"x-settlement-key":Buffer.alloc(32,scope).toString("base64")};
 }
 
-for (const [width,letter,close,again] of [[375,"D","Close","Order again"],[390,"E","Fermer","Commander à nouveau"],[375,"F","إغلاق","اطلب مجددًا"],[1280,"D","Close","Order again"]]) {
+for (const [width,letter,close,again] of [[375,"D","Close","Order again"],[390,"E","Fermer","Commander à nouveau"],[375,"F","إغلاق","اطلب مجددًا"],[1280,"D","Close","Order again"],[1280,"F","إغلاق","اطلب مجددًا"]]) {
   test(`paid drawer dismisses without restart at ${width}px in ${letter}`, async ({isolated})=>{
     const token=letter.repeat(43);
     let restarts=0, paid=false;
@@ -2000,6 +2000,11 @@ for (const [width,letter,close,again] of [[375,"D","Close","Order again"],[390,"
       const control=dialog.getByRole("button",{name:close,exact:true});
       await expect(dialog.getByRole("button",{name:again})).toBeVisible();
       await expect(control).toBeInViewport({timeout:3000});
+      await expect(dialog).toHaveAttribute("dir", letter === "F" ? "rtl" : "ltr");
+      await expect.poll(async () => {
+        const box = await dialog.boundingBox();
+        return Math.round(letter === "F" ? box.x : width - box.x - box.width);
+      }).toBe(0);
       if (keyboard) await page.keyboard.press("Escape");
       else await control.click();
       await expect(dialog).toHaveCount(0);
@@ -2010,3 +2015,268 @@ for (const [width,letter,close,again] of [[375,"D","Close","Order again"],[390,"
     isolated.assertIsolated();
   });
 }
+
+for (const [language, add, view] of [
+  ["en", "Add Synthetic sandwich", "View order"],
+  ["ar", "أضف ساندويتش تجريبي", "عرض الطلب"],
+]) {
+  test(`floating cart preserves its center throughout a press in ${language}`, async ({ isolated }) => {
+    await isolated.context.addCookies([{ name: "clickmenu-language", value: language, url: baseURL }]);
+    const page = await isolated.context.newPage();
+    await page.goto(`/t/${tokenA}`);
+    await page.getByRole("button", { name: add, exact: true }).click();
+    const cart = page.getByRole("button", { name: new RegExp(view) }).last();
+    for (const width of [320, 375, 390]) {
+      await page.setViewportSize({ width, height: 820 });
+      for (const reducedMotion of ["reduce", "no-preference"]) {
+        await page.emulateMedia({ reducedMotion });
+        await cart.hover();
+        const before = await cart.boundingBox();
+        await page.mouse.down();
+        const held = await cart.boundingBox();
+        // Release outside the button to measure it again without opening the drawer.
+        await page.mouse.move(1, 1);
+        await page.mouse.up();
+        const after = await cart.boundingBox();
+        for (const rect of [before, held, after]) {
+          assert.ok(rect.x >= 0 && rect.x + rect.width <= width);
+          assert.ok(Math.abs(rect.x + rect.width / 2 - width / 2) < 1);
+        }
+        assert.equal(held.y - before.y, reducedMotion === "reduce" ? 0 : 1);
+        assert.equal(after.y, before.y);
+      }
+    }
+    isolated.assertIsolated();
+  });
+}
+
+for (const [language, dish] of [["ar", "شكشوكة"], ["en", "Shakshuka"], ["fr", "Chakchouka"]]) {
+  test(`option prices align at the logical end in both menus in ${language}`, async ({ isolated }) => {
+    await isolated.context.addCookies([{ name: "clickmenu-language", value: language, url: baseURL }]);
+    const page = await isolated.context.newPage();
+    await page.setViewportSize({ width: 375, height: 820 });
+    for (const path of [`/t/${tokenA}`, "/menu"]) {
+      await page.goto(path);
+      await page.getByRole("button", { name: new RegExp(": " + dish + "$") }).click();
+      const group = page.getByRole("dialog").getByRole("group");
+      const options = group.getByRole("checkbox");
+      if (path === "/menu") await expect(options).toHaveCount(0);
+      else {
+        await options.first().check();
+        await expect(options.first()).toBeChecked();
+      }
+      const prices = group.locator(".money");
+      await expect(prices).toHaveCount(3);
+      for (const price of await prices.all()) {
+        await expect(price).toHaveCSS("direction", "ltr");
+        await expect(price).toHaveCSS("font-variant-numeric", "tabular-nums");
+        // Read both edges in the same animation frame while the dialog opens.
+        const gap = await price.evaluate((el, rtl) => {
+          const bounds = el.closest("fieldset").getBoundingClientRect();
+          const rect = el.getBoundingClientRect();
+          return rtl ? rect.left - bounds.left : bounds.right - rect.right;
+        }, language === "ar");
+        assert.ok(Math.abs(gap) < 1, `unexpected price gap ${gap}`);
+      }
+      assert.ok(await group.evaluate(el => el.scrollWidth <= el.clientWidth));
+    }
+    isolated.assertIsolated();
+  });
+}
+
+for (const retry of [false, true]) {
+  test(`table creation waits for the delayed ${retry ? "retry" : "initial"} snapshot`, async ({ isolated }) => {
+    const page = await isolated.context.newPage();
+    await staffFixture(page);
+    const existing = { id: firstOrderId, label: "Garden", qrStatus: "active", qrVersion: 1, isActive: true };
+    const created = { ...existing, id: secondOrderId, label: "Patio" };
+    let failRead = retry;
+    let writes = 0;
+    let reads = 0;
+    const gate = Promise.withResolvers();
+    await page.route("**/api/admin/tables", async route => {
+      if (route.request().method() === "GET") {
+        reads++;
+        if (failRead) return route.fulfill({ status: 503, json: {} });
+        const tables = writes === 2 ? [existing, created] : [existing];
+        await gate.promise;
+        return route.fulfill({ json: { tables } });
+      }
+      if (++writes === 1) return route.fulfill({ status: 409, json: {} });
+      return route.fulfill({ json: { table: created, url: baseURL + "/t/" + tokenA } });
+    });
+    const read = page.waitForRequest("**/api/admin/tables");
+    await page.goto("/staff/tables");
+    await read;
+    if (retry) {
+      const button = page.getByRole("button", { name: "Retry loading" });
+      await expect(button).toBeVisible();
+      failRead = false;
+      await Promise.all([page.waitForRequest("**/api/admin/tables"), button.click()]);
+    }
+    const field = page.getByRole("textbox", { name: "Table label" });
+    const submit = page.getByRole("button", { name: "Add table" });
+    try {
+      await field.fill(created.label);
+      await expect(submit).toBeDisabled();
+      await field.press("Enter");
+      await field.evaluate(el => el.form.requestSubmit());
+      await expect(field).toHaveValue(created.label);
+      assert.equal(writes, 0);
+    } finally {
+      gate.resolve();
+    }
+    await expect(submit).toBeEnabled();
+    await field.press("Enter");
+    await expect(page.getByText("A table with this label already exists.")).toBeVisible();
+    await expect(field).toHaveValue(created.label);
+    await submit.click();
+    await expect(page.locator("[data-table-qr-code] svg")).toBeVisible();
+    await page.getByRole("tab", { name: "Saved tables" }).click();
+    const rows = page.getByRole("article");
+    await expect(rows).toHaveCount(2);
+    const garden = rows.filter({ hasText: existing.label }).getByRole("textbox");
+    await expect(garden).toHaveValue(existing.label);
+    await garden.fill("Garden draft");
+    const readsBeforeSwitch = reads;
+    await page.locator("[data-admin-root] header select").selectOption("fr");
+    await expect(page.locator("[data-admin-root] header select")).toHaveValue("fr");
+    await expect(garden).toHaveValue("Garden draft");
+    await expect(rows.filter({ hasText: created.label })).toHaveCount(1);
+    assert.equal(reads, readsBeforeSwitch);
+    await page.reload();
+    await page.getByRole("tab").last().click();
+    await expect(rows).toHaveCount(2);
+    await expect(garden).toHaveValue(existing.label);
+    await expect(rows.filter({ hasText: created.label })).toHaveCount(1);
+    assert.equal(writes, 2);
+    isolated.assertIsolated();
+  });
+}
+
+test("table navigation ignores an abandoned read", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await staffFixture(page);
+  const gate = Promise.withResolvers();
+  await page.route("**/api/admin/tables", async route => {
+    await gate.promise;
+    await route.fulfill({ json: { tables: [] } });
+  });
+  await Promise.all([page.waitForRequest("**/api/admin/tables"), page.goto("/staff/tables")]);
+  await page.goto("/menu");
+  gate.resolve();
+  await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
+  isolated.assertIsolated();
+});
+
+async function staffFixture(page) {
+  await page.route("**/api/me", route => route.fulfill({ json: { user: { name: "Staff" } } }));
+  await page.route("**/api/admin/catalog", route => route.fulfill({ json: { revision: 0 } }));
+}
+
+test("generated and rotated QR values survive narrow layouts, copy, print and download", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await staffFixture(page);
+  const url = baseURL + "/" + "restaurant".repeat(12) + "/t/" + tokenA;
+  const rotated = url.replace(tokenA, tokenB);
+  const table = { id: firstOrderId, label: "Terrace", qrStatus: "active", qrVersion: 1, isActive: true };
+  await page.route("**/api/admin/tables", route => route.fulfill({
+    json: route.request().method() === "GET" ? { tables: [] } : { table, url },
+  }));
+  await page.route("**/api/admin/tables/*/rotate", route => route.fulfill({ json: { qrVersion: 2, url: rotated } }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/staff/tables");
+  await page.getByRole("textbox", { name: "Table label" }).fill(table.label);
+  await page.getByRole("button", { name: "Add table" }).click();
+  const code = page.locator("[data-table-qr-code] svg");
+  await expect(code).toBeVisible();
+  const originalGraphic = await code.innerHTML();
+  await expect(page.getByText(url, { exact: true })).toBeVisible();
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const rect = await code.boundingBox();
+    assert.ok(rect.width > 120 && Math.abs(rect.width - rect.height) < 1);
+  }
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download QR" }).click();
+  assert.equal((await download).suggestedFilename(), "terrace-qr.svg");
+  await page.emulateMedia({ media: "print" });
+  await expect(code).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole("tab", { name: "Saved tables" }).click();
+  page.once("dialog", dialog => dialog.accept());
+  const trigger = page.getByRole("button", { name: "Rotate QR code" });
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("textbox")).toHaveValue(rotated);
+  const graphic = dialog.locator("[data-table-qr-code] svg");
+  await expect(graphic).toBeVisible();
+  assert.ok(await graphic.innerHTML() !== originalGraphic, "Rotation must change the QR graphic");
+  await expect(dialog.getByText("Preparing the QR code…")).toHaveCount(0);
+  const size = await graphic.boundingBox();
+  assert.ok(size.width > 120 && Math.abs(size.width - size.height) < 1);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  const rotatedDownload = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download QR" }).click();
+  assert.equal((await rotatedDownload).suggestedFilename(), "terrace-qr.svg");
+  await page.emulateMedia({ media: "print" });
+  // Print CSS hides the dialog itself and exposes only the printable card.
+  await expect(page.locator("[data-table-qr-card] [data-table-qr-code] svg")).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", { value: async value => { window.copied = value; } });
+  });
+  await dialog.getByRole("button", { name: "Copy link" }).first().click();
+  assert.equal(await page.evaluate(() => window.copied), rotated);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  isolated.assertIsolated();
+});
+
+test("French table failure offers retry without announcing an empty list", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await staffFixture(page);
+  await isolated.context.addCookies([{ name: "clickmenu-admin-language", value: "fr", url: baseURL }]);
+  let failed = true;
+  await page.route("**/api/admin/tables", route => route.fulfill(failed
+    ? { status: 503, json: { error: "Unavailable" } }
+    : { json: { tables: [] } }));
+  await page.setViewportSize({ width: 320, height: 710 });
+  await page.goto("/staff/tables");
+  await page.getByRole("tab", { name: "Tables enregistrées" }).click();
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("Impossible de charger la liste des tables");
+  const empty = page.getByText("Aucune table pour le moment.");
+  await expect(empty).toHaveCount(0);
+  failed = false;
+  await page.getByRole("button", { name: "Réessayer" }).click();
+  await expect(empty).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  isolated.assertIsolated();
+});
+
+test("French price review keeps its instructions and action localized on mobile", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await isolated.context.addCookies([{ name: "clickmenu-admin-language", value: "fr", url: baseURL }]);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.route("**/api/me", route => route.fulfill({ json: { user: { name: "Staff" } } }));
+  await page.route("**/api/admin/catalog", route => route.fulfill({ json: {
+    revision: 1, settings: { name: "Test", tagline: "", description: "", address: "", hours: "", publicUrl: "" },
+    categories: [], items: [],
+  } }));
+  await page.route("**/api/admin/catalog/review", route => route.fulfill({
+    json: { revision: 1, reviewedRevision: null, reviewedAt: null },
+  }));
+  await page.goto("/staff/menu");
+  const review = page.getByRole("region", { name: "Vérification des prix en TND" });
+  await expect(review).toContainText("chaque option");
+  await expect(review).toContainText("Les prix de la version 1 doivent être vérifiés.");
+  await expect(review.getByRole("button", { name: "J’ai vérifié tous les prix en TND" })).toBeVisible();
+  assert.equal(await review.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  isolated.assertIsolated();
+});

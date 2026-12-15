@@ -117,13 +117,13 @@ export default function DineInCheckout({
   );
 
   if (checkout.paid) return (
-    <Modal open={open} onClose={onClose} label={t.paidThanks} closeLabel={t.close} drawer>
-      <section className="grid gap-5 p-7">
+    <Modal language={language} open={open} onClose={onClose} label={t.paidThanks} closeLabel={t.close} drawer>
+      <section className="grid gap-5 p-5 sm:p-7">
         <div className="flex items-center justify-between gap-3">
-          <h2 role="status">{t.paidThanks}</h2>
+          <div role="status"><h2 className="text-2xl leading-tight">{t.paidThanks}</h2></div>
           {closeButton}
         </div>
-        <Button disabled={!checkout.ready} onClick={async () => {
+        <Button className="min-h-12 rounded-full text-base" disabled={!checkout.ready} onClick={async () => {
           if (await checkout.orderAgain()) onClose();
           else setTrackingActionMessage(t.dineErrorUnavailable);
         }}>{t.orderAgain}</Button>
@@ -137,7 +137,7 @@ export default function DineInCheckout({
   }
 
   return (
-    <Modal open={open} onClose={onClose} label={t.cart} closeLabel={t.close} drawer>
+    <Modal language={language} open={open} onClose={onClose} label={t.cart} closeLabel={t.close} drawer>
       <div className="sticky top-0 z-1 flex items-center justify-between border-b border-border bg-background px-7 py-6 [@media(max-width:760px)]:px-5 [@media(max-width:760px)]:py-4.75">
         <h2 className="flex items-center gap-3.5 text-[2.1875rem] [@media(max-width:760px)]:text-[2rem]">{checkout.receipt ? t.dineReceiptTitle : t.cart}<span className="flex size-6.75 items-center justify-center rounded-full bg-card font-sans text-[0.8125rem]">{totals.itemCount}</span></h2>
         {closeButton}
@@ -218,7 +218,7 @@ export default function DineInCheckout({
                 <div className="flex items-start justify-between gap-3.75">
                   <h3 className="text-[1rem] tabular-nums">{line.item ? pickText(line.item.name, language) : line.entry.itemId}</h3>
                   {line.lineTotalMillimes !== null && !checkout.pending &&
-                    <strong className="whitespace-nowrap text-[0.8125rem] font-medium">{formatTndPrice(line.lineTotalMillimes, language)}</strong>}
+                    <strong className="money text-sm font-medium">{formatTndPrice(line.lineTotalMillimes, language)}</strong>}
                 </div>
                 {line.options.length > 0 && <p className="mt-1.25 text-[0.8125rem] text-muted-foreground">{line.options.map((option) => pickText(option.label, language)).join(", ")}</p>}
                 {/* The old `.cart-line-body > p` rule outranked `.dine-line-error`,
@@ -237,8 +237,8 @@ export default function DineInCheckout({
           ))}
           {totals.valid && totals.subtotalMillimes !== null && !checkout.pending && (
             <div className="py-5.5">
-              <p className="flex justify-between py-1 text-[1rem]"><span>{t.subtotal}</span><span>{formatTndPrice(totals.subtotalMillimes, language)}</span></p>
-              <p className="flex justify-between pb-1 pt-3.75 text-[1.1875rem] font-medium"><span>{t.total}</span><span>{formatTndPrice(totals.subtotalMillimes, language)}</span></p>
+              <p className="flex flex-wrap justify-between gap-2 py-1 text-[1rem]"><span>{t.subtotal}</span><span className="money">{formatTndPrice(totals.subtotalMillimes, language)}</span></p>
+              <p className="flex flex-wrap justify-between gap-2 pb-1 pt-3.75 text-[1.1875rem] font-medium"><span>{t.total}</span><span className="money">{formatTndPrice(totals.subtotalMillimes, language)}</span></p>
             </div>
           )}
           {!totals.valid && !checkout.pending && <p role="alert" className="text-[0.9rem] text-destructive">{t.dineCartInvalid}</p>}

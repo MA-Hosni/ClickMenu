@@ -41,6 +41,7 @@ function SheetContent({
       />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
+        data-side={side}
         className={cn(
           "fixed z-50 flex max-w-screen flex-col border-border bg-card text-foreground shadow-[0_18px_52px_var(--shadow-color)]",
           sideClasses[side],
@@ -57,7 +58,7 @@ function SheetContent({
                 variant="ghost"
                 size="icon"
                 aria-label={closeLabel}
-                className="absolute end-4 top-4 size-10 rounded-[6px] border border-input bg-card text-foreground hover:bg-background"
+                className="absolute end-4 top-4 size-11 rounded-[6px] border border-input bg-card text-foreground hover:bg-background"
               />
             }
           >

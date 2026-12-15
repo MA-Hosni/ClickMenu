@@ -101,76 +101,54 @@ export default function TndPriceReview() {
 
   return (
     <section
-      className="grid grid-cols-[minmax(200px,0.75fr)_minmax(0,1.25fr)] gap-9 p-[28px_0] border-b border-admin-line items-start [@media(max-width:900px)]:gap-6 [@media(max-width:900px)]:grid-cols-[minmax(170px,0.6fr)_minmax(0,1fr)] [@media(max-width:640px)]:block [@media(max-width:640px)]:p-[24px_0]"
+      className="grid gap-3 border-b border-admin-line py-5 text-sm leading-relaxed sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6"
       aria-labelledby="tnd-price-review-title"
     >
       <div>
         <h2
-          className="text-[1rem] font-medium leading-[1.4] m-[15px_0_8px] [@media(max-width:640px)]:mt-0"
+          className="font-sans text-base font-semibold tracking-normal leading-snug"
           id="tnd-price-review-title"
         >
           {t.tndReviewTitle}
         </h2>
-        <p className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5">
-          {t.tndReviewExplanation}
-        </p>
+        {!reviewed && <p className="mt-1 text-admin-muted">{t.tndReviewExplanation}</p>}
       </div>
-      <div>
+      <div className="grid justify-items-start gap-2">
         {loading ? (
-          <p
-            className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5"
-            role="status"
-          >
+          <p className="text-admin-muted" role="status">
             {t.tndReviewLoading}
           </p>
         ) : reviewed ? (
-          <p
-            className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5"
-            role="status"
-          >
+          <p className="font-medium text-admin-on" role="status">
             {t.tndReviewReviewed(saved.revision)}
           </p>
         ) : dirty ? (
-          <p
-            className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5"
-            role="status"
-          >
+          <p className="text-admin-muted" role="status">
             {t.tndReviewUnsaved}
           </p>
         ) : !currentStateKnown ? (
-          <p
-            className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5"
-            role="status"
-          >
+          <p className="text-admin-muted" role="status">
             {t.tndReviewRefreshRequired}
           </p>
         ) : (
-          <p
-            className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5"
-            role="status"
-          >
+          <p className="text-admin-muted" role="status">
             {t.tndReviewUnreviewed(saved.revision)}
           </p>
         )}
-        <p className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5">
-          {t.tndReviewNoConversion}
-        </p>
-        <p className="text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70 [@media(max-width:640px)]:max-w-none [@media(max-width:640px)]:mb-5">
+        {!reviewed && <p className="text-admin-muted">{t.tndReviewNoConversion}</p>}
+        <p className="text-admin-muted">
           {t.tndReviewEditInvalidates}
         </p>
         {error && (
           <p
-            className="flex items-start justify-between flex-wrap gap-2.5 bg-admin-error-bg p-[12px_16px] rounded-[6px] text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70"
+            className="flex items-start justify-between flex-wrap gap-2.5 bg-admin-error-bg p-[12px_16px] rounded-[6px] text-sm text-admin-error"
             role="alert"
           >
             {error}
           </p>
         )}
         {notice && (
-          <p
-            className="flex items-center gap-2.5 bg-admin-success-bg p-[12px_16px] rounded-[6px] text-[0.8125rem] text-admin-muted leading-[1.7] m-0 max-w-70"
-            role="status"
-          >
+          <p className="flex items-center gap-2.5 bg-admin-success-bg p-[12px_16px] rounded-[6px] text-sm text-admin-on" role="status">
             {notice}
           </p>
         )}
@@ -186,17 +164,17 @@ export default function TndPriceReview() {
             {t.reloadSaved}
           </Button>
         )}
-        <Button variant="unstyled"
+        {!reviewed && <Button variant="outline"
           type="button"
-          className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
+          className="min-h-11 max-w-full"
           onClick={() => void confirmReview()}
           disabled={
             loading || savingReview || saving || dirty || saved.revision < 1 ||
-            !currentStateKnown || reviewed
+            !currentStateKnown
           }
         >
           {savingReview ? t.tndReviewSaving : t.tndReviewButton}
-        </Button>
+        </Button>}
       </div>
     </section>
   );

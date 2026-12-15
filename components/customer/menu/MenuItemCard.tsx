@@ -35,7 +35,7 @@ export default function MenuItemCard({
 
   return (
     <article
-      className="flex gap-5 min-w-0 py-2.5 [@media(max-width:1100px)]:gap-3.5 [@media(max-width:760px)]:gap-4.25 [@media(max-width:350px)]:gap-3! [@media(max-width:760px)]:min-h-35"
+      className="flex flex-wrap gap-5 min-w-0 py-2.5 [@media(max-width:1100px)]:gap-3.5 [@media(max-width:760px)]:gap-4.25 [@media(max-width:350px)]:gap-3! [@media(max-width:760px)]:min-h-35"
       data-reveal="item"
       style={{ "--reveal-i": index % 4 } as React.CSSProperties}
     >
@@ -51,9 +51,9 @@ export default function MenuItemCard({
       >
         <Photo src={item.image} alt={pickText(item.name, language)} />
       </Button>
-      <div className="flex flex-col flex-1 min-w-0 py-0.75">
+      <div className="flex flex-col flex-[1_1_10rem] min-w-0 py-0.75 [overflow-wrap:anywhere]">
         <div className="flex items-center gap-2.5">
-          <Heading className="font-sans font-medium tracking-normal text-[1.125rem] leading-[1.3]">
+          <Heading className="font-sans font-medium tracking-normal text-[1.125rem] leading-snug rtl:leading-relaxed">
             {pickText(item.name, language)}
           </Heading>
           {hasPlantBasedFlag(item) && (
@@ -72,17 +72,17 @@ export default function MenuItemCard({
         <p className="mt-2.25 max-w-[34ch] text-[1rem] leading-[1.55] text-foreground-soft [@media(max-width:760px)]:mt-1.5">
           {pickText(item.description, language)}
         </p>
-        <div className="mt-auto flex items-center justify-between gap-2.5 pt-3.25 [@media(max-width:760px)]:pt-2.5">
-          <strong className="text-[1rem] font-medium whitespace-nowrap tabular-nums">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5 pt-3.25 [@media(max-width:760px)]:pt-2.5">
+          <strong className="money text-base font-semibold">
             {formatTndPrice(item.price, language)}
           </strong>
           {orderingEnabled && (
             <Button variant="unstyled"
               className={cn(
-                "flex items-center gap-2.5 min-h-11 rounded-[30px] border border-primary bg-primary text-primary-foreground font-medium text-[0.9375rem] py-1.75 px-4 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] hover:not-disabled:bg-primary-strong hover:not-disabled:border-primary-strong active:not-disabled:scale-[0.97] active:not-disabled:translate-y-0 motion-reduce:active:not-disabled:scale-none motion-reduce:active:not-disabled:translate-y-0",
+                "flex max-w-full items-center gap-2.5 min-h-11 rounded-[30px] border border-primary bg-primary text-primary-foreground font-medium text-[0.9375rem] py-1.75 px-4 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] hover:not-disabled:bg-primary-strong hover:not-disabled:border-primary-strong active:not-disabled:scale-[0.97] active:not-disabled:translate-y-0 motion-reduce:active:not-disabled:scale-none motion-reduce:active:not-disabled:translate-y-0",
                 item.available
                   ? "[@media(max-width:760px)]:py-1.5 [@media(max-width:760px)]:px-3.5"
-                  : "border-0 bg-transparent text-muted-foreground font-normal text-[0.8125rem] whitespace-nowrap py-2 px-0",
+                  : "border-0 bg-transparent text-muted-foreground font-normal text-[0.875rem] whitespace-normal py-2 px-0",
               )}
               disabled={!item.available}
               onClick={() => onQuickAdd(item)}
@@ -99,7 +99,7 @@ export default function MenuItemCard({
             </Button>
           )}
           {!orderingEnabled && !item.available && (
-            <span className="border-0 bg-transparent text-muted-foreground font-normal text-[0.8125rem] whitespace-nowrap py-2 px-0">
+            <span className="border-0 bg-transparent text-muted-foreground font-normal text-[0.875rem] whitespace-normal py-2 px-0">
               {t.sold}
             </span>
           )}
