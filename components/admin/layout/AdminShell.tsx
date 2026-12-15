@@ -37,7 +37,7 @@ export default function AdminShell({ children, sessionSync, realtime }: { childr
           navigationOpen={navigationOpen}
           onNavigationToggle={() => setNavigationOpen((open) => !open)}
         />
-        {sessionSync && <SessionSync realtime={realtime} orders={section === "orders"} history={section === "history"} menu={section === "history" || section === "menu" || section === "categories"} />}
+        {sessionSync && <SessionSync realtime={realtime} orders={section === "orders"} hideRefresh={section === "history" || section === "restaurant"} menu={section === "restaurant" || section === "history" || section === "menu" || section === "categories"} />}
         {routeSection === "login" ? (
           children
         ) : (

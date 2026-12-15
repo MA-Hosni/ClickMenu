@@ -132,6 +132,17 @@ function imageUrl(value: unknown): MenuItemImage {
   return imageValue(value);
 }
 
+export function validPublicUrl(value: string) {
+  if (!value.trim()) return true;
+  try {
+    const url = new URL(value);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    return (url.protocol === "https:" || (local && url.protocol === "http:")) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 function settings(value: unknown): RestaurantSettings {
   const row = object(value, "settings");
   if (typeof row.slug === "string" && !row.slug.isWellFormed())
@@ -139,23 +150,8 @@ function settings(value: unknown): RestaurantSettings {
       "Restaurant slug must contain well-formed text.",
     );
   const publicUrl = string(row.publicUrl, "Public URL", 1200, true);
-  if (publicUrl) {
-    try {
-      const url = new URL(publicUrl);
-      const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(
-        url.hostname,
-      );
-      if (
-        (url.protocol !== "https:" && !(isLocal && url.protocol === "http:")) ||
-        url.username ||
-        url.password
-      )
-        throw new Error();
-    } catch {
-      throw new CatalogValidationError(
-        "Enter a full HTTPS public URL, or leave it blank.",
-      );
-    }
+  if (!validPublicUrl(publicUrl)) {
+    throw new CatalogValidationError("Enter a full HTTPS public URL, or leave it blank.");
   }
   return {
     name: string(row.name, "Restaurant name", 100),

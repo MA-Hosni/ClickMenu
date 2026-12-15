@@ -4138,3 +4138,355 @@ for (const [language, width] of [
     isolated.assertIsolated()
   })
 }
+
+const settingsSizes = [
+  ["en", 375, 820],
+  ["fr", 375, 820],
+  ["ar", 375, 820],
+  ["en", 320, 720],
+  ["ar", 390, 844],
+  ["fr", 768, 1024],
+  ["en", 1024, 768],
+  ["en", 1280, 860],
+  ["en", 1440, 940],
+]
+async function settingsFixture(isolated, language = "en", width = 375, height = 820) {
+  const fixture = await menuService(isolated, language, width, height)
+  const { page, server } = fixture
+  Object.assign(server.catalog.settings, {
+    tagline: "Cuisine de saison",
+    description: "Cuisine tunisienne, pain maison et produits du marché.",
+    address: "12 rue des Oliviers, Tunis",
+    hours: "08:00 – 22:00",
+    publicUrl: "https://cafe.example.org",
+  })
+
+  const gate = { revision: "4", savedEnabled: true, deploymentEnabled: true, posts: [], reads: 0, error: 0 }
+  await page.route("**/api/admin/settings/ordering", async (r) => {
+    const request = r.request()
+    if (request.method() === "GET") {
+      gate.reads++
+      if (gate.error) return r.fulfill({ status: gate.error, json: {} })
+      const { revision, savedEnabled, deploymentEnabled } = gate
+      return r.fulfill({
+        json: {
+          revision,
+          savedEnabled,
+          deploymentEnabled,
+          effectiveEnabled: savedEnabled && deploymentEnabled,
+        },
+      })
+    }
+    const body = request.postDataJSON()
+    gate.posts.push({ key: request.headers()["idempotency-key"], body })
+    if (gate.respond) return gate.respond(r)
+    if (body.expectedRevision !== gate.revision)
+      return r.fulfill({ status: 409, json: { error: "stale_revision" } })
+    gate.savedEnabled = body.enabled
+    gate.revision = String(Number(gate.revision) + 1)
+    return r.fulfill({ json: { resourceId: "1", status: 200, revision: gate.revision } })
+  })
+  const action = page.locator("[data-ordering-action]")
+  const dialog = page.getByRole("dialog")
+  const confirm = async () => {
+    await action.click()
+    await dialog.getByRole("button").last().click()
+  }
+  return {
+    ...fixture,
+    gate,
+    action,
+    dialog,
+    confirm,
+    status: page.locator("[data-ordering-status]"),
+    publish: page.locator("[data-publication]"),
+  }
+}
+
+for (const [lang, w, h] of settingsSizes)
+  test("E4 responsive ordering " + lang + w, async ({ isolated }) => {
+    const { page, action, dialog, gate } = await settingsFixture(isolated, lang, w, h)
+    await page.goto("/staff/restaurant")
+    await expect(action).toBeEnabled()
+    await expect(page.locator("#profile-name")).toHaveValue("Café Olive")
+    await expect(page.locator('main a[href="/menu"]')).toHaveAttribute("target", "_blank")
+    const position = async (target) => (await target.boundingBox()).y
+    const state = page.locator("[data-ordering-status]")
+    if (w === 375) {
+      assert.ok((await position(action)) < h * 0.4)
+      await expect(state).toBeInViewport()
+      await expect(page.locator('section[aria-labelledby="ordering"] span').first()).toBeInViewport()
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await action.focus()
+    await page.keyboard.press("Enter")
+    await expect(dialog.getByRole("button").first()).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(action).toBeFocused()
+    if (w === 320) {
+      await page.addStyleTag({ content: "html{font-size:200%}" })
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await action.click()
+      await expect(dialog.getByRole("button").last()).toBeInViewport()
+    }
+    assert.equal(gate.posts.length, 0)
+    isolated.assertIsolated()
+  })
+test("E4 confirmation freezes intent, keeps draft independent and reads after the receipt", async ({
+  isolated,
+}) => {
+  const { page, server, gate, action, dialog, status, confirm, publish } = await settingsFixture(isolated)
+  await page.goto("/staff/restaurant")
+  await expect(status).toHaveText("New orders enabled")
+  const name = page.locator("#profile-name")
+  await name.fill("Café Olive · Jardin")
+  const release = Promise.withResolvers()
+  gate.respond = async (r) => {
+    await release.promise
+    gate.savedEnabled = false
+    gate.revision = "5"
+    return r.fulfill({ json: { resourceId: "1", status: 200, revision: "5" } })
+  }
+  await action.click()
+  await dialog
+    .getByRole("button")
+    .last()
+    .evaluate((el) => {
+      el.click()
+      el.click()
+    })
+  await expect(action).toBeDisabled()
+  await expect(status).toHaveText("New orders enabled")
+  release.resolve()
+  await expect(status).toHaveText("New orders paused")
+  await expect(page.getByText("Ordering preference saved and checked.")).toBeVisible()
+  assert.equal(gate.posts.length, 1)
+  assert.ok(gate.posts[0].key)
+  assert.deepEqual(gate.posts[0].body, { enabled: false, expectedRevision: "4" })
+  assert.equal(server.writes.length, 0)
+  gate.respond = null
+  await confirm()
+  await expect(status).toHaveText("New orders enabled")
+  await expect(name).toHaveValue("Café Olive · Jardin")
+  await publish.click()
+  await expect(status).toHaveText("Price review required")
+  assert.equal(gate.posts.length, 2)
+  assert.notEqual(gate.posts[0].key, gate.posts[1].key)
+  assert.equal(server.writes[0].settings.name, "Café Olive · Jardin")
+  await expect(page.locator("main a[href='/admin/menu']")).toBeVisible()
+  await page.evaluate(() => scrollTo(0, 0))
+  isolated.assertIsolated()
+})
+for (const mode of [
+  "restricted",
+  "setup",
+  "failure",
+  "conflict",
+  "uncertain",
+  "lost",
+  "limit",
+  "bad",
+  "disabled",
+])
+  test("E4 preference " + mode, async ({ isolated }) => {
+    const { page, gate, action, status, confirm, button, publish } = await settingsFixture(isolated)
+    if (mode === "restricted") gate.deploymentEnabled = false
+    if (mode === "setup") Object.assign(gate, { revision: null, savedEnabled: false })
+    if (mode === "failure") gate.error = 503
+    await page.goto(mode === "disabled" ? "/legacy/restaurant" : "/staff/restaurant")
+    await expect(page.locator("#profile-name")).toBeVisible()
+    if (mode === "disabled") {
+      await expect(status).toHaveCount(0)
+      assert.equal(gate.reads, 0)
+      await page.locator("#profile-tagline").fill("")
+      await publish.click()
+      await expect(publish).toBeDisabled()
+    } else if (mode === "failure" || mode === "setup") {
+      await expect(status).toHaveText(
+        mode === "setup" ? "Ordering setup required" : "Ordering status unavailable",
+      )
+      await expect(action).toHaveCount(0)
+      if (mode === "failure") {
+        gate.error = 0
+        await button("Check ordering status").click()
+        await expect(action).toBeEnabled()
+      }
+      assert.equal(gate.posts.length, 0)
+    } else {
+      await expect(action).toBeEnabled()
+      if (mode === "restricted") {
+        await expect(status).toContainText("blocked")
+        await expect(page.getByText("Saved preference · On")).toBeVisible()
+        await confirm()
+        await expect(page.getByText("Saved preference · Off")).toBeVisible()
+        await expect(status).toContainText("blocked")
+      } else if (mode === "conflict") {
+        await action.click()
+        Object.assign(gate, { savedEnabled: false, revision: "5" })
+        await page.getByRole("dialog").getByRole("button").last().click()
+        await expect(status).toHaveText("New orders paused")
+        await expect(page.getByText(/Ordering changed elsewhere/)).toBeVisible()
+        await action.click()
+        Object.assign(gate, { savedEnabled: true, revision: "6" })
+        await page.evaluate(() => window.dispatchEvent(new Event("online")))
+        await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 9000 })
+        await expect(status).toHaveText("New orders enabled")
+      } else if (mode === "limit" || mode === "bad") {
+        gate.respond = (r) =>
+          r.fulfill({
+            status: mode === "limit" ? 429 : 400,
+            headers: mode === "limit" ? { "Retry-After": "2" } : {},
+            json: {},
+          })
+        await confirm()
+        if (mode === "limit") {
+          await expect(action).toBeDisabled()
+          await expect(page.getByText(/Too many requests/)).toBeVisible()
+          await expect(action).toBeEnabled()
+        } else await expect(page.getByText(/Couldn’t save the preference/)).toBeVisible()
+      } else {
+        gate.respond = (r) => {
+          if (mode === "lost") Object.assign(gate, { revision: "5", savedEnabled: false })
+          gate.error = 503
+          return r.abort("failed")
+        }
+        await confirm()
+        await expect(status).toHaveText("Ordering status unavailable")
+        const check = button("Check ordering status")
+        await check.click()
+        await expect(page.getByText(/Change unconfirmed/)).toBeVisible()
+        gate.error = 0
+        await check.click()
+        if (mode === "lost") {
+          await expect(status).toHaveText("New orders paused")
+          await expect(page.getByText(/original change could not be confirmed/)).toBeVisible()
+        } else {
+          await expect(action).toHaveText("Retry original change")
+          gate.respond = null
+          await confirm()
+          await expect(status).toHaveText("New orders paused")
+          assert.deepEqual(gate.posts[0], gate.posts[1])
+        }
+      }
+      assert.equal(gate.posts.length, mode === "uncertain" ? 2 : 1)
+    }
+    isolated.assertIsolated()
+  })
+
+async function settingsNavigate(page, section) {
+  await page.locator("[data-fixture=" + section + "]").evaluate((node) => node.click())
+  await expect(page).toHaveURL(new RegExp("/staff/" + section + "$"))
+}
+test("E4 shared publication, raw prices and navigation", async ({ isolated }) => {
+  const { page, server, edit, gate, publish, confirm, status } = await settingsFixture(
+    isolated,
+    "en",
+    1280,
+    860,
+  )
+  await page.goto("/staff/menu")
+  await page.getByRole("tab").nth(1).click()
+  await page.getByRole("region", { name: "Drinks" }).getByLabel("French").fill("Boissons maison")
+  await page.getByRole("tab").first().click()
+  await edit.first().click()
+  await page.getByLabel(/Dish name/).fill("Garden brunch")
+  const price = page.locator("input[inputmode=decimal]").first()
+  await price.fill("2.1234")
+  await settingsNavigate(page, "restaurant")
+  await page.locator("#profile-address").fill("24 rue des Oliviers")
+  await publish.click()
+  await expect(page.locator("main").getByRole("alert")).toContainText("Garden brunch")
+  await confirm()
+  await expect(status).toHaveText("New orders paused")
+  assert.equal(server.writes.length, 0)
+  await settingsNavigate(page, "menu")
+  await edit.first().click()
+  await expect(price).toHaveValue("2.1234")
+  await price.fill("12.500")
+  await settingsNavigate(page, "restaurant")
+  await expect(page.locator("#profile-address")).toHaveValue("24 rue des Oliviers")
+  await expect(page.getByText(/Includes unpublished menu edits/)).toBeVisible()
+  await publish.click()
+  await expect(publish).toHaveText("Saved")
+  assert.equal(server.writes[0].items[0].name.en, "Garden brunch")
+  assert.equal(server.writes[0].categories[1].name.fr, "Boissons maison")
+  assert.equal(server.writes[0].settings.address, "24 rue des Oliviers")
+  assert.equal(gate.posts.length, 1)
+  isolated.assertIsolated()
+})
+test("E4 preserves catalog uncertainty and newer edits across ordering refresh", async ({ isolated }) => {
+  const { page, button, server, uploads } = await lostPhotoSave(isolated, true)
+  await page.route("**/api/admin/settings/ordering", (r) =>
+    r.fulfill({
+      json: { revision: "4", savedEnabled: true, deploymentEnabled: true, effectiveEnabled: true },
+    }),
+  )
+  await settingsNavigate(page, "restaurant")
+  await expect(button("Pause new orders")).toBeEnabled()
+  await page.locator("#profile-address").fill("Jardin")
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  const check = button("Check save status")
+  await expect(check).toBeEnabled()
+  await expect(button("Saved")).toHaveCount(0)
+  await check.scrollIntoViewIfNeeded()
+  await check.click()
+  await expect(check).toHaveCount(0)
+  await expect(page.locator("#profile-address")).toHaveValue("Jardin")
+  await expect(button("Publish all changes")).toBeEnabled()
+  assert.equal(uploads(), 1)
+  assert.equal(server.writes.length, 1)
+  isolated.assertIsolated()
+})
+test("E4 validation and catalog conflict retain the draft", async ({ isolated }) => {
+  const { page, server, publish, gate } = await settingsFixture(isolated, "fr", 390, 844)
+  await page.goto("/staff/restaurant")
+  const url = page.locator("#profile-publicUrl")
+  await url.fill("http://example.org")
+  await expect(url).toHaveAttribute("aria-invalid", "true")
+  await expect(publish).toBeDisabled()
+  await url.fill("")
+  const name = page.locator("#profile-name")
+  await name.fill(" ")
+  await expect(publish).toBeDisabled()
+  await name.fill("Café Olive · Les jardins de la Médina · مطعم الزيتون")
+  await page.locator("#profile-description").fill("Cuisine de saison et produits du marché. ".repeat(10))
+  server.failure = 409
+  await publish.click()
+  await expect(page.locator("main").getByRole("alert")).toBeVisible()
+  await expect(name).toHaveValue(/Médina/)
+  assert.equal(gate.posts.length, 0)
+  isolated.assertIsolated()
+})
+test("E4 navigation during a pending write preserves the exact command", async ({ isolated }) => {
+  const { page, gate, confirm, action, status } = await settingsFixture(isolated)
+  await page.goto("/staff/restaurant")
+  const release = Promise.withResolvers()
+  gate.respond = async (r) => {
+    await release.promise
+    return r.abort("failed")
+  }
+  await confirm()
+  await expect(action).toBeDisabled()
+  await settingsNavigate(page, "menu")
+  release.resolve()
+  await settingsNavigate(page, "restaurant")
+  await expect(action).toHaveText("Retry original change")
+  gate.respond = null
+  await confirm()
+  await expect(status).toHaveText("New orders paused")
+  assert.equal(gate.posts.length, 2)
+  assert.deepEqual(gate.posts[0], gate.posts[1])
+  isolated.assertIsolated()
+})
+test("E4 authentication expiry removes ordering controls", async ({ isolated }) => {
+  const { page, gate, confirm, action } = await settingsFixture(isolated)
+  await page.goto("/staff/restaurant")
+  await expect(action).toBeEnabled()
+  gate.respond = (r) => r.fulfill({ status: 401, json: { error: "authentication_required" } })
+  await page.route("**/api/me", (r) => r.fulfill({ json: { user: null } }))
+  await confirm()
+  await expect(page).toHaveURL(/\/admin\/login/)
+  await expect(action).toHaveCount(0)
+  assert.equal(gate.posts.length, 1)
+  isolated.assertIsolated()
+})

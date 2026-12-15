@@ -276,6 +276,12 @@ export async function checkSwitchRaces({ control, query, staff, post, tables, ch
   const receipt = await created.json()
   const owner = await current()
   assert.equal(owner.orderingEnabled,false)
+  const track = load("../../app/api/dine-in/orders/[id]/tracking/route.ts").GET
+  const tracked = await track(new Request("https://localhost/", {
+    headers: { authorization: "Bearer " + receipt.trackingToken },
+  }), { params: Promise.resolve({ id: receipt.orderId }) })
+  assert.equal(tracked.status,200)
+  assert.equal((await tracked.json()).status,"pending")
   assert.equal((await submit(owner.claim)).status,503)
   assert.deepEqual(await (await submit(claim,id)).json(),receipt)
   process.env.DINE_IN_ORDER_INTAKE_ENABLED = "false"
@@ -316,5 +322,8 @@ export async function checkSwitchRaces({ control, query, staff, post, tables, ch
     expectedRevision:review.expectedRevision,billRevision:review.billRevision,confirmed:true,amount:review.outstanding,
     outcome:"paid",method:"cash"},staff)).status,200)
   assert.equal((await current()).state,"available")
+  const past = await read(history,staff,{tableId:table.id,from:"2000-01-01",to:"2099-12-31"})
+  assert.ok(past.sessions.some(row => row.visitId===review.visitId && row.outcome==="paid"))
+  assert.equal((await state()).savedEnabled,false)
   console.log("PASS both switch races, recovery, staff outbox, rollback, blocked reclaim and continued service")
 }
