@@ -49,13 +49,13 @@ export default function CategoriesPanel({
       disabled={!editable}
     >
       <div>
-        <div className="flex items-start justify-between gap-5 mb-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 py-3">
           <p className="text-[0.8125rem] text-admin-muted leading-[1.65] m-0 max-w-115">
             {t.sectionsNote}
           </p>
           <Button variant="unstyled"
             type="button"
-            className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
+            className="border border-admin-control rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-normal [transition:background-color_0.15s,color_0.15s] text-admin-ink bg-admin-surface hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink [@media(max-width:640px)]:min-h-11"
             disabled={categories.length >= MAX_CATEGORIES}
             onClick={() =>
               onChange([
@@ -71,14 +71,17 @@ export default function CategoriesPanel({
             {t.addSection}
           </Button>
         </div>
+        {!categories.length && <p role="status">{t.menuWorkspace.first}</p>}
+        {categories.length >= MAX_CATEGORIES && <p role="status">{t.menuWorkspace.categoryLimit}</p>}
         {categories.map((entry, index) => {
           const count = used(entry.id);
           return (
             <section
-              className="grid grid-cols-[minmax(0,1fr)_auto] gap-5 items-end p-[18px_0] border-b border-admin-line [@media(max-width:640px)]:grid-cols-[1fr]"
+              className="grid min-w-0 gap-2 border-t border-admin-line py-3"
               key={entry.id}
+              aria-label={nameOf(entry)}
             >
-              <div className="grid grid-cols-3 gap-3.5 [@media(max-width:640px)]:grid-cols-[1fr]">
+              <div className="grid min-w-0 gap-2 sm:grid-cols-3 sm:gap-4">
                 {languages.map((language) => (
                   <label
                     className="block text-[0.8125rem] font-medium m-0"
@@ -96,11 +99,12 @@ export default function CategoriesPanel({
                   </label>
                 ))}
               </div>
-              <div className="flex items-center gap-1 text-[0.8125rem] text-admin-muted">
-                <span className="min-w-16">{t.dishesInSection(count)}</span>
+              <div className="order-first flex flex-wrap items-center gap-1 text-[0.8125rem] text-admin-muted">
+                <strong className="me-2 text-base text-admin-ink"><bdi>{nameOf(entry)}</bdi></strong>
+                <span className="me-auto min-w-16">{t.dishesInSection(count)}</span>
                 <Button variant="unstyled"
                   type="button"
-                  className="border-0 bg-none w-6.25 h-10 grid place-items-center mt-2.5 disabled:opacity-35"
+                  className="border-0 bg-none size-11 grid place-items-center rounded-md hover:bg-admin-paper disabled:opacity-35"
                   aria-label={t.moveUp(nameOf(entry))}
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
@@ -109,7 +113,7 @@ export default function CategoriesPanel({
                 </Button>
                 <Button variant="unstyled"
                   type="button"
-                  className="border-0 bg-none w-6.25 h-10 grid place-items-center mt-2.5 disabled:opacity-35"
+                  className="border-0 bg-none size-11 grid place-items-center rounded-md hover:bg-admin-paper disabled:opacity-35"
                   aria-label={t.moveDown(nameOf(entry))}
                   disabled={index === categories.length - 1}
                   onClick={() => move(index, 1)}
@@ -118,9 +122,10 @@ export default function CategoriesPanel({
                 </Button>
                 <Button variant="unstyled"
                   type="button"
-                  className="border-0 bg-none w-6.25 h-10 grid place-items-center justify-center mt-2.5 p-[8px_0] gap-1.75 text-[0.8125rem]! text-admin-error disabled:text-admin-muted disabled:opacity-35"
+                  className="border-0 bg-none size-11 grid place-items-center rounded-md hover:bg-admin-paper justify-center p-[8px_0] gap-1.75 text-[0.8125rem]! text-admin-error disabled:text-admin-muted disabled:opacity-35"
                   aria-label={t.deleteSection(nameOf(entry))}
-                  title={count ? t.sectionInUse : undefined}
+                  title={count ? t.sectionInUse : categories.length === 1 ? t.menuWorkspace.minimum : undefined}
+                  aria-description={count ? t.sectionInUse : categories.length === 1 ? t.menuWorkspace.minimum : undefined}
                   disabled={count > 0 || categories.length < 2}
                   onClick={() => {
                     if (window.confirm(t.confirmDeleteSection(nameOf(entry))))

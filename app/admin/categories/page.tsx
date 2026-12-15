@@ -1,5 +1,5 @@
-import CategoriesPage from "../../../components/admin/categories/CategoriesPage";
+import AdminMenuPage from "../../../components/admin/menu/AdminMenuPage";
 
 export default function CategoriesRoute() {
-  return <CategoriesPage />;
+  return <AdminMenuPage categoriesFirst />;
 }

@@ -40,6 +40,7 @@ interface AdminContextValue {
   saving: boolean;
   error: string;
   sessionError: string;
+  catalogUnavailable: boolean;
   conflict: boolean;
   notice: string;
   dirty: boolean;
@@ -212,7 +213,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       setSaved(patch(saved));
       setCatalog(pending.edited ? current => ({ ...current, revision }) : patch);
       quickRetry.current = null;
-      setNotice(t.availabilityReview);
+      setNotice(t.menuWorkspace.success);
     } catch {
       setError(t.errorSave);
     } finally {
@@ -345,6 +346,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       saving,
       error: priceError || error,
       sessionError,
+      catalogUnavailable: typeof failure !== "string",
       conflict,
       notice,
       dirty,
@@ -376,6 +378,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       priceError,
       error,
       sessionError,
+      failure,
       conflict,
       notice,
       dirty,

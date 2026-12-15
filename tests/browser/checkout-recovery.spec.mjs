@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import { Buffer } from "node:buffer";
 import { test as base, expect } from "@playwright/test";
 
@@ -3107,3 +3108,356 @@ test("E1 unrelated ticket refresh preserves a valid cancellation reason", async 
   await expect(reason).toBeFocused()
   isolated.assertIsolated()
 })
+
+async function menuService(isolated, language = "en", width = 375, height = 820, approved = true) {
+  const page = await isolated.context.newPage()
+  await isolated.context.addCookies([{ name: "clickmenu-admin-language", value: language, url: baseURL }])
+  await page.setViewportSize({ width, height })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.clock.setFixedTime(new Date("2026-12-15T11:42:00Z"))
+  const names = (en, fr, ar) => ({ en, fr, ar })
+  const categories = [
+    names("Breakfast", "Petit déjeuner", "فطور"),
+    names("Drinks", "Boissons", "مشروبات"),
+    names("Desserts", "Desserts", "حلويات"),
+  ].map((name, i) => ({ name, id: "group-" + i }))
+  const dishes = [
+    ["shakshuka", 0, 10500, names("Shakshuka", "Chakchouka", "شكشوكة")],
+    ["toast", 0, 12500, names("Avocado toast", "Tartine à l’avocat", "توست بالأفوكادو")],
+    ["iced-latte", 1, 6800, names("Iced latte", "Latte glacé", "لاتيه مثلج")],
+    ["cheesecake", 2, 9500, names("Lemon cheesecake", "Cheesecake au citron", "تشيز كيك بالليمون")],
+    ["mint-tea", 1, 3500, names("Fresh mint tea", "Thé à la menthe", "شاي بالنعناع")],
+    [
+      "pancakes",
+      0,
+      15000,
+      names(
+        "Pancakes with seasonal fruit, pistachios and orange blossom honey",
+        "Pancakes aux fruits de saison et miel de fleurs d’oranger",
+        "بان كيك بالفواكه الموسمية والعسل · Pancakes",
+      ),
+    ],
+    [null, 2, 1000000, names("Celebration cake", "Gâteau de fête", "كعكة الاحتفال")],
+  ]
+  const catalog = {
+    revision: 7,
+    settings: { name: "Café Olive", tagline: "", description: "", address: "", hours: "", publicUrl: "" },
+    categories,
+    items: dishes.map(([image, group, price, name], i) => ({
+      id: "dish-" + i,
+      category: categories[group].id,
+      name,
+      price,
+      description: i
+        ? names("", "", "")
+        : names(
+            "Eggs, peppers, tomatoes and fresh herbs.",
+            "Œufs, poivrons, tomates et herbes fraîches.",
+            "بيض وفلفل وطماطم وأعشاب طازجة.",
+          ),
+      image: image ? { kind: "uploaded", imageId: String(i + 1).repeat(32) } : null,
+      available: i !== 2,
+      tags: [],
+      dietaryFlags: [],
+      options: i
+        ? []
+        : [{ id: "egg", label: names("Extra egg", "Œuf supplémentaire", "بيضة إضافية"), price: 1500 }],
+    })),
+  }
+  const server = { catalog, approved, writes: [], quick: [], failure: 0 }
+  await page.route("**/api/me", (r) => r.fulfill({ json: { user: { name: "Staff" } } }))
+  await page.route("**/api/images/*", (r) => {
+    const index = Number(r.request().url().split("/").pop()[0]) - 1
+    return r.fulfill({
+      path: fileURLToPath(new URL("../../public/images/" + dishes[index][0] + ".jpg", import.meta.url)),
+      contentType: "image/jpeg",
+    })
+  })
+  await page.route("**/api/admin/catalog", (r) => {
+    if (r.request().method() === "PUT") {
+      const data = r.request().postDataJSON()
+      server.writes.push(data)
+      if (server.failure) return r.fulfill({ status: server.failure, json: {} })
+      server.catalog = { ...data, revision: data.revision + 1 }
+      server.approved = false
+    }
+    return r.fulfill({ json: server.catalog })
+  })
+  await page.route("**/api/admin/catalog/review", (r) => {
+    const { revision } = server.catalog
+    if (r.request().method() === "POST") {
+      assert.deepEqual(r.request().postDataJSON(), { expectedRevision: revision })
+      server.approved = true
+    }
+    return r.fulfill({
+      json: {
+        revision,
+        reviewedRevision: server.approved ? revision : null,
+        reviewedAt: server.approved ? 1700000000000 : null,
+      },
+    })
+  })
+  await page.route("**/api/admin/operations", (r) => {
+    const body = r.request().postDataJSON()
+    server.quick.push(body)
+    server.catalog.items.find((item) => item.id === body.product).available = body.available
+    return r.fulfill({ json: { revision: String(++server.catalog.revision) } })
+  })
+  const button = (name) => page.getByRole("button", { name, exact: true })
+  const edit = button({ en: "Edit", fr: "Modifier", ar: "تعديل" }[language])
+  const toggles = page.locator("[data-product] button[aria-pressed]")
+  return { page, server, edit, button, toggles }
+}
+
+test("E2 shared draft retains multilingual edits, raw prices, options and photos", async ({ isolated }) => {
+  const { page, server, button, edit } = await menuService(isolated)
+  await page.goto("/admin/menu")
+  const tab = (name) => page.getByRole("tab", { name, exact: true })
+  const search = page.getByRole("searchbox")
+  await search.fill("Shak")
+  await page.getByLabel("Filter menu sections").selectOption("group-0")
+  await edit.click()
+  const price = page.locator("input[inputmode=decimal]")
+  const name = page.getByLabel(/Dish name/)
+  await name.fill("Shakshuka maison")
+  await price.first().fill("1.2345")
+  await price.last().fill("2,75")
+  await button("Français").click()
+  await name.fill("Chakchouka maison")
+  await page
+    .locator("input[type=file]")
+    .setInputFiles(fileURLToPath(new URL("../../public/images/bowl.jpg", import.meta.url)))
+  const preview = page.locator('img[src^="blob:"]')
+  await expect(preview).toBeVisible()
+  const src = await preview.getAttribute("src")
+  await tab("Categories").click()
+  await expect(button("Delete Breakfast")).toBeDisabled()
+  await button("Move Breakfast down").press("Enter")
+  await tab("Products").click()
+  await expect(name).toHaveValue("Chakchouka maison")
+  await expect(price.first()).toHaveValue("1.2345")
+  await expect(price.last()).toHaveValue("2,75")
+  await expect(preview).toHaveAttribute("src", src)
+  await button("Save changes").click()
+  await expect(price.first()).toHaveAttribute("aria-invalid", "true")
+  await expect(price.last()).toHaveAttribute("aria-invalid", "true")
+  assert.equal(server.writes.length, 0)
+  await button("Remove photo").click()
+  await price.first().fill("12.345")
+  await price.last().fill("0")
+  await button("Add extra").click()
+  await price.last().fill("1.250")
+  await page.getByLabel("Name · FR").last().fill("Fromage")
+  await button("English").click()
+  await expect(name).toHaveValue("Shakshuka maison")
+  await button("Done editing").first().click()
+  await expect(edit).toBeFocused()
+  await expect(search).toHaveValue("Shak")
+  await expect(page.getByLabel("Filter menu sections")).toHaveValue("group-0")
+  await button("Save changes").click()
+  await expect(page.getByText(/revision 8 has not been reviewed/)).toBeVisible()
+  const saved = server.writes[0]
+  assert.equal(saved.items[0].image, null)
+  assert.equal(saved.items[0].price, 12345)
+  assert.deepEqual(
+    saved.items[0].options.map((o) => o.price),
+    [0, 1250],
+  )
+  assert.equal(saved.items[0].options[1].label.fr, "Fromage")
+  assert.equal(saved.categories[1].id, saved.items[0].category)
+  await edit.click()
+  await expect(price.first()).toHaveValue("12.345")
+  await expect(price.last()).toHaveValue("1.250")
+  await button("Remove Fromage").click()
+  await expect(price).toHaveCount(2)
+  await page.getByRole("combobox", { name: "Section", exact: true }).selectOption("group-1")
+  await button("Done editing").first().click()
+  await expect(search).toBeFocused()
+  await expect(page.getByText(/outside your filters/)).toBeVisible()
+  isolated.assertIsolated()
+})
+
+test("E2 quick vs draft commands, failed saves, conflict and review", async ({ isolated }) => {
+  const { page, server, button, toggles, edit } = await menuService(isolated)
+  await page.goto("/staff/menu")
+  const toggle = toggles.first()
+  await expect(page.getByText(/revision 7 is marked/)).toBeVisible()
+  await toggle.evaluate((node) => {
+    node.click()
+    node.click()
+  })
+  await expect(page.getByText(/revision 8 is marked/)).toBeVisible()
+  assert.deepEqual(server.quick, [{ product: "dish-0", available: false, expectedRevision: "7" }])
+  await edit.first().click()
+  await page.getByLabel(/Dish name/).fill("Eggs with peppers")
+  await button("Done editing").first().click()
+  await expect(page.getByText(/revision 8 is marked/)).toHaveCount(0)
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-pressed", "true")
+  assert.equal(server.quick.length, 1)
+  for (const failure of [503, 409]) {
+    server.failure = failure
+    await button("Save changes").click()
+    await expect.poll(() => server.writes.length).toBe(failure === 503 ? 1 : 2)
+    await expect(page.getByText(/Your menu could not be saved/)).toBeVisible()
+    await expect(page.getByText("Eggs with peppers")).toBeVisible()
+  }
+  await expect(button("Reload saved menu")).toBeVisible()
+  server.failure = 0
+  await button("Save changes").evaluate((node) => {
+    node.click()
+    node.click()
+  })
+  await expect(page.getByText(/revision 9 has not been reviewed/)).toBeVisible()
+  assert.equal(server.writes.length, 3)
+  assert.equal(server.catalog.items[0].image.imageId, "1".repeat(32))
+  page.once("dialog", (d) => d.accept())
+  await button("I checked every TND price").click()
+  await expect(page.getByText(/revision 9 is marked/)).toBeVisible()
+  isolated.assertIsolated()
+})
+
+test("E2 categories deep link, keyboard order and shared draft across browser history", async ({
+  isolated,
+}) => {
+  const { page, server, button, edit } = await menuService(isolated, "en", 1440, 940)
+  await page.goto("/admin/menu")
+  await edit.first().click()
+  await page.getByLabel(/Dish name/).fill("Garden eggs")
+  await page.locator('a[href="/admin/categories"]').first().click()
+  await expect(page.getByRole("tab", { name: "Categories" })).toHaveAttribute("aria-selected", "true")
+  await expect(button("Delete Breakfast")).toBeDisabled()
+  await button("Add section").click()
+  const region = page.getByRole("region", { name: "New section" })
+  await region.getByLabel("French").fill("Saison")
+  await button("Move New section up").press("Enter")
+  await expect(page.locator("fieldset section strong").nth(2)).toHaveText("New section")
+  page.once("dialog", (d) => d.accept())
+  await button("Delete New section").click()
+  await expect(region).toHaveCount(0)
+  await page.goBack()
+  await expect(page.getByText("Garden eggs")).toBeVisible()
+  assert.equal(server.writes.length, 0)
+  isolated.assertIsolated()
+})
+
+test("E2 empty catalog and failed read are distinct, load retry and draft-only fallback", async ({
+  isolated,
+}) => {
+  const { page, server, button, toggles } = await menuService(isolated)
+  const pending = Promise.withResolvers()
+  await page.route(
+    "**/api/admin/catalog",
+    async (r) => {
+      await pending.promise
+      await r.fulfill({ status: 503 })
+    },
+    { times: 1 },
+  )
+  await page.goto("/admin/menu")
+  await expect(page.getByText("Opening your restaurant workspace…")).toBeVisible()
+  pending.resolve()
+  await expect(page.getByText(/Your menu could not be loaded/)).toBeVisible()
+  await expect(button("Add dish")).toHaveCount(0)
+  await button("Retry loading").click()
+  await toggles.first().click()
+  await expect(page.getByText(/Availability stays in the draft/)).toBeVisible()
+  assert.equal(server.quick.length, 0)
+  server.catalog.items = []
+  server.catalog.categories = []
+  await page.reload()
+  await expect(page.getByText(/No dishes yet/)).toBeVisible()
+  await expect(button("Add dish")).toBeDisabled()
+  await page.getByRole("tab", { name: "Categories" }).click()
+  await button("Add section").click()
+  await expect(button("Delete New section")).toBeDisabled()
+  isolated.assertIsolated()
+})
+
+test("E2 limits, free prices and raw text survive validation and language changes", async ({ isolated }) => {
+  const { page, server, button, edit } = await menuService(isolated, "en", 320, 720)
+  await page.goto("/staff/menu")
+  await button("Add dish").click()
+  const price = page.locator("input[inputmode=decimal]").first()
+  for (const input of ["", "1,5", "0.0001", "1000.001", "-1"]) {
+    await price.fill(input)
+    await price.press("Tab")
+    await expect(price).toHaveAttribute("aria-invalid", "true")
+    await expect(price).toHaveValue(input)
+    await expect(price).toHaveAccessibleDescription(/Enter|Use/)
+  }
+  await price.fill("12.")
+  await button("Français").click()
+  await expect(price).toHaveValue("12.")
+  for (const input of ["1000", "0"]) {
+    await price.fill(input)
+    await price.press("Tab")
+    await expect(price).toHaveAttribute("aria-invalid", "false")
+  }
+  for (let i = 0; i < 12; i++) await button("Add extra").click()
+  await expect(button("Add extra")).toBeDisabled()
+  await expect(page.locator("input[inputmode=decimal]")).toHaveCount(13)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  await button("Discard dish edits").click()
+  await expect(edit).toHaveCount(7)
+  assert.equal(server.writes.length, 0)
+  isolated.assertIsolated()
+})
+
+test("E2 near maximum mixed catalog keeps controls and category limits usable", async ({ isolated }) => {
+  const { page, server, button, edit } = await menuService(isolated, "en", 375, 820)
+  const { items, categories } = server.catalog
+  while (items.length < 100) items.push({ ...items[5], id: "more-" + items.length, image: null })
+  while (categories.length < 20) categories.push({ ...categories[0], id: "cat-" + categories.length })
+  await page.goto("/staff/menu")
+  await expect(edit).toHaveCount(100)
+  await expect(button("Add dish")).toBeDisabled()
+  await page.getByRole("searchbox").fill("honey")
+  await expect(edit).toHaveCount(94)
+  await page.getByRole("tab", { name: "Categories" }).click()
+  await expect(button("Add section")).toBeDisabled()
+  isolated.assertIsolated()
+})
+
+for (const [language, width, height] of [
+  ["en", 320, 720],
+  ["en", 375, 820],
+  ["fr", 375, 820],
+  ["ar", 375, 820],
+  ["ar", 390, 844],
+  ["fr", 768, 1024],
+  ["en", 1024, 768],
+  ["en", 1280, 860],
+  ["en", 1440, 940],
+])
+  test(`E2 layout ${language} ${width}`, async ({ isolated }) => {
+    const { page, edit, toggles } = await menuService(isolated, language, width, height)
+    await page.goto("/staff/menu")
+    await expect(page.locator("main details summary")).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const checkWidth = async () =>
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const row = page.locator("[data-product]").first()
+    await expect(row).toBeVisible()
+    await expect(toggles.first()).toBeVisible()
+    await expect(edit.first()).toBeVisible()
+    await checkWidth()
+    if (width === 375) {
+      assert.ok((await row.boundingBox()).y <= 328)
+      await expect(edit.first()).toBeInViewport()
+      await expect(toggles.first()).toBeInViewport()
+    }
+    if (width === 320) {
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%"
+      })
+      await checkWidth()
+    }
+    await edit.first().click()
+    await expect(page.locator("[data-done]")).toBeFocused()
+    await checkWidth()
+    await page.getByRole("tab").nth(1).click()
+    await expect(page.getByRole("tab").nth(1)).toHaveAttribute("aria-selected", "true")
+    await checkWidth()
+    isolated.assertIsolated()
+  })

@@ -13,6 +13,7 @@ export async function generateCheckoutFixture(directory, root) {
     "app/admin/layout.jsx": 'export { default } from "@/app/admin/layout";',
     "app/admin/login/page.jsx": 'export { default } from "@/app/admin/login/page";',
     "app/admin/menu/page.jsx": 'export { default } from "@/app/admin/menu/page";',
+    "app/admin/categories/page.jsx": 'export { default } from "@/app/admin/categories/page";',
     "app/admin/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
     "app/live/layout.jsx": `import Link from "next/link";
       import { AdminProvider } from "@/features/admin/AdminProvider";
@@ -40,6 +41,7 @@ export async function generateCheckoutFixture(directory, root) {
     "app/staff/tables/page.jsx": 'export { default } from "@/app/admin/tables/page";',
     "app/staff/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
     "app/staff/menu/page.jsx": 'export { default } from "@/app/admin/menu/page";',
+    "app/staff/categories/page.jsx": 'export { default } from "@/app/admin/categories/page";',
     "app/browser-test/checkout/[token]/page.jsx": 'export { default } from "@/tests/browser/checkout-page";',
     "app/browser-test/health/route.js": 'export { GET } from "@/tests/browser/health-route";',
     "app/t/[token]/page.jsx": 'export { default } from "@/app/t/[token]/page";',
