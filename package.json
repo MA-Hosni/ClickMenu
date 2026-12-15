@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "node scripts/verify-development-database.mjs && next dev",
-    "build": "next build",
+    "build": "next build && node scripts/check-private-maps.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "node --import ./tests/support/next-server-only.mjs --test",
@@ -34,6 +34,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1183.0",
     "@base-ui/react": "^1.9.0",
     "@neondatabase/serverless": "^1.2.2",
+    "@sentry/nextjs": "11.27.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "class-variance-authority": "^0.7.1",

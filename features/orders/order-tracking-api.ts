@@ -1,4 +1,5 @@
 import "server-only";
+import { report } from "../../lib/monitoring/report";
 
 import { clientIp } from "../../lib/client-ip";
 import { jsonResponse } from "../../lib/api-security";
@@ -63,6 +64,7 @@ export function createCustomerDineInTrackingGetHandler(dependencies: {
           "Referrer-Policy": "no-referrer",
           "Retry-After": String(Math.max(1, "retryAfterSeconds" in error && typeof error.retryAfterSeconds === "number" ? error.retryAfterSeconds : 1)),
         });
+      report(error, "tracking");
       console.error("Customer order tracking lookup failed.");
       return jsonResponse({ error: "Order tracking is temporarily unavailable." }, 503, {
         "Referrer-Policy": "no-referrer",

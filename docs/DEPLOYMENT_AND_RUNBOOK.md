@@ -1,5 +1,33 @@
 # Deployment and operations
 
+## Optional Sentry error monitoring
+
+**Off by default. No activation as part of this PR.** The owner authorized the free Next.js project `clickmenu` in organization and team `clickmenu`. No default alert rule was requested. Use the pinned SDK via `npm ci`. There is no wizard, tunnel, additional function or diagnostic route to deploy.
+
+### Owner checklist after independent approval
+
+1. In Sentry, select the organization, then Subscription and Usage. Confirm Developer, no paid trial, automatic upgrades or pay-as-you-go budget. If this cannot be guaranteed, leave monitoring off. Check error and source-map usage after each release and weekly thereafter. Disable capture before exhaustion. Local deduplication cannot cap total traffic across browsers or instances.
+2. Open Settings → Projects → clickmenu → Client Keys (DSN). Choose the public HTTPS DSN. In Security & Privacy enable data scrubbing and prevent storage of IP addresses. Direct browser ingestion necessarily exposes network metadata including IP to the provider in transit. Keep membership restricted. Leave Replay, tracing, profiling, logs and AI products off.
+3. In Alerts create an issue alert for the clickmenu project, environment production, for a new or regressed error. Send email to the owner only. Prefer one notification per issue per hour to per-event alerts. Check the recipient's notification preferences. Skip any feature requiring an upgrade.
+4. Configure only a reviewed, trusted production build. Never give credentials to preview, development, pull request jobs or GitHub Actions. Settings are evaluated at build time. Changing them requires a new build. Do not promote preview artifacts expecting runtime activation.
+
+| Variable | Production build value and exposure |
+| --- | --- |
+| `SENTRY_ENABLED` | Exact `true` to opt in. Otherwise disabled. |
+| `SENTRY_DSN` | Public client key URL from the project. Only standard numeric organization ingestion hosts on sentry.io (US, DE or unqualified), a 32-character lowercase hex key and numeric project ID are accepted. This value is intentionally bundled. |
+| `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA` | Vercel system variables. Require `production` and a full lowercase 40-character Git SHA. This identifies the release. Next also requires production mode. |
+| `SENTRY_UPLOAD_SOURCEMAPS` | Optional exact `true` for private uploads. Leave false without protected build-only injection. |
+| `SENTRY_ORG`, `SENTRY_PROJECT` | Nonsecret slugs, both `clickmenu`, for the optional upload. |
+| `SENTRY_AUTH_TOKEN` | Secret for the trusted build process only. Never use NEXT_PUBLIC, committed files, runtime environment, command-line literals or build logs. |
+
+For maps, open organization Settings → Auth Tokens and create a dedicated [organization CI token](https://docs.sentry.io/api/organizations/create-an-org-auth-token/) with org:ci. Inject it using protected build-only secret delivery. A normal shared build/runtime Vercel variable is unsuitable. If build-only delivery is unavailable keep uploads disabled. Check the source contents before authorizing upload. The [official Next.js plugin](https://docs.sentry.io/platforms/javascript/guides/nextjs/sourcemaps/) uploads under the same release and deletes public maps. Use `npm run build` as the deployment command. Its final guard fails on remaining .map files under .next/static. Stop on a failed build. Verify the artifact bundle privately under project Source Maps and check a production chunk's adjacent .map URL is inaccessible before accepting a release.
+
+### Verification and rollback
+
+Run `node --import ./tests/support/next-server-only.mjs --test tests/lib/monitoring.test.mjs` locally. The transport is mocked. After separate permission for one synthetic event, use a trusted isolated build and an empty browser profile with no user data. Trigger one synthetic browser exception, inspect the envelope and check Issues for a single sanitized event with the reviewed SHA and expected environment. Verify source mapping separately if enabled. Never trigger a real checkout failure. Do not leave an error route behind.
+
+To stop delivery immediately disable the client key in Sentry, set SENTRY_ENABLED and SENTRY_UPLOAD_SOURCEMAPS to false and rebuild. Old tabs may retain a previous build. For rotation issue a replacement client key or CI token, update only the appropriate build configuration, rebuild and revoke the old value. Revoke immediately on suspected compromise. Never copy secrets into incident notes.
+
 ## M06-C owner procedure for ordering
 
 **No hosted action now.** Keep hosted flags disabled. This prerequisite applies to every earlier session-enabled rehearsal below. Legacy mode continues to use its existing deployment guard without accessing settings.

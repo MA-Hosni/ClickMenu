@@ -1,3 +1,4 @@
+import { report } from "../../../lib/monitoring/report"
 import "server-only"
 import { withDatabaseTransaction } from "../../../db/transaction"
 import {
@@ -54,6 +55,7 @@ export function staffHandler(action: Action) {
         "Set-Cookie": clearedSessionCookie(requestIsSecure(request)),
       })
     } catch (error) {
+      if (!(error instanceof ApiError)) report(error, action === "grant" ? "realtime" : "staff")
       const status = error instanceof ApiError ? error.status : 503
       const code =
         (

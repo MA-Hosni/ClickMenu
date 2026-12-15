@@ -1,3 +1,4 @@
+import { report } from "../../lib/monitoring/report"
 import type { createClient } from "@ably/pubsub-device"
 import type { reconcile } from "./reconcile"
 
@@ -83,6 +84,7 @@ export function connectStaff(
       subscribed = true
       sync()
     } catch (error) {
+      if (!stopped && error instanceof Error) report(error, "realtime")
       reconnect(error)
     }
   }
