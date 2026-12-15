@@ -67,3 +67,17 @@ The first view contains a category translation, product changes and a local addr
 - **Automated browser coverage.** The nine responsive cases check horizontal overflow and keyboard confirmation dismissal. At 375px they assert saved preference and status visibility and the ordering action in the top 40%. At 320px they also check doubled root text size. Additional cases exercise unknown, blocked, paused, conflict, replay, draft and authentication states. The exact measurements above are observations.
 - **Persistence.** Separate disposable PostgreSQL 17 tests exercise protected operations, revision races, receipt replay, tracking, order progression, settlement, history and disabled migration stages. Screenshots cannot establish database correctness.
 - **Still to verify.** Physical keyboards and touch devices, real safe areas, virtual keyboards, screen-reader speech and hosted connectivity. Full browser reload loses in-memory drafts and retry keys. Recheck authoritative status before any fresh operation. No automatic replay.
+
+## Independent review corrections
+
+The visual direction was accepted. A12 awaits independent re-review of ordering recovery.
+
+| Returning before Retry-After expires | Current preference after the permitted read |
+| --- | --- |
+| [<img src="review-limited.jpg" width="260" alt="Checking status with a localized rate limit explanation">](review-limited.jpg) | [<img src="review-recovered.jpg" width="260" alt="New orders paused, saved preference Off and Enable new orders available">](review-recovered.jpg) |
+
+**Visual inspection.** Both English 375 × 820 Chrome captures show the same unpublished Café Olive · Jardin name. The temporary message occupies the existing ordering region. After a fresh read, the paused state, price approval and action return above the profile. The fixture models another staff member changing the preference during the cooldown.
+
+**Browser assertions.** The isolated Settings → Menu → Settings tests prevent operational monitoring from refreshing the page after bootstrap. At 3bb07ce all three cases still displayed “Checking ordering status…” at 6.5 seconds. After correction, returning during a pending 400 or 429, or during a three-second cooldown, restores the authoritative controls with two ordering GETs total, one explicit POST and zero catalog writes. A rejected 400 retains failure feedback.
+
+**Controller assertions.** Fake time and controlled responses count both endpoints. The initial read and one reconciliation each fetch ordering and price review once. A two-second throttle allows no recovery at 1,999ms. A second three-second delay received at 500ms moves recovery to 3,500ms. A failed recovery leaves a manual check. Only staff can resend the original command. No subscriber means no deferred read.

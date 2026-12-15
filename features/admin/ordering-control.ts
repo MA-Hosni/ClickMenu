@@ -75,6 +75,7 @@ export function createOrderingControl(createKey: () => string) {
   let pending: AbortController | undefined
   let writing = false
   let again = false
+  let deferred = false
   let until = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let acknowledged: string | undefined
@@ -82,6 +83,7 @@ export function createOrderingControl(createKey: () => string) {
     pending?.abort()
     pending = undefined
     again = false
+    deferred = false
   }
   function clear() {
     sequence++
@@ -107,16 +109,25 @@ export function createOrderingControl(createKey: () => string) {
       timer = setTimeout(() => {
         until = 0
         update({ blocked: false, feedback: state.feedback === "limited" ? undefined : state.feedback })
+        if (deferred && !pending) void readStatus(false)
       }, delay * 1000)
     }
   }
-  async function refresh(): Promise<number> {
+  function refresh() {
+    return readStatus(true)
+  }
+  async function readStatus(allowRecovery: boolean): Promise<number> {
+    // Every write ends with a refresh, including rejected commands.
     if (!listeners.size || writing) return 0
-    if (until > Date.now()) return until - Date.now()
+    if (state.blocked) {
+      deferred = true
+      return Math.max(0, until - Date.now())
+    }
     if (pending) {
       again = true
       return 0
     }
+    deferred = false
     const controller = new AbortController()
     pending = controller
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)])
@@ -124,6 +135,8 @@ export function createOrderingControl(createKey: () => string) {
       const response = await fetch(url, { cache: "no-store", signal })
       controller.signal.throwIfAborted()
       protect(response)
+      // A throttle earns one recovery read. Repeated throttling must not start a polling loop.
+      if (allowRecovery && state.blocked) deferred = true
       if (!response.ok) throw new Error()
       return response.json()
     }
@@ -152,6 +165,11 @@ export function createOrderingControl(createKey: () => string) {
         feedback = "changed"
     } else if (feedback === "confirmed") feedback = undefined
     update({ preference: current, prices, loaded: true, feedback, retry })
+    // The cooldown can expire while the other half of the read is still in flight.
+    if (deferred && !state.blocked) {
+      again = false
+      return readStatus(false)
+    }
     if (again) {
       again = false
       if (current && prices) return refresh()
@@ -211,9 +229,11 @@ export function createOrderingControl(createKey: () => string) {
       if (version !== sequence) return
       update({ feedback: "uncertain", retry: command })
     } finally {
-      if (version === sequence) writing = false
+      if (version === sequence) {
+        writing = false
+        await refresh()
+      }
     }
-    if (version === sequence) await refresh()
   }
   return {
     subscribe(listener: () => void) {

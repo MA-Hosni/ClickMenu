@@ -4490,3 +4490,65 @@ test("E4 authentication expiry removes ordering controls", async ({ isolated }) 
   assert.equal(gate.posts.length, 1)
   isolated.assertIsolated()
 })
+
+for (const scenario of ["pending 400", "pending 429", "cooldown 429"]) {
+  test("E4 recovery across Settings navigation · " + scenario, async ({ isolated }) => {
+    const { page, gate, confirm, status, action, publish, server } = await settingsFixture(isolated)
+    // Allow the provider bootstrap, then prevent SessionSync from running operational reads.
+    let bootstrap = true
+    await page.route("**/api/me", (route) => {
+      if (!bootstrap) return route.fulfill({ status: 503, json: {} })
+      bootstrap = false
+      return route.fallback()
+    })
+    await page.goto("/staff/restaurant")
+    await expect(action).toBeEnabled()
+    const name = page.locator("#profile-name")
+    await name.fill("Café Olive · Jardin")
+    const release = Promise.withResolvers()
+    const limited = scenario.endsWith("429")
+    const warning = page.getByText(/Too many requests/)
+    gate.respond = async (route) => {
+      await release.promise
+      return route.fulfill({
+        status: limited ? 429 : 400,
+        headers: limited ? { "Retry-After": "3" } : {},
+        json: { error: limited ? "rate_limited" : "invalid_request" },
+      })
+    }
+    await confirm()
+    await expect(action).toBeDisabled()
+    if (scenario.startsWith("cooldown")) {
+      release.resolve()
+      await expect(warning).toBeVisible()
+    }
+    await settingsNavigate(page, "menu")
+    await expect(page.locator("[data-product]").first()).toBeVisible()
+    await settingsNavigate(page, "restaurant")
+    await expect(status).toHaveText("Checking ordering status…")
+    await expect(name).toHaveValue("Café Olive · Jardin")
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+    )
+    assert.equal(gate.reads, 1)
+    release.resolve()
+    if (limited) {
+      await expect(warning).toBeVisible()
+      await expect(action).toHaveCount(0)
+      assert.equal(gate.reads, 1)
+      Object.assign(gate, { revision: "5", savedEnabled: false })
+    } else {
+      await expect(page.getByText(/Couldn’t save the preference/)).toBeVisible()
+    }
+    await expect(status).toHaveText(limited ? "New orders paused" : "New orders enabled", { timeout: 6500 })
+    await expect(action).toHaveText(limited ? "Enable new orders" : "Pause new orders")
+    await expect(action).toBeEnabled()
+    await expect(warning).toHaveCount(0)
+    await expect(name).toHaveValue("Café Olive · Jardin")
+    await expect(publish).toBeEnabled()
+    assert.equal(gate.reads, 2)
+    assert.equal(gate.posts.length, 1)
+    assert.equal(server.writes.length, 0)
+    isolated.assertIsolated()
+  })
+}
