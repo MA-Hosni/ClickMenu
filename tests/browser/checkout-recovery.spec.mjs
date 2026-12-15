@@ -3626,3 +3626,419 @@ test("E2 correction read-only save check keeps newer edits", async ({ isolated }
   assert.equal(server.writes.length, 1)
   isolated.assertIsolated()
 })
+
+const historyWidths = [
+  ["en", 375, 820],
+  ["fr", 375, 820],
+  ["ar", 375, 820],
+  ["en", 320, 720],
+  ["ar", 390, 844],
+  ["fr", 768, 1024],
+  ["en", 1024, 768],
+  ["en", 1280, 860],
+  ["en", 1440, 940],
+]
+async function historyFixture(isolated, language = "en", width = 375, height = 820) {
+  const { page } = await menuService(isolated, language, width, height)
+  const tableId = firstOrderId
+  const rows = [
+    ["Terrace 5", "paid", "cash", 42500],
+    ["Garden 2", "unpaid", null, 68000],
+    ["الحديقة · Patio 8", "paid", "card", 35750],
+    ["Salon 3", "zero", null, 0],
+    ["Terrace 5", "paid", "card", 21900, 0],
+    ["Salon 6", "paid", "other", 15125],
+    ["Grande terrasse côté jardin · الشرفة المطلة على الحديقة", "paid", "cash", 123456789],
+    ["Garden 2", "zero", null, 0],
+    ["Terrace 5", "paid", "cash", 67500],
+  ].map(([label, outcome, method, finalAmount, net], i) => {
+    const closedAt = Date.parse("2026-12-15T11:40:00Z") - Math.max(0, i - 1) * 690000
+    return {
+      label,
+      visitId: 92222229 - i + firstOrderId.slice(8),
+      tableId: label === "Terrace 5" ? tableId : secondOrderId,
+      closedAt,
+      outcome,
+      method,
+      paidAt: method ? closedAt : null,
+      finalAmount,
+      outstanding: outcome === "unpaid" ? finalAmount : 0,
+      collected: net ?? (method ? finalAmount : 0),
+    }
+  })
+  const state = {
+    rows,
+    reads: [],
+    details: [],
+    tables: 0,
+    day: "2026-12-15",
+    empty: false,
+    fail: 0,
+    failMore: false,
+    detailFailure: 0,
+    delay: null,
+    detailDelay: null,
+  }
+  await page.route("**/api/admin/tables", (r) => {
+    state.tables++
+    return r.fulfill({
+      json: {
+        tables: [
+          { id: tableId, label: "Olive terrace" },
+          { id: secondOrderId, label: "Courtyard" },
+        ],
+      },
+    })
+  })
+  await page.route("**/api/admin/history?*", async (r) => {
+    assert.equal(r.request().method(), "GET")
+    const q = Object.fromEntries(new URL(r.request().url()).searchParams)
+    state.reads.push(q)
+    const from = q.from ?? (q.period === "yesterday" ? "2026-12-14" : state.day)
+    let list = rows.filter(
+      (s) => (!q.tableId || s.tableId === q.tableId) && (!q.outcome || s.outcome === q.outcome),
+    )
+    if (state.empty) list = []
+    const sessions = list.slice(q.cursor ? 8 : 0, q.cursor ? undefined : 8).map((row) => {
+      const delta = Date.parse(from) - Date.parse("2026-12-15")
+      return {
+        ...row,
+        closedAt: row.closedAt + delta,
+        paidAt: row.paidAt === null ? null : row.paidAt + delta,
+      }
+    })
+    if (state.delay) await state.delay.promise
+    if (state.fail || (q.cursor && state.failMore))
+      return r.fulfill({
+        status: state.fail || 503,
+        headers: { ...(state.fail === 429 ? { "Retry-After": "1" } : {}) },
+      })
+    return r.fulfill({
+      json: {
+        from,
+        to: q.to ?? from,
+        sessions,
+        nextCursor: !q.cursor && list.length > 8 ? "abc-123_X" : null,
+      },
+    })
+  })
+  await page.route("**/api/admin/settlement?*", async (r) => {
+    assert.equal(r.request().method(), "GET")
+    const q = Object.fromEntries(new URL(r.request().url()).searchParams)
+    assert.deepEqual(Object.keys(q).sort(), ["page", "visitId"])
+    assert.equal(r.request().headers()["x-settlement-scope"], undefined)
+    state.details.push(q)
+    const row = rows.find((s) => s.visitId === q.visitId)
+    if (state.detailDelay) await state.detailDelay.promise
+    if (state.detailFailure) return r.fulfill({ status: state.detailFailure })
+    const count = row === rows[0] ? 11 : 3
+    const rounds = Array.from({ length: count }, (_, i) => {
+      const status = i === 0 ? "completed" : i % 2 ? "cancelled" : "rejected"
+      const quantity = i || row.finalAmount % 2 ? 1 : 2
+      const unit = i ? 3500 : row.finalAmount / quantity
+      return {
+        number: i + 1,
+        status,
+        total: unit * quantity,
+        time: row.closedAt - 1800000 + i * 120000,
+        items: [
+          {
+            name: i
+              ? i % 2
+                ? "Thé à la menthe"
+                : "Citronnade · ليموناضة"
+              : unit
+                ? "Couscous de poisson aux légumes de saison · كسكسي بالحوت"
+                : "Eau fraîche",
+            quantity,
+            unit,
+            total: unit * quantity,
+            options: !i && unit ? [{ name: "Harissa maison", price: 1250 }] : [],
+          },
+        ],
+      }
+    }).slice(Number(q.page) * 10, Number(q.page) * 10 + 10)
+    return r.fulfill({
+      json: {
+        ...row,
+        page: Number(q.page),
+        count,
+        rounds,
+        reason:
+          row.outcome === "unpaid"
+            ? "Party left before payment. The shift lead checked the terrace and confirmed the outstanding bill."
+            : null,
+      },
+    })
+  })
+  return {
+    page,
+    state,
+    records: page.locator("[data-visit]"),
+    sheet: page.locator('[data-slot="sheet-content"]'),
+    button: (name) => page.getByRole("button", { name, exact: true }),
+  }
+}
+
+for (const [language, width, height] of historyWidths)
+  test(`E3 history and receipt geometry ${language} ${width}`, async ({ isolated }) => {
+    const { page, state, records, sheet } = await historyFixture(isolated, language, width, height)
+    await page.goto("/staff/history")
+    await expect(records).toHaveCount(8)
+    assert.equal(state.details.length, 0)
+    assert.equal(state.tables, 1)
+    await page.evaluate(() => document.fonts.ready)
+    if (width === 375) assert.ok((await records.first().boundingBox()).y <= height * 0.4)
+    if (width === 320) await page.evaluate(() => (document.documentElement.style.fontSize = "200%"))
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
+    const large = records.nth(6)
+    await large.focus()
+    await page.keyboard.press("Enter")
+    await expect(sheet.getByText(/Harissa maison/)).toBeVisible()
+    await expect(sheet).toHaveAttribute("dir", language === "ar" ? "rtl" : "ltr")
+    assert.ok(
+      await sheet.evaluate((el) =>
+        [el, ...el.querySelectorAll("div")].every((d) => d.scrollWidth <= d.clientWidth + 1),
+      ),
+    )
+    const focused = () => sheet.evaluate((el) => el.contains(document.activeElement))
+    await expect.poll(focused).toBe(true)
+    await page.keyboard.press("Tab")
+    await expect.poll(focused).toBe(true)
+    assert.ok(await sheet.evaluate((el) => el.contains(document.activeElement)))
+    await page.keyboard.press("Escape")
+    await expect(large).toBeFocused()
+    isolated.assertIsolated()
+  })
+
+test("E3 historical snapshots, exclusions, private reason, reversal and detail retry", async ({
+  isolated,
+}) => {
+  const { page, state, records, sheet, button } = await historyFixture(isolated)
+  await page.goto("/staff/history")
+  await expect(records).toHaveCount(8)
+  await expect(page.getByText(/Party left/)).toHaveCount(0)
+  for (const [i, method, amount] of [
+    [0, "Cash", "42.500"],
+    [1, "Left unpaid", "68.000"],
+    [2, "Card", "35.750"],
+    [3, "Zero balance", "0.000"],
+    [4, "Card", "21.900"],
+    [5, "Other", "15.125"],
+  ]) {
+    await records.nth(i).click()
+    await expect(sheet.getByText("Round 1", { exact: false }).first()).toBeVisible()
+    assert.equal(state.details.at(-1).visitId, state.rows[i].visitId)
+    await expect(sheet).toContainText(method)
+    await expect(sheet).toContainText(amount)
+    await expect(sheet).toContainText("Cancelled")
+    await expect(sheet).toContainText("Rejected")
+    await expect(sheet.getByText("Excluded from the bill")).toHaveCount(i === 0 ? 9 : 2)
+    await expect(sheet.locator("button")).toHaveCount(i === 0 ? 3 : 1)
+    if (i === 1 || i === 3) await expect(sheet).not.toContainText("Paid at")
+    else await expect(sheet).toContainText("Paid at")
+    if (i === 1 || i === 4) await expect(sheet).toContainText(/Net collected\s*0\.000/)
+    if (i === 1) {
+      await expect(sheet).toContainText(/Outstanding\s*68\.000/)
+      await expect(sheet).toContainText("Party left")
+      assert.ok(
+        !(await page.evaluate(() =>
+          [location.href, JSON.stringify(localStorage), JSON.stringify(sessionStorage)]
+            .join("")
+            .includes("Party left"),
+        )),
+      )
+    }
+    if (i === 0) {
+      await expect(sheet).toContainText("Couscous de poisson")
+      await expect(sheet).toContainText("1.250")
+      await expect(sheet).toContainText("21.250")
+      state.detailFailure = 503
+      await button("Next").click()
+      await expect(sheet.getByRole("alert")).toBeVisible()
+      await expect(sheet).toContainText("42.500")
+      state.detailFailure = 0
+      await button("Try again").click()
+      await expect(sheet).toContainText("Round 11")
+      await expect(sheet).toContainText("42.500")
+      await expect(button("Next")).toBeDisabled()
+      await button("Previous").click()
+      await expect(sheet).toContainText("Couscous")
+    }
+    await page.keyboard.press("Escape")
+    await expect(sheet).toHaveCount(0)
+  }
+  assert.equal(state.reads.length, 1)
+  isolated.assertIsolated()
+})
+
+test("E3 scope-bound pagination, retry and inclusive filters preserve snapshots", async ({ isolated }) => {
+  const { page, state, records, button } = await historyFixture(isolated)
+  await page.goto("/staff/history")
+  await expect(records).toHaveCount(8)
+  state.failMore = true
+  await button("Load more").evaluate((b) => {
+    b.click()
+    b.click()
+  })
+  await expect(page.getByRole("alert").filter({ hasText: /Earlier records/ })).toBeVisible()
+  await expect(records).toHaveCount(8)
+  assert.equal(state.reads.length, 2)
+  assert.equal(state.reads[1].cursor, "abc-123_X")
+  state.failMore = false
+  await button("Try again").click()
+  await expect(records).toHaveCount(9)
+  assert.deepEqual(state.reads[1], state.reads[2])
+  assert.deepEqual(
+    await records.evaluateAll((rows) => rows.map((r) => r.dataset.visit)),
+    state.rows.map((r) => r.visitId),
+  )
+  await button("Date range").click()
+  await page.getByLabel("From", { exact: true }).fill("2026-12-16")
+  await page.getByLabel("To", { exact: true }).fill("2026-12-15")
+  await button("Apply dates").click()
+  await expect(page.getByText(/chronological/)).toBeVisible()
+  assert.equal(state.reads.length, 3)
+  await page.getByLabel("From", { exact: true }).fill("2026-12-01")
+  await button("Apply dates").click()
+  await expect(records).toHaveCount(8)
+  await button("Filters").click()
+  await page.getByLabel("Table", { exact: true }).selectOption(firstOrderId)
+  await page.getByLabel("Outcome", { exact: true }).selectOption("paid")
+  await button("Filters").click()
+  await expect(records).toHaveCount(3)
+  await expect(records.first()).toContainText("Terrace 5")
+  await expect(page.getByText("Olive terrace", { exact: true }).filter({ visible: true })).toHaveCount(1)
+  assert.deepEqual(state.reads.at(-1), {
+    tableId: firstOrderId,
+    outcome: "paid",
+    from: "2026-12-01",
+    to: "2026-12-15",
+  })
+  await button("Clear filters").click()
+  await expect(records).toHaveCount(8)
+  assert.deepEqual(state.reads.at(-1), { period: "today" })
+  isolated.assertIsolated()
+})
+
+test("E3 delayed reads cannot mix filters or replace a different visit", async ({ isolated }) => {
+  const { page, state, records, sheet, button } = await historyFixture(isolated)
+  const slow = Promise.withResolvers()
+  state.delay = slow
+  await page.goto("/staff/history")
+  await expect.poll(() => state.reads.length).toBe(1)
+  await expect(page.getByText("Loading records…")).toBeVisible()
+  state.delay = null
+  await button("Yesterday").click()
+  await expect(records.first()).toContainText("Dec 14")
+  slow.resolve()
+  const delayed = Promise.withResolvers()
+  state.detailDelay = delayed
+  await records.first().click()
+  await expect.poll(() => state.details.length).toBe(1)
+  await page.keyboard.press("Escape")
+  state.detailDelay = null
+  await records.nth(1).click()
+  await expect(sheet).toContainText("Party left")
+  delayed.resolve()
+  await expect(sheet).not.toContainText("Terrace 5")
+  await page.keyboard.press("Escape")
+  await expect(records.first()).toContainText("Dec 14")
+  isolated.assertIsolated()
+})
+
+test("E3 Tunis rollover in a Pacific browser retains outcome and resets cursor", async ({ isolated }) => {
+  const { page, state, records, button } = await historyFixture(isolated)
+  const client = await isolated.context.newCDPSession(page)
+  await client.send("Emulation.setTimezoneOverride", { timezoneId: "America/Los_Angeles" })
+  await page.goto("/staff/history")
+  await expect(records.first()).toContainText("12:40")
+  await button("Filters").click()
+  await page.getByLabel("Outcome", { exact: true }).selectOption("zero")
+  await expect(records).toHaveCount(2)
+  state.day = "2026-12-16"
+  await page.clock.setFixedTime(new Date("2026-12-15T23:00:00Z"))
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")))
+  await expect(records.first()).toContainText("Dec 16")
+  assert.deepEqual(state.reads.at(-1), { period: "today", outcome: "zero" })
+  isolated.assertIsolated()
+})
+
+test("E3 unavailable records, cooldown and empty results are distinct", async ({ isolated }) => {
+  const { page, state, records, sheet, button } = await historyFixture(isolated)
+  state.fail = 429
+  await page.goto("/staff/history")
+  await expect(button("Try again")).toBeDisabled()
+  await page.clock.setFixedTime(new Date("2026-12-15T11:42:02Z"))
+  state.fail = 0
+  state.empty = true
+  await button("Try again").click()
+  await expect(page.getByText("No sessions closed today.")).toBeVisible()
+  state.empty = false
+  await button("Refresh history").click()
+  state.detailFailure = 404
+  await records.first().click()
+  await expect(sheet).toContainText("This session is unavailable.")
+  await expect(sheet.getByText(/Couscous/)).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
+test("E3 protected sources remain separate and disabled deployments skip history", async ({ isolated }) => {
+  const { page, state, records } = await historyFixture(isolated)
+  await page.goto("/legacy/history")
+  await expect(page.getByText("History is unavailable.")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "History" })).toHaveCount(0)
+  assert.equal(state.reads.length, 0)
+  await page.route("**/api/admin/dine-in/orders?*", (r) =>
+    r.fulfill({
+      json: {
+        orders: [],
+        pagination: { limit: Number(new URL(r.request().url()).searchParams.get("limit")), nextCursor: null },
+      },
+    }),
+  )
+  await page.route("**/api/admin/orders", (r) =>
+    r.fulfill({
+      json: {
+        orders: [
+          {
+            id: "old",
+            name: "Sam",
+            lines: [{ name: "Mint tea", quantity: 2, options: [] }],
+            createdAt: state.rows[0].closedAt,
+          },
+        ],
+      },
+    }),
+  )
+  await page.goto("/staff/history")
+  await expect(records).toHaveCount(8)
+  const source = page.getByLabel("Record source")
+  await source.selectOption("tickets")
+  await expect(page.getByText("No order matches this filter.")).toBeVisible()
+  await expect(records).toHaveCount(0)
+  await source.selectOption("legacy")
+  await expect(page.getByText("Sam")).toBeVisible()
+  await expect(page.getByText("No order matches this filter.")).toHaveCount(0)
+  assert.equal(state.reads.length, 1)
+  isolated.assertIsolated()
+})
+
+for (const status of [401, 403])
+  test(`E3 clear protected history after ${status}`, async ({ isolated }) => {
+    const { page, state, records, sheet, button } = await historyFixture(isolated)
+    await page.goto("/staff/history")
+    await expect(records).toHaveCount(8)
+    await page.route("**/api/me", (r) => r.fulfill({ json: { user: null } }))
+    if (status === 401) {
+      state.detailFailure = status
+      await records.first().click()
+    } else {
+      state.fail = status
+      await button("Load more").click()
+    }
+    await expect(page).toHaveURL(/\/admin\/login/)
+    await expect(records).toHaveCount(0)
+  await expect(sheet).toHaveCount(0)
+  isolated.assertIsolated()
+})

@@ -29,6 +29,8 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   }
   const history = async visitId => {
     const response = await get({visitId})
+    assert.equal(response.headers.has("X-Settlement-Key"), false)
+    assert.equal(response.headers.has("X-Settlement-Scope"), false)
     assert.equal(response.status,200)
     return response.json()
   }

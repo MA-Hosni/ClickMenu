@@ -6,7 +6,7 @@ import { useAdmin } from "../../../features/admin/AdminProvider"
 import { reconcile } from "../../../features/realtime/reconcile"
 import { connectStaff } from "../../../features/realtime/staff-client"
 
-export default function SessionSync({ realtime, orders, menu }: { realtime: boolean; orders: boolean; menu?: boolean }) {
+export default function SessionSync({ realtime, orders, menu, history }: { realtime: boolean; orders: boolean; menu?: boolean; history?: boolean }) {
   const { user, t, uiLanguage, reload, operationalReads } = useAdmin()
   const [status, setStatus] = useState({ live: false, last: 0 })
   const [paused, setPaused] = useState(false)
@@ -81,7 +81,7 @@ export default function SessionSync({ realtime, orders, menu }: { realtime: bool
           <span className={menu ? "max-sm:sr-only" : undefined}>{t.sessionSync}</span> {new Date(status.last).toLocaleTimeString(uiLanguage, orders || menu ? { hour:"2-digit", minute:"2-digit" } : undefined)}
         </span>
       )}
-      {!orders && <Button variant="unstyled" type="button" className={menu ? "min-h-9 underline" : "underline"} onClick={() => refresh.current()}>
+      {!orders && !history && <Button variant="unstyled" type="button" className={menu ? "min-h-9 underline" : "underline"} onClick={() => refresh.current()}>
         {t.dineInOrdersRefresh}
       </Button>}
     </div>
