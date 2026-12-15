@@ -24,19 +24,18 @@ const STATUS_TEXT: Record<DineInOrderSummary["status"], string> = {
   cancelled: "text-admin-off",
 };
 
-/**
- * The archive of past orders. It reads the same normalized order history the
- * board reads and answers to a name, table, reference, or date range.
- */
 export default function HistoricalOrders() {
+  return <><NormalizedOrders /><PreservedOrders /></>;
+}
+
+export function NormalizedOrders({fetcher,standalone=false}: {fetcher?: typeof fetch;standalone?:boolean}) {
   const { user } = useAdmin();
   const { t, language } = useAdminCopy();
-  const [controller] = useState(() => createHistoricalOrdersArchiveController());
+  const [controller] = useState(() => createHistoricalOrdersArchiveController(fetcher));
   const [state, setState] = useState(() => controller.getSnapshot());
   const [query, setQuery] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [preserved, setPreserved] = useState<HistoricalOrderRecord[] | null>(null);
   const firstFilterRun = useRef(true);
 
   useEffect(() => {
@@ -56,21 +55,8 @@ export default function HistoricalOrders() {
     return () => window.clearTimeout(timer);
   }, [controller, query, fromDate, toDate]);
 
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-    fetch("/api/admin/orders", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        return (await response.json()) as { orders?: HistoricalOrderRecord[] };
-      })
-      .then((data) => { if (active) setPreserved(data.orders ?? []); })
-      .catch(() => { if (active) setPreserved([]); });
-    return () => { active = false; };
-  }, [user]);
-
   const locale = language === "ar" ? "ar-TN" : language === "fr" ? "fr-TN" : "en-TN";
-  const time = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const time = new Intl.DateTimeFormat(locale, { ...(!standalone ? {} : {timeZone:"Africa/Tunis"}), dateStyle: "medium", timeStyle: "short" });
   const filtering = !isHistoricalArchiveFilterEmpty({ query, fromDate, toDate });
 
   if (!user) return <p className="my-4.5 text-admin-muted text-[0.8125rem] leading-[1.65]">{t.ordersSignIn}</p>;
@@ -78,10 +64,10 @@ export default function HistoricalOrders() {
   return (
     <section aria-label={t.historicalOrdersHeading}>
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 mt-1 mb-4.5 pb-4 border-b border-admin-line">
-        <label>
+        <label className="min-w-0 max-w-full">
           <span className="sr-only">{t.historicalOrdersSearch}</span>
           <Input
-            className="min-h-10 min-w-75 max-w-full px-3 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
+            className="min-h-10 w-75 min-w-0 max-w-full px-3 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
             type="search"
             value={query}
             placeholder={t.historicalOrdersSearch}
@@ -209,7 +195,33 @@ export default function HistoricalOrders() {
         </Button>
       )}
 
-      {!!preserved?.length && (
+    </section>
+  );
+}
+
+export function PreservedOrders({fetcher=fetch,standalone=false}:{fetcher?:typeof fetch; standalone?:boolean}){
+  const {user,t,uiLanguage}=useAdmin();
+  const [preserved,setPreserved]=useState<HistoricalOrderRecord[] | null>(null);
+  const [failed,setFailed]=useState(false);
+  const [attempt,setAttempt]=useState(0);
+  useEffect(()=>{
+    if(!user)return;
+    const controller=new AbortController();
+    fetcher("/api/admin/orders",{cache:"no-store",signal:controller.signal})
+      .then(async response=>{
+        if(!response.ok)throw new Error();
+        const {orders}=await response.json();
+        if(!Array.isArray(orders))throw new Error();
+        if(!controller.signal.aborted)setPreserved(orders);
+      })
+      .catch(()=>{if(!controller.signal.aborted)setFailed(true)});
+    return ()=>controller.abort();
+  },[user,attempt,fetcher]);
+  const time=new Intl.DateTimeFormat(uiLanguage+"-TN",{dateStyle:"medium",timeStyle:"short",...(standalone?{timeZone:"Africa/Tunis"}:{})});
+  if(!user)return null;
+  if(standalone && failed)return <div role="alert">{t.historicalOrdersError} <Button variant="outline" onClick={()=>{setFailed(false);setAttempt(n=>n+1)}}>{t.dineInOrdersRetry}</Button></div>
+  if(!preserved?.length)return standalone?<p role="status">{preserved?t.history.noLegacy:t.history.loading}</p>:null;
+  return (
         <section className="mt-7.5 pt-5 border-t border-admin-line" aria-label={t.historicalOrdersPreservedHeading}>
           <h3 className="mt-0 mb-1.5 text-[1rem] font-semibold">{t.historicalOrdersPreservedHeading}</h3>
           <p className="my-4.5 text-admin-muted text-[0.8125rem] leading-[1.65]">{t.historicalOrderReadOnly}</p>
@@ -245,7 +257,5 @@ export default function HistoricalOrders() {
             })}
           </ol>
         </section>
-      )}
-    </section>
   );
 }

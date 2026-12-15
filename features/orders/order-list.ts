@@ -182,16 +182,16 @@ function encodeOrderCursor(row: DineInOrderSummary, filter: string): string {
 }
 
 /** Start of the current calendar day in the restaurant's timezone, in epoch milliseconds. */
-const START_OF_TODAY = sql`(EXTRACT(EPOCH FROM date_trunc('day', now() AT TIME ZONE 'Africa/Tunis')) * 1000)::bigint`;
+const START_OF_TODAY = sql`(EXTRACT(EPOCH FROM date_trunc('day', now(), 'Africa/Tunis')) * 1000)::bigint`;
 
 /** Start of a given calendar day in the restaurant's timezone, in epoch milliseconds. */
 function startOfDay(value: string) {
   return sql`(EXTRACT(EPOCH FROM ((CAST(${value} AS date)::timestamp) AT TIME ZONE 'Africa/Tunis')) * 1000)::bigint`;
 }
 
-/** Last millisecond of a given calendar day in the restaurant's timezone. */
-function endOfDay(value: string) {
-  return sql`(EXTRACT(EPOCH FROM (((CAST(${value} AS date)::timestamp) AT TIME ZONE 'Africa/Tunis') + interval '1 day') - interval '1 millisecond')) * 1000)::bigint`;
+/** Exclusive upper bound. Advance the calendar date before converting local midnight to an instant. */
+function startOfNextDay(value: string) {
+  return sql`(EXTRACT(EPOCH FROM ((CAST(${value} AS date) + 1)::timestamp AT TIME ZONE 'Africa/Tunis')) * 1000)::bigint`;
 }
 
 /** Execute the same Drizzle query with either production Neon HTTP or an isolated PostgreSQL test database. */
@@ -223,7 +223,7 @@ export async function queryDineInOrderSummaries<Database extends PgAsyncDatabase
     predicates.push(sql`${dineInOrders.createdAt} >= ${startOfDay(options.fromDate)}`);
   }
   if (options.toDate) {
-    predicates.push(sql`${dineInOrders.createdAt} <= ${endOfDay(options.toDate)}`);
+    predicates.push(sql`${dineInOrders.createdAt} < ${startOfNextDay(options.toDate)}`);
   }
   if (cursor) {
     predicates.push(sql`(${dineInOrders.createdAt}, ${dineInOrders.id}) < (${cursor.createdAt}::bigint, ${cursor.orderId}::text)`);

@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { Check, RefreshCw, Save } from "lucide-react";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 
-type AdminSection = "menu" | "categories" | "orders" | "restaurant" | "tables";
+type AdminSection = "menu" | "categories" | "orders" | "restaurant" | "tables" | "history";
 
 export default function AdminPageContent({
   section,
@@ -42,6 +42,7 @@ export default function AdminPageContent({
   const titles = {
     menu: [t.titleMenu, t.introMenu],
     categories: [t.titleSections, t.introSections],
+    history: [t.history.title, ""],
     orders: [t.titleOrders, t.introOrders],
     restaurant: [t.titleRestaurant, t.introRestaurant],
     tables: operationalReads ? [t.service.title, ""] : [t.titleTables, t.introTables],
@@ -51,7 +52,7 @@ export default function AdminPageContent({
   return (
     <main className="bg-admin-surface border border-admin-line rounded-[16px] m-[0_8px_8px_0] p-8 min-h-[calc(100vh-72px)] [@media(max-width:1150px)]:p-6 [@media(max-width:900px)]:m-[0_8px_8px] [@media(max-width:900px)]:p-6.5 [@media(max-width:640px)]:m-0! [@media(max-width:640px)]:p-[24px_18px]! [@media(max-width:640px)]:border-0 [@media(max-width:640px)]:rounded-none [@media(max-width:640px)]:min-h-[calc(100vh-64px)]">
       <title>{`${title} · ClickMenu`}</title>
-      {section !== "orders" && <div className={menu ? "flex flex-wrap items-center justify-between gap-1 -mt-4 sm:-mt-2" : section === "tables" && operationalReads ? "sr-only" : "flex flex-wrap items-center justify-between gap-3 mb-5"}>
+      {section !== "orders" && section !== "history" && <div className={menu ? "flex flex-wrap items-center justify-between gap-1 -mt-4 sm:-mt-2" : section === "tables" && operationalReads ? "sr-only" : "flex flex-wrap items-center justify-between gap-3 mb-5"}>
         <div>
           <h1 className={menu ? "font-sans text-xl font-semibold tracking-tight sm:text-2xl" : "text-[1.625rem] font-medium leading-[1.2] tracking-[-0.6px] mb-2 font-sans [@media(max-width:640px)]:text-[1.5rem]"}>
             {title}
@@ -89,7 +90,7 @@ export default function AdminPageContent({
           </Button>
         </div>
       )}
-      {error && (!recovering || conflict) && (
+      {section !== "history" && error && (!recovering || conflict) && (
         <div
           className="flex items-start justify-between flex-wrap gap-2.5 bg-admin-error-bg p-[12px_16px] rounded-[6px] mb-4.5 text-[0.8125rem]"
           role="alert"
@@ -119,7 +120,7 @@ export default function AdminPageContent({
           )}
         </div>
       )}
-      {notice && (
+      {section !== "history" && notice && (
         <div
           className="flex items-center gap-2.5 bg-admin-success-bg p-[12px_16px] rounded-[6px] mb-4.5 text-[0.8125rem]"
           role="status"
@@ -128,7 +129,7 @@ export default function AdminPageContent({
           <p>{notice}</p>
         </div>
       )}
-      {dirty && !menu && (
+      {section !== "history" && dirty && !menu && (
         <p className="text-admin-muted text-[0.8125rem] m-[-8px_0_22px]">
           {t.unsaved}
         </p>
@@ -155,7 +156,7 @@ export default function AdminPageContent({
         </>
       ) : (
         <>
-          {user && !(menu && catalogUnavailable) && catalog.revision === 0 && section !== "orders" && section !== "tables" && (
+          {user && !(menu && catalogUnavailable) && catalog.revision === 0 && section !== "history" && section !== "orders" && section !== "tables" && (
             <p className="text-[0.8125rem] bg-admin-notice-bg rounded-[6px] p-[14px_16px] leading-[1.6] m-0 mb-6">
               {t.catalogSetup}
             </p>

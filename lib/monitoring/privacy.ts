@@ -2,7 +2,7 @@ import type { ErrorEvent, StackFrame } from "@sentry/nextjs"
 
 // Exact routes win over a sibling [id] (notably overview and summary).
 const staticRoutes = new Set([
-  "/", "/menu", "/admin", "/admin/categories", "/admin/login", "/admin/menu",
+  "/", "/menu", "/admin", "/admin/categories", "/admin/history", "/admin/login", "/admin/menu",
   "/admin/orders", "/admin/qr", "/admin/restaurant", "/admin/tables",
   "/api/admin/activity", "/api/admin/auth/change-password", "/api/admin/catalog",
   "/api/admin/catalog/review", "/api/admin/dine-in/orders", "/api/admin/dine-in/orders/summary",

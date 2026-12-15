@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   ChevronRight,
   Coffee,
+  History,
   LayoutList,
   ListOrdered,
   ReceiptText,
@@ -19,6 +20,7 @@ const routes = [
   { href: "/admin/menu", key: "menu", icon: LayoutList },
   { href: "/admin/categories", key: "sections", icon: ListOrdered },
   { href: "/admin/orders", key: "orders", icon: ReceiptText },
+  { href: "/admin/history", key: "history", icon: History },
   { href: "/admin/restaurant", key: "restaurant", icon: Settings },
   { href: "/admin/tables", key: "tables", icon: Table2 },
 ] as const;
@@ -52,7 +54,7 @@ export default function AdminSidebar({
   return (
     <aside
       className={cn(
-        "flex flex-col gap-7 p-[25px_20px] sticky top-0 h-screen [@media(max-width:1150px)]:px-4",
+        "flex flex-col overflow-y-auto gap-7 p-[25px_20px] sticky top-0 h-screen [@media(max-width:1150px)]:px-4",
         open
           ? "[@media(max-width:900px)]:fixed [@media(max-width:900px)]:inset-x-0 [@media(max-width:900px)]:top-16 [@media(max-width:900px)]:bottom-0 [@media(max-width:900px)]:w-full [@media(max-width:900px)]:h-[calc(100dvh-64px)] [@media(max-width:900px)]:z-60 [@media(max-width:900px)]:bg-admin-paper [@media(max-width:900px)]:p-6.25"
           : "[@media(max-width:900px)]:hidden",
@@ -90,7 +92,7 @@ export default function AdminSidebar({
         </div>
       </div>
       <nav aria-label={t.ownerNavigation} className="grid gap-1">
-        {routes.map(({ href, key, icon: Icon }) => (
+        {routes.filter(route => operationalReads || route.key !== "history").map(({ href, key, icon: Icon }) => (
           <Link
             key={href}
             href={href}
@@ -103,7 +105,7 @@ export default function AdminSidebar({
             onClick={onNavigate}
           >
             <Icon size={18} />
-            {key === "sections"
+            {key === "history" ? t.history.title : key === "sections"
               ? t.navSections
               : key === "menu"
                 ? t.navMenu

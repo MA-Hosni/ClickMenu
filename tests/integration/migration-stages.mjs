@@ -93,6 +93,8 @@ export async function checkCurrentWorkflows(stage, query, password) {
   const list = createDineInOrderListGetHandler({ getCurrentUser, list: listDineInOrderSummaries })
   const detail = createDineInOrderDetailGetHandler({ getCurrentUser, getOrder: getDineInOrderDetail })
   const { orders } = await json(await list(new Request(origin)))
+  const through = await json(await list(new Request(origin + "/api/admin/dine-in/orders?to=2099-12-31")))
+  assert.ok(through.orders.some(row => row.orderId === orderId))
   assert.equal(orders.filter((row) => row.orderId === orderId).length, 1)
   assert.equal((await queryDineInOrderDashboardSummary(getDb())).pendingCount, 1)
   const order = await json(await detail(new Request(origin), context))

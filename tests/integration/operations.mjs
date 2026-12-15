@@ -4,6 +4,7 @@ import { createRequire } from "node:module"
 import pg from "pg"
 
 const load = createRequire(import.meta.url)
+const { appendHistory, receiptPage } = load("../../features/admin/financial-history.ts")
 const settings = load("../../app/api/admin/settings/ordering/route.ts")
 const overview = load("../../app/api/admin/tables/overview/route.ts")
 const history = load("../../app/api/admin/history/route.ts")
@@ -144,14 +145,14 @@ export async function checkLists({ query, staff, tableId, detail, tables }) {
     assert.equal((await get(overview, staff, params)).status, 400)
   await tables.update(tableId, { label: "Renamed 5" })
   const range = {from:"2000-01-01",to:"2099-12-31", tableId}
-  const { sessions } = await read(history, staff, range)
+  const { sessions } = appendHistory(await read(history, staff, range))
   assert.equal(new Set(sessions.map(s=>s.visitId)).size, sessions.length)
   assert.deepEqual([...new Set(sessions.map(s=>s.outcome))].sort(), ["paid","unpaid","zero"])
   assert.ok(sessions.some(s=>s.method==="card" && s.finalAmount>0 && s.collected===0))
   for (const row of sessions) {
     assert.equal(row.label, "5")
     assert.ok(!("reason" in row))
-    const full = await detail(row.visitId)
+    const full = receiptPage(await detail(row.visitId), row.visitId, 0)
     for (const key of Object.keys(row)) assert.equal(row[key],full[key],key)
     if (row.outcome !== "paid") assert.equal(row.collected, 0)
   }

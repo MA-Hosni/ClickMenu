@@ -39,6 +39,9 @@ export async function generateCheckoutFixture(directory, root) {
         return <AdminProvider operations><AdminShell sessionSync realtime={false}>{children}</AdminShell></AdminProvider>
       }`,
     "app/staff/tables/page.jsx": 'export { default } from "@/app/admin/tables/page";',
+    "app/staff/history/page.jsx": 'export { default } from "@/app/admin/history/page";',
+    "app/admin/history/page.jsx": 'export { default } from "@/app/admin/history/page";',
+    "app/legacy/history/page.jsx": 'export { default } from "@/app/admin/history/page";',
     "app/staff/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
     "app/staff/menu/page.jsx": 'export { default } from "@/app/admin/menu/page";',
     "app/staff/categories/page.jsx": 'export { default } from "@/app/admin/categories/page";',

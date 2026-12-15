@@ -8,7 +8,7 @@ import SessionSync from "./SessionSync";
 import AdminHeader from "./AdminHeader";
 import AdminPageContent from "./AdminPageContent";
 import AdminSidebar from "./AdminSidebar";
-const sections = ["menu", "categories", "orders", "restaurant", "tables"] as const;
+const sections = ["menu", "categories", "orders", "restaurant", "tables", "history"] as const;
 type AdminSection = (typeof sections)[number];
 
 export default function AdminShell({ children, sessionSync, realtime }: { children: ReactNode; sessionSync: boolean; realtime: boolean }) {
@@ -37,7 +37,7 @@ export default function AdminShell({ children, sessionSync, realtime }: { childr
           navigationOpen={navigationOpen}
           onNavigationToggle={() => setNavigationOpen((open) => !open)}
         />
-        {sessionSync && <SessionSync realtime={realtime} orders={section === "orders"} menu={section === "menu" || section === "categories"} />}
+        {sessionSync && <SessionSync realtime={realtime} orders={section === "orders"} history={section === "history"} menu={section === "history" || section === "menu" || section === "categories"} />}
         {routeSection === "login" ? (
           children
         ) : (
