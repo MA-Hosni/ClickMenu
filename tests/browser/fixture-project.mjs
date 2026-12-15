@@ -26,6 +26,12 @@ export async function generateCheckoutFixture(directory, root) {
       }`,
     "app/live/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
     "app/live/categories/page.jsx": 'export default function Page(){return "Outside board"}',
+    "app/legacy/layout.jsx": `import { AdminProvider } from "@/features/admin/AdminProvider";
+      import AdminShell from "@/components/admin/layout/AdminShell";
+      export default function Layout({children}) {
+        return <AdminProvider><AdminShell sessionSync={false} realtime={false}>{children}</AdminShell></AdminProvider>
+      }`,
+    "app/legacy/tables/page.jsx": 'export { default } from "@/app/admin/tables/page";',
     "app/staff/layout.jsx": `import { AdminProvider } from "@/features/admin/AdminProvider";
       import AdminShell from "@/components/admin/layout/AdminShell";
       export default function Layout({children}) {

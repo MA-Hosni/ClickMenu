@@ -10,13 +10,31 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import { useTableManagement } from "../../../features/tables/useTableManagement";
 import { useAdmin } from "../../../features/admin/AdminProvider";
-import Settlement from "./Settlement";
+import Link from "next/link";
+import ServiceGrid from "./ServiceGrid";
 import { Input } from "../../ui/input";
 
-export default function TablesPage() {
+export default function TablesPage({ manage = false }: { manage?: boolean }) {
+  const { operationalReads, t, user } = useAdmin();
+  if (!operationalReads) return <Management />;
+  if (!user) return null;
+  return (
+    <section className="min-w-0 [overflow-wrap:anywhere]">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-sans text-2xl font-semibold tracking-tight">{manage ? t.titleTables : t.service.title}</h2>
+        <Link href={manage ? "?manage=0" : "?manage=1"} prefetch={false}
+          className="inline-flex min-h-11 items-center rounded-md border border-admin-control px-4 font-medium hover:bg-admin-panel">
+          {manage ? t.service.service : t.service.manage}
+        </Link>
+      </div>
+      {manage ? <Management /> : <ServiceGrid />}
+    </section>
+  );
+}
+
+function Management() {
   const { t, language } = useAdminCopy();
-  const { operationalReads, saved } = useAdmin();
-  const [reviewing, setReviewing] = useState<string | null>(null);
+  const { saved } = useAdmin();
   const [copied, setCopied] = useState(false);
   const {
     tables, labels, setLabels, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
@@ -136,15 +154,6 @@ export default function TablesPage() {
                   {table.qrStatus === "active" ? t.activeStatus : table.qrStatus === "inactive" ? t.inactiveStatus : t.deletedStatus}
                 </span>
               </div>
-              {operationalReads && table.qrStatus === "active" && (
-                <div>
-                  <Button type="button" aria-expanded={reviewing === table.id}
-                    onClick={() => setReviewing(reviewing === table.id ? null : table.id)}>
-                    {t.settlement.review}
-                  </Button>
-                  {reviewing === table.id && <Settlement tableId={table.id} />}
-                </div>
-              )}
               <form
                 className="flex flex-wrap items-end gap-3"
                 onSubmit={(event) => {
@@ -179,7 +188,7 @@ export default function TablesPage() {
                       className="inline-flex items-center gap-1.75 border-0 bg-transparent py-2 text-admin-ink text-sm hover:underline"
                       type="button"
                       disabled={saving || Boolean(pendingRotation)}
-                      onClick={() => void updateTable(table, { isActive: false })}
+                      onClick={() => { if (window.confirm(t.service.deactivate)) void updateTable(table, { isActive: false }); }}
                     >
                       {t.deactivateTable}
                     </Button>

@@ -18,6 +18,7 @@ export default function AdminPageContent({
   children: ReactNode;
 }) {
   const {
+    operationalReads,
     user,
     catalog,
     loading,
@@ -39,14 +40,14 @@ export default function AdminPageContent({
     categories: [t.titleSections, t.introSections],
     orders: [t.titleOrders, t.introOrders],
     restaurant: [t.titleRestaurant, t.introRestaurant],
-    tables: [t.titleTables, t.introTables],
+    tables: operationalReads ? [t.service.title, ""] : [t.titleTables, t.introTables],
   } as const;
   const [title, intro] = titles[section];
 
   return (
     <main className="bg-admin-surface border border-admin-line rounded-[16px] m-[0_8px_8px_0] p-8 min-h-[calc(100vh-72px)] [@media(max-width:1150px)]:p-6 [@media(max-width:900px)]:m-[0_8px_8px] [@media(max-width:900px)]:p-6.5 [@media(max-width:640px)]:m-0! [@media(max-width:640px)]:p-[24px_18px]! [@media(max-width:640px)]:border-0 [@media(max-width:640px)]:rounded-none [@media(max-width:640px)]:min-h-[calc(100vh-64px)]">
       <title>{`${title} · ClickMenu`}</title>
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div className={section === "tables" && operationalReads ? "sr-only" : "flex flex-wrap items-center justify-between gap-3 mb-5"}>
         <div>
           <h1 className="text-[1.625rem] font-medium leading-[1.2] tracking-[-0.6px] mb-2 font-sans [@media(max-width:640px)]:text-[1.5rem]">
             {title}
