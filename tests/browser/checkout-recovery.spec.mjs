@@ -3323,6 +3323,8 @@ test("E2 quick vs draft commands, failed saves, conflict and review", async ({ i
 test("E2 categories deep link, keyboard order and shared draft across browser history", async ({
   isolated,
 }) => {
+  // Exercise the legacy deep link independently of the five primary destinations.
+  await isolated.context.addCookies([{ name: "fixture-alias", value: "1", url: baseURL }])
   const { page, server, button, edit } = await menuService(isolated, "en", 1440, 940)
   await page.goto("/admin/menu")
   await edit.first().click()
@@ -4552,3 +4554,264 @@ for (const scenario of ["pending 400", "pending 429", "cooldown 429"]) {
     isolated.assertIsolated()
   })
 }
+
+const shellLinks = (page) => page.locator("#admin-nav a")
+async function verifyShell(page, selector) {
+  await expect(selector).toBeVisible()
+  await expect(shellLinks(page)).toHaveCount(5)
+  await expect(page.locator("#admin-nav [aria-current=page]")).toHaveCount(1)
+  await page.evaluate(() => document.fonts.ready)
+  const metrics = await page.evaluate(
+    (sel) => {
+      const nav = document.querySelector("#admin-nav")
+      const rect = (n) => n.getBoundingClientRect()
+      const links = [...nav.querySelectorAll("a")]
+      return {
+        first: rect(sel).y,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        minW: Math.min(...links.map((l) => rect(l).width)),
+        minH: Math.min(...links.map((l) => rect(l).height)),
+      }
+    },
+    await selector.elementHandle(),
+  )
+  assert.ok(metrics.first >= 0 && metrics.first < page.viewportSize().height)
+  assert.equal(metrics.overflow, 0)
+  assert.ok(metrics.minW >= 44 && metrics.minH >= 44)
+}
+for (const [lang, w, h] of [
+  ...settingsSizes,
+  ["fr", 320, 720],
+  ["ar", 430, 932],
+  ["en", 1023, 768],
+  ["en", 844, 390],
+])
+  test("E5 navigation " + lang + w, async ({ isolated }) => {
+    const { page, server, publish } = await settingsFixture(isolated, lang, w, h)
+    if (w === 430)
+      server.catalog.settings.name = "حديقة الزيتون · Café Olive de la Médina et terrasse panoramique"
+    await page.goto("/staff/restaurant")
+    const action = page.locator("[data-ordering-action]")
+    await verifyShell(page, action)
+    const links = shellLinks(page)
+    assert.deepEqual(
+      await links.evaluateAll((nodes) => nodes.map((n) => new URL(n.href).pathname.split("/").pop())),
+      ["tables", "orders", "menu", "history", "restaurant"],
+    )
+    await expect(links.last()).toHaveAttribute("aria-current", "page")
+    if (w < 1024) {
+      await expect(page.locator("#admin-nav")).toHaveCSS("position", "fixed")
+      assert.equal(
+        (await links.first().boundingBox()).x > (await links.last().boundingBox()).x,
+        lang === "ar",
+      )
+      if (w === 320 && lang === "en") {
+        await page.addStyleTag({ content: "html{font-size:200%} #admin-nav{padding-bottom:24px}" })
+        await verifyShell(page, action)
+      }
+      await page.locator("#profile-tagline").fill("New hours")
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+      await expect
+        .poll(async () => {
+          const b = await publish.boundingBox()
+          return (await page.locator("#admin-nav").boundingBox()).y - b.y - b.height
+        })
+        .toBeGreaterThanOrEqual(0)
+    } else {
+      const toggle = page.locator(".admin-toggle")
+      await toggle.click()
+      await expect(toggle).toHaveAttribute("aria-expanded", "false")
+      await verifyShell(page, action)
+      await expect(links.first()).toHaveAccessibleName("Tables")
+      await page.mouse.move(600, 80)
+      await toggle.focus()
+      await page.keyboard.press("Tab")
+      await expect(links.first()).toBeFocused()
+      await expect(links.first().locator("span")).toBeVisible()
+      await toggle.click()
+      await expect(toggle).toHaveAttribute("aria-expanded", "true")
+    }
+    isolated.assertIsolated()
+  })
+test("E5 Tables, settlement and management", async ({ isolated }) => {
+  const { page, state } = await workspace(isolated)
+  await page.setViewportSize({ width: 375, height: 820 })
+  await page.goto("/staff/tables")
+  const card = page.locator("[data-service-table]").first()
+  await verifyShell(page, card)
+  await card.click()
+  await page.locator('[data-slot="sheet-content"] fieldset button').first().click()
+  await expect(page.getByRole("dialog").last().getByRole("button").first()).toBeFocused()
+  await expect(page.getByRole("navigation")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("Escape")
+  assert.equal(state.posts.length, 0)
+  await page.getByRole("link", { name: "Manage", exact: true }).click()
+  await expect(page).toHaveURL(/manage=1/)
+  await expect(shellLinks(page).first()).toHaveAttribute("aria-current", "page")
+  isolated.assertIsolated()
+})
+test("E5 receipt isolation", async ({ isolated }) => {
+  const { page, records, sheet } = await historyFixture(isolated)
+  await page.goto("/staff/history")
+  await verifyShell(page, records.first())
+  await records.first().press("Enter")
+  await expect(sheet).toBeVisible()
+  await expect(page.getByRole("navigation")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(records.first()).toBeFocused()
+  isolated.assertIsolated()
+})
+test("E5 French service", async ({ isolated }) => {
+  const { page } = await reviewTicket(isolated, "pending", "fr")
+  await verifyShell(page, page.locator("ol > li").first())
+  isolated.assertIsolated()
+})
+test("E5 Arabic menu and categories", async ({ isolated }) => {
+  const { page } = await menuService(isolated, "ar")
+  await page.goto("/staff/menu")
+  await verifyShell(page, page.locator("[data-product]").first())
+  await page.setViewportSize({ width: 1440, height: 940 })
+  await page.goto("/staff/categories")
+  await expect(page.getByRole("tab").last()).toHaveAttribute("aria-selected", "true")
+  await expect(shellLinks(page).nth(2)).toHaveAttribute("aria-current", "page")
+  isolated.assertIsolated()
+})
+for (const operations of [true, false])
+  test("E5 admin entry, logout and keyboard sign-in " + operations, async ({ isolated }) => {
+    if (operations)
+      await isolated.context.addCookies([{ name: "fixture-operations", value: "1", url: baseURL }])
+    const { page, button } = await settingsFixture(isolated)
+    await mockTables(page, [firstOrderId])
+    let signedIn = true
+    await page.route("**/api/me", (r) => r.fulfill({ json: { user: signedIn ? { name: "Staff" } : null } }))
+    await page.route("**/api/auth/signout", (r) => {
+      signedIn = false
+      return r.fulfill({ json: {} })
+    })
+    await page.route("**/api/auth/login", (r) => {
+      signedIn = true
+      return r.fulfill({ json: {} })
+    })
+    const destination = operations ? "/admin/tables" : "/admin/menu"
+    await page.goto("/admin")
+    await expect(page).toHaveURL(destination)
+    await expect(shellLinks(page)).toHaveCount(operations ? 5 : 4)
+    await page.goto("/admin/login")
+    await expect(page).toHaveURL(destination)
+    await shellLinks(page).last().click()
+    await expect(page).toHaveURL("/admin/restaurant")
+    await button("Account").click()
+    await expect(page.getByRole("dialog").getByRole("link")).toHaveAttribute("href", "/menu")
+    await button("Sign out").click()
+    const password = page.locator("input[type=password]")
+    await expect(password).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL("/admin/login")
+    await expect(shellLinks(page)).toHaveCount(0)
+    await password.fill("fixture")
+    await password.press("Enter")
+    await expect(page).toHaveURL(destination)
+    await expect(shellLinks(page)).toHaveCount(operations ? 5 : 4)
+    if (operations) {
+      await page.route("**/api/admin/tables", (r) => r.fulfill({ json: { tables: [] } }))
+      await page.goto("/admin/qr")
+      await expect(page).toHaveURL("/admin/tables?manage=1")
+      await expect(shellLinks(page).first()).toHaveAttribute("aria-current", "page")
+    }
+    isolated.assertIsolated()
+  })
+test("E5 leave editor after conflict, preserve raw inputs and photo across history", async ({ isolated }) => {
+  await isolated.context.addCookies([{ name: "fixture-operations", value: "1", url: baseURL }])
+  const { page, edit, button, server } = await settingsFixture(isolated)
+  // Local photo previews are permitted by the administration CSP only.
+  await page.goto("/admin/menu")
+  await verifyShell(page, page.locator("[data-product]").first())
+  await edit.first().click()
+  const name = page.getByLabel(/Dish name/)
+  await name.fill("House recipe")
+  const settings = shellLinks(page).last()
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  const done = page.getByRole("button", { name: "Done editing" }).last()
+  const box = await done.boundingBox()
+  assert.ok(box.y + box.height <= (await page.locator("#admin-nav").boundingBox()).y)
+  await settings.press("Enter")
+  await expect(button("Continue editing")).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(settings).toBeFocused()
+  server.failure = 409
+  await settings.click()
+  await button("Publish all and leave").click()
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("could not be saved")
+  await button("Continue editing").click()
+  await expect(name).toHaveValue("House recipe")
+  const prices = page.locator("input[inputmode=decimal]")
+  await prices.first().fill("1.2345")
+  await prices.last().fill("2,75")
+  await page
+    .locator("input[type=file]")
+    .setInputFiles(fileURLToPath(new URL("../../public/images/bowl.jpg", import.meta.url)))
+  await expect(page.locator('img[src^="blob:"]')).toBeVisible()
+  await settings.click()
+  await button("Keep draft and leave").click()
+  await page.locator("#profile-tagline").fill("New hours")
+  await page.goBack()
+  await expect(page.locator('img[src^="blob:"]')).toBeVisible()
+  await edit.first().click()
+  await expect(name).toHaveValue("House recipe")
+  await expect(prices.first()).toHaveValue("1.2345")
+  await expect(prices.last()).toHaveValue("2,75")
+
+  await expect(page.getByText(/upload and publish the photo/)).toBeVisible()
+  await expect(page.locator('img[src^="blob:"]')).toBeVisible()
+  await page.goForward()
+  await expect(page.locator("#profile-tagline")).toHaveValue("New hours")
+  assert.equal(server.writes.length, 1)
+  isolated.assertIsolated()
+})
+for (const save of [false, true])
+  test("E5 explicit editor exit, publish " + save, async ({ isolated }) => {
+    const { page, edit, button, server } = await settingsFixture(isolated)
+    await page.goto("/staff/menu")
+    await edit.first().click()
+    const name = page.getByLabel(/Dish name/)
+    await name.fill("House recipe")
+    await shellLinks(page).last().click()
+    await button(save ? "Publish all and leave" : "Discard dish edits and leave").click()
+    await expect(page.locator("#profile-tagline")).toBeVisible()
+    await shellLinks(page).nth(2).click()
+    await edit.first().click()
+    await expect(name).toHaveValue(save ? "House recipe" : "Shakshuka")
+    assert.equal(server.writes.length, Number(save))
+    isolated.assertIsolated()
+  })
+test("E5 uncertain ordering survives Tables until explicit retry", async ({ isolated }) => {
+  const { page, gate, action, confirm } = await settingsFixture(isolated)
+  await mockTables(page, [firstOrderId])
+  await page.goto("/staff/restaurant")
+  gate.respond = (r) => r.abort("failed")
+  await confirm()
+  await expect(action).toContainText("Retry original change")
+  await shellLinks(page).first().click()
+  await expect(page.locator("[data-service-table]").first()).toBeVisible()
+  await shellLinks(page).last().click()
+  await expect(action).toContainText("Retry original change")
+  assert.equal(gate.posts.length, 1)
+  gate.respond = null
+  await confirm()
+  await expect.poll(() => gate.posts.length).toBe(2)
+  assert.deepEqual(gate.posts[0], gate.posts[1])
+  isolated.assertIsolated()
+})
+test("E5 an expired session removes navigation and the protected draft", async ({ isolated }) => {
+  await isolated.context.addCookies([{ name: "fixture-operations", value: "1", url: baseURL }])
+  const { page } = await settingsFixture(isolated)
+  await page.goto("/admin/restaurant")
+  await page.locator("#profile-tagline").fill("Draft before expiry")
+  await page.route("**/api/me", (r) => r.fulfill({ json: { user: null } }))
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  await expect(page).toHaveURL("/admin/login")
+  await expect(shellLinks(page)).toHaveCount(0)
+  await expect(page.locator("#profile-tagline")).toHaveCount(0)
+  isolated.assertIsolated()
+})

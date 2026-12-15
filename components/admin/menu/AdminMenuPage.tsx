@@ -7,6 +7,7 @@ import CategoriesPage from "../categories/CategoriesPage";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Category, MenuItem } from "../../../lib/types";
 import { useAdmin } from "../../../features/admin/AdminProvider";
+import EditorExit from "./EditorExit";
 import MenuItemEditor from "./MenuItemEditor";
 import MenuItemList from "./MenuItemList";
 import type { PhotoDraft } from "../../../features/admin/photo-draft";
@@ -214,6 +215,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
           />
         )}
       </TabsContent>
+      {editing && selected && <EditorExit onDiscard={missingCategory ? undefined : discardDish} />}
       <TabsContent value="categories">
         <CategoriesPage protectedCategory={restoreItem?.category ?? (editing?.openedDuringSave ? editing.original?.category : undefined)} />
       </TabsContent>

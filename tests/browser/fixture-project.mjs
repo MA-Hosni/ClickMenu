@@ -10,7 +10,28 @@ export async function generateCheckoutFixture(directory, root) {
     "app/layout.jsx": 'import "../fixture.css"; export { default, metadata } from "@/app/layout";',
     "proxy.js": 'export { proxy } from "@/proxy"; export const config = { matcher: ["/menu", "/t/:path*", "/track/:path*", "/admin/:path*"] };',
     "app/menu/page.jsx": 'export { default, generateMetadata } from "@/app/menu/page";',
-    "app/admin/layout.jsx": 'export { default } from "@/app/admin/layout";',
+    "app/admin/page.jsx": `import { cookies } from "next/headers"
+      import { redirect } from "next/navigation"
+      import { adminEntry } from "@/features/admin/navigation"
+      import AdminPage from "@/app/admin/page"
+      export default async function Entry(){
+        if ((await cookies()).has("fixture-operations")) redirect(adminEntry(true))
+        return <AdminPage/>
+      }`,
+    "app/admin/layout.jsx": `import { cookies } from "next/headers"
+      import Link from "next/link"
+      import Layout from "@/app/admin/layout"
+      import { AdminProvider } from "@/features/admin/AdminProvider"
+      import AdminShell from "@/components/admin/layout/AdminShell"
+      export default async function Frame({children}){
+        const operations = (await cookies()).has("fixture-operations")
+        const content = <>{children}{(await cookies()).has("fixture-alias") && <Link prefetch={false} href="/admin/categories">Alias</Link>}</>
+        if (!operations) return <Layout>{content}</Layout>
+        return <AdminProvider operations><AdminShell sessionSync realtime={false}>{content}</AdminShell></AdminProvider>
+      }`,
+    "app/admin/restaurant/page.jsx": 'export { default } from "@/app/admin/restaurant/page";',
+    "app/admin/tables/page.jsx": 'export { default } from "@/app/admin/tables/page";',
+    "app/admin/qr/page.jsx": 'export { default } from "@/app/admin/qr/page";',
     "app/admin/login/page.jsx": 'export { default } from "@/app/admin/login/page";',
     "app/admin/menu/page.jsx": 'export { default } from "@/app/admin/menu/page";',
     "app/admin/categories/page.jsx": 'export { default } from "@/app/admin/categories/page";',

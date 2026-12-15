@@ -1,43 +1,65 @@
-"use client";
+"use client"
 
-import { useState } from "react";
-import type { ReactNode } from "react";
-import { usePathname } from "next/navigation";
-import { useAdmin } from "../../../features/admin/AdminProvider";
-import SessionSync from "./SessionSync";
-import AdminHeader from "./AdminHeader";
-import AdminPageContent from "./AdminPageContent";
-import AdminSidebar from "./AdminSidebar";
-const sections = ["menu", "categories", "orders", "restaurant", "tables", "history"] as const;
-type AdminSection = (typeof sections)[number];
+import { useState } from "react"
+import type { ReactNode } from "react"
+import { usePathname } from "next/navigation"
+import { useAdmin } from "../../../features/admin/AdminProvider"
+import SessionSync from "./SessionSync"
+import AdminHeader from "./AdminHeader"
+import AdminPageContent from "./AdminPageContent"
+import "./admin-shell.css"
+import AdminSidebar from "./AdminSidebar"
+const sections = ["menu", "categories", "orders", "restaurant", "tables", "history"] as const
+type AdminSection = (typeof sections)[number]
 
-export default function AdminShell({ children, sessionSync, realtime }: { children: ReactNode; sessionSync: boolean; realtime: boolean }) {
-  const pathname = usePathname();
-  const [navigationOpen, setNavigationOpen] = useState(false);
-  const { uiLanguage } = useAdmin();
-  const routeSection = pathname.split("/")[2];
+export default function AdminShell({
+  children,
+  sessionSync,
+  realtime,
+}: {
+  children: ReactNode
+  sessionSync: boolean
+  realtime: boolean
+}) {
+  const pathname = usePathname()
+  const [collapsed, setCollapsed] = useState(false)
+  const { uiLanguage, user } = useAdmin()
+  const routeSection = pathname.split("/")[2]
   const section: AdminSection = sections.includes(routeSection as AdminSection)
     ? (routeSection as AdminSection)
-    : "menu";
+    : "menu"
 
+  const authenticated = user && routeSection !== "login"
   return (
     <div
-      className="min-h-screen bg-admin-paper grid grid-cols-[228px_minmax(0,1fr)] text-admin-ink font-sans text-[0.875rem] leading-normal [@media(max-width:1150px)]:grid-cols-[200px_minmax(0,1fr)] [@media(max-width:900px)]:block"
+      className="admin-shell min-h-screen bg-admin-paper text-admin-ink font-sans text-[0.875rem] leading-normal"
+      data-sidebar={authenticated ? (collapsed ? "rail" : "expanded") : undefined}
       data-admin-root
       lang={uiLanguage}
       dir={uiLanguage === "ar" ? "rtl" : "ltr"}
     >
-      <AdminSidebar
-        pathname={pathname}
-        open={navigationOpen}
-        onNavigate={() => setNavigationOpen(false)}
-      />
-      <div className="min-w-0">
-        <AdminHeader
-          navigationOpen={navigationOpen}
-          onNavigationToggle={() => setNavigationOpen((open) => !open)}
+      {authenticated && (
+        <AdminSidebar
+          section={routeSection}
+          collapsed={collapsed}
+          toggle={() => setCollapsed((value) => !value)}
         />
-        {sessionSync && <SessionSync realtime={realtime} orders={section === "orders"} hideRefresh={section === "history" || section === "restaurant"} menu={section === "restaurant" || section === "history" || section === "menu" || section === "categories"} />}
+      )}
+      <div className="min-w-0">
+        <AdminHeader authenticated={!!authenticated} />
+        {sessionSync && authenticated && (
+          <SessionSync
+            realtime={realtime}
+            orders={section === "orders"}
+            hideRefresh={section === "history" || section === "restaurant"}
+            menu={
+              section === "restaurant" ||
+              section === "history" ||
+              section === "menu" ||
+              section === "categories"
+            }
+          />
+        )}
         {routeSection === "login" ? (
           children
         ) : (
@@ -45,5 +67,5 @@ export default function AdminShell({ children, sessionSync, realtime }: { childr
         )}
       </div>
     </div>
-  );
+  )
 }

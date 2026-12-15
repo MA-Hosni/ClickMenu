@@ -1,0 +1,165 @@
+/* The observed border box includes wrapped labels and the device safe area. */
+html:has(.admin-shell[data-sidebar]) {
+  scroll-padding-bottom: calc(var(--admin-bar, 0px) + 8px);
+}
+.admin-shell[data-sidebar] {
+  padding-bottom: var(--admin-bar, 0px);
+}
+.admin-brand,
+.admin-toggle {
+  display: none;
+}
+.admin-sidebar nav {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--admin-surface);
+  border-top: 1px solid var(--admin-line);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.admin-sidebar a,
+.admin-sidebar .admin-toggle {
+  position: relative;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  color: var(--admin-muted);
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.admin-sidebar a {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 min(3.2rem, 100%);
+  gap: 4px;
+  padding: 9px 2px 7px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: center;
+}
+@media (max-width: 1023px) {
+  .admin-sidebar nav:lang(fr) a:is([href$="/orders"], [href$="/restaurant"]) {
+    flex-grow: 4;
+  }
+  .admin-sidebar nav:lang(fr) a[href$="/history"] {
+    flex-grow: 3;
+  }
+}
+.admin-sidebar a span {
+  text-wrap: balance;
+}
+.admin-sidebar svg {
+  flex-shrink: 0;
+}
+.admin-sidebar :is(a, button):hover {
+  background: var(--admin-active);
+  color: var(--admin-ink);
+}
+.admin-sidebar :is(a, button):focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: -3px;
+}
+.admin-sidebar [aria-current] {
+  color: var(--admin-accent);
+  font-weight: 700;
+}
+.admin-sidebar [aria-current]::before {
+  content: "";
+  position: absolute;
+  inset: 0 24% auto;
+  height: 3px;
+  background: currentColor;
+}
+@media (min-width: 1024px) {
+  .admin-shell[data-sidebar] {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr);
+  }
+  .admin-shell[data-sidebar="expanded"] > div > header > div {
+    visibility: hidden;
+  }
+  .admin-shell[data-sidebar="rail"] {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+  .admin-sidebar {
+    align-self: start;
+    position: sticky;
+    top: 0;
+    z-index: 31;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100dvh;
+  }
+  .admin-brand {
+    display: block;
+    padding: 4px 12px;
+  }
+  .admin-sidebar nav {
+    display: flex;
+    flex-direction: column;
+    position: static;
+    gap: 4px;
+    background: none;
+    border: 0;
+    padding: 0;
+  }
+  .admin-sidebar a,
+  .admin-sidebar .admin-toggle {
+    display: flex;
+    flex: none;
+    flex-direction: row;
+    gap: 12px;
+    border-radius: 6px;
+    padding: 10px 12px;
+    text-align: start;
+    font-size: 0.9375rem;
+  }
+  .admin-sidebar [aria-current] {
+    background: var(--admin-active);
+  }
+  .admin-sidebar [aria-current]::before {
+    inset: 10px auto 10px auto;
+    inset-inline-start: 0;
+    width: 3px;
+    height: auto;
+  }
+  .admin-sidebar .admin-toggle {
+    justify-content: start;
+  }
+  [data-sidebar="rail"] .admin-brand {
+    display: none;
+  }
+  [data-sidebar="rail"] .admin-sidebar :is(a, button) {
+    justify-content: center;
+  }
+  [data-sidebar="rail"] .admin-sidebar span {
+    position: absolute;
+    inset-inline-start: calc(100% + 6px);
+    width: max-content;
+    max-width: 16rem;
+    padding: 6px 10px;
+    background: var(--admin-ink);
+    color: var(--admin-on-ink);
+    font-size: 0.875rem;
+    border-radius: 5px;
+    visibility: hidden;
+  }
+  [data-sidebar="rail"] .admin-sidebar :is(a, button):is(:hover, :focus-visible) span {
+    visibility: visible;
+  }
+  @media (max-height: 560px) {
+    .admin-sidebar {
+      position: relative;
+      height: auto;
+    }
+  }
+}
+@media print {
+  .admin-sidebar {
+    display: none;
+  }
+}
