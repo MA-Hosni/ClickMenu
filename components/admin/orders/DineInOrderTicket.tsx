@@ -2,8 +2,8 @@
 
 import { Button } from "@/components/ui/button";
 
-import { useState } from "react";
-import { Check, ChefHat, ChevronRight, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import { getDineInOrderCardActions } from "../../../features/admin/dine-in-order-card-actions";
 import type {
@@ -35,25 +35,12 @@ const STATUS_RAIL: Record<DineInOrderSummary["status"], string> = {
 };
 
 const CARD_ACTION_PRIMARY =
-  "inline-flex items-center justify-center gap-2 rounded-[6px] border border-transparent bg-admin-ink text-admin-on-ink min-h-[44px] px-[14px] py-[9px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg disabled:text-admin-disabled-ink focus-visible:outline-offset-[2px]";
-
+  "w-full min-h-11 rounded-md px-3 py-2 disabled:opacity-60 bg-admin-ink text-admin-on-ink hover:bg-admin-ink-hover text-sm font-semibold";
 const CARD_ACTION_SECONDARY =
-  "inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-transparent text-admin-ink min-h-[44px] px-[14px] py-[9px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-transparent disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-[2px]";
+  "min-h-11 min-w-0 max-w-full flex-auto rounded-md px-2 disabled:opacity-60 text-sm text-admin-muted hover:bg-admin-paper hover:text-admin-ink";
+const DESTRUCTIVE = "min-h-11 max-w-full rounded-md px-3 py-2 bg-admin-error text-white disabled:opacity-50";
 
-/**
- * One order on the board. The heading opens the full order; the actions below
- * move the order forward without leaving the list.
- */
-export default function DineInOrderTicket({
-  order,
-  language,
-  isNew,
-  busyOrderId,
-  actionError,
-  checkedAt,
-  onOpen,
-  onAction,
-}: {
+type TicketProps = {
   order: DineInOrderSummary;
   language: Language;
   isNew: boolean;
@@ -62,11 +49,85 @@ export default function DineInOrderTicket({
   actionError: DineInOrderCardActionError | null;
   onOpen(orderId: string): void;
   onAction(orderId: string, action: DineInOrderCardActionRequest): void;
-}) {
+};
+
+export default function DineInOrderTicket({
+  order, language, isNew, checkedAt, onOpen, actionError, ...actions
+}: TicketProps) {
+  const { t } = useAdminCopy();
+  const createdAt = parseDineInCreatedAt(order.createdAt);
+  const locale = language === "ar" ? "ar-TN" : language === "fr" ? "fr-TN" : "en-TN";
+  const number = "#" + order.orderId.slice(0, 8);
+  return (
+    <li className={`flex min-w-0 flex-col rounded-lg border border-admin-line border-s-[3px] px-3 pb-2 pt-3 text-sm [overflow-wrap:anywhere] sm:px-4 ${STATUS_RAIL[order.status]}`}>
+      <Button variant="unstyled" type="button"
+        data-ticket-heading={order.orderId}
+        className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 p-0 text-start text-admin-ink hover:text-admin-accent"
+        onClick={() => onOpen(order.orderId)}>
+        <span className="flex flex-wrap items-center gap-x-3">
+          <span className="sr-only">{t.dineInOrderOpen}</span>
+          <bdi className="text-lg font-semibold">{t.dineInTable(order.tableLabel)}</bdi>
+          <span className={`font-semibold ${STATUS_TEXT[order.status]}`}>{t.dineInStatus[order.status]}</span>
+          {isNew && <span className="bg-admin-attention-bg px-1 text-admin-attention-ink">{t.dineInOrderNew}</span>}
+        </span>
+        <span className="flex items-center justify-end gap-1 font-semibold tabular-nums">
+          {checkedAt && createdAt && <span>{Math.max(0, Math.floor((checkedAt - createdAt.getTime()) / 60000))} {t.elapsedMinutes}</span>}
+          <ChevronRight className="rtl:rotate-180" size={16} aria-hidden />
+        </span>
+        <span className="col-span-2 flex flex-wrap items-center justify-between gap-x-2 text-[0.8125rem] text-admin-muted">
+          <span><bdi dir="ltr">{number}</bdi> {order.customerName && <bdi>{order.customerName}</bdi>}</span>
+          {createdAt && <time dateTime={createdAt.toISOString()}>
+            {new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(createdAt)}
+          </time>}
+        </span>
+      </Button>
+
+      <ul className="mt-3 grid list-none gap-2 border-t border-admin-line pt-3">
+        {order.items.map((item, index) => (
+          <li key={index} className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <div className="flex min-w-0 flex-[1_1_8rem] gap-2">
+              <bdi dir="ltr" className="shrink-0 font-semibold tabular-nums">{t.dineInOrderQuantity(item.quantity)}</bdi>
+              <div className="min-w-0">
+                <bdi className="text-[0.9375rem] font-medium">{item.productName}</bdi>
+                {item.options.length > 0 && <div className="text-sm text-admin-muted">
+                  <bdi>{item.options.join(language === "ar" ? "، " : ", ")}</bdi>
+                </div>}
+              </div>
+            </div>
+            <span className="ms-auto"><span className="money">{formatDineInTotal(item.lineTotalMillimes, language)}</span></span>
+          </li>
+        ))}
+      </ul>
+      <DineInOrderNote note={order.customerNotes} label={t.dineInOrderNotesLabel} />
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-1 py-3">
+        <span className="text-admin-muted">{t.dineInOrderTotal}</span>
+        <strong className="money text-base">{formatDineInTotal(order.totalMillimes, language)}</strong>
+      </div>
+      {!order.locked && <TicketActions key={`${order.revision}:${order.status}`} order={order} {...actions} />}
+      {actionError && actions.busyOrderId !== order.orderId && (
+        <p className="bg-admin-error-bg p-2 text-admin-error" role="alert">
+          {t.dineInOrderUpdateErrors[actionError]}
+        </p>
+      )}
+    </li>
+  );
+}
+
+// React detaches this ref before removing controls on revision changes or settlement.
+function restoreTicketFocus(controls: HTMLDivElement) {
+  return () => {
+    if (controls.contains(document.activeElement)) {
+      controls.closest("li")?.querySelector<HTMLButtonElement>("[data-ticket-heading]")?.focus();
+    }
+  };
+}
+
+function TicketActions({ order, busyOrderId, onAction }: Pick<TicketProps, "order" | "busyOrderId" | "onAction">) {
   const { t } = useAdminCopy();
   const [confirmingReject, setConfirmingReject] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
-  const createdAt = parseDineInCreatedAt(order.createdAt);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const reject = useRef<HTMLButtonElement>(null);
   const busy = busyOrderId !== null;
   const updating = busyOrderId === order.orderId;
   const availableActions: ReturnType<typeof getDineInOrderCardActions> = order.session && order.status === "pending"
@@ -74,161 +135,84 @@ export default function DineInOrderTicket({
     : getDineInOrderCardActions(order.status);
   const statusActions = availableActions.filter((target): target is "preparing" | "completed" =>
     target === "preparing" || target === "completed");
-  const locale = language === "ar" ? "ar-TN" : language === "fr" ? "fr-TN" : "en-TN";
-  const customer = order.customerName?.trim() || t.dineInGuest;
+
+  function keep() {
+    const trigger = confirmingReject ? reject : cancel;
+    setConfirmingReject(false);
+    setReason(null);
+    requestAnimationFrame(() => trigger.current?.focus());
+  }
 
   return (
-    <li
-      className={`relative pt-4 pe-0 pb-4.5 ps-4 text-[0.8125rem] cursor-pointer border-b border-admin-line border-s-[3px] ${STATUS_RAIL[order.status]}`}
-      onClick={() => onOpen(order.orderId)}
-    >
-      <Button variant="unstyled"
-        type="button"
-        className="group grid w-full grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-4.5 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-2 [overflow-wrap:anywhere] gap-y-1 p-0 border-0 bg-transparent text-admin-ink text-start cursor-pointer focus-visible:outline-offset-2"
-        aria-label={t.dineInOrderOpen(t.dineInTable(order.tableLabel), customer)}
-        onClick={() => onOpen(order.orderId)}
-      >
-        <span className="grid gap-0.5 min-w-0 max-sm:col-span-2">
-          <span className="text-[1rem] font-semibold text-admin-accent group-hover:underline group-hover:underline-offset-[3px]">
-            {t.dineInTable(order.tableLabel)}
-          </span>
-          <span className="text-admin-muted text-[0.8125rem] wrap-break-word">
-            {customer}
-            {order.session && checkedAt && createdAt && (
-              <span className="ms-2 tabular-nums">
-                #{order.orderId.slice(0, 8)} · {Math.max(0, Math.floor((checkedAt - createdAt.getTime()) / 60000))} {t.elapsedMinutes}
-              </span>
-            )}
-          </span>
-        </span>
-        <span className="flex flex-wrap items-center gap-2">
-          <span className={`text-sm font-semibold ${STATUS_TEXT[order.status]}`}>
-            {t.dineInStatus[order.status]}
-          </span>
-          {isNew && (
-            <span className="px-1.5 py-0.5 bg-admin-attention-bg text-admin-attention-ink text-[0.6875rem] font-semibold whitespace-nowrap">
-              {t.dineInOrderNew}
-            </span>
-          )}
-        </span>
-        <span className="grid justify-items-end gap-0.5 text-end">
-          <strong className="text-base money">
-            {formatDineInTotal(order.totalMillimes, language)}
-          </strong>
-          {createdAt && (
-            <time className="text-admin-muted text-[0.75rem]" dateTime={createdAt.toISOString()}>
-              {new Intl.DateTimeFormat(locale, {
-                weekday: "short", day: "numeric", month: "short",
-                hour: "2-digit", minute: "2-digit",
-              }).format(createdAt)}
-            </time>
-          )}
-        </span>
-        <ChevronRight className="max-sm:hidden rtl:rotate-180 self-center text-admin-muted group-hover:text-admin-accent" size={18} aria-hidden="true" />
-      </Button>
-
-      <ul className="grid gap-1.5 mt-3.5 mb-0 p-0 list-none">
-        {order.items.map((item, index) => (
-          <li key={`${order.orderId}-${index}`} className="flex justify-between gap-3.5 p-0 text-[0.8125rem] tabular-nums">
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {t.dineInOrderQuantity(item.quantity)} {item.productName}
-              {item.options.length > 0 && <small className="text-admin-muted text-[0.8125rem]"> ({item.options.join(", ")})</small>}
-            </span>
-            <strong className="flex-none text-sm font-medium money">
-              {formatDineInTotal(item.lineTotalMillimes, language)}
-            </strong>
-          </li>
-        ))}
-      </ul>
-
-      <DineInOrderNote note={order.customerNotes} label={t.dineInOrderNotesLabel} />
-
-      {!order.locked && <div
-        className="flex flex-wrap items-center gap-2 mt-4.5"
-        aria-busy={updating}
-        onClick={(event) => { event.stopPropagation(); }}
-      >
-        {order.session && order.status === "pending" && (
-          <Button variant="unstyled" type="button" className={CARD_ACTION_PRIMARY} disabled={busy}
-            onClick={() => onAction(order.orderId, { session: true, command: { status: "confirmed" } })}>
-            {t.dineInOrderActions.confirmed}
-          </Button>
-        )}
-        {order.session && !["rejected", "cancelled"].includes(order.status) && (reason === null ? (
-          <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy}
-            onClick={() => { setConfirmingReject(false); setReason(""); }}>{t.dineInOrderActions.cancelled}</Button>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 w-full" role="group" aria-label={t.dineInCancelConfirmPrompt}>
-            <label className="grid gap-1 w-full">
+      <div ref={restoreTicketFocus} className="flex flex-wrap gap-x-1" aria-busy={updating}
+        onKeyDown={event => { if (event.key === "Escape" && (confirmingReject || reason !== null)) keep(); }}>
+        {confirmingReject ? (
+          <div className="w-full space-y-2" role="group" aria-label={t.dineInRejectConfirmPrompt}>
+            <p className="font-medium">{t.dineInRejectConfirmPrompt}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="unstyled" autoFocus className={CARD_ACTION_SECONDARY} disabled={busy} onClick={keep}>
+                {t.dineInKeepOrder}
+              </Button>
+              <Button variant="unstyled" className={DESTRUCTIVE} disabled={busy}
+                onClick={() => onAction(order.orderId, { session: !!order.session, command: { status: "rejected" } })}>
+                {t.dineInRejectConfirmed}
+              </Button>
+            </div>
+          </div>
+        ) : reason !== null ? (
+          <div className="flex w-full flex-wrap gap-2" role="group" aria-label={t.dineInCancelConfirmPrompt}>
+            <label className="grid w-full min-w-0 gap-1">
               {t.cancelReason}
-              <input className="border rounded-md p-2" required disabled={busy} maxLength={500} value={reason}
-                onChange={event => setReason(event.target.value)} />
+              <input autoFocus className="min-h-11 min-w-0 rounded-md border border-admin-control p-2 text-base"
+                required disabled={busy} maxLength={500} value={reason} onChange={event => setReason(event.target.value)} />
             </label>
-            <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy || !reason.trim()}
+            <Button variant="unstyled" className={CARD_ACTION_SECONDARY} disabled={busy} onClick={keep}>{t.dineInKeepOrder}</Button>
+            <Button variant="unstyled" className={DESTRUCTIVE} disabled={busy || !reason.trim()}
               onClick={() => onAction(order.orderId, { session: true, command: { status: "cancelled", reason: reason.trim() } })}>
               {t.dineInCancelConfirmed}
             </Button>
-            <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy}
-              onClick={() => setReason(null)}>{t.dineInKeepOrder}</Button>
-          </div>
-        ))}
-        {availableActions.includes("confirm_and_prepare") && (
-          <Button variant="unstyled"
-            type="button"
-            className={CARD_ACTION_PRIMARY}
-            disabled={busy}
-            onClick={() => onAction(order.orderId, { session: false, command: { confirmAndPrepareRevision: order.revision } })}
-          >
-            <ChefHat size={16} aria-hidden="true" />
-            {updating ? t.dineInOrderUpdating : t.dineInOrderConfirmPrepare}
-          </Button>
-        )}
-        {statusActions.map((target) => (
-          <Button variant="unstyled"
-            type="button"
-            className={CARD_ACTION_PRIMARY}
-            key={target}
-            disabled={busy}
-            onClick={() => onAction(order.orderId, { session: !!order.session, command: { status: target } })}
-          >
-            {target === "completed" ? <Check size={16} aria-hidden="true" /> : <ChefHat size={16} aria-hidden="true" />}
-            {updating ? t.dineInOrderUpdating : t.dineInOrderActions[target]}
-          </Button>
-        ))}
-        {availableActions.includes("rejected") && (confirmingReject ? (
-          <div
-            className="flex flex-wrap items-center gap-2 w-full p-3 border border-admin-error rounded-[8px] bg-[color-mix(in_srgb,var(--admin-error)_5%,var(--admin-surface))]"
-            role="group"
-            aria-label={t.dineInRejectConfirmPrompt}
-          >
-            <span className="flex-[1_0_100%] mb-0.5 text-admin-ink">{t.dineInRejectConfirmPrompt}</span>
-            <Button variant="unstyled"
-              type="button"
-              className="inline-flex items-center justify-center gap-2 min-h-11 px-3.5 py-2.25 border border-admin-error rounded-[6px] bg-admin-error text-white cursor-pointer hover:brightness-[0.92] focus-visible:outline-offset-2"
-              disabled={busy}
-              onClick={() => onAction(order.orderId, { session: !!order.session, command: { status: "rejected" } })}
-            >
-              <X size={16} aria-hidden="true" />{t.dineInRejectConfirmed}
-            </Button>
-            <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy} onClick={() => setConfirmingReject(false)}>
-              {t.dineInKeepOrder}
-            </Button>
           </div>
         ) : (
-          <Button variant="unstyled" type="button" className={CARD_ACTION_SECONDARY} disabled={busy} onClick={() => { setReason(null); setConfirmingReject(true); }}>
-            <X size={16} aria-hidden="true" />{t.dineInOrderActions.rejected}
-          </Button>
-        ))}
-      </div>}
-
-      {actionError && !updating && (
-        <p
-          className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 mb-4.5 text-[0.8125rem]"
-          role="alert"
-        >
-          {t.dineInOrderUpdateErrors[actionError]}
-        </p>
-      )}
-    </li>
+          <>
+            {order.session && order.status === "pending" && (
+              <Button variant="unstyled" className={CARD_ACTION_PRIMARY} disabled={busy}
+                onClick={() => onAction(order.orderId, { session: true, command: { status: "confirmed" } })}>
+                {updating ? t.dineInOrderUpdating : t.dineInOrderActions.confirmed}
+              </Button>
+            )}
+            {availableActions.includes("confirm_and_prepare") && (
+              <Button variant="unstyled"
+                type="button"
+                className={CARD_ACTION_PRIMARY}
+                disabled={busy}
+                onClick={() => onAction(order.orderId, { session: false, command: { confirmAndPrepareRevision: order.revision } })}
+              >
+                {updating ? t.dineInOrderUpdating : t.dineInOrderConfirmPrepare}
+              </Button>
+            )}
+            {statusActions.map((target) => (
+              <Button variant="unstyled"
+                type="button"
+                className={CARD_ACTION_PRIMARY}
+                key={target}
+                disabled={busy}
+                onClick={() => onAction(order.orderId, { session: !!order.session, command: { status: target } })}
+              >
+                {updating ? t.dineInOrderUpdating : t.dineInOrderActions[target]}
+              </Button>
+            ))}
+            {availableActions.includes("rejected") && (
+              <Button ref={reject} variant="unstyled" className={CARD_ACTION_SECONDARY + " text-admin-error"} disabled={busy}
+                onClick={() => setConfirmingReject(true)}>
+                {t.dineInOrderActions.rejected}
+              </Button>
+            )}
+            {order.session && !["rejected", "cancelled"].includes(order.status) && (
+              <Button ref={cancel} variant="unstyled" className={CARD_ACTION_SECONDARY} disabled={busy}
+                onClick={() => setReason("")}>{t.dineInOrderActions.cancelled}</Button>
+            )}
+          </>
+        )}
+      </div>
   );
 }

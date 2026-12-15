@@ -47,7 +47,7 @@ export default function AdminPageContent({
   return (
     <main className="bg-admin-surface border border-admin-line rounded-[16px] m-[0_8px_8px_0] p-8 min-h-[calc(100vh-72px)] [@media(max-width:1150px)]:p-6 [@media(max-width:900px)]:m-[0_8px_8px] [@media(max-width:900px)]:p-6.5 [@media(max-width:640px)]:m-0! [@media(max-width:640px)]:p-[24px_18px]! [@media(max-width:640px)]:border-0 [@media(max-width:640px)]:rounded-none [@media(max-width:640px)]:min-h-[calc(100vh-64px)]">
       <title>{`${title} · ClickMenu`}</title>
-      <div className={section === "tables" && operationalReads ? "sr-only" : "flex flex-wrap items-center justify-between gap-3 mb-5"}>
+      {section !== "orders" && <div className={section === "tables" && operationalReads ? "sr-only" : "flex flex-wrap items-center justify-between gap-3 mb-5"}>
         <div>
           <h1 className="text-[1.625rem] font-medium leading-[1.2] tracking-[-0.6px] mb-2 font-sans [@media(max-width:640px)]:text-[1.5rem]">
             {title}
@@ -56,7 +56,7 @@ export default function AdminPageContent({
             {intro}
           </p>
         </div>
-        {user && section !== "orders" && section !== "tables" && (
+        {user && section !== "tables" && (
           <Button variant="unstyled"
             type="button"
             className="border border-transparent rounded-[6px] min-h-9.5 inline-flex items-center justify-center gap-2 p-[8px_14px] text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] bg-admin-ink text-admin-on-ink hover:bg-admin-ink-hover disabled:bg-admin-disabled-bg! disabled:text-admin-disabled-ink! [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:p-[8px_10px] [@media(max-width:640px)]:whitespace-normal [@media(max-width:640px)]:min-w-25.5"
@@ -73,7 +73,7 @@ export default function AdminPageContent({
                   : t.saved}
           </Button>
         )}
-      </div>
+      </div>}
       {error && (
         <div
           className="flex items-start justify-between flex-wrap gap-2.5 bg-admin-error-bg p-[12px_16px] rounded-[6px] mb-4.5 text-[0.8125rem]"

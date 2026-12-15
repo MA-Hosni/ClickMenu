@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
 import {
   SheetClose,
@@ -55,6 +55,7 @@ export default function DineInOrderDetailDrawer({
   const [controller] = useState(() => createDineInOrderDetailController());
   const [state, setState] = useState<DineInOrderDetailState>(controller.getSnapshot());
   const [confirmTarget, setConfirmTarget] = useState<DineInOrderTargetStatus | null>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const locale = language === "ar" ? "ar-TN" : language === "fr" ? "fr" : "en-GB";
 
   useEffect(() => {
@@ -71,8 +72,11 @@ export default function DineInOrderDetailDrawer({
   async function updateStatus(status: DineInOrderTargetStatus) {
     setConfirmTarget(null);
     const error = await controller.updateStatus(status);
-    if (error === null) onStatusUpdated(orderId, status);
-    else if (error === "notFound" || error === "conflict") onReconcile();
+    if (error === null) {
+      onStatusUpdated(orderId, status);
+      // The submitted action is disabled during the request and removed on success.
+      if (document.activeElement === document.body) closeButton.current?.focus();
+    } else if (error === "notFound" || error === "conflict") onReconcile();
   }
 
   async function refreshStatus() {
@@ -101,6 +105,7 @@ export default function DineInOrderDetailDrawer({
           </SheetDescription>
         </div>
         <SheetClose
+          ref={closeButton}
           render={
             <Button
               type="button"

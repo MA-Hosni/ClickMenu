@@ -73,6 +73,8 @@ function playNotificationSound(context: AudioContext | null) {
  */
 export default function DineInOrdersPanel() {
   const { user, loading, operationalReads } = useAdmin();
+  const actionInFlight = useRef(false);
+  const board = useRef<HTMLOListElement>(null);
   const retry = useRef<{ body: string; key: string } | null>(null);
   const { t, language } = useAdminCopy();
   const [controller] = useState(() => createDineInOrdersController());
@@ -218,14 +220,29 @@ export default function DineInOrdersPanel() {
   }
 
   async function runCardAction(orderId: string, action: DineInOrderCardActionRequest) {
+    if (actionInFlight.current) return;
+    const ticket = state.orders.find(order => order.orderId === orderId);
+    if (!ticket || !!ticket.session !== action.session || ticket.locked) return;
+    actionInFlight.current = true;
     setBusyOrderId(orderId);
+    try {
+      await submitAction(ticket, action);
+    } finally {
+      actionInFlight.current = false;
+      setBusyOrderId(null);
+      requestAnimationFrame(() => {
+        const list = board.current;
+        if (!list || document.activeElement !== document.body) return;
+        const current = list.querySelector<HTMLButtonElement>(`[data-ticket-heading="${orderId}"]`);
+        (current ?? list.querySelector<HTMLButtonElement>("[data-ticket-heading]") ?? list).focus();
+      });
+    }
+  }
+
+  async function submitAction(ticket: DineInOrdersState["orders"][number], action: DineInOrderCardActionRequest) {
+    const { orderId } = ticket;
     setActionError(null);
     setActionErrorOrderId(null);
-    const ticket = state.orders.find(order => order.orderId === orderId);
-    if (!ticket || !!ticket.session !== action.session) {
-      setBusyOrderId(null);
-      return;
-    }
     if (action.session) {
       const body = JSON.stringify({ ticket: orderId, expectedRevision: String(ticket.revision), ...action.command });
       try {
@@ -243,7 +260,7 @@ export default function DineInOrdersPanel() {
       } catch {
         setActionErrorOrderId(orderId);
         setActionError("network");
-      } finally { setBusyOrderId(null); }
+      }
       return;
     }
     const result = await requestDineInOrderCardAction(orderId, action.command);
@@ -255,7 +272,6 @@ export default function DineInOrdersPanel() {
       controller.updateOrderStatus(orderId, result.status, result.revision ?? undefined);
       await refreshAll();
     }
-    setBusyOrderId(null);
   }
 
   const busy = state.loading || state.refreshing || state.backgroundRefreshing;
@@ -266,9 +282,27 @@ export default function DineInOrdersPanel() {
   return (
     <>
       <section aria-label={t.dineInOrdersHeading}>
-        <DineInOrdersSummary summary={summary} />
+        <div className="flex flex-wrap items-start gap-x-1 mt-1">
+          <DineInOrdersSummary summary={summaryError ? null : summary} />
+          {!operationalReads && <span className="my-auto text-[0.8125rem] text-admin-muted">
+            {checkedAt ? t.dineInChecked(checkedAt) : t.dineInCheckedNever}
+          </span>}
+          <Button variant="unstyled" type="button"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-admin-accent hover:bg-admin-paper disabled:opacity-60 [&_svg]:size-5 aria-pressed:bg-admin-quiet-bg"
+            aria-pressed={soundEnabled} onClick={toggleSound}
+            title={soundEnabled ? t.dineInSoundOn : t.dineInSoundOff}>
+            {soundEnabled ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />}
+            <span className="max-sm:sr-only">{soundEnabled ? t.dineInSoundOn : t.dineInSoundOff}</span>
+          </Button>
+          <Button variant="unstyled" type="button" title={t.dineInOrdersRefresh}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-admin-accent hover:bg-admin-paper disabled:opacity-60 [&_svg]:size-5"
+            onClick={() => void refreshAll()} disabled={busy || state.loadingMore}>
+            <RefreshCw aria-hidden />
+            <span className="max-sm:sr-only">{state.refreshing ? t.dineInOrdersRefreshing : t.dineInOrdersRefresh}</span>
+          </Button>
+        </div>
         {!!summary?.billRequests?.length && (
-          <p role="status" className="my-3 rounded-md bg-admin-attention-bg p-3 text-admin-attention-ink">
+          <p role="status" className="my-2 rounded-md bg-admin-attention-bg px-3 py-2 text-admin-attention-ink [overflow-wrap:anywhere]">
             {t.billRequested} · {summary.billRequests.map(label => t.dineInTable(label)).join(" · ")}
           </p>
         )}
@@ -281,74 +315,29 @@ export default function DineInOrdersPanel() {
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-5 mt-3 mb-0 border-b border-admin-line [@media(max-width:700px)]:items-stretch [@media(max-width:700px)]:flex-col [@media(max-width:700px)]:gap-0">
-          <div
-            className="flex flex-wrap items-center gap-3.5 [@media(max-width:700px)]:gap-3 [@media(max-width:700px)]:justify-between"
-            role="group"
-            aria-label={t.dineInOrdersViews}
-          >
+        <div className="flex flex-wrap items-center justify-between gap-x-2 border-y border-admin-line">
+          <div className="flex flex-wrap gap-x-3 sm:gap-x-6" role="group" aria-label={t.dineInOrdersViews}>
             {(["in_progress", "finished", "all"] as const).map((tab) => (
-              <Button variant="unstyled"
-                type="button"
-                aria-pressed={state.view === tab}
-                className={cn(
-                  "min-h-11 px-1 py-2 border-0 border-b-2 border-transparent bg-transparent text-admin-muted focus-visible:outline-offset-2",
-                  state.view === tab
-                    ? "border-b-admin-accent text-admin-ink font-semibold"
-                    : "hover:text-admin-ink",
-                )}
-                key={tab}
-                onClick={() => { void controller.setView(tab); }}
-              >
+              <Button key={tab} variant="unstyled" type="button" aria-pressed={state.view === tab}
+                className={cn("min-h-11 min-w-8 rounded-none border-0 border-b-2 px-0 text-sm",
+                  state.view === tab ? "border-admin-accent font-semibold text-admin-ink" : "border-transparent text-admin-muted hover:text-admin-ink")}
+                onClick={() => {
+                  if (state.view !== tab && !busyOrderId) setActionError(null);
+                  void controller.setView(tab);
+                }}>
                 {t.dineInOrdersView[tab]}
               </Button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-3.5 [@media(max-width:700px)]:justify-start [@media(max-width:700px)]:gap-2 [@media(max-width:700px)]:pt-2.5 [@media(max-width:700px)]:pb-2">
-            <div
-              className="inline-flex gap-0.5 p-0.5 border border-admin-line rounded-[7px] bg-admin-quiet-bg"
-              role="group"
-              aria-label={t.dineInScopeLabel}
-            >
-              {(["all", "today"] as const).map((scope) => (
-                <Button variant="unstyled"
-                  type="button"
-                  key={scope}
-                  aria-pressed={state.scope === scope}
-                  className={cn(
-                    "min-h-8.5 px-2.75 py-1 border-0 rounded-[5px] bg-transparent text-admin-muted text-[0.75rem] font-medium focus-visible:outline-offset-2",
-                    state.scope === scope
-                      ? "bg-admin-surface text-admin-ink shadow-[0_1px_2px_rgb(37_43_32/10%)]"
-                      : undefined,
-                  )}
-                  onClick={() => { void controller.setScope(scope); }}
-                >
-                  {scope === "today" ? t.dineInScopeToday : t.dineInScopeAllTime}
-                </Button>
-              ))}
-            </div>
-            <span className="text-admin-muted text-[0.8125rem] tabular-nums">
-              {checkedAt ? t.dineInChecked(checkedAt) : t.dineInCheckedNever}
-            </span>
-            <Button variant="unstyled"
-              type="button"
-              className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-normal [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
-              aria-pressed={soundEnabled}
-              onClick={toggleSound}
-            >
-              {soundEnabled ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
-              {soundEnabled ? t.dineInSoundOn : t.dineInSoundOff}
-            </Button>
-            <Button variant="unstyled"
-              type="button"
-              className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-[0.8125rem] font-medium whitespace-normal [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink focus-visible:outline-offset-2"
-              onClick={() => void refreshAll()}
-              disabled={busy}
-            >
-              <RefreshCw size={16} aria-hidden="true" />
-              {state.refreshing || state.backgroundRefreshing ? t.dineInOrdersRefreshing : t.dineInOrdersRefresh}
-            </Button>
-          </div>
+          <select value={state.scope} aria-label={t.dineInScopeLabel}
+            className="min-h-11 max-w-full cursor-pointer bg-admin-surface text-sm font-medium text-admin-accent"
+            onChange={event => {
+              if (!busyOrderId) setActionError(null);
+              void controller.setScope(event.target.value === "today" ? "today" : "all");
+            }}>
+            <option value="all">{t.dineInScopeAllTime}</option>
+            <option value="today">{t.dineInScopeToday}</option>
+          </select>
         </div>
 
         {state.backgroundRefreshFailed && !state.error && (
@@ -370,7 +359,7 @@ export default function DineInOrdersPanel() {
           <div className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 mb-4.5 text-[0.8125rem]" role="alert">
             <p className="m-0 text-admin-error">{t.dineInOrdersError}</p>
             <Button variant="unstyled"
-              className="flex items-center gap-1.25 p-0 border-0 bg-transparent underline focus-visible:outline-offset-2"
+              className="flex min-h-11 items-center gap-1.25 p-0 border-0 bg-transparent underline focus-visible:outline-offset-2"
               type="button"
               onClick={() => void refreshAll()}
               disabled={busy}
@@ -380,16 +369,20 @@ export default function DineInOrdersPanel() {
           </div>
         )}
 
-        {!busy && !state.error && state.orders.length === 0 && (
+        {state.lastCheckedAt !== null && !state.loading && !state.error && !state.backgroundRefreshFailed && state.orders.length === 0 && (
           <div className="mt-4 py-6 px-4.5 border border-dashed border-admin-control rounded-[9px] text-admin-muted text-center" role="status">
             <p className="m-0 mb-2.5">{t.dineInOrdersEmpty}</p>
           </div>
         )}
 
-        <ol className="mt-1 mb-0 p-0 list-none">
+        {actionError && !busyOrderId && !state.orders.some(order => order.orderId === actionErrorOrderId) && (
+          <p role="alert" className="mt-3 bg-admin-error-bg p-3 text-admin-error">{t.dineInOrderUpdateErrors[actionError]}</p>
+        )}
+
+        <ol ref={board} tabIndex={-1} aria-label={t.dineInOrdersHeading} className="mt-3 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-3 p-0 sm:gap-4">
           {state.orders.map((order) => (
             <DineInOrderTicket
-              key={order.session ? order.orderId + order.revision : order.orderId}
+              key={order.orderId}
               checkedAt={state.lastCheckedAt}
               order={order}
               language={language}
@@ -397,7 +390,7 @@ export default function DineInOrdersPanel() {
               busyOrderId={busyOrderId}
               actionError={actionErrorOrderId === order.orderId ? actionError : null}
               onOpen={setSelectedOrderId}
-              onAction={(orderId, action) => { void runCardAction(orderId, action); }}
+              onAction={runCardAction}
             />
           ))}
         </ol>

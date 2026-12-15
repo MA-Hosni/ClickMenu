@@ -1569,8 +1569,8 @@ test("staff messages reconcile stale initial, manual and background reads withou
   await expect(page.getByText(name)).toBeVisible();
   await button("Sound off").click();
   hold = Promise.withResolvers();
-  await expect(button("Refresh")).toHaveCount(2);
-  await button("Refresh").last().click();
+  await expect(button("Refresh")).toHaveCount(1);
+  await button("Refresh").click();
   await expect.poll(() => active).toBe(1);
   orderId = secondOrderId;
   name = "Incoming tea";
@@ -1585,10 +1585,12 @@ test("staff messages reconcile stale initial, manual and background reads withou
   hold = Promise.withResolvers();
   await emit(5);
   await expect.poll(() => active).toBe(1);
+  await expect(button("Refresh")).toBeDisabled();
   status = "confirmed";
   await emit(6,7,8);
   hold.resolve();
   await expect(button("Start preparing")).toBeVisible();
+  await expect(button("Refresh")).toBeEnabled();
   // A different pending round disappears from the active filter on customer cancellation.
   orderId = firstOrderId;
   name = "Customer round";
@@ -2807,3 +2809,301 @@ test("Table rename survives a failed overview and wraps a long Arabic label", as
   assert.equal(state.posts.length, 0);
   isolated.assertIsolated();
 });
+
+// Same synthetic service across baseline, visual review and ongoing layout checks.
+for (const [language, width, height] of [
+  ["en",375,820], ["fr",375,820], ["ar",375,820], ["en",320,720], ["ar",390,844],
+  ["fr",768,1024], ["en",1024,768], ["en",1280,860], ["en",1440,940],
+]) test(`E1 service ${language} ${width}`, async ({isolated}) => {
+  await isolated.context.addCookies([{name:"clickmenu-admin-language", value:language, url:baseURL}])
+  const page = await isolated.context.newPage()
+  await page.setViewportSize({ width, height })
+  await page.emulateMedia({ reducedMotion:"reduce" })
+  await page.clock.setFixedTime(new Date("2026-12-15T11:42:00Z"))
+  const lines = [
+    ["Shakshuka", ["Extra egg", "Harissa"], 12500],
+    ["Poulet grillé au citron confit et aux herbes fraîches", ["Salade verte", "Sauce à part"], 18600],
+    ["Mint tea · شاي بالنعناع", ["Sans sucre"], 3500],
+    ["Brik à l’œuf", [], 6800],
+  ]
+  const tickets = ["pending","pending","confirmed","preparing","confirmed","preparing"].map((status,i)=>{
+    const items = [lines[i%4], lines[(i+2)%4]].map(([productName,options,price],j)=>({
+      productName, options, quantity:j+1, lineTotalMillimes:price*(j+1),
+    }))
+    return { orderId:(12345670+i)+firstOrderId.slice(8), status, session:true, locked:false, revision:1,
+      tableLabel:["5","8","5","12","4","9"][i], customerName:null,
+      customerNotes:i===1?"Sans oignons, s’il vous plaît. الصلصة على الجانب":null,
+      totalMillimes:items.reduce((sum,item)=>sum+item.lineTotalMillimes,0), items,
+      createdAt:String(Date.parse("2026-12-15T11:40:00Z")-i*120000) }
+  })
+  let empty = false, offline = false
+  await page.route("**/api/me",r=>r.fulfill({json:{user:{name:"Staff"}}}))
+  await page.route("**/api/admin/catalog",r=>r.fulfill({json:{revision:0}}))
+  await page.route("**/api/admin/dine-in/orders/summary",r=>r.fulfill({json:{
+    pendingCount:empty?0:2, preparingCount:empty?0:2, todayDoneOrderCount:6, todayInKitchenTotalMillimes:empty?0:54000,
+    todayTotalMillimes:128500,latestPendingOrder:null,billRequests:[],
+  }}))
+  await page.route("**/api/admin/dine-in/orders?*",r=>offline?r.fulfill({status:503}):r.fulfill({
+    json:{orders:empty?[]:tickets,pagination:{limit:25,nextCursor:null}},
+  }))
+  await page.goto("/staff/orders")
+  const ticket = page.locator("ol > li").first()
+  const primary = ticket.getByRole("button",{name:/^Confirm order$|^Confirmer la commande$|^تأكيد الطلب$/})
+  await expect(primary).toBeVisible()
+  await page.evaluate(()=>document.fonts.ready)
+  const top = Math.round((await ticket.boundingBox()).y)
+  const action = Math.round((await primary.boundingBox()).y)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  if (width===375) assert.ok(top<=273 && action<700, `Ticket starts at ${top}px, action at ${action}px`)
+  if (width===320) {
+    await page.evaluate(()=>{ document.documentElement.style.fontSize="200%" })
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await expect(primary).toBeVisible()
+  }
+  if (width===1440) {
+    await page.getByRole("button",{name:"Sound off"}).click()
+    await primary.focus()
+    await page.keyboard.press("Shift+Tab")
+    await page.keyboard.press("Tab")
+    await expect(primary).toBeFocused()
+    await ticket.getByRole("button",{name:"Reject order"}).click()
+    await expect(ticket.getByRole("button",{name:"Keep order"})).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(ticket.getByRole("button",{name:"Reject order"})).toBeFocused()
+    await ticket.getByRole("button",{name:"Cancel order"}).click()
+    const reason = ticket.getByRole("textbox")
+    await expect(reason).toBeFocused()
+    await reason.fill("   ")
+    await expect(ticket.getByRole("button",{name:"Yes, cancel order"})).toBeDisabled()
+    await reason.fill("Duplicate ticket confirmed by the table")
+    await ticket.getByRole("button",{name:"Keep order"}).click()
+    offline=true
+    await page.evaluate(()=>window.dispatchEvent(new Event("online")))
+    await expect(page.getByText(/last automatic refresh failed/i)).toBeVisible()
+    await expect(primary).toBeVisible()
+    offline=false
+    await page.clock.setFixedTime(new Date("2026-12-15T11:42:10Z"))
+    await expect(page.getByText(/last automatic refresh failed/i)).toHaveCount(0,{timeout:14000})
+    empty=true
+    await page.evaluate(()=>window.dispatchEvent(new Event("online")))
+    await expect(ticket).toHaveCount(0)
+    await expect(page.getByText("No dine-in orders match this view.")).toBeVisible()
+  }
+  isolated.assertIsolated()
+})
+
+test("E1 retries, filters, legacy controls and conflicting staff commands", async ({isolated}) => {
+  const page = await isolated.context.newPage()
+  await page.clock.install()
+  const loading = Promise.withResolvers()
+  const saving = Promise.withResolvers()
+  let attempts = 0, reads = 0
+  const ticket = {orderId:firstOrderId, tableLabel:"Terrace 5", customerName:null,customerNotes:null,
+    createdAt:String(Date.now()),status:"pending",session:true,locked:false,revision:1,totalMillimes:19500,
+    items:[{productName:"Shakshuka",quantity:1,options:[],lineTotalMillimes:19500}]}
+  await page.route("**/api/me", r=>r.fulfill({json:{user:{name:"Staff"}}}))
+  await page.route("**/api/admin/catalog", r=>r.fulfill({json:{revision:0}}))
+  await page.route("**/api/admin/dine-in/orders/summary", r=>r.fulfill({json:{
+    pendingCount:1,preparingCount:0,todayDoneOrderCount:3,todayTotalMillimes:24000,
+    todayInKitchenTotalMillimes:0,latestPendingOrder:null,billRequests:[],
+  }}))
+  await page.route("**/api/admin/dine-in/orders?*",async r=>{
+    reads++
+    await loading.promise
+    if (reads===1) return r.fulfill({status:429,headers:{"Retry-After":"15"}})
+    const params = new URL(r.request().url()).searchParams
+    const orders = params.get("scope")==="today" ? [] : params.get("status")==="finished"
+      ? ["completed","cancelled","rejected","completed"].map((status,i)=>({
+        ...ticket,status,locked:i===3,orderId:firstOrderId.slice(0,-1)+i,
+      })) : [ticket]
+    return r.fulfill({json:{orders,pagination:{limit:25,nextCursor:null}}})
+  })
+  await page.route("**/api/admin/operations",async r=>{
+    attempts++
+    await saving.promise
+    ticket.status="confirmed"
+    ticket.revision++
+    return r.fulfill({status:409,json:{error:"stale_revision"}})
+  })
+  await page.goto("/staff/orders")
+  const button = name=>page.getByRole("button",{name,exact:true})
+  await expect(page.getByText("Loading dine-in orders…")).toBeVisible()
+  loading.resolve()
+  await expect(button("Try again")).toBeVisible()
+  await expect(page.getByText(/No dine-in orders/)).toHaveCount(0)
+  await button("Try again").click()
+  assert.equal(reads,1)
+  await page.clock.fastForward(18000)
+  await expect(button("Confirm order")).toBeVisible()
+  await button("Confirm order").evaluate(node=>{node.click();node.click()})
+  await expect(button("Updating…")).toBeDisabled()
+  saving.resolve()
+  await expect(button("Start preparing")).toBeVisible()
+  await expect(page.locator("[data-ticket-heading]")).toBeFocused()
+  await expect(page.getByText(/The order changed/)).toBeVisible()
+  assert.equal(attempts,1)
+  await button("Finished").click()
+  await expect(page.locator("ol > li")).toHaveCount(4)
+  await expect(button("Cancel order")).toHaveCount(1)
+  await expect(button("Reject order")).toHaveCount(0)
+  await page.getByLabel("Date scope").selectOption("today")
+  await expect(page.getByText(/No dine-in orders/)).toBeVisible()
+  await button("In progress").click()
+  delete ticket.session
+  delete ticket.locked
+  ticket.status="pending"
+  await page.getByLabel("Date scope").selectOption("all")
+  await expect(button("Confirm & prepare")).toBeVisible()
+  await expect(button("Cancel order")).toHaveCount(0)
+  await page.locator("summary").click()
+  await expect(page.getByText(/Completed today/)).toBeVisible()
+  isolated.assertIsolated()
+})
+
+async function reviewTicket(isolated, status, language = "en", width = 375, legacy = false) {
+  await isolated.context.addCookies([{name:"clickmenu-admin-language", value:language, url:baseURL}])
+  const page = await isolated.context.newPage()
+  await page.setViewportSize({width, height:width === 375 ? 820 : 940})
+  await page.clock.install({time:new Date("2026-12-15T11:42:00Z")})
+  const ticket = {orderId:firstOrderId, tableLabel:"5", customerName:null, customerNotes:null,
+    createdAt:String(Date.parse("2026-12-15T11:20:00Z")), status, session:true, locked:false, revision:4,
+    totalMillimes:19500, items:[
+      {productName:"Shakshuka",quantity:1,options:["Extra egg","Harissa"],lineTotalMillimes:12500},
+      {productName:"Mint tea · شاي بالنعناع",quantity:2,options:[],lineTotalMillimes:7000},
+    ]}
+  if (legacy) {
+    delete ticket.session
+    delete ticket.locked
+  }
+  const orders = [ticket]
+  await page.route("**/api/me", r=>r.fulfill({json:{user:{name:"Staff"}}}))
+  await page.route("**/api/admin/catalog", r=>r.fulfill({json:{revision:0}}))
+  await page.route("**/api/admin/dine-in/orders/summary", r=>r.fulfill({json:{
+    pendingCount:orders.filter(order=>order.status==="pending").length, preparingCount:0, todayDoneOrderCount:1, todayTotalMillimes:19500,
+    todayInKitchenTotalMillimes:0, latestPendingOrder:null, billRequests:[],
+  }}))
+  await page.route("**/api/admin/dine-in/orders?*",r=>r.fulfill({json:{
+    orders:new URL(r.request().url()).searchParams.get("status")==="in_progress" && status==="completed" ? [] : orders,
+    pagination:{limit:25,nextCursor:null},
+  }}))
+  await page.goto("/staff/orders")
+  const button = name=>page.getByRole("button",{name,exact:true})
+  if (status==="completed") await button(language==="ar"?"المنتهية":"Finished").click()
+  const heading = page.locator("[data-ticket-heading]")
+  await expect(heading).toBeVisible()
+  return {page, ticket, orders, button, heading}
+}
+
+for (const [result,language,width] of [
+  ["locked","en",375], ["locked","ar",375], ["locked","en",1440],
+  ["removed","en",375], ["actionable","en",375],
+]) test(`E1 review cancellation conflict ${result} ${language} ${width}`, async ({isolated})=>{
+  const {page,ticket,orders,button,heading} = await reviewTicket(isolated,"completed",language,width)
+  const arabic = language==="ar"
+  const cancel = button(arabic?"إلغاء الطلب":"Cancel order")
+  await page.route("**/api/admin/operations",r=>{
+    assert.equal(r.request().postDataJSON().reason,"Private reason")
+    if (result==="removed") orders.pop()
+    ticket.locked = result==="locked"
+    ticket.revision++
+    return r.fulfill({status:409,json:{error:"stale_revision",detail:"Internal details"}})
+  })
+  await cancel.click()
+  await page.getByRole("textbox").fill("Private reason")
+  await button(arabic?"نعم، ألغِ الطلب":"Yes, cancel order").click()
+  await expect(page.getByRole("textbox")).toHaveCount(0)
+  await expect(heading).toHaveCount(result==="removed"?0:1)
+  await expect(cancel).toHaveCount(result==="actionable"?1:0)
+  const alert = page.getByRole("main").getByRole("alert")
+  await expect(alert).toHaveCount(1,{timeout:2000})
+  await expect(alert).toBeVisible()
+  await expect(alert).toContainText(arabic?"تغيّر الطلب":"The order changed")
+  await expect(page.locator("body")).not.toContainText(/Private reason|Internal details/)
+  if (result==="locked") {
+    await expect(page.locator("ol > li").getByRole("button")).toHaveCount(1)
+    await expect(page.locator("ol > li").getByRole("alert")).toBeVisible()
+  }
+  if (result==="actionable") await page.getByLabel("Date scope").selectOption("today")
+  else await button(arabic?"قيد التنفيذ":"In progress").click()
+  await expect(alert).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
+for (const mode of ["cancel","reject","lock","elsewhere"]) test(`E1 review passive revision ${mode}`,async ({isolated})=>{
+  const {page,ticket,button,heading} = await reviewTicket(isolated,mode==="reject"?"pending":"completed")
+  await button(mode==="reject"?"Reject order":"Cancel order").click()
+  const control = mode==="reject"?button("Keep order"):page.getByRole("textbox")
+  if (mode!=="reject") await control.fill("Draft reason")
+  await expect(control).toBeFocused()
+  const elsewhere = button("All")
+  if (mode==="elsewhere") await elsewhere.focus()
+  if (mode==="lock") ticket.locked=true
+  else ticket.revision++
+  await page.clock.fastForward(6000)
+  await expect(control).toHaveCount(0)
+  await expect(mode==="elsewhere"?elsewhere:heading).toBeFocused({timeout:1500})
+  isolated.assertIsolated()
+})
+
+test("E1 legacy drawer confirmation invalidates card rejection before list reconciliation", async ({isolated})=>{
+  const {page,ticket,button,heading} = await reviewTicket(isolated,"pending","en",375,true)
+  const commands = []
+  await page.route(`**/api/admin/dine-in/orders/${firstOrderId}`,r=>{
+    if (r.request().method()==="PATCH") {
+      const {status} = r.request().postDataJSON()
+      commands.push(status)
+      ticket.status = status
+      return r.fulfill({json:{orderId:firstOrderId,status}})
+    }
+    const {revision,...detail} = ticket
+    assert.equal(revision,4)
+    return r.fulfill({json:{...detail,subtotalMillimes:ticket.totalMillimes,
+      items:ticket.items.map((item,i)=>({...item,lineNumber:i+1,
+        unitPriceMillimes:item.lineTotalMillimes/item.quantity,
+        options:item.options.map(name=>({id:name.replaceAll(" ","-"),name,priceAdjustmentMillimes:0})),
+      })),
+    }})
+  })
+  await button("Reject order").click()
+  await expect(button("Yes, reject")).toBeVisible()
+  await heading.click()
+  const drawer = page.getByRole("dialog")
+  const refresh = Promise.withResolvers()
+  await page.route("**/api/admin/dine-in/orders?*",async r=>{
+    await r.fulfill({status:503})
+    refresh.resolve()
+  })
+  await drawer.getByRole("button",{name:"Confirm order",exact:true}).click()
+  await refresh.promise
+  await expect(drawer.getByText("Order status updated to Confirmed.")).toBeVisible()
+  await expect(heading).toContainText("Confirmed")
+  await expect(drawer.getByRole("button",{name:"Close order details"})).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(drawer).toHaveCount(0)
+  await expect(heading).toBeFocused()
+  await expect(button("Yes, reject")).toHaveCount(0)
+  await expect(button("Reject order")).toHaveCount(0)
+  await button("Start preparing").click()
+  await expect(button("Mark as done")).toBeVisible()
+  assert.deepEqual(commands,["confirmed","preparing"])
+  isolated.assertIsolated()
+})
+
+test("E1 unrelated ticket refresh preserves a valid cancellation reason", async ({isolated})=>{
+  const {page,ticket,orders,button} = await reviewTicket(isolated,"pending")
+  const other = {...ticket,orderId:secondOrderId,tableLabel:"8"}
+  orders.push(other)
+  await button("Cancel order").click()
+  const reason = page.getByRole("textbox")
+  await reason.fill("Duplicate round")
+  const second = page.locator(`[data-ticket-heading="${secondOrderId}"]`)
+  await page.clock.fastForward(6000)
+  await expect(second).toContainText("Pending")
+  other.status="confirmed"
+  other.revision++
+  await page.clock.fastForward(6000)
+  await expect(second).toContainText("Confirmed")
+  await expect(reason).toHaveValue("Duplicate round")
+  await expect(reason).toBeFocused()
+  isolated.assertIsolated()
+})
