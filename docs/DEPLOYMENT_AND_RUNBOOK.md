@@ -2,7 +2,9 @@
 
 ## Optional Sentry error monitoring
 
-**Off by default. No activation as part of this PR.** The owner authorized the free Next.js project `clickmenu` in organization and team `clickmenu`. No default alert rule was requested. Use the pinned SDK via `npm ci`. There is no wizard, tunnel, additional function or diagnostic route to deploy.
+**Off by default.** The owner confirmed production browser ingestion of a synthetic event on release [c0070cc](https://github.com/MA-Hosni/ClickMenu/commit/c0070cc2483c27b6006c09a5f5f1019463f138e4) in the correct environment. Sentry discarded `exception.values.0.stacktrace.frames` because it expected a non-empty value. The corrected transport omits the entire stacktrace when no approved frame survives. A console error may therefore have no trace. Debug images require matching retained frames and registered build IDs. The homepage now uses `/`. Unknown routes remain `other`.
+
+Server ingestion, email delivery, private source-map uploads and symbolication remain unverified. Do not repeat live tests without approval. The free Next.js project is `clickmenu` in organization and team `clickmenu`. No default alert rule was requested. Use the pinned SDK via `npm ci`. There is no wizard, tunnel, additional function or diagnostic route to deploy.
 
 ### Owner checklist after independent approval
 
@@ -23,6 +25,8 @@
 For maps, open organization Settings → Auth Tokens and create a dedicated [organization CI token](https://docs.sentry.io/api/organizations/create-an-org-auth-token/) with org:ci. Inject it using protected build-only secret delivery. A normal shared build/runtime Vercel variable is unsuitable. If build-only delivery is unavailable keep uploads disabled. Check the source contents before authorizing upload. The [official Next.js plugin](https://docs.sentry.io/platforms/javascript/guides/nextjs/sourcemaps/) uploads under the same release and deletes public maps. Use `npm run build` as the deployment command. Its final guard fails on remaining .map files under .next/static. Stop on a failed build. Verify the artifact bundle privately under project Source Maps and check a production chunk's adjacent .map URL is inaccessible before accepting a release.
 
 ### Verification and rollback
+
+After a Next.js upgrade, compare the allowlist in [privacy.ts](../lib/monitoring/privacy.ts) against actual standalone production output in `.next/static/chunks` and `.next/server/chunks` including SSR. Review new application module names explicitly. Do not forward arbitrary paths or synthesize frames to fill a missing trace. The [monitoring tests](../tests/lib/monitoring.test.mjs) check the file-based page and API inventory, static route precedence, dynamic identifiers, debug images and serialized SDK envelopes.
 
 Run `node --import ./tests/support/next-server-only.mjs --test tests/lib/monitoring.test.mjs` locally. The transport is mocked. After separate permission for one synthetic event, use a trusted isolated build and an empty browser profile with no user data. Trigger one synthetic browser exception, inspect the envelope and check Issues for a single sanitized event with the reviewed SHA and expected environment. Verify source mapping separately if enabled. Never trigger a real checkout failure. Do not leave an error route behind.
 
