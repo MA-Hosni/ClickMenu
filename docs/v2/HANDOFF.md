@@ -2,6 +2,15 @@
 
 ## Live checkpoint
 
+**15 December 2026 · Sentry processing correction before M06-E.** [PR #58](https://github.com/MA-Hosni/ClickMenu/pull/58) merged at c0070cc2483c27b6006c09a5f5f1019463f138e4. [Base CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49507339601) passed. The owner verified production browser ingestion with the correct release and environment. Sentry discarded an empty exception frames array. The homepage was classified as other.
+
+- Isolated Chrome reproduced both defects in a serialized envelope. The corrected capture reports `/` with no stacktrace for the same anonymous exception. No synthetic frame is added. The [tests](../../tests/lib/monitoring.test.mjs) check all 12 pages and 35 handlers, including exact matches before dynamic segments. Unknown paths remain other.
+- Standalone production chunk checks went from 29/30 to 30/30 browser files and 111/241 to 196/241 server files. The 45 exclusions were vendor, external and internal framework or metadata files. Only reviewed names and registered debug images matching retained frames are eligible. Recheck filenames on bundler changes.
+- Local TypeScript, ESLint, all 554 unit tests including nine monitoring tests, production build and public map guard passed. All correction traffic was intercepted locally. No additional live events or hosted changes. Server ingestion, email delivery, private map upload and symbolication remain outstanding. OPS-2 remains open. See the [runbook](../DEPLOYMENT_AND_RUNBOOK.md#optional-sentry-error-monitoring).
+- Next action is independent review of this correction. Require owner approval before further live checks or M06-E. Keep the M06-E through M07 gates unchanged.
+
+## Historical Sentry integration checkpoint
+
 **15 December 2026 · Optional Sentry error monitoring, awaiting independent review.** [M06-D #57](https://github.com/MA-Hosni/ClickMenu/pull/57) merged at 451de5b82b04498a8e930ef817b0eb5c1c25c15b. This is separately authorized infrastructure work before M06-E. The owner approved creation of the free Next.js project. Production capture, uploads and alerting remain off. No deployment or hosted application settings changed.
 
 - See [operator checklist](../DEPLOYMENT_AND_RUNBOOK.md#optional-sentry-error-monitoring), [engineering boundaries](ENGINEERING.md#delivery-sequence) and [synthetic envelope tests](../../tests/lib/monitoring.test.mjs). SDK 11.27.0 is pinned. No tracing, replay, logs, profiles, tunnel or public test endpoint.

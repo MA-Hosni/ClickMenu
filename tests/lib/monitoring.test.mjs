@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readdirSync } from "node:fs"
 import { createRequire } from "node:module"
 import { test } from "node:test"
 import "../support/register-types.mjs"
@@ -38,6 +39,32 @@ test("only explicitly enabled production builds expose public settings and one a
   }
 })
 
+test("every application page and handler has an exact template before matching dynamic IDs", () => {
+  const files = readdirSync(new URL("../../app/", import.meta.url), { recursive: true })
+  for (const file of files) {
+    const path = file.replaceAll("\\", "/")
+    if (!/(^|\/)(page\.tsx|route\.ts)$/.test(path)) continue
+    const route = "/" + path.split("/").slice(0, -1).join("/")
+    assert.equal(routeTemplate(route + "?token=CANARY#CANARY"), route)
+  }
+  assert.equal(routeTemplate("/"), "/")
+  assert.equal(routeTemplate("/api/admin/tables/overview"), "/api/admin/tables/overview")
+  assert.equal(routeTemplate("/api/admin/dine-in/orders/summary"), "/api/admin/dine-in/orders/summary")
+  assert.equal(routeTemplate("/api/admin/tables/CANARY/unknown"), "other")
+})
+
+test("absent, empty and fully rejected stacks omit both trace and debug metadata", () => {
+  for (const stacktrace of [undefined, { frames: [] }, { frames: [
+    { filename: "<anonymous>", lineno: 1, colno: 1 },
+    { filename: "/_next/static/chunks/05o7eczylwdbx.js?key=CANARY", lineno: 1, colno: 1 },
+    { filename: "/.next/server/chunks/features_orders_CANARY_1zg2c5w9lmhnq._.js", lineno: 1, colno: 1 },
+  ] }]) {
+    const clean = safeEvent({ tags: { area: "browser" }, exception: { values: [{ stacktrace }] } }, release)
+    assert.equal(Object.hasOwn(clean.exception.values[0], "stacktrace"), false)
+    assert.equal(Object.hasOwn(clean, "debug_meta"), false)
+  }
+})
+
 test("dynamic segments are never returned as route names", () => {
   for (const route of ["/t/[token]", "/track/[orderId]", "/api/images/[id]", "/api/admin/tables/[id]",
     "/api/admin/tables/[id]/recover", "/api/admin/tables/[id]/rotate", "/api/dine-in/orders/[id]/tracking",
@@ -66,6 +93,31 @@ test("only compiled locations survive, without application text or source contex
   assert.equal(safeEvent({ ...input, tags: { area: "CANARY" } }, release), null)
 })
 
+test("only retained application chunks can carry registered debug IDs", t => {
+  const debugId = "11111111-2222-3333-4444-555555555555"
+  const file = "/.next/server/chunks/features_orders_settlement_ts_0b919aobv-kzh._.js"
+  const saved = globalThis._debugIds
+  globalThis._debugIds = { build: debugId }
+  t.after(() => {
+    if (saved === undefined) delete globalThis._debugIds
+    else globalThis._debugIds = saved
+  })
+  const clean = filenames => safeEvent({
+    tags: { area: "server" },
+    debug_meta: { images: [{ code_file: "/CANARY" + file, debug_id: debugId }] },
+    exception: { values: [{ stacktrace: { frames: filenames.map(filename => ({ filename, lineno: 2, colno: 4 })) } }] },
+  }, release)
+  assert.equal(clean([]).debug_meta, undefined)
+  const browser = "/_next/static/chunks/turbopack-077hmtqrhcoji.js"
+  assert.equal(clean([browser]).debug_meta, undefined)
+  const files = [browser, file, "/.next/server/chunks/ssr/components_ui_button_tsx_0ej40b463heb2._.js",
+    "/.next/server/chunks/1oeh_server_app_api_admin_tables_[id]_rotate_route_actions_00a246b4c81zx.js"]
+  const event = clean([...files, "/.next/server/chunks/CANARY_0b919aobv-kzh._.js", browser + "#CANARY",
+    "https://example.invalid/?token=CANARY" + browser, file.replace("settlement", "CANARY")])
+  assert.deepEqual(event.exception.values[0].stacktrace.frames.map(f => f.filename), files.map(f => "app://" + f))
+  assert.deepEqual(event.debug_meta.images, [{ type: "sourcemap", code_file: "app://" + file, debug_id: debugId }])
+})
+
 test("operation mapping ignores expected rejections and preserves responses even when reporting throws", () => {
   const { operationError } = requireTs("../../app/api/admin/operation-error.ts")
   const { ApiError } = requireTs("../../lib/api-error.ts")
@@ -86,7 +138,7 @@ test("real SDK serializes only allowlisted errors, deduplicates, and tolerates f
   const requests = []
   t.mock.method(globalThis, "fetch", async (_url, options) => {
     requests.push(options)
-    if (requests.length > 1) throw new Error("offline")
+    if (requests.length > 3) throw new Error("offline")
     return new Response(null, { status: 200 })
   })
   try {
@@ -118,9 +170,30 @@ test("real SDK serializes only allowlisted errors, deduplicates, and tolerates f
     assert.deepEqual(item, { type: "event" })
     assert.deepEqual(event.tags, { area: "checkout", route: "/t/[token]" })
     assert.equal(event.release, release)
+    assert.equal(Object.hasOwn(event.exception.values[0], "stacktrace"), false)
+    const consoleError = new Error("CANARY")
+    consoleError.stack = "Error: CANARY\n    at <anonymous>:1:1"
+    report(consoleError, "browser", "/?qr=CANARY#CANARY")
+    const server = new Error("CANARY")
+    const chunk = "/.next/server/chunks/features_orders_settlement_ts_0b919aobv-kzh._.js"
+    server.stack = "Error: CANARY\n    at settle (/var/task/CANARY" + chunk + ":2:4)"
+    report(server, "server", "/api/admin/settlement")
+    await sentry.flush(1500)
+    assert.equal(requests.length, 3)
+    const events = requests.slice(1).map(request => {
+      assert.doesNotMatch(request.body, /CANARY|987654|SELECT|Cookie|Authorization|breadcrumbs|contexts/)
+      return JSON.parse(request.body.split("\n")[2])
+    })
+    const browser = events.find(e => e.tags.area === "browser")
+    assert.equal(browser.tags.route, "/")
+    assert.equal(Object.hasOwn(browser.exception.values[0], "stacktrace"), false)
+    const backend = events.find(e => e.tags.area === "server")
+    assert.deepEqual(backend.exception.values[0].stacktrace.frames, [
+      { filename: "app://" + chunk, lineno: 2, colno: 4, in_app: true },
+    ])
     report(new Error("CANARY"), "database")
     await sentry.flush(1500)
-    assert.equal(requests.length, 2)
+    assert.equal(requests.length, 4)
   } finally {
     delete runtime.clickMenuReport
     await sentry.close(1500)
