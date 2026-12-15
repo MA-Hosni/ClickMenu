@@ -112,7 +112,7 @@ export default function AdminSidebar({
                 : key === "orders"
                   ? t.navOrders
                   : key === "restaurant"
-                    ? t.navRestaurant
+                    ? t.settings.title
                     : key === "tables"
                       ? operationalReads ? t.service.title : t.navTables
                       : t.navRestaurant}

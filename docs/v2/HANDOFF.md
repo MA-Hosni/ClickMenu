@@ -2,6 +2,17 @@
 
 ## Live checkpoint
 
+**M06-E4 · Restaurant Settings · A12 awaiting independent review.** [History #62](https://github.com/MA-Hosni/ClickMenu/pull/62) merged at 9eaed41d316d43f1976d7eb9dde9ce1e41cf56d7. A11 independently accepted. [Base CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49652034718).
+
+- Review the [Settings comparisons and measurements](m06-e4/README.md) against [A12](M06_REGISTER.md). Keep /admin/restaurant and the existing shell. Disabled operations leave profile editing available without ordering reads. Missing settings require the existing explicit provisioning procedure.
+- A3 controls new submissions only. The saved preference can change under a deployment block. Effective intake requires both gates. Saved price approval, QR, ownership, item and other checkout checks still apply. The provider retains the original command across client navigation. Confirm the original retry explicitly if the observed revision still matches. A new revision retires that retry. An authoritative read after response loss cannot establish which actor wrote the change. A hard reload forgets in-memory state and reads again.
+- Publishing includes restaurant information and the entire shared Menu draft, clearing price approval. M04-B quick availability remains separate. Use the check-only photo save recovery before another publication. Operational refresh never replaces a profile draft.
+- Disposable PostgreSQL 17 covered both lock orders, stale and duplicate commands, exact checkout recovery, paused tracking, processing, cancellation, bill requests, settlement and paid history. Disabled migration stages 3–5 passed. Local Chrome used synthetic APIs for the visual and interaction tests. All 182 browser tests passed, including 24 Settings cases. TypeScript, ESLint, 562 unit tests, the isolated production build and the private source-map check passed. Local Windows skipped the Linux-only interactive CLI rehearsal.
+- [PR #63 review corrections](m06-e4/README.md#independent-review-corrections) preserve the accepted composition. E4-R1 eliminated lost mount reads on early 400 and 429 returns by reconciling after every current write. E4-R2 uses the existing cooldown timer for a single deferred read, including throttled ordering or catalog-review GETs. A later deadline wins. Further throttling leaves manual recovery and existing monitoring available. Leaving drops queued reads, while an eligible uncertain command stays in provider memory. No automatic POST.
+- Next action is independent A12 re-review of the three navigation cases and original-key recovery after throttling. Keep physical device and assistive technology checks open. Wait for approval before E5. Preserve M07 capacity, smoke discovery and monitoring follow-up. No automatic merge or hosted actions.
+
+## Historical checkpoint · M06-E3
+
 **M06-E3 · Financial History · A11 awaiting independent review.** [Menu #61](https://github.com/MA-Hosni/ClickMenu/pull/61) merged at 508c953c75963ccd863d9a6a06fd82456a3815dd with A10 independently accepted. The category restoration correction is present regardless of discussion status. [Base checks passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49585783606).
 
 - [Inspect the History gallery](m06-e3/README.md) against [A11](M06_REGISTER.md). The first record starts at 233.5px with four complete rows and one partial at 375 × 820 across English, French and Arabic. The existing admin shell exposes /admin/history with operations enabled. The five-section shell remains E5.

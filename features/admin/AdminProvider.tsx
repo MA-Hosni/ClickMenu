@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import type { Catalog, Language } from "../../lib/types";
+import { createOrderingControl } from "./ordering-control";
 import { createDineInIdempotencyKey } from "../storefront/dine-in-order";
 import { createEmptyCatalog } from "../catalog/menu-data";
 import { validateCatalog } from "../catalog/catalog-validation";
@@ -29,6 +30,7 @@ import { pickText } from "../../lib/text";
 type CatalogUpdater = (current: Catalog) => Catalog;
 
 interface AdminContextValue {
+  ordering: ReturnType<typeof createOrderingControl>;
   operationalReads: Set<() => Promise<number>> | null;
   pendingAvailability: (id: string) => boolean | undefined;
   markAvailabilityEdit: (id: string, edited: boolean) => void;
@@ -64,6 +66,7 @@ interface AdminContextValue {
 const AdminContext = createContext<AdminContextValue | null>(null);
 
 export function AdminProvider({ children, operations = false }: { children: ReactNode; operations?: boolean }) {
+  const [ordering] = useState(() => createOrderingControl(createDineInIdempotencyKey));
   const [operationalReads] = useState(() => operations ? new Set<() => Promise<number>>() : null);
   const quickRetry = useRef<{ body: string; key: string } | null>(null);
   // Comparing booleans alone loses an edit that toggles back to the starting value.
@@ -131,6 +134,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       const session = await fetch("/api/me", { cache: "no-store" });
       if (!session.ok) return setError({ key });
       const sessionData = (await session.json()) as { user: { name: string } | null };
+      if (!sessionData.user) ordering.clear();
       setUser(sessionData.user);
       key = "errorLoad";
       if (sessionData.user) {
@@ -158,7 +162,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [ordering]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -368,6 +372,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       clearNotice,
       saveCatalog,
       operationalReads,
+      ordering,
       quickAvailability,
       pendingAvailability,
       markAvailabilityEdit,
@@ -401,6 +406,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       clearNotice,
       saveCatalog,
       operationalReads,
+      ordering,
       quickAvailability,
       pendingAvailability,
       markAvailabilityEdit,
