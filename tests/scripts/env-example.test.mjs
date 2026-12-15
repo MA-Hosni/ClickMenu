@@ -13,6 +13,8 @@ const expectedVariables = [
   "DINE_IN_ORDER_INTAKE_ENABLED", "SITE_URL", "TRUSTED_INGRESS_MODE",
   "TRUSTED_ADDITIONAL_ORIGINS",
   "SECURITY_HEADERS_CSP_MODE",
+  "SENTRY_ENABLED", "SENTRY_DSN", "VERCEL_ENV", "VERCEL_GIT_COMMIT_SHA",
+  "SENTRY_UPLOAD_SOURCEMAPS", "SENTRY_ORG", "SENTRY_PROJECT", "SENTRY_AUTH_TOKEN",
 ];
 
 test(".env.example documents every operator-facing application variable", async () => {

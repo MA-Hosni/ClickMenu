@@ -1,4 +1,5 @@
 import "server-only";
+import { report } from "../lib/monitoring/report";
 
 import { Pool as NeonPool, type PoolClient as NeonPoolClient } from "@neondatabase/serverless";
 import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
@@ -44,7 +45,11 @@ export function createTransactionRunner<Client extends object, Transaction>({
   return async function withTransaction<Result>(
     callback: (transaction: Transaction) => Promise<Result>,
   ): Promise<Result> {
-    const client = await acquire();
+    const client = await acquire().catch((error) => {
+      report(error, "database");
+      throw error;
+    });
+    let inCallback = false;
     let active = true;
     let failure: Error | boolean | undefined;
     let beginAttempted = false;
@@ -60,7 +65,9 @@ export function createTransactionRunner<Client extends object, Transaction>({
 
       const guardedClient = guardClient(client, assertActive);
       transactionHandle = createHandle(guardedClient, assertActive);
+      inCallback = true;
       const result = await callback(transactionHandle);
+      inCallback = false;
       active = false;
 
       if (result === transactionHandle) {
@@ -87,6 +94,8 @@ export function createTransactionRunner<Client extends object, Transaction>({
         }
       }
 
+      // The API boundary classifies callback failures including domain conflicts.
+      if (!inCallback || propagatedError !== originalError) report(propagatedError, "database");
       failure = propagatedError instanceof Error ? propagatedError : true;
       throw propagatedError;
     } finally {
@@ -163,7 +172,8 @@ function getNeonPool(): NeonPool {
     idleTimeoutMillis: 5_000,
     maxLifetimeSeconds: 300,
     allowExitOnIdle: true,
-  }).on("error", () => {
+  }).on("error", (error: unknown) => {
+    report(error, "database");
     console.error("An idle Neon transaction connection failed.");
   }));
 }
@@ -183,7 +193,8 @@ function getPostgresPool(): PostgresPool {
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 5_000,
     allowExitOnIdle: true,
-  }).on("error", () => {
+  }).on("error", (error: unknown) => {
+    report(error, "database");
     console.error("An idle PostgreSQL transaction connection failed.");
   }));
 }

@@ -2,6 +2,14 @@
 
 ## Live checkpoint
 
+**15 December 2026 · Optional Sentry error monitoring, awaiting independent review.** [M06-D #57](https://github.com/MA-Hosni/ClickMenu/pull/57) merged at 451de5b82b04498a8e930ef817b0eb5c1c25c15b. This is separately authorized infrastructure work before M06-E. The owner approved creation of the free Next.js project. Production capture, uploads and alerting remain off. No deployment or hosted application settings changed.
+
+- See [operator checklist](../DEPLOYMENT_AND_RUNBOOK.md#optional-sentry-error-monitoring), [engineering boundaries](ENGINEERING.md#delivery-sequence) and [synthetic envelope tests](../../tests/lib/monitoring.test.mjs). SDK 11.27.0 is pinned. No tracing, replay, logs, profiles, tunnel or public test endpoint.
+- Local evidence includes 551 unit tests, TypeScript, ESLint, 94 Chrome workflows, 97 PostgreSQL assertions across five suites, canonical fresh/upgrade/replay, stages 3–5 and operational regressions including M02 Chrome. Both dependency audits found zero vulnerabilities. The interactive Linux CLI rehearsal runs in CI. Production Turbopack builds emitted 1,448,195 bytes of static JS before, 1,726,452 disabled and 1,726,799 with synthetic monitoring. These are total uncompressed emitted assets including async chunks, not initial page transfer. Both candidate builds left zero public maps. Local Chrome login with a repeated synthetic exception and a failed fetch yielded zero monitoring requests disabled and one intercepted sanitized envelope enabled.
+- No live event, upload, source mapping, alert delivery or production behavior verified. OPS-2 remains open. Require separate permission for a controlled synthetic event and any activation. Keep the 0 TND limit. Next action is independent review of this draft. Do not start M06-E without separate authorization. All E–G and M07 gates remain.
+
+## Historical M06-D checkpoint
+
 **15 December 2026 · M06-D Tables ready for independent review.** [M06-C #56](https://github.com/MA-Hosni/ClickMenu/pull/56) merged at 3fc51b829c29fb5f98ba57791a22a98ef83ab838. Clean main matched fetched origin/main. Both [reviewed head jobs](https://github.com/MA-Hosni/ClickMenu/actions/runs/49475145546) passed. No open PRs found at preflight.
 
 - [A4–A7 register](M06_REGISTER.md) · [before and after](m06-d/README.md) · [browser coverage](../../tests/browser/checkout-recovery.spec.mjs). In V2, /admin/tables opens service. Manage or /admin/qr opens /admin/tables?manage=1. Disabled mode keeps QR management. The default dashboard and wider navigation are unchanged.
@@ -10,7 +18,7 @@
 - No API, schema, deployment, financial rules or infrastructure changes. Preserve M04-A, M04-B, the December 14 scope, all five migrations and disabled hosted flags. No hosted settings initialization.
 - Local evidence includes 545 passing unit tests, 92 passing isolated Chrome tests and 97 focused PostgreSQL assertions and canonical migration rehearsals with stages 3–5, I03 through M06-C, settlement rollback, races, turnover and real Chrome restart. TypeScript, ESLint and whitespace checks passed. The production build used a clean staged copy and loopback placeholders. Production audit and schema drift checks passed. Chrome UI cases use synthetic local HTTP fixtures separately from the PostgreSQL handlers. The 24 viewport and locale cases include nested focus, reduced motion and direction. A separate 320px stress test covers 200% root text size and a large bill. Sampled axe checks found no violations on the grid, sheet and confirmation in each locale. No physical safe-area, virtual keyboard, screen-reader, live provider or hosted verification.
 - [PR #57 rename correction](m06-d/README.md#open-drawer-rename-regression) · Match successful overview rows by physical table ID. Keep the settlement component mounted. Its separate protected detail read still invalidates confirmation on a rename. Explicit rereview resumes the same page only for a label-only change. Never derive the original recovery label, key or visit from the refreshed card.
-- **Next action.** Review D and its evidence independently. Wait for merge and explicit owner approval before M06-E. Retain all E–G findings and M07 gates including 80 browsers sharing an IP, smoke discovery and physical service rehearsal.
+- Review and merge completed. Retain all E–G findings and M07 gates including 80 browsers sharing an IP, smoke discovery and physical service rehearsal.
 
 ## Historical M06-C checkpoint
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { report } from "../../lib/monitoring/report";
 
 import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requireSecureTransport } from "../../lib/api-security";
 import { enforceLimit, type RateLimitStore } from "../../lib/rate-limit";
@@ -79,10 +80,12 @@ export function createDineInOrderPostHandler(dependencies: DineInOrderApiDepende
         createdAt: receipt.createdAt,
       }, receipt.replayed ? 200 : 201);
     } catch (error) {
+      if (error instanceof ApiError && error.message === "unavailable") report(error, "checkout");
       const response = handledError(error);
       if (response) return response;
       // Driver errors may contain SQL and parameters; keep them out of the
       // public response and logs. The transaction adapter discards uncertain clients.
+      report(error, "checkout");
       console.error("Dine-in order persistence failed.");
       return jsonResponse(
         { error: "We could not submit your order. Please retry with the same idempotency key." },

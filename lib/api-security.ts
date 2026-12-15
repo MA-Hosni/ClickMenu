@@ -1,3 +1,4 @@
+import { report, type Area } from "./monitoring/report";
 import { mutationOriginAllowed, trustedRequestIsSecure, TrustedIngressConfigurationError } from "./trusted-ingress";
 import { ApiError } from "./api-error";
 export { ApiError } from "./api-error";
@@ -91,7 +92,8 @@ export function jsonResponse(
   });
 }
 
-export function routeError(error: unknown): Response {
+export function routeError(error: unknown, area: Area = "api"): Response {
+  if (!(error instanceof ApiError)) report(error, area);
   if (error instanceof ApiError)
     return jsonResponse(
       { error: error.message },

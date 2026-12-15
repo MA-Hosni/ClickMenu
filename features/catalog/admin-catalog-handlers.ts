@@ -32,7 +32,7 @@ export function createAdminCatalogPutHandler(dependencies: {
     } catch (error) {
       if (error instanceof CatalogValidationError)
         return routeError(new ApiError(error.message, 400));
-      return routeError(error);
+      return routeError(error, "catalog");
     }
   };
 }
@@ -61,7 +61,7 @@ export function createAdminCatalogReviewPostHandler(dependencies: {
       const expectedRevision = (body as { expectedRevision: unknown }).expectedRevision;
       return jsonResponse(await dependencies.reviewCatalogPrices(expectedRevision, admin!.name));
     } catch (error) {
-      return routeError(error);
+      return routeError(error, "catalog");
     }
   };
 }

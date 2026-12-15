@@ -4,6 +4,12 @@ The [14 December amendment](REQUIREMENTS.md) replaces the [former plan](https://
 
 ## Delivery sequence
 
+**Separate owner-authorized infrastructure work between M06-D and M06-E.** [Optional Sentry monitoring](../DEPLOYMENT_AND_RUNBOOK.md#optional-sentry-error-monitoring) is independent of the product flags and does not authorize cutover. M06-E through M07 and their review gates remain unchanged.
+
+Next instrumentation registers one reporter per runtime. Browser errors, unhandled rejections and the React global fallback share it. Server rendering and unhandled route failures use onRequestError. Catch unexpected failures at the existing response boundary before generic mapping. Explicit domain rejections, ordinary disconnects and framework navigation are excluded. Classify by error semantics rather than a blanket HTTP status filter. Transaction control failures use the same reporter. Server responses never await ingestion. Post-response flushing is bounded and delivery is best effort.
+
+Keep SDK defaults for automatic integrations disabled. SDK 11 uses category-level data collection controls. Rebuild single error envelopes at the transport boundary, including only fresh event metadata, approved area, route template, release, production environment, generic exception class and verified compiled frame locations. Retain matching build debug IDs for private mapping. Discard bodies, URLs, identifiers, notes, financial data, user context, queries, messages, locals, breadcrumbs, attachments and trace headers. New routes default to other until reviewed. Suppress duplicate error objects and limit each area, template and exception type to one attempt per minute per runtime. This can group distinct failures. No customer or staff correlation is available.
+
 Work in order, one reviewable draft at a time. Dates are December 2026 targets. Never skip review, financial safety or verification for a date. Use the [numbered scenarios](CONTRACTS.md#acceptance-scenarios) as cumulative gates. Where later functionality is needed, use isolated fixtures first and repeat end to end when integrated.
 
 | Target | Scope and exit evidence |

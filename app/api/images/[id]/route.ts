@@ -15,6 +15,6 @@ export async function GET(
     if (!image) throw new ApiError("Photo not found.", 404);
     return imageResponse(image.bytes, image.contentType, image.provisional);
   } catch (error) {
-    return routeError(error);
+    return routeError(error, "image");
   }
 }

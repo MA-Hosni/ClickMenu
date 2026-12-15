@@ -41,7 +41,7 @@ export async function GET(request: Request) {
       return settlementHistory(tx, id, page)
     })
     return jsonResponse(result, 200, { "Cache-Control": "private, no-store", ...(table ? recovery(cookie, table) : {}) })
-  } catch (error) { return operationError(error) }
+  } catch (error) { return operationError(error, "settlement") }
 }
 
 export const POST = withDelivery(async request => {
@@ -58,5 +58,5 @@ export const POST = withDelivery(async request => {
         recovery(cookie, body.tableId)["X-Settlement-Scope"] !== scope))
       throw new ApiError("authentication_required", 401)
     return jsonResponse(await settle(cookie, request.headers.get("idempotency-key"), body))
-  } catch (error) { return operationError(error) }
+  } catch (error) { return operationError(error, "settlement") }
 })

@@ -31,7 +31,7 @@ export function createAdminImageUploadHandler(dependencies: {
     } catch (error) {
       if (error instanceof TerminalImageUploadError)
         return jsonResponse({ error: error.message, code: "image_upload_terminal" }, 409);
-      return routeError(error);
+      return routeError(error, "image");
     }
   };
 }
