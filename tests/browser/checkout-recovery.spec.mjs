@@ -2960,7 +2960,7 @@ test("E1 retries, filters, legacy controls and conflicting staff commands", asyn
   isolated.assertIsolated()
 })
 
-async function reviewTicket(isolated, status, language = "en", width = 375) {
+async function reviewTicket(isolated, status, language = "en", width = 375, legacy = false) {
   await isolated.context.addCookies([{name:"clickmenu-admin-language", value:language, url:baseURL}])
   const page = await isolated.context.newPage()
   await page.setViewportSize({width, height:width === 375 ? 820 : 940})
@@ -2971,11 +2971,15 @@ async function reviewTicket(isolated, status, language = "en", width = 375) {
       {productName:"Shakshuka",quantity:1,options:["Extra egg","Harissa"],lineTotalMillimes:12500},
       {productName:"Mint tea · شاي بالنعناع",quantity:2,options:[],lineTotalMillimes:7000},
     ]}
+  if (legacy) {
+    delete ticket.session
+    delete ticket.locked
+  }
   const orders = [ticket]
   await page.route("**/api/me", r=>r.fulfill({json:{user:{name:"Staff"}}}))
   await page.route("**/api/admin/catalog", r=>r.fulfill({json:{revision:0}}))
   await page.route("**/api/admin/dine-in/orders/summary", r=>r.fulfill({json:{
-    pendingCount:status==="pending"?1:0, preparingCount:0, todayDoneOrderCount:1, todayTotalMillimes:19500,
+    pendingCount:orders.filter(order=>order.status==="pending").length, preparingCount:0, todayDoneOrderCount:1, todayTotalMillimes:19500,
     todayInKitchenTotalMillimes:0, latestPendingOrder:null, billRequests:[],
   }}))
   await page.route("**/api/admin/dine-in/orders?*",r=>r.fulfill({json:{
@@ -3038,5 +3042,68 @@ for (const mode of ["cancel","reject","lock","elsewhere"]) test(`E1 review passi
   await page.clock.fastForward(6000)
   await expect(control).toHaveCount(0)
   await expect(mode==="elsewhere"?elsewhere:heading).toBeFocused({timeout:1500})
+  isolated.assertIsolated()
+})
+
+test("E1 legacy drawer confirmation invalidates card rejection before list reconciliation", async ({isolated})=>{
+  const {page,ticket,button,heading} = await reviewTicket(isolated,"pending","en",375,true)
+  const commands = []
+  await page.route(`**/api/admin/dine-in/orders/${firstOrderId}`,r=>{
+    if (r.request().method()==="PATCH") {
+      const {status} = r.request().postDataJSON()
+      commands.push(status)
+      ticket.status = status
+      return r.fulfill({json:{orderId:firstOrderId,status}})
+    }
+    const {revision,...detail} = ticket
+    assert.equal(revision,4)
+    return r.fulfill({json:{...detail,subtotalMillimes:ticket.totalMillimes,
+      items:ticket.items.map((item,i)=>({...item,lineNumber:i+1,
+        unitPriceMillimes:item.lineTotalMillimes/item.quantity,
+        options:item.options.map(name=>({id:name.replaceAll(" ","-"),name,priceAdjustmentMillimes:0})),
+      })),
+    }})
+  })
+  await button("Reject order").click()
+  await expect(button("Yes, reject")).toBeVisible()
+  await heading.click()
+  const drawer = page.getByRole("dialog")
+  const refresh = Promise.withResolvers()
+  await page.route("**/api/admin/dine-in/orders?*",async r=>{
+    await r.fulfill({status:503})
+    refresh.resolve()
+  })
+  await drawer.getByRole("button",{name:"Confirm order",exact:true}).click()
+  await refresh.promise
+  await expect(drawer.getByText("Order status updated to Confirmed.")).toBeVisible()
+  await expect(heading).toContainText("Confirmed")
+  await expect(drawer.getByRole("button",{name:"Close order details"})).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(drawer).toHaveCount(0)
+  await expect(heading).toBeFocused()
+  await expect(button("Yes, reject")).toHaveCount(0)
+  await expect(button("Reject order")).toHaveCount(0)
+  await button("Start preparing").click()
+  await expect(button("Mark as done")).toBeVisible()
+  assert.deepEqual(commands,["confirmed","preparing"])
+  isolated.assertIsolated()
+})
+
+test("E1 unrelated ticket refresh preserves a valid cancellation reason", async ({isolated})=>{
+  const {page,ticket,orders,button} = await reviewTicket(isolated,"pending")
+  const other = {...ticket,orderId:secondOrderId,tableLabel:"8"}
+  orders.push(other)
+  await button("Cancel order").click()
+  const reason = page.getByRole("textbox")
+  await reason.fill("Duplicate round")
+  const second = page.locator(`[data-ticket-heading="${secondOrderId}"]`)
+  await page.clock.fastForward(6000)
+  await expect(second).toContainText("Pending")
+  other.status="confirmed"
+  other.revision++
+  await page.clock.fastForward(6000)
+  await expect(second).toContainText("Confirmed")
+  await expect(reason).toHaveValue("Duplicate round")
+  await expect(reason).toBeFocused()
   isolated.assertIsolated()
 })

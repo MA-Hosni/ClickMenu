@@ -103,7 +103,7 @@ export default function DineInOrderTicket({
         <span className="text-admin-muted">{t.dineInOrderTotal}</span>
         <strong className="money text-base">{formatDineInTotal(order.totalMillimes, language)}</strong>
       </div>
-      {!order.locked && <TicketActions key={order.revision} order={order} {...actions} />}
+      {!order.locked && <TicketActions key={`${order.revision}:${order.status}`} order={order} {...actions} />}
       {actionError && actions.busyOrderId !== order.orderId && (
         <p className="bg-admin-error-bg p-2 text-admin-error" role="alert">
           {t.dineInOrderUpdateErrors[actionError]}
