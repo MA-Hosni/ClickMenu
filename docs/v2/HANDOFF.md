@@ -2,6 +2,15 @@
 
 ## Live checkpoint
 
+**M06-G3 · Audit findings accepted, corrections pending.** [G2](m06-g2/README.md) independently accepted for all eight corrections and merged in [#70](https://github.com/MA-Hosni/ClickMenu/pull/70) at 0042f83c38305e452c325a3aa5c0236e32104356. [Both post-merge jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49923693815).
+
+- [G3 gallery](m06-g3/README.md) and [acceptance inventory](m06-g3/ACCEPTANCE.md) cover the 48 normal pairs, 119 integrated measurements, real desktop Chrome home zoom, 96 maximum-scroll probes, simulated journeys and disposable PostgreSQL handler evidence.
+- **Hold acceptance.** [Four P2 findings](m06-g3/FINDINGS.md) affect fixed cart clearance, label/price collision, homepage reflow and unavailable hero imagery. The original focused suite passed 27/27. Supplying the public assets reproduces French footer failure at 320px (26/27). The failing probe remains opt-in. No product code changed.
+- Independent review accepted the [G3 audit findings](m06-g3/FINDINGS.md) submitted in [#71](https://github.com/MA-Hosni/ClickMenu/pull/71). All four P2 defects remain open.
+- **Next action.** Await authorization for a separate corrective follow-up on G3-01 through G3-04. Final M06 acceptance requires those corrections, a repeat of the asset-backed checks and the outstanding [manual verification](m06-g3/MANUAL_CHECKS.md). S9, S10 and M06 remain open. M07 has not started. Preserve all M07 gates.
+
+## Historical M06-G2 checkpoint · accepted in #70
+
 **M06-G2 · Eight corrections implemented, pending independent review.** [G1](m06-g1/README.md) independently accepted and merged in [#69](https://github.com/MA-Hosni/ClickMenu/pull/69) at b08f7eca18ae0d9ad2ef661b81bba3adf6d62894. [Main CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49889666563).
 
 - G1-01/02 contain the footer and tracking at 320px. G1-03/06 give search a 4.69:1 hint and one composite outline. G1-04/05 isolate numeric intervals and international phone groups. G1-07 restores explicit Retry focus without moving passive focus. G1-08 reflows enlarged financial receipt headings.

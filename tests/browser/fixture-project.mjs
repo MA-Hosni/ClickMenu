@@ -17,6 +17,7 @@ export async function generateCheckoutFixture(directory, root) {
         const mode=(await cookies()).get("fixture-discovery")?.value
         return <RestaurantPage menuOnly sessionCheckout initialCatalog={discoveryCatalog(mode)} tableLabel={second?"6":"5"} dineInTableToken={(second?"C":"A").repeat(43)} />
       }`,
+    "app/page.jsx": 'export { default } from "@/app/page";',
     "app/menu/page.jsx": 'export { default, generateMetadata } from "@/app/menu/page";',
     "app/admin/page.jsx": `import { cookies } from "next/headers"
       import { redirect } from "next/navigation"

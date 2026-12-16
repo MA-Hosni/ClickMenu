@@ -120,7 +120,7 @@ export function discoveryCatalog(mode: string): Catalog {
         mode === "arabic" ? "المبنى 12، شارع الزيتون في المدينة العتيقة بتونس (+216 00 000 000)." :
         mode === "identity" ? "12 rue des Oliviers، تونس · +216 00 000 000" : "Tunis",
       description: "",
-      tagline: "",
+      tagline: mode.startsWith("home") ? "Good food. Slow mornings." : "",
       publicUrl: "",
     },
     categories: mode === "single" ? categories.slice(0, 1) : categories,
