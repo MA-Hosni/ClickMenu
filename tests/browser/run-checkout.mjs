@@ -153,6 +153,10 @@ try {
   safeEnvironment.CLICKMENU_CHECKOUT_BROWSER_BASE_URL = baseURL;
   safeEnvironment.CLICKMENU_CHECKOUT_BROWSER_RESULTS_DIR = resultsDirectory;
   const invocation = createPlaywrightInvocation(workspace, repositoryRoot);
+  if (process.env.CLICKMENU_G1_AUDIT === "1") {
+    safeEnvironment.CLICKMENU_G1_AUDIT = "1";
+    invocation.args.push("--grep", "^.*G1 audit");
+  }
   const browserTests = spawnOwned(process.execPath, [
     path.join(repositoryRoot, "node_modules", "@playwright", "test", "cli.js"),
     ...invocation.args,

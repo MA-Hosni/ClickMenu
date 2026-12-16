@@ -2,6 +2,14 @@
 
 ## Live checkpoint
 
+**M06-G1 · Audit performed, awaiting review.** C8 independently accepted. [M06-F4](m06-f4/README.md) merged in [#68](https://github.com/MA-Hosni/ClickMenu/pull/68) at 3c6e71281076fd2c13baf5f604d7aa9681fa9677. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49876594735). M06-F is complete.
+
+- 55 opt-in Chrome scenarios, 48 matched menu and queue views and 118 distinct captures. No application changes. Five P2 findings cover long-brand overflow, tracking reflow, search contrast, hours and mixed phone text. Three P3 findings cover focus presentation, retry focus and enlarged receipt headings.
+- The isolated TypeScript, lint, 580 unit tests, build, private map guard, schema drift and dependency checks passed. All six disposable PostgreSQL 17 suites passed with the Linux-only interactive CLI skipped on Windows. Browser zoom, actual mobile devices and assistive technology still require separate checks.
+- **Next action.** Review the [integrated audit](m06-g1/README.md) and [eight findings](m06-g1/FINDINGS.md) independently. S9 and S10 await evidence review and any approved corrections. M06-G remains open. Do not start G2 or M07 without authorization.
+
+## Historical M06-F4 checkpoint · subsequently accepted in #68
+
 **M06-F4 · C8 implemented and awaiting independent review.** C1–C7 are independently accepted. [F3](m06-f3/README.md#post-review-coderabbit-corrections) merged in [#67](https://github.com/MA-Hosni/ClickMenu/pull/67) at d0675feb9db3df0d27f255f9ad011d339bf2688d, including private receipt recovery after ownership transfer, ticket-based cancellation reconciliation and deterministic polling tests. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49839899976).
 
 - [Payment confirmation gallery, geometry and authority matrix](m06-f4/README.md). On the English 375 × 820 fixture, space below the last action fell from 676px to 23px. A visible Close finishes the interaction. Only Order Again requests a restart.

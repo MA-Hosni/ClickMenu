@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { Buffer } from "node:buffer";
 import { test as base, expect } from "@playwright/test";
+import { registerAudit } from "./integrated-quality.mjs";
 
 const baseURL = process.env.CLICKMENU_CHECKOUT_BROWSER_BASE_URL;
 if (!/^http:\/\/127\.0\.0\.1:\d+$/u.test(baseURL ?? ""))
@@ -2819,11 +2820,7 @@ test("Table rename survives a failed overview and wraps a long Arabic label", as
   isolated.assertIsolated();
 });
 
-// Same synthetic service across baseline, visual review and ongoing layout checks.
-for (const [language, width, height] of [
-  ["en",375,820], ["fr",375,820], ["ar",375,820], ["en",320,720], ["ar",390,844],
-  ["fr",768,1024], ["en",1024,768], ["en",1280,860], ["en",1440,940],
-]) test(`E1 service ${language} ${width}`, async ({isolated}) => {
+async function serviceQueue(isolated, language, width, height) {
   await isolated.context.addCookies([{name:"clickmenu-admin-language", value:language, url:baseURL}])
   const page = await isolated.context.newPage()
   await page.setViewportSize({ width, height })
@@ -2860,6 +2857,15 @@ for (const [language, width, height] of [
   const primary = ticket.getByRole("button",{name:/^Confirm order$|^Confirmer la commande$|^تأكيد الطلب$/})
   await expect(primary).toBeVisible()
   await page.evaluate(()=>document.fonts.ready)
+  return {page,ticket,primary, setOffline(value){offline=value},clear(){empty=true}}
+}
+
+// Same synthetic service across baseline, visual review and ongoing layout checks.
+for (const [language, width, height] of [
+  ["en",375,820], ["fr",375,820], ["ar",375,820], ["en",320,720], ["ar",390,844],
+  ["fr",768,1024], ["en",1024,768], ["en",1280,860], ["en",1440,940],
+]) test(`E1 service ${language} ${width}`, async ({isolated}) => {
+  const {page,ticket,primary,setOffline,clear}=await serviceQueue(isolated,language,width,height)
   const top = Math.round((await ticket.boundingBox()).y)
   const action = Math.round((await primary.boundingBox()).y)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
@@ -2886,14 +2892,14 @@ for (const [language, width, height] of [
     await expect(ticket.getByRole("button",{name:"Yes, cancel order"})).toBeDisabled()
     await reason.fill("Duplicate ticket confirmed by the table")
     await ticket.getByRole("button",{name:"Keep order"}).click()
-    offline=true
+    setOffline(true)
     await page.evaluate(()=>window.dispatchEvent(new Event("online")))
     await expect(page.getByText(/last automatic refresh failed/i)).toBeVisible()
     await expect(primary).toBeVisible()
-    offline=false
+    setOffline(false)
     await page.clock.setFixedTime(new Date("2026-12-15T11:42:10Z"))
     await expect(page.getByText(/last automatic refresh failed/i)).toHaveCount(0,{timeout:14000})
-    empty=true
+    clear()
     await page.evaluate(()=>window.dispatchEvent(new Event("online")))
     await expect(ticket).toHaveCount(0)
     await expect(page.getByText("No dine-in orders match this view.")).toBeVisible()
@@ -7730,3 +7736,10 @@ test("F4 long backoff keeps paid acknowledgement across a suppressed poll", asyn
   assert.equal(flow.restarts, 1)
   assert.equal(isolated.requests.length, 0)
 })
+
+if (process.env.CLICKMENU_G1_AUDIT === "1") {
+  registerAudit({
+    test, expect, serviceQueue, discovery, workspace, menuService, historyFixture, settingsFixture,
+    cartFixture, pair, baseURL, firstOrderId, trackingToken, visitFixture, visitPage,
+  })
+}
