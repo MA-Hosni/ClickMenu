@@ -2,6 +2,18 @@
 
 ## Live checkpoint
 
+**M06-E5 · Administration navigation · A8 awaiting independent re-review.** The owner independently accepted A12. [Settings #63](https://github.com/MA-Hosni/ClickMenu/pull/63) merged at c62b3cf82317eff3ec46504bd5744facfd9981fd. [Base CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49670010499).
+
+- The owner accepted the visual direction and shell architecture of [PR #64](https://github.com/MA-Hosni/ClickMenu/pull/64). [E5-R1 evidence](m06-e5/README.md#e5-r1--editor-history-and-discard) covers six additional captures and the combined browser-history journeys. At 9ad107d discarding a second edit deleted a retained unpublished dish. Menu now recognizes drafts present on entry. Same-visit creation remains removable with its staged photo. The localized editor and exit dialog explain the distinction. No history interception.
+- Review the [31 captures and measurements](m06-e5/README.md) against [A8](M06_REGISTER.md). One navigation landmark serves the measured bottom bar and the collapsible sidebar. Operational entry and sign-in lead to Tables. Disabled deployments retain Menu entry, table management and four eligible destinations. Categories selects Menu and the QR alias retains management mode.
+- The existing provider owns catalogs, photos, raw prices and ordering recovery across client navigation. When leaving an active dirty dish via the primary links, continue editing, keep the draft, explicitly publish all or discard the dish when eligible. Failed publication stays in place. Browser history can reset local editor selection and its opening snapshot. Reopen the dish for retained values. No persistence of drafts across a document reload. Logout and expiry remove protected navigation.
+- Inspect receipt and payment modal isolation, E4 rejected and throttled writes, session expiry and the same-key ordering retry. Keep M04-A, M04-B and M05 safeguards. No new subscriptions, automatic commands or hosted changes.
+- Original E5 validation passed with 575 unit tests, 24 focused E5 cases and 209 total isolated Chrome tests, TypeScript, ESLint, staged production build and private-map guard. All six disposable PostgreSQL 17 suites passed including three, four and five migration stages. Windows skips the interactive Linux CLI rehearsal. See the exact commit's Actions run for Linux results.
+- E5-R1 local validation passed with 14 focused cases including three existing safeguards, 220 total Chrome cases, 575 unit tests, TypeScript, lint, isolated production build and private-map guard. The first broad fix failed the existing same-visit cleanup test. The narrower fix passes both paths. PostgreSQL runs in CI for this follow-up.
+- Next action is independent A8 re-review of retained new and existing dishes, same-visit removal, raw values, photo restoration, failed publication and late navigation. Keep M06-E open and wait for separate authorization before M06-F. Preserve physical device, assistive technology, shared-IP capacity, smoke discovery and M07 server ingestion, private source-map and symbolication checks.
+
+## Historical checkpoint · M06-E4
+
 **M06-E4 · Restaurant Settings · A12 awaiting independent review.** [History #62](https://github.com/MA-Hosni/ClickMenu/pull/62) merged at 9eaed41d316d43f1976d7eb9dde9ce1e41cf56d7. A11 independently accepted. [Base CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/49652034718).
 
 - Review the [Settings comparisons and measurements](m06-e4/README.md) against [A12](M06_REGISTER.md). Keep /admin/restaurant and the existing shell. Disabled operations leave profile editing available without ordering reads. Missing settings require the existing explicit provisioning procedure.

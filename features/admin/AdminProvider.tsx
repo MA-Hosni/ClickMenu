@@ -30,6 +30,7 @@ import { pickText } from "../../lib/text";
 type CatalogUpdater = (current: Catalog) => Catalog;
 
 interface AdminContextValue {
+  editorExitRef: React.RefObject<((target: string) => void) | null>;
   ordering: ReturnType<typeof createOrderingControl>;
   operationalReads: Set<() => Promise<number>> | null;
   pendingAvailability: (id: string) => boolean | undefined;
@@ -58,14 +59,15 @@ interface AdminContextValue {
   reload: () => Promise<void>;
   updateCatalog: (updater: CatalogUpdater) => void;
   clearNotice: () => void;
-  saveCatalog: (options?: { checkOnly: boolean }) => Promise<void>;
-  signOut: () => Promise<boolean>;
+  saveCatalog: (options?: { checkOnly: boolean }) => Promise<true | undefined>;
+  signOut: () => Promise<boolean | undefined>;
   setDashboardLanguage: (language: Language) => void;
 }
 
 const AdminContext = createContext<AdminContextValue | null>(null);
 
 export function AdminProvider({ children, operations = false }: { children: ReactNode; operations?: boolean }) {
+  const editorExitRef = useRef<((target: string) => void) | null>(null);
   const [ordering] = useState(() => createOrderingControl(createDineInIdempotencyKey));
   const [operationalReads] = useState(() => operations ? new Set<() => Promise<number>>() : null);
   const quickRetry = useRef<{ body: string; key: string } | null>(null);
@@ -124,6 +126,18 @@ export function AdminProvider({ children, operations = false }: { children: Reac
     : "";
   const dirty = Boolean(invalidPrice) || photoDrafts.size > 0 || JSON.stringify(catalog) !== JSON.stringify(saved);
 
+  const replaceCatalog = useCallback((next: Catalog) => {
+    setCatalog(next);
+    setSaved(next);
+    currentPhotos.current = new Map();
+    setPhotoDrafts(currentPhotos.current);
+    uncertainSave.current = null;
+    setSaveUncertain(null);
+    setPriceDrafts(new Map());
+    setShowPriceErrors(false);
+    setNotice("");
+  }, []);
+
   const reload = useCallback(async () => {
     if (saveInProgress.current) return;
     setLoading(true);
@@ -144,25 +158,16 @@ export function AdminProvider({ children, operations = false }: { children: Reac
         if (!response.ok) return setError({ key });
         const data = await response.json();
         const nextCatalog = data.revision === 0 ? createEmptyCatalog() : validateCatalog(data);
-        setCatalog(nextCatalog);
-        setSaved(nextCatalog);
+        replaceCatalog(nextCatalog);
       } else {
-        const empty = createEmptyCatalog();
-        setCatalog(empty);
-        setSaved(empty);
+        replaceCatalog(createEmptyCatalog());
       }
-      currentPhotos.current = new Map();
-      setPhotoDrafts(currentPhotos.current);
-      uncertainSave.current = null;
-      setSaveUncertain(null);
-      setPriceDrafts(new Map());
-      setShowPriceErrors(false);
     } catch {
       setError({ key });
     } finally {
       setLoading(false);
     }
-  }, [ordering]);
+  }, [ordering, replaceCatalog]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -324,6 +329,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
         throw new Error((data as { error?: string }).error || t.errorSave);
       }
       acceptSave(submittedDraft, validateCatalog(data), photos);
+      return true as const;
     } catch (cause) {
       checkFailed = checkOnly;
       setError(cause instanceof Error ? localizeError(cause.message, t) : t.errorSave);
@@ -338,12 +344,19 @@ export function AdminProvider({ children, operations = false }: { children: Reac
     if (saveInProgress.current) return false;
     if (dirty && !window.confirm(t.confirmSignOut)) return false;
     try {
-      await fetch("/api/auth/signout", { method: "POST" });
+      const response = await fetch("/api/auth/signout", { method: "POST" });
+      if (!response.ok) return;
+      ordering.clear();
+      quickRetry.current = null;
+      setUser(null);
+      replaceCatalog(createEmptyCatalog());
+      setError("");
+      setConflict(false);
       return true;
-    } finally {
-      void reload();
+    } catch {
+      return;
     }
-  }, [dirty, reload, t]);
+  }, [dirty, ordering, replaceCatalog, t]);
 
   const value = useMemo(
     () => ({
@@ -373,6 +386,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       saveCatalog,
       operationalReads,
       ordering,
+      editorExitRef,
       quickAvailability,
       pendingAvailability,
       markAvailabilityEdit,

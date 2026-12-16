@@ -1,136 +1,108 @@
-"use client";
+"use client"
 
-import Link from "next/link";
+import Link from "next/link"
+import { useLayoutEffect, useRef } from "react"
 import {
-  ArrowUpRight,
-  ChevronRight,
   Coffee,
   History,
   LayoutList,
-  ListOrdered,
+  PanelLeftClose,
+  PanelLeftOpen,
   ReceiptText,
   Settings,
   Table2,
-} from "lucide-react";
-import { useAdmin } from "../../../features/admin/AdminProvider";
-import { cn } from "cn";
-import AdminAccount from "../auth/AdminAccount";
-
-const routes = [
-  { href: "/admin/menu", key: "menu", icon: LayoutList },
-  { href: "/admin/categories", key: "sections", icon: ListOrdered },
-  { href: "/admin/orders", key: "orders", icon: ReceiptText },
-  { href: "/admin/history", key: "history", icon: History },
-  { href: "/admin/restaurant", key: "restaurant", icon: Settings },
-  { href: "/admin/tables", key: "tables", icon: Table2 },
-] as const;
-
-function initials(name: string): string {
-  const letters = name
-    .split(/\s+/)
-    .map((word) =>
-      word
-        .replace(/[^\p{L}\p{N}]/gu, "")
-        .replace(/^ال(?=\p{L}{2})/u, "")
-        .charAt(0),
-    )
-    .filter(Boolean);
-  return (
-    letters.length > 1 ? letters[0] + letters.at(-1) : letters[0] || "T"
-  ).toLocaleUpperCase();
-}
+} from "lucide-react"
+import { useAdmin } from "@/features/admin/AdminProvider"
+import { workspace } from "@/features/admin/navigation"
+import { Button } from "@/components/ui/button"
 
 export default function AdminSidebar({
-  pathname,
-  open,
-  onNavigate,
+  section,
+  collapsed,
+  toggle,
 }: {
-  pathname: string;
-  open: boolean;
-  onNavigate: () => void;
+  section: string
+  collapsed: boolean
+  toggle: () => void
 }) {
-  const { user, catalog, t, operationalReads } = useAdmin();
-
+  const { catalog, t, operationalReads, editorExitRef } = useAdmin()
+  const nav = useRef<HTMLElement>(null)
+  const active = workspace(section)
+  const destinations = [
+    { id: "tables", icon: Table2, label: operationalReads ? t.service.title : t.navTables },
+    { id: "orders", icon: ReceiptText, label: t.navOrders },
+    { id: "menu", icon: LayoutList, label: t.navMenu },
+    { id: "history", icon: History, label: t.history.title },
+    { id: "restaurant", icon: Settings, label: t.settings.title },
+  ].filter((item) => operationalReads || item.id !== "history")
+  useLayoutEffect(() => {
+    const element = nav.current!
+    const root = document.documentElement
+    const measure = () => {
+      const height =
+        getComputedStyle(element).position === "fixed" ? element.getBoundingClientRect().height : 0
+      root.style.setProperty("--admin-bar", height + "px")
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element, { box: "border-box" })
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty("--admin-bar")
+    }
+  }, [])
+  const Toggle = collapsed ? PanelLeftOpen : PanelLeftClose
+  const hint = collapsed ? t.shell.expand : t.shell.collapse
   return (
-    <aside
-      className={cn(
-        "flex flex-col overflow-y-auto gap-7 p-[25px_20px] sticky top-0 h-screen [@media(max-width:1150px)]:px-4",
-        open
-          ? "[@media(max-width:900px)]:fixed [@media(max-width:900px)]:inset-x-0 [@media(max-width:900px)]:top-16 [@media(max-width:900px)]:bottom-0 [@media(max-width:900px)]:w-full [@media(max-width:900px)]:h-[calc(100dvh-64px)] [@media(max-width:900px)]:z-60 [@media(max-width:900px)]:bg-admin-paper [@media(max-width:900px)]:p-6.25"
-          : "[@media(max-width:900px)]:hidden",
-      )}
-    >
-      <Link
-        className={cn(
-          "flex items-center gap-2 text-[1.5rem] font-semibold tracking-[-1px] [&>svg]:text-admin-accent",
-          open && "[@media(max-width:900px)]:hidden",
-        )}
-        href="/"
-      >
-        <Coffee size={25} strokeWidth={1.6} />
-        Click Menu<span className="-ms-1.75 text-admin-accent">.</span>
-      </Link>
-      <div
-        className={cn(
-          "flex items-center gap-2.5 mt-3.25",
-          open && "[@media(max-width:900px)]:mt-0",
-        )}
-      >
-        <span
-          className="bg-admin-accent text-admin-on-accent size-9 rounded-[8px] grid place-items-center font-serif text-[1rem] font-semibold tracking-[0.02em] shrink-0"
-          aria-hidden="true"
-        >
-          {initials(catalog.settings.name)}
-        </span>
-        <div>
-          <strong className="block text-[0.8125rem]">
-            {catalog.settings.name}
-          </strong>
-          <span className="block text-[0.8125rem] text-admin-muted mt-0.5">
-            {user ? t.yourRestaurant : t.demoRestaurant}
-          </span>
+    <aside className="admin-sidebar">
+      <div className="admin-brand">
+        <div className="flex items-center gap-2 font-semibold tracking-tight text-lg">
+          <Coffee aria-hidden size={23} className="text-admin-accent" />
+          Click Menu.
         </div>
+        <bdi className="block mt-1 text-admin-muted text-sm [overflow-wrap:anywhere]">
+          {catalog.settings.name}
+        </bdi>
       </div>
-      <nav aria-label={t.ownerNavigation} className="grid gap-1">
-        {routes.filter(route => operationalReads || route.key !== "history").map(({ href, key, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            className={cn(
-              "bg-transparent border-0 rounded-[6px] h-10.5 p-[0_11px] flex items-center gap-2.75 text-start text-admin-muted [&>svg:last-child]:ms-auto [&>svg:last-child]:invisible hover:text-admin-ink rtl:[&>svg.lucide-chevron-right]:-scale-x-100",
-              pathname === href &&
-                "text-admin-ink bg-admin-active [&>svg:last-child]:visible",
-            )}
-            aria-current={pathname === href ? "page" : undefined}
-            onClick={onNavigate}
-          >
-            <Icon size={18} />
-            {key === "history" ? t.history.title : key === "sections"
-              ? t.navSections
-              : key === "menu"
-                ? t.navMenu
-                : key === "orders"
-                  ? t.navOrders
-                  : key === "restaurant"
-                    ? t.settings.title
-                    : key === "tables"
-                      ? operationalReads ? t.service.title : t.navTables
-                      : t.navRestaurant}
-            <ChevronRight size={15} />
-          </Link>
-        ))}
+      <Button
+        type="button"
+        variant="unstyled"
+        className="admin-toggle"
+        aria-controls="admin-nav"
+        aria-expanded={!collapsed}
+        aria-label={hint}
+        onClick={toggle}
+      >
+        <Toggle size={20} className="rtl:-scale-x-100" />
+        <span>{hint}</span>
+      </Button>
+      <nav ref={nav} id="admin-nav" aria-label={t.ownerNavigation}>
+        {destinations.map(({ id, icon: Icon, label }) => {
+          const href = "./" + id
+          return (
+            <Link
+              key={id}
+              href={href}
+              prefetch={false}
+              aria-label={label}
+              aria-current={active === id ? "page" : undefined}
+              onNavigate={(event) => {
+                if (section === id) {
+                  event.preventDefault()
+                  return
+                }
+                if (editorExitRef.current) {
+                  event.preventDefault()
+                  editorExitRef.current(href)
+                }
+              }}
+            >
+              <Icon size={21} aria-hidden strokeWidth={active === id ? 2.4 : 1.75} />
+              <span>{t.shell.wrap(label)}</span>
+            </Link>
+          )
+        })}
       </nav>
-      <div className="mt-auto">
-        <a
-          className="flex items-center justify-between text-[0.8125rem] mb-6.5"
-          href="/menu"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t.viewCustomerMenu} <ArrowUpRight size={17} />
-        </a>
-        <AdminAccount />
-      </div>
     </aside>
-  );
+  )
 }

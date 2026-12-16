@@ -7,6 +7,7 @@ import CategoriesPage from "../categories/CategoriesPage";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Category, MenuItem } from "../../../lib/types";
 import { useAdmin } from "../../../features/admin/AdminProvider";
+import EditorExit from "./EditorExit";
 import MenuItemEditor from "./MenuItemEditor";
 import MenuItemList from "./MenuItemList";
 import type { PhotoDraft } from "../../../features/admin/photo-draft";
@@ -37,6 +38,9 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
     setPhotoDraft,
     restoreDishPrices,
   } = useAdmin();
+  // An unpublished dish brought into Menu is already a retained draft.
+  // A new dish created here remains removable until publication or navigation.
+  const [entryIds] = useState(() => new Set(catalog.items.map(item => item.id)));
   const [category, setFilter] = useState<Category | "all">("all");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<{
@@ -101,7 +105,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
 
   // Category deletion and Discard must use the same snapshot, even across a save.
   const savedItem = editing && saved.items.find((item) => item.id === editing.id);
-  const restoreOpeningDraft = editing && savedItem &&
+  const restoreOpeningDraft = editing && (savedItem || entryIds.has(editing.id)) &&
     (saved.revision === editing.revision ||
       (editing.openedDuringSave && saved.revision === editing.revision + 1));
   const restoreItem = restoreOpeningDraft ? editing.original : savedItem;
@@ -176,7 +180,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
       </div>
       <TabsContent value="products" keepMounted ref={products}>
         {selected && editing ? (
-          <MenuItemEditor key={selected.id} item={selected} onBack={finish} onDiscard={missingCategory ? undefined : discardDish} />
+          <MenuItemEditor removesDish={!restoreItem} key={selected.id} item={selected} onBack={finish} onDiscard={missingCategory ? undefined : discardDish} />
         ) : (
           <MenuItemList
             categories={catalog.categories}
@@ -214,6 +218,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
           />
         )}
       </TabsContent>
+      {editing && selected && <EditorExit removesDish={!restoreItem} onDiscard={missingCategory ? undefined : discardDish} />}
       <TabsContent value="categories">
         <CategoriesPage protectedCategory={restoreItem?.category ?? (editing?.openedDuringSave ? editing.original?.category : undefined)} />
       </TabsContent>

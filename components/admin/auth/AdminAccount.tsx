@@ -1,47 +1,59 @@
-"use client";
-
-import { Button } from "@/components/ui/button";
-
-import { useRouter } from "next/navigation";
-import { useAdmin } from "../../../features/admin/AdminProvider";
+"use client"
+import { useState } from "react"
+import { ArrowUpRight, CircleUserRound } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { useAdmin } from "@/features/admin/AdminProvider"
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
 
 export default function AdminAccount() {
-  const { user, t, signOut } = useAdmin();
-  const router = useRouter();
-
-  async function handleSignOut() {
-    try {
-      if (await signOut()) router.replace("/admin/menu");
-    } catch (error) {
-      router.replace("/admin/menu");
-      throw error;
+  const { user, signOut, t, uiLanguage, catalog, saving, loading } = useAdmin()
+  const router = useRouter()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function logout() {
+    setBusy(true)
+    const result = await signOut()
+    if (result) router.replace("/admin/login")
+    else {
+      setBusy(false)
+      setFailed(result === undefined)
     }
   }
-
   return (
-    <>
-      <div className="pt-5 border-t border-admin-line flex items-center gap-2.5">
-        <span className="bg-admin-chip rounded-full size-8 grid place-items-center text-[0.8125rem] shrink-0">
-          {user?.name?.slice(0, 1).toUpperCase() || "D"}
-        </span>
-        <div>
-          <strong className="block text-[0.8125rem] wrap-anywhere">
-            {user?.name || t.demoWorkspace}
-          </strong>
-          <small className="block text-[0.6875rem] text-admin-muted mt-0.5">
-            {user ? t.signedInAsOwner : t.exploreBeforeSignIn}
-          </small>
-        </div>
-      </div>
-      {user && (
-        <Button variant="unstyled"
-          type="button"
-          className="border-0 bg-none p-0"
-          onClick={() => void handleSignOut()}
+    <Dialog>
+      <DialogTrigger
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2 font-medium text-admin-ink"
+        aria-label={t.shell.account}
+      >
+        <CircleUserRound aria-hidden size={21} />
+        <bdi className="hidden lg:block max-w-44 truncate">{user?.name}</bdi>
+      </DialogTrigger>
+      <DialogContent
+        lang={uiLanguage}
+        dir={uiLanguage === "ar" ? "rtl" : "ltr"}
+        closeLabel={t.close}
+        className="bg-admin-surface text-admin-ink sm:max-w-sm"
+      >
+        <DialogTitle className="font-sans pe-10">{t.shell.account}</DialogTitle>
+        <DialogDescription className="text-admin-muted">
+          <bdi className="block font-semibold text-admin-ink">{user?.name}</bdi>
+          {t.signedInAsOwner} · <bdi>{catalog.settings.name}</bdi>
+        </DialogDescription>
+        <a
+          href="/menu"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-2 min-h-11 underline"
         >
+          {t.viewCustomerMenu}
+          <ArrowUpRight size={16} aria-hidden />
+        </a>
+        {failed && <p role="alert">{t.shell.logoutFailed}</p>}
+        <Button variant="outline" className="min-h-11" disabled={busy || saving || loading} onClick={logout}>
           {t.signOut}
         </Button>
-      )}
-    </>
-  );
+      </DialogContent>
+    </Dialog>
+  )
 }
