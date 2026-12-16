@@ -57,8 +57,11 @@ export function registerAudit({
     })
     const top = async (l) => (l ? Math.round((await l.boundingBox()).y) : null)
     console.log("AUDIT " + JSON.stringify([name, await top(target), await top(action), ...geometry]))
+    if (process.env.CLICKMENU_G2 === "matrix") {
+      assert.equal(geometry[0], 0, name)
+    }
     await page.screenshot({
-      path: fileURLToPath(new URL("../../docs/v2/m06-g1/" + name + ".jpg", import.meta.url)),
+      path: process.env.CLICKMENU_G2 === "matrix" ? test.info().outputPath(name + ".jpg") : fileURLToPath(new URL("../../docs/v2/m06-g1/" + name + ".jpg", import.meta.url)),
       quality: 83,
       animations: "disabled",
     })

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReceiptText } from "lucide-react";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import type { tableOverview } from "../../../features/admin/operations/overview";
@@ -23,8 +23,18 @@ export default function ServiceGrid() {
   const opener = useRef<HTMLButtonElement>(null);
   const pending = useRef<AbortController | null>(null);
   const retryAt = useRef(0);
+  const retrying = useRef(false);
+  const restoreFocus = useRef(false);
+  const firstTable = useRef<HTMLButtonElement>(null);
+  const empty = useRef<HTMLParagraphElement>(null);
 
-  const refresh = useCallback(async () => {
+  useLayoutEffect(() => {
+    if (!restoreFocus.current) return;
+    restoreFocus.current = false;
+    if (document.activeElement === document.body) (firstTable.current ?? empty.current)?.focus();
+  }, [data]);
+
+  const refresh = useCallback(async (retry?: HTMLButtonElement) => {
     const wait = retryAt.current - Date.now();
     if (wait > 0) return wait;
     pending.current?.abort();
@@ -54,6 +64,7 @@ export default function ServiceGrid() {
       )
         throw new Error();
       if (!controller.signal.aborted) {
+        restoreFocus.current = document.activeElement === retry;
         setData(next);
         setSelected((current) =>
           current && (next.tables.find((table) => table.tableId === current.tableId) ?? current),
@@ -93,15 +104,31 @@ export default function ServiceGrid() {
           className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-admin-attention-bg px-3 py-2 text-admin-attention-ink"
         >
           {data ? c.stale + " " + t.dineInChecked(new Date(data.serverTime).toLocaleTimeString(uiLanguage)) : c.unknown}
-          <Button variant="outline" className="min-h-11" onClick={() => void refresh()}>
+          <Button
+            variant="outline"
+            className="min-h-11"
+            onClick={async (event) => {
+              if (retrying.current) return;
+              retrying.current = true;
+              try {
+                await refresh(event.currentTarget);
+              } finally {
+                retrying.current = false;
+              }
+            }}
+          >
             {t.retryLoading}
           </Button>
         </div>
       )}
       {!data && !failed && <p role="status">{t.tablesLoading}</p>}
-      {data && !data.tables.length && <p role="status">{t.tablesEmpty}</p>}
+      {data && !data.tables.length && (
+        <p ref={empty} role="status" tabIndex={-1} className="focus-visible:outline-2 focus-visible:outline-offset-2">
+          {t.tablesEmpty}
+        </p>
+      )}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3">
-        {data?.tables.map((table) => {
+        {data?.tables.map((table, index) => {
           const { tableId, occupied, requested, qrStatus } = table;
           const qr =
             qrStatus === "active"
@@ -115,6 +142,7 @@ export default function ServiceGrid() {
             <Button
               variant="unstyled"
               key={tableId}
+              ref={index === 0 ? firstTable : undefined}
               type="button"
               aria-haspopup="dialog"
               data-service-table=""

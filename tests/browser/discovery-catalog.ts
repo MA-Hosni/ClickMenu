@@ -111,9 +111,14 @@ export function discoveryCatalog(mode: string): Catalog {
   return {
     revision: 1,
     settings: {
-      name: mode === "identity" ? "La Maison des Oliviers · مطعم الزيتونة في المدينة العتيقة" : "Café Olive",
-      hours: "08:00 – 22:00",
-      address: mode === "identity" ? "12 rue des Oliviers، تونس · +216 00 000 000" : "Tunis",
+      name: mode === "arabic" ? "مطعم الزيتونة في قلب المدينة العتيقة للمأكولات التونسية التقليدية" :
+        mode === "unbroken" ? "Maison".repeat(16) :
+        mode === "french" ? "La Maison des Oliviers et des saveurs du jardin de la vieille ville de Tunis" :
+        mode === "identity" ? "La Maison des Oliviers · مطعم الزيتونة في المدينة العتيقة" : "Café Olive",
+      hours: mode === "arabic" ? "يوميًا 08:00 – 12:00، مساءً 17:00 - 22:00" : "08:00 – 22:00",
+      address: mode === "french" ? "12 rue des Oliviers, 1000 Tunis" :
+        mode === "arabic" ? "المبنى 12، شارع الزيتون في المدينة العتيقة بتونس (+216 00 000 000)." :
+        mode === "identity" ? "12 rue des Oliviers، تونس · +216 00 000 000" : "Tunis",
       description: "",
       tagline: "",
       publicUrl: "",

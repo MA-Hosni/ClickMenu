@@ -157,6 +157,11 @@ try {
     safeEnvironment.CLICKMENU_G1_AUDIT = "1";
     invocation.args.push("--grep", "^.*G1 audit");
   }
+  const quality = process.env.CLICKMENU_G2;
+  if (!safeEnvironment.CLICKMENU_G1_AUDIT && ["before", "after", "check", "matrix"].includes(quality)) {
+    safeEnvironment.CLICKMENU_G2 = quality;
+    invocation.args.push("--grep", quality === "matrix" ? "G1 audit" : "G2 ");
+  }
   const browserTests = spawnOwned(process.execPath, [
     path.join(repositoryRoot, "node_modules", "@playwright", "test", "cli.js"),
     ...invocation.args,

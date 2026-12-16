@@ -28,7 +28,7 @@ export default function MenuSearch({
         <span className="sr-only">{searchLabel}</span>
         <Input
           type="search"
-          className="w-full min-w-0 border-0 bg-none outline-none outline-0 text-[1rem] text-foreground"
+          className="w-full min-w-0 border-0 bg-none text-[1rem] text-foreground placeholder:text-muted-foreground focus-visible:outline-none! focus-visible:shadow-none!"
           placeholder={searchLabel}
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}

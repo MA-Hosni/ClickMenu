@@ -2,6 +2,7 @@ import { ArrowUpRight, Clock3, Leaf, MapPin } from "lucide-react";
 import type { Catalog, Language } from "../../../lib/types";
 import { copy } from "../../../features/storefront/i18n/copy";
 import Photo from "../shared/Photo";
+import OpeningHours from "./OpeningHours";
 
 export default function RestaurantInfo({
   catalog,
@@ -72,7 +73,9 @@ export default function RestaurantInfo({
           <div>
             <h3 className="text-[0.9375rem] mb-2.25">{t.find}</h3>
             <p className="text-[1rem] text-muted-foreground max-w-57.5 [@media(max-width:760px)]:max-w-none">
-              {catalog.settings.address}
+              {catalog.settings.address.split(/(\+[1-9](?:[ \u00a0-]?\d){6,14})(?![ \u00a0-]?\d)/u).map((part, index) =>
+                index % 2 ? <bdi dir="ltr" className="inline-block max-w-full [overflow-wrap:anywhere]" key={index}>{part}</bdi> : part,
+              )}
             </p>
           </div>
         </div>
@@ -85,7 +88,7 @@ export default function RestaurantInfo({
           <div>
             <h3 className="text-[0.9375rem] mb-2.25">{t.hours}</h3>
             <p className="text-[1rem] text-muted-foreground max-w-57.5 [@media(max-width:760px)]:max-w-none">
-              {catalog.settings.hours}
+              <OpeningHours hours={catalog.settings.hours} />
             </p>
           </div>
         </div>

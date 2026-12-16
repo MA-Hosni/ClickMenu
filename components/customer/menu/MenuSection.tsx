@@ -13,6 +13,7 @@ import MenuCategoryNavigation from "./MenuCategoryNavigation";
 import MenuItemCard from "./MenuItemCard";
 import MenuItemDetails from "./MenuItemDetails";
 import MenuSearch from "./MenuSearch";
+import OpeningHours from "../restaurant/OpeningHours";
 
 export default function MenuSection({
   catalog,
@@ -130,7 +131,7 @@ export default function MenuSection({
         {catalog.settings.hours && (
           <a href="#visit" className="inline-flex items-center min-h-11 gap-2 text-sm hover:underline">
             <Clock3 size={16} />
-            <bdi dir="ltr">{catalog.settings.hours}</bdi>
+            <OpeningHours hours={catalog.settings.hours} />
           </a>
         )}
       </div>
