@@ -227,15 +227,19 @@ test("owner continues shopping, retries round two and controls a bill shared wit
     const a = await newPage(isolated, token);
     await openCheckout(a, { addItem: true });
     await submitOrder(a);
+    await a.getByRole("button", { name: "Bill", exact: true }).click();
     await a.getByRole("button", { name: "Request bill" }).click();
     await expect(a.getByText("Bill requested")).toBeVisible();
     const b = await newPage(viewer, token);
     await openCheckout(b);
-    await expect(b.getByText("Orders and bill")).toBeVisible();
+    await expect(b.getByRole("navigation", { name:"Orders and bill" })).toBeVisible();
     await expect(b.getByText(/Coffee × 1/)).toBeVisible();
     await expect(b.getByRole("button", { name: "Cancel this order" })).toHaveCount(0);
+    await a.getByRole("button", { name: "Orders", exact:true }).click();
     await a.getByRole("button", { name: "Cancel this order" }).click();
+    await a.getByRole("button", { name: "Yes, cancel order" }).click();
     await expect(a.getByText("This order was cancelled.")).toBeVisible();
+    await a.getByRole("button", { name: "Receipt", exact:true }).click();
     await a.getByRole("button", { name: "Order something else" }).click();
     await openCheckout(a, { addItem: true });
     isolated.setResponder(() => ({ status: 500, body: {} }));
@@ -245,6 +249,7 @@ test("owner continues shopping, retries round two and controls a bill shared wit
     await openCheckout(a);
     isolated.setResponder(null);
     await a.getByRole("button", { name: /Retry/ }).click();
+    await a.getByRole("button", { name: "Orders", exact:true }).click();
     await expect(a.getByText(/Coffee × 1/)).toHaveCount(2);
     assert.deepEqual(isolated.requests[1], isolated.requests[2]);
     assert.notEqual(isolated.requests[0].key, isolated.requests[1].key);
@@ -262,7 +267,7 @@ for (const [letter, label] of [["E", "Commandes et addition"], ["F", "الطلب
     }));
     const page = await newPage(isolated, letter.repeat(43));
     await openCheckout(page);
-    await expect(page.getByText(label)).toBeVisible();
+    await expect(page.getByRole("navigation",{name:label})).toBeVisible();
     await expect(page.locator("main")).toHaveAttribute("dir", letter === "F" ? "rtl" : "ltr");
   });
 }
@@ -5428,6 +5433,9 @@ for (const [state, enabled, message] of [
     if (state === "paid") {
       await expect(page.locator("button.fixed")).toBeVisible()
       await expect(items.first().getByRole("button")).toHaveCount(1)
+    } else if (state === "other") {
+      await expect(items.first().getByRole("button")).toHaveCount(1)
+      await expect(items.first().getByRole("button", {name:"Add"})).toHaveCount(0)
     } else await expect(items.first().getByRole("button")).toHaveCount(2)
     await items.first().getByRole("button").first().click()
     await expect(dialog).toBeVisible()
@@ -6300,4 +6308,1112 @@ test("F2 review navigation while a cart edit waits for another tab", async ({ is
   const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenB))
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), key), null)
   isolated.assertIsolated()
+})
+
+
+
+function visitFixture(count = 12) {
+  const rounds = Array.from({ length: count }, (_, i) => {
+    const status = ["pending", "confirmed", "preparing", "completed", "rejected", "cancelled"][i % 6]
+    const items = [
+      { name: "Shakshuka", unit: 12500, total: 12500, quantity: 1, options: [{ name: "Feta", price: 500 }] },
+    ]
+    if (i === 0) items.push({ name: "Shakshuka", unit: 12000, total: 12000, quantity: 1, options: [] })
+    return {
+      number: i + 1,
+      time: 1800000000000 + i * 120000,
+      status,
+      items,
+      total: i ? 12500 : 24500,
+      ...(i === 0 ? { cancel: { ticket: firstOrderId, revision: "1" } } : {}),
+    }
+  })
+  return {
+    state: "owner",
+    claim: "a".repeat(64),
+    orderingEnabled: true,
+    rounds,
+    requested: false,
+    accepted: count === 1 ? 0 : 75000,
+    pending: count === 1 ? 24500 : 37000,
+    reads: [],
+    commands: [],
+  }
+}
+async function visitPage(isolated, v, lang = "en", width = 375, height = 820) {
+  await isolated.context.route("**/api/dine-in/context", async (r) => {
+    const { page } = r.request().postDataJSON()
+    assert.equal(r.request().method(), "POST")
+    v.reads.push(page)
+    if (v.fail) return r.fulfill({ status: 503, json: {} })
+    const { state, claim, orderingEnabled, accepted, pending, requested, rounds } = v
+    return r.fulfill({
+      json: {
+        state,
+        orderingEnabled,
+        claim: state === "other" ? undefined : claim,
+        session:
+          state === "available"
+            ? null
+            : {
+                accepted,
+                pending,
+                requested,
+                page,
+                count: rounds.length,
+                rounds: rounds
+                  .slice(page * 10, page * 10 + 10)
+                  .map((row) => (state === "owner" ? row : { ...row, cancel: undefined })),
+              },
+      },
+    })
+  })
+  await isolated.context.route("**/api/dine-in/session", async (r) => {
+    const req = r.request()
+    v.commands.push([req.method(), req.headers()["idempotency-key"], req.postDataJSON()])
+    if (v.command) return v.command(r)
+    v.requested = true
+    return r.fulfill({ json: {} })
+  })
+  return discovery(isolated, lang, width, height, "normal", "/browser-test/discovery")
+}
+
+const visitButton = (root, name) => root.getByRole("button", { name, exact: true })
+const doublePress = (button) =>
+  button.evaluate((b) => {
+    b.click()
+    b.click()
+  })
+
+for (const [lang, width, height] of [
+  ["en", 320, 720],
+  ["fr", 320, 720],
+  ["ar", 320, 720],
+  ["en", 375, 820],
+  ["fr", 375, 820],
+  ["ar", 375, 820],
+  ["ar", 390, 844],
+  ["fr", 430, 900],
+  ["en", 768, 1024],
+  ["ar", 1024, 768],
+  ["fr", 1280, 900],
+  ["en", 1440, 940],
+])
+  test("F3 direct orders and bill " + lang + width, async ({ isolated }) => {
+    const v = visitFixture()
+    if (lang === "fr") v.rounds[1].items[0].name = "Chakchouka aux poivrons grillés et au fromage de brebis"
+    if (lang === "ar") v.rounds[0].items[0].name = "شكشوكة Shakshuka"
+    const { page, dialog } = await visitPage(isolated, v, lang, width, height)
+    await freezeVisit(page)
+    const nav = page.locator("nav.fixed button")
+    await expect(nav).toHaveCount(3)
+    const reads = v.reads.length
+    for (const button of await nav.all()) {
+      const rect = await button.boundingBox()
+      assert.ok(rect.width >= 44 && rect.height >= 48 && rect.y + rect.height <= height - 15)
+    }
+    await noPageOverflow(page)
+    await nav.nth(1).click()
+    await expect(dialog.locator("article")).toHaveCount(10)
+    await expect(page.locator("nav.fixed")).toHaveCSS("opacity", "0")
+    await expect(dialog.locator("nav button").nth(1)).toHaveAttribute("aria-current", "page")
+    await expect(dialog.locator("article").first()).toContainText("Feta")
+    await expect(dialog.locator("article").first().locator(".money")).toHaveCount(4)
+    await expect(dialog.locator("textarea,a[href*='/track/']")).toHaveCount(0)
+    const fit = async () => {
+      await noPageOverflow(page)
+      await expect.poll(() => dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
+    }
+    await fit()
+    await dialog.locator("nav button").last().click()
+    const money = dialog.locator("section .money")
+    await expect(money.first()).toHaveText(lang === "en" ? "75.000 TND" : "75,000 TND")
+    if (width === 375) {
+      for (const el of [money.first(), money.nth(1), dialog.locator("section button").first()]) {
+        const box = await el.boundingBox()
+        assert.ok(box.y > 0 && box.y + box.height < height)
+      }
+    }
+    await expect(money.nth(1)).toHaveText(lang === "en" ? "37.000 TND" : "37,000 TND")
+    await expect(dialog.locator("article button")).toHaveCount(0)
+    await fit()
+    if (width === 320) {
+      await page.evaluate(() => (document.documentElement.style.fontSize = "32px"))
+      await fit()
+    }
+    assert.equal(v.reads.length, reads)
+    assert.equal(v.commands.length, 0)
+    await page.keyboard.press("Escape")
+    await page.clock.runFor(300)
+    await expect(nav.nth(1)).toBeFocused()
+    await expect(page.locator("nav.fixed")).toHaveCSS("opacity", "1")
+    isolated.assertIsolated()
+  })
+
+test("F3 request survives close, uncertain retry, concurrent activation and navigation", async ({
+  isolated,
+}) => {
+  const v = visitFixture(1)
+  const { page, dialog } = await visitPage(isolated, v)
+  const bill = visitButton(page, "Bill")
+  await bill.click()
+  await expect(dialog.locator(".money").first()).toHaveText("0.000 TND")
+  let release
+  const held = new Promise((resolve) => (release = resolve))
+  v.command = async (r) => {
+    await held
+    return r.abort()
+  }
+  const request = visitButton(dialog, "Request bill")
+  await doublePress(request)
+  await expect.poll(() => v.commands.length).toBe(1)
+  await visitButton(dialog, "Orders").click()
+  await page.keyboard.press("Escape")
+  await bill.click()
+  await expect(request).toBeDisabled()
+  release()
+  await expect(dialog.getByRole("alert")).toBeVisible()
+  await expect(request).toBeEnabled()
+  v.command = null
+  await request.click()
+  await expect(dialog.getByText("Bill requested", { exact: false })).toBeVisible()
+  assert.deepEqual(v.commands[0], v.commands[1])
+  assert.equal(v.commands.length, 2)
+  assert.equal(v.commands[0][0], "POST")
+  assert.ok(v.commands[0][1])
+  assert.deepEqual(v.commands[0][2], { action: "request", claim: v.claim, tableToken: tokenA })
+  await page.keyboard.press("Escape")
+  await page.locator("#menu article").nth(1).getByRole("button").last().click()
+  await expect(page.locator("nav.fixed button").first()).toContainText("(1)")
+  await page.locator("nav.fixed button").first().click()
+  await expect(visitButton(dialog, "Place dine-in order")).toBeEnabled()
+  assert.equal(isolated.requests.length, 0)
+})
+
+test("F3 cancellation confirmation is revision bound and failures outlive the action", async ({
+  isolated,
+}) => {
+  const v = visitFixture()
+  const { page, dialog } = await visitPage(isolated, v)
+  await visitButton(page, "Orders").click()
+  const start = visitButton(dialog, "Cancel this order")
+  const confirm = visitButton(dialog, "Yes, cancel order")
+  await start.click()
+  await expect(visitButton(dialog, "Keep order")).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(start).toBeFocused()
+  await start.click()
+  v.rounds[0].cancel.revision = "2"
+  await visitButton(dialog, "Refresh status").click()
+  await expect(confirm).toHaveCount(0)
+  assert.equal(v.commands.length, 0)
+  await start.click()
+  v.command = (r) => {
+    v.rounds[0].status = "confirmed"
+    delete v.rounds[0].cancel
+    v.accepted += 24500
+    v.pending -= 24500
+    return r.fulfill({ status: 409, json: {} })
+  }
+  await doublePress(confirm)
+  await expect(dialog.getByRole("alert")).toBeVisible()
+  await expect(start).toHaveCount(0)
+  await expect(dialog.locator("article").first()).toContainText("Confirmed")
+  assert.equal(v.commands.length, 1)
+  assert.deepEqual(v.commands[0][2], {
+    action: "cancel",
+    claim: v.claim,
+    tableToken: tokenA,
+    ticket: firstOrderId,
+    revision: "2",
+  })
+  await visitButton(dialog, "Bill").click()
+  await expect(dialog.locator(".money").first()).toHaveText("99.500 TND")
+})
+
+test("F3 pagination failure hides unsafe data and restores the requested page", async ({ isolated }) => {
+  const v = visitFixture()
+  const { page, dialog } = await visitPage(isolated, v)
+  await visitButton(page, "Bill").click()
+  v.fail = true
+  await visitButton(dialog, "Later").click()
+  await expect(dialog.locator("article")).toHaveCount(0)
+  v.fail = false
+  await visitButton(dialog, "Check ordering access").click()
+  await expect(dialog.locator("article")).toHaveCount(2)
+  await expect(dialog.locator("article").first()).toContainText("Order 11")
+  await expect(dialog.getByText("Not included in the bill")).toHaveCount(2)
+  await expect(dialog.locator(".money").first()).toHaveText("75.000 TND")
+  v.rounds.push({ ...v.rounds[1], number: 13 })
+  v.accepted += 12500
+  await visitButton(dialog, "Refresh status").click()
+  await expect(dialog.locator("article")).toHaveCount(3)
+  await visitButton(dialog, "Earlier").click()
+  await expect(dialog.locator("article")).toHaveCount(10)
+  await expect(dialog.locator(".money").first()).toHaveText("87.500 TND")
+  assert.deepEqual(v.reads.slice(-4), [1, 1, 1, 0])
+  assert.equal(v.commands.length, 0)
+})
+
+test("F3 viewer keeps a local draft, can read the bill directly and has no private actions", async ({
+  isolated,
+}) => {
+  const v = visitFixture()
+  v.state = "other"
+  const { page, dialog, items } = await visitPage(isolated, v)
+  const bill = visitButton(page, "Bill")
+  await expect(bill).toBeVisible()
+  const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenA))
+  await page.evaluate(([key, lines]) => localStorage.setItem(key, JSON.stringify(lines)), [key, pair])
+  await freezeVisit(page)
+  await expect(page.locator("#menu")).toContainText("Your unsent items")
+  await expect(items.first().getByRole("button")).toHaveCount(1)
+  const reads = v.reads.length
+  await bill.click()
+  await expect(dialog.getByRole("heading", { name: "Bill", exact: true })).toHaveCount(1)
+  await expect(dialog.getByText("75.000 TND")).toBeVisible()
+  for (const name of ["Bill", "Orders"]) {
+    await visitButton(dialog, name).click()
+    await expect(dialog.locator("nav button")).toHaveCount(2)
+    await expect(dialog.locator("textarea,input,a,footer,article button")).toHaveCount(0)
+    await expect(visitButton(dialog, "Request bill")).toHaveCount(0)
+  }
+  assert.equal(v.reads.length, reads)
+  assert.deepEqual(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key), pair)
+  assert.equal(v.commands.length + isolated.requests.length, 0)
+})
+
+test("F3 reset while confirming, changed access, unowned checkout and immediate reuse", async ({
+  isolated,
+}) => {
+  const v = visitFixture()
+  const { page, dialog } = await visitPage(isolated, v)
+  await visitButton(page, "Orders").click()
+  await visitButton(dialog, "Cancel this order").click()
+  v.state = "unowned"
+  v.claim = "c".repeat(64)
+  await visitButton(dialog, "Refresh status").click()
+  await expect(dialog.getByText(/Ordering access changed/)).toBeVisible()
+  await expect(dialog.locator("article button")).toHaveCount(0)
+  await visitButton(dialog, "Later").click()
+  await expect(dialog.getByText(/Order 11/)).toBeVisible()
+  await visitButton(dialog, "Bill").click()
+  await expect(visitButton(dialog, "Request bill")).toHaveCount(0)
+  await visitButton(dialog, "Check ordering access").click()
+  await expect(dialog.getByText(/Ordering was reset/)).toBeVisible()
+  await expect(dialog.locator("nav button")).toHaveCount(3)
+  v.state = "other"
+  v.rounds = visitFixture(1).rounds
+  v.rounds[0].items[0].name = "New breakfast"
+  v.accepted = 0
+  v.pending = 24500
+  await visitButton(dialog, "Earlier").click()
+  await expect(dialog.getByText(/New breakfast/)).toBeVisible()
+  await expect(dialog).not.toContainText("Order 11")
+  await expect(dialog.locator("nav button")).toHaveCount(2)
+  assert.equal(v.commands.length + isolated.requests.length, 0)
+})
+
+test("F3 delayed cancellation result cannot restore authority after reconnect", async ({ isolated }) => {
+  const v = visitFixture()
+  const { page, dialog } = await visitPage(isolated, v)
+  await visitButton(page, "Orders").click()
+  await visitButton(dialog, "Cancel this order").click()
+  let release
+  const gate = new Promise((resolve) => (release = resolve))
+  v.command = async (r) => {
+    await gate
+    return r.fulfill({ status: 409, json: {} })
+  }
+  await visitButton(dialog, "Yes, cancel order").click()
+  await expect.poll(() => v.commands.length).toBe(1)
+  v.state = "other"
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("offline"))
+    window.dispatchEvent(new Event("online"))
+  })
+  await expect(dialog.locator("nav button")).toHaveCount(2)
+  const reads = v.reads.length
+  release()
+  await expect.poll(() => v.reads.length).toBeGreaterThan(reads)
+  await expect(dialog.locator("article button")).toHaveCount(0)
+  await expect(dialog.getByRole("alert")).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator("nav.fixed button")).toHaveCount(2)
+  assert.equal(v.commands.length, 1)
+})
+
+test("F3 shared progress does not expose or replace frozen checkout while paused", async ({ isolated }) => {
+  const v = visitFixture()
+  v.orderingEnabled = false
+  const { page, dialog } = await visitPage(isolated, v)
+  const saved = pendingRecord(tokenA, Buffer.alloc(32, 2).toString("base64url"))
+  await seedRecords(page, tokenA, saved, null)
+  await page.reload()
+  await visitButton(page, "Saved order").click()
+  await expect(visitButton(dialog, "Retry the same order")).toBeEnabled()
+  await visitButton(dialog, "Bill").click()
+  await expect(dialog.getByText(/previous submission/)).toHaveCount(0)
+  await expect(dialog.locator("a,textarea")).toHaveCount(0)
+  await visitButton(dialog, "Saved order").click()
+  await expect(visitButton(dialog, "Retry the same order")).toBeEnabled()
+  assert.equal((await readPrimary(page, tokenA)).payloadJson, saved.payloadJson)
+  assert.equal(v.commands.length + isolated.requests.length, 0)
+})
+
+test("F3 keyboard navigation and passive loss of cancel eligibility", async ({ isolated }) => {
+  const v = visitFixture()
+  const { page, dialog } = await visitPage(isolated, v, "en", 320, 720)
+  await page.clock.install()
+  await page.reload()
+  const opener = visitButton(page.locator("nav.fixed"), "Orders")
+  await opener.focus()
+  await page.keyboard.press("Enter")
+  await expect(dialog).toBeVisible()
+  const start = visitButton(dialog, "Cancel this order")
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab")
+    await expect(dialog.locator("button:focus")).toHaveCount(1)
+    if (await start.evaluate((b) => b === document.activeElement)) break
+  }
+  await expect(start).toBeFocused()
+  await page.keyboard.press("Shift+Tab")
+  await expect(visitButton(dialog, "Later")).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(start).toBeFocused()
+  await page.keyboard.press("Enter")
+  await page.keyboard.press("Tab")
+  const confirm = visitButton(dialog, "Yes, cancel order")
+  await expect(confirm).toBeFocused()
+  assert.ok(
+    await confirm.evaluate((b) => {
+      const rect = b.getBoundingClientRect()
+      return (
+        rect.top >= b.closest("[role=dialog]").querySelector("header").getBoundingClientRect().bottom &&
+        rect.bottom <= innerHeight
+      )
+    })
+  )
+  v.rounds[0].status = "confirmed"
+  delete v.rounds[0].cancel
+  await page.clock.fastForward(16000)
+  await expect(confirm).toHaveCount(0)
+  await expect(dialog.locator("section")).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  await expect(opener).toBeFocused()
+  assert.equal(v.commands.length, 0)
+})
+
+test("F3 two tabs reconcile an external bill request and large recorded amounts", async ({ isolated }) => {
+  const v = visitFixture()
+  v.rounds[1].items[0].unit = 90000000
+  v.rounds[1].items[0].quantity = 10
+  v.rounds[1].items[0].total = v.rounds[1].total = 900000000
+  v.accepted += 900000000 - 12500
+  const { page, dialog } = await visitPage(isolated, v, "en", 320, 720)
+  await visitButton(page, "Bill").click()
+  await expect(dialog.locator(".money").first()).toHaveText(/900,?062\.500 TND/)
+  const other = await discovery(isolated, "en", 375, 820, "normal", "/browser-test/discovery")
+  await visitButton(other.page, "Bill").click()
+  await visitButton(other.dialog, "Request bill").click()
+  await expect(other.dialog.getByText(/Bill requested/)).toBeVisible()
+  await visitButton(dialog, "Refresh status").click()
+  await expect(visitButton(dialog, "Request bill")).toHaveCount(0)
+  await expect(dialog.getByText(/Bill requested/)).toBeVisible()
+  await noPageOverflow(page)
+  assert.equal(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth), 0)
+  assert.equal(v.commands.length, 1)
+})
+
+test("F3 rapid pages supersede delayed results, then turnover removes the opener", async ({ isolated }) => {
+  const v = visitFixture()
+  const { page, dialog } = await visitPage(isolated, v)
+  await visitButton(page, "Orders").click()
+  let release
+  const gate = new Promise((resolve) => (release = resolve))
+  await page.route(
+    "**/api/dine-in/context",
+    async (r) => {
+      await gate
+      return r.fulfill({
+        json: {
+          state: "other",
+          session: { count: 12, page: 1, rounds: v.rounds.slice(10), accepted: 1, pending: 0 },
+        },
+      })
+    },
+    { times: 1 }
+  )
+  const held = page.waitForRequest("**/api/dine-in/context")
+  await visitButton(dialog, "Later").click()
+  await held
+  await visitButton(dialog, "Refresh status").click()
+  v.state = "available"
+  const returned = page.waitForResponse("**/api/dine-in/context")
+  release()
+  await returned
+  await expect(dialog.getByText(/previous visit has ended/)).toBeVisible()
+  await expect(dialog.locator("article")).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(page.locator("#menu button:focus")).toHaveCount(1)
+  assert.equal(v.commands.length, 0)
+})
+
+test("F3 available cart then ownership changes during placement", async ({ isolated }) => {
+  const v = visitFixture()
+  v.state = "available"
+  const { page, dialog, items } = await visitPage(isolated, v)
+  await items.nth(1).getByRole("button").last().click()
+  await expect(page.locator("button.fixed")).toBeVisible()
+  await page.locator("button.fixed").click()
+  let posts = 0
+  await page.route("**/api/dine-in/orders", (r) => {
+    posts++
+    v.state = "other"
+    return r.fulfill({ status: 409, json: { code: "stale_revision" } })
+  })
+  await visitButton(dialog, "Place dine-in order").click()
+  await expect(dialog.locator("nav button")).toHaveCount(2)
+  await expect(dialog.locator("a,textarea,footer")).toHaveCount(0)
+  await expect(visitButton(dialog, "Retry the same order")).toHaveCount(0)
+  assert.equal(posts, 1)
+  assert.equal(v.commands.length, 0)
+})
+
+async function reviewVisit(isolated, lang = "en", width = 375) {
+  const v = visitFixture()
+  v.rounds[6].cancel = { ticket: secondOrderId, revision: "2" }
+  const { page, dialog } = await visitPage(isolated, v, lang, width, width === 320 ? 720 : 820)
+  await freezeVisit(page)
+  await expect(page.locator("nav.fixed button")).toHaveCount(3)
+  const orders = () => page.getByRole("navigation").getByRole("button").nth(1).click()
+  const bill = () => page.getByRole("navigation").getByRole("button").last().click()
+  const request = dialog.locator("section button").first()
+  const row = dialog.locator("article").first()
+  async function cancel() {
+    await row.getByRole("button").first().click()
+    await row.getByRole("button").last().click()
+  }
+  const alert = dialog.getByRole("alert")
+  const refresh = visitButton(dialog, "Refresh status")
+  return { page, dialog, v, orders, bill, request, row, cancel, alert, refresh }
+}
+
+function resolveRound(v, status) {
+  v.rounds[0].status = status
+  delete v.rounds[0].cancel
+  v.pending -= 24500
+  if (status === "confirmed") v.accepted += 24500
+}
+
+for (const outcome of ["cancelled", "confirmed", "pending", "unavailable"]) {
+  test("F3 review lost cancellation " + outcome, async ({ isolated }) => {
+    const { page, dialog, v, orders, bill, row, cancel, alert, refresh } = await reviewVisit(isolated)
+    await orders()
+    const reads = v.reads.length
+    v.command = (r) => {
+      if (outcome === "unavailable") v.fail = true
+      else if (outcome !== "pending") resolveRound(v, outcome)
+      return r.abort()
+    }
+    await cancel()
+    await expect.poll(() => v.reads.length).toBe(reads + 1)
+    if (outcome === "unavailable") {
+      await expect(dialog.locator("article")).toHaveCount(0)
+      v.fail = false
+      await expect(visitButton(dialog, "Check ordering access")).toBeVisible()
+      await visitButton(dialog, "Check ordering access").click()
+      await expect(row).toBeVisible()
+    }
+    await expect(refresh).toBeEnabled()
+    assert.equal(v.commands.length, 1)
+    assert.ok(v.commands[0][1])
+    assert.deepEqual(v.commands[0][2], {
+      tableToken: tokenA,
+      claim: v.claim,
+      action: "cancel",
+      ticket: firstOrderId,
+      revision: "1",
+    })
+    if (outcome === "cancelled") {
+      await expect(row).toContainText("This order was cancelled.")
+      await expect(row).toContainText("Not included in the bill")
+    }
+    await expect(alert).toHaveCount(outcome === "cancelled" ? 0 : 1, { timeout: 1200 })
+    if (outcome !== "cancelled")
+      await expect(alert).toContainText(
+        outcome === "confirmed" ? "Order 1 has changed" : "Cancellation of order 1"
+      )
+    await expect(page.getByRole("navigation")).toHaveCount(1)
+    await bill()
+    await expect(dialog.locator(".money").first()).toHaveText(
+      outcome === "confirmed" ? "99.500 TND" : "75.000 TND"
+    )
+    await expect(dialog.locator(".money").nth(1)).toHaveText(
+      v.pending === 37000 ? "37.000 TND" : "12.500 TND"
+    )
+    await orders()
+    await refresh.click()
+    await expect.poll(() => v.reads.length).toBe(reads + (outcome === "unavailable" ? 3 : 2))
+    await expect(alert).toHaveCount(outcome === "cancelled" ? 0 : 1)
+    assert.equal(v.commands.length, 1)
+    if (outcome === "pending" || outcome === "unavailable") {
+      v.command = (r) => {
+        resolveRound(v, "cancelled")
+        return r.fulfill({ json: {} })
+      }
+      await cancel()
+      await expect(row).toContainText("This order was cancelled.")
+      assert.equal(v.commands.length, 2)
+      assert.deepEqual(v.commands[1], v.commands[0])
+    }
+    await noPageOverflow(page)
+  })
+}
+
+for (const [action, header, seconds] of [
+  ["request", "8", 8],
+  ["cancel", "8", 8],
+  ["request", null, 15],
+  ["cancel", "3oops", 15],
+]) {
+  test("F3 review throttle " + action + " " + header, async ({ isolated }) => {
+    const { page, dialog, v, orders, bill, row, cancel, alert, request, refresh } =
+      await reviewVisit(isolated)
+    v.command = (r) => r.fulfill({ status: 429, headers: header ? { "Retry-After": header } : {}, json: {} })
+    const open = action === "request" ? bill : orders
+    const press = action === "request" ? () => request.click() : cancel
+    const button = action === "request" ? request : row.getByRole("button").first()
+    await open()
+    const reads = v.reads.length
+    await press()
+    await expect.poll(() => v.reads.length).toBe(reads + 1)
+    await expect(refresh).toBeEnabled()
+    await expect(alert).toHaveCount(1)
+    await expect(button).toBeDisabled({ timeout: 1200 })
+    await expect(alert).toContainText("Please wait")
+    await doublePress(button)
+    await orders()
+    await expect(row.getByRole("button")).toBeDisabled()
+    await bill()
+    await expect(request).toBeDisabled()
+    await page.keyboard.press("Escape")
+    await page.clock.runFor(300)
+    await expect(dialog).toBeHidden()
+    await open()
+    await page.clock.fastForward(seconds * 1000 - 301)
+    await expect(button).toBeDisabled()
+    assert.equal(v.commands.length, 1)
+    const unlock = seconds === 15 ? await waitUntilLockHeld(page, tokenA) : null
+    if (unlock) await observeQueuedExclusiveTableLock(page, tokenA)
+    await page.clock.fastForward(1)
+    await expect(button).toBeEnabled()
+    await expect(alert).toHaveCount(0)
+    assert.equal(v.commands.length, 1)
+    if (unlock) {
+      await page.evaluate(() => window.__waitForQueuedTableLock())
+      assert.equal(v.reads.length, reads + 1)
+      await unlock()
+      await expect.poll(() => v.reads.length).toBe(reads + 2)
+    }
+    assert.equal(v.reads.length, reads + (seconds === 15 ? 2 : 1))
+    v.command = (r) => {
+      if (action === "request") v.requested = true
+      else resolveRound(v, "cancelled")
+      return r.fulfill({ json: {} })
+    }
+    await press()
+    await expect(dialog).toContainText(action === "request" ? "Bill requested" : "This order was cancelled.")
+    assert.equal(v.commands.length, 2)
+    assert.deepEqual(v.commands[1], v.commands[0])
+    assert.equal(v.commands[0][0], "POST")
+    assert.equal(v.commands[0][2].action, action)
+    assert.ok(v.commands[0][1])
+  })
+}
+
+test("F3 review only the original cancelled round resolves uncertainty across pages", async ({
+  isolated,
+}) => {
+  const { v, dialog, orders, cancel, alert, refresh } = await reviewVisit(isolated)
+  v.command = (r) => r.abort()
+  await orders()
+  await cancel()
+  await expect(alert).toContainText("order 1 ")
+  v.rounds[6].status = "cancelled"
+  delete v.rounds[6].cancel
+  v.pending -= 12500
+  await refresh.click()
+  await expect(dialog.locator("article").nth(6)).toContainText("This order was cancelled.")
+  await expect(alert).toHaveCount(1)
+  await visitButton(dialog, "Later").click()
+  await expect(dialog.locator("article")).toHaveCount(2)
+  await expect(alert).toHaveCount(1)
+  resolveRound(v, "cancelled")
+  await visitButton(dialog, "Earlier").click()
+  await expect(dialog.locator("article").first()).toContainText("This order was cancelled.")
+  await expect(alert).toHaveCount(0)
+  await visitButton(dialog, "Later").click()
+  await expect(dialog.locator("article")).toHaveCount(2)
+  await expect(alert).toHaveCount(0)
+  assert.equal(v.commands.length, 1)
+})
+
+for (const outcome of ["other", "requested", "confirmed", "cancelled"]) {
+  test("F3 review cooldown reconciles " + outcome, async ({ isolated }) => {
+    const { v, dialog, orders, bill, request, cancel, alert, refresh, page, row } =
+      await reviewVisit(isolated)
+    v.command = (r) => r.fulfill({ status: 429, headers: { "Retry-After": "8" }, json: {} })
+    if (outcome === "requested") {
+      await bill()
+      await request.click()
+    } else {
+      await orders()
+      await cancel()
+    }
+    await expect(alert).toHaveCount(1)
+    if (outcome === "requested") v.requested = true
+    else if (outcome === "other") v.state = "other"
+    else resolveRound(v, outcome)
+    await refresh.click()
+    await expect(alert).toHaveCount(0)
+    if (outcome === "requested") await expect(dialog.getByText(/Bill requested/)).toBeVisible()
+    else await expect(row.locator("button")).toHaveCount(0)
+    await page.clock.fastForward(8000)
+    await expect(alert).toHaveCount(0)
+    if (outcome === "requested") await expect(visitButton(dialog, "Request bill")).toHaveCount(0)
+    else await expect(row.locator("button")).toHaveCount(0)
+    assert.equal(v.commands.length, 1)
+  })
+}
+
+
+test("F3 review delayed throttle after turnover does not warn a replacement viewer", async ({ isolated }) => {
+  const { v, page, dialog, orders, cancel, alert } = await reviewVisit(isolated)
+  let release
+  const gate = new Promise((resolve) => (release = resolve))
+  v.command = async (r) => {
+    await gate
+    return r.fulfill({ status: 429, headers: { "Retry-After": "8" }, json: {} })
+  }
+  await orders()
+  await cancel()
+  await expect.poll(() => v.commands.length).toBe(1)
+  v.state = "other"
+  v.rounds = visitFixture(1).rounds
+  v.accepted = 0
+  v.pending = 24500
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("offline"))
+    window.dispatchEvent(new Event("online"))
+  })
+  await expect(dialog.locator("article")).toHaveCount(1)
+  const reads = v.reads.length
+  release()
+  await expect.poll(() => v.reads.length).toBe(reads + 1)
+  await expect(visitButton(dialog, "Refresh status")).toBeEnabled()
+  await expect(dialog.locator("article button")).toHaveCount(0)
+  await expect(alert).toHaveCount(0)
+  assert.equal(v.commands.length, 1)
+})
+
+async function overlapVisit(isolated, lang = "en", width = 375) {
+  const ctx = await reviewVisit(isolated, lang, width)
+  const { v, dialog } = ctx
+  const reads = v.reads.length
+  v.command = (r) => r.abort()
+  async function seventh() {
+    const buttons = dialog.locator("article").nth(6).getByRole("button")
+    await buttons.first().click()
+    await buttons.last().click()
+  }
+  function resolveSeventh() {
+    v.rounds[6].status = "cancelled"
+    delete v.rounds[6].cancel
+    v.pending -= 12500
+  }
+  function counts(posts, contexts) {
+    assert.equal(v.commands.length, posts)
+    assert.equal(v.reads.length - reads, contexts)
+  }
+  return { ...ctx, seventh, resolveSeventh, counts }
+}
+
+test("F3 overlap A two lost cancellations resolve independently across pages", async ({ isolated }) => {
+  const { v, page, dialog, orders, cancel, seventh, alert, refresh, resolveSeventh, counts } =
+    await overlapVisit(isolated)
+  await orders()
+  await cancel()
+  await expect(alert).toContainText("order 1 ")
+  await seventh()
+  await expect(refresh).toBeEnabled()
+  counts(2, 2)
+  assert.notEqual(v.commands[0][1], v.commands[1][1])
+  assert.deepEqual(
+    v.commands.map((c) => c[2].ticket),
+    [firstOrderId, secondOrderId]
+  )
+  await expect(alert).toHaveCount(1)
+  await expect(alert).toContainText(/1.*7/, { timeout: 1500 })
+  for (const [, key, body] of v.commands) {
+    for (const value of [key, body.ticket, body.claim, body.tableToken])
+      await expect(dialog).not.toContainText(value)
+  }
+  await visitButton(dialog, "Later").click()
+  await expect(dialog.locator("article")).toHaveCount(2)
+  await expect(alert).toContainText(/1.*7/)
+  await page.keyboard.press("Escape")
+  await page.clock.runFor(300)
+  await expect(dialog).toBeHidden()
+  await orders()
+  await expect(alert).toContainText(/1.*7/)
+  resolveSeventh()
+  await visitButton(dialog, "Earlier").click()
+  await expect(dialog.locator("article").nth(6)).toContainText("This order was cancelled.")
+  await expect(alert).toContainText("Cancellation of order 1 ")
+  await expect(alert).not.toContainText("7")
+  counts(2, 4)
+  resolveRound(v, "cancelled")
+  await refresh.click()
+  await expect(alert).toHaveCount(0)
+  counts(2, 5)
+})
+
+for (const billLimit of [true, false]) {
+  test(
+    "F3 overlap " + (billLimit ? "B bill" : "C same retry") + " throttled after lost cancellation",
+    async ({ isolated }) => {
+      const { v, page, orders, cancel, alert, request, row, bill, counts, refresh } =
+        await overlapVisit(isolated)
+      await orders()
+      await cancel()
+      await expect(alert).toContainText("order 1 ")
+      v.command = (r) => r.fulfill({ status: 429, headers: { "Retry-After": "8" }, json: {} })
+      if (billLimit) {
+        await bill()
+        await request.click()
+      } else {
+        await cancel()
+      }
+      await expect(alert).toContainText("Please wait")
+      await expect(refresh).toBeEnabled()
+      await bill()
+      await expect(request).toBeDisabled()
+      await orders()
+      await expect(row.getByRole("button")).toBeDisabled()
+      await page.clock.fastForward(7999)
+      await expect(row.getByRole("button")).toBeDisabled()
+      counts(2, 2)
+      await page.clock.fastForward(1)
+      await expect(row.getByRole("button")).toBeEnabled()
+      await expect(alert).toContainText("Cancellation of order 1 ", { timeout: 1500 })
+      counts(2, 2)
+      if (!billLimit) assert.deepEqual(v.commands[1], v.commands[0])
+      v.command = (r) => {
+        resolveRound(v, "cancelled")
+        return r.fulfill({ json: {} })
+      }
+      await cancel()
+      await expect(row).toContainText("This order was cancelled.")
+      await expect(alert).toHaveCount(0)
+      counts(3, 3)
+      assert.deepEqual(v.commands[2], v.commands[0])
+    }
+  )
+}
+
+test("F3 overlap D uncertain bill survives cancellation failure and success", async ({ isolated }) => {
+  const { v, dialog, orders, cancel, alert, request, row, bill, counts, refresh } =
+    await overlapVisit(isolated)
+  await bill()
+  await request.click()
+  await expect(alert).toContainText("bill request")
+  await orders()
+  await cancel()
+  await expect(alert).toContainText("order 1 ")
+  await expect(alert).toContainText("bill request", { timeout: 1500 })
+  v.fail = true
+  await refresh.click()
+  await expect(row).toHaveCount(0)
+  v.fail = false
+  await visitButton(dialog, "Check ordering access").click()
+  await expect(alert).toContainText("bill request")
+  await expect(alert).toContainText("order 1 ")
+  v.command = (r) => {
+    resolveRound(v, "cancelled")
+    return r.fulfill({ json: {} })
+  }
+  await cancel()
+  await expect(row).toContainText("This order was cancelled.")
+  await expect(alert).toContainText("bill request")
+  await expect(alert).not.toContainText("order 1 ")
+  counts(3, 5)
+  await bill()
+  v.command = null
+  await request.click()
+  await expect(alert).toHaveCount(0)
+  counts(4, 6)
+  assert.deepEqual(v.commands[2], v.commands[1])
+  assert.deepEqual(v.commands[3], v.commands[0])
+})
+
+for (const outcome of ["other", "replacement"]) {
+  test("F3 overlap clears multiple outcomes on " + outcome, async ({ isolated }) => {
+    const { v, dialog, orders, cancel, seventh, alert, refresh, counts } = await overlapVisit(isolated)
+    await orders()
+    await cancel()
+    await expect(alert).toContainText("order 1 ")
+    await seventh()
+    await expect(alert).toContainText(/1.*7/)
+    if (outcome === "other") v.state = "other"
+    else {
+      v.claim = "b".repeat(64)
+      v.rounds = visitFixture(1).rounds
+      v.accepted = 0
+      v.pending = 24500
+    }
+    await refresh.click()
+    await expect(alert).toHaveCount(0)
+    await expect(dialog.locator("article button")).toHaveCount(0)
+    if (outcome === "replacement") {
+      await visitButton(dialog, "Check ordering access").click()
+      await expect(dialog.locator("article button")).toHaveCount(1)
+      await expect(alert).toHaveCount(0)
+    }
+    counts(2, outcome === "other" ? 3 : 4)
+  })
+}
+
+test("F3 overlap external bill request leaves shared cooldown understandable", async ({ isolated }) => {
+  const { page, v, orders, alert, bill, request, row, counts, refresh, dialog } = await overlapVisit(isolated)
+  v.command = (r) => r.fulfill({ status: 429, headers: { "Retry-After": "8" }, json: {} })
+  await bill()
+  await request.click()
+  await expect(alert).toContainText("Please wait")
+  v.requested = true
+  await refresh.click()
+  await expect(alert).toHaveCount(0)
+  await orders()
+  await expect(dialog.getByText(/Please wait/)).toHaveCount(1)
+  await expect(row.getByRole("button")).toBeDisabled()
+  await page.clock.fastForward(8000)
+  await expect(row.getByRole("button")).toBeEnabled()
+  await expect(dialog.getByText(/Please wait/)).toHaveCount(0)
+  counts(1, 2)
+})
+
+async function receiptTransfer(isolated, close, lang = "en", width = 375) {
+  const v = visitFixture(1)
+  const { page, dialog, items } = await visitPage(isolated, v, lang, width, 820)
+  await freezeVisit(page)
+  const posts = []
+  await page.route("**/api/dine-in/orders", (r) => {
+    posts.push(r.request().method())
+    return r.fulfill({ status: 201, json: cartReceipt })
+  })
+  const nav = page.locator("nav.fixed button")
+  await expect(nav).toHaveCount(3)
+  await items.nth(1).getByRole("button").last().click()
+  await expect(nav.first()).toContainText("(1)")
+  await nav.first().click()
+  await dialog.locator("[data-cart-footer] button").last().click()
+  const link = dialog.locator("a[href^='/track/']").first()
+  await expect(link).toBeVisible()
+  await expect(dialog.locator("nav button")).toHaveCount(3)
+  if (close) {
+    await page.keyboard.press("Escape")
+    await page.clock.runFor(300)
+    await expect(dialog).toBeHidden()
+  }
+  v.state = "other"
+  const reads = v.reads.length
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("offline"))
+    window.dispatchEvent(new Event("online"))
+  })
+  await expect.poll(() => v.reads.length).toBe(reads + 1)
+  await expect(nav).toHaveCount(3, { timeout: 2000 })
+  await page.clock.fastForward(3100)
+  if (close) {
+    await nav.first().press("Enter")
+  }
+  await expect(dialog.locator("nav button")).toHaveCount(3, { timeout: 2000 })
+  await expect(link).toBeVisible()
+  return { v, page, dialog, link, posts, nav }
+}
+
+for (const close of [true, false]) {
+  test("F3 private transfer drawer closed " + close, async ({ isolated }) => {
+    const { v, page, dialog, link, posts, nav } = await receiptTransfer(isolated, close)
+    await expect(dialog.locator("nav button").first()).toHaveText("Receipt")
+    await expect(dialog).toContainText("This receipt is private")
+    await expect(dialog).not.toContainText("Your cart is saved")
+    await expect(dialog.locator("textarea,footer")).toHaveCount(0)
+    await expect(
+      dialog.getByRole("button", { name: /Place dine|Order something else|Retry the same/ })
+    ).toHaveCount(0)
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (url) => {
+            window.saved = url
+          },
+        },
+      })
+      Object.defineProperty(navigator, "share", {
+        value: async ({ url }) => {
+          window.shared = url
+        },
+      })
+    })
+    await visitButton(dialog, "Copy tracking link").click()
+    await dialog.getByRole("button", { name: /Share tracking/ }).click()
+    assert.ok(await link.evaluate((a) => window.saved === a.href && window.shared === a.href && !!a.hash))
+    await visitButton(dialog, "Orders").click()
+    await expect(dialog.locator("article button,a")).toHaveCount(0)
+    await visitButton(dialog, "Bill").click()
+    await expect(visitButton(dialog, "Request bill")).toHaveCount(0)
+    await expect(dialog).not.toContainText("Your unsent items")
+    await visitButton(dialog, "Receipt").click()
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith("tabletap:dine-in-pending:") && JSON.parse(value).state === "completed") {
+          Storage.prototype.setItem = write
+          throw new DOMException("blocked", "QuotaExceededError")
+        }
+        return write.call(this, key, value)
+      }
+    })
+    const ack = visitButton(dialog, "I saved the tracking link")
+    await ack.click()
+    await expect(dialog.getByRole("alert")).toContainText("couldn’t record")
+    await expect(link).toBeVisible()
+    await ack.click()
+    await expect(dialog.locator("nav button")).toHaveCount(2)
+    await expect(link).toHaveCount(0)
+    await expect(visitButton(dialog, "Bill")).toHaveAttribute("aria-current", "page")
+    await expect(dialog.getByRole("heading", { name: "Bill", exact: true })).toBeFocused()
+    await page.keyboard.press("Escape")
+    await page.clock.runFor(300)
+    await expect(dialog).toBeHidden()
+    await expect(nav).toHaveCount(2)
+    assert.deepEqual(posts, ["POST"])
+    assert.equal(v.commands.length, 0)
+  })
+}
+
+function insertEarlier(v, status, count = 1) {
+  const earlier = Array.from({ length: count }, (_, i) => ({
+    ...v.rounds[5],
+    status,
+    time: v.rounds[0].time - count + i + 1,
+  }))
+  v.rounds.unshift(...earlier)
+  if (status === "confirmed") v.accepted += count * 12500
+  v.rounds.forEach((round, i) => {
+    round.number = i + 1
+  })
+}
+
+for (const status of ["cancelled", "confirmed"]) {
+  test("F3 identity equal time insertion " + status, async ({ isolated }) => {
+    const { v, dialog, orders, cancel, alert, refresh, counts } = await overlapVisit(isolated)
+    await orders()
+    await cancel()
+    await expect(alert).toContainText("order 1 ")
+    insertEarlier(v, status)
+    await refresh.click()
+    await expect(dialog.locator("article").nth(1).getByRole("button")).toBeVisible()
+    await expect(alert).toContainText("Cancellation of order 2 ", { timeout: 1500 })
+    const buttons = dialog.locator("article").nth(1).getByRole("button")
+    await buttons.first().click()
+    await buttons.last().click()
+    await expect(refresh).toBeEnabled()
+    counts(2, 3)
+    assert.deepEqual(v.commands[0], v.commands[1])
+  })
+}
+
+async function freezeVisit(page) {
+  const now = new Date("2026-12-16T14:00:00Z")
+  await page.clock.install({ time: now })
+  await page.clock.pauseAt(new Date(now.getTime() + 60000))
+  await page.reload()
+  await expect(page.locator("nav.fixed")).toBeVisible()
+}
+
+test("F3 identity two pending rounds move across a page and resolve separately", async ({ isolated }) => {
+  const { v, orders, dialog, cancel, seventh, alert, refresh, counts } = await overlapVisit(isolated)
+  await orders()
+  await cancel()
+  await expect(alert).toContainText("order 1 ")
+  await seventh()
+  await expect(alert).toContainText(/1.*7/)
+  insertEarlier(v, "cancelled", 10)
+  await refresh.click()
+  await expect(alert).toContainText("A cancellation is unconfirmed")
+  await expect(alert).not.toContainText(/order [17]/)
+  await visitButton(dialog, "Later").click()
+  await expect(alert).toContainText(/11.*17/)
+  v.rounds[16].status = "cancelled"
+  delete v.rounds[16].cancel
+  v.pending -= 12500
+  await refresh.click()
+  await expect(alert).toContainText("order 11 ")
+  await cancel()
+  await expect(refresh).toBeEnabled()
+  assert.deepEqual(v.commands[0], v.commands[2])
+  v.rounds[10].status = "cancelled"
+  delete v.rounds[10].cancel
+  v.pending = 0
+  await refresh.click()
+  await expect(alert).toHaveCount(0)
+  counts(3, 7)
+})
+
+test("F3 identity ambiguous terminal after insert never proves a result", async ({ isolated }) => {
+  const { v, orders, cancel, alert, refresh, counts } = await overlapVisit(isolated)
+  await orders()
+  await cancel()
+  await expect(alert).toContainText("order 1 ")
+  resolveRound(v, "cancelled")
+  insertEarlier(v, "confirmed")
+  await refresh.click()
+  await expect(alert).toContainText("A cancellation is unconfirmed")
+  await expect(alert).not.toContainText(/order 1|has changed/)
+  counts(1, 2)
+})
+
+test("F3 private fresh owner has no previous receipt and sees only the replacement visit", async ({
+  isolated,
+  browser,
+}) => {
+  const original = await receiptTransfer(isolated, false)
+  const replacement = await createBrowserSession(browser)
+  try {
+    const v = visitFixture(1)
+    v.claim = "b".repeat(64)
+    const { page, dialog } = await visitPage(replacement, v)
+    await freezeVisit(page)
+    await expect(page.locator("nav.fixed button").first()).toHaveText("Cart")
+    await visitButton(page, "Orders").click()
+    await expect(dialog.locator("article")).toHaveCount(1)
+    await expect(dialog.locator("a[href*='/track/']")).toHaveCount(0)
+    await expect(visitButton(dialog, "Receipt")).toHaveCount(0)
+    assert.equal(v.commands.length, 0)
+    assert.equal(replacement.requests.length, 0)
+    await expect(original.link).toBeVisible()
+    original.v.rounds = visitFixture(1).rounds
+    original.v.rounds[0].items[0].name = "New party"
+    await visitButton(original.dialog, "Orders").click()
+    await visitButton(original.dialog, "Refresh status").click()
+    await expect(original.dialog.locator("article")).toContainText("New party")
+    await expect(original.dialog.locator("a,article button")).toHaveCount(0)
+    assert.deepEqual(original.posts, ["POST"])
+    assert.equal(original.v.commands.length, 0)
+  } finally {
+    await replacement.context.close()
+  }
 })

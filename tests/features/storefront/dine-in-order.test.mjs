@@ -978,3 +978,14 @@ describe("registered-table dine-in cart and submission", () => {
     assert.equal(isDineInIntakeUnavailable(true, "unavailable"), false);
   });
 });
+
+
+it("shared navigation never requires a viewer to enter checkout", () => {
+  assert.deepEqual(dine.visitDestinations("other", true), ["orders", "bill"]);
+  assert.deepEqual(dine.visitDestinations("other", true, true), ["cart", "orders", "bill"]);
+  assert.deepEqual(dine.visitDestinations("other", false, true), []);
+  for (const state of ["owner", "unowned", "changed"])
+    assert.deepEqual(dine.visitDestinations(state, true), ["cart", "orders", "bill"]);
+  for (const state of ["available", "unavailable", "paid", null])
+    assert.deepEqual(dine.visitDestinations(state, false), []);
+});

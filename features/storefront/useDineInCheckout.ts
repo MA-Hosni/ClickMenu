@@ -657,7 +657,7 @@ export function useDineInCheckout({
     tableToken,
     session: observed?.session,
     claim: observed?.state === "owner" ? observed.claim : undefined,
-    refreshContext: (target?: number) => refreshContext(observed?.state === "changed" ? "review" : "update", target),
+    refreshContext: (target?: number) => refreshContext(target === undefined && observed?.state === "changed" ? "review" : "update", target),
     pendingStatus: activeState.pendingStatus,
     pending: activeState.pending,
     completedOrderId: activeState.completedOrderId,
@@ -666,6 +666,8 @@ export function useDineInCheckout({
     notes: activeState.notes,
     setNotes,
     receipt: activeState.receipt,
+    // Only this tab's validated checkout response grants the private receipt view.
+    privateReceipt: !!activeState.receipt && !activeState.receiptAcknowledged,
     receiptAcknowledged: activeState.receiptAcknowledged,
     receiptAckError: activeState.receiptAckError,
     orderHistory: activeState.orderHistory,
