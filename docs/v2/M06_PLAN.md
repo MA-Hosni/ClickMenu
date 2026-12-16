@@ -237,4 +237,6 @@ C1–C7 are independently accepted. [F3](m06-f3/README.md#post-review-coderabbit
 
 C8 independently accepted. [M06-F4](m06-f4/README.md) merged in [#68](https://github.com/MA-Hosni/ClickMenu/pull/68) at 3c6e71281076fd2c13baf5f604d7aa9681fa9677. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49876594735). M06-F is complete.
 
-**Next action.** Review the [integrated audit](m06-g1/README.md) and [eight findings](m06-g1/FINDINGS.md) independently. S9 and S10 await evidence review and any approved corrections. M06-G remains open.
+[G1](m06-g1/README.md) independently accepted and merged in [#69](https://github.com/MA-Hosni/ClickMenu/pull/69) at b08f7eca18ae0d9ad2ef661b81bba3adf6d62894. [Main CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49889666563).
+
+**Next action.** Independently review the [G2 corrections and measurements](m06-g2/README.md) against the [eight G1 findings](m06-g1/FINDINGS.md). S9 and S10 await independent approval. M06-G remains open, G3 pending and M07 unopened.
