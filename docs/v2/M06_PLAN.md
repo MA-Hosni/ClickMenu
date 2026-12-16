@@ -239,4 +239,6 @@ C8 independently accepted. [M06-F4](m06-f4/README.md) merged in [#68](https://gi
 
 [G1](m06-g1/README.md) independently accepted and merged in [#69](https://github.com/MA-Hosni/ClickMenu/pull/69) at b08f7eca18ae0d9ad2ef661b81bba3adf6d62894. [Main CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49889666563).
 
-**Next action.** [G2](m06-g2/README.md) independently accepted and merged in #70. Review [G3 measurements](m06-g3/ACCEPTANCE.md) and [four P2 findings](m06-g3/FINDINGS.md) before approving corrective work. Keep S9, S10 and M06 open through independent verification and [manual checks](m06-g3/MANUAL_CHECKS.md). Preserve all M07 gates.
+[G2](m06-g2/README.md) independently accepted and merged in #70. Independent review accepted the [G3 audit findings](m06-g3/FINDINGS.md) submitted in [#71](https://github.com/MA-Hosni/ClickMenu/pull/71). All four P2 defects remain open.
+
+**Next action.** Await authorization for a separate corrective follow-up on G3-01 through G3-04. Final M06 acceptance requires those corrections, a repeat of the [asset-backed checks](m06-g3/ACCEPTANCE.md) and the outstanding [manual verification](m06-g3/MANUAL_CHECKS.md). S9, S10 and M06 remain open. M07 has not started. Preserve all M07 gates.
