@@ -2,6 +2,15 @@
 
 ## Live checkpoint
 
+**M06-F4 · C8 implemented and awaiting independent review.** C1–C7 are independently accepted. [F3](m06-f3/README.md#post-review-coderabbit-corrections) merged in [#67](https://github.com/MA-Hosni/ClickMenu/pull/67) at d0675feb9db3df0d27f255f9ad011d339bf2688d, including private receipt recovery after ownership transfer, ticket-based cancellation reconciliation and deterministic polling tests. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49839899976).
+
+- [Payment confirmation gallery, geometry and authority matrix](m06-f4/README.md). On the English 375 × 820 fixture, space below the last action fell from 676px to 23px. A visible Close finishes the interaction. Only Order Again requests a restart.
+- Reuse the existing table lock, previous-generation proof and exact pending/completion comparisons. A dismissed attempt cannot report a late failure on reopening. A missing marker cannot turn a malformed payment response into a fresh start. Rate-limited automatic reads preserve the limited acknowledgement.
+- Local evidence includes 25 new C8 Chrome tests, 10 retained fresh-start and restart cases, five localized dismissals and 54 focused F3 cases. All 368 browser tests and 580 unit tests passed. TypeScript, ESLint, isolated production build, private source-map guard and all six disposable PostgreSQL 17 suites passed. The Windows schema runner skips the Linux-only interactive admin CLI.
+- Next action is independent C8 review of proof isolation, dismissal versus deliberate restart, recovery and the visual matrix. Check physical safe areas, browser chrome, touch and assistive technology separately. M06-F stays open. Do not begin M06-G.
+
+## Historical M06-F3 review checkpoint · subsequently accepted in #67
+
 **M06-F3 · C5 and C6 accepted within reviewed scope. Final approval reopened for private receipt recovery and C7 command reconciliation.** [F2 cart and checkout](m06-f2/README.md) and C4 were independently accepted and merged in [#66](https://github.com/MA-Hosni/ClickMenu/pull/66) at fd40b195ab684b0b89d8cc328537eb90530a9f2b. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49780453509).
 
 - Review [the action matrix, rendered comparisons and validation](m06-f3/README.md). Check one-tap read-only Bill, retained selections, authority changes, stale confirmation, loss of request acknowledgement and whole-session totals across pages. Confirm the F2 recovery experience remains separate.

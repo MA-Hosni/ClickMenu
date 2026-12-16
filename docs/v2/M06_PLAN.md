@@ -233,4 +233,6 @@ The owner approved explicit initialization of a **missing** restaurant_settings 
 
 [F2 cart and checkout](m06-f2/README.md) and C4 were independently accepted and merged in [#66](https://github.com/MA-Hosni/ClickMenu/pull/66) at fd40b195ab684b0b89d8cc328537eb90530a9f2b. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49780453509).
 
-**Next action.** Independently re-review [private receipt recovery, cancellation identity and deterministic tests](m06-f3/README.md#post-review-coderabbit-corrections). C5 and C6 were accepted within reviewed scope. Receipt access after transfer and C7 reconciliation have reopened final F3 review. Preserve C1–C4 and the accepted administration surfaces. F4 payment confirmation and restart (C8) remains open and requires separate authorization.
+C1–C7 are independently accepted. [F3](m06-f3/README.md#post-review-coderabbit-corrections) merged in [#67](https://github.com/MA-Hosni/ClickMenu/pull/67) at d0675feb9db3df0d27f255f9ad011d339bf2688d, including private receipt recovery after ownership transfer, ticket-based cancellation reconciliation and deterministic polling tests. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49839899976).
+
+**Next action.** Independently review [M06-F4 · C8](m06-f4/README.md) including the compact paid sheet, safe dismissal, proof boundary and deliberate restart across tabs. M06-F remains open. M06-G has not started.

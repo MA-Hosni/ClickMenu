@@ -4,7 +4,7 @@ import { SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { Check, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import type { CartItem, Catalog, Language } from "../../../lib/types";
 import { formatTndPrice } from "../../../lib/money";
 import { pickText } from "../../../lib/text";
@@ -56,7 +56,35 @@ export default function DineInCheckout({
   tableLabel?: string;
   intakeEnabled?: boolean;
 }) {
-  const [restartError, setRestartError] = useState("");
+  const inFlight = useRef<{ dismissed: boolean } | null>(null);
+  const [restarting, setRestarting] = useState(false);
+  const [restartFailed, setRestartFailed] = useState(false);
+
+  if (restartFailed && !checkout.paid) setRestartFailed(false);
+
+  function dismiss() {
+    if (inFlight.current) inFlight.current.dismissed = true;
+    setRestartFailed(false);
+    onClose();
+  }
+
+  async function restart() {
+    if (inFlight.current) return;
+    const attempt = { dismissed: false };
+    inFlight.current = attempt;
+    setRestartFailed(false);
+    setRestarting(true);
+    try {
+      const fresh = await checkout.orderAgain();
+      if (attempt.dismissed) return;
+      if (fresh) onClose();
+      else if (fresh === false) setRestartFailed(true);
+    } finally {
+      inFlight.current = null;
+      setRestarting(false);
+    }
+  }
+
   const t = copy[language];
   const totals = reconcileDineInCart(cart, catalog.items);
   const { pending, submitState, pendingStatus } = checkout;
@@ -182,29 +210,35 @@ export default function DineInCheckout({
         language={language}
         finalFocus={finalFocus}
         open={open}
-        onClose={onClose}
-        label={t.paidThanks}
+        onClose={dismiss}
+        label={t.paidTitle}
         closeLabel={t.close}
         drawer
+        compact
       >
-        <section className="grid gap-5 p-5 sm:p-7">
-          <div className="flex items-center justify-between gap-3">
-            <div role="status">
-              <h2 className="text-2xl leading-tight">{t.paidThanks}</h2>
+        <section className="grid gap-5 p-[min(6vw,1.875rem)] text-center">
+          <div role="status" className="grid justify-items-center gap-2">
+            <Check aria-hidden="true" className="size-7 shrink-0 text-primary" />
+            <div>
+              <h2 className="text-[1.75rem] leading-tight">{t.paidTitle}</h2>{" "}
+              <p className="mt-2 text-balance leading-normal">{t.paidMessage}</p>
             </div>
-            {closeButton}
           </div>
-          <Button
-            className="min-h-12 rounded-full text-base"
-            disabled={!checkout.ready}
-            onClick={async () => {
-              if (await checkout.orderAgain()) onClose();
-              else setRestartError(t.dineErrorUnavailable);
-            }}
-          >
-            {t.orderAgain}
-          </Button>
-          {restartError && <p role="alert">{restartError}</p>}
+          {restartFailed && <p role="alert">{t.restartFailed}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button className="min-h-12! min-w-[min(100%,7rem)] flex-auto rounded-full text-base" onClick={dismiss}>{t.close}</Button>
+            <Button
+              variant="ghost"
+              className="min-h-12! min-w-0 flex-auto rounded-full text-base text-primary aria-disabled:opacity-60"
+              focusableWhenDisabled
+              disabled={!checkout.ready || restarting}
+              aria-label={t.orderAgain}
+              aria-busy={restarting}
+              onClick={restart}
+            >
+              {restarting ? <span role="status">{t.restarting}</span> : t.orderAgain}
+            </Button>
+          </div>
         </section>
       </Modal>
     );

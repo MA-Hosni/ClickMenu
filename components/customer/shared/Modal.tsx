@@ -22,6 +22,7 @@ export default function Modal({
   language,
   closeLabel,
   drawer = false,
+  compact = false,
   finalFocus,
 }: {
   open: boolean;
@@ -31,6 +32,7 @@ export default function Modal({
   language: Language;
   closeLabel: string;
   drawer?: boolean;
+  compact?: boolean;
   finalFocus?: () => HTMLElement | null;
 }) {
   const locale = { lang: language, dir: language === "ar" ? "rtl" : "ltr" };
@@ -58,7 +60,9 @@ export default function Modal({
           side="right"
           showCloseButton={false}
           closeLabel={closeLabel}
-          className="h-dvh max-h-dvh w-[min(500px,100%)] max-w-none! overflow-y-auto! rounded-none! border-0! bg-background! text-foreground! shadow-none!"
+          className={compact
+            ? "top-auto! bottom-0! h-auto! max-h-dvh w-[min(27rem,100%)] max-w-none! overflow-y-auto! rounded-t-2xl! border-0! bg-background! text-foreground! shadow-none!"
+            : "h-dvh max-h-dvh w-[min(500px,100%)] max-w-none! overflow-y-auto! rounded-none! border-0! bg-background! text-foreground! shadow-none!"}
         >
           <SheetTitle render={<span />} className="sr-only">{label}</SheetTitle>
           {content}

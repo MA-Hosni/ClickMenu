@@ -215,6 +215,9 @@ export function useDineInCheckout({
         }
         const { state, claim, session, orderingEnabled, paid, restart: marker, restarted, submitted } = await response.json();
         if (version !== sequence.current) return;
+        if ((paid !== undefined && typeof paid !== "boolean") ||
+            (paid && (typeof marker !== "string" || !/^[a-f0-9]{64}$/.test(marker))))
+          throw new Error("Invalid payment confirmation");
         if (restart && !paid && state !== "other" &&
             (!["available", "unowned", "owner"].includes(state) || typeof claim !== "string" || !/^[a-f0-9]{64}$/.test(claim)))
           return false;
@@ -246,8 +249,12 @@ export function useDineInCheckout({
         return !paid;
       });
     } catch {
+      if (version !== sequence.current) return;
       if (restart) return false;
-      if (version === sequence.current) setContext(current => {
+      const throttled = Date.now() < retryAt.current;
+      setContext(current => {
+        // A suppressed poll has no new evidence about the retired proof.
+        if (current?.token === tableToken && current.restart && throttled) return current;
         if (current?.token === tableToken && current.state === "unavailable") return current;
         const previousClaim = current?.token === tableToken ? current.claim ?? current.previousClaim : undefined;
         return { token: tableToken, state: "unavailable", previousClaim };

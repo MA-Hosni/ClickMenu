@@ -7417,3 +7417,316 @@ test("F3 private fresh owner has no previous receipt and sees only the replaceme
     await replacement.context.close()
   }
 })
+
+const paidScreens = [
+  ["en", 320, 720],
+  ["fr", 320, 720],
+  ["ar", 320, 720],
+  ["en", 375, 820],
+  ["fr", 375, 820],
+  ["ar", 375, 820],
+  ["ar", 390, 844],
+  ["fr", 430, 900],
+  ["en", 768, 1024],
+  ["ar", 1024, 768],
+  ["fr", 1280, 860],
+  ["en", 1440, 940],
+  ["en", 568, 270],
+  ["fr", 320, 720, 2],
+]
+async function completion(isolated, lang = "en", w = 375, h = 820, scale = 1) {
+  const flow = {
+    state: { state: "available", paid: true, restart: "e".repeat(64), session: null },
+    reads: 0,
+    restarts: 0,
+  }
+  await isolated.context.route("**/api/dine-in/context", (r) => {
+    assert.equal(r.request().method(), "POST")
+    if (r.request().postDataJSON().restart) {
+      assert.equal(r.request().postDataJSON().restart, flow.state.restart)
+      flow.restarts++
+      if (flow.respond) return flow.respond(r)
+    } else flow.reads++
+    return r.fulfill({ json: flow.state })
+  })
+  const { page, dialog } = await discovery(isolated, lang, w, h, "normal", "/browser-test/discovery")
+  const now = new Date("2026-12-16T14:00:00Z")
+  await page.clock.install({ time: now })
+  await page.clock.pauseAt(new Date(now.getTime() + 60000))
+  await page.reload()
+  if (scale === 2) await page.evaluate(() => (document.documentElement.style.fontSize = "32px"))
+  const opener = page.locator("button.fixed")
+  await opener.press("Enter")
+  await page.clock.runFor(300)
+  await expect(dialog).toBeVisible()
+  const close = dialog.getByRole("button", {
+    name: { en: "Close", fr: "Fermer", ar: "إغلاق" }[lang],
+    exact: true,
+  })
+  const again = dialog.getByRole("button", {
+    name: { en: "Order again", fr: "Commander à nouveau", ar: "اطلب مجددًا" }[lang],
+    exact: true,
+  })
+  await expect(again).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  return { flow, page, dialog, opener, again, close }
+}
+
+test("F4 single flight across mixed activations and dismissal", async ({ isolated }) => {
+  const { flow, page, dialog, opener, again, close } = await completion(isolated)
+  const gate = Promise.withResolvers()
+  flow.respond = async (r) => {
+    await gate.promise
+    return r.abort()
+  }
+  await again.press("Enter")
+  await expect.poll(() => flow.restarts).toBe(1)
+  await again.evaluate((b) => b.click())
+  await close.press("Enter")
+  await page.clock.runFor(300)
+  await opener.press("Enter")
+  await page.clock.runFor(300)
+  try {
+    await expect(again).toBeDisabled({ timeout: 1000 })
+  } finally {
+    gate.resolve()
+  }
+  await expect(again).toBeEnabled()
+  await expect(dialog.getByRole("alert")).toHaveCount(0)
+  assert.equal(flow.restarts, 1)
+})
+test("F4 restart failure is scoped to the open confirmation", async ({ isolated }) => {
+  const { flow, page, dialog, opener, again } = await completion(isolated)
+  flow.respond = (r) => r.abort()
+  await again.press("Enter")
+  await expect(dialog.getByRole("alert")).toBeVisible()
+
+  await page.keyboard.press("Escape")
+  await page.clock.runFor(300)
+  await page.getByRole("combobox").selectOption("fr")
+  await opener.press("Enter")
+  await page.clock.runFor(300)
+  await expect(dialog).toContainText("Paiement")
+  await expect(dialog.getByRole("alert")).toHaveCount(0, { timeout: 1000 })
+  assert.equal(flow.restarts, 1)
+})
+test("F4 malformed restart cannot replace proof or announce success", async ({ isolated }) => {
+  const { flow, dialog, again } = await completion(isolated)
+  flow.respond = (r) => r.fulfill({ json: { paid: true } })
+  await again.press("Enter")
+  await expect(dialog.getByRole("alert")).toBeVisible({ timeout: 1500 })
+  await expect(again).toBeEnabled()
+  assert.equal(flow.restarts, 1)
+})
+for (const args of paidScreens) {
+  const [lang, w, , scale] = args
+  test("F4 reachable localized actions " + lang + w + (scale ? " enlarged" : ""), async ({ isolated }) => {
+    const { page, dialog, close, again, flow, opener } = await completion(isolated, ...args)
+    const saved = () => page.evaluate(() => JSON.stringify(localStorage))
+    const before = await saved(),
+      reads = flow.reads
+    await expect(dialog).toHaveAccessibleName(await dialog.locator("h2").innerText())
+    await expect(dialog.locator("[data-modal-inner]")).toBeFocused()
+    await expect(dialog.locator("button")).toHaveCount(2)
+    await expect(dialog.locator(".money,article,a")).toHaveCount(0)
+    await noPageOverflow(page)
+    assert.equal(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth), 0)
+    for (const [key, target] of [
+      ["Tab", close],
+      ["Tab", again],
+      ["Shift+Tab", close],
+      ["Shift+Tab", again],
+    ]) {
+      await page.keyboard.press(key)
+      await page.clock.runFor(40)
+
+      await expect(target).toBeFocused()
+      const rect = await target.boundingBox()
+      assert.ok(rect.height >= 44 && rect.width >= 44)
+      await expect(target).toBeInViewport({ ratio: 0.99 })
+    }
+    await page.keyboard.press("Escape")
+    await page.clock.runFor(400)
+    await expect(opener).toBeFocused()
+    assert.equal(await saved(), before)
+    assert.equal(flow.reads, reads)
+    assert.equal(flow.restarts, 0)
+    assert.equal(isolated.requests.length, 0)
+  })
+}
+const freshTable = { state: "available", orderingEnabled: true, claim: "a".repeat(64) }
+test("F4 backdrop then rapid restart gets one fresh context without checkout", async ({ isolated }) => {
+  const { page, flow, opener, dialog, again } = await completion(isolated, "en", 1280, 860)
+  await page.mouse.click(6, 10)
+  await page.clock.runFor(400)
+  await expect(dialog).toHaveCount(0)
+  assert.equal(flow.restarts, 0)
+
+  await opener.press("Enter")
+  await page.clock.runFor(300)
+  flow.respond = (r) => r.fulfill({ json: freshTable })
+  await doublePress(again)
+  await expect(page.getByRole("button", { name: "Add Shakshuka" })).toBeVisible()
+  await page.clock.runFor(400)
+  await expect(dialog).toHaveCount(0)
+  assert.equal(flow.restarts, 1)
+  assert.equal(isolated.requests.length, 0)
+  assert.ok(await page.evaluate(() => document.activeElement.closest("#menu") !== null))
+})
+test("F4 throttled restart respects backoff and requires another activation", async ({ isolated }) => {
+  const { page, flow, again, dialog } = await completion(isolated, "fr", 320, 720)
+  flow.respond = (r) => r.fulfill({ status: 429, headers: { "Retry-After": "6" }, json: {} })
+  await again.press("Enter")
+  await expect(dialog.getByRole("alert")).toContainText("paiement")
+
+  await page.clock.runFor(3000)
+  await again.press("Enter")
+  await expect(dialog.getByRole("alert")).toHaveCount(1)
+  await page.clock.runFor(6200)
+  assert.equal(flow.restarts, 1)
+  flow.respond = (r) => r.fulfill({ json: freshTable })
+  await again.press("Enter")
+  await expect(page.locator("#menu article").first().locator("button")).toHaveCount(2)
+  await page.clock.runFor(400)
+  await expect(dialog).toHaveCount(0)
+  assert.equal(flow.restarts, 2)
+  assert.equal(isolated.requests.length, 0)
+})
+test("F4 offline and reconnect with explicit restart", async ({ isolated }) => {
+  const { page, flow, again, dialog } = await completion(isolated, "ar", 375, 820)
+  await isolated.context.setOffline(true)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false)
+  await again.press("Enter")
+  await expect(dialog.getByRole("alert")).toContainText("الدفع")
+
+  assert.equal(flow.restarts, 0)
+  const baseline = flow.reads
+  await isolated.context.setOffline(false)
+  await expect.poll(() => flow.reads).toBe(baseline + 1)
+  flow.respond = (r) => r.fulfill({ json: freshTable })
+  await again.press("Enter")
+  await expect(page.locator("#menu article").first().locator("button")).toHaveCount(2)
+  await page.clock.runFor(400)
+  await expect(dialog).toHaveCount(0)
+  assert.equal(flow.restarts, 1)
+  assert.equal(isolated.requests.length, 0)
+})
+test("F4 replacement during restart offers only current read-only work", async ({ isolated }) => {
+  const { page, flow, again, dialog } = await completion(isolated)
+  const gate = Promise.withResolvers()
+  flow.respond = async (r) => {
+    await gate.promise
+    const v = visitFixture(1)
+    return r.fulfill({
+      json: {
+        state: "other",
+        session: {
+          count: 1,
+          page: 0,
+          accepted: 0,
+          pending: v.pending,
+          requested: false,
+          rounds: [{ ...v.rounds[0], cancel: undefined }],
+        },
+      },
+    })
+  }
+  await again.press("Enter")
+  await expect(again).toBeDisabled()
+
+  gate.resolve()
+  const nav = page.locator("nav.fixed button")
+  await expect(nav).toHaveCount(2)
+  await page.clock.runFor(400)
+  await expect(dialog).toHaveCount(0)
+
+  await nav.last().press("Enter")
+  await page.clock.runFor(400)
+  await expect(dialog).toContainText("Shakshuka")
+  await expect(dialog.locator("a,textarea")).toHaveCount(0)
+  await expect(dialog).not.toContainText("Payment received")
+
+  assert.equal(flow.restarts, 1)
+  assert.equal(isolated.requests.length, 0)
+})
+test("F4 delayed response after table navigation cannot change the new table", async ({ isolated }) => {
+  const { page, flow, again, dialog } = await completion(isolated)
+  const gate = Promise.withResolvers()
+  flow.respond = async (r) => {
+    await gate.promise
+    return r.abort()
+  }
+  await again.press("Enter")
+  await expect.poll(() => flow.restarts).toBe(1)
+  flow.state = freshTable
+  await page.goto("/browser-test/discovery?second=1")
+  await expect(page.getByRole("button", { name: "Add Shakshuka" })).toBeVisible()
+  gate.resolve()
+  await page.clock.runFor(400)
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator("button.fixed")).toHaveCount(0)
+  assert.equal(flow.restarts, 1)
+  assert.equal(isolated.requests.length, 0)
+})
+test("F4 late stale-tab restart rereads the surviving draft", async ({ isolated }) => {
+  const { page, flow, again, dialog } = await completion(isolated)
+  const { page: a } = await discovery(isolated, "en", 375, 820, "normal", "/browser-test/discovery")
+  await a.locator("button.fixed").press("Enter")
+  flow.respond = (r) => r.fulfill({ json: { ...freshTable, restarted: true, submitted: false } })
+  await visitButton(a, "Order again").press("Enter")
+  await a.getByRole("button", { name: "Add Iced latte" }).press("Enter")
+  await expect(a.locator("button.fixed")).toBeVisible()
+  const gate = Promise.withResolvers()
+  flow.respond = async (r) => {
+    await gate.promise
+    return r.fulfill({ json: freshTable })
+  }
+  await again.press("Enter")
+  await expect.poll(() => flow.restarts).toBe(2)
+  const before = await page.evaluate(() => JSON.stringify(localStorage))
+  gate.resolve()
+  await expect(page.locator("button.fixed")).toBeVisible()
+  await page.clock.runFor(300)
+  await page.locator("button.fixed").press("Enter")
+  await page.clock.runFor(300)
+  await expect(dialog).toContainText("Iced latte")
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), before)
+
+  assert.equal(flow.restarts, 2)
+  assert.equal(isolated.requests.length, 0)
+})
+test("F4 transient storage loss blocks restart before requesting context", async ({ isolated }) => {
+  const { page, flow, dialog, again } = await completion(isolated)
+  await page.evaluate(() => {
+    window.restoreStorage = Object.getOwnPropertyDescriptor(window, "localStorage")
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get() {
+        throw Error()
+      },
+    })
+  })
+  await again.press("Enter")
+  await expect(dialog.getByRole("alert")).toContainText("payment is confirmed")
+  assert.equal(flow.restarts, 0)
+  await page.evaluate(() => {
+    Object.defineProperty(window, "localStorage", window.restoreStorage)
+  })
+  flow.respond = (r) => r.fulfill({ json: freshTable })
+  await again.press("Enter")
+  await expect(page.getByRole("button", { name: "Add Shakshuka" })).toBeVisible()
+  assert.equal(flow.restarts, 1)
+  assert.equal(isolated.requests.length, 0)
+})
+test("F4 long backoff keeps paid acknowledgement across a suppressed poll", async ({ isolated }) => {
+  const { page, flow, dialog, again } = await completion(isolated)
+  const reads = flow.reads
+  flow.respond = (r) => r.fulfill({ status: 429, headers: { "Retry-After": "60" }, json: {} })
+  await again.press("Enter")
+  await expect(dialog.getByRole("alert")).toContainText("payment is confirmed")
+  await page.clock.runFor(16000)
+  await expect(again).toBeVisible({ timeout: 1200 })
+  assert.equal(flow.reads, reads)
+  assert.equal(flow.restarts, 1)
+  assert.equal(isolated.requests.length, 0)
+})

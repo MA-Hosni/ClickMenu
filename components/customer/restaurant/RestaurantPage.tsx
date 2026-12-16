@@ -50,6 +50,7 @@ export default function RestaurantPage({
     storefrontReady: !storefront.loading && !storefront.error,
   });
   const orderTotals = reconcileDineInCart(storefront.cart, storefront.catalog.items);
+  const floatingAction = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
   const menu = useRef<HTMLElement>(null);
   function show(view: VisitDestination) {
@@ -123,6 +124,7 @@ export default function RestaurantPage({
       </div>
       {!viewer && !shared && dineInMode && (storefront.cart.length > 0 || dineInCheckout.paid || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0) && !destination && (
         <Button variant="unstyled"
+          ref={floatingAction}
           className="fixed bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-4.25 bg-primary text-primary-foreground py-3 pe-5 ps-3 border border-primary-edge rounded-[50px] min-w-90 text-[0.875rem] shadow-[0_5px_25px_var(--shadow-color)] motion-safe:active:translate-y-px [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:w-[90%] [@media(max-width:760px)]:max-w-105 [@media(max-width:760px)]:bottom-[calc(1rem+env(safe-area-inset-bottom))] [@media(max-width:760px)]:gap-3 [@media(max-width:760px)]:text-[0.8125rem] print:hidden"
           onClick={() => show("cart")}
         >
@@ -159,7 +161,7 @@ export default function RestaurantPage({
         intakeEnabled={intakeEnabled}
         onRefreshCatalog={storefront.retry}
         finalFocus={() => trigger.current?.isConnected && trigger.current !== document.body
-          ? trigger.current : menu.current?.querySelector<HTMLButtonElement>("#menu button:not(:disabled)") ?? null}
+          ? trigger.current : floatingAction.current ?? menu.current?.querySelector<HTMLButtonElement>("#menu button:not(:disabled)") ?? null}
         open={!!destination}
         destination={destination ?? "cart"}
         navigate={navigate}
