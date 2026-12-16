@@ -165,27 +165,27 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
   }
 
   return (
-    <main className="mx-auto min-h-screen w-[min(760px,90%)] pt-6 pb-18">
-      <header className="flex items-center justify-between border-b border-border pb-5">
+    <main className="mx-auto min-h-screen [overflow-wrap:anywhere] @container w-[min(760px,90%)] pt-6 pb-18">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 border-b border-border pb-5">
         <Link
-          className="inline-flex min-h-11 items-center gap-2.25 whitespace-nowrap font-serif text-[1.875rem] font-semibold tracking-[-0.04em] [@media(max-width:1100px)]:text-[1.625rem] [@media(max-width:760px)]:gap-0.5 [@media(max-width:760px)]:text-[1.375rem] [@media(min-width:0px)_and_(max-width:350px)]:text-[1.25rem] arabic:tracking-[normal] arabic:leading-[1.35]"
+          className="inline-flex min-h-11 items-center gap-2.25 max-w-full font-serif text-[1.875rem] font-semibold tracking-[-0.04em] [@media(max-width:1100px)]:text-[1.625rem] [@media(max-width:760px)]:gap-0.5 [@media(max-width:760px)]:text-[1.375rem] [@media(min-width:0px)_and_(max-width:350px)]:text-[1.25rem] arabic:tracking-[normal] arabic:leading-[1.35]"
           href="/"
         >
           The Hood
         </Link>
         <Link className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" href="/menu">{t.menu}</Link>
       </header>
-      <section className="mx-auto mt-[clamp(48px,10vh,100px)] w-[min(560px,100%)] rounded-[16px] border border-border bg-card p-[clamp(24px,6vw,48px)] shadow-[0_18px_52px_var(--shadow-color)]" aria-live="polite">
+      <section className="mx-auto mt-[clamp(48px,10vh,100px)] @max-[14rem]:mt-4 @max-[14rem]:px-3 w-[min(560px,100%)] rounded-[16px] border border-border bg-card p-[clamp(24px,6vw,48px)] shadow-[0_18px_52px_var(--shadow-color)]" aria-live="polite">
         <p className="eyebrow">{t.trackingEyebrow}</p>
-        <h1 className="mt-2 mb-6.5 text-[clamp(2rem,7vw,3.25rem)] leading-[1.05]">{t.trackingTitle}</h1>
+        <h1 className="mt-2 mb-6.5 hyphens-auto text-[clamp(2rem,7vw,3.25rem)] leading-[1.05]">{t.trackingTitle}</h1>
         {status ? (
           <>
-            <p className="flex justify-between gap-5 border-b border-border py-3.5">
-              {t.trackingReference}: <strong className="tracking-[0.08em]">#{status.orderReference}</strong>
+            <p className="flex flex-wrap justify-between gap-x-5 gap-y-1 border-b border-border py-3.5">
+              {t.trackingReference}: <strong dir="ltr" className="ms-auto tracking-[0.08em]">#{status.orderReference}</strong>
             </p>
-            <p className="flex justify-between gap-5 border-b border-border py-3.5">
+            <p className="flex flex-wrap justify-between gap-x-5 gap-y-1 border-b border-border py-3.5">
               <span>{t.trackingCurrentStatus}</span>
-              <strong className="text-end">{statusLabel}</strong>
+              <strong className="ms-auto">{statusLabel}</strong>
             </p>
             {status.status === "rejected" || status.status === "cancelled" ? (
               <p className="my-6 rounded-lg border-s-4 border-s-primary bg-surface-warm p-4">{t[STATUS_LABEL[language][status.status]]}</p>

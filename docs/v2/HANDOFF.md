@@ -2,6 +2,15 @@
 
 ## Live checkpoint
 
+**M06-G2 · Eight corrections implemented, pending independent review.** [G1](m06-g1/README.md) independently accepted and merged in [#69](https://github.com/MA-Hosni/ClickMenu/pull/69) at b08f7eca18ae0d9ad2ef661b81bba3adf6d62894. [Main CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49889666563).
+
+- G1-01/02 contain the footer and tracking at 320px. G1-03/06 give search a 4.69:1 hint and one composite outline. G1-04/05 isolate numeric intervals and international phone groups. G1-07 restores explicit Retry focus without moving passive focus. G1-08 reflows enlarged financial receipt headings.
+- Local validation passed 27 focused checks, 55 integrated audit scenarios (119 measurements), all 395 browser tests and 580 unit tests. TypeScript, lint, isolated production build, private map protection, drift, dependency audits and six disposable PostgreSQL 17 suites passed, including three, four and five migration stages. Windows skips the Linux-only interactive CLI. No G1 evidence changed.
+- CSS root enlargement and Chrome forced colors are emulated. Keep physical keyboards, real browser zoom, safe areas, native sharing, screen readers and the existing release gates open.
+- **Next action.** Independently review the [G2 corrections and measurements](m06-g2/README.md) against the [eight G1 findings](m06-g1/FINDINGS.md). S9 and S10 await independent approval. M06-G remains open, G3 pending and M07 unopened.
+
+## Historical M06-G1 checkpoint · accepted in #69
+
 **M06-G1 · Audit performed, awaiting review.** C8 independently accepted. [M06-F4](m06-f4/README.md) merged in [#68](https://github.com/MA-Hosni/ClickMenu/pull/68) at 3c6e71281076fd2c13baf5f604d7aa9681fa9677. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49876594735). M06-F is complete.
 
 - 55 opt-in Chrome scenarios, 48 matched menu and queue views and 118 distinct captures. No application changes. Five P2 findings cover long-brand overflow, tracking reflow, search contrast, hours and mixed phone text. Three P3 findings cover focus presentation, retry focus and enlarged receipt headings.

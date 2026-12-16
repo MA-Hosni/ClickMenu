@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { Buffer } from "node:buffer";
 import { test as base, expect } from "@playwright/test";
 import { registerAudit } from "./integrated-quality.mjs";
+import { registerQuality } from "./quality-regressions.mjs";
 
 const baseURL = process.env.CLICKMENU_CHECKOUT_BROWSER_BASE_URL;
 if (!/^http:\/\/127\.0\.0\.1:\d+$/u.test(baseURL ?? ""))
@@ -7737,7 +7738,8 @@ test("F4 long backoff keeps paid acknowledgement across a suppressed poll", asyn
   assert.equal(isolated.requests.length, 0)
 })
 
-if (process.env.CLICKMENU_G1_AUDIT === "1") {
+registerQuality({ test, expect, discovery, workspace, historyFixture, baseURL, firstOrderId, trackingToken })
+if (process.env.CLICKMENU_G1_AUDIT === "1" || process.env.CLICKMENU_G2 === "matrix") {
   registerAudit({
     test, expect, serviceQueue, discovery, workspace, menuService, historyFixture, settingsFixture,
     cartFixture, pair, baseURL, firstOrderId, trackingToken, visitFixture, visitPage,

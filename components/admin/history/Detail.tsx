@@ -31,10 +31,10 @@ export default function Detail({
         dir={language === "ar" ? "rtl" : "ltr"}
         closeLabel={t.close}
         finalFocus={opener}
-        className="w-full bg-admin-surface font-sans text-sm text-admin-ink [overflow-wrap:anywhere] sm:w-[34rem]"
+        className="@container w-full bg-admin-surface font-sans text-sm text-admin-ink [overflow-wrap:anywhere] sm:w-[34rem]"
       >
-        <div className="max-h-[28dvh] shrink-0 overflow-auto border-b border-admin-line px-5 pb-3 pe-20 pt-[max(1.25rem,env(safe-area-inset-top))]">
-          <SheetTitle className="font-sans text-xl font-semibold">
+        <div className="max-h-[28dvh] shrink-0 overflow-auto border-b border-admin-line px-[min(1.25rem,20px)] pb-3 pe-20 pt-[max(1.25rem,env(safe-area-inset-top))] @max-[18rem]:mt-[max(4rem,env(safe-area-inset-top))] @max-[18rem]:max-h-[min(calc(5.25rem+1px),32dvh)] @max-[18rem]:pe-[min(1.25rem,20px)] @max-[18rem]:pt-0">
+          <SheetTitle className="font-sans text-xl font-semibold @max-[18rem]:leading-[1.4]">
             <bdi>{record?.label}</bdi>
           </SheetTitle>
           <p className="text-admin-muted">
