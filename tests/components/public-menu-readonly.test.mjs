@@ -29,11 +29,12 @@ describe("public read-only menu", () => {
   it("renders localized option names and prices read-only when ordering is unavailable", () => {
     assert.match(menuSection, /orderingEnabled=\{orderingEnabled\}/u);
     assert.match(itemDetails, /\{item\.options\.length > 0 && \(/u);
-    assert.match(itemDetails, /orderingEnabled\s*\?\s*item\.options\.map/u);
-    assert.match(itemDetails, /item\.options\.map\(\(option\) => \(\s*<div/u);
+    assert.match(itemDetails, /const OptionRow = orderingEnabled \? "label" : "div"/u);
+    assert.match(itemDetails, /item\.options\.map\(\(option\) => \(\s*<OptionRow/u);
+    assert.match(itemDetails, /orderingEnabled && \(\s*<input\s+type="checkbox"/u);
     assert.match(itemDetails, /pickText\(option\.label, language\)/u);
     assert.match(itemDetails, /formatTndPrice\(option\.price, language\)/u);
-    assert.match(itemDetails, /\{orderingEnabled && <div className="mt-7/u);
+    assert.match(itemDetails, /option\.price === 0 \? \(\s*t\.included/u);
   });
 
   it("keeps public dish details inspectable and exposes availability without cart controls", () => {
@@ -41,7 +42,7 @@ describe("public read-only menu", () => {
     assert.match(itemCard, /disabled=\{!item\.available && !canInspectUnavailable\}/u);
     assert.match(itemCard, /\{!orderingEnabled && !item\.available/u);
     assert.match(itemCard, /\{t\.sold\}/u);
-    assert.match(itemDetails, /!item\.available && \(/u);
+    assert.match(itemDetails, /!item\.available && <p [^>]+>\{t\.sold\}/u);
     assert.match(itemDetails, /\{t\.sold\}/u);
   });
 
@@ -50,6 +51,9 @@ describe("public read-only menu", () => {
     assert.match(restaurantPage, /if \(!dineInMode \|\|/u);
     assert.match(restaurantPage, /dineInMode && \(storefront\.cart\.length/u);
     assert.match(restaurantPage, /dineInMode && <DineInCheckout/u);
-    assert.match(itemDetails, /\{orderingEnabled && <div className="mt-7/u);
+    const actions = itemDetails.slice(itemDetails.lastIndexOf("{orderingEnabled && ("));
+    assert.match(actions, /aria-label=\{t\.dineDecrease\}/u);
+    assert.match(actions, /aria-label=\{t\.dineIncrease\}/u);
+    assert.match(actions, /onClick=\{onAdd\}/u);
   });
 });

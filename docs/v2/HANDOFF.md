@@ -2,7 +2,16 @@
 
 ## Live checkpoint
 
-**M06-E5 · Administration navigation · A8 awaiting independent re-review.** The owner independently accepted A12. [Settings #63](https://github.com/MA-Hosni/ClickMenu/pull/63) merged at c62b3cf82317eff3ec46504bd5744facfd9981fd. [Base CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49670010499).
+**M06-F1 · Menu discovery and customization · C1–C3 awaiting independent visual acceptance.** The owner accepted A8 including E5-R1. [PR #64](https://github.com/MA-Hosni/ClickMenu/pull/64) merged at f5f8bbc9c3f0fc2ce26c4a93471c0f03c6287095. [Post-merge CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49723248350). M06-E is complete.
+
+- Next action is independent [gallery review](m06-f1/README.md) against [C1–C3](M06_REGISTER.md). Compare the two crops, test keyboard traversal to Desserts and check 28.500 TND with egg, bread and quantity two. At 375×820 three dishes fit across all three languages. The first photo starts at 288px EN/FR and 298px AR.
+- Use the existing protected checkout and storage. Menu reads do not grant authority. Check read-only inspection, availability notices, slow and failed photos, focus return, distinct option sets and the short-screen footer. No new API, provider, migration, hosting or monitoring change.
+- Local validation passed with TypeScript, lint, 575 unit tests, 26 focused Chrome cases, 246 total isolated cases, isolated production build and private source-map guard. All six disposable PostgreSQL 17 suites passed, including disabled stages 3–5, rejection, replay, ownership, settlement races and rollback. The interactive Linux CLI rehearsal remains CI-only on Windows.
+- Await separate authorization for F2 cart and checkout, F3 contextual navigation and ownership, then F4 payment and restart. Preserve M06-G physical devices, zoom and assistive technology review, plus M07 shared-IP capacity, smoke discovery, hosted validation, Sentry server ingestion, private maps and symbolication. No automatic merge.
+
+## M06-E5 · Accepted and merged in #64
+
+The owner independently accepted A12. [Settings #63](https://github.com/MA-Hosni/ClickMenu/pull/63) merged at c62b3cf82317eff3ec46504bd5744facfd9981fd. [Base CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49670010499).
 
 - The owner accepted the visual direction and shell architecture of [PR #64](https://github.com/MA-Hosni/ClickMenu/pull/64). [E5-R1 evidence](m06-e5/README.md#e5-r1--editor-history-and-discard) covers six additional captures and the combined browser-history journeys. At 9ad107d discarding a second edit deleted a retained unpublished dish. Menu now recognizes drafts present on entry. Same-visit creation remains removable with its staged photo. The localized editor and exit dialog explain the distinction. No history interception.
 - Review the [31 captures and measurements](m06-e5/README.md) against [A8](M06_REGISTER.md). One navigation landmark serves the measured bottom bar and the collapsible sidebar. Operational entry and sign-in lead to Tables. Disabled deployments retain Menu entry, table management and four eligible destinations. Categories selects Menu and the QR alias retains management mode.
@@ -10,7 +19,7 @@
 - Inspect receipt and payment modal isolation, E4 rejected and throttled writes, session expiry and the same-key ordering retry. Keep M04-A, M04-B and M05 safeguards. No new subscriptions, automatic commands or hosted changes.
 - Original E5 validation passed with 575 unit tests, 24 focused E5 cases and 209 total isolated Chrome tests, TypeScript, ESLint, staged production build and private-map guard. All six disposable PostgreSQL 17 suites passed including three, four and five migration stages. Windows skips the interactive Linux CLI rehearsal. See the exact commit's Actions run for Linux results.
 - E5-R1 local validation passed with 14 focused cases including three existing safeguards, 220 total Chrome cases, 575 unit tests, TypeScript, lint, isolated production build and private-map guard. The first broad fix failed the existing same-visit cleanup test. The narrower fix passes both paths. PostgreSQL runs in CI for this follow-up.
-- Next action is independent A8 re-review of retained new and existing dishes, same-visit removal, raw values, photo restoration, failed publication and late navigation. Keep M06-E open and wait for separate authorization before M06-F. Preserve physical device, assistive technology, shared-IP capacity, smoke discovery and M07 server ingestion, private source-map and symbolication checks.
+- The owner accepted E5-R1 after independent re-review. See the live checkpoint above.
 
 ## Historical checkpoint · M06-E4
 

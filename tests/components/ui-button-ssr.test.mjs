@@ -129,14 +129,18 @@ describe("shared Button server rendering", () => {
         categories: [{ id: "all", label: "Everything" }],
         activeCategory: "all",
         label: "Menu",
+        moreLabel: "More categories",
+        firstLabel: "Back to first category",
         onSelect: () => {},
       }),
     );
     const classes = buttonClasses(markup);
 
     assert.match(markup, />Everything<\/button>/u);
-    assert.match(classes, /rounded-\[30px\]/u);
-    assert.match(classes, /bg-primary/u);
+    assert.match(markup, /aria-pressed="true"/u);
+    assert.match(classes, /border-b-2/u);
+    assert.match(classes, /border-primary/u);
+    assert.match(classes, /bg-primary-tint/u);
     assert.doesNotMatch(classes, /group\/button/u);
   });
 });

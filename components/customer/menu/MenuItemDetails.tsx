@@ -3,10 +3,9 @@
 import { Button } from "@/components/ui/button";
 
 import { Minus, Plus, X } from "lucide-react";
-import { cn } from "cn";
+
 import type { Language, MenuItem } from "../../../lib/types";
 import { formatTndPrice } from "../../../lib/money";
-import { formatPrice } from "../../../lib/cart";
 import { pickText } from "../../../lib/text";
 import { copy } from "../../../features/storefront/i18n/copy";
 import Modal from "../shared/Modal";
@@ -35,117 +34,112 @@ export default function MenuItemDetails({
 }) {
   const t = copy[language];
 
+  const OptionRow = orderingEnabled ? "label" : "div";
   return (
-    <Modal language={language} open={!!item} onClose={onClose} label={t.customize} closeLabel={t.close}>
+    <Modal
+      language={language}
+      open={!!item}
+      onClose={onClose}
+      label={item ? pickText(item.name, language) : t.customize}
+      closeLabel={t.close}
+    >
       {item && (
-        <>
-          <div className="relative h-58.75 [&>img]:w-full [&>img]:h-full [@media(max-width:760px)]:h-52.5">
-            <Photo
-              src={item.image}
-              alt={pickText(item.name, language)}
-              className="h-full w-full"
-              eager
-            />
-            <Button variant="unstyled"
-              className="absolute top-3 end-3 flex size-11 shrink-0 items-center justify-center rounded-full bg-background border-0 hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0"
-              onClick={onClose}
+        <div className="@container relative [overflow-wrap:anywhere]">
+          <div className="absolute top-3 end-3 z-10">
+            <Button
+              variant="unstyled"
+              className="grid place-items-center size-11 rounded-full bg-background text-foreground shadow-sm pointer-events-auto"
               aria-label={t.close}
+              onClick={onClose}
             >
-              <X size={21} />
+              <X size={20} />
             </Button>
           </div>
-          <div className="p-7 [@media(max-width:760px)]:p-5.5">
-            <div className="flex items-center justify-between gap-5">
-              <h2 className="text-[2.125rem] leading-none [@media(max-width:760px)]:text-[1.8125rem]">
-                {pickText(item.name, language)}
+          <Photo
+            src={item.image}
+            alt={pickText(item.name, language)}
+            eager
+            className="w-full h-[clamp(7rem,26dvh,15rem)] object-cover [&>span]:hidden"
+          />
+          <div className="px-4 py-5 sm:px-6">
+            <div className="flex items-baseline flex-wrap gap-x-3 justify-between">
+              <h2 className="text-[1.875rem] leading-tight rtl:leading-relaxed">
+                <bdi>{pickText(item.name, language)}</bdi>
               </h2>
-              <strong className="text-[0.9375rem] font-medium money">
-                {formatTndPrice(item.price, language)}
-              </strong>
+              <strong className="money font-semibold">{formatTndPrice(item.price, language)}</strong>
             </div>
-            <p className="mt-3.75 text-[1rem] leading-[1.7] text-muted-foreground">
+            <p className="mt-2 text-foreground-soft leading-relaxed">
               {pickText(item.description, language)}
             </p>
-            {!item.available && (
-              <p className="mt-3 text-[0.875rem] text-muted-foreground">
-                {t.sold}
-              </p>
-            )}
+            {!item.available && <p className="mt-3">{t.sold}</p>}
             {item.options.length > 0 && (
-              <fieldset className="mt-7">
-                <legend className="mb-3 text-[0.875rem] font-medium">
-                  {t.extras}
-                </legend>
-                {orderingEnabled
-                  ? item.options.map((option) => (
-                      <label
-                        key={option.id}
-                        className="flex items-center gap-2.5 py-3 text-[1rem]"
-                      >
-                        <input
-                          type="checkbox"
-                          className="size-4.5 shrink-0 accent-primary"
-                          checked={options.includes(option.id)}
-                          onChange={(event) =>
-                            onOptionsChange(
-                              event.target.checked
-                                ? [...options, option.id]
-                                : options.filter((id) => id !== option.id),
-                            )
-                          }
-                        />
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{pickText(option.label, language)}</span>
-                        <strong className="ms-auto font-normal">
-                          <bdi className="money">+{formatTndPrice(option.price, language)}</bdi>
-                        </strong>
-                      </label>
-                    ))
-                  : item.options.map((option) => (
-                      <div
-                        key={option.id}
-                        className="flex items-center gap-2.5 py-3 text-[1rem]"
-                      >
-                        <span className="min-w-0 [overflow-wrap:anywhere]">{pickText(option.label, language)}</span>
-                        <strong className="ms-auto font-normal">
-                          <bdi className="money">+{formatTndPrice(option.price, language)}</bdi>
-                        </strong>
-                      </div>
-                    ))}
+              <fieldset className="min-w-0 mt-5">
+                <legend className="mb-2 font-semibold">{t.extras}</legend>
+                {item.options.map((option) => (
+                  <OptionRow
+                    key={option.id}
+                    className="flex flex-wrap min-h-12 items-center gap-x-2 border-t border-border py-2 has-checked:bg-primary-tint has-[input]:cursor-pointer"
+                  >
+                    {orderingEnabled && (
+                      <input
+                        type="checkbox"
+                        className="size-5 accent-primary scroll-mb-48"
+                        checked={options.includes(option.id)}
+                        onChange={(event) =>
+                          onOptionsChange(
+                            event.target.checked
+                              ? [...options, option.id]
+                              : options.filter((id) => id !== option.id),
+                          )
+                        }
+                      />
+                    )}
+                    <span className="min-w-0 flex-[1_1_5rem]">
+                      <bdi>{pickText(option.label, language)}</bdi>
+                    </span>
+                    <span className="ms-auto text-[0.9375rem] @max-[16rem]:text-[0.8rem]">
+                      {option.price === 0 ? (
+                        t.included
+                      ) : (
+                        <bdi className="money">+{formatTndPrice(option.price, language)}</bdi>
+                      )}
+                    </span>
+                  </OptionRow>
+                ))}
               </fieldset>
             )}
-            {orderingEnabled && <div className="mt-7 flex items-center gap-3.5 [@media(max-width:760px)]:gap-2.5">
-              <div className="inline-flex h-10 shrink-0 items-center rounded-[30px] border border-border [@media(max-width:760px)]:h-11">
-                <Button variant="unstyled"
+          </div>
+          {orderingEnabled && (
+            <div className="sticky bottom-0 flex flex-wrap items-center justify-center gap-3 p-3 border-t border-border bg-background [@media(max-height:520px)]:static @max-[16rem]:static">
+              <div className="flex items-center rounded-full border border-border">
+                <Button
+                  variant="unstyled"
+                  className="grid size-11 place-items-center disabled:opacity-50"
                   aria-label={t.dineDecrease}
-                  className="flex h-9.5 w-9 items-center justify-center bg-transparent border-0 [@media(max-width:760px)]:h-10.5 [@media(max-width:760px)]:w-8.75 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0"
                   disabled={quantity <= 1}
                   onClick={() => onQuantityChange(quantity - 1)}
                 >
-                  <Minus size={16} />
+                  <Minus size={17} />
                 </Button>
-                <output className="min-w-5.75 text-center text-[0.8125rem]">
-                  {quantity}
-                </output>
-                <Button variant="unstyled"
+                <output className="font-medium text-center min-w-6 tabular-nums">{quantity}</output>
+                <Button
+                  variant="unstyled"
+                  className="grid size-11 place-items-center disabled:opacity-50"
                   aria-label={t.dineIncrease}
-                  className="flex h-9.5 w-9 items-center justify-center bg-transparent border-0 [@media(max-width:760px)]:h-10.5 [@media(max-width:760px)]:w-8.75 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0"
                   disabled={quantity >= 99}
                   onClick={() => onQuantityChange(quantity + 1)}
                 >
-                  <Plus size={16} />
+                  <Plus size={17} />
                 </Button>
               </div>
-              <Button variant="unstyled"
-                className={cn(
-                  "inline-flex items-center justify-center gap-6 min-h-12.5 px-6 py-3.25 text-[0.9375rem] font-medium rounded-[30px] border border-transparent [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0",
-                  "bg-primary text-primary-foreground hover:not-disabled:bg-primary-strong",
-                  "flex-1 text-[0.8125rem] gap-3.75 px-3.75 py-3.25 [@media(max-width:760px)]:p-3 [@media(max-width:760px)]:text-[0.75rem] [@media(max-width:760px)]:gap-2",
-                )}
+              <Button
+                variant="unstyled"
+                className="flex flex-[1_1_12rem] flex-wrap items-center justify-center gap-x-3 min-h-12 px-4 py-2 rounded-full bg-primary hover:bg-primary-strong text-primary-foreground font-medium"
                 onClick={onAdd}
               >
                 {t.addOrder}
-                <span>
-                  {formatPrice(
+                <strong className="money @max-[16rem]:text-[0.8rem]" aria-live="polite">
+                  {formatTndPrice(
                     (item.price +
                       item.options
                         .filter((option) => options.includes(option.id))
@@ -153,11 +147,11 @@ export default function MenuItemDetails({
                       quantity,
                     language,
                   )}
-                </span>
+                </strong>
               </Button>
-            </div>}
-          </div>
-        </>
+            </div>
+          )}
+        </div>
       )}
     </Modal>
   );

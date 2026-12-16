@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock3, Search, Utensils } from "lucide-react";
 import { cn } from "cn";
 import type { Catalog, Category, Language, MenuItem } from "../../../lib/types";
@@ -21,6 +21,7 @@ export default function MenuSection({
   loading,
   error,
   orderTable,
+  notice,
   orderingEnabled = true,
   dineInMode = false,
   onRetry,
@@ -32,6 +33,7 @@ export default function MenuSection({
   loading: boolean;
   error: string;
   orderTable: string;
+  notice?: string;
   orderingEnabled?: boolean;
   dineInMode?: boolean;
   onRetry: () => void;
@@ -41,16 +43,19 @@ export default function MenuSection({
   const [category, setCategory] = useState<Category | "all">("all");
   const [search, setSearch] = useState("");
   const [vegetarian, setVegetarian] = useState(false);
+  const added = useRef(false);
   const [selected, setSelected] = useState<MenuItem | null>(null);
   const [options, setOptions] = useState<string[]>([]);
   const [quantity, setQuantity] = useState(1);
-  const menuCategories = useMemo(
-    () =>
-      catalog.categories.filter((entry) =>
-        catalog.items.some((item) => item.category === entry.id),
-      ),
-    [catalog.categories, catalog.items],
-  );
+  const menuCategories = useMemo(() => {
+    const populated = new Set(catalog.items.map((item) => item.category));
+    return [
+      { id: "all", label: t.all },
+      ...catalog.categories
+        .filter((entry) => populated.has(entry.id))
+        .map((entry) => ({ id: entry.id, label: pickText(entry.name, language) })),
+    ];
+  }, [catalog.categories, catalog.items, language, t.all]);
   const filtered = useMemo(
     () =>
       catalog.items.filter(
@@ -78,19 +83,20 @@ export default function MenuSection({
       },
       { rootMargin: "0px 0px -8% 0px" },
     );
-    document
-      .querySelectorAll("[data-reveal]:not(.is-in)")
-      .forEach((element) => observer.observe(element));
+    document.querySelectorAll("[data-reveal]:not(.is-in)").forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, [loading, category, search, vegetarian, language]);
+  }, [loading, language]);
 
   function selectItem(item: MenuItem) {
+    added.current = false;
     setSelected(item);
     setQuantity(1);
     setOptions([]);
   }
 
   function addItem(item: MenuItem, selectedOptions: string[], count: number) {
+    if (added.current) return;
+    added.current = true;
     onAddToCart(item, selectedOptions, count);
     setSelected(null);
   }
@@ -105,64 +111,55 @@ export default function MenuSection({
     <section
       id="menu"
       className={cn(
-        "w-[min(1320px,88%)] mx-auto pt-13.5 pb-15 scroll-mt-5 [@media(max-width:1100px)]:w-[90%] [@media(max-width:760px)]:pt-6.25 [@media(max-width:760px)]:pb-5",
-        menuOnly && "pt-10 [@media(max-width:760px)]:pt-7.5",
+        "w-[min(1320px,90%)] mx-auto pb-12 scroll-mt-5 [overflow-wrap:anywhere]",
+        menuOnly ? "pt-1 md:pt-4" : "pt-8",
       )}
       aria-labelledby="menu-title"
     >
-      <div
-        className="flex items-end justify-between gap-7.5 mb-8 [@media(max-width:760px)]:block [@media(max-width:760px)]:mb-5.5"
-        data-reveal
-      >
-        <div>
-          {menuOnly ? (
-            <h1
-              id="menu-title"
-              className="text-[clamp(3.5rem,7vw,6.5rem)] leading-none [@media(max-width:760px)]:max-w-90"
-            >
-              {t.menu}
-            </h1>
-          ) : (
-            <h2
-              id="menu-title"
-              className="text-[clamp(2.5rem,4.1vw,3.75rem)] leading-none [@media(max-width:760px)]:text-[2.625rem] [@media(max-width:760px)]:max-w-90"
-            >
-              {t.fresh}
-            </h2>
-          )}
-          <p className="mt-4 text-[1rem] [@media(max-width:760px)]:mt-3.5">
-            {menuOnly
-            ? (dineInMode ? t.dineMenuHowTo : t.menuHowTo).replace(
-                  "{restaurant}",
-                  catalog.settings.name || "The Hood",
-                )
-              : t.menuIntro}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mb-3">
+        {menuOnly ? (
+          <h1 id="menu-title" className="text-[clamp(2.35rem,5vw,4rem)] leading-tight">
+            {t.menu}
+          </h1>
+        ) : (
+          <h2 id="menu-title" className="text-[clamp(2.5rem,4.1vw,3.75rem)] leading-tight">
+            {t.fresh}
+          </h2>
+        )}
         {catalog.settings.hours && (
-          <span className="flex items-center gap-1.75 text-[0.8125rem] whitespace-nowrap mb-1 [@media(max-width:760px)]:mt-3.75">
-            <Clock3 size={17} />
-            {catalog.settings.hours}
-          </span>
+          <a href="#visit" className="inline-flex items-center min-h-11 gap-2 text-sm hover:underline">
+            <Clock3 size={16} />
+            <bdi dir="ltr">{catalog.settings.hours}</bdi>
+          </a>
         )}
       </div>
-      {orderTable && (
-        <p className="flex items-center gap-2 bg-primary-tint px-4 py-3 text-[1rem] m-0 mb-5">
-          <Utensils size={17} />
-          {t.tableLabel} <strong>{orderTable}</strong>
-        </p>
+      {orderTable ? (
+        <div className="bg-primary-tint rounded-md px-3 py-2 text-[0.9375rem] leading-relaxed">
+          <p className="flex items-center gap-2">
+            <Utensils size={16} className="shrink-0" />
+            <span>
+              {t.tableLabel}{" "}
+              <strong>
+                <bdi>{orderTable}</bdi>
+              </strong>
+            </span>
+          </p>
+          {notice && (
+            <p role="status" className="mt-1">
+              {notice}
+            </p>
+          )}
+        </div>
+      ) : (
+        <p>{menuOnly ? t.menuHowTo : t.menuIntro}</p>
       )}
-      <div className="mb-8 [@media(max-width:760px)]:mb-5">
+      <div className="my-3 grid gap-2 md:my-5">
         <MenuCategoryNavigation
-          categories={[
-            { id: "all", label: t.all },
-            ...menuCategories.map((entry) => ({
-              id: entry.id,
-              label: pickText(entry.name, language),
-            })),
-          ]}
+          categories={menuCategories}
           activeCategory={category}
           label={t.menu}
+          moreLabel={t.moreCategories}
+          firstLabel={t.firstCategory}
           onSelect={(id) => setCategory(id)}
         />
         <MenuSearch
@@ -176,7 +173,7 @@ export default function MenuSection({
       </div>
       {loading ? (
         <div
-          className="grid grid-cols-2 gap-x-15 gap-y-9 [@media(max-width:1100px)]:gap-x-8 [@media(max-width:760px)]:grid-cols-1 [@media(max-width:760px)]:gap-y-3.75"
+          className="grid grid-cols-1 md:grid-cols-2 gap-x-8 xl:gap-x-14 gap-y-5 md:gap-y-8"
           role="status"
           aria-busy="true"
         >
@@ -197,13 +194,11 @@ export default function MenuSection({
           ))}
         </div>
       ) : error ? (
-        <div
-          className="flex min-h-67.5 flex-col items-center justify-center gap-5 text-center"
-          role="alert"
-        >
+        <div className="flex min-h-67.5 flex-col items-center justify-center gap-5 text-center" role="alert">
           <h3 className="font-serif text-[1.75rem]">{t.error}</h3>
           <p>{t.errorHelp}</p>
-          <Button variant="unstyled"
+          <Button
+            variant="unstyled"
             className={cn(
               "inline-flex items-center justify-center gap-6 min-h-12.5 px-6 py-3.25 text-[0.9375rem] font-medium rounded-[30px] border border-transparent [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0",
               "bg-primary text-primary-foreground hover:not-disabled:bg-primary-strong",
@@ -216,8 +211,11 @@ export default function MenuSection({
       ) : filtered.length === 0 ? (
         <div className="flex min-h-67.5 flex-col items-center justify-center gap-5 text-center">
           <Search size={30} />
-          <h3 className="font-serif text-[1.75rem]">{t.noResults}</h3>
-          <Button variant="unstyled"
+          <h3 className="font-serif text-[1.75rem]" role="status">
+            {t.noResults}
+          </h3>
+          <Button
+            variant="unstyled"
             className="inline-flex items-center gap-3.75 min-h-11 bg-transparent border-0 px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover"
             onClick={() => {
               setSearch("");
@@ -229,7 +227,7 @@ export default function MenuSection({
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-x-15 gap-y-9 [@media(max-width:1100px)]:gap-x-8 [@media(max-width:760px)]:grid-cols-1 [@media(max-width:760px)]:gap-y-3.75">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 xl:gap-x-14 gap-y-5 md:gap-y-8">
           {filtered.map((item, index) => (
             <MenuItemCard
               key={item.id}

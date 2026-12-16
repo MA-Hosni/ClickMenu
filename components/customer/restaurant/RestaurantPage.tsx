@@ -89,6 +89,11 @@ export default function RestaurantPage({
           loading={storefront.catalogLoading}
           error={storefront.error}
           orderTable={orderTable}
+          notice={dineInCheckout.ownership === "other" ? storefront.t.dineOtherDevice
+            : dineInCheckout.ownership === "changed" ? storefront.t.dineOwnershipChanged
+            : dineInCheckout.ownership === "unavailable" ? storefront.t.contextUnavailable
+            : dineInCheckout.ownership !== "loading" && !dineInCheckout.paid &&
+              !(dineInCheckout.orderingEnabled ?? intakeEnabled) ? storefront.t.orderingUnavailable : ""}
           orderingEnabled={orderingAvailable}
           dineInMode={dineInMode}
           onRetry={storefront.retry}
