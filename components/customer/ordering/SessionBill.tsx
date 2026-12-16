@@ -77,13 +77,12 @@ export function VisitNavigation({
 export function useVisitCommand(checkout: Checkout) {
   const { claim, tableToken, session, refreshContext } = checkout
   const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<{
-    claim: string
-    tableToken: string
-    round?: number
-    limited: boolean
-  }>()
-  const [deadline, setDeadline] = useState(0)
+  type Operation = { claim: string; tableToken: string; round?: number }
+  const [failures, setFailures] = useState<
+    (Operation & { conflict?: boolean })[]
+  >([])
+  const [limit, setLimit] = useState<Operation & { until: number }>()
+  const deadline = limit?.until
   const running = useRef(false)
   const currentTable = useRef(tableToken)
   // Both mutations share the server's customer-command bucket. Context reads
@@ -91,7 +90,7 @@ export function useVisitCommand(checkout: Checkout) {
   useEffect(() => {
     if (!deadline || !claim) return
     const timer = setTimeout(
-      () => setDeadline(0),
+      () => setLimit(undefined),
       Math.max(0, deadline - Date.now())
     )
     return () => clearTimeout(timer)
@@ -120,20 +119,33 @@ export function useVisitCommand(checkout: Checkout) {
 
   // readBill omits cancel.ticket once a round stops being pending. Its assigned
   // chronological number remains stable across pages within this owner claim.
-  const target = session?.rounds.find((r) => r.number === failure?.round)
-  const resolved =
-    failure?.round === undefined
-      ? session?.requested
-      : target?.status === "cancelled"
-  if (
-    failure &&
-    (failure.tableToken !== tableToken ||
-      (!unavailable && failure.claim !== claim) ||
-      resolved ||
-      (failure.limited && (!deadline || (target && !target.cancel))))
-  ) {
-    setFailure(undefined)
+  function applies(op: Operation) {
+    return op.tableToken === tableToken && (unavailable || op.claim === claim)
   }
+  const current = failures.flatMap((op) => {
+    if (!applies(op)) return []
+    if (op.round === undefined) return session?.requested ? [] : [op]
+    const target = session?.rounds.find((r) => r.number === op.round)
+    if (target?.status === "cancelled") return []
+    // A missing page is not evidence of success. Once the decision has
+    // changed, keep its explanation only alongside the affected round.
+    if (!target) return op.conflict && session ? [] : [op]
+    if (target.status !== "pending" && !op.conflict)
+      return [{ ...op, conflict: true }]
+    return [op]
+  })
+  if (
+    current.length !== failures.length ||
+    current.some((op, i) => failures[i] !== op)
+  ) {
+    setFailures(current)
+  }
+  const limited = limit && applies(limit) && !!claim
+  const limitedActionResolved =
+    limited &&
+    (limit.round === undefined
+      ? session?.requested
+      : session?.rounds.some((r) => r.number === limit.round && !r.cancel))
 
   async function send(cancel?: Cancel) {
     if (running.current || deadline || !claim || !session) return
@@ -151,8 +163,8 @@ export function useVisitCommand(checkout: Checkout) {
     })
     running.current = true
     setBusy(true)
-    let limited = false
-    let failed = false
+    const operation = { claim, tableToken, round: round?.number }
+    let failed: boolean | undefined
     try {
       const attempt = retries.current.get(round?.number)
       const key =
@@ -168,9 +180,9 @@ export function useVisitCommand(checkout: Checkout) {
         const value = response.headers.get("Retry-After")?.trim() ?? ""
         const seconds = /^\d+$/.test(value) ? Number(value) : 0
         const delay = seconds > 0 && seconds <= 2147483 ? seconds : 15
-        limited = true
-        setDeadline(Date.now() + delay * 1000)
+        setLimit({ ...operation, until: Date.now() + delay * 1000 })
       }
+      if (response.status === 429) return
       failed = !response.ok
       if (response.ok) retries.current.delete(round?.number)
     } catch {
@@ -178,12 +190,19 @@ export function useVisitCommand(checkout: Checkout) {
     } finally {
       if (currentTable.current === tableToken) {
         await refreshContext()
-        if (failed)
-          setFailure({ claim, tableToken, round: round?.number, limited })
-        else
-          setFailure((previous) =>
-            previous?.round === round?.number ? undefined : previous
-          )
+        // Throttling says nothing about any earlier attempt, even for the same round.
+        if (failed !== undefined)
+          setFailures((previous) => {
+            const matches = (op: Operation) =>
+              op.tableToken === tableToken &&
+              op.claim === claim &&
+              op.round === operation.round
+            if (failed)
+              return previous.some(matches)
+                ? previous
+                : [...previous, operation]
+            return previous.filter((op) => !matches(op))
+          })
       }
       running.current = false
       setBusy(false)
@@ -192,8 +211,9 @@ export function useVisitCommand(checkout: Checkout) {
   return {
     busy,
     blocked: busy || !!deadline,
-    failure: failure?.claim === claim ? failure : undefined,
-    conflict: target && target.status !== "pending",
+    failures: claim ? current : [],
+    limited,
+    limitedActionResolved,
     send,
   }
 }
@@ -307,6 +327,30 @@ export default function SessionBill({
     rejected: t.trackingStatusRejected,
     cancelled: t.trackingStatusCancelled,
   }
+  const feedback: string[] = []
+  if (command.limited)
+    feedback.push(command.failures.length ? t.visitWait : t.visitLimited)
+  if (command.failures.some((op) => op.round === undefined))
+    feedback.push(t.visitBillUncertain)
+  const pending: number[] = []
+  for (const op of command.failures) {
+    if (op.round === undefined) continue
+    if (op.conflict)
+      feedback.push(t.visitConflict.replace("{n}", String(op.round)))
+    else pending.push(op.round)
+  }
+  if (pending.length) {
+    const message =
+      pending.length === 1
+        ? t.visitCancelUncertain
+        : t.visitCancellationsUncertain
+    feedback.push(
+      message.replace(
+        "{n}",
+        new Intl.ListFormat(language).format(pending.map(String))
+      )
+    )
+  }
   const price = (n: number) => (
     <bdi className="money inline-block max-w-full [overflow-wrap:anywhere] whitespace-normal!">
       {formatTndPrice(n, language)}
@@ -386,16 +430,16 @@ export default function SessionBill({
           {ownership === "changed" ? t.dineRefreshAccess : t.trackingRefresh}
         </Button>
       </div>
-      {command.failure && (
-        <p className="py-2 font-medium" role="alert">
-          {command.failure.limited
-            ? t.visitLimited
-            : command.failure.round === undefined
-              ? t.visitBillUncertain
-              : (command.conflict
-                  ? t.visitConflict
-                  : t.visitCancelUncertain
-                ).replace("{n}", String(command.failure.round))}
+      {feedback.length > 0 && (
+        <p
+          className="py-2 font-medium"
+          role={
+            command.limitedActionResolved && !command.failures.length
+              ? "status"
+              : "alert"
+          }
+        >
+          {feedback.join(" ")}
         </p>
       )}
       {session.count > 10 && (

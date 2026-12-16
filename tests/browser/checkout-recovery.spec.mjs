@@ -7017,3 +7017,188 @@ test("F3 review delayed throttle after turnover does not warn a replacement view
   await expect(alert).toHaveCount(0)
   assert.equal(v.commands.length, 1)
 })
+
+async function overlapVisit(isolated, lang = "en", width = 375) {
+  const ctx = await reviewVisit(isolated, lang, width)
+  const { v, dialog } = ctx
+  const reads = v.reads.length
+  v.command = (r) => r.abort()
+  async function seventh() {
+    const buttons = dialog.locator("article").nth(6).getByRole("button")
+    await buttons.first().click()
+    await buttons.last().click()
+  }
+  function resolveSeventh() {
+    v.rounds[6].status = "cancelled"
+    delete v.rounds[6].cancel
+    v.pending -= 12500
+  }
+  function counts(posts, contexts) {
+    assert.equal(v.commands.length, posts)
+    assert.equal(v.reads.length - reads, contexts)
+  }
+  return { ...ctx, seventh, resolveSeventh, counts }
+}
+
+test("F3 overlap A two lost cancellations resolve independently across pages", async ({ isolated }) => {
+  const { v, page, dialog, orders, cancel, seventh, alert, refresh, resolveSeventh, counts } =
+    await overlapVisit(isolated)
+  await orders()
+  await cancel()
+  await expect(alert).toContainText("order 1 ")
+  await seventh()
+  await expect(refresh).toBeEnabled()
+  counts(2, 2)
+  assert.notEqual(v.commands[0][1], v.commands[1][1])
+  assert.deepEqual(
+    v.commands.map((c) => c[2].ticket),
+    [firstOrderId, secondOrderId]
+  )
+  await expect(alert).toHaveCount(1)
+  await expect(alert).toContainText(/1.*7/, { timeout: 1500 })
+  for (const [, key, body] of v.commands) {
+    for (const value of [key, body.ticket, body.claim, body.tableToken])
+      await expect(dialog).not.toContainText(value)
+  }
+  await visitButton(dialog, "Later").click()
+  await expect(dialog.locator("article")).toHaveCount(2)
+  await expect(alert).toContainText(/1.*7/)
+  await page.keyboard.press("Escape")
+  await page.clock.runFor(300)
+  await expect(dialog).toBeHidden()
+  await orders()
+  await expect(alert).toContainText(/1.*7/)
+  resolveSeventh()
+  await visitButton(dialog, "Earlier").click()
+  await expect(dialog.locator("article").nth(6)).toContainText("This order was cancelled.")
+  await expect(alert).toContainText("Cancellation of order 1 ")
+  await expect(alert).not.toContainText("7")
+  counts(2, 4)
+  resolveRound(v, "cancelled")
+  await refresh.click()
+  await expect(alert).toHaveCount(0)
+  counts(2, 5)
+})
+
+for (const billLimit of [true, false]) {
+  test(
+    "F3 overlap " + (billLimit ? "B bill" : "C same retry") + " throttled after lost cancellation",
+    async ({ isolated }) => {
+      const { v, page, orders, cancel, alert, request, row, bill, counts, refresh } =
+        await overlapVisit(isolated)
+      await orders()
+      await cancel()
+      await expect(alert).toContainText("order 1 ")
+      v.command = (r) => r.fulfill({ status: 429, headers: { "Retry-After": "8" }, json: {} })
+      if (billLimit) {
+        await bill()
+        await request.click()
+      } else {
+        await cancel()
+      }
+      await expect(alert).toContainText("Please wait")
+      await expect(refresh).toBeEnabled()
+      await bill()
+      await expect(request).toBeDisabled()
+      await orders()
+      await expect(row.getByRole("button")).toBeDisabled()
+      await page.clock.fastForward(7999)
+      await expect(row.getByRole("button")).toBeDisabled()
+      counts(2, 2)
+      await page.clock.fastForward(1)
+      await expect(row.getByRole("button")).toBeEnabled()
+      await expect(alert).toContainText("Cancellation of order 1 ", { timeout: 1500 })
+      counts(2, 2)
+      if (!billLimit) assert.deepEqual(v.commands[1], v.commands[0])
+      v.command = (r) => {
+        resolveRound(v, "cancelled")
+        return r.fulfill({ json: {} })
+      }
+      await cancel()
+      await expect(row).toContainText("This order was cancelled.")
+      await expect(alert).toHaveCount(0)
+      counts(3, 3)
+      assert.deepEqual(v.commands[2], v.commands[0])
+    }
+  )
+}
+
+test("F3 overlap D uncertain bill survives cancellation failure and success", async ({ isolated }) => {
+  const { v, dialog, orders, cancel, alert, request, row, bill, counts, refresh } =
+    await overlapVisit(isolated)
+  await bill()
+  await request.click()
+  await expect(alert).toContainText("bill request")
+  await orders()
+  await cancel()
+  await expect(alert).toContainText("order 1 ")
+  await expect(alert).toContainText("bill request", { timeout: 1500 })
+  v.fail = true
+  await refresh.click()
+  await expect(row).toHaveCount(0)
+  v.fail = false
+  await visitButton(dialog, "Check ordering access").click()
+  await expect(alert).toContainText("bill request")
+  await expect(alert).toContainText("order 1 ")
+  v.command = (r) => {
+    resolveRound(v, "cancelled")
+    return r.fulfill({ json: {} })
+  }
+  await cancel()
+  await expect(row).toContainText("This order was cancelled.")
+  await expect(alert).toContainText("bill request")
+  await expect(alert).not.toContainText("order 1 ")
+  counts(3, 5)
+  await bill()
+  v.command = null
+  await request.click()
+  await expect(alert).toHaveCount(0)
+  counts(4, 6)
+  assert.deepEqual(v.commands[2], v.commands[1])
+  assert.deepEqual(v.commands[3], v.commands[0])
+})
+
+for (const outcome of ["other", "replacement"]) {
+  test("F3 overlap clears multiple outcomes on " + outcome, async ({ isolated }) => {
+    const { v, dialog, orders, cancel, seventh, alert, refresh, counts } = await overlapVisit(isolated)
+    await orders()
+    await cancel()
+    await expect(alert).toContainText("order 1 ")
+    await seventh()
+    await expect(alert).toContainText(/1.*7/)
+    if (outcome === "other") v.state = "other"
+    else {
+      v.claim = "b".repeat(64)
+      v.rounds = visitFixture(1).rounds
+      v.accepted = 0
+      v.pending = 24500
+    }
+    await refresh.click()
+    await expect(alert).toHaveCount(0)
+    await expect(dialog.locator("article button")).toHaveCount(0)
+    if (outcome === "replacement") {
+      await visitButton(dialog, "Check ordering access").click()
+      await expect(dialog.locator("article button")).toHaveCount(1)
+      await expect(alert).toHaveCount(0)
+    }
+    counts(2, outcome === "other" ? 3 : 4)
+  })
+}
+
+test("F3 overlap external bill request leaves shared cooldown understandable", async ({ isolated }) => {
+  const { page, v, orders, alert, bill, request, row, counts, refresh, dialog } = await overlapVisit(isolated)
+  v.command = (r) => r.fulfill({ status: 429, headers: { "Retry-After": "8" }, json: {} })
+  await bill()
+  await request.click()
+  await expect(alert).toContainText("Please wait")
+  v.requested = true
+  await refresh.click()
+  await expect(alert).toHaveCount(0)
+  await orders()
+  await expect(dialog.getByText(/Please wait/)).toHaveCount(1)
+  await expect(row.getByRole("button")).toBeDisabled()
+  await page.clock.fastForward(8000)
+  await expect(row.getByRole("button")).toBeEnabled()
+  await expect(dialog.getByText(/Please wait/)).toHaveCount(0)
+  counts(1, 2)
+})

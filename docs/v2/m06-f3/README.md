@@ -137,3 +137,33 @@ These are isolated Chrome renders of the real customer drawer using synthetic re
 - In the fixture, cancellation reduces pending from 37.000 to 12.500 TND while accepted stays 75.000 TND. Confirmation instead takes accepted to 99.500 TND. The client displays the authoritative amounts.
 - Both command types share a per-IP server budget. The mounted client gates both for the returned delay, without synchronizing browsers. The tests hold them through the last millisecond of 8 seconds or the 15-second fallback for missing or malformed headers. Closing, switching, repeated activation and expiry leave one command POST. A deliberate eligible retry makes two in total with the same body and key. The 8-second cases record one reconciliation read before retry. The 15-second cases also see one existing periodic context read. No new polling.
 - All 40 focused and 329 full Chrome cases passed, including 14 review regressions. These simulate response loss and throttling. Separately the disposable PostgreSQL 17 schema suite exercised real owner commands, replay, mixed bills, ownership reset and turnover. TypeScript, lint, 580 unit tests, the isolated production build and private source-map guard passed. Physical devices and screen-reader announcement timing remain unverified.
+
+
+## Final corrections
+
+The nine earlier correction captures were independently accepted. C7 awaits independent re-review of overlapping outcomes. C8 remains open.
+
+| Two cancellations | Only order 1 remains | Both resolved |
+| --- | --- | --- |
+| [<img src="overlap-both.jpg" width="210" alt="Two cancellations">](overlap-both.jpg) | [<img src="overlap-one.jpg" width="210" alt="Only order 1 remains">](overlap-one.jpg) | [<img src="overlap-resolved.jpg" width="210" alt="Both resolved">](overlap-resolved.jpg) |
+
+| Shared cooldown | After expiry |
+| --- | --- |
+| [<img src="overlap-wait.jpg" width="210" alt="Shared cooldown">](overlap-wait.jpg) | [<img src="overlap-expired.jpg" width="210" alt="After expiry">](overlap-expired.jpg) |
+
+| French at 320px | Arabic RTL at 320px |
+| --- | --- |
+| [<img src="overlap-fr.jpg" width="210" alt="French at 320px">](overlap-fr.jpg) | [<img src="overlap-ar.jpg" width="210" alt="Arabic RTL at 320px">](overlap-ar.jpg) |
+
+**Visual inspection.** These synthetic Chrome captures show a single message with localized order references above pagination. At 375 × 820, shorter guidance reduced the combined wait and cancellation text from five lines to three. At 320 × 720, French wraps and Arabic aligns to the right. The resolved view returns to the ordinary Orders layout. No horizontal overflow was observed. Screenshots show the interface, while request timing and identity come from browser assertions.
+
+**Regression evidence.** On `c3d67d3` all four overlap tests failed while isolated cancellation and throttling controls passed. The last unsuccessful command replaced earlier feedback. Each operation now reconciles separately. Only an explicit eligible action sends a retry. The counts below exclude initial context setup and separate mutations from context reads.
+
+| Synthetic sequence | Session POSTs | Context reads | Verified result |
+| --- | ---: | ---: | --- |
+| Two lost cancellations, page away, reopen, return and refresh | 2 | 5 | Distinct keys. Resolving order 7 leaves order 1 until its own resolution. |
+| Lost cancellation then throttled bill request | 2 | 2 | Cancellation remains at expiry. Explicit retry takes counts to 3 and 3. |
+| Lost cancellation then throttled cancellation retry | 2 | 2 | Same body and key across all three explicit submissions including the final successful retry. |
+| Lost bill request then lost cancellation, failed read, access recovery and two explicit retries | 4 | 6 | Each retry matches its own original request. Cancellation success leaves the bill uncertainty intact. |
+
+Three additional cases cover ownership loss, immediate reuse and external bill resolution during the shared cooldown. An absent page does not prove cancellation. Retry state stays in memory only. These tests simulate network outcomes and do not measure physical screen-reader announcement timing.
