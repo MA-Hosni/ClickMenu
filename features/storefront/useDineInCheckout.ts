@@ -26,6 +26,7 @@ import {
   removePendingDineInSubmission,
   releaseAcknowledgedDineInOrder,
   savePendingDineInSubmission,
+  sameSubmission,
   withDineInTableLock,
   type PendingDineInStorageState,
   type PendingDineInSubmission,
@@ -127,6 +128,7 @@ export function useDineInCheckout({
   cart,
   setCart,
   storefrontReady,
+  cartUnsaved = false,
   sessionCheckout = false,
   submitOperation = postDineInSubmission,
 }: {
@@ -135,6 +137,7 @@ export function useDineInCheckout({
   cart: CartItem[];
   setCart: (cart: CartItem[]) => void;
   storefrontReady: boolean;
+  cartUnsaved?: boolean;
   sessionCheckout?: boolean;
   submitOperation?: typeof postDineInSubmission;
 }) {
@@ -461,7 +464,11 @@ export function useDineInCheckout({
     }
   }, [activeState, setCart, tableToken, updateOwnedState]);
 
-  const submit = useCallback(async () => {
+  const submitting = useRef(false);
+  const submit = useCallback(async (intent: "place" | "retry") => {
+    // Bind this click to the operation shown before waiting for another tab.
+    const reviewed = activeState.pending;
+    if ((intent === "place" && cartUnsaved) || submitting.current || (intent === "retry") !== Boolean(reviewed)) return;
     if (sessionCheckout && (observed?.state === "other" ||
         (!activeState.pending && (!observed?.claim || observed.orderingEnabled !== true)))) return;
     if (!ready || !canSubmitWithPendingState(activeState.pendingStatus) ||
@@ -469,23 +476,21 @@ export function useDineInCheckout({
     if (activeState.submitState.kind === "error" &&
       (activeState.submitState.reason === "idempotency-conflict" || activeState.submitState.reason === "table-unavailable")) return;
 
-    updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "submitting", retry: Boolean(activeState.pending) } }));
+    submitting.current = true;
+    updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "submitting", retry: intent === "retry" } }));
     try {
       await withDineInTableLock(tableToken, async () => {
         // Always re-read after acquiring the cross-tab lock; state observed before
         // waiting may have been replaced by another tab's submission.
         const storage = getDineInStorage();
         const stored = await reconcilePendingDineInSubmission(storage, tableToken);
-        if (stored.kind === "unknown") {
+        if (stored.kind !== "none") {
           applyStorageState(tableToken, stored, false);
+          if (stored.kind === "retryable" && reviewed && sameSubmission(reviewed, stored.operation))
+            await send(tableToken, stored.operation, true);
           return;
         }
-        if (stored.kind === "completed" || stored.kind === "terminal-conflict" || stored.kind === "retryable") {
-          applyStorageState(tableToken, stored, false);
-          if (stored.kind === "retryable") await send(tableToken, stored.operation, true);
-          return;
-        }
-        if (!canCreateNewDineInSubmission(activeState.pendingStatus)) {
+        if (reviewed || !canCreateNewDineInSubmission(activeState.pendingStatus)) {
           applyStorageState(tableToken, { kind: "unknown", reason: "read-failed" }, false);
           return;
         }
@@ -527,8 +532,10 @@ export function useDineInCheckout({
       });
     } catch {
       updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "coordination" } }));
+    } finally {
+      submitting.current = false;
     }
-  }, [activeState, applyStorageState, cart, menuItems, observed, ready, send, sessionCheckout, setCart, tableToken, updateOwnedState]);
+  }, [activeState, applyStorageState, cart, cartUnsaved, menuItems, observed, ready, send, sessionCheckout, setCart, tableToken, updateOwnedState]);
 
   const reloadPending = useCallback(async () => {
     try {

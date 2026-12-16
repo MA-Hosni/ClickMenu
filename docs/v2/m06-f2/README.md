@@ -98,3 +98,36 @@ A persisted operation exists during the first send. The baseline incorrectly sho
 | I–J · isolation and interaction | Existing stale context, reset, replacement occupancy, cross-tab restart and session bill tests remain separate. New checks cover drawer description, no enabled duplicate submit, response focus, Escape, reopening, long notes, scroll clearance and no horizontal overflow. |
 
 **Persistence evidence.** The disposable PostgreSQL 17 suites independently test actual first-order creation, lost-response replay, competing ownership, frozen history, rollback, cancellation, settlement and immediate reuse. Browser routing cannot establish database writes. No schema, pricing contract, production setting or hosted data changed.
+
+## Independent review corrections
+
+C4 awaits independent re-review on [draft #66](https://github.com/MA-Hosni/ClickMenu/pull/66). These additional isolated Chrome captures use synthetic fixtures. The images show what a customer sees. Request counts below come from browser assertions against intercepted endpoints.
+
+| Saved operation discovered after Place | Unsaved cart | Completed with access unavailable |
+| --- | --- | --- |
+| [<img src="review-intent.jpg" width="195" alt="Review before deliberately retrying">](review-intent.jpg) | [<img src="review-storage.jpg" width="195" alt="Cart changes could not be saved">](review-storage.jpg) | [<img src="review-access.jpg" width="195" alt="Completed marker and access check">](review-access.jpg) |
+
+| State | English | French | Arabic RTL |
+| --- | --- | --- | --- |
+| Missing dishes and option | [<img src="review-missing-en.jpg" width="195" alt="Distinct unavailable lines">](review-missing-en.jpg) | [<img src="review-missing-fr.jpg" width="195" alt="French narrow lines">](review-missing-fr.jpg) | [<img src="review-missing-ar.jpg" width="195" alt="Arabic line names">](review-missing-ar.jpg) |
+| Saved-attempt disclosure | [<img src="review-retry-en.jpg" width="195" alt="English recovery">](review-retry-en.jpg) | [<img src="review-retry-fr.jpg" width="195" alt="French recovery">](review-retry-fr.jpg) | [<img src="review-retry-ar.jpg" width="195" alt="Arabic recovery">](review-retry-ar.jpg) |
+| Keyboard near footer | [<img src="review-keyboard-en.jpg" width="195" alt="English focus">](review-keyboard-en.jpg) | [<img src="review-keyboard-fr.jpg" width="195" alt="French focus">](review-keyboard-fr.jpg) | [<img src="review-keyboard-ar.jpg" width="195" alt="Arabic focus">](review-keyboard-ar.jpg) |
+
+[<img src="review-desktop.jpg" width="460" alt="Desktop recovery with menu behind drawer">](review-desktop.jpg)
+
+### Review checks
+
+Against d700ae0, Place sent one unintended order POST on discovering either an identical or different saved selection. Retry sent a replacement operation or a changed body under the same key. Two synchronous activations of the unchanged retry sent two requests. The controller now checks the reviewed key and frozen payload under the existing table lock.
+
+| Action and slot after waiting | Order POSTs after correction |
+| --- | --- |
+| Place discovers either saved selection | 0 until a deliberate retry, then 1 matching the discovered operation |
+| Retry finds another operation, a changed key alone or changed body alone | 0 until a deliberate retry of the newly displayed selection, then 1 |
+| Retry finds an empty slot, completion or terminal conflict | 0, unchanged from baseline |
+| Two synchronous activations of unchanged retry | 1 with the original key and exact body |
+| Two tabs each deliberately retry the same unchanged operation after an uncertain response | 2 serialized attempts with identical identity and one resulting order, as in G above |
+
+- With five blocked cart writes, two increments from nine now show eleven instead of ten. Two more rapid increments and a decrement leave twelve in memory and nine persisted. Place stays disabled until recovery. After saving, double activation sends one order for twelve. A sibling change requires explicit loading of the saved cart before replacing the local edits. Unsaved changes cannot survive a reload reliably.
+- Four unavailable configurations previously produced only two unique article names. Localized positions now distinguish the affected lines and removal controls without revealing identifiers. Removal targets the selected configuration. Doubled root text checks exercise horizontal fit in all three languages.
+- A completed marker previously lacked an access check after a failed context read. Three deliberate checks exercise continued failure, another owner and restored availability. Each sends one context POST and no order. The saved-attempt notice already described local retention of name and notes. It now explains loss on clearing browser data, without displaying those fields.
+- At 320×720 in all three languages, Tab and Shift+Tab traverse six lines, name, notes and submission without test-driven scrolling. Control rectangles cleared the header and footer. Focus wraps and Escape returns to the trigger. No footer layout change was necessary. Screenshots cannot establish physical keyboard, mobile IME or assistive technology behavior.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CartItem, Catalog, Language, MenuItem } from "../../lib/types";
 import { createEmptyCatalog } from "../catalog/menu-data";
 import {
@@ -10,7 +10,7 @@ import {
 } from "../../lib/cart";
 import { useLocale } from "../../lib/use-locale";
 import { copy } from "./i18n/copy";
-import { getDineInStorage, loadDineInCart, saveDineInCart, tableCartStorageKey, withDineInTableLock } from "./dine-in-order";
+import { getDineInStorage, loadDineInCart, readCartSnapshot, saveDineInCart, tableCartStorageKey, withDineInTableLock } from "./dine-in-order";
 
 
 const RESTAURANT_KEY = "the-hood";
@@ -18,6 +18,7 @@ const RESTAURANT_KEY = "the-hood";
 interface ScopedCartState {
   scope: string;
   items: CartItem[];
+  problem?: "changed" | "unsaved";
 }
 
 export function visibleCartForScope(state: ScopedCartState, scope: string): CartItem[] {
@@ -43,6 +44,14 @@ export function useStorefront(
     ? `table:${dineInTableToken}`
     : `tabletap:cart:v1:${RESTAURANT_KEY}`;
   const [cartState, setCartState] = useState<ScopedCartState>({ scope: "", items: [] });
+  const local = useRef<{
+    scope: string;
+    draft: { items: CartItem[]; base: string | null } | null;
+  }>({ scope: cartScope, draft: null });
+  useEffect(() => {
+    local.current = { scope: cartScope, draft: null };
+    return () => { local.current = { scope: "", draft: null }; };
+  }, [cartScope]);
   const [loadedScope, setLoadedScope] = useState("");
   const cart = visibleCartForScope(cartState, cartScope);
   const scopeReady = loadedScope === cartScope;
@@ -80,7 +89,7 @@ export function useStorefront(
         if (dineInTableToken) {
           const items = storage ? await loadDineInCart(storage, dineInTableToken) : [];
           if (!live) return;
-          setCartState({ scope: key, items });
+          if (!local.current.draft) setCartState({ scope: key, items });
         }
         else {
           try {
@@ -125,24 +134,52 @@ export function useStorefront(
     if (!storage) return;
     const sync = async (event: StorageEvent) => {
       if (event.key !== await tableCartStorageKey(dineInTableToken)) return;
-      const items = await loadDineInCart(storage, dineInTableToken);
-      setCartState(current => current.scope === cartScope ? { scope: cartScope, items } : current);
+      await withDineInTableLock(dineInTableToken, async () => {
+        const snapshot = await readCartSnapshot(storage, dineInTableToken);
+        if (local.current.scope !== cartScope) return;
+        const draft = local.current.draft;
+        setCartState(current => current.scope !== cartScope ? current : draft
+          ? { ...current, problem: draft.base === snapshot.raw ? "unsaved" : "changed" }
+          : { scope: cartScope, items: snapshot.items });
+      }).catch(() => { /* Keep the visible cart if a sibling's write cannot be read. */ });
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, [cartScope, dineInTableToken, sessions]);
 
-  const editCart = useCallback((change: (items: CartItem[]) => CartItem[]) => {
-    const apply = () => setCartState(current => current.scope === cartScope
-      ? { scope: cartScope, items: change(current.items) } : current);
+  const editCart = useCallback((change: (items: CartItem[]) => CartItem[], action: "add" | "edit" | "restore" = "edit") => {
+    if (!sessions || !dineInTableToken) {
+      setCartState(current => current.scope === cartScope
+        ? { scope: cartScope, items: change(current.items) } : current);
+      if (action === "add") setNotice(t.saved);
+      return;
+    }
+
+    // The next lock holder can run before React commits the preceding edit.
+    // Keep only failed writes here and never replay them over another tab's cart.
+    const apply = async (snapshot: Awaited<ReturnType<typeof readCartSnapshot>> | null) => {
+      if (local.current.scope !== cartScope) return;
+      const draft = local.current.draft;
+      const conflict = !!draft && !!snapshot && draft.base !== snapshot.raw;
+      const discard = action === "restore" && !!snapshot;
+      const items = discard ? snapshot.items : change(draft?.items ?? snapshot?.items ?? cart);
+      const saved = discard || (!!snapshot && !conflict && !!storage &&
+        await saveDineInCart(storage, dineInTableToken, items));
+      if (local.current.scope !== cartScope) return;
+      local.current.draft = saved ? null : { items, base: draft ? draft.base : snapshot?.raw ?? null };
+      setCartState(current => current.scope === cartScope
+        ? { scope: cartScope, items, problem: saved ? undefined : conflict ? "changed" : "unsaved" }
+        : current);
+      if (action === "add") setNotice(saved ? t.saved : t.cartUnsaved);
+    };
     const storage = getDineInStorage();
-    if (!sessions || !storage || !dineInTableToken) return apply();
+    let entered = false;
     void withDineInTableLock(dineInTableToken, async () => {
-      const items = change(await loadDineInCart(storage, dineInTableToken));
-      await saveDineInCart(storage, dineInTableToken, items);
-      setCartState(current => current.scope === cartScope ? { scope: cartScope, items } : current);
-    }).catch(apply);
-  }, [cartScope, dineInTableToken, sessions]);
+      entered = true;
+      const snapshot = storage ? await readCartSnapshot(storage, dineInTableToken).catch(() => null) : null;
+      await apply(snapshot);
+    }).catch(() => { if (!entered) void apply(null); });
+  }, [cart, cartScope, dineInTableToken, sessions, t]);
 
   useEffect(() => {
     if (!notice) return;
@@ -152,10 +189,9 @@ export function useStorefront(
 
   const addItem = useCallback(
     (item: MenuItem, optionIds: string[] = [], quantity = 1) => {
-      editCart(items => addCartItem(items, item, optionIds, quantity));
-      setNotice(t.saved);
+      editCart(items => addCartItem(items, item, optionIds, quantity), "add");
     },
-    [editCart, t.saved],
+    [editCart],
   );
   const changeQuantity = useCallback((key: string, step: -1 | 0 | 1) => {
     editCart(items => stepCartQuantity(items, key, step));
@@ -166,7 +202,7 @@ export function useStorefront(
       : current);
   }, [cartScope, setCartState]);
   const replaceCart = useCallback((next: CartItem[]) => {
-    setCartState((current) => current.scope === cartScope
+    setCartState((current) => current.scope === cartScope && !current.problem
       ? { scope: cartScope, items: next }
       : current);
   }, [cartScope, setCartState]);
@@ -178,6 +214,8 @@ export function useStorefront(
 
   return {
     catalog,
+    cartProblem: cartState.scope === cartScope ? cartState.problem : undefined,
+    recoverCart: () => editCart(items => items, cartState.problem === "changed" ? "restore" : "edit"),
     language,
     tableFromLink,
     cart,

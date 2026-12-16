@@ -28,6 +28,8 @@ export default function DineInCheckout({
   language,
   catalog,
   cart,
+  cartProblem,
+  onRecoverCart,
   onQuantityChange,
   onRefreshCatalog,
   checkout,
@@ -39,6 +41,8 @@ export default function DineInCheckout({
   language: Language;
   catalog: Catalog;
   cart: CartItem[];
+  cartProblem?: "unsaved" | "changed";
+  onRecoverCart?: () => void;
   onQuantityChange: (key: string, step: -1 | 0 | 1) => void;
   onRefreshCatalog: () => void;
   checkout: ReturnType<typeof useDineInCheckout>;
@@ -243,15 +247,26 @@ export default function DineInCheckout({
         {showAccess && (
           <div className="mx-4 mt-4 bg-primary-tint px-4 py-3 text-[0.95rem]">
             <p role="status">{message}</p>
-            {checkout.ownership && (!received || checkout.ownership === "changed") && (
-              <Button
-                variant="link"
-                className="min-h-11 px-0 underline"
-                onClick={() => void checkout.refreshContext()}
-              >
-                {t.dineRefreshAccess}
-              </Button>
-            )}
+            {checkout.ownership &&
+              (!received ||
+                checkout.ownership === "changed" ||
+                (!checkout.session && checkout.ownership !== "loading")) && (
+                <Button
+                  variant="link"
+                  className="min-h-11 px-0 underline"
+                  onClick={() => void checkout.refreshContext()}
+                >
+                  {t.dineRefreshAccess}
+                </Button>
+              )}
+          </div>
+        )}
+        {cartProblem && !received && !pending && !unknown && !sending && (
+          <div className="mx-4 mt-4 border-s-2 border-primary ps-3 text-sm">
+            <p role="alert">{cartProblem === "changed" ? t.cartChanged : t.cartUnsaved}</p>
+            <Button variant="link" className="min-h-11 px-0 underline" onClick={onRecoverCart}>
+              {cartProblem === "changed" ? t.cartRestore : t.cartSave}
+            </Button>
           </div>
         )}
         {checkout.receipt ? (
@@ -324,11 +339,11 @@ export default function DineInCheckout({
                           <bdi>{quantity} ×</bdi>
                           <div>
                             <h3 className="font-sans text-base font-medium">
-                              {item ? pickText(item.name, language) : t.dineRemoved}
+                              {item ? pickText(item.name, language) : `${t.dineRemoved} ${index + 1}`}
                             </h3>
                             {labels.map((label, i) => (
                               <p className="text-sm" key={i}>
-                                {label ? pickText(label, language) : t.dineRemoved}
+                                {label ? pickText(label, language) : `${t.dineMissingOption} ${i + 1}`}
                               </p>
                             ))}
                           </div>
@@ -363,7 +378,7 @@ export default function DineInCheckout({
                 <Button
                   className="min-h-12 rounded-full text-base"
                   disabled={blocked || !checkout.ready || terminalError}
-                  onClick={() => void checkout.submit()}
+                  onClick={() => void checkout.submit("retry")}
                 >
                   {t.dineRetry}
                 </Button>
@@ -455,8 +470,8 @@ export default function DineInCheckout({
               )}
               <Button
                 className="min-h-12 rounded-full text-base"
-                disabled={blocked || !checkout.ready || !totals.valid}
-                onClick={() => void checkout.submit()}
+                disabled={!!cartProblem || blocked || !checkout.ready || !totals.valid}
+                onClick={() => void checkout.submit("place")}
               >
                 {t.dinePlaceOrder}
               </Button>
@@ -583,7 +598,11 @@ function CartLines({
     <>
       {lines.map((line, index) => {
         const issueId = id + "-" + index;
-        const name = line.item ? pickText(line.item.name, language) : t.dineRemoved;
+        const label = line.item ? pickText(line.item.name, language) : t.dineRemoved;
+        const name =
+          !line.item || line.issue === "invalid-options" || line.issue === "unavailable"
+            ? `${label} · ${t.dineLine} ${index + 1}`
+            : label;
         const description = [name, ...line.options.map((o) => pickText(o.label, language))].join(" · ");
         const issue =
           line.issue === "unavailable"

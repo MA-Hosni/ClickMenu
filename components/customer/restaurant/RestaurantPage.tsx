@@ -43,6 +43,7 @@ export default function RestaurantPage({
     tableToken: dineInTableToken ?? "",
     menuItems: storefront.catalog.items,
     cart: storefront.cart,
+    cartUnsaved: Boolean(storefront.cartProblem),
     setCart: storefront.replaceCart,
     storefrontReady: !storefront.loading && !storefront.error,
   });
@@ -127,7 +128,7 @@ export default function RestaurantPage({
       >
         {storefront.notice && (
           <>
-            <Check size={17} />
+            {!storefront.cartProblem && <Check size={17} />}
             {storefront.notice}
           </>
         )}
@@ -136,6 +137,8 @@ export default function RestaurantPage({
         language={storefront.language}
         catalog={storefront.catalog}
         cart={storefront.cart}
+        cartProblem={storefront.cartProblem}
+        onRecoverCart={storefront.recoverCart}
         checkout={dineInCheckout}
         intakeEnabled={intakeEnabled}
         onRefreshCatalog={storefront.retry}

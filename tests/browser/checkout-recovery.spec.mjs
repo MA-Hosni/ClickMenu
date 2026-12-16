@@ -5946,3 +5946,358 @@ for (const [lang, width, height, mode] of [
     isolated.assertIsolated()
   })
 }
+
+for (const variant of [
+  "place identical",
+  "place different",
+  "replacement",
+  "same body new key",
+  "same key changed body",
+  "empty",
+  "completed",
+  "terminal",
+  "exact",
+]) {
+  test("F2 review held lock " + variant, async ({ isolated }) => {
+    const holder = await newPage(isolated)
+    const x = pendingRecord(tokenA, Buffer.alloc(32, 2).toString("base64url"))
+    const y = pendingRecord(tokenA, Buffer.alloc(32, 3).toString("base64url"))
+    y.payloadJson = JSON.stringify({ tableToken: tokenA, items: [{ ...item, quantity: 3 }] })
+    const place = variant.startsWith("place")
+    if (!place) await seedRecords(holder, tokenA, x, null)
+    const page = await newPage(isolated)
+    await openCheckout(page, { addItem: place })
+    const retry = page.getByRole("button", { name: "Retry the same order" })
+    const action = place ? page.getByRole("button", { name: "Place dine-in order" }) : retry
+    await expect(action).toBeEnabled()
+    const release = await waitUntilLockHeld(holder, tokenA)
+    await observeQueuedExclusiveTableLock(page, tokenA)
+    try {
+      if (variant === "exact")
+        await action.evaluate((b) => {
+          b.click()
+          b.click()
+        })
+      else await action.click()
+      await page.evaluate(() => window.__waitForQueuedTableLock())
+      const slot = {
+        "place identical": x,
+        "place different": y,
+        replacement: y,
+        "same body new key": { ...x, idempotencyKey: y.idempotencyKey },
+        "same key changed body": { ...y, idempotencyKey: x.idempotencyKey },
+        empty: null,
+        completed: { version: 2, state: "completed", orderId: firstOrderId },
+        terminal: { ...x, state: "terminal-conflict" },
+        exact: x,
+      }[variant]
+      await seedRecords(holder, tokenA, slot, null)
+      assert.equal(isolated.requests.length, 0)
+    } finally {
+      await release()
+    }
+    await assertLockReleased(page, tokenA)
+    assert.equal(isolated.requests.length, variant === "exact" ? 1 : 0)
+    if (variant === "exact") {
+      assert.ok(isolated.requests[0].key === x.idempotencyKey && isolated.requests[0].body === x.payloadJson)
+      await expect(page.getByRole("heading", { name: "Order received" })).toBeVisible()
+    } else if (["completed", "empty", "terminal"].includes(variant)) {
+      await expect(page.getByTestId("pending-state")).toHaveText(
+        { completed: "completed", empty: "unknown", terminal: "terminal-conflict" }[variant],
+      )
+      await expect(
+        page
+          .getByRole("button", { name: /Retry the same order|Place dine-in order/ })
+          .and(page.locator(":enabled")),
+      ).toHaveCount(0)
+    } else {
+      await expect(retry).toBeEnabled()
+      await expect(
+        page.getByText(variant === "place identical" || variant === "same body new key" ? "1 ×" : "3 ×"),
+      ).toBeVisible()
+      await retry.click()
+      await expect.poll(() => isolated.requests.length).toBe(1)
+      const original =
+        variant === "place identical"
+          ? x
+          : variant === "same body new key"
+            ? { ...x, idempotencyKey: y.idempotencyKey }
+            : y
+      assert.ok(
+        isolated.requests[0].key === (variant === "same key changed body" ? x : original).idempotencyKey &&
+          isolated.requests[0].body === original.payloadJson,
+      )
+    }
+    isolated.assertIsolated()
+  })
+}
+
+async function blockCartWrites(page) {
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    window.blockedWrites = 0
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("tabletap:dine-in-cart:") && !window.allowCart) {
+        window.blockedWrites++
+        throw new DOMException("test", "QuotaExceededError")
+      }
+      return original.call(this, key, value)
+    }
+  })
+}
+
+test("F2 review failed writes retain rapid steps and require saved cart before placement", async ({
+  isolated,
+}) => {
+  const { dialog, page, cart, submit } = await cartFixture(isolated, [cartDish("toast", 9)])
+  const plus = dialog.getByRole("button", { name: /Increase/ })
+  const value = dialog.locator("output")
+  await blockCartWrites(page)
+  await plus.click()
+  await expect(value).toHaveText("10")
+  await plus.click()
+  await expect(value).toHaveText("11", { timeout: 2000 })
+  await plus.evaluate((b) => {
+    b.click()
+    b.click()
+  })
+  await expect(value).toHaveText("13")
+  await dialog.getByRole("button", { name: /Decrease/ }).click()
+  await expect(value).toHaveText("12")
+  await expect(submit).toBeDisabled()
+  assert.equal((await cart())[0].quantity, 9)
+  assert.equal(await page.evaluate(() => window.blockedWrites), 5)
+  await page.evaluate(() => (window.allowCart = true))
+  await dialog.getByRole("button", { name: "Save cart" }).click()
+  await expect(submit).toBeEnabled()
+  assert.equal((await cart())[0].quantity, 12)
+  const sent = []
+  await page.route("**/api/dine-in/orders", (r) => {
+    sent.push(r.request().postDataJSON().items[0].quantity)
+    return r.fulfill({ json: cartReceipt })
+  })
+  await submit.evaluate((b) => {
+    b.click()
+    b.click()
+  })
+  await expect(dialog.getByRole("heading", { name: "Order received" })).toBeVisible()
+  await assertLockReleased(page, tokenA)
+  assert.deepEqual(sent, [12])
+  isolated.assertIsolated()
+})
+
+test("F2 review completed marker allows explicit access check after failure", async ({ isolated }) => {
+  const token = "D".repeat(43)
+  const methods = []
+  let state = "error"
+  await isolated.context.route("**/api/dine-in/context", (r) => {
+    methods.push(r.request().method())
+    return state === "error"
+      ? r.fulfill({ status: 503, json: {} })
+      : r.fulfill({ json: { state, orderingEnabled: true } })
+  })
+  const page = await newPage(isolated, token)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width: 375, height: 820 })
+  await page.clock.install()
+  await seedRecords(page, token, { version: 2, state: "completed", orderId: firstOrderId }, null)
+  await page.reload()
+  await openCheckout(page)
+  const check = page.getByRole("button", { name: "Check ordering access" })
+  await expect(page.getByText(/acknowledged in another tab/)).toBeVisible()
+  await expect(check).toHaveCount(1, { timeout: 2000 })
+  const initial = methods.length
+  await check.click()
+  await expect.poll(() => methods.length).toBe(initial + 1)
+  await expect(check).toBeEnabled()
+  await expect(page.getByText(/Orders and bill are temporarily unavailable/)).toBeVisible()
+  state = "other"
+  await check.click()
+  await expect(page.getByText(/Another device/)).toBeVisible()
+  await expect(page.getByRole("button", { name: /Place dine|Retry the same|Order something/ })).toHaveCount(0)
+  await expect(page.getByText(/acknowledged in another tab/)).toBeVisible()
+  state = "available"
+  await check.click()
+  await expect(check).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Order something else" })).toBeVisible()
+  assert.deepEqual(methods, Array(initial + 3).fill("POST"))
+  assert.equal(isolated.requests.length, 0)
+  isolated.assertIsolated()
+})
+
+for (const lang of ["en", "fr", "ar"]) {
+  test("F2 review distinguish missing lines " + lang, async ({ isolated }) => {
+    const lines = [
+      cartDish("gone"),
+      cartDish("gone", 2, ["extra"]),
+      cartDish("lost"),
+      cartDish("eggs", 1, ["missing"]),
+    ]
+    const { page, dialog, cart } = await cartFixture(isolated, lines, {
+      lang,
+      width: lang === "en" ? 375 : 320,
+      height: 820,
+    })
+    const rows = dialog.locator("article")
+    const labels = await rows.evaluateAll((list) => list.map((r) => r.ariaLabel))
+    assert.equal(new Set(labels).size, 4)
+    for (let i = 0; i < 4; i++) {
+      const row = rows.nth(i)
+      await expect(row.getByRole("heading")).toContainText(labels[i])
+      for (const button of await row.getByRole("button").all())
+        assert.ok((await button.getAttribute("aria-label")).includes(labels[i]))
+    }
+    await expect(dialog).not.toContainText(/gone|lost|missing/)
+    await page.evaluate(() => (document.documentElement.style.fontSize = "32px"))
+    await expect.poll(() => dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+    await rows.nth(1).getByRole("button").last().click()
+    await expect.poll(cart).toEqual([lines[0], lines[2], lines[3]])
+    isolated.assertIsolated()
+  })
+  test("F2 review keyboard through long cart " + lang, async ({ isolated }) => {
+    const { page, dialog, trigger } = await cartFixture(
+      isolated,
+      ["salad", "toast", "coffee", "water", "tea", "dessert"].map((id) => cartDish(id)),
+      { lang, width: 320, height: 720 },
+    )
+    const focusable = dialog.locator("button:enabled,input,textarea")
+    const count = await focusable.count()
+    async function step(index, reverse = false) {
+      await page.keyboard.press(reverse ? "Shift+Tab" : "Tab")
+      const control = focusable.nth(index)
+      await expect(control).toBeFocused({ timeout: 1500 })
+      const clearance = await control.evaluate((el) => {
+        const d = el.closest("[role=dialog]"),
+          header = d.querySelector("header"),
+          footer = d.querySelector("footer")
+        const rect = (n) => n.getBoundingClientRect()
+        const top = header.contains(el) ? rect(d).top : rect(header).bottom
+        const bottom = footer.contains(el) ? rect(d).bottom : rect(footer).top
+        return [rect(el).top - top, bottom - rect(el).bottom]
+      })
+      assert.ok(Math.min(...clearance) >= -1, JSON.stringify({ index, clearance, reverse }))
+    }
+    for (let i = 0; i < count; i++) await step(i)
+    for (let i = count - 2; i >= 0; i--) await step(i, true)
+    await step(count - 1, true)
+    await step(0)
+    await page.keyboard.press("Escape")
+    await expect(trigger).toBeFocused()
+    isolated.assertIsolated()
+  })
+}
+for (const [lang, notice] of [
+  ["en", "Clearing browser data can remove"],
+  ["fr", "Effacer ses données"],
+  ["ar", "قد يؤدي مسح بيانات"],
+]) {
+  test("F2 review private saved order " + lang, async ({ isolated }) => {
+    const { page, dialog, trigger } = await cartFixture(isolated, pair, {
+      lang,
+      width: lang === "fr" ? 320 : 375,
+    })
+    const sent = []
+    let release
+    const held = new Promise((r) => (release = r))
+    await page.route("**/api/dine-in/orders", async (r) => {
+      const req = r.request()
+      sent.push({ key: req.headers()["idempotency-key"], body: req.postData() })
+      if (sent.length === 1) {
+        await held
+        return r.abort()
+      }
+      await r.fulfill({ json: cartReceipt })
+    })
+    await dialog.locator("input").fill("PrivateFixture")
+    await dialog.locator("textarea").fill("HiddenFixture")
+    await dialog.locator("footer button").click()
+    await expect.poll(() => sent.length).toBe(1)
+    const disclosure = dialog.getByText(notice)
+    await expect(disclosure).toHaveCount(0)
+    await expect(dialog.locator("[aria-busy=true]")).toBeVisible()
+    release()
+    for (const reload of [false, true]) {
+      if (reload) {
+        await page.reload()
+        await trigger.click()
+      }
+      await expect(disclosure).toHaveCount(1)
+      await expect(dialog.locator('section [role="status"],section [role="alert"]')).toHaveCount(1)
+      await expect(dialog).not.toContainText(/PrivateFixture|HiddenFixture/)
+      await expect(dialog.locator("input,textarea")).toHaveCount(0)
+      assert.equal(sent.length, 1)
+    }
+    await dialog
+      .getByRole("button", {
+        name: /Retry the same order|Réessayer la même commande|إعادة المحاولة بنفس الطلب/,
+      })
+      .click()
+    await expect(dialog.getByRole("link")).toBeVisible()
+    await expect(disclosure).toHaveCount(0)
+    assert.ok(
+      sent.length === 2 && sent[0].key && sent[0].key === sent[1].key && sent[0].body === sent[1].body,
+    )
+    isolated.assertIsolated()
+  })
+}
+
+test("F2 review concurrent edits and conflicting failed removal", async ({ isolated }) => {
+  const { page, dialog, cart, submit } = await cartFixture(isolated, pair)
+  const other = await discovery(isolated, "en", 375, 820, "normal", "/browser-test/discovery")
+  await expect(other.page.locator("header button").first()).toContainText("6")
+  await other.page.locator("header button").first().click()
+  const inc = (d) => d.getByRole("button", { name: /Increase/ }).first()
+  await Promise.all([inc(dialog).click(), inc(other.dialog).click()])
+  for (const d of [dialog, other.dialog]) await expect(d.locator("output").first()).toHaveText("6")
+  await blockCartWrites(page)
+  await dialog
+    .getByRole("button", { name: /Remove ·/ })
+    .last()
+    .click()
+  await expect(dialog.locator("article")).toHaveCount(1)
+  await expect(submit).toBeDisabled()
+  await inc(other.dialog).click()
+  const restore = dialog.getByRole("button", { name: "Load saved cart" })
+  await expect(restore).toBeVisible()
+  await expect(dialog.locator("article")).toHaveCount(1)
+  assert.equal((await cart())[0].quantity, 7)
+  await restore.click()
+  await expect(dialog.locator("article")).toHaveCount(2)
+  await expect(dialog.locator("output").first()).toHaveText("7")
+  await expect(submit).toBeEnabled()
+  isolated.assertIsolated()
+})
+
+test("F2 review failed last removal remains recoverable", async ({ isolated }) => {
+  const { dialog, page, cart } = await cartFixture(isolated, [cartDish("toast")])
+  await blockCartWrites(page)
+  await dialog.getByRole("button", { name: /Remove ·/ }).click()
+  await expect(dialog.locator("article")).toHaveCount(0)
+  assert.equal((await cart()).length, 1)
+  await page.evaluate(() => (window.allowCart = true))
+  await dialog.getByRole("button", { name: "Save cart" }).click()
+  await expect.poll(cart).toEqual([])
+  await expect(dialog.getByRole("alert")).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
+test("F2 review navigation while a cart edit waits for another tab", async ({ isolated }) => {
+  const { page, dialog } = await cartFixture(isolated, [cartDish("toast", 9)])
+  const holder = await newPage(isolated)
+  const release = await waitUntilLockHeld(holder, tokenA)
+  await observeQueuedExclusiveTableLock(page, tokenA)
+  try {
+    await dialog.getByRole("button", { name: /Increase/ }).click()
+    await page.evaluate(() => window.__waitForQueuedTableLock())
+    await page.goto("/browser-test/discovery?second=1")
+  } finally {
+    await release()
+  }
+  await assertLockReleased(page, tokenA)
+  await page.locator("header button").first().click()
+  await expect(dialog.locator("article")).toHaveCount(0)
+  await expect(dialog.getByRole("alert")).toHaveCount(0)
+  const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenB))
+  assert.equal(await page.evaluate((k) => localStorage.getItem(k), key), null)
+  isolated.assertIsolated()
+})
