@@ -4,7 +4,7 @@ import { useAdmin } from "@/features/admin/AdminProvider"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 
-export default function EditorExit({ onDiscard }: { onDiscard?: () => void }) {
+export default function EditorExit({ onDiscard, removesDish }: { onDiscard?: () => void; removesDish: boolean }) {
   const { dirty, saveCatalog, saveUncertain, saving, error, conflict, uiLanguage, t, editorExitRef } = useAdmin()
   const router = useRouter()
   const [target, setTarget] = useState("")
@@ -49,7 +49,7 @@ export default function EditorExit({ onDiscard }: { onDiscard?: () => void }) {
         className="bg-admin-surface text-admin-ink sm:max-w-md"
       >
         <DialogTitle className="font-sans">{t.shell.leave}</DialogTitle>
-        <DialogDescription className="text-admin-muted">{t.shell.help}</DialogDescription>
+        <DialogDescription className="text-admin-muted">{removesDish ? t.shell.newHelp : t.shell.help}</DialogDescription>
         {(saveUncertain || ((attempted || conflict) && error)) && (
           <p role="alert" className="text-admin-error">
             {saveUncertain ? t.settings.uncertainCatalog : error}

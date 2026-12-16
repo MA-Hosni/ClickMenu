@@ -18,14 +18,24 @@ export async function generateCheckoutFixture(directory, root) {
         if ((await cookies()).has("fixture-operations")) redirect(adminEntry(true))
         return <AdminPage/>
       }`,
-    "app/admin/layout.jsx": `import { cookies } from "next/headers"
+    "app/admin/DraftProbe.jsx": `"use client"
+      import { useAdmin } from "@/features/admin/AdminProvider"
+      export default function DraftProbe() {
+        const {catalog, priceDrafts, photoDrafts, saveUncertain, dirty} = useAdmin()
+        return <div hidden data-draft-probe>{JSON.stringify({
+          catalog, raw: Object.fromEntries(priceDrafts), saveUncertain, dirty,
+          files: Object.fromEntries([...photoDrafts].map(([id, draft]) => [id, draft.file.name]))
+        })}</div>
+      }`,
+    "app/admin/layout.jsx": `import DraftProbe from "./DraftProbe"
+      import { cookies } from "next/headers"
       import Link from "next/link"
       import Layout from "@/app/admin/layout"
       import { AdminProvider } from "@/features/admin/AdminProvider"
       import AdminShell from "@/components/admin/layout/AdminShell"
       export default async function Frame({children}){
         const operations = (await cookies()).has("fixture-operations")
-        const content = <>{children}{(await cookies()).has("fixture-alias") && <Link prefetch={false} href="/admin/categories">Alias</Link>}</>
+        const content = <>{children}{(await cookies()).has("fixture-probe") && <DraftProbe/>}{(await cookies()).has("fixture-alias") && <Link prefetch={false} href="/admin/categories">Alias</Link>}</>
         if (!operations) return <Layout>{content}</Layout>
         return <AdminProvider operations><AdminShell sessionSync realtime={false}>{content}</AdminShell></AdminProvider>
       }`,

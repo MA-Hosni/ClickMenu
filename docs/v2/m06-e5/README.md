@@ -88,3 +88,33 @@ CSS pixels from top of viewport at 375 × 820. These are observations from the c
 Settings main began at 67.5px. At 375px the bar measured 59.55px with links at least 60.34 × 58.55px across languages. After scrolling to the bottom, the publication region cleared the bar by 36.45px EN and FR and 35.95px AR. At 320px French the bar measured 77.09px. English at double root size with 24px simulated bottom inset measured 177.19px. The 1023px fixture kept the bar. At 1024, 1280 and 1440 the sidebar measured 224px expanded and 72px collapsed, with 48 × 44px rail links.
 
 Automated E5 cases check zero horizontal document overflow, 44px minimum targets, first content in the viewport, one current link, route order, direction, publication clearance, keyboard focus and modal isolation. Settings samples cover 320 × 720, 375 × 820, 390 × 844, 430 × 932, 768 × 1024, 844 × 390, 1023 × 768, 1024 × 768, 1280 × 860 and 1440 × 940. The gallery shows selected widths. Chrome emulation cannot certify physical safe areas, soft keyboards, assistive technology or real browser zoom. Recheck these in integrated validation. A8 awaits independent review.
+
+## E5-R1 · Editor history and discard
+
+The shell and visual direction were accepted in review. A8 awaits final verification of the editor behavior. These six additional 375 × 820 captures use the isolated Chrome fixture on /admin with its existing local image policy. The original 31 captures remain above.
+
+| Existing dish after second discard | Retained new dish after second discard |
+| --- | --- |
+| [<img src="retained.jpg" width="224" alt="Garden eggs with bowl photo and 14.000 TND preview">](retained.jpg) | [<img src="new-retained.jpg" width="224" alt="Olive plate remains at 4.500 TND">](new-retained.jpg) |
+
+| English | Français | العربية |
+| --- | --- | --- |
+| [<img src="discard-en.jpg" width="195" alt="Leave the dish editor">](discard-en.jpg) | [<img src="discard-fr.jpg" width="195" alt="Quitter la fiche du plat">](discard-fr.jpg) | [<img src="discard-ar.jpg" width="195" alt="مغادرة محرّر الطبق">](discard-ar.jpg) |
+
+Visual inspection confirmed the restored preview and price, legible explanations and the existing button hierarchy in both directions. The wording now explains that earlier drafts survive. The following results come from browser assertions, including a test-only provider readout and intercepted requests.
+
+| Journey | Observed behavior |
+| --- | --- |
+| A · Existing dish | Shakshuka at 12.000 with Extra egg at 1.500 became Garden eggs at 14.000 with option input 2.25 and bowl.jpg. A second edit used Terrace eggs, 16.000, 3.500 and toast.jpg. Discard restored the first draft and kept Evening service in Settings. The test compared decoded preview pixels independently of temporary blob URLs. |
+| B · Direct Back and Forward | The dirty name, 14.000 input and photo survived. Reopening starts from the retained values. Discarding the next change restored Eggs with mint. No upload or publication. |
+| C · New dish | At 9ad107d the retained Olive plate disappeared on the second discard. Menu now remembers which dish IDs arrived with the draft. Reopening a dish carried into Menu restores its opening snapshot even without a published row. The original ID and all eight products survive. Immediate discard during initial creation still leaves seven. No publication. |
+| D · Other drafts | Discard restored Breakfast, the empty raw price and the egg option text 2,75. The comma input remains a draft under current validation. Toast special, the French category edit and category reorder survived. Breakfast was protected at zero current dishes. Invalid submission issued no PUT. |
+| E · Failure and uncertainty | A 409 kept the editor open. Changes retained after that rejection survived a later discard. A lost response after one upload and one PUT left recovery visible across navigation and discard. Explicit verification read revision 8 and kept the newer dirty name. No replay. |
+
+[<img src="new-warning.jpg" alt="Discard removes this new dish" width="196">](new-warning.jpg)
+
+**When Discard removes a dish.** A new dish created during this Menu visit remains removable even after Done editing and reopening within the same visit. Both the editor and the exit dialog explain this. The first implementation attempt kept every unpublished dish, breaking the existing photo cleanup test. The final correction distinguishes dishes present on entry from those just created. The existing regression verifies that the removed dish and its staged photo stay out of the next save. Browser navigation still uses the native history stack.
+
+A issued **zero** image uploads, catalog PUTs and ordering commands until staff explicitly saved. Then one upload and one PUT carried dish-0 in group-0, name Garden eggs, price 14000, option egg at 2250, the returned uploaded image reference and the edited tagline. Ordering commands stayed at zero. All amounts in requests are integer millimes.
+
+Rapid activation issued one PUT. Leaving via Back while the response was held kept Settings active when it arrived. Escape and Continue editing returned keyboard focus. Logout and session expiry cleared the draft, file and raw buffers. No browser-history interception or persistent draft storage was added.

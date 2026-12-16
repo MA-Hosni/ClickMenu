@@ -66,10 +66,12 @@ function PriceInput({ draftKey, price, onPrice }: {
 export default function MenuItemEditor({
   item,
   onBack,
+  removesDish,
   onDiscard,
 }: {
   item: MenuItem;
   onBack: () => void;
+  removesDish: boolean;
   onDiscard?: () => void;
 }) {
   const { catalog, priceDrafts, uiLanguage, t, updateCatalog, markAvailabilityEdit, clearNotice, saving, photoDrafts, setPhotoDraft, restoreDishPrices } = useAdmin();
@@ -110,7 +112,7 @@ export default function MenuItemEditor({
                       <ArrowLeft size={15} />
                       {t.doneEditing}
                     </Button>
-                    <p className="text-[0.8125rem] text-admin-muted">{t.menuWorkspace.scope}</p>
+                    <p className="text-[0.8125rem] text-admin-muted">{removesDish ? t.shell.newHelp : t.menuWorkspace.scope}</p>
                     </div>
                     <div className="grid min-w-0 items-start gap-3 lg:gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,32%)] xl:gap-10">
                       <div className="min-w-0">

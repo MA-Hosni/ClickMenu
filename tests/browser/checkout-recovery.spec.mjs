@@ -4815,3 +4815,387 @@ test("E5 an expired session removes navigation and the protected draft", async (
   await expect(page.locator("#profile-tagline")).toHaveCount(0)
   isolated.assertIsolated()
 })
+
+async function editorHistory(isolated, start = "menu", language = "en") {
+  await isolated.context.addCookies(
+    ["fixture-operations", "fixture-probe"].map((name) => ({ name, value: "1", url: baseURL })),
+  )
+  const fixture = await settingsFixture(isolated, language)
+  const { page, server, button } = fixture
+  server.catalog.items[0].price = 12000
+  server.catalog.items[1].category = "group-1"
+  server.catalog.items[5].category = "group-2"
+  const uploads = []
+  await page.route("**/api/admin/images", (r) => {
+    uploads.push(r.request().postDataBuffer().length)
+    return r.fulfill({ status: 201, json: { imageId: "2".repeat(32) } })
+  })
+  await page.goto("/admin/" + start)
+  const settings = shellLinks(page).last()
+  await expect(settings).toBeVisible()
+  const name = page.getByLabel(/Dish name/)
+  const prices = page.locator("input[inputmode=decimal]")
+  const open = async (id = "dish-0") => page.locator('[data-edit="' + id + '"]').click()
+  const draft = async () => JSON.parse(await page.locator("[data-draft-probe]").textContent())
+  const exit = async (label = "Keep draft and leave") => {
+    await settings.click()
+    await button(label).click()
+    await expect(page.locator("#profile-tagline")).toBeVisible()
+  }
+  const photo = async (file) => {
+    await page
+      .locator("input[type=file]")
+      .setInputFiles(fileURLToPath(new URL("../../public/images/" + file, import.meta.url)))
+    await expect(page.locator('img[src^="blob:"]')).toBeVisible()
+  }
+  return { ...fixture, settings, name, prices, open, draft, exit, photo, uploads }
+}
+
+test("E5-R1 keep, reopen and discard restores the retained photo, prices and option before publication", async ({
+  isolated,
+}) => {
+  const { page, button, server, gate, open, name, prices, draft, exit, photo, uploads } =
+    await editorHistory(isolated)
+  await open()
+  const preview = page.locator('img[src^="blob:"]')
+  const bytes = () =>
+    preview.evaluate(async (img) => {
+      await img.decode()
+      const canvas = document.createElement("canvas")
+      canvas.width = canvas.height = 12
+      const ctx = canvas.getContext("2d")
+      ctx.drawImage(img, 0, 0, 12, 12)
+      return Array.from(ctx.getImageData(0, 0, 12, 12).data)
+    })
+  const edit = async (n, p, o, file) => {
+    await name.fill(n)
+    await prices.first().fill(p)
+    await prices.last().fill(o)
+    await prices.last().blur()
+    await photo(file)
+  }
+  assert.equal((await draft()).catalog.items[0].price, 12000)
+  await edit("Garden eggs", "14.000", "2.25", "bowl.jpg")
+  const first = await draft()
+  assert.deepEqual(first.raw, { "dish-0": "14.000", "dish-0/egg": "2.25" })
+  const original = await bytes()
+  const retained = async () => {
+    await expect(name).toHaveValue("Garden eggs")
+    await expect(prices.first()).toHaveValue("14.000")
+    await expect(prices.last()).toHaveValue("2.25")
+    const current = await draft()
+    assert.deepEqual(current.catalog.items, first.catalog.items)
+    assert.deepEqual(current.raw, first.raw)
+    assert.equal(current.files["dish-0"], "bowl.jpg")
+    await expect(preview).toBeVisible()
+    assert.deepEqual(await bytes(), original)
+  }
+  await exit()
+  const tagline = page.locator("#profile-tagline")
+  await tagline.fill("Evening service")
+  await page.goBack()
+  await open()
+  await retained()
+  await edit("Terrace eggs", "16.000", "3.500", "toast.jpg")
+  const second = await draft()
+  assert.equal(second.catalog.items[0].price, 16000)
+  assert.equal(second.catalog.items[0].options[0].price, 3500)
+  assert.equal(second.catalog.items[0].name.en, "Terrace eggs")
+  assert.equal((await draft()).files["dish-0"], "toast.jpg")
+  await expect.poll(bytes).not.toEqual(original)
+  await exit("Discard dish edits and leave")
+  await expect(tagline).toHaveValue("Evening service")
+  await page.goBack()
+  await open()
+  await retained()
+  assert.deepEqual([server.writes.length, uploads.length, gate.posts.length], [0, 0, 0])
+  await button("Save changes").click()
+  await expect(button("Saved")).toBeVisible()
+  assert.deepEqual([server.writes.length, uploads.length, gate.posts.length], [1, 1, 0])
+  const [body] = server.writes
+  assert.equal(body.settings.tagline, "Evening service")
+  assert.deepEqual(body.items[0], {
+    ...first.catalog.items[0],
+    price: 14000,
+    image: { kind: "uploaded", imageId: "2".repeat(32) },
+  })
+  assert.deepEqual(
+    body.items[0].options.map(({ id, price }) => [id, price]),
+    [["egg", 2250]],
+  )
+  isolated.assertIsolated()
+})
+
+test("E5-R1 direct Back preserves the dirty dish and Forward starts a new edit snapshot", async ({
+  isolated,
+}) => {
+  const { page, open, name, prices, server, button, draft, photo, uploads } = await editorHistory(
+    isolated,
+    "restaurant",
+  )
+  await shellLinks(page).nth(2).click()
+  await open()
+  await name.fill("Eggs with mint")
+  await prices.first().fill("14.000")
+  await photo("bowl.jpg")
+  const before = await draft()
+  await page.goBack()
+  await expect(page.locator("#profile-tagline")).toBeVisible()
+  await page.goForward()
+  await open()
+  await expect(name).toHaveValue("Eggs with mint")
+  await expect(page.locator('img[src^="blob:"]')).toBeVisible()
+  await name.fill("Later edit")
+  await button("Discard dish edits").click()
+  await expect(page.locator("[data-product]").first()).toContainText("Eggs with mint")
+  assert.deepEqual(await draft(), before)
+  assert.deepEqual([server.writes.length, uploads.length], [0, 0])
+  isolated.assertIsolated()
+})
+
+test("E5-R1 retained unpublished dish survives second discard, fresh creation does not", async ({
+  isolated,
+}) => {
+  const { page, button, server, draft, open, exit, name, prices } = await editorHistory(isolated)
+  await button("Add dish").click()
+  await expect(page.getByText(/Discard removes this new dish/)).toBeVisible()
+  await shellLinks(page).last().press("Enter")
+  await expect(page.getByRole("dialog")).toContainText("Discard removes this new dish")
+  await page.keyboard.press("Escape")
+  await button("Discard dish edits").click()
+  await expect(page.locator("[data-product]")).toHaveCount(7)
+  await button("Add dish").click()
+  await name.fill("Olive plate")
+  await prices.first().fill("4.500")
+  await exit()
+  const before = await draft()
+  assert.equal(before.catalog.items.length, 8)
+  const id = before.catalog.items.at(-1).id
+  await page.goBack()
+  await open(id)
+  await expect(page.getByText(/Discard undoes changes/)).toBeVisible()
+  await name.fill("Temporary")
+  await exit("Discard dish edits and leave")
+  assert.deepEqual(
+    (await draft()).catalog.items.map((i) => i.id),
+    before.catalog.items.map((i) => i.id),
+  )
+  assert.deepEqual(await draft(), before)
+  await page.goBack()
+  await open(id)
+  await expect(name).toHaveValue("Olive plate")
+  await expect(prices.first()).toHaveValue("4.500")
+  assert.equal(server.writes.length, 0)
+  isolated.assertIsolated()
+})
+
+test("E5-R1 discard protects category identity, raw prices and other draft edits", async ({ isolated }) => {
+  const { page, button, server, draft, open, exit, name, prices } = await editorHistory(isolated)
+  await open("dish-1")
+  await name.fill("Toast special")
+  await button("Done editing").first().click()
+  await open()
+  await prices.first().fill("")
+  await prices.last().fill("2,75")
+  await exit()
+  await page.goBack()
+  await open()
+  const before = await draft()
+  assert.equal(before.raw["dish-0"], "")
+  assert.equal(before.raw["dish-0/egg"], "2,75")
+  await prices.first().fill("15.000")
+  await prices.last().fill("3.000")
+  const group = page.locator("main").getByRole("combobox")
+  await group.selectOption("group-1")
+  const tabs = page.getByRole("tab")
+  await tabs.last().click()
+  await expect(button("Delete Breakfast")).toBeDisabled()
+  await expect(button("Delete Breakfast")).toHaveAccessibleDescription(/Finish editing/)
+  await page.getByRole("region", { name: "Drinks" }).getByLabel("French").fill("Boissons maison")
+  await button("Move Breakfast down").click()
+  await tabs.first().click()
+  await button("Discard dish edits").click()
+  await open()
+  await expect(group).toHaveValue("group-0")
+  await expect(prices.first()).toHaveValue("")
+  await expect(prices.last()).toHaveValue("2,75")
+  const after = await draft()
+  assert.deepEqual(after.raw, before.raw)
+  assert.deepEqual(after.catalog.items, before.catalog.items)
+  assert.equal(after.catalog.items[1].name.en, "Toast special")
+  assert.equal(after.catalog.categories[0].name.fr, "Boissons maison")
+  await button("Save changes").click()
+  await expect(prices.first()).toHaveAttribute("aria-invalid", "true")
+  assert.equal(server.writes.length, 0)
+  isolated.assertIsolated()
+})
+
+test("E5-R1 uncertain publication survives a fresh editing session until explicit verification", async ({
+  isolated,
+}) => {
+  const { page, open, photo, settings, button, name, draft, exit, uploads, server, gate } =
+    await editorHistory(isolated)
+  await page.route("**/api/admin/catalog", (r) => {
+    if (r.request().method() !== "PUT") return r.fallback()
+    const body = r.request().postDataJSON()
+    server.writes.push(body)
+    server.catalog = { ...body, revision: body.revision + 1 }
+    server.approved = false
+    return r.abort("failed")
+  })
+  await open()
+  await photo("bowl.jpg")
+  await settings.press("Enter")
+  await button("Publish all and leave").click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog.getByRole("alert")).toContainText("unconfirmed")
+  await expect(dialog.getByRole("button", { name: /Discard/ })).toHaveCount(0)
+  await button("Continue editing").click()
+  await expect(settings).toBeFocused()
+  await name.fill("Newer draft")
+  await exit()
+  const check = button("Check save status")
+  await expect(check).toBeEnabled()
+  await page.goBack()
+  await open()
+  await name.fill("Second draft")
+  await button("Discard dish edits").click()
+  await expect(check).toBeEnabled()
+  const current = await draft()
+  assert.equal(current.saveUncertain, "pending")
+  assert.equal(current.catalog.items[0].name.en, "Newer draft")
+  assert.equal(current.files["dish-0"], "bowl.jpg")
+  await expect(button("Saved")).toHaveCount(0)
+  await check.click()
+  await expect(check).toHaveCount(0)
+  const reconciled = await draft()
+  assert.equal(reconciled.catalog.revision, 8)
+  assert.equal(reconciled.catalog.items[0].name.en, "Newer draft")
+  assert.equal(reconciled.dirty, true)
+  assert.equal(reconciled.saveUncertain, null)
+  assert.deepEqual([server.writes.length, uploads.length, gate.posts.length], [1, 1, 0])
+  isolated.assertIsolated()
+})
+
+test("E5-R1 rapid publication and Back cannot replay or redirect after leaving the editor", async ({
+  isolated,
+}) => {
+  const { page, open, button, name, server, draft, gate } = await editorHistory(isolated, "restaurant")
+  await mockTables(page, [firstOrderId])
+  await shellLinks(page).nth(2).click()
+  await open()
+  await name.fill("Garden eggs")
+  let release
+  const pending = new Promise((resolve) => {
+    release = resolve
+  })
+  await page.route("**/api/admin/catalog", async (r) => {
+    if (r.request().method() === "PUT") await pending
+    return r.fallback()
+  })
+  const tables = shellLinks(page).first()
+  const point = await tables.boundingBox()
+  await tables.press("Enter")
+  await expect(button("Continue editing")).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(tables).toBeFocused()
+  await tables.press("Enter")
+  const publish = button("Publish all and leave")
+  await expect(publish).toBeVisible()
+  const requests = []
+  page.on("request", (r) => {
+    if (r.method() === "PUT") requests.push(r.url())
+  })
+  await publish.evaluate((b) => {
+    b.click()
+    b.click()
+  })
+  await expect(page.getByRole("dialog").getByRole("button").nth(2)).toBeDisabled()
+  await page.mouse.dblclick(point.x + 12, point.y + 10)
+  await expect(page).toHaveURL("/admin/menu")
+  await page.goBack()
+  await expect(page.locator("#profile-tagline")).toBeVisible()
+  release()
+  await expect.poll(async () => (await draft()).catalog.revision).toBe(8)
+  await expect(page).toHaveURL("/admin/restaurant")
+  assert.deepEqual([requests.length, server.writes.length, gate.posts.length], [1, 1, 0])
+  isolated.assertIsolated()
+})
+
+for (const expiry of [false, true])
+  test(
+    "E5-R1 clears product data, price and file on " + (expiry ? "expiry" : "logout"),
+    async ({ isolated }) => {
+      const { page, open, button, name, prices, photo, draft, server, uploads } =
+        await editorHistory(isolated)
+      await open()
+      await name.fill("Discard on session end")
+      await prices.first().fill("1,2")
+      await photo("bowl.jpg")
+      await page.route("**/api/me", (r) => r.fulfill({ json: { user: null } }))
+      if (expiry) await page.evaluate(() => window.dispatchEvent(new Event("online")))
+      else {
+        await page.route("**/api/auth/signout", (r) => r.fulfill({ json: {} }))
+        await button("Account").click()
+        page.once("dialog", (d) => d.accept())
+        await button("Sign out").click()
+      }
+      await expect(page).toHaveURL("/admin/login")
+      const cleared = await draft()
+      assert.deepEqual(cleared.files, {})
+      assert.deepEqual(cleared.raw, {})
+      assert.equal(cleared.dirty, false)
+      assert.equal(
+        cleared.catalog.items.some((i) => i.name.en === "Discard on session end"),
+        false,
+      )
+      assert.deepEqual([server.writes.length, uploads.length], [0, 0])
+      isolated.assertIsolated()
+    },
+  )
+
+test("E5-R1 rejected publication stays in the editor and later discard restores the kept version", async ({
+  isolated,
+}) => {
+  const { page, button, open, settings, server, name, exit, draft } = await editorHistory(isolated)
+  await open()
+  server.failure = 409
+  await name.fill("Rejected version")
+  await settings.press("Enter")
+  await button("Publish all and leave").click()
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("could not be saved")
+  await button("Continue editing").click()
+  await expect(settings).toBeFocused()
+  await expect(name).toHaveValue("Rejected version")
+  await name.fill("Retained after conflict")
+  await exit()
+  const kept = await draft()
+  await page.goBack()
+  await open()
+  await name.fill("Later edit")
+  await button("Discard dish edits").click()
+  await expect(page.locator("[data-product]").first()).toContainText("Retained after conflict")
+  assert.deepEqual(await draft(), kept)
+  assert.equal(server.writes.length, 1)
+  assert.equal(server.writes[0].items[0].name.en, "Rejected version")
+  isolated.assertIsolated()
+})
+
+for (const [language, copy] of [
+  ["fr", "modifications précédentes"],
+  ["ar", "المسودات السابقة"],
+])
+  test("E5-R1 localized discard scope " + language, async ({ isolated }) => {
+    const { page, open, settings, prices } = await editorHistory(isolated, "menu", language)
+    await open()
+    await prices.first().fill("14.000")
+    await settings.press("Enter")
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toContainText(copy)
+    await expect(dialog).toHaveAttribute("dir", language === "ar" ? "rtl" : "ltr")
+    await expect(dialog.getByRole("button").first()).toBeFocused()
+    assert.equal(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), 0)
+    await page.keyboard.press("Escape")
+    await expect(settings).toBeFocused()
+    isolated.assertIsolated()
+  })
