@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- Catalog image URLs may be arbitrary HTTPS URLs or private same-origin image routes; a configured Next image allowlist is not available. */
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Utensils } from "lucide-react";
 import { cn } from "cn";
 import type { MenuItemImage } from "../../../lib/types";
@@ -25,6 +25,10 @@ export default function DishPhoto({
     ? !/^\/[a-z0-9_-]/iu.test(image)
     : image?.kind === "external";
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // A server-rendered image can finish with an error before hydration installs onError.
+  const checkImage = useCallback((image: HTMLImageElement | null) => {
+    if (image?.complete && !image.naturalWidth) setFailedSrc(src);
+  }, [src]);
   const failed = src !== null && failedSrc === src;
 
   if (!src || failed) {
@@ -46,6 +50,7 @@ export default function DishPhoto({
 
   return (
     <img
+      ref={checkImage}
       className={className}
       referrerPolicy={external ? "no-referrer" : undefined}
       src={src}

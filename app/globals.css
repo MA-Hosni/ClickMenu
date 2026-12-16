@@ -439,11 +439,6 @@ html.motion-ok [data-reveal] {
     transform var(--dur-slow) var(--ease-out);
   transition-delay: calc(var(--reveal-i, 0) * 70ms);
 }
-/* Dishes appear often (every filter change): shorter and closer. */
-html.motion-ok [data-reveal="item"] {
-  transform: translateY(12px);
-  transition-duration: 400ms;
-}
 html.motion-ok [data-reveal].is-in {
   opacity: 1;
   transform: none;
@@ -593,31 +588,6 @@ html.motion-ok [data-reveal].is-in {
   [data-slot="sheet-content"]:is([data-side="left"], [data-side="right"]) {
     width: 100%;
   }
-}
-
-/* ------------------------------------------------------------------
-   Fade whichever edge hides more tabs, so it is clear the row scrolls.
-   ------------------------------------------------------------------ */
-[data-more-end] {
-  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
-}
-[data-more-start] {
-  mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent);
-}
-[data-more-start][data-more-end] {
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 56px,
-    #000 calc(100% - 56px),
-    transparent
-  );
-}
-[dir="rtl"] [data-more-end] {
-  mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent);
-}
-[dir="rtl"] [data-more-start]:not([data-more-end]) {
-  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
 }
 
 /* ------------------------------------------------------------------

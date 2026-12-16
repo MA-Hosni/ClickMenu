@@ -36,7 +36,7 @@ describe("customer UI presentation", () => {
   it("keeps missing-photo placeholders centered in customer and admin image frames", () => {
     assert.match(dishPhoto, /photo-fallback bg-card/u);
     assert.match(dishPhoto, /className,\s*"flex flex-col items-center justify-center text-center"/u);
-    assert.match(itemDetails, /alt=\{pickText\(item\.name, language\)\}\s+className="h-full w-full"/u);
+    assert.match(itemDetails, /alt=\{pickText\(item\.name, language\)\}\s+eager\s+className="w-full h-\[clamp\(7rem,26dvh,15rem\)\] object-cover/u);
   });
 
   it("passes caller-localized close labels through dialog and sheet primitives", () => {
@@ -52,7 +52,8 @@ describe("customer UI presentation", () => {
   });
 
   it("uses dietary flags for customer indicators and checkbox controls", () => {
-    assert.match(itemCard, /hasPlantBasedFlag\(item\)/u);
+    assert.match(itemCard, /item\.dietaryFlags\.map\(\(flag\)/u);
+    assert.match(itemCard, /aria-label=\{t\.dietaryInformation\}/u);
     assert.match(menuSection, /!vegetarian \|\| hasPlantBasedFlag\(item\)/u);
     assert.doesNotMatch(itemCard, /item\.tags\.includes\("(?:vegetarian|vegan)"\)/u);
     assert.match(menuEditor, /checked=\{item\.dietaryFlags\.includes\(flag\)\}/u);

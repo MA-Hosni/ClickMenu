@@ -5199,3 +5199,404 @@ for (const [language, copy] of [
     await expect(settings).toBeFocused()
     isolated.assertIsolated()
   })
+
+async function discovery(
+  isolated,
+  language = "en",
+  width = 375,
+  height = 820,
+  mode = "normal",
+  path = "/t/" + tokenA,
+) {
+  await isolated.context.addCookies([
+    { name: "fixture-discovery", value: mode, url: baseURL },
+    { name: "clickmenu-language", value: language, url: baseURL },
+  ])
+  const page = await isolated.context.newPage()
+  await page.setViewportSize({ width, height })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const photos = [
+    "shakshuka",
+    "toast",
+    "iced-latte",
+    "cheesecake",
+    "salad",
+    "pastry",
+    "mint-tea",
+    "orange-cake",
+  ]
+  await page.route("**/api/images/*", async (r) => {
+    const id = Number(r.request().url().split("/").pop()[0])
+    if (id === 9) return r.fulfill({ status: 404 })
+    return r.fulfill({
+      path: fileURLToPath(new URL("../../public/images/" + photos[id - 1] + ".jpg", import.meta.url)),
+      contentType: "image/jpeg",
+    })
+  })
+  await page.goto(path)
+  const items = page.locator("#menu article")
+  const dialog = page.getByRole("dialog")
+  const rail = page.locator("#menu [role=group]").first()
+  if (path.startsWith("/t/")) await expect(items.first().locator("button").nth(1)).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  return { page, items, dialog, rail }
+}
+const noPageOverflow = async (page) =>
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
+for (const lang of ["en", "fr", "ar"]) {
+  test("F1 options, totals, focus and persisted configurations in " + lang, async ({ isolated }) => {
+    const { page, items, dialog } = await discovery(isolated, lang)
+    const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenA))
+    const cart = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), key)
+    const opener = items.first().getByRole("button").last()
+    const boxes = dialog.getByRole("checkbox")
+    const buttons = dialog.getByRole("button")
+    const total = buttons.last().locator(".money")
+    const amount = (value) => value.replace(".", lang === "en" ? "." : ",") + " TND"
+    await expect(items.first().locator(".money")).toHaveText(amount("12.000"))
+    await opener.press("Enter")
+    await expect(dialog).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr")
+    await expect(buttons.nth(1)).toBeDisabled()
+    await boxes.last().check()
+    await expect(total).toHaveText(amount("12.000"))
+    await page.keyboard.press("Escape")
+    await expect(opener).toBeFocused()
+    assert.deepEqual(await cart(), [])
+    for (const distinct of [false, false, true]) {
+      await opener.click()
+      await expect(dialog.locator("input:checked")).toHaveCount(0)
+      await expect(dialog.locator("output")).toHaveText("1")
+      await boxes.nth(1).check()
+      await boxes.first().check()
+      await buttons.nth(2).click()
+      await expect(total).toHaveText(amount("28.500"))
+      if (distinct) {
+        await boxes.first().uncheck()
+        await expect(total).toHaveText(amount("25.500"))
+      }
+      await buttons.last().evaluate((b) => {
+        b.click()
+        b.click()
+      })
+      await expect(dialog).toHaveCount(0)
+    }
+    await expect.poll(cart).toEqual([
+      { key: "eggs:bread,egg", itemId: "eggs", quantity: 4, optionIds: ["bread", "egg"] },
+      { key: "eggs:bread", itemId: "eggs", quantity: 2, optionIds: ["bread"] },
+    ])
+    await expect(page.locator("button.fixed .money")).toHaveText(amount("82.500"))
+    await items.last().evaluate((el) => el.scrollIntoView({ block: "center" }))
+    const last = await items.last().boundingBox()
+    assert.ok(last.y + last.height < (await page.locator("button.fixed").boundingBox()).y)
+    assert.equal(isolated.requests.length, 0)
+    isolated.assertIsolated()
+  })
+}
+for (const [width, height, language] of [
+  [320, 720, "fr"],
+  [320, 720, "ar"],
+  [375, 820, "en"],
+  [375, 820, "fr"],
+  [375, 820, "ar"],
+  [390, 844, "en"],
+  [430, 932, "en"],
+  [768, 1024, "fr"],
+  [1024, 768, "ar"],
+  [1280, 860, "en"],
+  [1440, 940, "en"],
+]) {
+  test("F1 category rail and first screen " + width + " " + language, async ({ isolated }) => {
+    const { page, items, rail } = await discovery(isolated, language, width, height)
+    await noPageOverflow(page)
+    await expect(items.first().getByRole("button").last()).toBeInViewport({ ratio: 1 })
+    await expect(items.first().locator("img")).toHaveAttribute("loading", "eager")
+    await expect(items.last().locator("img")).toHaveAttribute("loading", "lazy")
+    const tabs = rail.getByRole("button")
+    await expect(tabs).toHaveCount(7)
+    await tabs.first().focus()
+    for (let i = 1; i < 7; i++) await page.keyboard.press("Tab")
+    await expect(tabs.last()).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(tabs.last()).toHaveAttribute("aria-pressed", "true")
+    await expect(items).toHaveCount(2)
+    assert.ok(
+      await rail.evaluate((el) => {
+        const r = el.getBoundingClientRect(),
+          t = el.lastElementChild.getBoundingClientRect()
+        return t.left >= r.left - 1 && t.right <= r.right + 1
+      }),
+    )
+    await expect(items.first().getByRole("button").first()).toBeDisabled()
+    await expect(items.first().getByRole("button").last()).toBeDisabled()
+    await tabs.first().press("Enter")
+    await expect(items).toHaveCount(9)
+    await noPageOverflow(page)
+    isolated.assertIsolated()
+  })
+}
+test("F1 combined category, search and dietary recovery", async ({ isolated }) => {
+  const { page, items, rail } = await discovery(isolated)
+  await page.getByRole("button", { name: "More categories" }).click()
+  await expect.poll(() => rail.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
+  await page.getByRole("button", { name: "Vegetarian", exact: true }).click()
+  await expect(items).toHaveCount(2)
+  await page.getByRole("searchbox", { name: "Search menu" }).fill("avocado")
+  await expect(items).toHaveCount(1)
+  await rail.getByText("Lunch").click()
+  await expect(items).toHaveCount(0)
+  await page.getByText("Clear filters").click()
+  await expect(items).toHaveCount(9)
+  await expect(items.nth(4).locator(".money")).toHaveText("0.000 TND")
+  await expect(items.nth(4).getByRole("img")).toBeVisible()
+  isolated.assertIsolated()
+})
+test("F1 public and invalid QR cannot add or order", async ({ isolated }) => {
+  const { page, items, dialog } = await discovery(isolated, "en", 375, 820, "normal", "/menu?table=" + tokenA)
+  await expect(items.first().getByRole("button")).toHaveCount(1)
+  await items.nth(3).getByRole("button").click()
+  await expect(dialog.getByText("Sold out today")).toBeVisible()
+  await expect(dialog.getByRole("button")).toHaveCount(1)
+  await page.goto("/t/" + tokenB)
+  await expect(page.locator("#menu")).toHaveCount(0)
+  assert.equal(isolated.requests.length, 0)
+  isolated.assertIsolated()
+})
+test("F1 single category and upper quantity bound", async ({ isolated }) => {
+  const { items, dialog, rail } = await discovery(isolated, "en", 375, 820, "single")
+  await expect(rail.getByRole("button")).toHaveCount(2)
+  await items.first().getByRole("button").first().click()
+  const plus = dialog.getByRole("button").nth(2)
+  for (let i = 1; i < 99; i++) await plus.press("Enter")
+  await expect(plus).toBeDisabled()
+  await expect(dialog.locator("output")).toHaveText("99")
+  isolated.assertIsolated()
+})
+test("F1 failed image and long unbroken name", async ({ isolated }) => {
+  const { page, items } = await discovery(isolated, "fr", 320, 720, "stress")
+  await expect(items.first().locator(".photo-fallback")).toBeVisible()
+  await expect(items.first().locator(".money")).toContainText(",000 TND")
+  await noPageOverflow(page)
+  isolated.assertIsolated()
+})
+for (const [width, height, scale] of [
+  [320, 720, 2],
+  [768, 360, 1],
+  [375, 820, 1],
+]) {
+  test("F1 last option and total reachable " + width, async ({ isolated }) => {
+    const { page, items, dialog } = await discovery(isolated, "ar", width, height, "long")
+    if (scale === 2) await page.evaluate(() => (document.documentElement.style.fontSize = "200%"))
+    await noPageOverflow(page)
+    await items.first().getByRole("button").first().click()
+    const last = dialog.getByRole("checkbox").last()
+    await last.check()
+    await expect(last).toBeChecked()
+    await dialog.evaluate((el) => (el.scrollTop = el.scrollHeight))
+    await expect(dialog.getByRole("button").last()).toBeInViewport({ ratio: 1 })
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await noPageOverflow(page)
+    isolated.assertIsolated()
+  })
+}
+for (const [state, enabled, message] of [
+  ["other", true, "Another device"],
+  ["available", false, "Ordering is temporarily unavailable"],
+  ["owner", true, null],
+  ["paid", false, null],
+]) {
+  test("F1 menu inspection keeps ordering authority " + state + " " + enabled, async ({ isolated }) => {
+    await isolated.context.route("**/api/dine-in/context", (route) =>
+      route.fulfill({
+        json: {
+          state,
+          orderingEnabled: enabled,
+          paid: state === "paid",
+          restart: state === "paid" ? "b".repeat(64) : undefined,
+          claim: "a".repeat(64),
+        },
+      }),
+    )
+    const { items, page, dialog } = await discovery(
+      isolated,
+      "en",
+      375,
+      820,
+      "normal",
+      "/browser-test/discovery",
+    )
+    if (message) await expect(page.locator("#menu").getByText(message, { exact: false })).toBeVisible()
+    if (state === "paid") {
+      await expect(page.locator("button.fixed")).toBeVisible()
+      await expect(items.first().getByRole("button")).toHaveCount(1)
+    } else await expect(items.first().getByRole("button")).toHaveCount(2)
+    await items.first().getByRole("button").first().click()
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press("Escape")
+    assert.equal(isolated.requests.length, 0)
+    isolated.assertIsolated()
+  })
+}
+test("F1 reserved space survives a slow square image", async ({ isolated }) => {
+  const page = await isolated.context.newPage()
+  await isolated.context.addCookies([{ name: "fixture-discovery", value: "single", url: baseURL }])
+  await page.setViewportSize({ width: 375, height: 820 })
+  let release
+  const ready = new Promise((resolve) => {
+    release = resolve
+  })
+  let requests = 0
+  await page.route("**/api/images/*", async (route) => {
+    requests++
+    await ready
+    await route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2uoAAAAASUVORK5CYII=",
+        "base64",
+      ),
+    })
+  })
+  await page.goto("/t/" + tokenA, { waitUntil: "domcontentloaded" })
+  await expect(page.getByRole("button", { name: "Add Shakshuka" })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const image = page.locator("#menu article img")
+  const initial = await image.boundingBox()
+  release()
+  await image.evaluate((img) => img.decode())
+  assert.deepEqual(await image.boundingBox(), initial)
+  assert.equal(requests, 1)
+  isolated.assertIsolated()
+})
+
+async function categoryVisible(button) {
+  return button.evaluate((el) => {
+    const rail = el.parentElement.getBoundingClientRect()
+    const rect = el.getBoundingClientRect()
+    return rect.left >= rail.left - 1 && rect.right <= rail.right + 1
+  })
+}
+
+for (const [lang, width, clear, more, back] of [
+  ["en", 375, "Clear filters", "More categories", "Back to first category"],
+  ["fr", 320, "Effacer les filtres", "Autres catégories", "Retour à la première catégorie"],
+  ["ar", 320, "مسح التصفية", "المزيد من الفئات", "العودة إلى الفئة الأولى"],
+  ["ar", 375, "مسح التصفية", "المزيد من الفئات", "العودة إلى الفئة الأولى"],
+]) {
+  for (const keyboard of [true, false]) {
+    test(`F1-R1 clear hidden category in ${lang} ${width} via ${keyboard ? "keyboard" : "pointer"}`, async ({
+      isolated,
+    }) => {
+      const { page, rail, items } = await discovery(isolated, lang, width, width === 320 ? 720 : 820)
+      const tabs = rail.getByRole("button")
+      const first = tabs.first()
+      const last = tabs.last()
+      const search = page.getByRole("searchbox")
+      const diet = page.locator("#menu button[aria-pressed]").last()
+      const reset = page.getByRole("button", { name: clear, exact: true })
+      const next = page.getByRole("button", { name: more, exact: true })
+      const previous = page.getByRole("button", { name: back, exact: true })
+      const tab = () => page.keyboard.press("Tab")
+      const enter = () => page.keyboard.press("Enter")
+      const reachLast = async () => {
+        await expect(first).toBeFocused()
+        for (let i = 1; i < 7; i++) await tab()
+        await expect(last).toBeFocused()
+        await expect.poll(() => categoryVisible(last)).toBe(true)
+      }
+      for (const manual of [false, true]) {
+        if (keyboard) {
+          if (!manual) await first.focus()
+          await reachLast()
+          if (!manual) await enter()
+          await tab()
+        } else {
+          for (let i = 0; i < 5 && !(await categoryVisible(last)); i++) await next.click()
+          if (!manual) await last.click()
+        }
+        await expect(previous).toBeVisible()
+        await expect(manual ? first : last).toHaveAttribute("aria-pressed", "true")
+        await expect(items).toHaveCount(manual ? 9 : 2)
+        await expect(first).not.toBeInViewport()
+        if (keyboard) {
+          await tab()
+          await expect(search).toBeFocused()
+          await page.keyboard.type("zzzz")
+          await tab()
+          await expect(diet).toBeFocused()
+          await enter()
+          await tab()
+          await expect(reset).toBeFocused()
+        } else {
+          await search.fill("zzzz")
+          await diet.click()
+        }
+        await expect(diet).toHaveAttribute("aria-pressed", "true")
+        await expect(items).toHaveCount(0)
+        assert.equal(await categoryVisible(first), false)
+        const y = await page.evaluate(() => scrollY)
+        if (keyboard) await enter()
+        else await reset.click()
+        await expect(items).toHaveCount(9)
+        await expect(first).toHaveAttribute("aria-pressed", "true")
+        await expect(search).toHaveValue("")
+        await expect(diet).toHaveAttribute("aria-pressed", "false")
+        await expect(first).toBeFocused()
+        await expect(first).toBeInViewport({ ratio: 1 })
+        assert.ok(await categoryVisible(first))
+        await expect(next).toBeVisible()
+        assert.equal(await page.evaluate(() => scrollY), y)
+        await noPageOverflow(page)
+      }
+      await reachLast()
+      await previous.click()
+      await expect.poll(() => categoryVisible(first)).toBe(true)
+      isolated.assertIsolated()
+    })
+  }
+}
+
+test("F1-R1 focused categories survive resize and language changes", async ({ isolated }) => {
+  const { page, rail } = await discovery(isolated, "en", 768, 820)
+  const last = rail.getByRole("button").last()
+  await last.focus()
+  await page.setViewportSize({ width: 320, height: 720 })
+  await expect.poll(() => categoryVisible(last)).toBe(true)
+  for (const lang of ["ar", "fr"]) {
+    await page.getByRole("combobox").selectOption(lang)
+    await expect(page.locator("html")).toHaveAttribute("lang", lang)
+    await expect(last).toBeFocused()
+    await expect.poll(() => categoryVisible(last)).toBe(true)
+    await noPageOverflow(page)
+  }
+  isolated.assertIsolated()
+})
+
+test("F1-R1 quick Add counts activations and configured Add submits once", async ({ isolated }) => {
+  const { page, items, dialog } = await discovery(isolated)
+  const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenA))
+  const cart = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), key)
+  const toast = items.nth(1).getByRole("button").last()
+  const line = (quantity) => ({ key: "toast:", itemId: "toast", optionIds: [], quantity })
+  await toast.click()
+  await expect.poll(cart).toEqual([line(1)])
+  await toast.press("Enter")
+  await expect.poll(cart).toEqual([line(2)])
+  await toast.click()
+  await toast.click()
+  await expect.poll(cart).toEqual([line(4)])
+  const rapid = (button) =>
+    button.evaluate((el) => {
+      el.click()
+      el.click()
+    })
+  await rapid(toast)
+  await expect.poll(cart).toEqual([line(6)])
+  await items.first().getByRole("button").last().click()
+  await dialog.getByRole("checkbox").first().check()
+  await rapid(dialog.getByRole("button").last())
+  await expect
+    .poll(cart)
+    .toEqual([line(6), { key: "eggs:egg", itemId: "eggs", optionIds: ["egg"], quantity: 1 }])
+  assert.equal(isolated.requests.length, 0)
+  isolated.assertIsolated()
+})

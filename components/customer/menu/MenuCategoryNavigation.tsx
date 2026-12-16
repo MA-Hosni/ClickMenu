@@ -3,76 +3,100 @@
 import { Button } from "@/components/ui/button";
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "cn";
 
 export default function MenuCategoryNavigation({
   categories,
+  firstCategoryRef,
   activeCategory,
   label,
+  moreLabel,
+  firstLabel,
   onSelect,
 }: {
+  firstCategoryRef: React.Ref<HTMLButtonElement>;
   categories: { id: string; label: string }[];
   activeCategory: string;
   label: string;
+  moreLabel: string;
+  firstLabel: string;
   onSelect: (category: string) => void;
 }) {
   const tabsRef = useRef<HTMLDivElement>(null);
-  const [tabsMore, setTabsMore] = useState({ start: false, end: false });
+  const [tabsMore, setTabsMore] = useState({ overflow: false, end: false });
 
   function measureTabs() {
     const element = tabsRef.current;
     if (!element) return;
-    const hidden = element.scrollWidth - element.clientWidth;
-    const scrolled = Math.abs(element.scrollLeft);
-    setTabsMore((current) => {
-      const next = { start: scrolled > 24, end: scrolled < hidden - 24 };
-      return current.start === next.start && current.end === next.end
-        ? current
-        : next;
-    });
+    const overflow = element.scrollWidth > element.parentElement!.clientWidth + 1;
+    const end = Math.abs(element.scrollLeft) + element.clientWidth >= element.scrollWidth - 1;
+    setTabsMore((prev) => (prev.overflow === overflow && prev.end === end ? prev : { overflow, end }));
   }
 
   useEffect(() => {
-    const frame = window.requestAnimationFrame(measureTabs);
-    window.addEventListener("resize", measureTabs);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measureTabs);
-    };
+    const rail = tabsRef.current!;
+    const observer = new ResizeObserver(() => {
+      measureTabs();
+      // Keep keyboard focus reachable after reflow without moving the page or
+      // snapping the rail back to the selection during ordinary browsing.
+      const focused = document.activeElement;
+      if (focused?.parentElement !== rail) return;
+      const bounds = rail.getBoundingClientRect();
+      const button = focused.getBoundingClientRect();
+      if (button.left < bounds.left) rail.scrollLeft += button.left - bounds.left;
+      else if (button.right > bounds.right) rail.scrollLeft += button.right - bounds.right;
+    });
+    observer.observe(rail);
+    for (const child of rail.children) observer.observe(child);
+    return () => observer.disconnect();
   }, [categories]);
 
+  function advance() {
+    const rail = tabsRef.current!;
+    if (tabsMore.end) rail.scrollLeft = 0;
+    else
+      rail.scrollBy({ left: (getComputedStyle(rail).direction === "rtl" ? -1 : 1) * rail.clientWidth * 0.8 });
+  }
+
   return (
-    <div
-      className="flex gap-2 overflow-x-auto scroll-px-2 px-1 py-1.25 pb-4.5 scrollbar-none [&::-webkit-scrollbar]:hidden [@media(max-width:760px)]:gap-px [@media(max-width:760px)]:pb-4 max-w-full"
-      role="group"
-      aria-label={label}
-      ref={tabsRef}
-      data-more-start={tabsMore.start || undefined}
-      data-more-end={tabsMore.end || undefined}
-      onScroll={measureTabs}
-    >
-      {categories.map((category) => (
-        <Button variant="unstyled"
-          key={category.id}
-          aria-pressed={activeCategory === category.id}
-          onClick={(event) => {
-            onSelect(category.id);
-            event.currentTarget.scrollIntoView({
-              behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-              block: "nearest",
-              inline: "nearest",
-            });
-          }}
-          className={cn(
-            "shrink-0 rounded-[30px] border-0 bg-transparent px-5.25 py-2.75 min-h-11 text-[0.9375rem] [@media(max-width:760px)]:px-4 [@media(max-width:760px)]:py-2.5 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0",
-            activeCategory === category.id
-              ? "bg-primary text-primary-foreground"
-              : "hover:bg-card",
-          )}
+    <div className="flex min-w-0 items-center border-b border-border">
+      <div
+        role="group"
+        aria-label={label}
+        ref={tabsRef}
+        onScroll={measureTabs}
+        className="flex min-w-0 flex-1 overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden"
+      >
+        {categories.map((category, index) => (
+          <Button
+            key={category.id}
+            ref={index === 0 ? firstCategoryRef : undefined}
+            variant="unstyled"
+            aria-pressed={activeCategory === category.id}
+            onClick={() => onSelect(category.id)}
+            onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })}
+            className={cn(
+              "min-h-11 max-w-full shrink-0 px-3 py-2 font-medium text-[0.9375rem] [overflow-wrap:anywhere] border-b-2 focus-visible:-outline-offset-3!",
+              activeCategory === category.id
+                ? "border-primary text-primary-text bg-primary-tint"
+                : "border-transparent hover:bg-card",
+            )}
+          >
+            {category.label}
+          </Button>
+        ))}
+      </div>
+      {tabsMore.overflow && (
+        <Button
+          variant="unstyled"
+          className="grid size-11 shrink-0 place-items-center border-s border-border"
+          aria-label={tabsMore.end ? firstLabel : moreLabel}
+          onClick={advance}
         >
-          {category.label}
+          <ChevronRight size={19} className={tabsMore.end ? "ltr:rotate-180" : "rtl:rotate-180"} />
         </Button>
-      ))}
+      )}
     </div>
   );
 }

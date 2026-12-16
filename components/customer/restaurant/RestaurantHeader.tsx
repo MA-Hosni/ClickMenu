@@ -41,19 +41,19 @@ export default function RestaurantHeader({
   return (
     <>
       <a
-        className="fixed -top-15 left-4 z-100 bg-primary text-primary-foreground p-3 focus:top-3"
+        className="fixed -translate-y-full top-0 start-4 focus:translate-y-0 z-100 bg-primary text-primary-foreground p-3 focus:top-3"
         href="#menu"
       >
-        Skip to menu
+        {t.skipMenu}
       </a>
-      <header className="flex h-27.5 items-center gap-8 w-[min(1320px,88%)] mx-auto [@media(max-width:1100px)]:h-22.5 [@media(max-width:1100px)]:w-[90%] [@media(max-width:760px)]:h-20.5 [@media(max-width:760px)]:gap-2.5 print:hidden">
+      <header className="flex flex-wrap min-h-21 items-center gap-x-5 w-[min(1320px,88%)] mx-auto [@media(max-width:1100px)]:min-h-18 [@media(max-width:1100px)]:w-[90%] [@media(max-width:760px)]:min-h-16 [@media(max-width:760px)]:gap-2.5 print:hidden">
         <Link
-          className="inline-flex items-center min-h-11 gap-2.25 font-serif text-[1.875rem] whitespace-nowrap font-semibold tracking-[-0.04em] [@media(max-width:1100px)]:text-[1.625rem] [@media(max-width:760px)]:text-[1.375rem] [@media(max-width:760px)]:gap-0.5 [@media(min-width:0px)_and_(max-width:350px)]:text-[1.25rem] [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:max-w-[calc(100%-112px)] [@media(min-width:0px)_and_(max-width:350px)]:max-w-[calc(100%-100px)] arabic:tracking-[normal] arabic:leading-[1.35]"
+          className="inline-flex min-w-0 max-w-full items-center min-h-11 gap-2.25 font-serif text-[1.875rem] font-semibold tracking-[-0.04em] [@media(max-width:1100px)]:text-[1.625rem] [@media(max-width:760px)]:text-[1.375rem] [@media(max-width:760px)]:gap-0.5 [@media(min-width:0px)_and_(max-width:350px)]:text-[1.25rem] arabic:tracking-[normal] arabic:leading-[1.35]"
           href="/"
           aria-label={`${restaurantName} · ${t.home}`}
         >
           <RestaurantBrand />
-          <span className="[@media(max-width:760px)]:overflow-hidden [@media(max-width:760px)]:text-ellipsis">
+          <span className="[overflow-wrap:anywhere]">
             {restaurantName}
           </span>
         </Link>

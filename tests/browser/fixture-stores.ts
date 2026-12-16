@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { cookies } from "next/headers";
+import { discoveryCatalog } from "./discovery-catalog";
 import { catalog } from "./fixture-catalog";
 
 const tableHash = createHash("sha256").update(Buffer.from("A".repeat(43), "base64url")).digest("hex");
@@ -12,6 +14,8 @@ export function createRestaurantTableStore() {
 }
 
 export async function readPublicCatalog() {
+  const mode = (await cookies()).get("fixture-discovery")?.value;
+  if (mode) return discoveryCatalog(mode);
   return {
     ...catalog,
     items: [...catalog.items, {
