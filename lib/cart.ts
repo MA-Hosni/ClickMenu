@@ -56,6 +56,12 @@ export function addToCart(
   ];
 }
 
+/** Apply a relative step to the latest cart. Zero explicitly removes this configuration. */
+export function stepCartQuantity(cart: CartItem[], key: string, step: -1 | 0 | 1): CartItem[] {
+  const line = cart.find(item => item.key === key);
+  return line ? updateCartQuantity(cart, key, step === 0 ? 0 : line.quantity + step) : cart;
+}
+
 export function updateCartQuantity(
   cart: CartItem[],
   key: string,

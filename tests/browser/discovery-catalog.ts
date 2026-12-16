@@ -60,6 +60,10 @@ export function discoveryCatalog(mode: string): Catalog {
           "خبز كامل الحبوب مع إكليل الجبل " + i,
         ),
       })
+  if (mode === "repriced") {
+    eggs.price = 13000
+    eggs.options[1] = { id: "bread", price: 900, label: label("House bread", "Pain maison", "خبز الدار") }
+  }
   const items: MenuItem[] = [
     eggs,
     {

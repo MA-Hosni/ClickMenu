@@ -43,7 +43,7 @@ export type DineInPendingStatus = "loading" | "none" | "retryable" | "terminal-c
 
 export type DineInSubmitState =
   | { kind: "idle" }
-  | { kind: "submitting" }
+  | { kind: "submitting"; retry: boolean }
   | { kind: "error"; reason: "ownership-changed" | "intake-disabled" | "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" | "terminal-storage" | "coordination" | "operation-changed" };
 
 interface CheckoutState {
@@ -373,8 +373,8 @@ export function useDineInCheckout({
     };
   }, [applyStorageState, storefrontReady, tableToken, updateOwnedState]);
 
-  const send = useCallback(async (ownerToken: string, operation: PendingDineInSubmission) => {
-    updateOwnedState(ownerToken, (current) => ({ ...current, submitState: { kind: "submitting" } }));
+  const send = useCallback(async (ownerToken: string, operation: PendingDineInSubmission, retry: boolean) => {
+    updateOwnedState(ownerToken, (current) => ({ ...current, submitState: { kind: "submitting", retry } }));
     const result = sessionCheckout && !navigator.onLine
       ? { receipt: null, error: "network" as const }
       : await submitOperation(operation);
@@ -469,7 +469,7 @@ export function useDineInCheckout({
     if (activeState.submitState.kind === "error" &&
       (activeState.submitState.reason === "idempotency-conflict" || activeState.submitState.reason === "table-unavailable")) return;
 
-    updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "submitting" } }));
+    updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "submitting", retry: Boolean(activeState.pending) } }));
     try {
       await withDineInTableLock(tableToken, async () => {
         // Always re-read after acquiring the cross-tab lock; state observed before
@@ -482,7 +482,7 @@ export function useDineInCheckout({
         }
         if (stored.kind === "completed" || stored.kind === "terminal-conflict" || stored.kind === "retryable") {
           applyStorageState(tableToken, stored, false);
-          if (stored.kind === "retryable") await send(tableToken, stored.operation);
+          if (stored.kind === "retryable") await send(tableToken, stored.operation, true);
           return;
         }
         if (!canCreateNewDineInSubmission(activeState.pendingStatus)) {
@@ -523,7 +523,7 @@ export function useDineInCheckout({
           return;
         }
         applyStorageState(tableToken, { kind: "retryable", operation }, false);
-        await send(tableToken, operation);
+        await send(tableToken, operation, false);
       });
     } catch {
       updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "coordination" } }));

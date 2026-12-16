@@ -6,7 +6,7 @@ import { createEmptyCatalog } from "../catalog/menu-data";
 import {
   addToCart as addCartItem,
   sanitizeCart,
-  updateCartQuantity,
+  stepCartQuantity,
 } from "../../lib/cart";
 import { useLocale } from "../../lib/use-locale";
 import { copy } from "./i18n/copy";
@@ -157,8 +157,8 @@ export function useStorefront(
     },
     [editCart, t.saved],
   );
-  const changeQuantity = useCallback((key: string, quantity: number) => {
-    editCart(items => updateCartQuantity(items, key, quantity));
+  const changeQuantity = useCallback((key: string, step: -1 | 0 | 1) => {
+    editCart(items => stepCartQuantity(items, key, step));
   }, [editCart]);
   const clearCart = useCallback(() => {
     setCartState((current) => current.scope === cartScope

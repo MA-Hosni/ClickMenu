@@ -3,7 +3,7 @@
 import { useState } from "react";
 import DineInCheckout from "../../components/customer/ordering/DineInCheckout";
 import { saveDineInCart } from "../../features/storefront/dine-in-order";
-import { cartKey } from "../../lib/cart";
+import { cartKey, stepCartQuantity } from "../../lib/cart";
 import type { CartItem, Language } from "../../lib/types";
 import { useDineInCheckout } from "../../features/storefront/useDineInCheckout";
 import { postBrowserTestSubmission } from "./checkout-test-transport";
@@ -65,9 +65,7 @@ export default function CheckoutBrowserHarness({ tableToken }: { tableToken: str
         language={language}
         catalog={catalog}
         cart={cart}
-        onQuantityChange={(key, quantity) => setCart((current) => quantity < 1
-          ? current.filter((entry) => entry.key !== key)
-          : current.map((entry) => entry.key === key ? { ...entry, quantity } : entry))}
+        onQuantityChange={(key, step) => setCart(current => stepCartQuantity(current, key, step))}
         onRefreshCatalog={() => {}}
         checkout={checkout}
       />

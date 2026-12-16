@@ -2,14 +2,23 @@
 
 ## Live checkpoint
 
-**M06-F1 · Menu discovery and customization · C1–C3 awaiting independent re-review.** The owner accepted A8 including E5-R1. [PR #64](https://github.com/MA-Hosni/ClickMenu/pull/64) merged at f5f8bbc9c3f0fc2ce26c4a93471c0f03c6287095. [Post-merge CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49723248350). M06-E is complete.
+**M06-F2 · Cart, checkout and submission recovery · C4 awaiting independent review.** [F1](m06-f1/README.md) including F1-R1 was independently accepted and merged in [#65](https://github.com/MA-Hosni/ClickMenu/pull/65) at f17495826d4b31cfc355e36b2f42e167b9bd206b. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49741506686).
 
-- Next action is independent [F1-R1 re-review](m06-f1/README.md#f1-r1--clear-filters-and-keyboard-recovery) on [PR #65](https://github.com/MA-Hosni/ClickMenu/pull/65). The owner accepted Candidate A, photography, customization, three-language presentation and pricing. Keep C1–C3 in review until approval.
+- Next action is independent C4 review against the [matched gallery and request evidence](m06-f2/README.md). Compare the integrated footer on the long cart, 320px French focus and Arabic, the first-send warning correction, and a lost response with new intake paused. At 375×820 EN the pair's action moved from y=912 to 693. Two rapid increments now take four portions to six under the current cart lock.
+- Submission progress distinguishes first send from retry. Retry keeps the original serialized operation. Names on saved attempts reflect the current menu and no historical prices are inferred. Receipt, staff confirmation, private link copy or share and explicit acknowledgement remain distinct. No change to payment, ownership, bill, server API, schema, deployment or monitoring.
+- Local validation passed with 13 focused F2 and 269 total isolated Chrome tests, 577 unit tests, TypeScript, lint, staged production build with private-map guard and six disposable PostgreSQL 17 suites (including stage 3–5 compatibility). The interactive Linux administrator CLI rehearsal remains CI-only on Windows. Device keyboard, assistive technology, physical zoom and native sharing remain unverified.
+- Keep C4 pending approval. F3 (C5–C7) and F4 (C8) require separate authorization. No automatic merge.
+
+## M06-F1 · Accepted and merged in #65
+
+The owner accepted A8 including E5-R1. [PR #64](https://github.com/MA-Hosni/ClickMenu/pull/64) merged at f5f8bbc9c3f0fc2ce26c4a93471c0f03c6287095. [Post-merge CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49723248350). M06-E is complete.
+
+- The owner accepted [F1-R1](m06-f1/README.md#f1-r1--clear-filters-and-keyboard-recovery), Candidate A, photography, customization, three-language presentation and pricing.
 - At 2b5a148 all 16 reset journeys restored dishes but left focus on the body and the first category hidden. Clear now focuses the first button even when already selected. The existing resize observer also keeps a focused category visible during reflow. Verify keyboard and pointer recovery in both directions, including a manually scrolled rail. Direct Add remains repeatable. Only configured submission has a same-dispatch duplicate guard.
 - F1-R1 passed 10 focused and 256 total isolated Chrome cases, 575 unit tests, TypeScript, lint, staged production build, private-map guard, links and whitespace. PostgreSQL integration runs in CI for this follow-up.
 - Use the existing protected checkout and storage. Menu reads do not grant authority. Check read-only inspection, availability notices, slow and failed photos, focus return, distinct option sets and the short-screen footer. No new API, provider, migration, hosting or monitoring change.
 - Original F1 validation passed with TypeScript, lint, 575 unit tests, 26 focused Chrome cases, 246 total isolated cases, isolated production build and private source-map guard. All six disposable PostgreSQL 17 suites passed, including disabled stages 3–5, rejection, replay, ownership, settlement races and rollback. The interactive Linux CLI rehearsal remains CI-only on Windows.
-- Await separate authorization for F2 cart and checkout, F3 contextual navigation and ownership, then F4 payment and restart. Preserve M06-G physical devices, zoom and assistive technology review, plus M07 shared-IP capacity, smoke discovery, hosted validation, Sentry server ingestion, private maps and symbolication. No automatic merge.
+- Preserve M06-G physical devices, zoom and assistive technology review, plus M07 shared-IP capacity, smoke discovery, hosted validation, Sentry server ingestion, private maps and symbolication. No automatic merge.
 
 ## M06-E5 · Accepted and merged in #64
 

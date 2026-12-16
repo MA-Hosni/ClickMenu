@@ -55,10 +55,6 @@ export default function RestaurantPage({
     storefront.addItem(item, options, quantity);
   }
 
-  function changeQuantity(key: string, quantity: number) {
-    storefront.changeQuantity(key, quantity);
-  }
-
   function changeLanguage(language: Language) {
     storefront.changeLanguage(language);
   }
@@ -145,7 +141,8 @@ export default function RestaurantPage({
         onRefreshCatalog={storefront.retry}
         open={cartOpen}
         onClose={() => setCartOpen(false)}
-        onQuantityChange={changeQuantity}
+        tableLabel={orderTable}
+        onQuantityChange={storefront.changeQuantity}
       />}
     </>
   );

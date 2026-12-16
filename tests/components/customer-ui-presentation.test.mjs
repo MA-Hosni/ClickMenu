@@ -30,7 +30,7 @@ describe("customer UI presentation", () => {
 
   it("shows each cart line image and an accessible remove icon", () => {
     assert.match(checkout, /src=\{line\.item\?\.image \?\? null\}/u);
-    assert.match(checkout, /aria-label=\{t\.dineRemove\} onClick=\{\(\) => onQuantityChange\(line\.key, 0\)\}><X/u);
+    assert.match(checkout, /aria-label=\{t\.dineRemove \+ " · " \+ description\}\s+onClick=\{\(\) => onQuantityChange\(line\.key, 0\)\}\s*>\s*<X/u);
   });
 
   it("keeps missing-photo placeholders centered in customer and admin image frames", () => {
