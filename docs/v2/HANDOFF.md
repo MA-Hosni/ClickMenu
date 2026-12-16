@@ -2,14 +2,22 @@
 
 ## Live checkpoint
 
-**M06-F2 · Cart, checkout and submission recovery · C4 awaiting independent re-review.** [F1](m06-f1/README.md) including F1-R1 was independently accepted and merged in [#65](https://github.com/MA-Hosni/ClickMenu/pull/65) at f17495826d4b31cfc355e36b2f42e167b9bd206b. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49741506686).
+**M06-F3 · C5–C7 implemented, awaiting independent review.** [F2 cart and checkout](m06-f2/README.md) and C4 were independently accepted and merged in [#66](https://github.com/MA-Hosni/ClickMenu/pull/66) at fd40b195ab684b0b89d8cc328537eb90530a9f2b. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49780453509).
+
+- Review [the action matrix, rendered comparisons and validation](m06-f3/README.md). Check one-tap read-only Bill, retained selections, authority changes, stale confirmation, loss of request acknowledgement and whole-session totals across pages. Confirm the F2 recovery experience remains separate.
+- The existing QR context controller owns the session. Destination switches reuse it. Rechecking changed authority requires deliberate review, including when paging. Mutation guards and retry keys survive drawer dismissal in memory. No new polling or backend contracts.
+- Next action is independent C5–C7 review. Physical safe areas, keyboards, zoom, native sharing and assistive technology remain outstanding. No automatic merge. C8 remains open for separate F4 authorization.
+
+## M06-F2 · Cart, checkout and submission recovery · C4 accepted in #66
+
+Previous checkpoint. [F1](m06-f1/README.md) including F1-R1 was independently accepted and merged in [#65](https://github.com/MA-Hosni/ClickMenu/pull/65) at f17495826d4b31cfc355e36b2f42e167b9bd206b. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49741506686).
 
 - [#66 correction evidence](m06-f2/README.md#independent-review-corrections) covers held-lock intent, failed writes, distinct missing lines, completion access checks, privacy and keyboard traversal. Only an explicit retry matching the reviewed key and serialized payload can send a saved submission. Failed edits stay in memory for the mounted table and block fresh placement until saved or explicitly reconciled.
-- Next action is independent C4 re-review against the [matched gallery and request evidence](m06-f2/README.md). Compare the integrated footer on the long cart, 320px French focus and Arabic, the first-send warning correction, and a lost response with new intake paused. At 375×820 EN the pair's action moved from y=912 to 693. Two rapid increments now take four portions to six under the current cart lock.
+- C4 re-review covered the [matched gallery and request evidence](m06-f2/README.md). Compare the integrated footer on the long cart, 320px French focus and Arabic, the first-send warning correction, and a lost response with new intake paused. At 375×820 EN the pair's action moved from y=912 to 693. Two rapid increments now take four portions to six under the current cart lock.
 - Submission progress distinguishes first send from retry. Retry keeps the original serialized operation. Names on saved attempts reflect the current menu and no historical prices are inferred. Receipt, staff confirmation, private link copy or share and explicit acknowledgement remain distinct. No change to payment, ownership, bill, server API, schema, deployment or monitoring.
 - Correction pass on d700ae0 added 23 browser cases and two unit tests. Local checks passed with 579 unit and 292 isolated browser tests. After restoring the original notice timeout, the 40 focused Chrome cases and isolated production build with private-map guard passed again. All six disposable PostgreSQL 17 suites passed locally with the same Windows limitation below.
 - Original submission validation passed with 13 focused F2 and 269 total isolated Chrome tests, 577 unit tests, TypeScript, lint, staged production build with private-map guard and six disposable PostgreSQL 17 suites (including stage 3–5 compatibility). The interactive Linux administrator CLI rehearsal remains CI-only on Windows. Device keyboard, assistive technology, physical zoom and native sharing remain unverified.
-- Keep C4 pending approval. F3 (C5–C7) and F4 (C8) require separate authorization. No automatic merge.
+- C4 received independent acceptance. The next scope was limited to F3 (C5–C7).
 
 ## M06-F1 · Accepted and merged in #65
 

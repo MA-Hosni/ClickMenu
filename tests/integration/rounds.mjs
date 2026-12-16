@@ -130,7 +130,15 @@ export async function checkRounds({ query, post, tables, race, staff, key, conte
     JOIN order_item_events e ON e.fulfillment_id=f.id WHERE i.order_id=$1 GROUP BY f.id, i.id`, [action.ticket])
   assert.deepEqual(history.rows, [{state:"cancelled",quantity:1,original:1,events:2}])
   for (let i=0; i<2; i++) assert.equal((await order()).status,201)
-  assert.equal((await read("",1)).session.rounds[0].number,11)
+  const firstPage = (await read("")).session
+  const lastPage = (await read("",1)).session
+  assert.equal(firstPage.rounds.length,10)
+  assert.equal(lastPage.rounds[0].number,11)
+  assert.equal(lastPage.count,11)
+  assert.equal(lastPage.accepted,firstPage.accepted)
+  assert.equal(lastPage.pending,firstPage.pending)
+  assert.equal(lastPage.requested,true)
+  assert.ok(lastPage.rounds.every(round => !round.cancel))
   const updated = await (await resetInfo(new Request("https://localhost/?tableId=" + table.id, { headers: {cookie: staff} }))).json()
   assert.equal((await post(reset, { ...updated, confirmed: true }, staff)).status, 200)
   assert.equal((await act(action,retry)).status,409)

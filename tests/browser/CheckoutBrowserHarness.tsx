@@ -24,6 +24,7 @@ const submitSyntheticOrder = (operation: Parameters<typeof postBrowserTestSubmis
 export default function CheckoutBrowserHarness({ tableToken }: { tableToken: string }) {
   const language: Language = tableToken.startsWith("E") ? "fr" : tableToken.startsWith("F") ? "ar" : "en";
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [destination, navigate] = useState<"cart" | "orders" | "bill">("cart");
   const [open, setOpen] = useState(false);
   const checkout = useDineInCheckout({
     tableToken,
@@ -61,7 +62,9 @@ export default function CheckoutBrowserHarness({ tableToken }: { tableToken: str
       <button type="button" data-testid="open-checkout" onClick={() => setOpen(true)}>Open checkout</button>
       <DineInCheckout
         open={open}
-        onClose={() => setOpen(false)}
+        destination={destination}
+        navigate={navigate}
+        onClose={() => { setOpen(false); navigate("cart"); }}
         language={language}
         catalog={catalog}
         cart={cart}

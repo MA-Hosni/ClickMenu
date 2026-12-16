@@ -891,3 +891,11 @@ export function cartFromDineInPayload(payload: DineInOrderPayload): CartItem[] {
     key: cartKey(item.productId, item.optionIds),
   }));
 }
+
+
+export type VisitDestination = "cart" | "orders" | "bill";
+
+export function visitDestinations(ownership: string | null, hasSession: boolean): VisitDestination[] {
+  if (!hasSession) return [];
+  return ownership === "other" ? ["orders", "bill"] : ["cart", "orders", "bill"];
+}

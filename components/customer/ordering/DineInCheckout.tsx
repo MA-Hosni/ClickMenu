@@ -16,7 +16,8 @@ import {
 import type { useDineInCheckout } from "../../../features/storefront/useDineInCheckout";
 import { copy } from "../../../features/storefront/i18n/copy";
 import { loadTrackingCapability, trackingLink } from "../../../features/storefront/order-tracking";
-import SessionBill from "./SessionBill";
+import type { VisitDestination } from "../../../features/storefront/dine-in-order";
+import SessionBill, { useVisitCommand, VisitNavigation } from "./SessionBill";
 import Modal from "../shared/Modal";
 import DishPhoto from "../shared/DishPhoto";
 import { Input } from "../../ui/input";
@@ -24,6 +25,9 @@ import { Textarea } from "../../ui/textarea";
 
 export default function DineInCheckout({
   open,
+  destination = "cart",
+  finalFocus,
+  navigate,
   onClose,
   language,
   catalog,
@@ -37,6 +41,9 @@ export default function DineInCheckout({
   intakeEnabled = true,
 }: {
   open: boolean;
+  destination: VisitDestination;
+  finalFocus?: () => HTMLElement | null;
+  navigate: (view: VisitDestination) => void;
   onClose: () => void;
   language: Language;
   catalog: Catalog;
@@ -55,11 +62,21 @@ export default function DineInCheckout({
   const { pending, submitState, pendingStatus } = checkout;
   const sending = submitState.kind === "submitting";
   const heading = useRef<HTMLHeadingElement>(null);
+  const command = useVisitCommand(checkout);
+  const view = checkout.ownership === "other" && checkout.session && destination === "cart" ? "bill" : destination;
+  const previousView = useRef(view);
+  useEffect(() => {
+    if (open && previousView.current !== view) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.closest("[data-drawer]")?.scrollTo(0, 0);
+    }
+    previousView.current = view;
+  }, [open, view]);
   const previous = useRef(checkout.submitState.kind);
   useEffect(() => {
     // Sending replaces the focused button, and its result replaces the sending view.
     if (
-      previous.current !== checkout.submitState.kind &&
+      view === "cart" && previous.current !== checkout.submitState.kind &&
       open &&
       (sending || previous.current === "submitting")
     ) {
@@ -67,7 +84,7 @@ export default function DineInCheckout({
       heading.current?.closest("[data-modal-inner]")?.scrollIntoView({ block: "start" });
     }
     previous.current = checkout.submitState.kind;
-  }, [checkout.submitState.kind, open, sending]);
+  }, [checkout.submitState.kind, open, sending, view]);
   const ownershipMessage =
     checkout.ownership === "other"
       ? t.dineOtherDevice
@@ -163,6 +180,7 @@ export default function DineInCheckout({
     return (
       <Modal
         language={language}
+        finalFocus={finalFocus}
         open={open}
         onClose={onClose}
         label={t.paidThanks}
@@ -210,7 +228,7 @@ export default function DineInCheckout({
     (errorText === message || (reason === "ownership-changed" && checkout.ownership === "other"))
       ? ""
       : errorText;
-  const title = received
+  const title = view !== "cart" ? (view === "orders" ? t.visitOrders : t.visitBill) : received
     ? t.dineReceiptTitle
     : sending
       ? submitState.retry
@@ -229,7 +247,7 @@ export default function DineInCheckout({
     </Button>
   );
   return (
-    <Modal language={language} open={open} onClose={onClose} label={t.cart} closeLabel={t.close} drawer>
+    <Modal finalFocus={finalFocus} language={language} open={open} onClose={onClose} label={view === "cart" ? t.cart : title} closeLabel={t.close} drawer>
       <div className="@container [overflow-wrap:anywhere] [&_article_button]:scroll-my-44">
         <header className="z-10 flex items-center justify-between gap-3 border-b border-border bg-background px-4 py-3 @min-[21rem]:px-5 [@media(min-height:42rem)]:sticky top-0">
           <div>
@@ -244,6 +262,12 @@ export default function DineInCheckout({
           </div>
           {closeButton}
         </header>
+        <VisitNavigation checkout={checkout} language={language} active={view} navigate={navigate}
+          quantity={cart.reduce((sum, item) => sum + item.quantity, 0)} />
+        {view !== "cart" ? (
+          <SessionBill key={view} checkout={checkout} language={language} bill={view === "bill"}
+            command={command} hasDraft={cart.length > 0} />
+        ) : <>
         {showAccess && (
           <div className="mx-4 mt-4 bg-primary-tint px-4 py-3 text-[0.95rem]">
             <p role="status">{message}</p>
@@ -478,8 +502,8 @@ export default function DineInCheckout({
             </footer>
           </div>
         )}
+        </>}
       </div>
-      {checkout.session && <SessionBill checkout={checkout} language={language} />}
     </Modal>
   );
 }

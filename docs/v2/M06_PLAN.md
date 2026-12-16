@@ -231,4 +231,6 @@ Before delivery run unit, type, lint, production build, browser suites, disposab
 
 The owner approved explicit initialization of a **missing** restaurant_settings singleton with id 1, revision 1, mode closed, timezone Africa/Tunis and empty JSON objects for thresholds, assistance_policy and limits. Preserve any existing row. The M06-C operation must be idempotent and concurrency-safe. Never initialize through GET or customer traffic and never automatically enable ordering. The [schema](../../db/schema.ts) already has these fields. The [explicit M06-C script](../../scripts/initialize-restaurant-settings.sql) is available. No hosted provisioning has been performed.
 
-**Next action.** Independently review [F2 cart and checkout](m06-f2/README.md) against C4. Preserve A4–A12 and C1–C3. Wait for separate authorization for F3 contextual navigation, ownership, Orders and Bill (C5–C7), then F4 payment confirmation and restart (C8).
+[F2 cart and checkout](m06-f2/README.md) and C4 were independently accepted and merged in [#66](https://github.com/MA-Hosni/ClickMenu/pull/66) at fd40b195ab684b0b89d8cc328537eb90530a9f2b. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49780453509).
+
+**Next action.** Independently review [F3 contextual navigation, ownership, Orders and Bill](m06-f3/README.md) against C5–C7. Preserve C1–C4 and the accepted administration surfaces. F4 payment confirmation and restart (C8) remains open and requires separate authorization.

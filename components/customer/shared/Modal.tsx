@@ -22,6 +22,7 @@ export default function Modal({
   language,
   closeLabel,
   drawer = false,
+  finalFocus,
 }: {
   open: boolean;
   onClose: () => void;
@@ -30,6 +31,7 @@ export default function Modal({
   language: Language;
   closeLabel: string;
   drawer?: boolean;
+  finalFocus?: () => HTMLElement | null;
 }) {
   const locale = { lang: language, dir: language === "ar" ? "rtl" : "ltr" };
   const initialFocus = useRef<HTMLDivElement>(null);
@@ -50,6 +52,7 @@ export default function Modal({
         <SheetContent
           {...locale}
           initialFocus={initialFocus}
+          finalFocus={finalFocus}
           data-modal=""
           data-drawer=""
           side="right"
@@ -57,7 +60,7 @@ export default function Modal({
           closeLabel={closeLabel}
           className="h-dvh max-h-dvh w-[min(500px,100%)] max-w-none! overflow-y-auto! rounded-none! border-0! bg-background! text-foreground! shadow-none!"
         >
-          <SheetTitle className="sr-only">{label}</SheetTitle>
+          <SheetTitle render={<span />} className="sr-only">{label}</SheetTitle>
           {content}
         </SheetContent>
       </Sheet>
