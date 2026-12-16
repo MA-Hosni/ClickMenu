@@ -158,7 +158,12 @@ try {
     invocation.args.push("--grep", "^.*G1 audit");
   }
   const quality = process.env.CLICKMENU_G2;
-  if (!safeEnvironment.CLICKMENU_G1_AUDIT && ["before", "after", "check", "matrix"].includes(quality)) {
+  const acceptance = process.env.CLICKMENU_G3;
+  if (!safeEnvironment.CLICKMENU_G1_AUDIT && ["journey", "display", "matrix", "check"].includes(acceptance)) {
+    safeEnvironment.CLICKMENU_G3 = acceptance;
+    invocation.args.push("--grep", { journey: "G3 journey", display: "G3 display", matrix: "G1 audit", check: "G2 " }[acceptance]);
+  }
+  if (!safeEnvironment.CLICKMENU_G1_AUDIT && !safeEnvironment.CLICKMENU_G3 && ["before", "after", "check", "matrix"].includes(quality)) {
     safeEnvironment.CLICKMENU_G2 = quality;
     invocation.args.push("--grep", quality === "matrix" ? "G1 audit" : "G2 ");
   }

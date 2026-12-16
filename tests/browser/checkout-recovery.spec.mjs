@@ -4,6 +4,7 @@ import { Buffer } from "node:buffer";
 import { test as base, expect } from "@playwright/test";
 import { registerAudit } from "./integrated-quality.mjs";
 import { registerQuality } from "./quality-regressions.mjs";
+import { registerAcceptance, publicAssets } from "./acceptance.mjs";
 
 const baseURL = process.env.CLICKMENU_CHECKOUT_BROWSER_BASE_URL;
 if (!/^http:\/\/127\.0\.0\.1:\d+$/u.test(baseURL ?? ""))
@@ -18,6 +19,7 @@ const item = { productId: "test-product", quantity: 1, optionIds: [] };
 const test = base.extend({
   isolated: async ({ browser }, provide) => {
     const session = await createBrowserSession(browser);
+    if (process.env.CLICKMENU_G3) await publicAssets(session.context);
     try { await provide(session); }
     finally { await session.context.close(); }
   },
@@ -7739,7 +7741,8 @@ test("F4 long backoff keeps paid acknowledgement across a suppressed poll", asyn
 })
 
 registerQuality({ test, expect, discovery, workspace, historyFixture, baseURL, firstOrderId, trackingToken })
-if (process.env.CLICKMENU_G1_AUDIT === "1" || process.env.CLICKMENU_G2 === "matrix") {
+registerAcceptance({ test, expect, baseURL, discovery, visitFixture, visitPage, completion, workspace, serviceQueue, historyFixture })
+if (process.env.CLICKMENU_G1_AUDIT === "1" || process.env.CLICKMENU_G2 === "matrix" || process.env.CLICKMENU_G3 === "matrix") {
   registerAudit({
     test, expect, serviceQueue, discovery, workspace, menuService, historyFixture, settingsFixture,
     cartFixture, pair, baseURL, firstOrderId, trackingToken, visitFixture, visitPage,

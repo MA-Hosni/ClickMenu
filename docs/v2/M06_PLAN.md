@@ -239,4 +239,4 @@ C8 independently accepted. [M06-F4](m06-f4/README.md) merged in [#68](https://gi
 
 [G1](m06-g1/README.md) independently accepted and merged in [#69](https://github.com/MA-Hosni/ClickMenu/pull/69) at b08f7eca18ae0d9ad2ef661b81bba3adf6d62894. [Main CI passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49889666563).
 
-**Next action.** Independently review the [G2 corrections and measurements](m06-g2/README.md) against the [eight G1 findings](m06-g1/FINDINGS.md). S9 and S10 await independent approval. M06-G remains open, G3 pending and M07 unopened.
+**Next action.** [G2](m06-g2/README.md) independently accepted and merged in #70. Review [G3 measurements](m06-g3/ACCEPTANCE.md) and [four P2 findings](m06-g3/FINDINGS.md) before approving corrective work. Keep S9, S10 and M06 open through independent verification and [manual checks](m06-g3/MANUAL_CHECKS.md). Preserve all M07 gates.
