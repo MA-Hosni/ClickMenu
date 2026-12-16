@@ -666,6 +666,8 @@ export function useDineInCheckout({
     notes: activeState.notes,
     setNotes,
     receipt: activeState.receipt,
+    // Only this tab's validated checkout response grants the private receipt view.
+    privateReceipt: !!activeState.receipt && !activeState.receiptAcknowledged,
     receiptAcknowledged: activeState.receiptAcknowledged,
     receiptAckError: activeState.receiptAckError,
     orderHistory: activeState.orderHistory,

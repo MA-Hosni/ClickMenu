@@ -233,4 +233,4 @@ The owner approved explicit initialization of a **missing** restaurant_settings 
 
 [F2 cart and checkout](m06-f2/README.md) and C4 were independently accepted and merged in [#66](https://github.com/MA-Hosni/ClickMenu/pull/66) at fd40b195ab684b0b89d8cc328537eb90530a9f2b. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49780453509).
 
-**Next action.** Independently re-review [F3 command feedback and recovery](m06-f3/README.md#independent-review-corrections) for C7. C5 and C6 are accepted within reviewed scope. Preserve C1–C4 and the accepted administration surfaces. F4 payment confirmation and restart (C8) remains open and requires separate authorization.
+**Next action.** Independently re-review [private receipt recovery, cancellation identity and deterministic tests](m06-f3/README.md#post-review-coderabbit-corrections). C5 and C6 were accepted within reviewed scope. Receipt access after transfer and C7 reconciliation have reopened final F3 review. Preserve C1–C4 and the accepted administration surfaces. F4 payment confirmation and restart (C8) remains open and requires separate authorization.

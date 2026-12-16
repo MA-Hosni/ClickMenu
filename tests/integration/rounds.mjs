@@ -139,6 +139,27 @@ export async function checkRounds({ query, post, tables, race, staff, key, conte
   assert.equal(lastPage.pending,firstPage.pending)
   assert.equal(lastPage.requested,true)
   assert.ok(lastPage.rounds.every(round => !round.cancel))
+  // A serialized later insert can still sort ahead. Exercise a real equal-time
+  // tie and a backwards clock through the checkout and context handlers.
+  const { createDineInOrderService } = load("../../features/orders/order-service.ts")
+  const { postgresDineInOrderPersistence } = load("../../features/orders/order-persistence.ts")
+  const at = time => createDineInOrderService(postgresDineInOrderPersistence, { now: () => time })
+    .submit({ tableToken, items }, key(), undefined, { cookie, claim, secure: cookie.startsWith("__Host-") })
+  const tieTime = lastPage.rounds[0].time + 1000
+  await at(tieTime)
+  const before = (await read(cookie, 1)).session.rounds[1]
+  const sameTime = await at(before.time)
+  const tied = [before.cancel.ticket, sameTime.orderId]
+  await at(before.time - 1)
+  const moved = await read(cookie, 1)
+  assert.equal(moved.claim, claim)
+  assert.equal(moved.session.count, 14)
+  assert.deepEqual(moved.session.rounds.slice(-2).map(r => r.cancel.ticket), tied.sort())
+  assert.ok(moved.session.rounds.find(r => r.cancel.ticket === before.cancel.ticket).number > before.number)
+  const shared = await read("", 1)
+  assert.ok(shared.session.rounds.every(r => !r.cancel))
+  assert.ok(tied.every(id => !JSON.stringify(shared).includes(id)))
+  console.log("PASS owner ticket survives equal timestamps and reordered inserts without viewer disclosure")
   const updated = await (await resetInfo(new Request("https://localhost/?tableId=" + table.id, { headers: {cookie: staff} }))).json()
   assert.equal((await post(reset, { ...updated, confirmed: true }, staff)).status, 200)
   assert.equal((await act(action,retry)).status,409)

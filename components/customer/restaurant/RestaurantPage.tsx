@@ -96,7 +96,7 @@ export default function RestaurantPage({
           loading={storefront.catalogLoading}
           error={storefront.error}
           orderTable={orderTable}
-          notice={viewer ? storefront.t.visitViewer + (storefront.cart.length ? " " + storefront.t.visitRetained : "")
+          notice={viewer ? storefront.t.visitViewer + (!dineInCheckout.receipt && storefront.cart.length ? " " + storefront.t.visitRetained : "")
             : dineInCheckout.ownership === "unowned" ? storefront.t.visitReset
             : dineInCheckout.ownership === "changed" ? storefront.t.dineOwnershipChanged
             : dineInCheckout.ownership === "unavailable" ? storefront.t.visitUnavailable

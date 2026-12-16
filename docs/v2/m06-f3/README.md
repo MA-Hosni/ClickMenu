@@ -167,3 +167,37 @@ The nine earlier correction captures were independently accepted. C7 awaits inde
 | Lost bill request then lost cancellation, failed read, access recovery and two explicit retries | 4 | 6 | Each retry matches its own original request. Cancellation success leaves the bill uncertainty intact. |
 
 Three additional cases cover ownership loss, immediate reuse and external bill resolution during the shared cooldown. An absent page does not prove cancellation. Retry state stays in memory only. These tests simulate network outcomes and do not measure physical screen-reader announcement timing.
+
+
+## Post-review CodeRabbit corrections
+
+[Review of ccbfedc](https://github.com/MA-Hosni/ClickMenu/pull/67#pullrequestreview-6373944062). The earlier visual acceptance stands. Final F3 approval is pending independent re-review of receipt access, identity and timing.
+
+| Receipt entry after takeover | Private tracking actions | Read-only Bill |
+| --- | --- | --- |
+| [<img src="post-entry.jpg" width="210" alt="Receipt entry after takeover">](post-entry.jpg) | [<img src="post-en375.jpg" width="210" alt="Private tracking actions">](post-en375.jpg) | [<img src="post-bill.jpg" width="210" alt="Read-only Bill">](post-bill.jpg) |
+
+| Replacement owner | Ordinary viewer | Ambiguous cancellation |
+| --- | --- | --- |
+| [<img src="post-owner.jpg" width="210" alt="Replacement owner">](post-owner.jpg) | [<img src="post-other.jpg" width="210" alt="Ordinary viewer">](post-other.jpg) | [<img src="post-ambiguous.jpg" width="210" alt="Ambiguous cancellation">](post-ambiguous.jpg) |
+
+| Arabic RTL at 320px | French at 320px | Desktop at 1280px |
+| --- | --- | --- |
+| [<img src="post-ar320.jpg" width="210" alt="Arabic RTL at 320px">](post-ar320.jpg) | [<img src="post-fr320.jpg" width="210" alt="French at 320px">](post-fr320.jpg) | [<img src="post-en1280.jpg" width="210" alt="Desktop at 1280px">](post-en1280.jpg) |
+
+**Receipt access.** Before correction, both an open and a dismissed drawer lost the receipt when another phone took over. The original tab now uses the existing receipt branch in the first navigation position only while it has a validated unacknowledged receipt. A viewer cannot enter an editable cart. Copy, share and acknowledgement use the original handlers. A failed acknowledgement leaves the receipt available. Success returns a viewer to Bill. The two phone scenarios each made one explicit order POST and zero session commands.
+
+The table supplies no private capability. Shared reads follow the current assignment, including after turnover. A local tracking link remains subject to the tracking endpoint's separate authorization. This change neither checks its server validity in advance nor reconstructs a lost receipt from a QR or retired claim. Paid and restart paths remain separate.
+
+**Cancellation identity.** This supersedes the earlier assumption that a chronological number stays fixed for an owner. Checkout uses application time and a random UUID. Serialization does not force a later timestamp. The PostgreSQL 17 test uses the order service clock injection, real persistence and the protected context read to check equal-time UUID ordering, a subsequent earlier insert, unchanged authority and viewer redaction.
+
+- The owner-only pending ticket identifies retries and moves the displayed reference. A retry must still match the frozen body, including claim and revision, to reuse its key.
+- The terminal projection omits the ticket. Under the current append-only visit contract, an unchanged count within the same claim preserves the membership and the immutable time/ID sort order. Only then can the last ticket-bound position and matching submission time identify a terminal result. This depends on the supported write paths, not a database guarantee of monotonic time.
+- When membership changes without a new pending-ticket match, the drawer keeps an unnumbered uncertainty. It cannot attribute a cancellation or conflict to a replacement at the former position. The pending ticket may reappear on another page. No server field or extra read was added.
+- The original fixture lost the warning for a cancelled replacement or displayed a false conflict for a confirmed replacement. With either insertion, two explicit cancellation POSTs now match exactly across three context reads. Two cancellations moved across a page use three POSTs including one deliberate retry and seven reads through independent resolution.
+
+**Deterministic timing.** [Exact counts](https://github.com/MA-Hosni/ClickMenu/pull/67#discussion_r4948063979) previously observed four reads instead of three when a controlled poll intervened. [Cooldown expiry](https://github.com/MA-Hosni/ClickMenu/pull/67#discussion_r4948064005) observed three instead of four when the poll waited for the lock. Freeze time before measuring. At the fallback deadline, assert the button unlocks with the poll queued, release the table lock and await that read separately. No mutation occurs at expiry. Production polling is unchanged.
+
+**Visual inspection.** Isolated Chrome renders use synthetic data. The first pass showed an inappropriate saved-cart message after checkout. The final captures use a private receipt explanation, preserve one tracking action hierarchy and hide the historical link list in viewer mode. The 375px entry shows keyboard focus. Both 320px translations fit without horizontal overflow. Native sharing, physical keyboards and assistive technology still need device checks.
+
+**Local validation.** All 343 Chrome cases passed, including the previous 336. The focused selection passed 54 cases. Two runs of nine timing cases repeated three times each passed 27/27 each, including the final staged source. TypeScript, ESLint, 580 unit tests, disposable PostgreSQL 17 schema integration with Chrome, production build and private source-map protection passed.

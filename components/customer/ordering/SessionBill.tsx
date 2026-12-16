@@ -30,7 +30,11 @@ export function VisitNavigation({
   quantity: number
 }) {
   const t = copy[language]
-  const views = visitDestinations(checkout.ownership, !!checkout.session)
+  const views = visitDestinations(
+    checkout.ownership,
+    !!checkout.session,
+    checkout.privateReceipt
+  )
   if (!views.length) return null
   const cart =
     checkout.receipt || checkout.completedOrderId
@@ -72,12 +76,35 @@ export function VisitNavigation({
   )
 }
 
+type Session = NonNullable<Checkout["session"]>
+type Operation = {
+  claim: string
+  tableToken: string
+  ticket?: string
+  round?: number
+  count: number
+  time?: number
+}
+
+// Pending tickets can move. For terminal rows readBill removes the ticket.
+// Within a claim, visits only append orders and the (createdAt, id) sort keys
+// never change. A position is usable only in the same membership snapshot.
+function locate(session: Session, op: Operation) {
+  const exact = session.rounds.find(
+    (r) => r.cancel && r.cancel.ticket === op.ticket
+  )
+  if (exact) return exact
+  if (session.count !== op.count) return
+  return session.rounds.find(
+    (r) => !r.cancel && r.number === op.round && r.time === op.time
+  )
+}
+
 // Owned above the portal. Closing the sheet or switching pages cannot drop an
 // in-flight guard or change the key of an uncertain, still eligible command.
 export function useVisitCommand(checkout: Checkout) {
   const { claim, tableToken, session, refreshContext } = checkout
   const [busy, setBusy] = useState(false)
-  type Operation = { claim: string; tableToken: string; round?: number }
   const [failures, setFailures] = useState<
     (Operation & { conflict?: boolean })[]
   >([])
@@ -98,7 +125,10 @@ export function useVisitCommand(checkout: Checkout) {
 
   // Keep at most one exact attempt per unresolved round and one bill request.
   const retries = useRef(
-    new Map<number | undefined, { body: string; key: string }>()
+    new Map<
+      string | undefined,
+      { body: string; key: string; operation: Operation }
+    >()
   )
   const unavailable = checkout.ownership === "unavailable"
   useLayoutEffect(() => {
@@ -112,24 +142,58 @@ export function useVisitCommand(checkout: Checkout) {
   useLayoutEffect(() => {
     if (!claim && !unavailable) retries.current.clear()
     if (session?.requested) retries.current.delete(undefined)
-    for (const round of session?.rounds ?? []) {
-      if (!round.cancel) retries.current.delete(round.number)
+    if (!session) return
+    for (const [ticket, attempt] of retries.current) {
+      if (!ticket) continue
+      const target = locate(session, attempt.operation)
+      if (target && !target.cancel) retries.current.delete(ticket)
+      else if (target && attempt.operation.count !== session.count)
+        retries.current.set(ticket, {
+          ...attempt,
+          operation: {
+            ...attempt.operation,
+            count: session.count,
+            round: target.number,
+            time: target.time,
+          },
+        })
     }
   }, [claim, session, unavailable])
 
-  // readBill omits cancel.ticket once a round stops being pending. Its assigned
-  // chronological number remains stable across pages within this owner claim.
   function applies(op: Operation) {
     return op.tableToken === tableToken && (unavailable || op.claim === claim)
   }
   const current = failures.flatMap((op) => {
     if (!applies(op)) return []
-    if (op.round === undefined) return session?.requested ? [] : [op]
-    const target = session?.rounds.find((r) => r.number === op.round)
+    if (!session) return [op]
+    if (!op.ticket) return session.requested ? [] : [op]
+    const target = locate(session, op)
     if (target?.status === "cancelled") return []
     // A missing page is not evidence of success. Once the decision has
     // changed, keep its explanation only alongside the affected round.
-    if (!target) return op.conflict && session ? [] : [op]
+    if (!target) {
+      if (op.conflict) return []
+      if (
+        op.round !== undefined &&
+        (op.count !== session.count ||
+          session.rounds.some((r) => r.number === op.round))
+      ) {
+        return [{ ...op, round: undefined }]
+      }
+      return [op]
+    }
+    if (
+      target.cancel &&
+      (op.round !== target.number || op.count !== session.count)
+    )
+      return [
+        {
+          ...op,
+          round: target.number,
+          count: session.count,
+          time: target.time,
+        },
+      ]
     if (target.status !== "pending" && !op.conflict)
       return [{ ...op, conflict: true }]
     return [op]
@@ -141,11 +205,11 @@ export function useVisitCommand(checkout: Checkout) {
     setFailures(current)
   }
   const limited = limit && applies(limit) && !!claim
+  const limitedRound =
+    limited && limit.ticket && session ? locate(session, limit) : undefined
   const limitedActionResolved =
     limited &&
-    (limit.round === undefined
-      ? session?.requested
-      : session?.rounds.some((r) => r.number === limit.round && !r.cancel))
+    (limit.ticket ? limitedRound && !limitedRound.cancel : session?.requested)
 
   async function send(cancel?: Cancel) {
     if (running.current || deadline || !claim || !session) return
@@ -163,13 +227,20 @@ export function useVisitCommand(checkout: Checkout) {
     })
     running.current = true
     setBusy(true)
-    const operation = { claim, tableToken, round: round?.number }
+    const operation = {
+      claim,
+      tableToken,
+      ticket: cancel?.ticket,
+      round: round?.number,
+      count: session.count,
+      time: round?.time,
+    }
     let failed: boolean | undefined
     try {
-      const attempt = retries.current.get(round?.number)
+      const attempt = retries.current.get(cancel?.ticket)
       const key =
         attempt?.body === body ? attempt.key : createDineInIdempotencyKey()
-      retries.current.set(round?.number, { body, key })
+      retries.current.set(cancel?.ticket, { body, key, operation })
       const response = await fetch("/api/dine-in/session", {
         method: "POST",
         body,
@@ -184,7 +255,7 @@ export function useVisitCommand(checkout: Checkout) {
       }
       if (response.status === 429) return
       failed = !response.ok
-      if (response.ok) retries.current.delete(round?.number)
+      if (response.ok) retries.current.delete(cancel?.ticket)
     } catch {
       failed = true
     } finally {
@@ -196,7 +267,7 @@ export function useVisitCommand(checkout: Checkout) {
             const matches = (op: Operation) =>
               op.tableToken === tableToken &&
               op.claim === claim &&
-              op.round === operation.round
+              op.ticket === operation.ticket
             if (failed)
               return previous.some(matches)
                 ? previous
@@ -330,8 +401,10 @@ export default function SessionBill({
   const feedback: string[] = []
   if (command.limited)
     feedback.push(command.failures.length ? t.visitWait : t.visitLimited)
-  if (command.failures.some((op) => op.round === undefined))
+  if (command.failures.some((op) => !op.ticket))
     feedback.push(t.visitBillUncertain)
+  if (command.failures.some((op) => op.ticket && !op.round))
+    feedback.push(t.visitCancelUnknown)
   const pending: number[] = []
   for (const op of command.failures) {
     if (op.round === undefined) continue

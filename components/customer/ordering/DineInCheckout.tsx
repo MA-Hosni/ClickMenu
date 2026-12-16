@@ -63,7 +63,7 @@ export default function DineInCheckout({
   const sending = submitState.kind === "submitting";
   const heading = useRef<HTMLHeadingElement>(null);
   const command = useVisitCommand(checkout);
-  const view = checkout.ownership === "other" && checkout.session && destination === "cart" ? "bill" : destination;
+  const view = checkout.ownership === "other" && checkout.session && !checkout.privateReceipt && destination === "cart" ? "bill" : destination;
   const previousView = useRef(view);
   useEffect(() => {
     if (open && previousView.current !== view) {
@@ -247,7 +247,7 @@ export default function DineInCheckout({
     </Button>
   );
   return (
-    <Modal finalFocus={finalFocus} language={language} open={open} onClose={onClose} label={view === "cart" ? t.cart : title} closeLabel={t.close} drawer>
+    <Modal finalFocus={finalFocus} language={language} open={open} onClose={onClose} label={view === "cart" && checkout.ownership !== "other" ? t.cart : title} closeLabel={t.close} drawer>
       <div className="@container [overflow-wrap:anywhere] [&_article_button]:scroll-my-44">
         <header className="z-10 flex items-center justify-between gap-3 border-b border-border bg-background px-4 py-3 @min-[21rem]:px-5 [@media(min-height:42rem)]:sticky top-0">
           <div>
@@ -266,11 +266,11 @@ export default function DineInCheckout({
           quantity={cart.reduce((sum, item) => sum + item.quantity, 0)} />
         {view !== "cart" ? (
           <SessionBill key={view} checkout={checkout} language={language} bill={view === "bill"}
-            command={command} hasDraft={cart.length > 0} />
+            command={command} hasDraft={!checkout.receipt && cart.length > 0} />
         ) : <>
         {showAccess && (
           <div className="mx-4 mt-4 bg-primary-tint px-4 py-3 text-[0.95rem]">
-            <p role="status">{message}</p>
+            <p role="status">{checkout.ownership === "other" && checkout.privateReceipt ? t.visitPrivateReceipt : message}</p>
             {checkout.ownership &&
               (!received ||
                 checkout.ownership === "changed" ||
@@ -301,7 +301,7 @@ export default function DineInCheckout({
               checkout={checkout}
               onContinue={canStart ? orderSomethingElse : undefined}
             />
-            {tableOrderHistory()}
+            {checkout.ownership !== "other" && tableOrderHistory()}
           </>
         ) : unknown ? (
           <section className="grid gap-4 p-5">
@@ -541,12 +541,12 @@ function Receipt({
     <section className="grid gap-4 px-5 py-6 text-base">
       <div className="grid gap-1">
         <p>{receipt.status === "pending" ? t.dineReceiptPending : t.dineTrackingLabel}</p>
-        <p className="text-sm text-muted-foreground">
+        {checkout.ownership !== "other" && <p className="text-sm text-muted-foreground">
           {t.dineOrderIdLabel}{" "}
           <bdi dir="ltr" className="font-mono">
             {orderId.slice(0, 8).toUpperCase()}
           </bdi>
-        </p>
+        </p>}
       </div>
       <a
         className="flex min-h-12 items-center justify-center rounded-full bg-primary px-4 py-3 text-center font-medium text-primary-foreground hover:bg-primary-strong"
