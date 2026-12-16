@@ -111,9 +111,9 @@ export function discoveryCatalog(mode: string): Catalog {
   return {
     revision: 1,
     settings: {
-      name: "Café Olive",
+      name: mode === "identity" ? "La Maison des Oliviers · مطعم الزيتونة في المدينة العتيقة" : "Café Olive",
       hours: "08:00 – 22:00",
-      address: "Tunis",
+      address: mode === "identity" ? "12 rue des Oliviers، تونس · +216 00 000 000" : "Tunis",
       description: "",
       tagline: "",
       publicUrl: "",

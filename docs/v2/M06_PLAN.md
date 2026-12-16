@@ -235,4 +235,6 @@ The owner approved explicit initialization of a **missing** restaurant_settings 
 
 C1–C7 are independently accepted. [F3](m06-f3/README.md#post-review-coderabbit-corrections) merged in [#67](https://github.com/MA-Hosni/ClickMenu/pull/67) at d0675feb9db3df0d27f255f9ad011d339bf2688d, including private receipt recovery after ownership transfer, ticket-based cancellation reconciliation and deterministic polling tests. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49839899976).
 
-**Next action.** Independently review [M06-F4 · C8](m06-f4/README.md) including the compact paid sheet, safe dismissal, proof boundary and deliberate restart across tabs. M06-F remains open. M06-G has not started.
+C8 independently accepted. [M06-F4](m06-f4/README.md) merged in [#68](https://github.com/MA-Hosni/ClickMenu/pull/68) at 3c6e71281076fd2c13baf5f604d7aa9681fa9677. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49876594735). M06-F is complete.
+
+**Next action.** Review the [integrated audit](m06-g1/README.md) and [eight findings](m06-g1/FINDINGS.md) independently. S9 and S10 await evidence review and any approved corrections. M06-G remains open.
