@@ -271,6 +271,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
     assert.equal(record.outcome,"zero")
     assert.equal(record.method,null)
     assert.equal(record.collected,0)
+    assert.equal((await scan(phone.cookie)).paid,undefined)
     await released(empty)
     phone = await scan(phone.cookie)
   }
@@ -278,6 +279,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   const unpaid = intent(await review(),"unpaid")
   assert.equal((await close({...unpaid,reason:"  "})).status,400)
   await raceAndReplayClosure(unpaid)
+  assert.equal((await scan(phone.cookie)).paid,undefined)
   const loss = await history(unpaid.visitId)
   assert.equal(loss.reason,unpaid.reason)
   assert.equal(loss.outstanding,11000)
