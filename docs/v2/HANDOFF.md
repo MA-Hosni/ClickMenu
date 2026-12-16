@@ -2,11 +2,12 @@
 
 ## Live checkpoint
 
-**M06-F3 · C5–C7 implemented, awaiting independent review.** [F2 cart and checkout](m06-f2/README.md) and C4 were independently accepted and merged in [#66](https://github.com/MA-Hosni/ClickMenu/pull/66) at fd40b195ab684b0b89d8cc328537eb90530a9f2b. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49780453509).
+**M06-F3 · C5 and C6 accepted within reviewed scope. C7 awaits independent re-review.** [F2 cart and checkout](m06-f2/README.md) and C4 were independently accepted and merged in [#66](https://github.com/MA-Hosni/ClickMenu/pull/66) at fd40b195ab684b0b89d8cc328537eb90530a9f2b. [Quality and PostgreSQL integration passed on main](https://github.com/MA-Hosni/ClickMenu/actions/runs/49780453509).
 
 - Review [the action matrix, rendered comparisons and validation](m06-f3/README.md). Check one-tap read-only Bill, retained selections, authority changes, stale confirmation, loss of request acknowledgement and whole-session totals across pages. Confirm the F2 recovery experience remains separate.
 - The existing QR context controller owns the session. Destination switches reuse it. Rechecking changed authority requires deliberate review, including when paging. Mutation guards and retry keys survive drawer dismissal in memory. No new polling or backend contracts.
-- Next action is independent C5–C7 review. Physical safe areas, keyboards, zoom, native sharing and assistive technology remain outstanding. No automatic merge. C8 remains open for separate F4 authorization.
+- [PR #67 command corrections](m06-f3/README.md#independent-review-corrections) reconcile lost cancellation replies against the same owner’s round and gate both commands during Retry-After. A fresh action is required after expiry. Failed access reads hide private information and retain exact in-memory retry identity. Recovered navigation stays inert behind the drawer.
+- Next action is independent C7 re-review of cancellation feedback, command throttling and access recovery. Physical safe areas, keyboards, zoom, native sharing and assistive technology remain outstanding. No automatic merge. C8 remains open for separate F4 authorization.
 
 ## M06-F2 · Cart, checkout and submission recovery · C4 accepted in #66
 

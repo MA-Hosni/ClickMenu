@@ -100,7 +100,7 @@ Baseline positions are approximate from the 375 × 820 image. The accepted amoun
 - A double request with a delayed lost reply sends one session POST across dismissal and reopening. Explicit retry sends a second identical body and key. Two tabs reconciled a request with one command. A double cancellation confirmation sends one POST with the reviewed ticket and revision. Changed eligibility removes confirmation. No mutation result supplies client totals.
 - The controller retains its existing visibility, offline, throttling and 15-second active refresh policy. A failed page read hides shared data until reconciliation. Later, retry, refresh after another round and Earlier requested pages 1, 1, 1 and 0. The last two excluded rounds still show 75.000 accepted and 37.000 pending for the visit. An incoming confirmed round updates accepted to 87.500. Changed authority requires a deliberate access check, never just a page switch.
 - The isolated fixtures verify rendered outcomes, intercepted requests and storage behavior. The separate PostgreSQL 17 rounds integration exercises real context and command handlers, including mixed statuses, immutable prices, owner checks, reset, cancellation and identical totals on both pages of an eleven-round visit. The paid capture uses the existing synthetic restart harness. No hosted data or credentials were used.
-- Physical safe areas, virtual keyboards, browser zoom, real assistive technology and live service latency remain device checks. Command retry identity is memory-only across drawer changes. Full reload continues to rely on authoritative reads. C5–C7 await independent approval. C8 is outside this change.
+- Physical safe areas, virtual keyboards, browser zoom, real assistive technology and live service latency remain device checks. Command retry identity is memory-only across drawer changes. Full reload continues to rely on authoritative reads. C5 and C6 are accepted within reviewed scope. C7 awaits independent re-review. C8 is outside this change.
 
 
 ## Validation record
@@ -109,3 +109,31 @@ Baseline positions are approximate from the 375 × 820 image. The accepted amoun
 - Type checking caught an existing dictionary key collision. Unit tests identified default cart rendering in the inline harness, the public guard convention and use of the shared Button primitive. These were corrected. A lint pass overlapped browser cleanup and encountered a removed directory. Standalone validation from the staged archive passed TypeScript, lint, 580 unit tests and production build with the private map guard.
 - Local isolated Chrome passed 315 tests including 23 new F3 cases. The focused set with the previous two-phone and localized sharing cases passed 26 tests. A final modal visibility adjustment was verified across all 23 F3 cases plus four temporary desktop capture checks. Gallery generation is separate from the committed tests.
 - Six disposable PostgreSQL 17 suites passed, including the three-, four- and five-migration compatibility checks and real Chrome owner proof. Interactive administrator CLI checks require Linux and were skipped locally on Windows.
+
+
+## Independent review corrections
+
+C5 and C6 were independently accepted within the reviewed scope. The C7 visual and financial direction was accepted. Final command approval is pending.
+
+These are isolated Chrome renders of the real customer drawer using synthetic responses. Open an image for full resolution. English phones are 375 × 820, Arabic and French are 320 × 720, and desktop is 1280 × 820.
+
+| Cancelled after lost reply | Restaurant confirmed instead | Still pending |
+| --- | --- | --- |
+| [<img src="review-cancelled.jpg" width="210" alt="Cancelled after lost reply">](review-cancelled.jpg) | [<img src="review-conflict.jpg" width="210" alt="Restaurant confirmed instead">](review-conflict.jpg) | [<img src="review-uncertain.jpg" width="210" alt="Still pending">](review-uncertain.jpg) |
+
+| Bill request throttled | Cancellation throttled | Bill requested after explicit retry |
+| --- | --- | --- |
+| [<img src="review-bill.jpg" width="210" alt="Bill request throttled">](review-bill.jpg) | [<img src="review-cancel.jpg" width="210" alt="Cancellation throttled">](review-cancel.jpg) | [<img src="review-recovered.jpg" width="210" alt="Bill requested after explicit retry">](review-recovered.jpg) |
+
+| Arabic uncertainty at 320px | French wait at 320px | Desktop pending order |
+| --- | --- | --- |
+| [<img src="review-ar.jpg" width="210" alt="Arabic uncertainty at 320px">](review-ar.jpg) | [<img src="review-fr.jpg" width="210" alt="French wait at 320px">](review-fr.jpg) | [<img src="review-desktop.jpg" width="210" alt="Desktop pending order">](review-desktop.jpg) |
+
+**Visual inspection.** The cancelled order shows the exclusion without an alert. The confirmed order shows the changed decision. A pending cancellation names its order. The muted command remains distinct from the available refresh and paging controls. French wraps above pagination, Arabic reads from the right, and the desktop drawer retains the menu behind it. No new image showed clipped controls or horizontal overflow. The recovery picture shows the requested state after an explicit retry, with further ordering still available.
+
+**Executable evidence.** At `6cf769f` a lost reply left one obsolete alert beside the cancelled round. Both command types became available before the server deadline. Access recovery also remounted the floating controls behind the open drawer, exposing a second navigation region. The background navigation is now inert during drawer use.
+
+- Only a matching authoritative cancelled round clears cancellation uncertainty as resolved. The cancellation capability disappears after resolution. The server's chronological round number is scoped to the same table and owner claim. An unrelated cancellation, another page or a failed read does not prove success. A confirmed round gets a changed-status message. The UI does not attribute the decision to any particular actor.
+- In the fixture, cancellation reduces pending from 37.000 to 12.500 TND while accepted stays 75.000 TND. Confirmation instead takes accepted to 99.500 TND. The client displays the authoritative amounts.
+- Both command types share a per-IP server budget. The mounted client gates both for the returned delay, without synchronizing browsers. The tests hold them through the last millisecond of 8 seconds or the 15-second fallback for missing or malformed headers. Closing, switching, repeated activation and expiry leave one command POST. A deliberate eligible retry makes two in total with the same body and key. The 8-second cases record one reconciliation read before retry. The 15-second cases also see one existing periodic context read. No new polling.
+- All 40 focused and 329 full Chrome cases passed, including 14 review regressions. These simulate response loss and throttling. Separately the disposable PostgreSQL 17 schema suite exercised real owner commands, replay, mixed bills, ownership reset and turnover. TypeScript, lint, 580 unit tests, the isolated production build and private source-map guard passed. Physical devices and screen-reader announcement timing remain unverified.

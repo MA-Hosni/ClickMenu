@@ -6778,3 +6778,242 @@ test("F3 available cart then ownership changes during placement", async ({ isola
   assert.equal(posts, 1)
   assert.equal(v.commands.length, 0)
 })
+
+async function reviewVisit(isolated, lang = "en", width = 375, freeze = true) {
+  const v = visitFixture()
+  v.rounds[6].cancel = { ticket: secondOrderId, revision: "2" }
+  const { page, dialog } = await visitPage(isolated, v, lang, width, width === 320 ? 720 : 820)
+  if (freeze) {
+    const now = new Date("2026-12-16T14:00:00Z")
+    await page.clock.install({ time: now })
+    await page.clock.pauseAt(new Date(now.getTime() + 60000))
+    await page.reload()
+  }
+  await expect(page.locator("nav.fixed button")).toHaveCount(3)
+  const orders = () => page.getByRole("navigation").getByRole("button").nth(1).click()
+  const bill = () => page.getByRole("navigation").getByRole("button").last().click()
+  const request = dialog.locator("section button").first()
+  const row = dialog.locator("article").first()
+  async function cancel() {
+    await row.getByRole("button").first().click()
+    await row.getByRole("button").last().click()
+  }
+  const alert = dialog.getByRole("alert")
+  const refresh = visitButton(dialog, "Refresh status")
+  return { page, dialog, v, orders, bill, request, row, cancel, alert, refresh }
+}
+
+function resolveRound(v, status) {
+  v.rounds[0].status = status
+  delete v.rounds[0].cancel
+  v.pending -= 24500
+  if (status === "confirmed") v.accepted += 24500
+}
+
+for (const outcome of ["cancelled", "confirmed", "pending", "unavailable"]) {
+  test("F3 review lost cancellation " + outcome, async ({ isolated }) => {
+    const { page, dialog, v, orders, bill, row, cancel, alert, refresh } = await reviewVisit(
+      isolated,
+      "en",
+      375,
+      false
+    )
+    await orders()
+    const reads = v.reads.length
+    v.command = (r) => {
+      if (outcome === "unavailable") v.fail = true
+      else if (outcome !== "pending") resolveRound(v, outcome)
+      return r.abort()
+    }
+    await cancel()
+    await expect.poll(() => v.reads.length).toBe(reads + 1)
+    if (outcome === "unavailable") {
+      await expect(dialog.locator("article")).toHaveCount(0)
+      v.fail = false
+      await expect(visitButton(dialog, "Check ordering access")).toBeVisible()
+      await visitButton(dialog, "Check ordering access").click()
+      await expect(row).toBeVisible()
+    }
+    await expect(refresh).toBeEnabled()
+    assert.equal(v.commands.length, 1)
+    assert.ok(v.commands[0][1])
+    assert.deepEqual(v.commands[0][2], {
+      tableToken: tokenA,
+      claim: v.claim,
+      action: "cancel",
+      ticket: firstOrderId,
+      revision: "1",
+    })
+    if (outcome === "cancelled") {
+      await expect(row).toContainText("This order was cancelled.")
+      await expect(row).toContainText("Not included in the bill")
+    }
+    await expect(alert).toHaveCount(outcome === "cancelled" ? 0 : 1, { timeout: 1200 })
+    if (outcome !== "cancelled")
+      await expect(alert).toContainText(
+        outcome === "confirmed" ? "Order 1 has changed" : "Cancellation of order 1"
+      )
+    await expect(page.getByRole("navigation")).toHaveCount(1)
+    await bill()
+    await expect(dialog.locator(".money").first()).toHaveText(
+      outcome === "confirmed" ? "99.500 TND" : "75.000 TND"
+    )
+    await expect(dialog.locator(".money").nth(1)).toHaveText(
+      v.pending === 37000 ? "37.000 TND" : "12.500 TND"
+    )
+    await orders()
+    await refresh.click()
+    await expect.poll(() => v.reads.length).toBe(reads + (outcome === "unavailable" ? 3 : 2))
+    await expect(alert).toHaveCount(outcome === "cancelled" ? 0 : 1)
+    assert.equal(v.commands.length, 1)
+    if (outcome === "pending" || outcome === "unavailable") {
+      v.command = (r) => {
+        resolveRound(v, "cancelled")
+        return r.fulfill({ json: {} })
+      }
+      await cancel()
+      await expect(row).toContainText("This order was cancelled.")
+      assert.equal(v.commands.length, 2)
+      assert.deepEqual(v.commands[1], v.commands[0])
+    }
+    await noPageOverflow(page)
+  })
+}
+
+for (const [action, header, seconds] of [
+  ["request", "8", 8],
+  ["cancel", "8", 8],
+  ["request", null, 15],
+  ["cancel", "3oops", 15],
+]) {
+  test("F3 review throttle " + action + " " + header, async ({ isolated }) => {
+    const { page, dialog, v, orders, bill, row, cancel, alert, request, refresh } =
+      await reviewVisit(isolated)
+    v.command = (r) => r.fulfill({ status: 429, headers: header ? { "Retry-After": header } : {}, json: {} })
+    const open = action === "request" ? bill : orders
+    const press = action === "request" ? () => request.click() : cancel
+    const button = action === "request" ? request : row.getByRole("button").first()
+    await open()
+    const reads = v.reads.length
+    await press()
+    await expect.poll(() => v.reads.length).toBe(reads + 1)
+    await expect(refresh).toBeEnabled()
+    await expect(alert).toHaveCount(1)
+    await expect(button).toBeDisabled({ timeout: 1200 })
+    await expect(alert).toContainText("Please wait")
+    await doublePress(button)
+    await orders()
+    await expect(row.getByRole("button")).toBeDisabled()
+    await bill()
+    await expect(request).toBeDisabled()
+    await page.keyboard.press("Escape")
+    await page.clock.runFor(300)
+    await expect(dialog).toBeHidden()
+    await open()
+    await page.clock.fastForward(seconds * 1000 - 301)
+    await expect(button).toBeDisabled()
+    assert.equal(v.commands.length, 1)
+    await page.clock.fastForward(1)
+    await expect(button).toBeEnabled()
+    await expect(alert).toHaveCount(0)
+    assert.equal(v.commands.length, 1)
+    assert.equal(v.reads.length, reads + (seconds === 15 ? 2 : 1))
+    v.command = (r) => {
+      if (action === "request") v.requested = true
+      else resolveRound(v, "cancelled")
+      return r.fulfill({ json: {} })
+    }
+    await press()
+    await expect(dialog).toContainText(action === "request" ? "Bill requested" : "This order was cancelled.")
+    assert.equal(v.commands.length, 2)
+    assert.deepEqual(v.commands[1], v.commands[0])
+    assert.equal(v.commands[0][0], "POST")
+    assert.equal(v.commands[0][2].action, action)
+    assert.ok(v.commands[0][1])
+  })
+}
+
+test("F3 review only the original cancelled round resolves uncertainty across pages", async ({
+  isolated,
+}) => {
+  const { v, dialog, orders, cancel, alert, refresh } = await reviewVisit(isolated)
+  v.command = (r) => r.abort()
+  await orders()
+  await cancel()
+  await expect(alert).toContainText("order 1 ")
+  v.rounds[6].status = "cancelled"
+  delete v.rounds[6].cancel
+  v.pending -= 12500
+  await refresh.click()
+  await expect(dialog.locator("article").nth(6)).toContainText("This order was cancelled.")
+  await expect(alert).toHaveCount(1)
+  await visitButton(dialog, "Later").click()
+  await expect(dialog.locator("article")).toHaveCount(2)
+  await expect(alert).toHaveCount(1)
+  resolveRound(v, "cancelled")
+  await visitButton(dialog, "Earlier").click()
+  await expect(dialog.locator("article").first()).toContainText("This order was cancelled.")
+  await expect(alert).toHaveCount(0)
+  await visitButton(dialog, "Later").click()
+  await expect(dialog.locator("article")).toHaveCount(2)
+  await expect(alert).toHaveCount(0)
+  assert.equal(v.commands.length, 1)
+})
+
+for (const outcome of ["other", "requested", "confirmed", "cancelled"]) {
+  test("F3 review cooldown reconciles " + outcome, async ({ isolated }) => {
+    const { v, dialog, orders, bill, request, cancel, alert, refresh, page, row } =
+      await reviewVisit(isolated)
+    v.command = (r) => r.fulfill({ status: 429, headers: { "Retry-After": "8" }, json: {} })
+    if (outcome === "requested") {
+      await bill()
+      await request.click()
+    } else {
+      await orders()
+      await cancel()
+    }
+    await expect(alert).toHaveCount(1)
+    if (outcome === "requested") v.requested = true
+    else if (outcome === "other") v.state = "other"
+    else resolveRound(v, outcome)
+    await refresh.click()
+    await expect(alert).toHaveCount(0)
+    if (outcome === "requested") await expect(dialog.getByText(/Bill requested/)).toBeVisible()
+    else await expect(row.locator("button")).toHaveCount(0)
+    await page.clock.fastForward(8000)
+    await expect(alert).toHaveCount(0)
+    if (outcome === "requested") await expect(visitButton(dialog, "Request bill")).toHaveCount(0)
+    else await expect(row.locator("button")).toHaveCount(0)
+    assert.equal(v.commands.length, 1)
+  })
+}
+
+
+test("F3 review delayed throttle after turnover does not warn a replacement viewer", async ({ isolated }) => {
+  const { v, page, dialog, orders, cancel, alert } = await reviewVisit(isolated, "en", 375, false)
+  let release
+  const gate = new Promise((resolve) => (release = resolve))
+  v.command = async (r) => {
+    await gate
+    return r.fulfill({ status: 429, headers: { "Retry-After": "8" }, json: {} })
+  }
+  await orders()
+  await cancel()
+  await expect.poll(() => v.commands.length).toBe(1)
+  v.state = "other"
+  v.rounds = visitFixture(1).rounds
+  v.accepted = 0
+  v.pending = 24500
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("offline"))
+    window.dispatchEvent(new Event("online"))
+  })
+  await expect(dialog.locator("article")).toHaveCount(1)
+  const reads = v.reads.length
+  release()
+  await expect.poll(() => v.reads.length).toBe(reads + 1)
+  await expect(visitButton(dialog, "Refresh status")).toBeEnabled()
+  await expect(dialog.locator("article button")).toHaveCount(0)
+  await expect(alert).toHaveCount(0)
+  assert.equal(v.commands.length, 1)
+})

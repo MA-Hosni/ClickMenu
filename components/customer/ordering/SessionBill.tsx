@@ -1,6 +1,6 @@
 "use client"
 
-import { useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { formatTndPrice } from "../../../lib/money"
 import type { Language } from "../../../lib/types"
@@ -77,26 +77,72 @@ export function VisitNavigation({
 export function useVisitCommand(checkout: Checkout) {
   const { claim, tableToken, session, refreshContext } = checkout
   const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState<{ claim: string; request: boolean }>()
+  const [failure, setFailure] = useState<{
+    claim: string
+    tableToken: string
+    round?: number
+    limited: boolean
+  }>()
+  const [deadline, setDeadline] = useState(0)
   const running = useRef(false)
   const currentTable = useRef(tableToken)
+  // Both mutations share the server's customer-command bucket. Context reads
+  // have a separate budget. Expiry only unlocks controls, never sends a POST.
+  useEffect(() => {
+    if (!deadline || !claim) return
+    const timer = setTimeout(
+      () => setDeadline(0),
+      Math.max(0, deadline - Date.now())
+    )
+    return () => clearTimeout(timer)
+  }, [deadline, tableToken, claim])
+
+  // Keep at most one exact attempt per unresolved round and one bill request.
+  const retries = useRef(
+    new Map<number | undefined, { body: string; key: string }>()
+  )
+  const unavailable = checkout.ownership === "unavailable"
   useLayoutEffect(() => {
     currentTable.current = tableToken
+    const attempts = retries.current
     return () => {
+      attempts.clear()
       currentTable.current = ""
     }
   }, [tableToken])
-  const retries = useRef(new Map<string, string>())
+  useLayoutEffect(() => {
+    if (!claim && !unavailable) retries.current.clear()
+    if (session?.requested) retries.current.delete(undefined)
+    for (const round of session?.rounds ?? []) {
+      if (!round.cancel) retries.current.delete(round.number)
+    }
+  }, [claim, session, unavailable])
+
+  // readBill omits cancel.ticket once a round stops being pending. Its assigned
+  // chronological number remains stable across pages within this owner claim.
+  const target = session?.rounds.find((r) => r.number === failure?.round)
+  const resolved =
+    failure?.round === undefined
+      ? session?.requested
+      : target?.status === "cancelled"
+  if (
+    failure &&
+    (failure.tableToken !== tableToken ||
+      (!unavailable && failure.claim !== claim) ||
+      resolved ||
+      (failure.limited && (!deadline || (target && !target.cancel))))
+  ) {
+    setFailure(undefined)
+  }
+
   async function send(cancel?: Cancel) {
-    if (running.current || !claim || !session) return
-    if (
-      cancel
-        ? !session.rounds.some(
-            (r) => r.status === "pending" && r.cancel === cancel
-          )
-        : session.requested
-    )
-      return
+    if (running.current || deadline || !claim || !session) return
+    const round = cancel
+      ? session.rounds.find(
+          (r) => r.status === "pending" && r.cancel === cancel
+        )
+      : undefined
+    if (cancel ? !round : session.requested) return
     const body = JSON.stringify({
       tableToken,
       claim,
@@ -105,32 +151,49 @@ export function useVisitCommand(checkout: Checkout) {
     })
     running.current = true
     setBusy(true)
-    setFailure(undefined)
+    let limited = false
+    let failed = false
     try {
-      const key = retries.current.get(body) ?? createDineInIdempotencyKey()
-      retries.current.set(body, key)
+      const attempt = retries.current.get(round?.number)
+      const key =
+        attempt?.body === body ? attempt.key : createDineInIdempotencyKey()
+      retries.current.set(round?.number, { body, key })
       const response = await fetch("/api/dine-in/session", {
         method: "POST",
         body,
         signal: AbortSignal.timeout(10000),
         headers: { "Content-Type": "application/json", "Idempotency-Key": key },
       })
-      if (!response.ok) throw new Error()
-      retries.current.delete(body)
+      if (response.status === 429 && currentTable.current === tableToken) {
+        const value = response.headers.get("Retry-After")?.trim() ?? ""
+        const seconds = /^\d+$/.test(value) ? Number(value) : 0
+        const delay = seconds > 0 && seconds <= 2147483 ? seconds : 15
+        limited = true
+        setDeadline(Date.now() + delay * 1000)
+      }
+      failed = !response.ok
+      if (response.ok) retries.current.delete(round?.number)
     } catch {
-      setFailure({ claim, request: !cancel })
+      failed = true
     } finally {
-      if (currentTable.current === tableToken) await refreshContext()
+      if (currentTable.current === tableToken) {
+        await refreshContext()
+        if (failed)
+          setFailure({ claim, tableToken, round: round?.number, limited })
+        else
+          setFailure((previous) =>
+            previous?.round === round?.number ? undefined : previous
+          )
+      }
       running.current = false
       setBusy(false)
     }
   }
   return {
     busy,
-    failed:
-      failure?.claim === claim &&
-      !!claim &&
-      !(failure?.request && session?.requested),
+    blocked: busy || !!deadline,
+    failure: failure?.claim === claim ? failure : undefined,
+    conflict: target && target.status !== "pending",
     send,
   }
 }
@@ -175,7 +238,7 @@ function Cancellation({
           ref={first}
           className="min-h-11"
           variant={confirm ? "outline" : "link"}
-          disabled={command.busy}
+          disabled={command.blocked}
           onClick={() => toggle(!confirm)}
         >
           {confirm ? t.visitKeep : t.cancelRound}
@@ -184,7 +247,7 @@ function Cancellation({
           <Button
             variant="destructive"
             className="min-h-11"
-            disabled={command.busy}
+            disabled={command.blocked}
             onClick={() => {
               const section = group.current?.closest("section")
               section?.focus({ preventScroll: true })
@@ -295,7 +358,7 @@ export default function SessionBill({
           ) : (
             claim && (
               <Button
-                disabled={command.busy}
+                disabled={command.blocked}
                 className="mt-2 min-h-12! rounded-full"
                 onClick={() => {
                   section.current?.focus({ preventScroll: true })
@@ -323,9 +386,16 @@ export default function SessionBill({
           {ownership === "changed" ? t.dineRefreshAccess : t.trackingRefresh}
         </Button>
       </div>
-      {command.failed && (
+      {command.failure && (
         <p className="py-2 font-medium" role="alert">
-          {t.visitFailed}
+          {command.failure.limited
+            ? t.visitLimited
+            : command.failure.round === undefined
+              ? t.visitBillUncertain
+              : (command.conflict
+                  ? t.visitConflict
+                  : t.visitCancelUncertain
+                ).replace("{n}", String(command.failure.round))}
         </p>
       )}
       {session.count > 10 && (
