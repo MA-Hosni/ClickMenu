@@ -11,8 +11,11 @@ export async function generateCheckoutFixture(directory, root) {
     "proxy.js": 'export { proxy } from "@/proxy"; export const config = { matcher: ["/menu", "/t/:path*", "/track/:path*", "/admin/:path*"] };',
     "app/browser-test/discovery/page.jsx": `import RestaurantPage from "@/components/customer/restaurant/RestaurantPage"
       import { discoveryCatalog } from "@/tests/browser/discovery-catalog"
-      export default function Page(){
-        return <RestaurantPage menuOnly sessionCheckout initialCatalog={discoveryCatalog("normal")} tableLabel="5" dineInTableToken={"A".repeat(43)} />
+      import { cookies } from "next/headers"
+      export default async function Page({searchParams}){
+        const second=(await searchParams).second==="1"
+        const mode=(await cookies()).get("fixture-discovery")?.value
+        return <RestaurantPage menuOnly sessionCheckout initialCatalog={discoveryCatalog(mode)} tableLabel={second?"6":"5"} dineInTableToken={(second?"C":"A").repeat(43)} />
       }`,
     "app/menu/page.jsx": 'export { default, generateMetadata } from "@/app/menu/page";',
     "app/admin/page.jsx": `import { cookies } from "next/headers"

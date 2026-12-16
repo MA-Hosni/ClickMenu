@@ -1,13 +1,18 @@
 "use client";
 
+import { SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Minus, Plus, ShoppingBag, X } from "lucide-react";
 import type { CartItem, Catalog, Language } from "../../../lib/types";
 import { formatTndPrice } from "../../../lib/money";
 import { pickText } from "../../../lib/text";
-import { isDineInIntakeUnavailable, isTerminalDineInSubmissionError, reconcileDineInCart } from "../../../features/storefront/dine-in-order";
+import {
+  isDineInIntakeUnavailable,
+  isTerminalDineInSubmissionError,
+  reconcileDineInCart,
+} from "../../../features/storefront/dine-in-order";
 import type { useDineInCheckout } from "../../../features/storefront/useDineInCheckout";
 import { copy } from "../../../features/storefront/i18n/copy";
 import { loadTrackingCapability, trackingLink } from "../../../features/storefront/order-tracking";
@@ -23,9 +28,12 @@ export default function DineInCheckout({
   language,
   catalog,
   cart,
+  cartProblem,
+  onRecoverCart,
   onQuantityChange,
   onRefreshCatalog,
   checkout,
+  tableLabel,
   intakeEnabled = true,
 }: {
   open: boolean;
@@ -33,52 +41,77 @@ export default function DineInCheckout({
   language: Language;
   catalog: Catalog;
   cart: CartItem[];
-  onQuantityChange: (key: string, quantity: number) => void;
+  cartProblem?: "unsaved" | "changed";
+  onRecoverCart?: () => void;
+  onQuantityChange: (key: string, step: -1 | 0 | 1) => void;
   onRefreshCatalog: () => void;
   checkout: ReturnType<typeof useDineInCheckout>;
+  tableLabel?: string;
   intakeEnabled?: boolean;
 }) {
-  const [trackingActionMessage, setTrackingActionMessage] = useState("");
+  const [restartError, setRestartError] = useState("");
   const t = copy[language];
   const totals = reconcileDineInCart(cart, catalog.items);
-  const locked = Boolean(checkout.pending) || checkout.submitState.kind === "submitting";
-  const ownershipMessage = checkout.ownership === "other" ? t.dineOtherDevice
-    : checkout.ownership === "loading" ? t.trackingLoading
-    : checkout.ownership === "changed" ? t.dineOwnershipChanged
-    : checkout.ownership === "unavailable" ? t.contextUnavailable : "";
-  const orderingAvailable = !ownershipMessage && checkout.ownership !== "loading" && !isDineInIntakeUnavailable(
-    checkout.orderingEnabled ?? intakeEnabled,
-    !checkout.ownership && checkout.submitState.kind === "error" ? checkout.submitState.reason : undefined,
-  );
-  const errorText = checkout.submitState.kind !== "error" ? "" : {
-    "ownership-changed": t.dineOwnershipChanged,
-    "intake-disabled": "",
-    unavailable: t.dineErrorUnavailable,
-    "idempotency-conflict": t.dineErrorIdempotencyConflict,
-    "catalog-not-ready": t.dineErrorCatalogNotReady,
-    "rate-limit": t.dineErrorRateLimit,
-    "table-unavailable": t.dineErrorTableUnavailable,
-    invalid: t.dineErrorInvalid,
-    network: typeof navigator !== "undefined" && !navigator.onLine ? t.offlineOrder : t.dineErrorNetwork,
-    server: t.dineErrorServer,
-    storage: t.dineErrorStorage,
-    "terminal-storage": t.dineErrorTerminalStorage,
-    coordination: t.dineErrorCoordination,
-    "operation-changed": t.dineErrorOperationChanged,
-  }[checkout.submitState.reason];
-  const canStart = !checkout.ownership || checkout.ownership === "owner" || checkout.ownership === "available" || checkout.ownership === "unowned";
-  const terminalError = checkout.submitState.kind === "error" && isTerminalDineInSubmissionError(checkout.submitState.reason);
-
-  async function saveOrShareTrackingLink(orderId: string, token: string, share: boolean) {
-    const url = trackingLink(window.location.origin, `/track/${encodeURIComponent(orderId)}`, token);
-    try {
-      if (share && navigator.share) await navigator.share({ title: t.trackingTitle, url });
-      else await navigator.clipboard.writeText(url);
-      setTrackingActionMessage(t.trackingLinkCopied);
-    } catch {
-      setTrackingActionMessage(t.trackingCopyUnavailable);
+  const { pending, submitState, pendingStatus } = checkout;
+  const sending = submitState.kind === "submitting";
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(checkout.submitState.kind);
+  useEffect(() => {
+    // Sending replaces the focused button, and its result replaces the sending view.
+    if (
+      previous.current !== checkout.submitState.kind &&
+      open &&
+      (sending || previous.current === "submitting")
+    ) {
+      heading.current?.focus();
+      heading.current?.closest("[data-modal-inner]")?.scrollIntoView({ block: "start" });
     }
-  }
+    previous.current = checkout.submitState.kind;
+  }, [checkout.submitState.kind, open, sending]);
+  const ownershipMessage =
+    checkout.ownership === "other"
+      ? t.dineOtherDevice
+      : checkout.ownership === "loading"
+        ? t.trackingLoading
+        : checkout.ownership === "changed"
+          ? t.dineOwnershipChanged
+          : checkout.ownership === "unavailable"
+            ? t.contextUnavailable
+            : "";
+  const orderingAvailable =
+    !ownershipMessage &&
+    checkout.ownership !== "loading" &&
+    !isDineInIntakeUnavailable(
+      checkout.orderingEnabled ?? intakeEnabled,
+      !checkout.ownership && checkout.submitState.kind === "error" ? checkout.submitState.reason : undefined,
+    );
+  const errorText =
+    checkout.submitState.kind !== "error"
+      ? ""
+      : {
+          "ownership-changed": t.dineOwnershipChanged,
+          "intake-disabled": t.orderingUnavailable,
+          unavailable: t.dineErrorUnavailable,
+          "idempotency-conflict": t.dineErrorIdempotencyConflict,
+          "catalog-not-ready": t.dineErrorCatalogNotReady,
+          "rate-limit": t.dineErrorRateLimit,
+          "table-unavailable": t.dineErrorTableUnavailable,
+          invalid: t.dineErrorInvalid,
+          network:
+            typeof navigator !== "undefined" && !navigator.onLine ? t.offlineOrder : t.dineErrorNetwork,
+          server: t.dineErrorServer,
+          storage: t.dineErrorStorage,
+          "terminal-storage": t.dineErrorTerminalStorage,
+          coordination: t.dineErrorCoordination,
+          "operation-changed": t.dineErrorOperationChanged,
+        }[checkout.submitState.reason];
+  const canStart =
+    !checkout.ownership ||
+    checkout.ownership === "owner" ||
+    checkout.ownership === "available" ||
+    checkout.ownership === "unowned";
+  const terminalError =
+    checkout.submitState.kind === "error" && isTerminalDineInSubmissionError(checkout.submitState.reason);
 
   function tableOrderHistory() {
     if (checkout.ownership || !checkout.orderHistory.length || typeof window === "undefined") return null;
@@ -89,7 +122,10 @@ export default function DineInCheckout({
       });
       if (!orders.length) return null;
       return (
-        <section className="grid gap-2.5 border-t border-border px-6 pt-5 pb-6.5" aria-label={t.yourTableOrders}>
+        <section
+          className="grid gap-2.5 border-t border-border px-6 pt-5 pb-6.5"
+          aria-label={t.yourTableOrders}
+        >
           <h4 className="m-0 text-[0.95rem] font-semibold">{t.yourTableOrders}</h4>
           <ol className="m-0 grid list-none gap-2 p-0">
             {orders.map((entry) => (
@@ -113,170 +149,546 @@ export default function DineInCheckout({
   }
 
   const closeButton = (
-    <Button variant="unstyled" className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-background hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" onClick={onClose} aria-label={t.close}><X size={22} /></Button>
+    <Button
+      variant="unstyled"
+      className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-background hover:bg-surface-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0"
+      onClick={onClose}
+      aria-label={t.close}
+    >
+      <X size={22} />
+    </Button>
   );
 
-  if (checkout.paid) return (
-    <Modal language={language} open={open} onClose={onClose} label={t.paidThanks} closeLabel={t.close} drawer>
-      <section className="grid gap-5 p-5 sm:p-7">
-        <div className="flex items-center justify-between gap-3">
-          <div role="status"><h2 className="text-2xl leading-tight">{t.paidThanks}</h2></div>
-          {closeButton}
-        </div>
-        <Button className="min-h-12 rounded-full text-base" disabled={!checkout.ready} onClick={async () => {
-          if (await checkout.orderAgain()) onClose();
-          else setTrackingActionMessage(t.dineErrorUnavailable);
-        }}>{t.orderAgain}</Button>
-        {trackingActionMessage && <p role="alert">{trackingActionMessage}</p>}
-      </section>
-    </Modal>
-  );
+  if (checkout.paid)
+    return (
+      <Modal
+        language={language}
+        open={open}
+        onClose={onClose}
+        label={t.paidThanks}
+        closeLabel={t.close}
+        drawer
+      >
+        <section className="grid gap-5 p-5 sm:p-7">
+          <div className="flex items-center justify-between gap-3">
+            <div role="status">
+              <h2 className="text-2xl leading-tight">{t.paidThanks}</h2>
+            </div>
+            {closeButton}
+          </div>
+          <Button
+            className="min-h-12 rounded-full text-base"
+            disabled={!checkout.ready}
+            onClick={async () => {
+              if (await checkout.orderAgain()) onClose();
+              else setRestartError(t.dineErrorUnavailable);
+            }}
+          >
+            {t.orderAgain}
+          </Button>
+          {restartError && <p role="alert">{restartError}</p>}
+        </section>
+      </Modal>
+    );
 
   async function orderSomethingElse() {
     if (await checkout.startNewOrder()) onClose();
   }
 
+  const reason = submitState.kind === "error" ? submitState.reason : null;
+  const received = Boolean(checkout.receipt) || pendingStatus === "completed";
+  const unknown = pendingStatus === "unknown";
+  const canAbandon =
+    checkout.ownership === "other" || reason === "ownership-changed" || reason === "idempotency-conflict";
+  const canRecover = Boolean(pending && checkout.ownership && !ownershipMessage);
+  const blocked = !orderingAvailable && !canRecover;
+  const message = ownershipMessage || t.orderingUnavailable;
+  const showAccess =
+    !sending && !unknown && !orderingAvailable && (!received || checkout.ownership !== "owner");
+  const alert =
+    showAccess &&
+    (errorText === message || (reason === "ownership-changed" && checkout.ownership === "other"))
+      ? ""
+      : errorText;
+  const title = received
+    ? t.dineReceiptTitle
+    : sending
+      ? submitState.retry
+        ? t.dineRetrying
+        : t.dineSubmitting
+      : pending
+        ? t.dineSaved
+        : t.cart;
+  const continueButton = canStart && (
+    <Button
+      variant="outline"
+      className="bg-transparent border-input min-h-12 rounded-full"
+      onClick={orderSomethingElse}
+    >
+      {t.orderSomethingElse}
+    </Button>
+  );
   return (
     <Modal language={language} open={open} onClose={onClose} label={t.cart} closeLabel={t.close} drawer>
-      <div className="sticky top-0 z-1 flex items-center justify-between border-b border-border bg-background px-7 py-6 [@media(max-width:760px)]:px-5 [@media(max-width:760px)]:py-4.75">
-        <h2 className="flex items-center gap-3.5 text-[2.1875rem] [@media(max-width:760px)]:text-[2rem]">{checkout.receipt ? t.dineReceiptTitle : t.cart}<span className="flex size-6.75 items-center justify-center rounded-full bg-card font-sans text-[0.8125rem]">{totals.itemCount}</span></h2>
-        {closeButton}
-      </div>
-      {!orderingAvailable && (!checkout.receipt || checkout.ownership !== "owner") && <p role="status" className="mx-6 mt-5 bg-primary-tint px-4 py-3 text-[0.95rem]">{ownershipMessage || t.orderingUnavailable}</p>}
-      {checkout.ownership && (!checkout.receipt || checkout.ownership === "changed") && !orderingAvailable && (
-        <Button className="mx-6 mt-2" type="button" onClick={() => void checkout.refreshContext()}>{t.dineRefreshAccess}</Button>
-      )}
-      {checkout.receipt ? (
-        <section className="grid gap-4 px-6 pt-7 pb-8" role="status">
-          <h3>{t.dineReceiptTitle}</h3>
-          <p>{t.dineReceiptPending}</p>
-          <p>{t.dineOrderIdLabel}: <code>{checkout.receipt.orderId}</code></p>
-          <p>{t.dineTrackingLabel}</p>
-          <a
-            className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5"
-            href={`/track/${encodeURIComponent(checkout.receipt.orderId)}#${checkout.receipt.trackingToken}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t.dineOpenTracking}
-          </a>
-          <div className="flex flex-wrap gap-2.5">
-            <Button variant="unstyled" className="inline-flex min-h-12.5 flex-[1_1_150px] items-center justify-center gap-6 rounded-[30px] border border-border bg-transparent px-6 py-3.25 text-[0.9375rem] font-medium hover:bg-card [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" type="button" onClick={() => void saveOrShareTrackingLink(checkout.receipt!.orderId, checkout.receipt!.trackingToken, false)}>{t.trackingCopyLink}</Button>
-            <Button variant="unstyled" className="inline-flex min-h-12.5 flex-[1_1_150px] items-center justify-center gap-6 rounded-[30px] border border-border bg-transparent px-6 py-3.25 text-[0.9375rem] font-medium hover:bg-card [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" type="button" onClick={() => void saveOrShareTrackingLink(checkout.receipt!.orderId, checkout.receipt!.trackingToken, true)}>{t.trackingShareLink}</Button>
+      <div className="@container [overflow-wrap:anywhere] [&_article_button]:scroll-my-44">
+        <header className="z-10 flex items-center justify-between gap-3 border-b border-border bg-background px-4 py-3 @min-[21rem]:px-5 [@media(min-height:42rem)]:sticky top-0">
+          <div>
+            {tableLabel && (
+              <SheetDescription className="text-sm font-medium text-primary">
+                {t.tableLabel} <bdi>{tableLabel}</bdi>
+              </SheetDescription>
+            )}
+            <h2 ref={heading} tabIndex={-1} className="text-[1.85rem] leading-tight focus:outline-none">
+              {title}
+            </h2>
           </div>
-          {trackingActionMessage && <p role="status">{trackingActionMessage}</p>}
-          <p className="text-[0.86rem] leading-normal text-muted-foreground">{t.dineTrackingSave}</p>
-          {checkout.receiptAckError && <p role="alert" className="text-[0.9rem] text-destructive">{t.dineReceiptAckFailed}</p>}
-          {!checkout.receiptAcknowledged ? (
-            <Button variant="unstyled" className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" type="button" onClick={() => void checkout.acknowledgeReceipt()}>
-              {t.dineAcknowledgeReceipt}
+          {closeButton}
+        </header>
+        {showAccess && (
+          <div className="mx-4 mt-4 bg-primary-tint px-4 py-3 text-[0.95rem]">
+            <p role="status">{message}</p>
+            {checkout.ownership &&
+              (!received ||
+                checkout.ownership === "changed" ||
+                (!checkout.session && checkout.ownership !== "loading")) && (
+                <Button
+                  variant="link"
+                  className="min-h-11 px-0 underline"
+                  onClick={() => void checkout.refreshContext()}
+                >
+                  {t.dineRefreshAccess}
+                </Button>
+              )}
+          </div>
+        )}
+        {cartProblem && !received && !pending && !unknown && !sending && (
+          <div className="mx-4 mt-4 border-s-2 border-primary ps-3 text-sm">
+            <p role="alert">{cartProblem === "changed" ? t.cartChanged : t.cartUnsaved}</p>
+            <Button variant="link" className="min-h-11 px-0 underline" onClick={onRecoverCart}>
+              {cartProblem === "changed" ? t.cartRestore : t.cartSave}
             </Button>
-          ) : (
-            <p role="status">{t.dineReceiptAcknowledged}</p>
-          )}
-          {canStart && <Button variant="unstyled" className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" type="button" onClick={() => void orderSomethingElse()}>{t.orderSomethingElse}</Button>}
-          {tableOrderHistory()}
-        </section>
-      ) : checkout.pendingStatus === "unknown" ? (
-        <section className="grid gap-4.5 px-6 pt-2 pb-7.5" role="alert">
-          <h3>{t.dinePendingUnknown}</h3>
-          <p>{t.dineAbandonWarning}</p>
-          {errorText && <p>{errorText}</p>}
-          <Button variant="unstyled" className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" type="button" onClick={() => void checkout.reloadPending()}>{t.dineReloadPending}</Button>
-          <Button variant="unstyled" className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" type="button" onClick={() => void checkout.abandonPending()}>{t.dineAbandonUncertain}</Button>
-        </section>
-      ) : checkout.pendingStatus === "completed" ? (
-        <section className="grid gap-4 px-6 pt-7 pb-8" role="status">
-          <h3>{t.dineReceiptTitle}</h3>
-          <p>{t.dineReceiptAcknowledgedElsewhere}</p>
-          {!checkout.ownership && checkout.completedOrderId && <p>{t.dineOrderIdLabel}: <code>{checkout.completedOrderId}</code></p>}
-          {tableOrderHistory()}
-          {canStart && <Button variant="unstyled" className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" type="button" onClick={() => void orderSomethingElse()}>{t.orderSomethingElse}</Button>}
-        </section>
-      ) : !cart.length ? (
-        <div className="flex flex-col items-center gap-5 px-7.5 py-16.25 text-center">
-          <ShoppingBag size={45} strokeWidth={1} />
-          <h3 className="font-serif text-[2.1875rem]">{orderingAvailable ? t.empty : t.cartEmpty}</h3>
-          {orderingAvailable && <p className="max-w-70 text-[1rem] text-muted-foreground">{t.emptyText}</p>}
-          {tableOrderHistory()}
-          <Button variant="unstyled" className="inline-flex min-h-12.5 items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5" onClick={onClose}>{t.continue}</Button>
-        </div>
-      ) : (
-        <div className="grid gap-4.5 px-6 pt-2 pb-7.5">
-          {checkout.pending && <>
-            <p className="mt-0 mb-5 flex items-center gap-2 bg-primary-tint px-4 py-3 text-[1rem]" role="status">{t.dineRetryNotice}</p>
-            <p className="text-[0.86rem] leading-normal text-muted-foreground">{t.dinePendingPersonalData}</p>
-          </>}
-          {totals.lines.map((line) => (
-            <article className="flex items-start gap-3.75 border-b border-border py-5.5" key={line.key}>
-              <DishPhoto
-                src={line.item?.image ?? null}
-                alt={line.item ? pickText(line.item.name, language) : line.entry.itemId}
-                className="h-22 w-19 shrink-0 rounded-[3px] object-cover"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-3.75">
-                  <h3 className="text-[1rem] tabular-nums">{line.item ? pickText(line.item.name, language) : line.entry.itemId}</h3>
-                  {line.lineTotalMillimes !== null && !checkout.pending &&
-                    <strong className="money text-sm font-medium">{formatTndPrice(line.lineTotalMillimes, language)}</strong>}
-                </div>
-                {line.options.length > 0 && <p className="mt-1.25 text-[0.8125rem] text-muted-foreground">{line.options.map((option) => pickText(option.label, language)).join(", ")}</p>}
-                {/* The old `.cart-line-body > p` rule outranked `.dine-line-error`,
-                    so this line error rendered muted, not destructive. */}
-                {line.issue && <p className="mt-1.25 text-[0.8125rem] text-muted-foreground" role="alert">{line.issue === "unavailable" ? t.dineItemUnavailable : line.issue === "invalid-options" ? t.dineOptionsInvalid : line.issue === "invalid-quantity" ? t.dineQuantityInvalid : t.dinePriceInvalid}</p>}
-                {!locked && <div className="mt-2.5 flex items-center justify-between">
-                  <div className="inline-flex h-7.75 shrink-0 items-center rounded-[30px] border border-border [@media(max-width:760px)]:h-11">
-                    <Button variant="unstyled" className="flex h-7.5 w-7.5 items-center justify-center border-0 bg-transparent [@media(max-width:760px)]:h-10.5 [@media(max-width:760px)]:w-10 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" type="button" aria-label={t.dineDecrease} onClick={() => onQuantityChange(line.key, line.entry.quantity - 1)}><Minus size={14} /></Button>
-                    <output className="min-w-5.75 text-center text-[0.8125rem]">{line.entry.quantity}</output>
-                    <Button variant="unstyled" className="flex h-7.5 w-7.5 items-center justify-center border-0 bg-transparent [@media(max-width:760px)]:h-10.5 [@media(max-width:760px)]:w-10 [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0" type="button" aria-label={t.dineIncrease} disabled={line.entry.quantity >= 99} onClick={() => onQuantityChange(line.key, line.entry.quantity + 1)}><Plus size={14} /></Button>
-                  </div>
-                  <Button variant="unstyled" className="flex size-7.5 items-center justify-center border-0 bg-transparent text-foreground hover:text-destructive [@media(max-width:760px)]:size-11" type="button" aria-label={t.dineRemove} onClick={() => onQuantityChange(line.key, 0)}><X size={16} /></Button>
-                </div>}
-              </div>
-            </article>
-          ))}
-          {totals.valid && totals.subtotalMillimes !== null && !checkout.pending && (
-            <div className="py-5.5">
-              <p className="flex flex-wrap justify-between gap-2 py-1 text-[1rem]"><span>{t.subtotal}</span><span className="money">{formatTndPrice(totals.subtotalMillimes, language)}</span></p>
-              <p className="flex flex-wrap justify-between gap-2 pb-1 pt-3.75 text-[1.1875rem] font-medium"><span>{t.total}</span><span className="money">{formatTndPrice(totals.subtotalMillimes, language)}</span></p>
+          </div>
+        )}
+        {checkout.receipt ? (
+          <>
+            <Receipt
+              key={checkout.receipt.orderId}
+              language={language}
+              checkout={checkout}
+              onContinue={canStart ? orderSomethingElse : undefined}
+            />
+            {tableOrderHistory()}
+          </>
+        ) : unknown ? (
+          <section className="grid gap-4 p-5">
+            <div role="alert">
+              <p>{t.dinePendingUnknown}</p>
+              {alert && reason !== "server" && <p className="mt-3">{alert}</p>}
             </div>
-          )}
-          {!totals.valid && !checkout.pending && <p role="alert" className="text-[0.9rem] text-destructive">{t.dineCartInvalid}</p>}
-          {errorText && <p role="alert" className="text-[0.9rem] text-destructive">{errorText}</p>}
-          {checkout.pending && (checkout.ownership === "other" || (checkout.submitState.kind === "error" && ["idempotency-conflict", "ownership-changed"].includes(checkout.submitState.reason))) && (
-            <>
-              <p role="alert" className="text-[0.9rem] text-destructive">{t.dineAbandonWarning}</p>
-              <Button variant="unstyled" className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" type="button" onClick={() => void checkout.abandonPending()}>{t.dineAbandonConflict}</Button>
-            </>
-          )}
-          {checkout.pending && checkout.submitState.kind === "error" && checkout.submitState.reason === "catalog-not-ready" && (
-            <Button variant="unstyled" className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" type="button" onClick={onRefreshCatalog}>{t.dineRefreshMenu}</Button>
-          )}
-          {checkout.pending && checkout.submitState.kind === "error" && checkout.submitState.reason === "invalid" && (
-            <Button variant="unstyled" className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" type="button" onClick={checkout.editRejectedOrder}>{t.dineEditInvalidOrder}</Button>
-          )}
-          {!locked && <>
-            <label className="mt-5.5 block text-[1rem]">
-              <span>{t.name} <small>({t.optional})</small></span>
-              <Input className="mt-2 block w-full rounded-[3px] border border-input bg-transparent px-3 py-3 text-[1rem] text-foreground aria-invalid:border-destructive aria-invalid:shadow-[inset_0_0_0_1px_var(--destructive)]" value={checkout.customerName} maxLength={100} onChange={(event) => checkout.setCustomerName(event.target.value)} autoComplete="name" />
-            </label>
-            <label className="mt-5.5 block text-[1rem]">
-              <span>{t.notes} <small>({t.optional})</small></span>
-              <Textarea className="mt-2 block min-h-21.25 w-full resize-y rounded-[3px] border border-input bg-transparent px-3 py-3 text-[1rem] text-foreground aria-invalid:border-destructive aria-invalid:shadow-[inset_0_0_0_1px_var(--destructive)]" value={checkout.notes} maxLength={500} onChange={(event) => checkout.setNotes(event.target.value)} placeholder={t.dineNotesPlaceholder} />
-            </label>
-          </>}
-          {!checkout.pending && <p className="text-[0.86rem] leading-normal text-muted-foreground">{t.dinePendingDisclaimer}</p>}
-          <Button variant="unstyled"
-            className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5"
-            disabled={(!orderingAvailable && !(checkout.pending && checkout.ownership && !ownershipMessage)) ||
-              !checkout.ready || checkout.submitState.kind === "submitting" || terminalError || (!checkout.pending && !totals.valid)}
-            onClick={() => void checkout.submit()}
-          >
-            {checkout.submitState.kind === "submitting" ? t.dineSubmitting : checkout.pending ? t.dineRetry : t.dinePlaceOrder}
-          </Button>
-        </div>
-      )}
+            <Button className="min-h-12 rounded-full" onClick={() => void checkout.reloadPending()}>
+              {t.dineReloadPending}
+            </Button>
+            <p className="text-sm">{t.dineAbandonWarning}</p>
+            <Button
+              variant="outline"
+              className="bg-transparent border-input min-h-11 rounded-full"
+              onClick={() => void checkout.abandonPending()}
+            >
+              {t.dineAbandonUncertain}
+            </Button>
+          </section>
+        ) : received ? (
+          <section className="grid gap-4 p-5">
+            <p role="status">{t.dineReceiptAcknowledgedElsewhere}</p>
+            {!checkout.ownership && checkout.completedOrderId && (
+              <p>
+                {t.dineOrderIdLabel}{" "}
+                <bdi dir="ltr">{checkout.completedOrderId.slice(0, 8).toUpperCase()}</bdi>
+              </p>
+            )}
+            {tableOrderHistory()}
+            {continueButton}
+          </section>
+        ) : sending || pending ? (
+          <section className="grid gap-4 px-5 py-6" aria-busy={sending}>
+            {!sending && (
+              <>
+                {alert ? (
+                  <p role="alert" className="font-medium">
+                    {alert}
+                  </p>
+                ) : (
+                  !blocked && <p role="status">{t.dineRetryNotice}</p>
+                )}
+              </>
+            )}
+            {pending && (
+              <div className="grid gap-2 border-b border-border pb-4">
+                <p className="flex justify-between gap-3 font-medium">
+                  {t.dineFrozen}
+                  <bdi>{pending.payload.items.reduce((sum, item) => sum + item.quantity, 0)}</bdi>
+                </p>
+                {!sending && (
+                  <>
+                    <p className="text-sm text-muted-foreground">{t.dineCurrentNames}</p>
+                    {pending.payload.items.map(({ productId, optionIds, quantity }, index) => {
+                      const item = catalog.items.find((i) => i.id === productId);
+                      const labels = optionIds.map((id) => item?.options?.find((o) => o.id === id)?.label);
+                      return (
+                        <div key={index} className="flex gap-2">
+                          <bdi>{quantity} ×</bdi>
+                          <div>
+                            <h3 className="font-sans text-base font-medium">
+                              {item ? pickText(item.name, language) : `${t.dineRemoved} ${index + 1}`}
+                            </h3>
+                            {labels.map((label, i) => (
+                              <p className="text-sm" key={i}>
+                                {label ? pickText(label, language) : `${t.dineMissingOption} ${i + 1}`}
+                              </p>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <p className="mt-2 text-sm text-muted-foreground">{t.dinePendingPersonalData}</p>
+                  </>
+                )}
+              </div>
+            )}
+            {!sending && (
+              <>
+                {reason === "catalog-not-ready" && (
+                  <Button
+                    variant="outline"
+                    className="bg-transparent border-input min-h-11 rounded-full"
+                    onClick={onRefreshCatalog}
+                  >
+                    {t.dineRefreshMenu}
+                  </Button>
+                )}
+                {reason === "invalid" && (
+                  <Button
+                    variant="outline"
+                    className="bg-transparent border-input min-h-11 rounded-full"
+                    onClick={checkout.editRejectedOrder}
+                  >
+                    {t.dineEditInvalidOrder}
+                  </Button>
+                )}
+                <Button
+                  className="min-h-12 rounded-full text-base"
+                  disabled={blocked || !checkout.ready || terminalError}
+                  onClick={() => void checkout.submit("retry")}
+                >
+                  {t.dineRetry}
+                </Button>
+                {canAbandon && (
+                  <>
+                    <p className="text-sm">{t.dineAbandonWarning}</p>
+                    <Button
+                      variant="link"
+                      className="min-h-11 underline"
+                      onClick={() => void checkout.abandonPending()}
+                    >
+                      {t.dineAbandonConflict}
+                    </Button>
+                  </>
+                )}
+              </>
+            )}
+          </section>
+        ) : !cart.length ? (
+          <div className="grid justify-items-center gap-4 px-6 py-12 text-center">
+            {alert && <p role="alert">{alert}</p>}
+            <ShoppingBag size={36} strokeWidth={1.25} />
+            <h3 className="text-3xl">{orderingAvailable ? t.empty : t.cartEmpty}</h3>
+            {orderingAvailable && <p className="text-muted-foreground">{t.emptyText}</p>}
+            {tableOrderHistory()}
+            <Button className="min-h-12 rounded-full px-6 text-base" onClick={onClose}>
+              {t.continue}
+            </Button>
+          </div>
+        ) : (
+          <div>
+            <div className="px-4 @min-[21rem]:px-5">
+              <CartLines lines={totals.lines} language={language} onQuantityChange={onQuantityChange} />
+              <div
+                className="grid grid-cols-1 gap-4 py-5"
+                onFocus={(event) => event.target.scrollIntoView({ block: "nearest" })}
+              >
+                <label className="grid grid-cols-1 gap-1.5 text-base">
+                  <span>
+                    {t.name} <small>({t.optional})</small>
+                  </span>
+                  <Input
+                    dir={checkout.customerName ? "auto" : undefined}
+                    className="min-h-11 scroll-my-44 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2"
+                    value={checkout.customerName}
+                    maxLength={100}
+                    onChange={(event) => checkout.setCustomerName(event.target.value)}
+                    autoComplete="name"
+                  />
+                </label>
+                <label className="grid grid-cols-1 gap-1.5 text-base">
+                  <span>
+                    {t.notes} <small>({t.optional})</small>
+                  </span>
+                  <Textarea
+                    dir={checkout.notes ? "auto" : undefined}
+                    className="min-h-20 scroll-my-44 w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-3 py-2 placeholder:text-muted-foreground"
+                    value={checkout.notes}
+                    maxLength={500}
+                    onChange={(event) => checkout.setNotes(event.target.value)}
+                    placeholder={t.dineNotesPlaceholder}
+                  />
+                </label>
+              </div>
+            </div>
+            <footer
+              data-cart-footer=""
+              className="bottom-0 grid gap-2 border-t border-border bg-background px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] @min-[21rem]:px-5 [@media(min-height:660px)]:@min-[19rem]:sticky"
+            >
+              {totals.valid && totals.subtotalMillimes !== null ? (
+                <p className="flex flex-wrap items-baseline justify-between gap-1 text-lg font-semibold">
+                  {t.dineThisOrder}
+                  <bdi data-cart-total="" className="money @max-[18rem]:whitespace-normal!">
+                    {formatTndPrice(totals.subtotalMillimes, language)}
+                  </bdi>
+                </p>
+              ) : (
+                <p role="alert" className="text-sm text-destructive">
+                  {t.dineCartInvalid}
+                </p>
+              )}
+              {alert ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {alert}
+                </p>
+              ) : (
+                totals.valid &&
+                !blocked && <p className="text-sm text-muted-foreground">{t.dinePendingDisclaimer}</p>
+              )}
+              <Button
+                className="min-h-12 rounded-full text-base"
+                disabled={!!cartProblem || blocked || !checkout.ready || !totals.valid}
+                onClick={() => void checkout.submit("place")}
+              >
+                {t.dinePlaceOrder}
+              </Button>
+            </footer>
+          </div>
+        )}
+      </div>
       {checkout.session && <SessionBill checkout={checkout} language={language} />}
     </Modal>
+  );
+}
+
+function Receipt({
+  checkout,
+  language,
+  onContinue,
+}: {
+  checkout: ReturnType<typeof useDineInCheckout>;
+  language: Language;
+  onContinue?: () => void;
+}) {
+  const t = copy[language];
+  const [feedback, setFeedback] = useState<"dineCopied" | "dineShared" | "trackingCopyUnavailable" | null>(
+    null,
+  );
+  const receipt = checkout.receipt;
+  if (!receipt) return null;
+  const { orderId, trackingToken } = receipt;
+  const path = `/track/${encodeURIComponent(orderId)}`;
+  async function saveLink(share: boolean) {
+    setFeedback(null);
+    try {
+      const url = trackingLink(window.location.origin, path, trackingToken);
+      if (share) await navigator.share({ title: t.trackingTitle, url });
+      else await navigator.clipboard.writeText(url);
+      setFeedback(share ? "dineShared" : "dineCopied");
+    } catch (error) {
+      if (!share || !(error instanceof DOMException && error.name === "AbortError"))
+        setFeedback("trackingCopyUnavailable");
+    }
+  }
+  return (
+    <section className="grid gap-4 px-5 py-6 text-base">
+      <div className="grid gap-1">
+        <p>{receipt.status === "pending" ? t.dineReceiptPending : t.dineTrackingLabel}</p>
+        <p className="text-sm text-muted-foreground">
+          {t.dineOrderIdLabel}{" "}
+          <bdi dir="ltr" className="font-mono">
+            {orderId.slice(0, 8).toUpperCase()}
+          </bdi>
+        </p>
+      </div>
+      <a
+        className="flex min-h-12 items-center justify-center rounded-full bg-primary px-4 py-3 text-center font-medium text-primary-foreground hover:bg-primary-strong"
+        href={`${path}#${trackingToken}`}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t.dineOpenTracking}
+      </a>
+      <div className="grid gap-3 border-y border-border py-5 text-sm">
+        <p>{t.dineTrackingSave}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="bg-transparent border-input min-h-11 flex-[1_1_9rem] rounded-full"
+            onClick={() => void saveLink(false)}
+          >
+            {t.trackingCopyLink}
+          </Button>
+          {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
+            <Button
+              variant="outline"
+              className="bg-transparent border-input min-h-11 flex-[1_1_9rem] rounded-full"
+              onClick={() => void saveLink(true)}
+            >
+              {t.trackingShareLink}
+            </Button>
+          )}
+        </div>
+        {feedback && <p role="status">{t[feedback]}</p>}
+        {checkout.receiptAckError && (
+          <p role="alert" className="text-destructive">
+            {t.dineReceiptAckFailed}
+          </p>
+        )}
+        {checkout.receiptAcknowledged ? (
+          <p role="status">{t.dineReceiptAcknowledged}</p>
+        ) : (
+          <Button
+            variant="link"
+            className="min-h-11 underline"
+            onClick={() => void checkout.acknowledgeReceipt()}
+          >
+            {t.dineAcknowledgeReceipt}
+          </Button>
+        )}
+      </div>
+      {onContinue && (
+        <Button
+          variant="outline"
+          className="bg-transparent border-input min-h-12 rounded-full text-base"
+          onClick={onContinue}
+        >
+          {t.orderSomethingElse}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function CartLines({
+  lines,
+  language,
+  onQuantityChange,
+}: {
+  lines: ReturnType<typeof reconcileDineInCart>["lines"];
+  language: Language;
+  onQuantityChange: (key: string, step: -1 | 0 | 1) => void;
+}) {
+  const t = copy[language];
+  const id = useId();
+  return (
+    <>
+      {lines.map((line, index) => {
+        const issueId = id + "-" + index;
+        const label = line.item ? pickText(line.item.name, language) : t.dineRemoved;
+        const name =
+          !line.item || line.issue === "invalid-options" || line.issue === "unavailable"
+            ? `${label} · ${t.dineLine} ${index + 1}`
+            : label;
+        const description = [name, ...line.options.map((o) => pickText(o.label, language))].join(" · ");
+        const issue =
+          line.issue === "unavailable"
+            ? t.dineItemUnavailable
+            : line.issue === "invalid-options"
+              ? t.dineOptionsInvalid
+              : line.issue === "invalid-quantity"
+                ? t.dineQuantityInvalid
+                : t.dinePriceInvalid;
+        return (
+          <article
+            key={line.key}
+            aria-label={description}
+            aria-describedby={line.issue ? issueId : undefined}
+            className="grid @min-[18rem]:grid-cols-[22%_minmax(0,1fr)] items-start gap-3 border-b border-border py-4"
+          >
+            <DishPhoto
+              src={line.item?.image ?? null}
+              alt={name}
+              className="aspect-[4/5] w-full @max-[18rem]:max-w-20 rounded-md object-cover [&>span]:sr-only"
+            />
+            <div className="grid gap-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <h3 className="font-sans text-base font-semibold leading-snug">
+                  <bdi>{name}</bdi>
+                </h3>
+                {line.lineTotalMillimes !== null && (
+                  <strong className="money font-semibold @max-[18rem]:whitespace-normal!">
+                    {formatTndPrice(line.lineTotalMillimes, language)}
+                  </strong>
+                )}
+              </div>
+              {line.options.map((option, position) => (
+                <p
+                  key={option.id + ":" + position}
+                  className="flex flex-wrap justify-between gap-x-2 text-sm text-muted-foreground"
+                >
+                  <bdi>{pickText(option.label, language)}</bdi>
+                  {line.issue ? null : option.price === 0 ? (
+                    t.included
+                  ) : (
+                    <bdi className="money @max-[18rem]:whitespace-normal!">
+                      +{formatTndPrice(option.price, language)}
+                    </bdi>
+                  )}
+                </p>
+              ))}
+              {line.issue && (
+                <p id={issueId} className="text-sm text-destructive">
+                  {issue}
+                </p>
+              )}
+              <div className="mt-1 flex flex-wrap items-center justify-between">
+                <div className="inline-flex items-center rounded-full border border-border">
+                  <Button
+                    variant="ghost"
+                    className="size-[44px] rounded-full"
+                    aria-label={t.dineDecrease + " · " + description}
+                    onClick={() => onQuantityChange(line.key, -1)}
+                  >
+                    <Minus />
+                  </Button>
+                  <output className="min-w-5 text-center tabular-nums">{line.entry.quantity}</output>
+                  <Button
+                    variant="ghost"
+                    className="size-[44px] rounded-full"
+                    aria-label={t.dineIncrease + " · " + description}
+                    disabled={line.entry.quantity >= 99}
+                    onClick={() => onQuantityChange(line.key, 1)}
+                  >
+                    <Plus />
+                  </Button>
+                </div>
+                <Button
+                  variant="ghost"
+                  className="size-[44px] rounded-full hover:text-destructive"
+                  aria-label={t.dineRemove + " · " + description}
+                  onClick={() => onQuantityChange(line.key, 0)}
+                >
+                  <X />
+                </Button>
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </>
   );
 }

@@ -68,6 +68,28 @@ it("preserves the exact observed claim through retry and rejects malformed conte
   assert.equal(isTerminalDineInSubmissionError(result.error), true);
 });
 
+it("binds retry to both the key and exact serialized selection, table and claim", () => {
+  const payload = { tableToken: tokenA, items: [{ productId: item.id, quantity: 1, optionIds: [] }], claim: "a".repeat(64) };
+  const original = createPendingDineInSubmission(createDineInIdempotencyKey(), payload);
+  assert.equal(dine.sameSubmission(original, { ...original }), true);
+  assert.equal(dine.sameSubmission(original, createPendingDineInSubmission(createDineInIdempotencyKey(), payload)), false);
+  for (const change of [{ tableToken: tokenB }, { claim: "b".repeat(64) }, { notes: "changed" }]) {
+    const changed = createPendingDineInSubmission(original.idempotencyKey, { ...payload, ...change });
+    assert.equal(dine.sameSubmission(original, changed), false);
+  }
+});
+
+it("reports a failed cart write without replacing the last persisted quantity", async () => {
+  const storage = memoryStorage();
+  const line = { key: "dish-1:", itemId: item.id, quantity: 9, optionIds: [] };
+  assert.equal(await saveDineInCart(storage, tokenA, [line]), true);
+  const full = { ...storage, setItem() { throw new Error("Full"); } };
+  assert.equal(await saveDineInCart(full, tokenA, [{ ...line, quantity: 10 }]), false);
+  assert.deepEqual(await loadDineInCart(storage, tokenA), [line]);
+  assert.equal(await saveDineInCart(storage, tokenA, []), true);
+  assert.deepEqual(await loadDineInCart(storage, tokenA), []);
+});
+
 it("consumes a confirmed round once without erasing later additions", async () => {
   const storage = memoryStorage();
   const payload = { tableToken: tokenA, items: [{ productId: item.id, quantity: 1, optionIds: [] }] };

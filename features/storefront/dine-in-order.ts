@@ -248,23 +248,32 @@ export async function rememberDineInOrderInSession(
   }
 }
 
+// A failed read must not be mistaken for an empty cart by a subsequent edit.
+export async function readCartSnapshot(storage: StringStorage, tableToken: string) {
+  const raw = storage.getItem(await tableCartStorageKey(tableToken));
+  let saved;
+  try { saved = JSON.parse(raw || "[]"); } catch { return { raw, items: [] }; }
+  return { raw, items: restoreDineInCart(Array.isArray(saved) ? saved : saved?.items) };
+}
+
 export async function loadDineInCart(storage: StringStorage, tableToken: string): Promise<CartItem[]> {
   try {
-    const saved = JSON.parse(storage.getItem(await tableCartStorageKey(tableToken)) || "[]");
-    return restoreDineInCart(Array.isArray(saved) ? saved : saved?.items);
+    return (await readCartSnapshot(storage, tableToken)).items;
   } catch {
     return [];
   }
 }
 
-export async function saveDineInCart(storage: StringStorage, tableToken: string, cart: CartItem[]): Promise<void> {
+export async function saveDineInCart(storage: StringStorage, tableToken: string, cart: CartItem[]): Promise<boolean> {
   try {
     const key = await tableCartStorageKey(tableToken);
+    const raw = storage.getItem(key);
     let consumed: string | undefined;
-    try { consumed = JSON.parse(storage.getItem(key) || "null")?.consumed; } catch { /* Replace malformed cart data. */ }
+    try { consumed = JSON.parse(raw || "null")?.consumed; } catch { /* Replace malformed cart data. */ }
     storage.setItem(key, JSON.stringify(consumed ? { consumed, items: cart } : cart));
+    return true;
   } catch {
-    // Browser storage can be unavailable in private/restricted browsing modes.
+    return false;
   }
 }
 
@@ -362,8 +371,7 @@ export async function acknowledgeDineInSubmission(
   const current = await loadPendingDineInSubmission(storage, tableToken, fallback);
   if (current.kind === "completed" && current.orderId === orderId) return true;
   if (current.kind !== "retryable" ||
-    current.operation.idempotencyKey !== operation.idempotencyKey ||
-    current.operation.payloadJson !== operation.payloadJson) return false;
+    !sameSubmission(current.operation, operation)) return false;
   return writeCompletedMarker(storage, tableToken, orderId);
 }
 
@@ -588,11 +596,14 @@ function cleanupMatchesExpectation(marker: CleanupRecord, expected: DineInCleanu
   return marker.action === "new-order" && marker.orderId === expected.orderId;
 }
 
+export function sameSubmission(left: PendingDineInSubmission, right: PendingDineInSubmission): boolean {
+  return left.idempotencyKey === right.idempotencyKey && left.payloadJson === right.payloadJson;
+}
+
 function cleanupStateMatchesExpected(state: PendingDineInStorageState, expected: DineInCleanupExpectation): boolean {
   if (expected.kind === "completed") return state.kind === "completed" && state.orderId === expected.orderId;
   return (state.kind === "retryable" || state.kind === "terminal-conflict") &&
-    state.operation.idempotencyKey === expected.operation.idempotencyKey &&
-    state.operation.payloadJson === expected.operation.payloadJson;
+    sameSubmission(state.operation, expected.operation);
 }
 
 function parseStoredPendingState(raw: string | null, tableToken: string): PendingDineInStorageState {

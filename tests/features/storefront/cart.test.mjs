@@ -9,6 +9,7 @@ const {
   addToCart,
   calculateCart,
   sanitizeCart,
+  stepCartQuantity,
   updateCartQuantity,
 } = requireTs("../../../lib/cart.ts");
 
@@ -24,6 +25,18 @@ describe("storefront cart", () => {
     assert.equal(cart.length, 1);
     assert.equal(cart[0].quantity, 5);
     assert.deepEqual(cart[0].optionIds, [option.id]);
+  });
+
+  it("steps the latest configuration without reviving removed lines", () => {
+    const cart = addToCart(addToCart([], item, [], 98), item, [option.id], 2);
+    const key = cart[0].key;
+    const increased = stepCartQuantity(stepCartQuantity(cart, key, 1), key, 1);
+    assert.deepEqual(increased.map(line => line.quantity), [99, 2]);
+    const remaining = stepCartQuantity(increased, key, 0);
+    assert.deepEqual(remaining, [cart[1]]);
+    assert.equal(stepCartQuantity(remaining, key, 1), remaining);
+    const last = stepCartQuantity(remaining, cart[1].key, -1);
+    assert.deepEqual(stepCartQuantity(last, cart[1].key, -1), []);
   });
 
   it("clamps added quantities and ignores invalid quantities on updates", () => {
