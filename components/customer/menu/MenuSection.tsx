@@ -40,6 +40,7 @@ export default function MenuSection({
   onAddToCart: (item: MenuItem, options: string[], quantity: number) => void;
 }) {
   const t = copy[language];
+  const firstCategoryRef = useRef<HTMLButtonElement>(null);
   const [category, setCategory] = useState<Category | "all">("all");
   const [search, setSearch] = useState("");
   const [vegetarian, setVegetarian] = useState(false);
@@ -155,6 +156,7 @@ export default function MenuSection({
       )}
       <div className="my-3 grid gap-2 md:my-5">
         <MenuCategoryNavigation
+          firstCategoryRef={firstCategoryRef}
           categories={menuCategories}
           activeCategory={category}
           label={t.menu}
@@ -221,6 +223,7 @@ export default function MenuSection({
               setSearch("");
               setVegetarian(false);
               setCategory("all");
+              firstCategoryRef.current?.focus({ preventScroll: true });
             }}
           >
             {t.clear}

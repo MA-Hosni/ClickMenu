@@ -8,12 +8,14 @@ import { cn } from "cn";
 
 export default function MenuCategoryNavigation({
   categories,
+  firstCategoryRef,
   activeCategory,
   label,
   moreLabel,
   firstLabel,
   onSelect,
 }: {
+  firstCategoryRef: React.Ref<HTMLButtonElement>;
   categories: { id: string; label: string }[];
   activeCategory: string;
   label: string;
@@ -34,7 +36,17 @@ export default function MenuCategoryNavigation({
 
   useEffect(() => {
     const rail = tabsRef.current!;
-    const observer = new ResizeObserver(measureTabs);
+    const observer = new ResizeObserver(() => {
+      measureTabs();
+      // Keep keyboard focus reachable after reflow without moving the page or
+      // snapping the rail back to the selection during ordinary browsing.
+      const focused = document.activeElement;
+      if (focused?.parentElement !== rail) return;
+      const bounds = rail.getBoundingClientRect();
+      const button = focused.getBoundingClientRect();
+      if (button.left < bounds.left) rail.scrollLeft += button.left - bounds.left;
+      else if (button.right > bounds.right) rail.scrollLeft += button.right - bounds.right;
+    });
     observer.observe(rail);
     for (const child of rail.children) observer.observe(child);
     return () => observer.disconnect();
@@ -56,9 +68,10 @@ export default function MenuCategoryNavigation({
         onScroll={measureTabs}
         className="flex min-w-0 flex-1 overflow-x-auto scrollbar-none [&::-webkit-scrollbar]:hidden"
       >
-        {categories.map((category) => (
+        {categories.map((category, index) => (
           <Button
             key={category.id}
+            ref={index === 0 ? firstCategoryRef : undefined}
             variant="unstyled"
             aria-pressed={activeCategory === category.id}
             onClick={() => onSelect(category.id)}

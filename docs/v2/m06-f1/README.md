@@ -67,7 +67,31 @@ The first side-photo pass collapsed short dishes into shallow strips. A minimum 
 
 ## Evidence boundaries
 
-- The [browser suite](../../../tests/browser/checkout-recovery.spec.mjs) checks real controls and stored lines. Two identical additions produce four units keyed by bread and egg. Removing egg yields a separate two-unit line. The combined 82.500 TND comes from 57,000 + 25,500 millimes. Escape returns focus without adding. The quantity limit is 99. A deliberate double activation within one dispatch adds once.
+- The [browser suite](../../../tests/browser/checkout-recovery.spec.mjs) checks real controls and stored lines. Two identical additions produce four units keyed by bread and egg. Removing egg yields a separate two-unit line. The combined 82.500 TND comes from 57,000 + 25,500 millimes. Escape returns focus without adding. The quantity limit is 99. Two synchronous activations of the same customization submission add once. Each direct Add for a simple product adds one unit.
 - One delayed square image request retained the same bounding rectangle across decode. The first photo is eager and later photos are lazy. Chrome may fetch nearby lazy images before scrolling. These checks do not measure production transfer times. Portrait and landscape crops depend on the supplied photograph.
 - Browser geometry checks include 768×360 landscape, 320px Arabic with doubled root text, keyboard traversal, no unintended page overflow and last-item clearance with the cart. Doubling root text is distinct from browser zoom. Physical device safe areas, touch ergonomics, screen readers and production networks still need verification.
 - The browser fixtures isolate table lookup, context and cart interactions. Separate disposable PostgreSQL suites exercise persistence, ordering guards, approval, turnover and settlement. No browser capture establishes database or payment correctness. Cart redesign, contextual navigation and paid restart remain separate F2–F4 work.
+
+## F1-R1 · Clear filters and keyboard recovery
+
+The selected composition is unchanged. These keyboard captures use the same synthetic catalog. The first column shows Desserts selected with focus on the overflow button. The middle column shows focus on Clear filters. In the last column the outline returns to the selected first category, with the arrow pointing toward more categories.
+
+| Final category | No matches | Restored menu |
+| --- | --- | --- |
+| [<img src="r1-en-last.jpg" alt="English 375px · Desserts" width="210">](r1-en-last.jpg) | [<img src="r1-en-empty.jpg" alt="English 375px · Clear filters" width="210">](r1-en-empty.jpg) | [<img src="r1-en-reset.jpg" alt="English 375px · First category focus" width="210">](r1-en-reset.jpg) |
+| [<img src="r1-ar-last.jpg" alt="Arabic 320px · Desserts" width="210">](r1-ar-last.jpg) | [<img src="r1-ar-empty.jpg" alt="Arabic 320px · Clear filters" width="210">](r1-ar-empty.jpg) | [<img src="r1-ar-reset.jpg" alt="Arabic 320px · First category focus" width="210">](r1-ar-reset.jpg) |
+
+[<img src="r1-fr-reset.jpg" alt="French 320px · Tout focused" width="210">](r1-fr-reset.jpg) French 320px · Tout is visible and focused.
+
+**Browser evidence.** At `2b5a148`, Chrome restored nine dishes but left the selected first button outside the rail and focus on the document body. The [regressions](../../../tests/browser/checkout-recovery.spec.mjs) cover keyboard and pointer activation at each size, both from Desserts and after browsing to the end with the first category still selected. All 16 journeys reproduced the failure.
+
+| Viewport | Original rail scrollLeft after reset | Corrected scrollLeft | Focus after correction |
+| --- | ---: | ---: | --- |
+| English 375×820 | 286 | 0 | Everything |
+| French 320×720 | 434 | 0 | Tout |
+| Arabic 320×720 | −201 | 0 | الكل |
+| Arabic 375×820 | −152 | 0 | الكل |
+
+The recorded offsets are observations in CSS pixels. Automated checks compare the actual button and rail rectangles, focus, selection, search value, dietary toggle, nine restored dishes, unchanged vertical position, page width and both arrow directions. Tab still reaches the last category. A separate regression checks a focused last category during a 768→320px resize and English→Arabic→French changes. The original resize clipped that button.
+
+**Add semantics.** Direct Add is repeatable. Click, Enter, two more clicks and two rapid activations advanced the single toast line through quantities 1, 2, 4 and 6. Two synchronous submissions of one configured dish added one separate egg configuration. The isolated fixture recorded zero order requests. Both behaviors passed on the original commit and remain unchanged.

@@ -5467,3 +5467,136 @@ test("F1 reserved space survives a slow square image", async ({ isolated }) => {
   assert.equal(requests, 1)
   isolated.assertIsolated()
 })
+
+async function categoryVisible(button) {
+  return button.evaluate((el) => {
+    const rail = el.parentElement.getBoundingClientRect()
+    const rect = el.getBoundingClientRect()
+    return rect.left >= rail.left - 1 && rect.right <= rail.right + 1
+  })
+}
+
+for (const [lang, width, clear, more, back] of [
+  ["en", 375, "Clear filters", "More categories", "Back to first category"],
+  ["fr", 320, "Effacer les filtres", "Autres catégories", "Retour à la première catégorie"],
+  ["ar", 320, "مسح التصفية", "المزيد من الفئات", "العودة إلى الفئة الأولى"],
+  ["ar", 375, "مسح التصفية", "المزيد من الفئات", "العودة إلى الفئة الأولى"],
+]) {
+  for (const keyboard of [true, false]) {
+    test(`F1-R1 clear hidden category in ${lang} ${width} via ${keyboard ? "keyboard" : "pointer"}`, async ({
+      isolated,
+    }) => {
+      const { page, rail, items } = await discovery(isolated, lang, width, width === 320 ? 720 : 820)
+      const tabs = rail.getByRole("button")
+      const first = tabs.first()
+      const last = tabs.last()
+      const search = page.getByRole("searchbox")
+      const diet = page.locator("#menu button[aria-pressed]").last()
+      const reset = page.getByRole("button", { name: clear, exact: true })
+      const next = page.getByRole("button", { name: more, exact: true })
+      const previous = page.getByRole("button", { name: back, exact: true })
+      const tab = () => page.keyboard.press("Tab")
+      const enter = () => page.keyboard.press("Enter")
+      const reachLast = async () => {
+        await expect(first).toBeFocused()
+        for (let i = 1; i < 7; i++) await tab()
+        await expect(last).toBeFocused()
+        await expect.poll(() => categoryVisible(last)).toBe(true)
+      }
+      for (const manual of [false, true]) {
+        if (keyboard) {
+          if (!manual) await first.focus()
+          await reachLast()
+          if (!manual) await enter()
+          await tab()
+        } else {
+          for (let i = 0; i < 5 && !(await categoryVisible(last)); i++) await next.click()
+          if (!manual) await last.click()
+        }
+        await expect(previous).toBeVisible()
+        await expect(manual ? first : last).toHaveAttribute("aria-pressed", "true")
+        await expect(items).toHaveCount(manual ? 9 : 2)
+        await expect(first).not.toBeInViewport()
+        if (keyboard) {
+          await tab()
+          await expect(search).toBeFocused()
+          await page.keyboard.type("zzzz")
+          await tab()
+          await expect(diet).toBeFocused()
+          await enter()
+          await tab()
+          await expect(reset).toBeFocused()
+        } else {
+          await search.fill("zzzz")
+          await diet.click()
+        }
+        await expect(diet).toHaveAttribute("aria-pressed", "true")
+        await expect(items).toHaveCount(0)
+        assert.equal(await categoryVisible(first), false)
+        const y = await page.evaluate(() => scrollY)
+        if (keyboard) await enter()
+        else await reset.click()
+        await expect(items).toHaveCount(9)
+        await expect(first).toHaveAttribute("aria-pressed", "true")
+        await expect(search).toHaveValue("")
+        await expect(diet).toHaveAttribute("aria-pressed", "false")
+        await expect(first).toBeFocused()
+        await expect(first).toBeInViewport({ ratio: 1 })
+        assert.ok(await categoryVisible(first))
+        await expect(next).toBeVisible()
+        assert.equal(await page.evaluate(() => scrollY), y)
+        await noPageOverflow(page)
+      }
+      await reachLast()
+      await previous.click()
+      await expect.poll(() => categoryVisible(first)).toBe(true)
+      isolated.assertIsolated()
+    })
+  }
+}
+
+test("F1-R1 focused categories survive resize and language changes", async ({ isolated }) => {
+  const { page, rail } = await discovery(isolated, "en", 768, 820)
+  const last = rail.getByRole("button").last()
+  await last.focus()
+  await page.setViewportSize({ width: 320, height: 720 })
+  await expect.poll(() => categoryVisible(last)).toBe(true)
+  for (const lang of ["ar", "fr"]) {
+    await page.getByRole("combobox").selectOption(lang)
+    await expect(page.locator("html")).toHaveAttribute("lang", lang)
+    await expect(last).toBeFocused()
+    await expect.poll(() => categoryVisible(last)).toBe(true)
+    await noPageOverflow(page)
+  }
+  isolated.assertIsolated()
+})
+
+test("F1-R1 quick Add counts activations and configured Add submits once", async ({ isolated }) => {
+  const { page, items, dialog } = await discovery(isolated)
+  const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenA))
+  const cart = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), key)
+  const toast = items.nth(1).getByRole("button").last()
+  const line = (quantity) => ({ key: "toast:", itemId: "toast", optionIds: [], quantity })
+  await toast.click()
+  await expect.poll(cart).toEqual([line(1)])
+  await toast.press("Enter")
+  await expect.poll(cart).toEqual([line(2)])
+  await toast.click()
+  await toast.click()
+  await expect.poll(cart).toEqual([line(4)])
+  const rapid = (button) =>
+    button.evaluate((el) => {
+      el.click()
+      el.click()
+    })
+  await rapid(toast)
+  await expect.poll(cart).toEqual([line(6)])
+  await items.first().getByRole("button").last().click()
+  await dialog.getByRole("checkbox").first().check()
+  await rapid(dialog.getByRole("button").last())
+  await expect
+    .poll(cart)
+    .toEqual([line(6), { key: "eggs:egg", itemId: "eggs", optionIds: ["egg"], quantity: 1 }])
+  assert.equal(isolated.requests.length, 0)
+  isolated.assertIsolated()
+})
