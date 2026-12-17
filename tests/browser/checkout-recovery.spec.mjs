@@ -1743,6 +1743,12 @@ test("Tables blocks unfinished work and confirms only a freshly reviewed bill, w
   await expect(page.getByText(/Mint \+/)).toBeVisible();
   await page.locator("summary").filter({hasText:"Close unpaid"}).click();
   await expect(button("Close unpaid")).toBeDisabled();
+  const departureInput = page.getByLabel("Reason for unpaid departure");
+  await expect(departureInput).toBeVisible();
+  await expect(departureInput).toHaveCSS("border-top-style", "solid");
+  await expect(departureInput).toHaveCSS("border-top-width", "1px");
+  await departureInput.focus();
+  await expect(departureInput).toBeFocused();
   await button("Cash").click();
   await expect(button("Cancel")).toBeFocused();
   await page.keyboard.press("Enter");

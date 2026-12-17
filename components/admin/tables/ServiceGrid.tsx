@@ -1,5 +1,6 @@
 "use client";
 
+import { formatElapsed } from "../../../features/admin/i18n/elapsed";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReceiptText } from "lucide-react";
 import { useAdmin } from "../../../features/admin/AdminProvider";
@@ -162,9 +163,7 @@ export default function ServiceGrid() {
                     <span className="sr-only">{t.settlement.accepted}</span>
                     <bdi className="money text-xl font-semibold">{formatTndPrice(table.accepted, uiLanguage)}</bdi>
                     {table.startedAt !== null && (
-                      <span>
-                        {Math.max(0, Math.floor((data.serverTime - table.startedAt) / 60000))} {c.minutes}
-                      </span>
+                      <bdi>{formatElapsed(data.serverTime - table.startedAt, uiLanguage)}</bdi>
                     )}
                   </span>
                   <span className="flex w-full flex-wrap justify-between gap-x-2">
