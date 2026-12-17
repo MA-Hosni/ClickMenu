@@ -2,7 +2,7 @@
 
 [Acceptance inventory](ACCEPTANCE.md) · [Owner walkthrough](OWNER_CHECKS.md) · [Previous corrections](../m06-g4/README.md)
 
-Café Olive, table 5. The customer, staff and replacement party used separate Chrome contexts against one running Next application and one fresh PostgreSQL 17 database. Both final runs passed. **Keep M06, S9 and S10 open** pending independent review and device checks.
+Café Olive, table 5. The customer, staff and replacement party used separate Chrome contexts against one running Next application and one fresh PostgreSQL 17 database. Both original runs passed. **Keep M06, S9 and S10 open** pending independent review and device checks.
 
 ## Reproduce locally
 
@@ -69,10 +69,33 @@ The first hidden treatment inherited no wrapping and failed three G4 text-range 
 | fr | [<img src="before-fr.jpg" width="205" alt="fr empty before">](before-fr.jpg) | [<img src="after-fr.jpg" width="205" alt="fr named after">](after-fr.jpg) | 0A1B8CDEA378 |
 | ar | [<img src="before-ar.jpg" width="205" alt="ar empty before">](before-ar.jpg) | [<img src="after-ar.jpg" width="205" alt="ar named after">](after-ar.jpg) | 4B3C35F83ED9 |
 
-## Local validation
+## Original submission validation
 
 - Isolated checkout runs with G5 heading 3/3, G4 focused 19/19, asset-backed G3 check of G2 27/27 and unfiltered 413/413.
 - Clean export with TypeScript, lint, 582/582 unit tests, schema generation without drift, production build, private map guard and both npm audits clean.
 - Disposable integration scripts for schema (18 reported PASS groups including compatibility), catalog review (10), image lifecycle (12), transactions (5), tracking recovery (34) and dine-in orders (37). Chrome cookie proof enabled. Windows local execution excludes the Linux interactive terminal case.
 
 The visual review covered the selected synthetic frames only. The compact cart amount, queue controls and receipt figures remained readable. Device keyboards, native sharing, printing, assistive speech and production providers require separate evidence.
+
+## Independent review follow-up
+
+[Review of af121ec](https://github.com/MA-Hosni/ClickMenu/pull/73#pullrequestreview-6386588201) · [Runner lifecycle](../../../tests/e2e/lifecycle.mjs) · [Failure tests](../../../tests/e2e/lifecycle.test.mjs)
+
+The owner accepted the heading, visual composition, continuous architecture, ledger agreement and historical receipt. The changes here concern verification and documentation only. The original captures and timings above remain the initial evidence.
+
+| Review concern | Correction and test boundary |
+|---|---|
+| [Manual coverage](https://github.com/MA-Hosni/ClickMenu/pull/73#discussion_r4958454546) | [Owner checks A–H](OWNER_CHECKS.md) incorporate G3. Read both hours and the address, distinguish pending, accepted and requested, compare Close with Order again, and hear recovery and retry on both phones. The current menu supports optional extras only. E records how to exercise invalid-cart recovery and when mandatory-choice validation applies. |
+| [History setup](https://github.com/MA-Hosni/ClickMenu/pull/73#discussion_r4958454554) | C needs three separate prepared receipts. A recorded reversal preserves Paid and the original method while reducing collection. The runner's fully collected visit alone cannot test this. |
+| [Blocking processes](https://github.com/MA-Hosni/ClickMenu/pull/73#discussion_r4958454564) | Asynchronous CLI calls with hard termination deadlines. Creation including image pull 300s, start 60s, port lookup and ownership lookup 15s each, removal 30s, Windows process-tree shutdown 15s. Even a failed launch triggers lookup by unique run label. Only a single full matching container ID is eligible for removal. Shutdown uses independent deadlines after interruption. |
+| [Established connections](https://github.com/MA-Hosni/ClickMenu/pull/73#discussion_r4958454569) | Runner pool only. Connection 3s, server statement 30s, client read 35s, drain 5s. Interrupts destroy owned sockets. Checked-out clients handle disconnect events during migration. A drain timeout destroys the transport and reports failure, then container and directory cleanup still run. |
+| [Response races](https://github.com/MA-Hosni/ClickMenu/pull/73#discussion_r4958454575) | Register exact local POST response waits before login and turnover actions and handle both promises together. Timeout 45s. The previous document is unloaded before navigation to exclude background polls. No resubmission. |
+| Retired proof | After first placement match the browser's HttpOnly credential to the active visit digest. At reuse match the same credential to the revoked record. Check the outgoing context cookie privately for that exact pair and exclude the replacement credential. Assert distinct active ownership, shared viewer response without claim or cancellation permission, no owner actions, private-note exclusion and original receipt identity. No injected proof. |
+
+Run `node --test tests/e2e/lifecycle.test.mjs` for 12 checks. Local helper processes exercise startup errors, nonzero exit, deadlines and cancellation. Controlled Docker calls cover partial provisioning, ambiguous selection and removal failure. A loopback protocol stub accepts pg startup then withholds results. A checked-out client initially emitted an unhandled disconnect in two probes when the test listener was removed. The runner now handles this directly. Simulated browser failures cover synchronous throws, rejected actions and response timeout.
+
+Additional local fault injections used fresh disposable containers. A substituted failing start command exited 1 in 1.71s. Injected Node SIGINT during startup and SIGTERM during delayed readiness and migration queries exited 1 in 1.74s, 4.58s and 4.01s respectively. These were controlled signal events in the runner, not physical console tests. Sanitized stage messages identified the failure. No owned containers remained. An unavailable Docker daemon can prevent cleanup. A failed cleanup results in a nonzero exit and needs local inspection. No broad resource sweep is attempted.
+
+Two fresh `npm run test:e2e:visit` runs on the corrected runner passed in 82.12s and 71.31s. Both verified the original reconciliation above, including two original placements, six staff transitions, one bill command, one settlement, one card payment of 23.200 TND, three allocations, no reversals and zero outstanding. Only the next party's deliberate order opened a new visit. The browser sent the original retired credential on both checks. The valid QR still allowed shared reads without transferring owner authority or private details.
+
+The focused homepage checks passed 3/3, lifecycle checks 12/12 unit tests 594/594 and the complete isolated browser suite 413/413. All six PostgreSQL integration commands passed again, as did TypeScript, lint, build, map guard, schema drift and both dependency audits. The published galleries are unchanged. Manual device and language review remains open.

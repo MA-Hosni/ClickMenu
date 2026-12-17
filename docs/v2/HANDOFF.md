@@ -7,7 +7,9 @@
 - The original [G3 audit](m06-g3/ACCEPTANCE.md) retains the asset-backed 26/27 result. Repeated against G4 it passed 27/27. Obstructed footer targets fell from 13/24 to 0/24 and the enlarged 320px action label grew from 0 to 163px in EN, FR and AR. The long-name homepage now fits 320px. Fallback line height is 19.5px at normal size and 39px at doubled root size.
 - [G5](m06-g5/README.md) names the homepage heading and hero from the restaurant identity when the tagline is blank. Two clean Chrome and PostgreSQL 17 journeys verified two rounds, one 23.200 TND settlement, zero outstanding, immutable History and immediate reuse. Former diners with a valid QR retain only the permitted shared view. No new blocker in this flow.
 
-**Next action.** Independently review the [inventory](m06-g5/ACCEPTANCE.md) and complete the [owner checks](m06-g5/OWNER_CHECKS.md). S9, S10 and M06 remain open. Preserve M07 release gates, including live providers. M07 has not started.
+- [PR #73 follow-up](m06-g5/README.md#independent-review-follow-up) preserves the independently reviewed heading, layout and financial scenario. The runner now bounds subprocess and database work, coordinates response waits and checks that the viewer request sends the actual retired proof. The checklist incorporates G3 manual coverage and separate paid, reversed and unpaid fixtures.
+
+**Next action.** Independently review the [inventory](m06-g5/ACCEPTANCE.md) and complete the consolidated [owner checks](m06-g5/OWNER_CHECKS.md). S9, S10 and M06 remain open. Preserve M07 release gates, including live providers. M07 has not started.
 
 ## Historical M06-G3 checkpoint · accepted in #71
 

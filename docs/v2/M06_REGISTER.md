@@ -43,8 +43,8 @@ See the [matched gallery](m06-d/README.md) and [Chrome regressions](../../tests/
 | S6 | B · Review | RTL logical end and motion for customer and staff sheets, full phone width, mixed-direction numbers, directional arrows and localized controls. Verify Escape, focus return and reduced motion. |
 | S7 | B · Review | Loading, empty, stale, success, failure, disabled, pending and uncertain states. Failed table reads must offer a retry without an empty prompt. Keep original settlement recovery available. |
 | S8 | B · Review | Responsive visual evidence. Check English, Arabic and French menus and queues at 320, 375, 390, 430, 768, 1024, 1280 and 1440px. Include enlarged text and targeted automated accessibility checks. |
-| S9 | G4 · Pending approval | [G4](m06-g4/README.md) verifies cart and footer separation, hero reflow and readable image alternatives. Keep [G3 manual checks](m06-g3/MANUAL_CHECKS.md) open, including device keyboards, safe areas, touch and speech. |
-| S10 | G4 · Pending approval | [Arabic G4 evidence](m06-g4/README.md) covers enlarged cart, isolated amount, CTA, captions and image failures. Repeat on physical RTL devices and obtain native language review. |
+| S9 | G5 · Pending approval | [G4](m06-g4/README.md) verifies cart and footer separation, hero reflow and readable image alternatives. G5 verifies the blank-tagline heading. Complete the consolidated [owner checks](m06-g5/OWNER_CHECKS.md), including device keyboards, safe areas, touch and speech. |
+| S10 | G5 · Pending approval | [Arabic G4 evidence](m06-g4/README.md) covers enlarged cart, isolated amount, CTA, captions and image failures. Repeat on physical RTL devices and complete native reading and financial review in [owner check C](m06-g5/OWNER_CHECKS.md). |
 
 ## Customer
 

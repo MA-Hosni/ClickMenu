@@ -32,7 +32,7 @@ The [G3 record](../m06-g3/ACCEPTANCE.md) remains the historical source for each 
 | S10 Arabic | FAIL | PARTIAL | Q geometry, G4 Arabic cart and hero, H long Arabic heading. Native language and device checks A–C and E remain |
 | C1 discovery | PASS | PASS | B F1 rail and reset, search, dietary, empty recovery |
 | C2 products | PASS | PASS | B/V images, unavailable and mixed product cards. Homepage fallback separate |
-| C3 customization | PASS | PASS | B required and optional choices, repeated simple additions, configured duplicate protection. T also covers the successful path |
+| C3 customization | PASS | PASS | B configuration with optional extras, repeated simple additions, configured duplicate protection. T also covers the successful path |
 | C4 cart and placement | PARTIAL | PASS | B frozen intent, tabs and storage recovery. G4 fixed bar and T configured cart and placement |
 | C5 contextual navigation | PASS | PASS | J footer, B owner and viewer destinations |
 | C6 authority | PASS | PASS | P ownership and B private receipt transfer, reset, proof loss, retained viewer draft. T also covers the successful path |
@@ -51,7 +51,7 @@ The [G3 record](../m06-g3/ACCEPTANCE.md) remains the historical source for each 
 | A11 History | PASS | PASS | B E3 normalized and retained sources, V collection difference, P Tunis boundaries and historical labels. T also covers the successful path |
 | A12 Settings | PASS | PASS | B E4 navigation during writes, trailing read and cooldown. P paused service |
 | A paid visit | PARTIAL | PASS | T one continuous two-round paid visit, including History. Synthetic local card record only |
-| B turnover | PASS | PASS | T distinct visit, no carried cart or owner authority, original receipt retained. P label snapshot. Public reads remain authorized |
+| B turnover | PASS | PASS | T distinct visit, verified retired credential on viewer request, no carried cart or owner authority, original receipt retained. P label snapshot. Public reads remain authorized |
 | C shared | PASS | PASS | P ownership and real cookie proof, B multiple contexts, lost proof, exact retry, viewer restrictions and restart |
 | D failures | PARTIAL | PARTIAL | B injected errors, offline, blocked reads, out-of-order responses, reconnect, expiry, conflicts and recovery. P rollback and stale authority. Live provider outage NOT TESTED |
 | E pause | PASS | PASS | P operations checks both races, blocked reclaim, original recovery, cancellation, bill, settlement and History. B ordering versus publication, catalog conflict, P approval and disabled gates |
@@ -106,7 +106,7 @@ The [G3 record](../m06-g3/ACCEPTANCE.md) remains the historical source for each 
 | N5 workspaces | A9–12 | PASS | B and P, T tickets and receipt. Provider delivery separate |
 | N6 shell | A8 | PARTIAL | B links and draft retention. Physical safe areas pending |
 | N7 customer | C1–8 | PARTIAL | B and T independent contexts. Physical phones and native sharing pending |
-| N8 integrated | S9/S10 | PARTIAL | Owner A–H |
+| N8 integrated | S9/S10 | PARTIAL | [Owner A–H](OWNER_CHECKS.md) is the single sign-off checklist, including the G3 manual requirements. Complete each platform separately, including the three staged financial outcomes in C and the required-choice applicability check in E |
 | O phones 320/375/390/430 | I and G3 failures | PARTIAL | G4 phone matrix and H 320/375. Real keyboards and scans pending |
 | O tablet 768/1024 | I and B rotation | PARTIAL | Physical touch, orientation and drawer insets |
 | O desktop 1280/1440 | I and G3 browser zoom | PARTIAL | H 1280 CSS scaling, T staff desktop. Owner D/F keyboard, zoom and NVDA |

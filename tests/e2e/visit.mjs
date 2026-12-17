@@ -1,4 +1,6 @@
 import { expect as playwrightExpect } from "@playwright/test"
+import { createHash } from "node:crypto"
+import { responseFor } from "./lifecycle.mjs"
 import path from "node:path"
 import assert from "node:assert/strict"
 
@@ -126,6 +128,29 @@ export async function visit({
       first[0].amount === roundOne &&
       first[0].status === "pending"
   )
+  // Bind the browser-issued HttpOnly cookie to this visit without logging either value.
+  const proofFor = async (page, visitId, retired) => {
+    const { rows } = await pool.query(
+      `SELECT a.table_id, c.digest FROM participant_credentials c
+       JOIN visit_participants p ON p.id=c.participant_id
+       JOIN visit_tables a ON a.id=p.assignment_id
+       WHERE a.visit_id=$1 AND (c.revoked_at IS NOT NULL)=$2`,
+      [visitId, retired]
+    )
+    assert.ok(rows.length === 1)
+    const { table_id: id, digest } = rows[0]
+    const proof = (await page.context().cookies(baseURL)).find(
+      ({ name, value, httpOnly }) =>
+        httpOnly &&
+        name.startsWith("cm-order-" + id + "-") &&
+        createHash("sha256")
+          .update(JSON.stringify(["ordering", id, value]))
+          .digest("hex") === digest
+    )
+    assert.ok(Boolean(proof))
+    return proof.name + "=" + proof.value
+  }
+  const originalProof = await proofFor(customer, first[0].visit_id, false)
   await shot(customer, "05-received")
   await click(customer, "I saved the tracking link")
   await expect(dialog(customer)).toContainText("Retry details were removed")
@@ -136,11 +161,9 @@ export async function visit({
   const field = staff.locator("input[type=password]")
   await field.fill(password)
   assert.ok((await field.inputValue()) === password)
-  const login = staff.waitForResponse(
-    (r) => new URL(r.url()).pathname === "/api/auth/login"
+  await responseFor(staff, baseURL + "/api/auth/login", () =>
+    click(staff, "Sign in")
   )
-  await click(staff, "Sign in")
-  assert.ok((await login).ok())
   await staff.waitForURL("**/admin/tables")
   await expect(staff.locator("[data-service-table]")).toBeVisible()
   step("Staff orders")
@@ -224,7 +247,9 @@ export async function visit({
   assert.equal((await pool.query("SELECT id FROM payments")).rowCount, 0)
   await shot(staff, "11-settle")
   await click(staff, "Card")
-  await expect(button(staff, /Record payment and close.*Table 5.*23\.200 TND.*Card/)).toBeVisible()
+  await expect(
+    button(staff, /Record payment and close.*Table 5.*23\.200 TND.*Card/)
+  ).toBeVisible()
   await click(staff, /Record payment and close.*Table 5.*23\.200 TND.*Card/)
   step("Payment")
   await expect(
@@ -281,11 +306,23 @@ export async function visit({
     next.getByRole("heading", { name: "Order received" })
   ).toBeVisible()
   step("Retired proof")
-  const read = customer.waitForResponse(
-    (r) => new URL(r.url()).pathname === "/api/dine-in/context" && r.ok()
+  // Stop the old document's context polling before observing the navigation.
+  await customer.goto("about:blank")
+  const pending = await pool.query(
+    "SELECT visit_id FROM dine_in_orders WHERE status='pending'"
   )
-  await go(customer, entry)
-  const view = await (await read).json()
+  assert.ok(pending.rows.length === 1 && pending.rows[0].visit_id !== original)
+  const replacementProof = await proofFor(next, pending.rows[0].visit_id, false)
+  assert.ok(replacementProof !== originalProof)
+  assert.ok((await proofFor(customer, original, true)) === originalProof)
+  const read = await responseFor(
+    customer,
+    baseURL + "/api/dine-in/context",
+    () => go(customer, entry)
+  )
+  const sent = (await read.request().headerValue("cookie"))?.split(/;\s*/) ?? []
+  assert.ok(sent.includes(originalProof) && !sent.includes(replacementProof))
+  const view = await read.json()
   assert.ok(
     view.state === "other" &&
       !view.claim &&

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { spawn, execFileSync } from "node:child_process"
+import { spawn } from "node:child_process"
 import { randomBytes, randomUUID } from "node:crypto"
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
@@ -10,7 +10,7 @@ import { chromium, expect } from "@playwright/test"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 import { verifyDevelopmentDatabase } from "../../scripts/development-database-guard.mjs"
-import { Pool } from "pg"
+import { command, disposablePostgres, visitDatabase } from "./lifecycle.mjs"
 import "../support/register-types.mjs"
 import { createTestCatalog } from "../support/catalog-fixture.mjs"
 import { visit } from "./visit.mjs"
@@ -26,14 +26,10 @@ const table = randomBytes(32).toString("base64url")
 const password = key()
 const container = "clickmenu-visit-" + randomUUID()
 const work = await mkdtemp(path.join(root, ".checkout-browser-runtime-"))
-let server, browser, pool, started, interrupted
-function docker(...args) {
-  return execFileSync("docker", args, {
-    windowsHide: true,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim()
-}
+const control = new AbortController()
+const { signal } = control
+const postgres = disposablePostgres(container, signal)
+let server, browser, database, pool
 
 async function seed() {
   const dbPassword = key()
@@ -41,23 +37,9 @@ async function seed() {
   await writeFile(credentials, "POSTGRES_PASSWORD=" + dbPassword + "\n", {
     mode: 0o600,
   })
-  docker(
-    "run",
-    "-d",
-    "--rm",
-    "--name",
-    container,
-    "--publish",
-    "127.0.0.1::5432",
-    "--env-file",
-    credentials,
-    "postgres:17"
-  )
-  started = true
+  const binding = await postgres.provision(credentials)
   await rm(credentials)
-  const port = /^127\.0\.0\.1:(\d+)$/.exec(
-    docker("port", container, "5432/tcp")
-  )?.[1]
+  const port = /^127\.0\.0\.1:(\d+)$/.exec(binding)?.[1]
   assert.ok(port)
   const url =
     "postgresql://postgres:" +
@@ -65,10 +47,13 @@ async function seed() {
     "@127.0.0.1:" +
     port +
     "/postgres"
-  pool = new Pool({ connectionString: url, connectionTimeoutMillis: 3000 })
+  stage = "PostgreSQL readiness"
+  database = visitDatabase(url, signal)
+  pool = database.pool
   await expect
     .poll(
       async () => {
+        signal.throwIfAborted()
         try {
           return (await pool.query("SHOW server_version")).rows[0]
             .server_version
@@ -79,11 +64,13 @@ async function seed() {
       { timeout: 60000 }
     )
     .toMatch(/^17\./)
+  stage = "migrations"
   await migrate(drizzle({ client: pool }), {
     migrationsFolder: path.join(root, "drizzle"),
     migrationsSchema: "public",
     migrationsTable: "__drizzle_migrations",
   })
+  stage = "fixture setup"
   const catalog = createTestCatalog()
   catalog.revision = 1
   Object.assign(catalog.settings, {
@@ -177,6 +164,7 @@ async function start(url) {
   ])
     if (process.env[k]) env[k] = process.env[k]
   assert.ok(verifyDevelopmentDatabase(env).ok)
+  signal.throwIfAborted()
   server = spawn(
     process.execPath,
     [
@@ -203,12 +191,12 @@ async function start(url) {
   await expect
     .poll(
       async () => {
-        if (failed || server.exitCode !== null || interrupted)
+        if (failed || server.exitCode !== null || signal.aborted)
           throw Error("Server stopped")
         try {
           return (
             await fetch(baseURL + "/api/health/live", {
-              signal: AbortSignal.timeout(5000),
+              signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
             })
           ).ok
         } catch {
@@ -233,10 +221,10 @@ async function start(url) {
     "/api/dine-in/context",
     "/",
   ]) {
-    if (interrupted) throw Error()
+    signal.throwIfAborted()
     const response = await fetch(baseURL + route, {
       redirect: "manual",
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
     })
     await response.body?.cancel()
   }
@@ -244,18 +232,21 @@ async function start(url) {
 }
 
 function interrupt() {
-  interrupted = true
-  void browser?.close()
+  control.abort()
+  void browser?.close().catch(() => {
+    process.exitCode = 1
+  })
 }
 process.on("SIGINT", interrupt)
 process.on("SIGTERM", interrupt)
-let stage = "PostgreSQL 17 and migration setup"
+let stage = "Docker provisioning"
 try {
   const url = await seed()
   stage = "application readiness"
   const baseURL = await start(url)
+  signal.throwIfAborted()
   browser = await chromium.launch({ channel: "chrome" })
-  if (interrupted) throw Error()
+  signal.throwIfAborted()
   const parent = path.join(root, "audit-captures")
   await mkdir(parent, { recursive: true })
   const output = await mkdtemp(path.join(parent, "g5-visit-"))
@@ -272,12 +263,16 @@ try {
       console.log(name)
     },
   })
-  console.log("PASS continuous visit")
+  signal.throwIfAborted()
 } catch (error) {
   console.error(
     "Visit failed during",
     stage,
-    error.code ?? error.name,
+    signal.aborted
+      ? "Interrupted"
+      : error.name === "TimeoutError"
+        ? "Timeout"
+        : "Failed",
     error.stack?.match(/(?:run-)?visit\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
@@ -291,22 +286,27 @@ try {
     }
   }
   await cleanup("browser", () => browser?.close())
-  if (server?.pid && server.exitCode === null) {
+  await cleanup("application server", async () => {
+    if (!server?.pid || server.exitCode !== null || server.signalCode !== null)
+      return
     try {
       if (process.platform === "win32")
-        execFileSync("taskkill.exe", ["/PID", String(server.pid), "/T", "/F"], {
-          stdio: "ignore",
-        })
+        await command(
+          "taskkill.exe",
+          ["/PID", String(server.pid), "/T", "/F"],
+          15000
+        )
       else process.kill(-server.pid, "SIGTERM")
-    } catch {
-      server.kill()
+    } catch (error) {
+      server.kill("SIGKILL")
+      throw error
     }
-  }
-  await cleanup("database connections", () => pool?.end())
-  if (started)
-    await cleanup("PostgreSQL container", () => docker("rm", "-f", container))
+  })
+  await cleanup("database connections", () => database?.close())
+  await cleanup("PostgreSQL container", postgres.remove)
   await cleanup("isolated app", () =>
     rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
   )
-  if (interrupted) process.exitCode = 1
+  if (signal.aborted) process.exitCode = 1
+  if (!process.exitCode) console.log("PASS continuous visit")
 }
