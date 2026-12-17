@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Buffer } from "node:buffer";
 import { test as base, expect } from "@playwright/test";
@@ -2031,6 +2033,19 @@ function recoveryHeaders(scope) {
   return {"x-settlement-scope":Buffer.alloc(16,scope).toString("hex"),"x-settlement-key":Buffer.alloc(32,scope).toString("base64")};
 }
 
+async function expectPaymentGeometry(page, dialog) {
+  const { width, height } = page.viewportSize()
+  await expect.poll(async () => {
+    const box = await dialog.boundingBox()
+    if (!box) return Infinity
+    if (width < 1024) return Math.abs(box.y + box.height - height)
+    return Math.max(
+      Math.abs(box.x + box.width / 2 - width / 2),
+      Math.abs(box.y + box.height / 2 - height / 2),
+    )
+  }, { message: "Payment should sit at the mobile bottom or desktop viewport center" }).toBeLessThanOrEqual(1)
+}
+
 for (const [width,letter,close,again] of [[375,"D","Close","Order again"],[390,"E","Fermer","Commander à nouveau"],[375,"F","إغلاق","اطلب مجددًا"],[1280,"D","Close","Order again"],[1280,"F","إغلاق","اطلب مجددًا"]]) {
   test(`paid drawer dismisses without restart at ${width}px in ${letter}`, async ({isolated})=>{
     const token=letter.repeat(43);
@@ -2053,13 +2068,17 @@ for (const [width,letter,close,again] of [[375,"D","Close","Order again"],[390,"
       await expect(dialog.getByRole("button",{name:again})).toBeVisible();
       await expect(control).toBeInViewport({timeout:3000});
       await expect(dialog).toHaveAttribute("dir", letter === "F" ? "rtl" : "ltr");
-      await expect.poll(async () => {
-        const box = await dialog.boundingBox();
-        return Math.round(letter === "F" ? box.x : width - box.x - box.width);
-      }).toBe(0);
+      if (width < 1024) {
+        await expect.poll(async () => {
+          const box = await dialog.boundingBox();
+          return Math.round(letter === "F" ? box.x : width - box.x - box.width);
+        }).toBe(0);
+      }
+      await expectPaymentGeometry(page, dialog);
       if (keyboard) await page.keyboard.press("Escape");
       else await control.click();
       await expect(dialog).toHaveCount(0);
+      await expect(page.getByTestId("open-checkout")).toBeFocused();
       assert.equal(await storage(),before);
     }
     assert.equal(restarts,0);
@@ -2332,6 +2351,54 @@ test("French price review keeps its instructions and action localized on mobile"
   assert.equal(await review.evaluate(el => el.scrollWidth <= el.clientWidth), true);
   isolated.assertIsolated();
 });
+
+// Sample outside, fill and border in CSS paint order. The canvas composites
+// translucent colors over the surfaces behind them before we compute luminance.
+function unpaidContrast(input) {
+  const ctx = document.createElement("canvas").getContext("2d")
+  const paint = (color, x) => {
+    ctx.fillStyle = color
+    ctx.fillRect(x, 0, 3 - x, 1)
+  }
+  const layers = []
+  for (let el = input.parentElement; el; el = el.parentElement) layers.unshift(el)
+  paint("white", 0)
+  for (const el of layers) paint(getComputedStyle(el).backgroundColor, 0)
+  const style = getComputedStyle(input)
+  if (style.backgroundClip !== "border-box") throw new Error("Check border paint order")
+  paint(style.backgroundColor, 1)
+  paint(style.borderTopColor, 2)
+  const luminance = (x) => ctx.getImageData(x, 0, 1, 1).data.slice(0, 3).reduce((sum, v, i) => {
+    const c = v / 255
+    return sum + [0.2126, 0.7152, 0.0722][i] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  }, 0.05)
+  const border = luminance(2)
+  return [luminance(0), luminance(1)].map((l) => Math.max(border, l) / Math.min(border, l))
+}
+
+for (const colorScheme of ["light", "dark"]) {
+  test("Unpaid reason boundary contrast in " + colorScheme, async ({ isolated }) => {
+    const { page } = await workspace(isolated)
+    await page.emulateMedia({ colorScheme })
+    await page.goto("/staff/tables")
+    await expect(page.locator("html")).toHaveClass(new RegExp(colorScheme))
+    await page.locator("[data-service-table]").first().click()
+    await page.locator("summary").filter({ hasText: "Close unpaid" }).press("Enter")
+    const input = page.getByLabel("Reason for unpaid departure")
+    await expect(input).toBeVisible()
+    await expect(input).toHaveCSS("border-style", "solid")
+    const ratios = await input.evaluate(unpaidContrast)
+    console.log("Unpaid boundary contrast", colorScheme, ratios)
+    for (const ratio of ratios) assert.ok(ratio >= 3, "Unpaid boundary contrast " + ratio)
+    // Negative control on this page only. Same color at negligible opacity.
+    await input.evaluate((el) => {
+      el.style.borderColor = "color-mix(in srgb, " + getComputedStyle(el).borderTopColor + " 5%, transparent)"
+    })
+    const faint = await input.evaluate(unpaidContrast)
+    assert.ok(faint.every((ratio) => ratio < 3), "Faint border must fail on both surfaces")
+    isolated.assertIsolated()
+  })
+}
 
 async function workspace(isolated, language = "en") {
   const page = await isolated.context.newPage();
@@ -4877,17 +4944,46 @@ test("E5-R1 keep, reopen and discard restores the retained photo, prices and opt
 }) => {
   const { page, button, server, gate, open, name, prices, draft, exit, photo, uploads } =
     await editorHistory(isolated)
+  // Preview URLs are recreated on remount. Track the actual File backing each URL
+  // in this isolated page without changing the browser's creation or revocation.
+  const sources = await page.evaluateHandle(() => {
+    const files = new Map()
+    const create = URL.createObjectURL.bind(URL)
+    URL.createObjectURL = (file) => {
+      const url = create(file)
+      files.set(url, file)
+      return url
+    }
+    return files
+  })
   await open()
   const preview = page.locator('img[src^="blob:"]')
-  const bytes = () =>
-    preview.evaluate(async (img) => {
+  const checkPreview = async (file, width, height) => {
+    await expect(preview).toBeVisible()
+    await expect.poll(() => preview.evaluate((img, files) => files.get(img.currentSrc)?.name, sources)).toBe(file)
+    const result = await preview.evaluate(async (img, files) => {
       await img.decode()
+      // Exact native pixels avoid rounding differences from thumbnail resampling.
       const canvas = document.createElement("canvas")
-      canvas.width = canvas.height = 12
-      const ctx = canvas.getContext("2d")
-      ctx.drawImage(img, 0, 0, 12, 12)
-      return Array.from(ctx.getImageData(0, 0, 12, 12).data)
-    })
+      canvas.width = img.naturalWidth
+      canvas.height = img.naturalHeight
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })
+      ctx.drawImage(img, 0, 0)
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+      const digest = async (data) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)))
+      return {
+        size: [canvas.width, canvas.height],
+        varied: new Uint32Array(pixels.buffer).some((pixel, _, all) => pixel !== all[0]),
+        source: await digest(await files.get(img.currentSrc).arrayBuffer()),
+        decoded: await digest(pixels),
+      }
+    }, sources)
+    assert.deepEqual(result.size, [width, height])
+    assert.ok(result.varied, "Preview must not be blank")
+    const fixture = await readFile(new URL("../../public/images/" + file, import.meta.url))
+    assert.deepEqual(result.source, Array.from(createHash("sha256").update(fixture).digest()))
+    return result.decoded
+  }
   const edit = async (n, p, o, file) => {
     await name.fill(n)
     await prices.first().fill(p)
@@ -4899,7 +4995,7 @@ test("E5-R1 keep, reopen and discard restores the retained photo, prices and opt
   await edit("Garden eggs", "14.000", "2.25", "bowl.jpg")
   const first = await draft()
   assert.deepEqual(first.raw, { "dish-0": "14.000", "dish-0/egg": "2.25" })
-  const original = await bytes()
+  const original = await checkPreview("bowl.jpg", 800, 533)
   const retained = async () => {
     await expect(name).toHaveValue("Garden eggs")
     await expect(prices.first()).toHaveValue("14.000")
@@ -4908,8 +5004,7 @@ test("E5-R1 keep, reopen and discard restores the retained photo, prices and opt
     assert.deepEqual(current.catalog.items, first.catalog.items)
     assert.deepEqual(current.raw, first.raw)
     assert.equal(current.files["dish-0"], "bowl.jpg")
-    await expect(preview).toBeVisible()
-    assert.deepEqual(await bytes(), original)
+    assert.deepEqual(await checkPreview("bowl.jpg", 800, 533), original)
   }
   await exit()
   const tagline = page.locator("#profile-tagline")
@@ -4923,7 +5018,7 @@ test("E5-R1 keep, reopen and discard restores the retained photo, prices and opt
   assert.equal(second.catalog.items[0].options[0].price, 3500)
   assert.equal(second.catalog.items[0].name.en, "Terrace eggs")
   assert.equal((await draft()).files["dish-0"], "toast.jpg")
-  await expect.poll(bytes).not.toEqual(original)
+  assert.notDeepEqual(await checkPreview("toast.jpg", 733, 1100), original)
   await exit("Discard dish edits and leave")
   await expect(tagline).toHaveValue("Evening service")
   await page.goBack()
@@ -7444,7 +7539,9 @@ const paidScreens = [
   ["ar", 390, 844],
   ["fr", 430, 900],
   ["en", 768, 1024],
+  ["en", 1023, 768],
   ["ar", 1024, 768],
+  ["en", 1025, 768],
   ["fr", 1280, 860],
   ["en", 1440, 940],
   ["en", 568, 270],
@@ -7545,14 +7642,7 @@ for (const args of paidScreens) {
     await expect(dialog.locator("[data-modal-inner]")).toBeFocused()
     await expect(dialog.locator("button")).toHaveCount(2)
     await expect(dialog.locator(".money,article,a")).toHaveCount(0)
-    const box = await dialog.boundingBox()
-    const viewport = page.viewportSize()
-    if (w >= 1024) {
-      assert.ok(Math.abs(box.x + box.width / 2 - viewport.width / 2) <= 1, "payment centered horizontally")
-      assert.ok(Math.abs(box.y + box.height / 2 - viewport.height / 2) <= 1, "payment centered vertically")
-    } else {
-      assert.ok(Math.abs(box.y + box.height - viewport.height) <= 1, "payment anchored to bottom")
-    }
+    await expectPaymentGeometry(page, dialog)
     await noPageOverflow(page)
     assert.equal(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth), 0)
     for (const [key, target] of [
