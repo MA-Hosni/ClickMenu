@@ -158,6 +158,14 @@ try {
     invocation.args.push("--grep", "^.*G1 audit");
   }
   const quality = process.env.CLICKMENU_G2;
+  const resilience = process.env.CLICKMENU_G4;
+  if (["after", "check"].includes(resilience)) {
+    if (safeEnvironment.CLICKMENU_G1_AUDIT || quality || process.env.CLICKMENU_G3) {
+      throw new Error("Run G4 separately from earlier audit modes.");
+    }
+    safeEnvironment.CLICKMENU_G4 = resilience;
+    invocation.args.push("--grep", "G4 ");
+  }
   const acceptance = process.env.CLICKMENU_G3;
   if (!safeEnvironment.CLICKMENU_G1_AUDIT && ["journey", "display", "matrix", "check"].includes(acceptance)) {
     safeEnvironment.CLICKMENU_G3 = acceptance;

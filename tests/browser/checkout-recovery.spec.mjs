@@ -5,6 +5,7 @@ import { test as base, expect } from "@playwright/test";
 import { registerAudit } from "./integrated-quality.mjs";
 import { registerQuality } from "./quality-regressions.mjs";
 import { registerAcceptance, publicAssets } from "./acceptance.mjs";
+import { registerResilience } from "./resilience.mjs";
 
 const baseURL = process.env.CLICKMENU_CHECKOUT_BROWSER_BASE_URL;
 if (!/^http:\/\/127\.0\.0\.1:\d+$/u.test(baseURL ?? ""))
@@ -7742,6 +7743,7 @@ test("F4 long backoff keeps paid acknowledgement across a suppressed poll", asyn
 
 registerQuality({ test, expect, discovery, workspace, historyFixture, baseURL, firstOrderId, trackingToken })
 registerAcceptance({ test, expect, baseURL, discovery, visitFixture, visitPage, completion, workspace, serviceQueue, historyFixture })
+registerResilience({ test, expect, discovery, cartFixture, cartDish, cartReceipt, visitFixture, visitPage, completion })
 if (process.env.CLICKMENU_G1_AUDIT === "1" || process.env.CLICKMENU_G2 === "matrix" || process.env.CLICKMENU_G3 === "matrix") {
   registerAudit({
     test, expect, serviceQueue, discovery, workspace, menuService, historyFixture, settingsFixture,
