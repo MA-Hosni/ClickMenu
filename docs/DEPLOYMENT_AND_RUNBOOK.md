@@ -1,5 +1,7 @@
 # Deployment and operations
 
+For a fresh workstation start with [local Docker PostgreSQL 17](#local-postgresql-development). Optional deployment profiles follow the local instructions.
+
 ## Optional Sentry error monitoring
 
 **Off by default.** The owner confirmed production browser ingestion of a synthetic event on release [c0070cc](https://github.com/MA-Hosni/ClickMenu/commit/c0070cc2483c27b6006c09a5f5f1019463f138e4) in the correct environment. Sentry discarded `exception.values.0.stacktrace.frames` because it expected a non-empty value. The corrected transport omits the entire stacktrace when no approved frame survives. A console error may therefore have no trace. Debug images require matching retained frames and registered build IDs. The homepage now uses `/`. Unknown routes remain `other`.
@@ -149,13 +151,15 @@ Scheduled cleanup is metadata-driven. A database reset can erase its records whi
 
 ## Environment variables
 
+Start with [local Docker setup](#local-postgresql-development). The table is a reference across profiles. Use the [template](../.env.example) for variable names and keep secrets server-side.
+
 | Variable | Required | Used by |
 | --- | --- | --- |
 | DATABASE_DRIVER | Optional; defaults to `neon`; accepted values are `neon` and `postgres` | `db/driver-config.ts`, `db/index.ts`, `db/transaction.ts` |
 | DATABASE_URL | Required by Drizzle Kit; also required by the app when `DATABASE_DRIVER=postgres` | `drizzle.config.ts`; local runtime adapter |
 | DATABASE_URL_POOLED | Required by the app when using Neon | Neon runtime adapter in `db/index.ts` and `db/transaction.ts` |
-| CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS | Optional; required to use remote databases with `npm run dev` | Exact comma-separated direct and pooled hostnames; no substring or suffix matching |
-| CLICKMENU_DEV_DATABASE_ALLOWED_NAME | Optional; required with the host list for remote `npm run dev` targets | Exact database name |
+| CLICKMENU_V2_ENABLED | Current session workflow only, exact `true` | Server rollout and build headers |
+| REALTIME_ENABLED | Optional, exact `true` with V2 | Requires `ABLY_API_KEY` and `ABLY_CHANNEL_NAMESPACE` |
 | SITE_URL | Required for production security and table/QR URLs; optional for local metadata | One canonical public origin; production requires HTTPS. Root metadata retains a build-safe localhost fallback only when unset. |
 | TRUSTED_CLIENT_IP_HEADER | Required in production | Exact header name set by the trusted ingress to one validated client IP; absent in direct loopback development |
 | TRUSTED_INGRESS_MODE | Required in production | Explicit ingress preset: `vercel`, `cloudflare`, or `proxy-overwrite` |
@@ -180,15 +184,29 @@ The harness-only `CLICKMENU_CHECKOUT_BROWSER_TEST` and `CLICKMENU_CHECKOUT_BROWS
 
 ### Local PostgreSQL development
 
-For an isolated local PostgreSQL database, set `DATABASE_DRIVER=postgres` and point `DATABASE_URL` to that database. Remove `DATABASE_URL_POOLED` in this mode so the target is unambiguous. The app uses process-scoped `pg.Pool` instances for ordinary queries and transactions; `npm run db:migrate` also uses `DATABASE_URL`. Unset `DATABASE_DRIVER` continues to select Neon, and `DATABASE_DRIVER=neon` preserves the existing Neon HTTP and WebSocket paths. The adapters do not fall back to one another after an error. The `admin:password` command uses the selected driver and URL.
+**A. Docker PostgreSQL 17.** Use a dedicated synthetic database on a loopback-only mapping such as `127.0.0.1:5432:5432`. In a fresh checkout copy only the two active assignments from `.env.example` into a private ignored `.env` if absent. Replace placeholders locally. Leave `DATABASE_URL_POOLED` unset. No host or database override is needed for `localhost`, `127.0.0.1` or `[::1]`.
 
-Legacy image transfer is retired. Old image URL strings are deliberately not converted to lifecycle IDs; use the guarded reset below for disposable data. Use only synthetic data in disposable local databases. Keep `DINE_IN_ORDER_INTAKE_ENABLED` absent or `false`; order intake remains disabled unless an isolated test has been deliberately prepared.
+Check the intended target before each command. Drizzle and the password CLI read the shell then `.env`. They do **not** run the development guard. Avoid conflicting overrides. For a new empty local target, run `npm run db:migrate`, then `npm run admin:password` in a trusted terminal, then `npm run dev -- --hostname 127.0.0.1`. Never share production credentials with development.
+
+The preflight and Next run in separate processes. Leave `NODE_ENV` unset or use `development`. Both resolve shell values first, then `.env.development.local`, `.env.local`, `.env.development`, `.env` in that order. Production files are excluded. Stop before changing any target and restart via npm. Direct Next CLI invocation and hot reload do not run this startup guard.
+
+**B. Local QR service.** Add the exact loopback `SITE_URL` including port, both stable recovery keys below, `CLICKMENU_V2_ENABLED=true` and, only for deliberate local ordering, `DINE_IN_ORDER_INTAKE_ENABLED=true`. Follow the [settings procedure](#m06-c-owner-procedure-for-ordering), initialize closed, publish and approve prices, prepare an active table QR and explicitly open ordering. No provider is required.
+
+**C. Production profile for separate approval.** Replace the local driver and URL. Default Neon runtime needs `DATABASE_URL_POOLED`, HTTPS `SITE_URL`, verified `TRUSTED_INGRESS_MODE` and matching `TRUSTED_CLIENT_IP_HEADER`. Keep direct `DATABASE_URL` separate for Drizzle. For current QR service add the two stable keys and two explicit switches from B only under release authorization. Require `SECURITY_HEADERS_CSP_MODE=enforce` after report-only verification. No automatic driver fallback. Optional `DB_READINESS_SECRET` gates the authenticated probe.
+
+**D–F. Optional profiles.** Private uploads use endpoint, access key and secret from the table. Add region if different and `CRON_SECRET` for scheduled cleanup. Ably needs both server flags from the table, a separate key and lowercase namespace per environment. Keep realtime off for polling alone. For [Sentry](#optional-sentry-error-monitoring) use `SENTRY_ENABLED=true` and a valid `SENTRY_DSN` only in an approved production build with managed production environment and commit metadata.
+
+**G. Advanced remote development and proxy settings.** Set `CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS` to the exact comma-separated hostnames without ports and `CLICKMENU_DEV_DATABASE_ALLOWED_NAME` to the exact database name. Neon development requires direct and pooled URLs. Both must be authorized, both local or both remote, with the same database. Verify manually that the hosts belong to the same project. Specify ports in the URLs. The guard refuses connection overrides such as `host`, `port`, `dbname`, `options` and `service`. Use explicit plain host and database names. Production databases are forbidden. Use the ingress contract below for proxies and only explicit HTTPS origins in `TRUSTED_ADDITIONAL_ORIGINS`.
+
+**H. Build only.** Private map upload also needs `SENTRY_UPLOAD_SOURCEMAPS=true`, `SENTRY_ORG`, `SENTRY_PROJECT` and a protected `SENTRY_AUTH_TOKEN` only during the authorized production build. Never expose the token to previews, clients or runtime.
+
+Legacy transfer and standalone reset are retired. Use synthetic data only. Keep intake disabled outside deliberately authorized environments.
 
 The dish editor previews selected files locally. Done editing keeps the catalog draft. Discard dish edits restores the dish to its state when the editor opened, or removes a new unsaved dish. Save validates the draft, uploads staged photos and saves the catalog with their image IDs. Retrying after an ambiguous response reuses the staged keys and checks whether the catalog write committed. Restaurant admins receive generic upload failure guidance. Operators can inspect capacity in PostgreSQL.
 
 Image removal is eventual: removing or replacing an image removes it from the menu on the next load, then cleanup deletes the stored object and releases its capacity slot. A browser may continue displaying a previously cached copy for the existing immutable one-year cache lifetime. Cleanup runs best-effort before each upload reservation and from `/api/admin/images/cleanup` on Vercel's daily schedule. Allow the plan's scheduling jitter and the next successful batch for eventual cleanup. Configure `CRON_SECRET` as a random base64url secret for the scheduled route; Vercel sends it as a Bearer token. No extra upload rate limit is used; the 300-row cap and 24-hour provisional expiry bound unattached uploads.
 
-Copy `.env.example` to `.env.local` as a starting point; its values are placeholders and must be replaced for your environment. `npm run dev` allows `localhost`, `127.0.0.1`, and `::1` by default. For a remote development database, set `CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS` to the exact comma-separated direct and pooled hostnames and `CLICKMENU_DEV_DATABASE_ALLOWED_NAME` to the exact database name. The guard rejects malformed URLs, unlisted hosts, and a mismatched database name without printing connection details. Do not allow-list production databases. Never commit credentials. Initialize/reset the singleton administrator password from a trusted interactive server terminal with `npm run admin:password` or `npm run admin:password -- --reset`; there is no public provisioning endpoint.
+Use `npm run admin:password -- --reset` only for an intentional credential reset. There is no public provisioning endpoint.
 
 Generate `TABLE_QR_RECOVERY_KEY` once with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`. It must be a canonical Base64 encoding of exactly 32 random bytes, is server-only, and must be stored in secret configuration rather than source control. Every application instance and deployment serving this database must use the same stable key; deployments must never generate a replacement automatically. Losing the key makes the stored recovery ciphertext unusable. Replacing it requires retaining the old key, decrypting and re-encrypting every current recovery ciphertext under the new key, verifying the results, and only then removing the old key. Keep a protected backup of the key.
 
@@ -217,7 +235,7 @@ Local PostgreSQL tests execute the production TypeScript order service and Drizz
 ## First deployment
 
 1. Provision PostgreSQL and set DATABASE_URL (direct connection) and DATABASE_URL_POOLED (pooled Neon URL).
-2. For an existing disposable environment, pause application traffic and wait for active uploads to finish. Run `node scripts/reset-disposable-image-data.mjs --confirm-target=<database-host>/<database-name>` against the old schema, with the development database allow-list and the disposable bucket credentials configured. The guard checks the effective node-postgres target and rejects URL target overrides. The script clears catalog image references and price review first, then metadata and quota, then objects under `menu-images/`. Run the migration only after reset succeeds, and resume traffic only after deploying the matching application. Fresh databases skip the reset. The migration refuses to run while image metadata remains.
+2. Use a verified clean target. If existing pre-lifecycle data blocks migration, stop. The historical SQL error names a retired utility. Do not follow that instruction or bypass the refusal. Future pre-launch resets require separate owner authorization, independent verification of database and storage ownership and isolation, and a reviewed recovery plan for partial failure. Metadata removal cannot guarantee object removal.
 3. Apply the committed ordered migration set with `npm run db:migrate` using DATABASE_URL. Old URL strings are not converted. Keep `CRON_SECRET` configured in Vercel for the daily cleanup route.
 4. From a trusted interactive terminal with the target environment's selected database configuration, run `npm run admin:password` to initialize the administrator credential. Neon uses `DATABASE_URL_POOLED`; local PostgreSQL uses `DATABASE_URL` with `DATABASE_DRIVER=postgres`. Use `-- --reset` only for an intentional reset; this increments the credential version and revokes all sessions.
 5. Set `SITE_URL` to the one canonical public origin. Production must use HTTPS and configure the trusted ingress contract below; local metadata retains its localhost default.

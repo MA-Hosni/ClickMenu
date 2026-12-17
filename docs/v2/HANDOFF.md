@@ -2,6 +2,14 @@
 
 ## Live checkpoint
 
+[PR #74](https://github.com/MA-Hosni/ClickMenu/pull/74) merged at eee6759. The owner authorized pre-launch simplification. No commercial installations exist. Internal milestones do not require indefinite compatibility. Preserve deployed data until any separate reset authorization and protect future commercial upgrades.
+
+**H3 awaiting review.** The development guard now selects Next development files and checks effective driver targets. The [runbook](../DEPLOYMENT_AND_RUNBOOK.md#local-postgresql-development) starts with Docker PostgreSQL 17. The obsolete image reset is retired. The unchanged historical migration still refuses old metadata. No reset is authorized. Leave rollout, intake, prices, providers and trusted ingress independently gated.
+
+Evidence: four new development checks failed before correction, then all 17 passed. Eight isolated synthetic comparisons agreed with the installed Next development loader. All 597 unit tests, type checking, lint, the isolated build and private map guard passed. Disposable PostgreSQL image lifecycle passed 12 checks including migration refusal. Preflight covers startup only. Operators must confirm remote endpoint pairing. Physical verification remains NOT TESTED, including iPhone Notes and cursor visibility.
+
+### Historical G5 and desktop review
+
 - Owner desktop feedback after [#73](https://github.com/MA-Hosni/ClickMenu/pull/73) at d903244. Orders and Tables now share compact elapsed hours and minutes. The unpaid departure reason has a visible input boundary. The customer payment confirmation is centered at desktop widths (64rem and above) and remains bottom-aligned below that breakpoint. Recheck all three changes in EN, FR and AR. No changes to settlement eligibility or ticket transitions.
 
 **M06-G5 · Integrated acceptance preparation.** [G3](m06-g3/README.md) independently accepted and merged in [#71](https://github.com/MA-Hosni/ClickMenu/pull/71) at 3a30e9ca0e79374c746f797bf6c4520a141cea7a. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49934792989). [G4](m06-g4/README.md), including capture retention, was independently accepted and merged through [#72](https://github.com/MA-Hosni/ClickMenu/pull/72) at b042d3f99fcaae831ccfaf8275fe2d2cbe9c1a22. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49989450321).
@@ -11,7 +19,7 @@
 
 - [PR #73 follow-up](m06-g5/README.md#independent-review-follow-up) preserves the independently reviewed heading, layout and financial scenario. The runner now bounds subprocess and database work, coordinates response waits and checks that the viewer request sends the actual retired proof. The checklist incorporates G3 manual coverage and separate paid, reversed and unpaid fixtures.
 
-**Next action.** Engineering corrections at e9f24f4 were independently accepted. Complete the consolidated [owner checks](m06-g5/OWNER_CHECKS.md) and record results against the [inventory](m06-g5/ACCEPTANCE.md). Group B now explicitly checks Notes and cursor visibility above the iPhone keyboard. Physical verification remains NOT TESTED. S9, S10 and M06 remain open. Preserve M07 release gates, including live providers. M07 has not started.
+**Next action.** Independently review M06-H3 configuration safety after owner acceptance in principle of the H1 audit. H2A (version switching) is proposed only after H3 approval. H2B, H4 and H5 remain pending. Defer physical and mobile [owner checks](m06-g5/OWNER_CHECKS.md) until engineering work ends. Record them against the [inventory](m06-g5/ACCEPTANCE.md). S9, S10 and M06 remain open. Preserve all M07 gates. M07 has not started.
 
 ## Historical M06-G3 checkpoint · accepted in #71
 

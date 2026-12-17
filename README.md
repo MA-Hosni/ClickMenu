@@ -17,8 +17,8 @@ The package manifest specifies Next.js 16.4.6, React/React DOM 19.3.1, TypeScrip
 ## Local setup
 
 1. Install Node.js 26 and npm, then run `npm ci`.
-2. Copy `.env.example` to `.env.local` and configure the required values as described in [the deployment and runbook guide](docs/DEPLOYMENT_AND_RUNBOOK.md). Keep all credentials server-side. `npm run dev` allows loopback database hosts; remote development hosts must be listed exactly in `CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS` and use the exact `CLICKMENU_DEV_DATABASE_ALLOWED_NAME`. Do not use production databases for development.
-3. For Drizzle commands, configure `DATABASE_URL`. The app uses `DATABASE_URL_POOLED` with the default Neon driver. Local PostgreSQL mode instead uses `DATABASE_DRIVER=postgres` and `DATABASE_URL`, with `DATABASE_URL_POOLED` unset. See [database documentation](docs/DATABASE_SCHEMA.md).
+2. Use an isolated Docker PostgreSQL 17 instance published only on loopback. In a fresh checkout, copy `.env.example` to `.env` **only if absent** and replace the database placeholders. Follow the [local setup and optional profiles](docs/DEPLOYMENT_AND_RUNBOOK.md#local-postgresql-development). Never use production targets or commit secrets.
+3. Keep `DATABASE_DRIVER=postgres` and `DATABASE_URL` for local tools and runtime. Leave `DATABASE_URL_POOLED` unset. Check for conflicting shell or Next.js overrides first.
 4. Apply reviewed migrations with `npm run db:migrate` against the intended database.
 5. Initialize the singleton administrator password in a trusted interactive terminal with `npm run admin:password`.
 6. Start development with `npm run dev`.

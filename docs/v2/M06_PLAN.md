@@ -243,4 +243,4 @@ C8 independently accepted. [M06-F4](m06-f4/README.md) merged in [#68](https://gi
 
 [G5](m06-g5/README.md) names the homepage heading and hero from the restaurant identity when the tagline is blank. Two clean Chrome and PostgreSQL 17 journeys verified two rounds, one 23.200 TND settlement, zero outstanding, immutable History and immediate reuse. Former diners with a valid QR retain only the permitted shared view. No new blocker in this flow.
 
-**Next action.** Independently review the [inventory](m06-g5/ACCEPTANCE.md) and complete the [owner checks](m06-g5/OWNER_CHECKS.md). S9, S10 and M06 remain open. Preserve M07 release gates, including live providers. M07 has not started.
+**Next action.** Independently review M06-H3 configuration safety after owner acceptance in principle of the H1 audit. H2A (version switching) is proposed only after H3 approval. H2B, H4 and H5 remain pending. Defer physical and mobile [owner checks](m06-g5/OWNER_CHECKS.md) until engineering work ends. Record them against the [inventory](m06-g5/ACCEPTANCE.md). S9, S10 and M06 remain open. Preserve all M07 gates. M07 has not started.

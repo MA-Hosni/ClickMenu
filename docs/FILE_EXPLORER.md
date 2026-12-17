@@ -59,7 +59,7 @@ This guide points to current entry points and domain modules. Only App Router sp
 - `lib/legacy-restaurant-key.ts` contains the server-only temporary partition key used only by the legacy order store; remove it in the order persistence phase.
 - features/catalog/images/ owns image validation, upload handling, metadata persistence, and private object workflows; app/api/images/[id]/route.ts retrieves and serves image bytes. The generic S3 adapter remains in lib/s3-storage.ts.
 - features/tables/table-operations.ts validates and hashes public table tokens; features/tables/table-store.ts resolves only active tables and persists table records. Admin table APIs require the existing administrator session. Rotation recovery encrypts the most recent token using the server-only TABLE_QR_RECOVERY_KEY.
-- `scripts/migrate-menu-images-to-s3.mjs` verifies legacy base64 images and deterministic private S3 objects for an older database; the clean initial schema does not migrate legacy image bytes.
+- `scripts/migrate-menu-images-to-s3.mjs` only reports that transfer is retired and exits unsuccessfully. Fresh installations require no image transfer or reset.
 - db/schema.ts defines tables; timestamped SQL migrations and snapshots are under drizzle/.
 
 ## Shared styling and utilities
