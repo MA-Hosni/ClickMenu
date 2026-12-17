@@ -473,7 +473,7 @@ export default function Settlement({
                     {copy.reason}
                     <Input
                       dir="auto"
-                      className="min-h-11 w-full min-w-0 rounded-md border border-admin-control bg-admin-surface px-3 py-2 text-base text-admin-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent"
+                      className="min-h-11 w-full min-w-0 rounded-md border border-admin-muted bg-admin-surface px-3 py-2 text-base text-admin-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent"
                       disabled={busy}
                       maxLength={500}
                       value={reason}

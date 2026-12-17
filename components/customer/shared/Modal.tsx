@@ -61,7 +61,7 @@ export default function Modal({
           showCloseButton={false}
           closeLabel={closeLabel}
           className={compact
-            ? "top-auto! bottom-0! h-auto! max-h-dvh w-[min(27rem,100%)] max-w-none! overflow-y-auto! rounded-t-2xl! border-0! bg-background! text-foreground! shadow-none!"
+            ? "max-lg:top-auto! max-lg:bottom-0! max-lg:h-auto! max-lg:max-h-dvh max-lg:rounded-t-2xl! lg:inset-0! lg:m-auto! lg:h-fit! lg:max-h-[calc(100dvh-2rem)]! lg:rounded-2xl! lg:animate-none! w-[min(27rem,100%)] max-w-none! overflow-y-auto! border-0! bg-background! text-foreground! shadow-none!"
             : "h-dvh max-h-dvh w-[min(500px,100%)] max-w-none! overflow-y-auto! rounded-none! border-0! bg-background! text-foreground! shadow-none!"}
         >
           <SheetTitle render={<span />} className="sr-only">{label}</SheetTitle>

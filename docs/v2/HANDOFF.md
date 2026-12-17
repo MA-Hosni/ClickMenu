@@ -2,7 +2,7 @@
 
 ## Live checkpoint
 
-- Owner desktop feedback after [#73](https://github.com/MA-Hosni/ClickMenu/pull/73) at d903244. Orders and Tables now share compact elapsed hours and minutes. The unpaid departure reason has a visible input boundary. Recheck both screens in EN, FR and AR. Investigate the reported post-rejection retry state separately. No changes to settlement eligibility or ticket transitions.
+- Owner desktop feedback after [#73](https://github.com/MA-Hosni/ClickMenu/pull/73) at d903244. Orders and Tables now share compact elapsed hours and minutes. The unpaid departure reason has a visible input boundary. The customer payment confirmation is centered at desktop widths (64rem and above) and remains bottom-aligned below that breakpoint. Recheck all three changes in EN, FR and AR. No changes to settlement eligibility or ticket transitions.
 
 **M06-G5 · Integrated acceptance preparation.** [G3](m06-g3/README.md) independently accepted and merged in [#71](https://github.com/MA-Hosni/ClickMenu/pull/71) at 3a30e9ca0e79374c746f797bf6c4520a141cea7a. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49934792989). [G4](m06-g4/README.md), including capture retention, was independently accepted and merged through [#72](https://github.com/MA-Hosni/ClickMenu/pull/72) at b042d3f99fcaae831ccfaf8275fe2d2cbe9c1a22. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49989450321).
 

@@ -7545,6 +7545,14 @@ for (const args of paidScreens) {
     await expect(dialog.locator("[data-modal-inner]")).toBeFocused()
     await expect(dialog.locator("button")).toHaveCount(2)
     await expect(dialog.locator(".money,article,a")).toHaveCount(0)
+    const box = await dialog.boundingBox()
+    const viewport = page.viewportSize()
+    if (w >= 1024) {
+      assert.ok(Math.abs(box.x + box.width / 2 - viewport.width / 2) <= 1, "payment centered horizontally")
+      assert.ok(Math.abs(box.y + box.height / 2 - viewport.height / 2) <= 1, "payment centered vertically")
+    } else {
+      assert.ok(Math.abs(box.y + box.height - viewport.height) <= 1, "payment anchored to bottom")
+    }
     await noPageOverflow(page)
     assert.equal(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth), 0)
     for (const [key, target] of [
