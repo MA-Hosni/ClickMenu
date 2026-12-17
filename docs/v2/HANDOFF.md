@@ -9,7 +9,7 @@
 
 - [PR #73 follow-up](m06-g5/README.md#independent-review-follow-up) preserves the independently reviewed heading, layout and financial scenario. The runner now bounds subprocess and database work, coordinates response waits and checks that the viewer request sends the actual retired proof. The checklist incorporates G3 manual coverage and separate paid, reversed and unpaid fixtures.
 
-**Next action.** Independently review the [inventory](m06-g5/ACCEPTANCE.md) and complete the consolidated [owner checks](m06-g5/OWNER_CHECKS.md). S9, S10 and M06 remain open. Preserve M07 release gates, including live providers. M07 has not started.
+**Next action.** Engineering corrections at e9f24f4 were independently accepted. Complete the consolidated [owner checks](m06-g5/OWNER_CHECKS.md) and record results against the [inventory](m06-g5/ACCEPTANCE.md). Group B now explicitly checks Notes and cursor visibility above the iPhone keyboard. Physical verification remains NOT TESTED. S9, S10 and M06 remain open. Preserve M07 release gates, including live providers. M07 has not started.
 
 ## Historical M06-G3 checkpoint · accepted in #71
 
