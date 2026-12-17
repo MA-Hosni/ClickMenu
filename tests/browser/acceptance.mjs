@@ -91,6 +91,46 @@ export function registerAcceptance({
   historyFixture,
 }) {
   if (!process.env.CLICKMENU_G3) {
+    for (const [lang, translated] of Object.entries({
+      en: "Good food. Slow mornings.",
+      fr: "Bien manger. Prendre le temps.",
+      ar: "طعام طيب. صباح هادئ.",
+    })) {
+      test("G5 heading and named restaurant region " + lang, async ({ isolated }) => {
+        await publicAssets(isolated.context)
+        for (const [mode, name] of Object.entries({
+          home: translated,
+          custom: "Café du matin",
+          lines: "Café قهوة",
+          normal: "Café Olive",
+          blank: "Café Olive",
+          identity: "La Maison des Oliviers · مطعم الزيتونة في المدينة العتيقة",
+          arabic: "مطعم الزيتونة في قلب المدينة العتيقة للمأكولات التونسية التقليدية",
+        })) {
+          const { page } = await discovery(isolated, lang, 375, 820, mode, "/")
+          const heading = page.getByRole("heading", { level: 1 })
+          const hero = page.locator("[aria-labelledby=hero-title]")
+          await expect(heading).toHaveCount(1)
+          if (process.env.CLICKMENU_G5) {
+            console.log(lang, mode, (await hero.ariaSnapshot()).split("\n").slice(0, 2))
+            for (const [width, height] of [phones[0], phones[1], [1280, 940]]) {
+              await page.setViewportSize({ width, height })
+              for (const scale of ["100%", "200%"]) {
+                await page.evaluate((s) => document.documentElement.style.fontSize = s, scale)
+                await ready(page)
+                expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+                if (mode === "normal" && width === 375 && scale === "100%") await shot(page, "blank-" + lang)
+              }
+            }
+          }
+          await expect(heading).toHaveAccessibleName(name)
+          await expect(hero).toHaveAccessibleName(name)
+          await hero.locator("a").press("Enter")
+          await expect(page.locator("#menu")).toBeInViewport()
+          await page.close()
+        }
+      })
+    }
     test("Homepage keyboard entry reaches the local menu", async ({ isolated }) => {
       await publicAssets(isolated.context)
       const { page } = await discovery(isolated, "ar", 320, 720, "home", "/")

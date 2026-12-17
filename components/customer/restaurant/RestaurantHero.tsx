@@ -28,14 +28,14 @@ export default function RestaurantHero({
           className="text-[clamp(3.875rem,6.7vw,6.375rem)] [@media(max-width:1100px)]:text-[min(4.5rem,6.6vw)] [@media(max-width:760px)]:text-[clamp(2.5rem,12vw,4.375rem)] [@media(max-width:760px)]:tracking-[-0.04em] arabic:tracking-[normal] french:text-[clamp(2.25rem,4.8vw,4.75rem)] french:[@media(max-width:760px)]:text-[clamp(1.875rem,9.5vw,3.875rem)]"
           data-reveal
         >
-          {heroText.split("\n").map((line, index) => (
+          {heroText.trim() ? heroText.split("\n").map((line, index) => (
             <span
               key={index}
               className="block wrap-anywhere [@media(max-width:760px)]:whitespace-normal"
             >
               {line}
             </span>
-          ))}
+          )) : <span className="sr-only whitespace-normal! wrap-anywhere">{restaurantName}</span>}
         </h1>
         <p
           className="max-w-77.5 mt-7.5 text-[1rem] leading-[1.75] [@media(max-width:760px)]:max-w-82.5 [@media(max-width:760px)]:mt-5 [@media(max-width:760px)]:leading-[1.7]"
