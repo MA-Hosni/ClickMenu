@@ -469,10 +469,11 @@ export default function Settlement({
               {review.eligible && review.outstanding > 0 && (
                 <details>
                   <summary className="cursor-pointer py-3 font-medium">{copy.unpaid}</summary>
-                  <label>
+                  <label className="my-2 grid min-w-0 gap-2">
                     {copy.reason}
                     <Input
-                      className="my-2 min-h-11"
+                      dir="auto"
+                      className="min-h-11 w-full min-w-0 rounded-md border border-admin-muted bg-admin-surface px-3 py-2 text-base text-admin-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent"
                       disabled={busy}
                       maxLength={500}
                       value={reason}

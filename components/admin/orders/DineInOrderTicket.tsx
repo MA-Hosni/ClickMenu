@@ -1,5 +1,6 @@
 "use client";
 
+import { formatElapsed } from "../../../features/admin/i18n/elapsed";
 import { Button } from "@/components/ui/button";
 
 import { useRef, useState } from "react";
@@ -71,7 +72,7 @@ export default function DineInOrderTicket({
           {isNew && <span className="bg-admin-attention-bg px-1 text-admin-attention-ink">{t.dineInOrderNew}</span>}
         </span>
         <span className="flex items-center justify-end gap-1 font-semibold tabular-nums">
-          {checkedAt && createdAt && <span>{Math.max(0, Math.floor((checkedAt - createdAt.getTime()) / 60000))} {t.elapsedMinutes}</span>}
+          {checkedAt && createdAt && <bdi>{formatElapsed(checkedAt - createdAt.getTime(), language)}</bdi>}
           <ChevronRight className="rtl:rotate-180" size={16} aria-hidden />
         </span>
         <span className="col-span-2 flex flex-wrap items-center justify-between gap-x-2 text-[0.8125rem] text-admin-muted">
