@@ -1,0 +1,417 @@
+import { expect as playwrightExpect } from "@playwright/test"
+import path from "node:path"
+import assert from "node:assert/strict"
+
+// Cold Next development routes may compile during the first protected read.
+const expect = playwrightExpect.configure({ timeout: 30000 })
+
+export async function visit({
+  browser,
+  baseURL,
+  pool,
+  table,
+  password,
+  output,
+  step,
+}) {
+  const posts = []
+  const count = (route) => posts.filter((p) => p === route).length
+  const verifyCounts = (orders, bill, payment) => {
+    assert.equal(count("/api/dine-in/orders"), orders)
+    assert.equal(count("/api/dine-in/session"), bill)
+    assert.equal(count("/api/admin/settlement"), payment)
+  }
+
+  async function open(staff = false) {
+    const context = await browser.newContext({
+      baseURL,
+      serviceWorkers: "block",
+      reducedMotion: "reduce",
+      viewport: staff
+        ? { width: 1280, height: 900 }
+        : { width: 390, height: 844 },
+    })
+    await context.route("**/*", (route) =>
+      new URL(route.request().url()).origin === baseURL
+        ? route.continue()
+        : route.abort()
+    )
+    const page = await context.newPage()
+    page.setDefaultTimeout(45000)
+    page.setDefaultNavigationTimeout(60000)
+    page.on("request", (req) => {
+      if (req.method() === "POST") posts.push(new URL(req.url()).pathname)
+    })
+    page.on("response", (res) => {
+      if (res.status() >= 400)
+        console.log("HTTP", res.status(), res.request().resourceType())
+    })
+    return page
+  }
+  const customer = await open(),
+    staff = await open(true)
+  const go = async (page, url) => {
+    await page.goto(url, { waitUntil: "domcontentloaded" })
+  }
+  const button = (page, name) =>
+    page.getByRole("button", { name, exact: typeof name === "string" })
+  const click = async (page, name) => {
+    await button(page, name).click()
+  }
+  const shot = async (page, name) => {
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      await new Promise((r) =>
+        requestAnimationFrame(() => requestAnimationFrame(r))
+      )
+    })
+    await page.screenshot({
+      path: path.join(output, name + ".jpg"),
+      animations: "disabled",
+      quality: 86,
+    })
+  }
+  const dialog = (page) =>
+    page === staff
+      ? page.locator('[data-slot="sheet-content"]')
+      : page.getByRole("dialog").last()
+  const amount = (page, value) => expect(page).toContainText(value + " TND")
+  const item = (page, name) =>
+    page.locator("#menu article").filter({ hasText: name })
+  const tea = async (page) =>
+    item(page, "Mint tea").getByRole("button").last().click()
+  const entry = "/t/" + table
+  step("Homepage")
+  await go(customer, "/")
+  await expect(
+    customer.getByRole("heading", { level: 1 })
+  ).toHaveAccessibleName("Café Olive")
+  await shot(customer, "01-home")
+  await customer.locator("[aria-labelledby=hero-title] a").click()
+  await expect(customer.locator("#menu")).toBeInViewport()
+  step("Table menu")
+  await go(customer, entry)
+  await expect(item(customer, "Shakshuka")).toBeVisible()
+  await expect(customer.locator("body")).toContainText("You’re at table 5")
+  await expect(item(customer, "Shakshuka").getByRole("button")).toHaveCount(2)
+  await expect(customer.locator("header")).toContainText("Café Olive")
+  await shot(customer, "02-menu")
+  step("Options")
+  await item(customer, "Shakshuka").getByRole("button").last().click()
+  await dialog(customer)
+    .getByRole("checkbox", { name: /Olives/ })
+    .check()
+  await click(customer, /Increase/)
+  await amount(dialog(customer), "14.800")
+  await shot(customer, "03-options")
+  await click(customer, /Add to order/)
+  await tea(customer)
+  step("Cart")
+  await click(customer, /View order/)
+  await amount(dialog(customer), "19.000")
+  await shot(customer, "04-cart")
+  step("Order")
+  await click(customer, "Place dine-in order")
+  await expect(
+    customer.getByRole("heading", { name: "Order received" })
+  ).toBeVisible()
+  verifyCounts(1, 0, 0)
+  const first = (
+    await pool.query(
+      "SELECT visit_id,total_millimes::int AS amount,status FROM dine_in_orders"
+    )
+  ).rows
+  assert.ok(
+    first.length === 1 &&
+      first[0].amount === roundOne &&
+      first[0].status === "pending"
+  )
+  await shot(customer, "05-received")
+  await click(customer, "I saved the tracking link")
+  await expect(dialog(customer)).toContainText("Retry details were removed")
+  await click(customer, "Order something else")
+  await expect(dialog(customer)).toBeHidden()
+  step("Login")
+  await go(staff, "/admin/login")
+  const field = staff.locator("input[type=password]")
+  await field.fill(password)
+  assert.ok((await field.inputValue()) === password)
+  const login = staff.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/auth/login"
+  )
+  await click(staff, "Sign in")
+  assert.ok((await login).ok())
+  await staff.waitForURL("**/admin/tables")
+  await expect(staff.locator("[data-service-table]")).toBeVisible()
+  step("Staff orders")
+  await go(staff, "/admin/orders")
+  await expect(button(staff, "Confirm order")).toBeVisible()
+  const ticket = staff
+    .getByRole("listitem")
+    .filter({ hasText: "Shakshuka" })
+    .first()
+  for (const text of ["Olives", "Mint tea", "19.000 TND"])
+    await expect(ticket).toContainText(text)
+  await expect(ticket).toContainText("Table 5")
+  await amount(ticket, "14.800")
+  await shot(staff, "06-queue")
+  await click(staff, "Confirm order")
+  await expect(button(staff, "Start preparing")).toBeVisible()
+  await shot(staff, "07-confirm")
+  await click(staff, "Start preparing")
+  await click(staff, "Mark as done")
+  step("Status")
+  await expect(button(staff, "Mark as done")).toHaveCount(0)
+  await go(customer, entry)
+  await click(customer, "Orders")
+  await expect(dialog(customer)).toContainText("Order complete")
+  await amount(dialog(customer), "19.000")
+  await shot(customer, "08-status")
+  step("Second order")
+  await customer.keyboard.press("Escape")
+  await tea(customer)
+  await click(customer, /Cart/)
+  await amount(dialog(customer), "4.200")
+  await shot(customer, "09-second")
+  await click(customer, "Place dine-in order")
+  await expect(
+    customer.getByRole("heading", { name: "Order received" })
+  ).toBeVisible()
+  await click(customer, "I saved the tracking link")
+  await expect(dialog(customer)).toContainText("Retry details were removed")
+  await customer.keyboard.press("Escape")
+  verifyCounts(2, 0, 0)
+  const second = (
+    await pool.query(
+      "SELECT visit_id,total_millimes::int AS amount FROM dine_in_orders WHERE status='pending'"
+    )
+  ).rows
+  assert.ok(
+    second.length === 1 &&
+      second[0].visit_id === first[0].visit_id &&
+      second[0].amount === teaPrice
+  )
+  step("Second ticket")
+  await go(staff, "/admin/orders")
+  await amount(
+    staff.getByRole("listitem").filter({ hasText: "Mint tea" }).first(),
+    "4.200"
+  )
+  await click(staff, "Confirm order")
+  await click(staff, "Start preparing")
+  await click(staff, "Mark as done")
+  await expect(button(staff, "Mark as done")).toHaveCount(0)
+  step("Request bill")
+  await go(customer, entry)
+  await click(customer, "Bill")
+  await amount(dialog(customer), "23.200")
+  await click(customer, "Request bill")
+  await expect(dialog(customer)).toContainText("Bill requested")
+  verifyCounts(2, 1, 0)
+  await expect(dialog(customer).getByRole("heading", { level: 3 })).toHaveCount(
+    2
+  )
+  await shot(customer, "10-bill")
+  step("Settle")
+  await go(staff, "/admin/tables")
+  await staff.locator("[data-service-table]").press("Enter")
+  await expect(button(staff, "Card")).toBeVisible({ timeout: 18000 })
+  await amount(dialog(staff), "23.200")
+  await expect(dialog(staff)).toContainText("Shakshuka")
+  await expect(
+    dialog(staff).getByText("Mint tea", { exact: true })
+  ).toHaveCount(2)
+  assert.equal((await pool.query("SELECT id FROM payments")).rowCount, 0)
+  await shot(staff, "11-settle")
+  await click(staff, "Card")
+  await expect(button(staff, /Record payment and close.*Table 5.*23\.200 TND.*Card/)).toBeVisible()
+  await click(staff, /Record payment and close.*Table 5.*23\.200 TND.*Card/)
+  step("Payment")
+  await expect(
+    customer.getByRole("heading", { name: "Payment received." })
+  ).toBeVisible({ timeout: 35000 })
+  await shot(customer, "12-paid")
+  await dialog(customer).getByText("Close", { exact: true }).click()
+  await expect(dialog(customer)).toBeHidden()
+  verifyCounts(2, 1, 1)
+  const original = await verifyLedger(pool, false)
+  assert.ok(original === first[0].visit_id)
+  step("History")
+  await go(staff, "/admin/history")
+  const record = staff.locator("[data-visit]")
+  await amount(record, "23.200")
+  assert.ok((await record.getAttribute("data-visit")) === original)
+  await expect(record.locator("bdi").first()).toHaveText("5")
+  await shot(staff, "13-history")
+  await record.click()
+  await expect(dialog(staff)).toContainText("Olives")
+  const receipt = async () => {
+    for (const text of [
+      "Shakshuka",
+      "Olives",
+      "Mint tea",
+      "Paid",
+      "Card",
+      "Closed",
+      "0.000 TND",
+      "14.800 TND",
+    ])
+      await expect(dialog(staff)).toContainText(text)
+    for (const label of ["Final amount", "Net collected"])
+      await amount(
+        dialog(staff).getByText(label, { exact: true }).locator(".."),
+        "23.200"
+      )
+  }
+  await receipt()
+  await shot(staff, "14-receipt")
+  step("Turnover")
+  const next = await open()
+  await go(next, entry)
+  await expect(item(next, "Mint tea").getByRole("button")).toHaveCount(2)
+  await expect(button(next, /View order|Orders|Bill|Receipt/)).toHaveCount(0)
+  await shot(next, "15-fresh")
+  await tea(next)
+  await click(next, /View order/)
+  await amount(dialog(next), "4.200")
+  await expect(dialog(next).locator("article")).toHaveCount(1)
+  await dialog(next).locator("textarea").fill("Synthetic private marker")
+  await click(next, "Place dine-in order")
+  await expect(
+    next.getByRole("heading", { name: "Order received" })
+  ).toBeVisible()
+  step("Retired proof")
+  const read = customer.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/dine-in/context" && r.ok()
+  )
+  await go(customer, entry)
+  const view = await (await read).json()
+  assert.ok(
+    view.state === "other" &&
+      !view.claim &&
+      view.session.rounds.length === 1 &&
+      !view.session.rounds[0].cancel
+  )
+  assert.ok(!JSON.stringify(view).includes("Synthetic private marker"))
+  await expect(button(customer, "Orders")).toBeVisible()
+  await click(customer, "Orders")
+  await expect(dialog(customer)).toContainText("Another device")
+  await amount(dialog(customer), "4.200")
+  await expect(dialog(customer)).not.toContainText("Synthetic private marker")
+  await expect(
+    button(customer, /Cancel this order|Request bill|Cart|Receipt/)
+  ).toHaveCount(0)
+  await go(staff, "/admin/history")
+  await expect(record).toHaveCount(1)
+  assert.ok((await record.getAttribute("data-visit")) === original)
+  await record.click()
+  await receipt()
+  verifyCounts(3, 1, 1)
+  await verifyLedger(pool, true)
+  assert.equal(
+    (
+      await pool.query(
+        "SELECT id FROM dine_in_orders WHERE customer_notes=$1 AND status='pending'",
+        ["Synthetic private marker"]
+      )
+    ).rowCount,
+    1
+  )
+  assert.equal(count("/api/auth/login"), 1)
+  assert.equal(count("/api/admin/operations"), 6)
+  console.log(
+    "Paid visit: 2 orders, 1 bill request, 1 card payment, 23200 millimes. Fresh visit: 1 pending order."
+  )
+}
+
+// Independent expectations in millimes. No catalog or API reads feed these totals.
+const eggs = 6800 + 600
+const teaPrice = 4200
+const roundOne = eggs * 2 + teaPrice
+const total = roundOne + teaPrice
+
+async function verifyLedger(pool, afterReuse) {
+  const { rows: orders } =
+    await pool.query(`SELECT visit_id, table_id, table_label_snapshot, status, total_millimes::int AS amount
+    FROM dine_in_orders ORDER BY created_at,id`)
+  assert.equal(orders.length, afterReuse ? 3 : 2)
+  const first = orders[0].visit_id
+  assert.ok(
+    first &&
+      orders.every(
+        (o) =>
+          o.table_id === orders[0].table_id && o.table_label_snapshot === "5"
+      )
+  )
+  assert.ok(orders[1].visit_id === first)
+  assert.deepEqual(
+    orders.slice(0, 2).map((o) => [o.status, o.amount]),
+    [
+      ["completed", roundOne],
+      ["completed", teaPrice],
+    ]
+  )
+  if (afterReuse)
+    assert.ok(
+      orders[2].visit_id &&
+        orders[2].visit_id !== first &&
+        orders[2].amount === teaPrice &&
+        orders[2].status === "pending"
+    )
+  const { rows: visits } = await pool.query(
+    "SELECT id,state,closed_at,requested_at FROM table_visits"
+  )
+  assert.equal(visits.length, afterReuse ? 2 : 1)
+  const closed = visits.find((v) => v.id === first)
+  assert.ok(
+    closed?.state === "closed" &&
+      closed.requested_at &&
+      Number(closed.closed_at) >= Number(closed.requested_at)
+  )
+  if (afterReuse)
+    assert.ok(
+      visits.some((v) => v.id === orders[2].visit_id && v.state === "open")
+    )
+  const { rows: lines } = await pool.query(
+    `SELECT product_name_snapshot AS name,quantity,unit_price_millimes::int AS unit,
+    line_subtotal_millimes::int AS amount,option_snapshots AS options FROM dine_in_order_items WHERE visit_id=$1 ORDER BY unit_price_millimes`,
+    [first]
+  )
+  assert.deepEqual(
+    lines.map((l) => [
+      l.name,
+      l.quantity,
+      l.unit,
+      l.amount,
+      l.options.map((o) => [o.name, o.priceAdjustmentMillimes]),
+    ]),
+    [
+      ["Mint tea", 1, teaPrice, teaPrice, []],
+      ["Mint tea", 1, teaPrice, teaPrice, []],
+      ["Shakshuka", 2, eggs, 2 * eggs, [["Olives", 600]]],
+    ]
+  )
+  const { rows: payments } = await pool.query(
+    "SELECT visit_id,amount_millimes::int AS amount,method FROM payments"
+  )
+  assert.ok(
+    payments.length === 1 &&
+      payments[0].visit_id === first &&
+      payments[0].method === "card" &&
+      payments[0].amount === total
+  )
+  assert.equal(
+    (await pool.query("SELECT * FROM payment_reversals")).rowCount,
+    0
+  )
+  const { rows: allocated } = await pool.query(
+    `SELECT quantity,unit_millimes::int AS unit,total_millimes::int AS amount
+    FROM payment_items WHERE visit_id=$1 ORDER BY unit_millimes`,
+    [first]
+  )
+  assert.deepEqual(
+    allocated,
+    lines.map(({ quantity, unit, amount }) => ({ quantity, unit, amount }))
+  )
+  return first
+}

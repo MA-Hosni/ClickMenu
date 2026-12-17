@@ -2,10 +2,12 @@
 
 ## Live checkpoint
 
-**M06-G4 · Customer cart and homepage corrections.** [G3](m06-g3/README.md) independently accepted and merged in [#71](https://github.com/MA-Hosni/ClickMenu/pull/71) at 3a30e9ca0e79374c746f797bf6c4520a141cea7a. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49934792989). The [four G4 product corrections](m06-g4/README.md) were independently accepted at aad0649. [PR #72](https://github.com/MA-Hosni/ClickMenu/pull/72) remains open for review of [audit capture retention](m06-g3/README.md#reproduction).
+**M06-G5 · Integrated acceptance preparation.** [G3](m06-g3/README.md) independently accepted and merged in [#71](https://github.com/MA-Hosni/ClickMenu/pull/71) at 3a30e9ca0e79374c746f797bf6c4520a141cea7a. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49934792989). [G4](m06-g4/README.md), including capture retention, was independently accepted and merged through [#72](https://github.com/MA-Hosni/ClickMenu/pull/72) at b042d3f99fcaae831ccfaf8275fe2d2cbe9c1a22. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49989450321).
 
 - The original [G3 audit](m06-g3/ACCEPTANCE.md) retains the asset-backed 26/27 result. Repeated against G4 it passed 27/27. Obstructed footer targets fell from 13/24 to 0/24 and the enlarged 320px action label grew from 0 to 163px in EN, FR and AR. The long-name homepage now fits 320px. Fallback line height is 19.5px at normal size and 39px at doubled root size.
-- **Next action.** Verify that reruns retain screenshots in separate ignored folders and preserve the published galleries. Keep S9, S10 and M06 open through independent approval and [manual verification](m06-g3/MANUAL_CHECKS.md). M07 remains unopened. Keep the continuous two-browser database journey, native device and assistive checks, live-provider evidence and all existing M07 gates outstanding.
+- [G5](m06-g5/README.md) names the homepage heading and hero from the restaurant identity when the tagline is blank. Two clean Chrome and PostgreSQL 17 journeys verified two rounds, one 23.200 TND settlement, zero outstanding, immutable History and immediate reuse. Former diners with a valid QR retain only the permitted shared view. No new blocker in this flow.
+
+**Next action.** Independently review the [inventory](m06-g5/ACCEPTANCE.md) and complete the [owner checks](m06-g5/OWNER_CHECKS.md). S9, S10 and M06 remain open. Preserve M07 release gates, including live providers. M07 has not started.
 
 ## Historical M06-G3 checkpoint · accepted in #71
 
