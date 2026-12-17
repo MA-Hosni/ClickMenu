@@ -26,6 +26,7 @@ test("each explicit audit keeps separate images outside temporary Playwright out
     CLICKMENU_G2: ["before", "after", "matrix"],
     CLICKMENU_G3: ["journey", "display", "matrix"],
     CLICKMENU_G4: ["after"],
+    CLICKMENU_G5: ["heading"],
   })) {
     for (const mode of modes) {
       const env = { [key]: mode };

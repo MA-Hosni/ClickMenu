@@ -20,6 +20,7 @@
     "test:browser:checkout": "node tests/browser/run-checkout.mjs",
     "test:e2e:smoke": "node tests/e2e/run-smoke.mjs",
     "test:e2e:app-health": "node tests/e2e/run-app-health.mjs",
+    "test:e2e:visit": "node --import ./tests/support/next-server-only.mjs tests/e2e/run-visit.mjs",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "admin:password": "node scripts/admin-password.mjs",
