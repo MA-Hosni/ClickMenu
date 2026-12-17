@@ -124,13 +124,30 @@ Long identities, enlarged RTL and the missing toast image reveal separate homepa
 
 ## Reproduction
 
-Use installed dependencies and local Chrome. Run `npm run test:browser:checkout` with exactly one PowerShell environment setting per process. Unset it afterward. Capture modes overwrite only the named G3 images. Use a clean checkout. Historical G1 files are unchanged.
+Use installed dependencies and local Chrome. From the repository root select one mode per process. For example, run the journey in PowerShell with the following commands.
+
+```powershell
+$env:CLICKMENU_G3 = "journey"
+try { npm run test:browser:checkout } finally { Remove-Item Env:CLICKMENU_G3 }
+```
+
+On Linux use `CLICKMENU_G3=journey npm run test:browser:checkout`. Substitute the variable and value for the desired audit. The runner prints the absolute **Audit screenshots** directory before Playwright starts. Open that folder in an image viewer after exit. Each capture run gets a fresh ignored `audit-captures/<mode>-<suffix>/` folder at the repository root. A failed run may contain partial results. Check the exit status before using them.
+
+| Setting | Persistent JPEG folder prefix |
+|---|---|
+| CLICKMENU_G1_AUDIT=1 | g1- |
+| CLICKMENU_G2=before, after or matrix | g2-before-, g2-after- or g2-matrix- |
+| CLICKMENU_G3=journey, display or matrix | g3-journey-, g3-display- or g3-matrix- |
+| CLICKMENU_G4=after | g4-after- |
+| Default suite or G2, G3 or G4 check | None |
+
+Only requested JPEGs persist. Playwright results, traces, browser profiles and the fixture workspace remain temporary. Remove individual local capture folders when finished. The original galleries reflect their historical commits. Current reruns leave all published G1–G4 images untouched. To publish new evidence, inspect the synthetic images for privacy and readability, copy only selected files under new names to the appropriate evidence directory, link them with their fixture and measurements, and review the staged diff.
 
 | CLICKMENU_G3 value | Purpose |
 |---|---|
 | journey | Hero, fallback, footer geometry, bill, paid, staff, queue and collection. Report arrays use CSS pixels. |
 | display | Disposable Chrome page zoom profiles and installed Playwright Firefox/WebKit. Requires those browser binaries. |
-| matrix | Run the integrated audit with repository fonts and local hero images. Publish selected images, keep others in test output. |
-| check | Run all G2 assertions with the same assets. Expect the isolated French failure until G3-01 is corrected. |
+| matrix | Run the integrated audit with repository fonts and local hero images. Retain all matrix captures locally. |
+| check | Run all G2 assertions with the same assets. The historical G3 result was 26/27. G4 corrected the French footer and passed 27/27. |
 
 [Harness](../../../tests/browser/acceptance.mjs) · [Matrix](../../../tests/browser/integrated-quality.mjs) · [G2 assertions](../../../tests/browser/quality-regressions.mjs). The routine run has no audit flag. It adds an Arabic homepage keyboard smoke test. For the original comparison use CLICKMENU_G2=check and separately CLICKMENU_G2=matrix.

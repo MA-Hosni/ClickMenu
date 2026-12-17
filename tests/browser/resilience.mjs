@@ -1,4 +1,4 @@
-import { fileURLToPath } from "node:url"
+import { capturePath } from "./audit-captures.mjs"
 import { ready, publicAssets } from "./acceptance.mjs"
 
 const mode = process.env.CLICKMENU_G4
@@ -13,7 +13,7 @@ const labels = { en: "View order", fr: "Voir la commande", ar: "عرض الطل�
 async function capture(page, name) {
   if (mode !== "after") return
   await page.screenshot({
-    path: fileURLToPath(new URL("../../docs/v2/m06-g4/" + mode + "-" + name + ".jpg", import.meta.url)),
+    path: capturePath(mode + "-" + name),
     animations: "disabled",
     quality: 84,
   })

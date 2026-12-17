@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { generateCheckoutFixture } from "./fixture-project.mjs";
 import { createRunnerCleanup, installRunnerSignalHandlers } from "./runner-lifecycle.mjs";
 import { createPlaywrightInvocation } from "./runner-arguments.mjs";
+import { createCaptureDirectory } from "./audit-captures.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const workspaceName = `.checkout-browser-runtime-${randomUUID()}`;
@@ -175,6 +176,12 @@ try {
     safeEnvironment.CLICKMENU_G2 = quality;
     invocation.args.push("--grep", quality === "matrix" ? "G1 audit" : "G2 ");
   }
+  const captures = await createCaptureDirectory(repositoryRoot, safeEnvironment);
+  if (captures) {
+    safeEnvironment.CLICKMENU_CAPTURE_DIR = captures;
+    console.log(`Audit screenshots: ${captures}`);
+  }
+  failIfInterrupted();
   const browserTests = spawnOwned(process.execPath, [
     path.join(repositoryRoot, "node_modules", "@playwright", "test", "cli.js"),
     ...invocation.args,

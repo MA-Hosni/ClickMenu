@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { fileURLToPath } from "node:url"
+import { capturePath } from "./audit-captures.mjs"
 import { publicAssets } from "./acceptance.mjs"
 
 const phase = process.env.CLICKMENU_G2
@@ -9,7 +9,7 @@ async function capture(page, name) {
   await page.screenshot({
     animations: "disabled",
     quality: 85,
-    path: fileURLToPath(new URL("../../docs/v2/m06-g2/" + phase + "-" + name + ".jpg", import.meta.url)),
+    path: capturePath(phase + "-" + name),
   })
 }
 

@@ -1,6 +1,6 @@
 # M06-G4 · Customer cart, footer and homepage
 
-The [G3 audit](../m06-g3/FINDINGS.md) was independently accepted and merged in #71. All four P2 corrections have local regression evidence and await independent review. S9, S10 and M06 remain open.
+The [G3 audit](../m06-g3/FINDINGS.md) was independently accepted and merged in #71. All four P2 corrections were independently accepted. The capture lifecycle follow-up on [PR #72](https://github.com/MA-Hosni/ClickMenu/pull/72) awaits re-review. S9, S10 and M06 remain open.
 
 ## Results
 
@@ -60,9 +60,15 @@ Chrome profile zoom with visual viewport scale 1 gave [100%](../m06-g3/chromium1
 
 Run `npm run test:browser:checkout` with one environment setting at a time. [Resilience tests](../../../tests/browser/resilience.mjs) use the local DM Sans and editorial fonts, decoded photos and synthetic catalogs.
 
-- The default suite includes representative G4 checks and the real-asset G2 footer regression. `CLICKMENU_G4=check` runs 19 focused tests. `CLICKMENU_G4=after` captures corrected examples.
+- The default suite includes representative G4 checks and the real-asset G2 footer regression. `CLICKMENU_G4=check` runs 19 focused tests. `CLICKMENU_G4=after` saves corrected JPEGs to a fresh ignored `audit-captures/g4-after-<suffix>/` folder. The runner prints its absolute path. The 200% Chrome rerun now stays with the other G3 display images. See [rerun and publication instructions](../m06-g3/README.md#reproduction).
 - Phone pairs are 320×720, 375×820, 390×844 and 430×900 at normal and doubled CSS root text. These are separate from Chrome zoom. The home matrix adds 768, 1024, 1280 and 1440 plus doubled 768. Five identities across three languages give 195 successful-image cases plus 18 failure cases.
 - `CLICKMENU_G2=check` and `CLICKMENU_G3=check` each passed 27 checks. G3 modes `journey`, `display` and `matrix` passed 23, 3 and 55 respectively. Across 119 integrated samples no document exceeded its viewport. At 375 the first menu item/action began at 288/404 in EN and FR and 298/414 in AR. First ticket/action measured 234/461 in EN and FR and 234/462 in AR.
 - Initial probes failed 12/12 on main. The first pass passed 8/12. Expanded runs passed 17/17, 18/18 and 19/19. Review the French footer and enlarged Arabic amount, switch languages, remove the last item and check both photo failures.
 
 Browser fixtures and disposable database tests provide separate evidence. A continuous two-browser database journey, physical safe areas and keyboards, speech, native sharing, printing and native-language review remain [manual or outstanding](../m06-g3/MANUAL_CHECKS.md). M07 release gates remain unchanged.
+
+## Independent review · screenshot retention
+
+At aad0649 a disposable export reproduced [the review finding](https://github.com/MA-Hosni/ClickMenu/pull/72#discussion_r4955412413). Journey and matrix produced no surviving screenshots. Display retained only chromium2.jpg in the G4 gallery, and G4 after wrote directly there too. Playwright removed the other captures with the temporary results.
+
+The [runner](../../../tests/browser/run-checkout.mjs) now creates a separate ignored directory for each explicit capture run. Post-exit checks found 35 journey, 119 matrix, five display and 22 G4 after JPEGs. Repeating display produced five files in a different directory and preserved the first set. Temporary results were removed. These are local rerun counts, independent of the curated gallery above.

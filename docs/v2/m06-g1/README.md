@@ -13,7 +13,7 @@ $env:CLICKMENU_G1_AUDIT = "1"
 try { npm run test:browser:checkout } finally { Remove-Item Env:CLICKMENU_G1_AUDIT }
 ```
 
-This regenerates the images in place. Review the diff before retaining changes. The recovered Tables view matched tables-en375 byte for byte and is linked twice instead of storing reconciled.jpg. The default browser suite runs separately. The opt-in suite records even failing geometry in AUDIT rows (name, record top, action top, document excess width, counts below 24 and 44 on either axis, total controls, direction). Passing means the scenario ran. Review the measurements separately.
+The original audit generated images in place. Current reruns save JPEGs in a fresh ignored `audit-captures/g1-<suffix>/` folder. See the [capture and publication policy](../m06-g3/README.md#reproduction). The recovered Tables view matched tables-en375 byte for byte and is linked twice instead of storing reconciled.jpg. The default browser suite runs separately. The opt-in suite records even failing geometry in AUDIT rows (name, record top, action top, document excess width, counts below 24 and 44 on either axis, total controls, direction). Passing means the scenario ran. Review the measurements separately.
 
 Real Next components with isolated synthetic data and intercepted network responses. No production requests. The primary matrix uses the F1 café and E1 six-ticket service fixtures, 15 December 2026 at 11:42 UTC, reduced motion, visible hydrated controls, document fonts ready and image decode attempted before capture. JPEG quality 83. Loading shots intentionally hold requests. This is component and interaction evidence. Database behavior is tested independently.
 

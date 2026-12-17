@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url"
 import assert from "node:assert/strict"
-import { chromium, firefox, webkit, test as auditTest } from "@playwright/test"
+import { chromium, firefox, webkit } from "@playwright/test"
+import { capturePath } from "./audit-captures.mjs"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
@@ -35,9 +36,7 @@ export async function ready(page) {
 async function shot(page, name) {
   await ready(page)
   await page.screenshot({
-    path: name === "chromium2"
-      ? fileURLToPath(new URL("../../docs/v2/m06-g4/" + name + ".jpg", import.meta.url))
-      : auditTest.info().outputPath(name + ".jpg"),
+    path: capturePath(name),
     animations: "disabled",
     quality: 84,
   })
