@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { cn } from "cn";
 import type { Catalog, Language, MenuItem } from "../../../lib/types";
@@ -61,6 +61,26 @@ export default function RestaurantPage({
   const shared = !!dineInCheckout.session;
   const orderingAvailable = !viewer && dineInMode && !dineInCheckout.paid && dineInCheckout.ready && !dineInCheckout.pending && !dineInCheckout.receipt;
   const orderTable = tableLabel;
+  const showFloating = !viewer && !shared && !destination &&
+    dineInMode && (storefront.cart.length > 0 || dineInCheckout.paid ||
+      dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0);
+  const controls = useRef<HTMLDivElement>(null);
+
+  // Fixed controls contribute no flow height. Share their measured size with the
+  // footer spacer and toast without storing viewport geometry in React state.
+  useLayoutEffect(() => {
+    const host = controls.current;
+    const bar = floatingAction.current ?? host?.querySelector("nav");
+    if (!host || !bar) return;
+    const measure = () => host.style.setProperty("--bar-height", `${bar.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      host.style.removeProperty("--bar-height");
+    };
+  }, [shared, showFloating]);
 
   function addToCart(item: MenuItem, options: string[], quantity: number) {
     if (!dineInMode || viewer || dineInCheckout.paid || dineInCheckout.pending || dineInCheckout.receipt) return;
@@ -117,39 +137,48 @@ export default function RestaurantPage({
         restaurantName={restaurantName}
         language={storefront.language}
       />
-      {/* Keep the modal's background exclusion in place across access recovery. */}
-      <div inert={!!destination}>
-        {shared && <VisitNavigation checkout={dineInCheckout} language={storefront.language}
-          quantity={storefront.cart.reduce((sum, item) => sum + item.quantity, 0)} navigate={show} />}
-      </div>
-      {!viewer && !shared && dineInMode && (storefront.cart.length > 0 || dineInCheckout.paid || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0) && !destination && (
-        <Button variant="unstyled"
-          ref={floatingAction}
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-10 flex items-center gap-4.25 bg-primary text-primary-foreground py-3 pe-5 ps-3 border border-primary-edge rounded-[50px] min-w-90 text-[0.875rem] shadow-[0_5px_25px_var(--shadow-color)] motion-safe:active:translate-y-px [@media(max-width:760px)]:min-w-0 [@media(max-width:760px)]:w-[90%] [@media(max-width:760px)]:max-w-105 [@media(max-width:760px)]:bottom-[calc(1rem+env(safe-area-inset-bottom))] [@media(max-width:760px)]:gap-3 [@media(max-width:760px)]:text-[0.8125rem] print:hidden"
-          onClick={() => show("cart")}
-        >
-          {!dineInCheckout.paid && storefront.cart.length > 0 && <span className="flex items-center justify-center size-7.75 rounded-full bg-primary-veil">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
-          <span className="min-w-0 flex-1">{dineInCheckout.paid ? storefront.t.paidThanks : dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
-          {!dineInCheckout.paid && !dineInCheckout.receipt && !dineInCheckout.pending && storefront.cart.length > 0 && orderTotals.subtotalMillimes !== null && (
-            <span className="shrink-0 money">{formatTndPrice(orderTotals.subtotalMillimes, storefront.language)}</span>
-          )}
-          <ArrowRight className="shrink-0 rtl:rotate-180" size={19} />
-        </Button>
-      )}
       <div
+        ref={controls}
         className={cn(
-          "fixed bottom-25 left-1/2 -translate-x-1/2 translate-y-2.5 z-15 bg-inverse text-on-inverse rounded-[30px] px-5 py-3 flex items-center gap-2.5 text-[1rem] opacity-0 pointer-events-none whitespace-nowrap [transition:opacity_var(--dur-standard)_var(--ease-out),transform_var(--dur-standard)_var(--ease-out)] [@media(max-width:760px)]:max-w-[92%] [@media(max-width:760px)]:whitespace-normal [@media(max-width:760px)]:w-max print:hidden",
-          storefront.notice ? "opacity-100 translate-y-0" : "",
+          "bg-footer [--edge:calc(1rem+env(safe-area-inset-bottom))] print:hidden",
+          !shared && "[@media(min-width:761px)]:[--edge:calc(1.5rem+env(safe-area-inset-bottom))]",
+          (shared || showFloating) && "[--notice-bottom:calc(var(--bar-height,0px)+var(--edge)+0.75rem)] h-[calc(var(--bar-height,0px)+var(--edge))]",
         )}
-        role="status"
-        aria-live="polite"
       >
-        {storefront.notice && (
-          <>
-            {!storefront.cartProblem && <Check size={17} />}
-            {storefront.notice}
-          </>
+        {/* Keep the modal's background exclusion in place across access recovery. */}
+        <div inert={!!destination}>
+          {shared && <VisitNavigation checkout={dineInCheckout} language={storefront.language}
+            quantity={storefront.cart.reduce((sum, item) => sum + item.quantity, 0)} navigate={show} />}
+        </div>
+        {showFloating && (
+          <Button variant="unstyled"
+            ref={floatingAction}
+            className="fixed bottom-[var(--edge)] left-1/2 -translate-x-1/2 z-10 @container flex flex-wrap items-center gap-x-4 gap-y-1 bg-primary text-primary-foreground py-[min(0.75rem,16px)] px-[min(0.75rem,16px)] border border-primary-edge rounded-[2rem] w-[min(90%,22.5rem)] [@media(max-width:760px)]:w-[min(90%,26.25rem)] text-[0.875rem] shadow-[0_5px_25px_var(--shadow-color)] motion-safe:active:translate-y-px [@media(max-width:760px)]:gap-x-[min(0.75rem,12px)] [@media(max-width:760px)]:text-[0.8125rem] print:hidden"
+            onClick={() => show("cart")}
+          >
+            {!dineInCheckout.paid && storefront.cart.length > 0 && <span className="flex items-center justify-center min-h-[min(1.9375rem,48px)] min-w-[min(1.9375rem,48px)] shrink-0 px-1 rounded-full bg-primary-veil">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
+            <span className="min-w-0 flex-1 text-balance [overflow-wrap:anywhere]">{dineInCheckout.paid ? storefront.t.paidThanks : dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
+            {!dineInCheckout.paid && !dineInCheckout.receipt && !dineInCheckout.pending && storefront.cart.length > 0 && orderTotals.subtotalMillimes !== null && (
+              <span className="money max-w-full @max-[16rem]:order-last @max-[16rem]:basis-full whitespace-normal! [overflow-wrap:anywhere]">{formatTndPrice(orderTotals.subtotalMillimes, storefront.language)}</span>
+            )}
+            <ArrowRight className="shrink-0 rtl:rotate-180" size={19} />
+          </Button>
         )}
+        <div
+          className={cn(
+            "fixed bottom-[var(--notice-bottom,6.25rem)] left-1/2 -translate-x-1/2 translate-y-2.5 z-15 bg-inverse text-on-inverse rounded-[30px] px-5 py-3 flex items-center gap-2.5 text-[1rem] opacity-0 pointer-events-none whitespace-nowrap [transition:opacity_var(--dur-standard)_var(--ease-out),transform_var(--dur-standard)_var(--ease-out)] [@media(max-width:760px)]:max-w-[92%] [@media(max-width:760px)]:whitespace-normal [@media(max-width:760px)]:w-max print:hidden",
+            storefront.notice ? "opacity-100 translate-y-0" : "",
+          )}
+          role="status"
+          aria-live="polite"
+        >
+          {storefront.notice && (
+            <>
+              {!storefront.cartProblem && <Check size={17} />}
+              {storefront.notice}
+            </>
+          )}
+        </div>
       </div>
       {dineInMode && <DineInCheckout
         language={storefront.language}

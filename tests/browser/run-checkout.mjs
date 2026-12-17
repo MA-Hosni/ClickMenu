@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { generateCheckoutFixture } from "./fixture-project.mjs";
 import { createRunnerCleanup, installRunnerSignalHandlers } from "./runner-lifecycle.mjs";
 import { createPlaywrightInvocation } from "./runner-arguments.mjs";
+import { createCaptureDirectory } from "./audit-captures.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const workspaceName = `.checkout-browser-runtime-${randomUUID()}`;
@@ -158,6 +159,14 @@ try {
     invocation.args.push("--grep", "^.*G1 audit");
   }
   const quality = process.env.CLICKMENU_G2;
+  const resilience = process.env.CLICKMENU_G4;
+  if (["after", "check"].includes(resilience)) {
+    if (safeEnvironment.CLICKMENU_G1_AUDIT || quality || process.env.CLICKMENU_G3) {
+      throw new Error("Run G4 separately from earlier audit modes.");
+    }
+    safeEnvironment.CLICKMENU_G4 = resilience;
+    invocation.args.push("--grep", "G4 ");
+  }
   const acceptance = process.env.CLICKMENU_G3;
   if (!safeEnvironment.CLICKMENU_G1_AUDIT && ["journey", "display", "matrix", "check"].includes(acceptance)) {
     safeEnvironment.CLICKMENU_G3 = acceptance;
@@ -167,6 +176,12 @@ try {
     safeEnvironment.CLICKMENU_G2 = quality;
     invocation.args.push("--grep", quality === "matrix" ? "G1 audit" : "G2 ");
   }
+  const captures = await createCaptureDirectory(repositoryRoot, safeEnvironment);
+  if (captures) {
+    safeEnvironment.CLICKMENU_CAPTURE_DIR = captures;
+    console.log(`Audit screenshots: ${captures}`);
+  }
+  failIfInterrupted();
   const browserTests = spawnOwned(process.execPath, [
     path.join(repositoryRoot, "node_modules", "@playwright", "test", "cli.js"),
     ...invocation.args,

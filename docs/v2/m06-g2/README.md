@@ -67,11 +67,11 @@ Empty placeholder at 375, captured directly with a browser clip. Compare the hin
 
 ## Reproduction and coverage
 
-Use a clean checkout, local Chrome and the repository’s isolated runner. In PowerShell set `$env:CLICKMENU_G2` to one value below, run `npm run test:browser:checkout`, then clear the variable with `Remove-Item Env:CLICKMENU_G2`. Leave CLICKMENU_G1_AUDIT unset.
+Use a clean checkout, local Chrome and the repository’s isolated runner. In PowerShell set `$env:CLICKMENU_G2` to one value below, run `npm run test:browser:checkout`, then clear the variable with `Remove-Item Env:CLICKMENU_G2`. Leave CLICKMENU_G1_AUDIT unset. The following instructions apply to current reruns. See the [capture and publication policy](../m06-g3/README.md#reproduction).
 
 - **check** runs the 27 permanent cases without screenshots. They also run when no switch is supplied.
-- **after** captures current synthetic states into this directory. **before** names the same captures for use only with baseline application files in a disposable export. Neither switch selects a Git revision. Curate new files before committing. Supplemental detail images used the export with a search-area viewport clip, a top-of-menu capture or a replacement synthetic table label.
-- **matrix** runs all 55 integrated G1 scenarios, asserts zero excess document width at every capture and sends screenshots to disposable test output. The historical G1 mode remains available separately. G1 files have not been regenerated in this branch.
+- **after** captures current synthetic states in `audit-captures/g2-after-<suffix>/`. **before** uses `audit-captures/g2-before-<suffix>/` and names the same captures for use only with baseline application files in a disposable export. Neither switch selects a Git revision. Curate new files before committing. Supplemental detail images used the export with a search-area viewport clip, a top-of-menu capture or a replacement synthetic table label.
+- **matrix** runs all 55 integrated G1 scenarios, asserts zero excess document width at every capture and retains JPEGs in `audit-captures/g2-matrix-<suffix>/`. The historical G1 mode remains available separately. G1 files have not been regenerated in this branch.
 
 All 119 measured states had zero document overflow. The 48 primary menu and queue captures cover English, French and Arabic at 320, 375, 390, 430, 768, 1024, 1280 and 1440. First-record y positions match G1. At 375 the first dish starts at 288/288/298 and the first ticket at 234 in all three languages. Tracking covers six sizes per language from 320 × 720 to 1440 × 940 at both 100% and 200% CSS root text. At 375 the footer action ends at y=746.36–746.95 above the cart starting at 747. Device chrome and physical safe areas need separate checks.
 

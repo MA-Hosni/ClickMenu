@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { fileURLToPath } from "node:url"
+import { capturePath } from "./audit-captures.mjs"
 // Opt-in measurements. Record defects without making the normal suite depend on them.
 export function registerAudit({
   test,
@@ -60,20 +60,8 @@ export function registerAudit({
     if (process.env.CLICKMENU_G2 === "matrix") {
       assert.equal(geometry[0], 0, name)
     }
-    const publish = [
-      "menu-en375", "menu-ar375", "menu-fr375", "orders-ar1440", "options-ar320", "cart-en375",
-      "track-large-fr", "catalog-en375", "settings-fr768", "stale", "login", "editor-ar320",
-      "uncertain", "search-focus", "reconciled",
-    ]
-    let path = test.info().outputPath(name + ".jpg")
-    if (process.env.CLICKMENU_G3) {
-      const image = name === "cart-en375" ? "checkout-en375" : name
-      if (publish.includes(name)) path = fileURLToPath(new URL("../../docs/v2/m06-g3/" + image + ".jpg", import.meta.url))
-    } else if (process.env.CLICKMENU_G2 !== "matrix") {
-      path = fileURLToPath(new URL("../../docs/v2/m06-g1/" + name + ".jpg", import.meta.url))
-    }
     await page.screenshot({
-      path,
+      path: capturePath(name),
       quality: 83,
       animations: "disabled",
     })

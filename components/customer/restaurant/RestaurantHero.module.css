@@ -1,0 +1,117 @@
+.photos {
+  position: relative;
+  min-width: 0;
+  container-type: inline-size;
+  padding-inline-start: 2.5rem;
+  padding-bottom: 3.125rem;
+  overflow-wrap: anywhere;
+}
+
+.main {
+  overflow: hidden;
+}
+
+.main img,
+.inset img {
+  display: block;
+}
+
+.inset {
+  position: absolute;
+  inset-inline-start: -4.0625rem;
+  bottom: 0;
+  width: 11.5625rem;
+  padding: .5625rem .5625rem 0;
+  background: var(--background);
+}
+
+.caption {
+  display: flex;
+  justify-content: space-between;
+  gap: .625rem;
+  padding-block-start: .75rem;
+  padding-inline-start: 6.875rem;
+  font-size: .8125rem;
+}
+
+.photos [role="img"] {
+  animation: none;
+  line-height: 1.5;
+  padding: .5rem;
+  height: auto;
+}
+
+.main [role="img"] {
+  min-height: 30.625rem;
+  padding-bottom: 12rem;
+}
+
+.inset [role="img"] {
+  min-height: 11.25rem;
+}
+
+@media (max-width: 1100px) {
+  .photos { padding-inline-start: 1.25rem; }
+  .inset { inset-inline-start: -1.25rem; width: 9.375rem; }
+  .caption { padding-inline-start: 8.75rem; }
+  .main [role="img"] { min-height: 26.875rem; }
+  .inset [role="img"] { min-height: 8.75rem; }
+}
+
+@media (max-width: 760px) {
+  .photos {
+    padding-inline-start: 16%;
+    padding-bottom: 2rem;
+    margin-top: .3125rem;
+  }
+  .inset {
+    inset-inline-start: 0;
+    bottom: .5rem;
+    width: 7.5rem;
+    padding: .375rem .375rem 0;
+  }
+  .caption { padding-inline-start: 8.25rem; }
+  .main [role="img"] { min-height: 18.75rem; padding-bottom: 10rem; }
+  .inset [role="img"] { min-height: 7.5rem; }
+}
+
+/* A missing inset needs room for its accessible description outside the photo. */
+.inset:has([role="img"]) {
+  position: static;
+  width: 100%;
+  padding-inline: 0;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+
+.inset:has([role="img"]) [role="img"] {
+  flex: 1;
+  min-height: 7.5rem;
+}
+
+.inset:has([role="img"]) > span {
+  flex: 1;
+}
+
+.photos:has(.inset [role="img"]) .caption { padding-inline-start: 0; }
+.photos:has(.inset [role="img"]) .main [role="img"] { padding-bottom: .5rem; }
+
+/* At larger text sizes put the inset in flow so both captions can grow. */
+@container (width < 14rem) {
+  .main img { height: 110cqi; }
+  .main [role="img"] { min-height: 110cqi; padding-bottom: .5rem; }
+  .inset {
+    position: static;
+    width: 100%;
+    margin-inline-start: -16%;
+    padding-inline: 0;
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+  }
+  .inset img { width: 40%; height: 48cqi; }
+  .inset [role="img"] { min-height: 4rem; width: 100%; }
+  .inset:has([role="img"]) { display: block; margin-inline-start: 0; }
+  .caption { padding-inline-start: 0; flex-wrap: wrap; }
+}

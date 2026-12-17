@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
-import { fileURLToPath } from "node:url"
+import { capturePath } from "./audit-captures.mjs"
+import { publicAssets } from "./acceptance.mjs"
 
 const phase = process.env.CLICKMENU_G2
 async function capture(page, name) {
@@ -8,7 +9,7 @@ async function capture(page, name) {
   await page.screenshot({
     animations: "disabled",
     quality: 85,
-    path: fileURLToPath(new URL("../../docs/v2/m06-g2/" + phase + "-" + name + ".jpg", import.meta.url)),
+    path: capturePath(phase + "-" + name),
   })
 }
 
@@ -169,6 +170,7 @@ export function registerQuality({
     })
 
     test("G2 identity " + language, async ({ isolated }) => {
+      if (!phase && !process.env.CLICKMENU_G3) await publicAssets(isolated.context)
       const { page, items } = await discovery(isolated, language, 320, 720, "identity")
       const link = page.locator("footer a").first()
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))

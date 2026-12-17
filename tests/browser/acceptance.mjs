@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url"
 import assert from "node:assert/strict"
 import { chromium, firefox, webkit } from "@playwright/test"
+import { capturePath } from "./audit-captures.mjs"
 import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
@@ -21,7 +22,7 @@ const phones = [
   [430, 900],
 ]
 const report = (id, data) => console.log("G3 " + id + " " + JSON.stringify(data))
-async function ready(page) {
+export async function ready(page) {
   await page.evaluate(async () => {
     await document.fonts.ready
     await Promise.all(
@@ -35,7 +36,7 @@ async function ready(page) {
 async function shot(page, name) {
   await ready(page)
   await page.screenshot({
-    path: fileURLToPath(new URL("../../docs/v2/m06-g3/" + name + ".jpg", import.meta.url)),
+    path: capturePath(name),
     animations: "disabled",
     quality: 84,
   })
@@ -348,7 +349,9 @@ export function registerAcceptance({
           }
           await expect(page.locator("#hero-title")).toBeVisible()
           await ready(page)
-          report(engine.name() + factor, await measure(page))
+          const metrics = await measure(page)
+          assert.equal(metrics[0], metrics[4])
+          report(engine.name() + factor, metrics)
           await shot(page, engine.name() + factor)
           await page.locator("[aria-labelledby=hero-title] a").press("Enter")
           await expect(page.locator("#menu")).toBeInViewport()

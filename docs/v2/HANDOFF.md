@@ -2,6 +2,13 @@
 
 ## Live checkpoint
 
+**M06-G4 · Customer cart and homepage corrections.** [G3](m06-g3/README.md) independently accepted and merged in [#71](https://github.com/MA-Hosni/ClickMenu/pull/71) at 3a30e9ca0e79374c746f797bf6c4520a141cea7a. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49934792989). The [four G4 product corrections](m06-g4/README.md) were independently accepted at aad0649. [PR #72](https://github.com/MA-Hosni/ClickMenu/pull/72) remains open for review of [audit capture retention](m06-g3/README.md#reproduction).
+
+- The original [G3 audit](m06-g3/ACCEPTANCE.md) retains the asset-backed 26/27 result. Repeated against G4 it passed 27/27. Obstructed footer targets fell from 13/24 to 0/24 and the enlarged 320px action label grew from 0 to 163px in EN, FR and AR. The long-name homepage now fits 320px. Fallback line height is 19.5px at normal size and 39px at doubled root size.
+- **Next action.** Verify that reruns retain screenshots in separate ignored folders and preserve the published galleries. Keep S9, S10 and M06 open through independent approval and [manual verification](m06-g3/MANUAL_CHECKS.md). M07 remains unopened. Keep the continuous two-browser database journey, native device and assistive checks, live-provider evidence and all existing M07 gates outstanding.
+
+## Historical M06-G3 checkpoint · accepted in #71
+
 **M06-G3 · Audit findings accepted, corrections pending.** [G2](m06-g2/README.md) independently accepted for all eight corrections and merged in [#70](https://github.com/MA-Hosni/ClickMenu/pull/70) at 0042f83c38305e452c325a3aa5c0236e32104356. [Both post-merge jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/49923693815).
 
 - [G3 gallery](m06-g3/README.md) and [acceptance inventory](m06-g3/ACCEPTANCE.md) cover the 48 normal pairs, 119 integrated measurements, real desktop Chrome home zoom, 96 maximum-scroll probes, simulated journeys and disposable PostgreSQL handler evidence.
