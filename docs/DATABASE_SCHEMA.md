@@ -4,7 +4,7 @@ The current schema is defined in `db/schema.ts`. Checked-in migrations and their
 
 ## M06-C operational data
 
-All five committed migrations remain unchanged. The optional singleton restaurant_settings is read by V2 session checkout. Only the [explicit operator script](../scripts/initialize-restaurant-settings.sql) provisions an absent row, closed at revision 1 in Africa/Tunis with empty thresholds, assistance_policy and limits. It never changes an existing row. Staff changes touch only mode and revision. See [rollout](DEPLOYMENT_AND_RUNBOOK.md#m06-c-owner-procedure-for-ordering).
+The commercial baseline seeds only the unreviewed revision-zero catalog. Image capacity starts without a row. The optional singleton restaurant_settings is read by V2 session checkout. Only the [explicit operator script](../scripts/initialize-restaurant-settings.sql) provisions an absent row, closed at revision 1 in Africa/Tunis with empty thresholds, assistance_policy and limits. It never changes an existing row. Staff changes touch only mode and revision. See [rollout](DEPLOYMENT_AND_RUNBOOK.md#m06-c-owner-procedure-for-ordering).
 
 No new table stores summary totals. Active assignment, orders, line snapshots and full-quantity fulfillment determine the overview. Closed visit history uses the first ticket label and actual payments less reversals. Protected list responses never include payment credentials or the unpaid reason.
 
@@ -16,8 +16,6 @@ No new table stores summary totals. Active assignment, orders, line snapshots an
 | menu_images | Opaque image ID, owning catalog, unique server-generated object key, validated content type and size, lifecycle status, hashed upload idempotency key, content SHA-256, lifecycle timestamps, and cleanup attempts |
 | image_upload_capacity | Per-catalog quota row; `image_count` constrained to 0–300 and counts every image lifecycle row |
 | restaurant_tables | Random internal ID, case-insensitively unique label, unique SHA-256 QR token hash, QR version, latest rotation idempotency hash and encrypted recovery token, active state, created/updated timestamps |
-| orders | Legacy source table: order ID, legacy partition key, creation time, serialized JSON payload; no application reader |
-| legacy_orders_archive | Historical structure for legacy order ID, original storage key as historical provenance, creation time, and exact JSON payload |
 | dine_in_orders | New normalized dine-in order header with tracking, idempotency-key, and request hashes, registered table reference and label snapshot, status, integer totals, optional customer name/notes, nullable encrypted tracking-token recovery envelope, and timestamps |
 | dine_in_order_items | New normalized item snapshots with product name/ID snapshot, quantity, integer prices at scale 1,000, line number, and immutable JSONB option snapshots |
 | admin_credentials | Singleton key constrained to 1, Argon2id password hash, credential version, password changed time |
@@ -25,7 +23,7 @@ No new table stores summary totals. Active assignment, orders, line snapshots an
 | sessions | Hashed token primary key, credential version, expiry, creation time. A version mismatch invalidates sessions from an older password. |
 | rate_limits | Hashed limit key primary key, window start, request count |
 
-The singleton catalog uses a serialized text payload. The historical `legacy_orders_archive` relation has a payload column. Its contents have not been verified and its `legacy_storage_key` is inert historical provenance, not identity or authorization. The normalized dine-in order service persists orders through `POST /api/dine-in/orders`; customer checkout, tracking, and staff order management use this normalized workflow, while intake remains controlled by the server-only feature flag. The tables have foreign keys from `dine_in_order_items` to `dine_in_orders` and from `dine_in_orders.table_id` to `restaurant_tables.id`, both with deletion restricted so order references remain valid. The retained legacy `orders` table has no foreign keys. Menu products/options are not referenced by foreign keys; snapshots preserve history independently of catalog edits.
+The singleton catalog uses a serialized text payload. The normalized dine-in order service persists orders through `POST /api/dine-in/orders`; customer checkout, tracking, and staff order management use this normalized workflow, while intake remains controlled by the server-only feature flag. The tables have foreign keys from `dine_in_order_items` to `dine_in_orders` and from `dine_in_orders.table_id` to `restaurant_tables.id`, both with deletion restricted so order references remain valid. Menu products/options are not referenced by foreign keys; snapshots preserve history independently of catalog edits.
 
 Catalog edits use compare-and-swap revision updates against the singleton row. A missing row is an explicit uninitialized state; public access returns a blank The Hood catalog and the authenticated admin receives the same blank catalog to set up. No catalog row or demo product is written by that fallback. Legacy currency labels in saved catalog JSON are ignored and omitted from validated API payloads.
 
@@ -51,16 +49,16 @@ Catalog item and option prices are integer amounts at scale 1,000. The authentic
 
 ### Settlement of session orders
 
-M05 uses the existing five migrations. A paid visit closes with one payment and one immutable allocation per completed line, including free lines. A zero balance closes without payment. An unpaid departure is exceptional with closure kind other, a reason and the exact positive unresolved amount. See the [settlement contract](v2/CONTRACTS.md#m05-settlement-and-release) for the application locks that serialize these outcomes. The schema also supports deferred workflows, so the one-payment policy depends on using that command path. Revenue for a visit is payments less reversals, never ticket totals.
+A paid visit closes with one payment and one immutable allocation per completed line, including free lines. A zero balance closes without payment. An unpaid departure is exceptional with closure kind other, a reason and the exact positive unresolved amount. See the [settlement contract](v2/CONTRACTS.md#m05-settlement-and-release) for the application locks that serialize these outcomes. The schema also supports deferred workflows, so the one-payment policy depends on using that command path. Revenue for a visit is payments less reversals, never ticket totals.
 
-### Serialized order tables pending H4
+### Serialized order tables outside the commercial schema
 
-The first migration creates two independent relations with text primary keys. Neither has a supported runtime reader or writer after H2B.
+The pinned pre-launch reference at 60471f5 contains two independent text-keyed relations. H2B retired the reader and H4 omits both from fresh installations.
 
 - `orders` held the serialized payload read by the retired administrator endpoint. Its `owner_id` was a partition key. Its secondary index is `orders_owner_created_idx`.
 - `legacy_orders_archive` is the separate DEAD-3 structure with provenance field `legacy_storage_key` and index `legacy_orders_archive_created_idx`. Creating it does not copy records.
 
-The committed chain has no foreign keys, functions or triggers linking these tables to visit orders. Keep both declarations, all five migrations, snapshots and schema tests intact. Only consider omission from a separately approved fresh baseline after checking external consumers and retention. Never omit normalized tickets, immutable item snapshots, financial receipts, allocations or reversal records.
+The reference has no foreign keys, functions or triggers linking them to visit orders. See [catalog evidence](v2/M06_H4.md). Existing hosted contents, retention obligations and external consumers remain unverified. No hosted changes are authorized.
 
 ## Image object storage
 
@@ -70,13 +68,13 @@ Partial indexes cover expired `uploading`/`provisional` records and `delete_pend
 
 Catalog item images are a discriminated union: `null`, `{ kind: "uploaded", imageId }`, or `{ kind: "external", url }`. Uploaded IDs may be shared by multiple items. Reconciliation holds the catalog advisory lock and expected-revision compare-and-swap transaction; an image is queued only when its ID disappears from the entire saved catalog. The catalog commits before S3 deletion. Failed deletion remains `delete_pending` for retry. Provisional uploads expire after 24 hours; attached and pending records still count toward the 300 limit until cleanup removes the object and row.
 
-Legacy transfer and standalone image reset are retired. Old URL strings are not mapped to IDs. The unchanged image lifecycle migration refuses existing metadata. Its historical reset instruction is obsolete. Stop and follow the [deployment prerequisites](DEPLOYMENT_AND_RUNBOOK.md#first-deployment).
+Legacy transfer and standalone image reset are retired. Stop on existing data and follow the [deployment prerequisites](DEPLOYMENT_AND_RUNBOOK.md#first-deployment).
 
 `restaurant_tables` stores each physical table. Admin APIs return internal IDs only to authenticated administrators. Public URLs contain a cryptographically random 32-byte token; only its SHA-256 hash is stored. Deactivation makes the token resolve as not found; reactivation restores it unless it has been rotated.
 
 QR versions and recovery fields are part of the initial schema. The raw token is encrypted with AES-256-GCM using the server-only `TABLE_QR_RECOVERY_KEY`; it is never stored in plaintext. Keep this canonical Base64 encoding of 32 random bytes stable across every deployment instance. Losing it makes stored recovery ciphertext unusable. To replace it, retain the old key and decrypt/re-encrypt each current recovery value, verify it, then remove the old key. The schema has no key-version field, so perform this as a controlled maintenance operation while both keys are available. If recovery state is no longer needed, it can be cleared only after ensuring administrators have saved their current QR codes.
 
-The initial schema creates both retained legacy order tables and the normalized dine-in order tables. A fresh database has no historical rows to copy. The normalized schema includes a unique idempotency-key hash, a stable `(created_at, id)` pagination index, and restricted deletion of an order that has items.
+The normalized schema includes a unique idempotency-key hash, a stable `(created_at, id)` pagination index, and restricted deletion of an order that has items.
 
 Nullable tracking-token recovery envelope fields are part of the initial `dine_in_orders` schema: format version, Base64 nonce, ciphertext, and authentication tag. New envelopes use AES-256-GCM and bind the order ID and idempotency-key hash as authenticated additional data. The raw tracking token and raw idempotency key are not stored. `ORDER_TRACKING_RECOVERY_KEY` is a stable server-only secret; its configuration and loss/rotation implications are described in the deployment runbook.
 
@@ -86,7 +84,7 @@ Nullable tracking-token recovery envelope fields are part of the initial `dine_i
 - `drizzle.config.ts` uses `DATABASE_URL` for Drizzle Kit commands in either mode. The migration files use PostgreSQL SQL and do not depend on Neon-specific database features.
 - `db/transaction.ts` uses the shared guarded transaction runner with a driver-specific Drizzle handle. Both drivers use explicit `BEGIN ISOLATION LEVEL READ COMMITTED`, commit/rollback, and client release/discard behavior. The callback-scoped handle rejects later queries and nested transaction access. Local PostgreSQL and Neon use the same order persistence statements and lock clauses.
 - Neon’s transaction pool remains process-local, has at most two clients per process, retires idle connections after five seconds and limits client lifetime to five minutes. Multiple Vercel function instances can multiply total connections. Local PostgreSQL uses a separate process-scoped bounded `pg.Pool`; the ordinary-query and transaction pools are separate. Database routes use the default Node.js runtime. Cache Components is disabled in the current Next.js configuration.
-- The Neon WebSocket Pool and hosted Vercel behavior remain unverified without a controlled preview. Local PostgreSQL adapter tests do not prove Neon connectivity. The legacy image transfer utility remains Neon-specific.
+- The Neon WebSocket Pool and hosted Vercel behavior remain unverified without a controlled preview. Local PostgreSQL adapter tests do not prove Neon connectivity.
 - `withDatabaseTransaction(callback)` explicitly issues `BEGIN ISOLATION LEVEL READ COMMITTED`, then `COMMIT` on callback success or `ROLLBACK` on failure. Drizzle receives a guarded client whose query operation rejects after the callback completes, so retained handles cannot issue later database work. The transaction handle itself must not be retained or returned; a direct return is rejected at runtime. Do not expose the checked-out client or use nested transactions.
 - Transaction failures propagate to the server caller; any future route or service must map them to safe client-facing errors and must not return raw Drizzle/driver errors, SQL, parameters, or connection details.
 - The transaction adapter explicitly requests PostgreSQL `READ COMMITTED`. Under this isolation, each statement gets a fresh snapshot. The order service acquires a transaction-scoped advisory lock derived from the SHA-256 idempotency digest, then looks up the order in a subsequent statement; after waiting, the lookup sees the competing transaction's committed order. Advisory lock hash collisions can only serialize distinct keys unnecessarily; the unique idempotency digest index remains the correctness boundary. Do not change isolation to `REPEATABLE READ` or `SERIALIZABLE` without redesigning this contract.
@@ -96,7 +94,7 @@ Nullable tracking-token recovery envelope fields are part of the initial `dine_i
 
 ## Migrations
 
-The committed timestamped migrations describe the schema at their respective revisions; `db/schema.ts` is the current schema source. Apply the entire ordered migration set with `npm run db:migrate`. Migrations do not copy legacy users or images, nor archive records from an older database. They are intended for a clean setup unless the target's existing schema and migration history have been reviewed. The migration chain physically retains `orders` and `legacy_orders_archive` pending separate H4 verification. The application has no reader for either table. Neither supplies records to History.
+The sole initial directory is `20261218191950_commercial_baseline`. Its base snapshot describes the Drizzle model. SQL also preserves the original seed, unvalidated device check, four functions and 17 trigger bindings. Preserve these when reviewing future changes. The operator command checks public.__drizzle_migrations before invoking migration logic. See the [installation procedure](DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite).
 
 After an intentional schema change, update db/schema.ts, generate and review SQL with:
 
@@ -114,7 +112,7 @@ These commands use DATABASE_URL. Do not run migrations as part of routine applic
 
 ### Verify the legacy archive before retirement
 
-The initial migration `20261202062122_nice_salo` declares both relations and indexes. Later snapshots inherit them. No repository maintenance command transfers orders between these tables. The former application reader used only `orders`.
+In the reference commit only, migration `20261202062122_nice_salo` declares both relations and indexes. Later snapshots inherit them. No repository maintenance command transfers orders between these tables. The former application reader used only `orders`.
 
 Only under separate authorization, check **both** relations. Repeat the archive queries below for `public.orders`. An owner with authorized read-only access should run the following on each relevant deployed Neon database. Identify the environment and branch privately. Report the environment label, presence, aggregate count, whether the initial migration and later ledger entries match the release, and whether external dependencies exist. Omit connection strings and row contents.
 
@@ -139,4 +137,4 @@ WHERE contype = 'f' AND confrelid = to_regclass('public.legacy_orders_archive');
 ROLLBACK;
 ```
 
-Compare the ledger with the known release's migration history. Review scheduled jobs, SQL functions with dynamic references, reporting, and export consumers separately because catalog dependencies do not establish those uses. Retain both tables and the current migration chain. H4 concerns a fresh installation only. An existing database would require a separate retention decision, verified recovery plan and authorized forward migration.
+Compare the ledger with the known release's migration history. Review scheduled jobs, SQL functions with dynamic references, reporting, and export consumers separately because catalog dependencies do not establish those uses. Leave both tables and the original ledger intact on historical installations. H4 concerns a fresh installation only. An existing database would require a separate retention decision, verified recovery plan and authorized forward migration.

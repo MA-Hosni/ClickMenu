@@ -7,7 +7,8 @@ import "../../support/register-types.mjs";
 import { getInitialMigrationFiles } from "../../support/migrations.mjs";
 
 const requireTs = createRequire(import.meta.url);
-const { getTableConfig, PgDialect } = requireTs("drizzle-orm/pg-core");
+const { is } = requireTs("drizzle-orm");
+const { getTableConfig, PgDialect, PgTable } = requireTs("drizzle-orm/pg-core");
 const schema = requireTs("../../../db/schema.ts");
 const dialect = new PgDialect();
 const maxSafeInteger = "9007199254740991";
@@ -86,12 +87,10 @@ describe("normalized dine-in order schema", () => {
       assert.ok(column(schema.dineInOrderItems, name));
   });
 
-  it("keeps the legacy order source and immutable archive tables in the fresh schema", () => {
-    for (const [table, names] of [
-      [schema.orders, ["id", "owner_id", "created_at", "payload"]],
-      [schema.legacyOrdersArchive, ["id", "legacy_storage_key", "created_at", "payload"]],
-    ])
-      for (const name of names) assert.ok(column(table, name));
+  it("omits both serialized stores from the commercial baseline", () => {
+    assert.equal("orders" in schema, false);
+    assert.equal("legacyOrdersArchive" in schema, false);
+    assert.doesNotMatch(readFileSync(migrationFiles.migrationPath, "utf8"), /"(orders|legacy_orders_archive)"/u);
   });
 
   it("keeps idempotency uniqueness and the stable order-history index", () => {
@@ -113,18 +112,33 @@ describe("normalized dine-in order schema", () => {
     const migration = readFileSync(migrationFiles.migrationPath, "utf8");
     const snapshot = JSON.parse(readFileSync(migrationFiles.snapshotPath, "utf8"));
     const expectedTableNames = [
+      "activity_events",
       "admin_audit_events",
       "admin_credentials",
+      "assistance_requests",
+      "cancellation_requests",
+      "command_receipts",
       "dine_in_order_items",
       "dine_in_orders",
       "image_upload_capacity",
-      "legacy_orders_archive",
       "menu_images",
-      "orders",
+      "order_item_events",
+      "order_item_fulfillments",
+      "participant_credentials",
+      "payment_items",
+      "payment_reversals",
+      "payments",
+      "preparation_stations",
       "rate_limits",
+      "realtime_outbox",
       "restaurant_catalogs",
+      "restaurant_settings",
       "restaurant_tables",
       "sessions",
+      "table_visits",
+      "visit_join_requests",
+      "visit_participants",
+      "visit_tables",
     ];
 
     assert.equal(snapshot.type, "base");
@@ -136,13 +150,10 @@ describe("normalized dine-in order schema", () => {
     assert.doesNotMatch(migration, /\bcurrency\b|\busers\b|\blogin_codes\b|owner_credential_events/iu);
     assert.match(migration, /CREATE TABLE "image_upload_capacity"/u);
 
-    for (const table of Object.values(schema).filter((value) => value && typeof value === "object" && "_" in value)) {
-      let config;
-      try {
-        config = tableConfig(table);
-      } catch {
-        continue;
-      }
+    const tables = Object.values(schema).filter(value => is(value, PgTable));
+    assert.deepEqual(tables.map(table => tableConfig(table).name).sort(), expectedTableNames);
+    for (const table of tables) {
+      const config = tableConfig(table);
       assert.ok(snapshotTables.some(({ name }) => name === config.name));
       const snapshotColumns = snapshot.ddl
         .filter(({ entityType, table }) => entityType === "columns" && table === config.name)
@@ -168,9 +179,11 @@ describe("normalized dine-in order schema", () => {
       const tableSql = migration.slice(tableStart, tableEnd === -1 ? undefined : tableEnd);
       for (const { name } of config.columns)
         assert.ok(tableSql.includes(`"${name}"`), `migration missing column ${config.name}.${name}`);
+      const alters = migration.split('ALTER TABLE "' + config.name + '" ADD CONSTRAINT ').slice(1)
+        .map(sql => sql.split(";")[0]);
       for (const { name } of config.checks)
-        assert.ok(tableSql.includes(`CONSTRAINT "${name}"`), `migration missing check ${name}`);
-      assert.equal((tableSql.match(/FOREIGN KEY \(/g) ?? []).length, config.foreignKeys.length);
+        assert.ok(tableSql.includes(`CONSTRAINT "${name}"`) || alters.some(sql => sql.startsWith(`"${name}" CHECK`)), `missing check ${name}`);
+      assert.equal(alters.filter(sql => sql.includes("FOREIGN KEY (")).length, config.foreignKeys.length);
       for (const { config: index } of config.indexes)
         assert.ok(migration.includes(`INDEX "${index.name}"`), `migration missing index ${index.name}`);
     }

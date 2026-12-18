@@ -60,7 +60,7 @@ The legacy WhatsApp checkout was removed. The normalized dine-in browser harness
 - POST /api/orders is retired and always returns 410 without reading or writing order data.
 - Admin handlers validate the singleton administrator from the hashed session cookie, not request payloads.
 - The singleton administrator password uses an Argon2id hash initialized/reset by an interactive server-side CLI. Hashed session tokens and credential versions are stored in PostgreSQL. Session cookies are HttpOnly and SameSite=Lax; HTTPS requests also receive Secure.
-- Neither serialized order table participates in the application. The full migration chain still creates both. See [schema retirement checks](DATABASE_SCHEMA.md#verify-the-legacy-archive-before-retirement).
+- Neither serialized order table participates in the application. H4 omits both on fresh installs. A single timestamped PostgreSQL baseline replaces the internal upgrade stages. Future releases append data-preserving migrations. See [schema retirement checks](DATABASE_SCHEMA.md#verify-the-legacy-archive-before-retirement).
 - Mutation requests use same-origin validation.
 - Menu photo bytes live in private S3-compatible object storage; PostgreSQL stores image IDs and metadata. The server image route retrieves object bytes without exposing storage credentials.
 - The /menu metadata lookup is request-time because it uses searchParams and a database lookup. Failure does not prevent the menu route itself from rendering.

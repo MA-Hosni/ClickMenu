@@ -23,7 +23,7 @@ The package manifest specifies Next.js 16.4.6, React/React DOM 19.3.1, TypeScrip
 5. Initialize the singleton administrator password in a trusted interactive terminal with `npm run admin:password`.
 6. Start development with `npm run dev`.
 
-Run the visit-based application only on the full five-migration schema. The committed migrations are for a clean database. They do not migrate legacy account or image data. Order intake defaults to disabled; details and recovery-key requirements are in the runbook.
+Use the [commercial baseline](docs/DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite) on a verified fresh database. No pre-launch upgrade or data transfer is supported. Order intake defaults to disabled; details and recovery-key requirements are in the runbook.
 
 ## Commands
 

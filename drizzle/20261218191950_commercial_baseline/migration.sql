@@ -11,6 +11,22 @@ CREATE TABLE "activity_events" (
 	"command_id" text NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "admin_audit_events" (
+	"id" text PRIMARY KEY,
+	"action" text NOT NULL,
+	"actor" text NOT NULL,
+	"created_at" bigint NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "admin_credentials" (
+	"id" integer PRIMARY KEY,
+	"password_hash" text NOT NULL,
+	"credential_version" integer DEFAULT 1 NOT NULL,
+	"password_changed_at" bigint,
+	"session_revision" bigint DEFAULT 1 NOT NULL,
+	CONSTRAINT "admin_credentials_singleton_check" CHECK ("id" = 1)
+);
+--> statement-breakpoint
 CREATE TABLE "assistance_requests" (
 	"id" text PRIMARY KEY,
 	"created_at" bigint NOT NULL,
@@ -50,6 +66,93 @@ CREATE TABLE "command_receipts" (
 	"response_code" integer NOT NULL,
 	CONSTRAINT "command_receipts_actor_scope_operation_key_digest_unique" UNIQUE("actor_scope","operation","key_digest"),
 	CONSTRAINT "receipt_valid" CHECK (key_digest ~ '^[0-9a-f]{64}$' AND request_digest ~ '^[0-9a-f]{64}$' AND result_revision > 0 AND response_code BETWEEN 100 AND 599)
+);
+--> statement-breakpoint
+CREATE TABLE "dine_in_order_items" (
+	"id" text PRIMARY KEY,
+	"order_id" text NOT NULL,
+	"line_number" integer NOT NULL,
+	"product_id_snapshot" text,
+	"product_name_snapshot" text NOT NULL,
+	"quantity" integer NOT NULL,
+	"unit_price_millimes" bigint NOT NULL,
+	"line_subtotal_millimes" bigint NOT NULL,
+	"option_snapshots" jsonb NOT NULL,
+	"visit_id" text,
+	"station_id_snapshot" text,
+	CONSTRAINT "dine_in_order_items_visit_id_id_unique" UNIQUE("visit_id","id"),
+	CONSTRAINT "dine_in_order_items_line_number_check" CHECK ("line_number" > 0),
+	CONSTRAINT "dine_in_order_items_quantity_check" CHECK ("quantity" > 0),
+	CONSTRAINT "dine_in_order_items_unit_price_millimes_check" CHECK ("unit_price_millimes" >= 0 AND "unit_price_millimes" <= 9007199254740991),
+	CONSTRAINT "dine_in_order_items_line_subtotal_millimes_check" CHECK ("line_subtotal_millimes" >= 0 AND "line_subtotal_millimes" <= 9007199254740991),
+	CONSTRAINT "dine_in_order_items_line_total_check" CHECK ("line_subtotal_millimes" = "unit_price_millimes" * "quantity"),
+	CONSTRAINT "dine_in_order_items_option_snapshots_array_check" CHECK (jsonb_typeof("option_snapshots") = 'array')
+);
+--> statement-breakpoint
+CREATE TABLE "dine_in_orders" (
+	"id" text PRIMARY KEY,
+	"tracking_token_hash" text NOT NULL,
+	"idempotency_key_hash" text NOT NULL,
+	"request_hash" text NOT NULL,
+	"table_id" text NOT NULL,
+	"table_label_snapshot" text NOT NULL,
+	"status" text DEFAULT 'pending' NOT NULL,
+	"subtotal_millimes" bigint NOT NULL,
+	"total_millimes" bigint NOT NULL,
+	"customer_name" text,
+	"customer_notes" text,
+	"tracking_recovery_version" integer,
+	"tracking_recovery_nonce" text,
+	"tracking_recovery_ciphertext" text,
+	"tracking_recovery_auth_tag" text,
+	"created_at" bigint NOT NULL,
+	"updated_at" bigint NOT NULL,
+	"visit_id" text,
+	"assignment_id" text,
+	"participant_id" text,
+	"origin" text,
+	"revision" bigint DEFAULT 1 NOT NULL,
+	CONSTRAINT "dine_in_orders_visit_id_id_unique" UNIQUE("visit_id","id"),
+	CONSTRAINT "ticket_origin" CHECK (revision > 0 AND num_nonnulls(visit_id, assignment_id, participant_id, origin) IN (0, 4) AND (origin IS NULL OR origin IN ('guest','staff'))),
+	CONSTRAINT "dine_in_orders_tracking_token_hash_check" CHECK ("tracking_token_hash" ~ '^[0-9a-f]{64}$'),
+	CONSTRAINT "dine_in_orders_request_hash_check" CHECK ("request_hash" ~ '^[0-9a-f]{64}$'),
+	CONSTRAINT "dine_in_orders_idempotency_key_hash_check" CHECK ("idempotency_key_hash" ~ '^[0-9a-f]{64}$'),
+	CONSTRAINT "dine_in_orders_status_check" CHECK ("status" IN ('pending', 'confirmed', 'preparing', 'completed', 'rejected', 'cancelled')),
+	CONSTRAINT "dine_in_orders_subtotal_millimes_check" CHECK ("subtotal_millimes" >= 0 AND "subtotal_millimes" <= 9007199254740991),
+	CONSTRAINT "dine_in_orders_total_millimes_check" CHECK ("total_millimes" >= 0 AND "total_millimes" <= 9007199254740991),
+	CONSTRAINT "dine_in_orders_total_equals_subtotal_check" CHECK ("total_millimes" = "subtotal_millimes"),
+	CONSTRAINT "dine_in_orders_tracking_recovery_envelope_check" CHECK (("tracking_recovery_version" IS NULL AND "tracking_recovery_nonce" IS NULL AND "tracking_recovery_ciphertext" IS NULL AND "tracking_recovery_auth_tag" IS NULL) OR ("tracking_recovery_version" IS NOT NULL AND "tracking_recovery_version" = 1 AND "tracking_recovery_nonce" IS NOT NULL AND "tracking_recovery_nonce" ~ '^[A-Za-z0-9+/]{16}$' AND "tracking_recovery_ciphertext" IS NOT NULL AND "tracking_recovery_ciphertext" ~ '^[A-Za-z0-9+/]{57}[AQgw]==$' AND "tracking_recovery_auth_tag" IS NOT NULL AND "tracking_recovery_auth_tag" ~ '^[A-Za-z0-9+/]{21}[AQgw]==$'))
+);
+--> statement-breakpoint
+CREATE TABLE "image_upload_capacity" (
+	"catalog_id" integer PRIMARY KEY,
+	"image_count" integer NOT NULL,
+	CONSTRAINT "image_upload_capacity_count_check" CHECK ("image_count" >= 0 AND "image_count" <= 300)
+);
+--> statement-breakpoint
+CREATE TABLE "menu_images" (
+	"id" text PRIMARY KEY,
+	"object_key" text NOT NULL,
+	"content_type" text NOT NULL,
+	"byte_length" integer NOT NULL,
+	"created_at" bigint NOT NULL,
+	"catalog_id" integer NOT NULL,
+	"status" text NOT NULL,
+	"upload_request_hash" text NOT NULL,
+	"content_sha256" text NOT NULL,
+	"ready_at" bigint,
+	"attached_at" bigint,
+	"detached_at" bigint,
+	"expires_at" bigint,
+	"cleanup_attempts" integer DEFAULT 0 NOT NULL,
+	CONSTRAINT "menu_images_id_check" CHECK ("id" ~ '^[a-f0-9]{32}$'),
+	CONSTRAINT "menu_images_object_key_check" CHECK ("object_key" ~ '^menu-images/[a-f0-9]{32}$'),
+	CONSTRAINT "menu_images_content_type_check" CHECK ("content_type" IN ('image/jpeg', 'image/png', 'image/webp')),
+	CONSTRAINT "menu_images_byte_length_check" CHECK ("byte_length" BETWEEN 1 AND 700000),
+	CONSTRAINT "menu_images_status_check" CHECK ("status" IN ('uploading', 'provisional', 'attached', 'delete_pending')),
+	CONSTRAINT "menu_images_upload_hash_check" CHECK ("upload_request_hash" ~ '^[a-f0-9]{64}$'),
+	CONSTRAINT "menu_images_content_hash_check" CHECK ("content_sha256" ~ '^[a-f0-9]{64}$'),
+	CONSTRAINT "menu_images_cleanup_attempts_check" CHECK ("cleanup_attempts" >= 0)
 );
 --> statement-breakpoint
 CREATE TABLE "order_item_events" (
@@ -140,6 +243,12 @@ CREATE TABLE "preparation_stations" (
 	CONSTRAINT "station_valid" CHECK (revision > 0 AND btrim(name) <> '')
 );
 --> statement-breakpoint
+CREATE TABLE "rate_limits" (
+	"key" text PRIMARY KEY,
+	"window_start" bigint NOT NULL,
+	"count" integer NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "realtime_outbox" (
 	"id" text PRIMARY KEY,
 	"created_at" bigint NOT NULL,
@@ -154,6 +263,18 @@ CREATE TABLE "realtime_outbox" (
 	CONSTRAINT "outbox_valid" CHECK (attempts >= 0 AND version > 0)
 );
 --> statement-breakpoint
+CREATE TABLE "restaurant_catalogs" (
+	"id" integer PRIMARY KEY DEFAULT 1,
+	"payload" text NOT NULL,
+	"revision" integer NOT NULL,
+	"price_reviewed_revision" integer,
+	"price_reviewed_at" bigint,
+	"updated_at" bigint NOT NULL,
+	CONSTRAINT "restaurant_catalogs_singleton_check" CHECK ("id" = 1),
+	CONSTRAINT "restaurant_catalogs_price_review_state_pair_check" CHECK (("price_reviewed_revision" IS NULL) = ("price_reviewed_at" IS NULL)),
+	CONSTRAINT "restaurant_catalogs_price_review_revision_check" CHECK ("price_reviewed_revision" IS NULL OR "price_reviewed_revision" = "revision")
+);
+--> statement-breakpoint
 CREATE TABLE "restaurant_settings" (
 	"id" integer PRIMARY KEY DEFAULT 1,
 	"revision" bigint DEFAULT 1 NOT NULL,
@@ -163,6 +284,33 @@ CREATE TABLE "restaurant_settings" (
 	"assistance_policy" jsonb NOT NULL,
 	"limits" jsonb NOT NULL,
 	CONSTRAINT "settings_valid" CHECK (id=1 AND revision > 0 AND mode IN ('open','paused','closed') AND btrim(timezone) <> '' AND jsonb_typeof(thresholds)='object' AND jsonb_typeof(assistance_policy)='object' AND jsonb_typeof(limits)='object')
+);
+--> statement-breakpoint
+CREATE TABLE "restaurant_tables" (
+	"id" text PRIMARY KEY,
+	"label" text NOT NULL,
+	"qr_token_hash" text,
+	"qr_version" integer DEFAULT 1 NOT NULL,
+	"rotation_request_hash" text,
+	"rotation_token_ciphertext" text,
+	"created_at" bigint NOT NULL,
+	"updated_at" bigint NOT NULL,
+	"qr_status" text DEFAULT 'active' NOT NULL,
+	"occupancy_generation" bigint DEFAULT 1 NOT NULL,
+	CONSTRAINT "tables_generation" CHECK (occupancy_generation > 0),
+	CONSTRAINT "restaurant_tables_qr_version_check" CHECK ("qr_version" >= 1),
+	CONSTRAINT "restaurant_tables_qr_status_check" CHECK ("qr_status" IN ('active', 'inactive', 'deleted')),
+	CONSTRAINT "restaurant_tables_qr_credential_state_check" CHECK (("qr_status" IN ('active', 'inactive') AND "qr_token_hash" IS NOT NULL) OR ("qr_status" = 'deleted' AND "qr_token_hash" IS NULL AND "rotation_request_hash" IS NULL AND "rotation_token_ciphertext" IS NULL)),
+	CONSTRAINT "restaurant_tables_rotation_recovery_pair_check" CHECK (("rotation_request_hash" IS NULL) = ("rotation_token_ciphertext" IS NULL))
+);
+--> statement-breakpoint
+CREATE TABLE "sessions" (
+	"token_hash" text PRIMARY KEY,
+	"credential_version" integer DEFAULT 0 NOT NULL,
+	"expires_at" bigint NOT NULL,
+	"created_at" bigint NOT NULL,
+	"device_id" text,
+	"device_label" text
 );
 --> statement-breakpoint
 CREATE TABLE "table_visits" (
@@ -235,26 +383,26 @@ CREATE TABLE "visit_tables" (
 	CONSTRAINT "assignment_period" CHECK (generation > 0 AND released_at >= assigned_at)
 );
 --> statement-breakpoint
-ALTER TABLE "dine_in_order_items" ADD COLUMN "visit_id" text;--> statement-breakpoint
-ALTER TABLE "dine_in_order_items" ADD COLUMN "station_id_snapshot" text;--> statement-breakpoint
-ALTER TABLE "dine_in_orders" ADD COLUMN "visit_id" text;--> statement-breakpoint
-ALTER TABLE "dine_in_orders" ADD COLUMN "assignment_id" text;--> statement-breakpoint
-ALTER TABLE "dine_in_orders" ADD COLUMN "participant_id" text;--> statement-breakpoint
-ALTER TABLE "dine_in_orders" ADD COLUMN "origin" text;--> statement-breakpoint
-ALTER TABLE "dine_in_orders" ADD COLUMN "revision" bigint DEFAULT 1 NOT NULL;--> statement-breakpoint
-ALTER TABLE "restaurant_tables" ADD COLUMN "occupancy_generation" bigint DEFAULT 1 NOT NULL;--> statement-breakpoint
-ALTER TABLE "sessions" ADD COLUMN "device_id" text;--> statement-breakpoint
-ALTER TABLE "sessions" ADD COLUMN "device_label" text;--> statement-breakpoint
-ALTER TABLE "dine_in_order_items" ADD CONSTRAINT "dine_in_order_items_visit_id_id_unique" UNIQUE("visit_id","id");--> statement-breakpoint
-ALTER TABLE "dine_in_orders" ADD CONSTRAINT "dine_in_orders_visit_id_id_unique" UNIQUE("visit_id","id");--> statement-breakpoint
 CREATE INDEX "target_history" ON "activity_events" ("target_kind","target_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "active_assistance" ON "assistance_requests" ("visit_id","type") WHERE state IN ('requested','acknowledged');--> statement-breakpoint
 CREATE UNIQUE INDEX "pending_group_request" ON "cancellation_requests" ("fulfillment_id") WHERE status = 'pending';--> statement-breakpoint
+CREATE UNIQUE INDEX "dine_in_order_items_order_line_unique" ON "dine_in_order_items" ("order_id","line_number");--> statement-breakpoint
+CREATE UNIQUE INDEX "dine_in_orders_tracking_token_hash_unique" ON "dine_in_orders" ("tracking_token_hash");--> statement-breakpoint
+CREATE UNIQUE INDEX "dine_in_orders_idempotency_key_hash_unique" ON "dine_in_orders" ("idempotency_key_hash");--> statement-breakpoint
+CREATE INDEX "dine_in_orders_status_created_idx" ON "dine_in_orders" ("status","created_at");--> statement-breakpoint
+CREATE INDEX "dine_in_orders_table_created_idx" ON "dine_in_orders" ("table_id","created_at");--> statement-breakpoint
+CREATE INDEX "dine_in_orders_created_id_idx" ON "dine_in_orders" ("created_at","id");--> statement-breakpoint
+CREATE UNIQUE INDEX "menu_images_object_key_unique" ON "menu_images" ("object_key");--> statement-breakpoint
+CREATE UNIQUE INDEX "menu_images_catalog_upload_request_unique" ON "menu_images" ("catalog_id","upload_request_hash");--> statement-breakpoint
+CREATE INDEX "menu_images_expired_idx" ON "menu_images" ("expires_at") WHERE "status" IN ('uploading', 'provisional');--> statement-breakpoint
+CREATE INDEX "menu_images_delete_pending_idx" ON "menu_images" ("created_at") WHERE "status" = 'delete_pending';--> statement-breakpoint
 CREATE INDEX "line_history" ON "order_item_events" ("line_id","created_at");--> statement-breakpoint
 CREATE INDEX "fulfillment_queue" ON "order_item_fulfillments" ("state","changed_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "one_active_credential" ON "participant_credentials" ("participant_id") WHERE revoked_at IS NULL;--> statement-breakpoint
 CREATE INDEX "line_allocations" ON "payment_items" ("line_id");--> statement-breakpoint
 CREATE INDEX "outbox_due" ON "realtime_outbox" ("next_attempt_at") WHERE delivered_at IS NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "restaurant_tables_label_unique" ON "restaurant_tables" (lower("label"));--> statement-breakpoint
+CREATE UNIQUE INDEX "restaurant_tables_qr_token_hash_unique" ON "restaurant_tables" ("qr_token_hash");--> statement-breakpoint
 CREATE INDEX "visits_activity" ON "table_visits" ("state","last_activity_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "pending_join_device" ON "visit_join_requests" ("table_id","device_digest") WHERE state = 'pending';--> statement-breakpoint
 CREATE UNIQUE INDEX "pending_join_number" ON "visit_join_requests" ("table_id","match_number") WHERE state = 'pending';--> statement-breakpoint
@@ -265,11 +413,15 @@ ALTER TABLE "assistance_requests" ADD CONSTRAINT "assistance_requests_visit_id_t
 ALTER TABLE "assistance_requests" ADD CONSTRAINT "assistance_guest" FOREIGN KEY ("visit_id","participant_id") REFERENCES "visit_participants"("visit_id","id");--> statement-breakpoint
 ALTER TABLE "cancellation_requests" ADD CONSTRAINT "cancellation_requests_2agYABM7pG9y_fkey" FOREIGN KEY ("fulfillment_id") REFERENCES "order_item_fulfillments"("id");--> statement-breakpoint
 ALTER TABLE "cancellation_requests" ADD CONSTRAINT "cancellation_requests_requester_id_visit_participants_id_fkey" FOREIGN KEY ("requester_id") REFERENCES "visit_participants"("id");--> statement-breakpoint
+ALTER TABLE "dine_in_order_items" ADD CONSTRAINT "dine_in_order_items_order_id_dine_in_orders_id_fkey" FOREIGN KEY ("order_id") REFERENCES "dine_in_orders"("id") ON DELETE RESTRICT;--> statement-breakpoint
 ALTER TABLE "dine_in_order_items" ADD CONSTRAINT "dine_in_order_items_visit_id_table_visits_id_fkey" FOREIGN KEY ("visit_id") REFERENCES "table_visits"("id");--> statement-breakpoint
 ALTER TABLE "dine_in_order_items" ADD CONSTRAINT "line_ticket" FOREIGN KEY ("visit_id","order_id") REFERENCES "dine_in_orders"("visit_id","id");--> statement-breakpoint
 ALTER TABLE "dine_in_orders" ADD CONSTRAINT "dine_in_orders_visit_id_table_visits_id_fkey" FOREIGN KEY ("visit_id") REFERENCES "table_visits"("id");--> statement-breakpoint
+ALTER TABLE "dine_in_orders" ADD CONSTRAINT "dine_in_orders_table_id_restaurant_tables_id_fkey" FOREIGN KEY ("table_id") REFERENCES "restaurant_tables"("id") ON DELETE RESTRICT ON UPDATE RESTRICT;--> statement-breakpoint
 ALTER TABLE "dine_in_orders" ADD CONSTRAINT "ticket_participant" FOREIGN KEY ("visit_id","participant_id") REFERENCES "visit_participants"("visit_id","id");--> statement-breakpoint
 ALTER TABLE "dine_in_orders" ADD CONSTRAINT "ticket_assignment" FOREIGN KEY ("visit_id","assignment_id","table_id") REFERENCES "visit_tables"("visit_id","id","table_id");--> statement-breakpoint
+ALTER TABLE "image_upload_capacity" ADD CONSTRAINT "image_upload_capacity_catalog_id_restaurant_catalogs_id_fkey" FOREIGN KEY ("catalog_id") REFERENCES "restaurant_catalogs"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "menu_images" ADD CONSTRAINT "menu_images_catalog_id_restaurant_catalogs_id_fkey" FOREIGN KEY ("catalog_id") REFERENCES "restaurant_catalogs"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "order_item_events" ADD CONSTRAINT "order_item_events_line_id_dine_in_order_items_id_fkey" FOREIGN KEY ("line_id") REFERENCES "dine_in_order_items"("id");--> statement-breakpoint
 ALTER TABLE "order_item_events" ADD CONSTRAINT "order_item_events_wi6stJJ0Z3wS_fkey" FOREIGN KEY ("fulfillment_id") REFERENCES "order_item_fulfillments"("id");--> statement-breakpoint
 ALTER TABLE "order_item_events" ADD CONSTRAINT "event_group" FOREIGN KEY ("line_id","fulfillment_id") REFERENCES "order_item_fulfillments"("line_id","id");--> statement-breakpoint
@@ -286,9 +438,12 @@ ALTER TABLE "visit_join_requests" ADD CONSTRAINT "visit_join_requests_participan
 ALTER TABLE "visit_participants" ADD CONSTRAINT "visit_participants_visit_id_table_visits_id_fkey" FOREIGN KEY ("visit_id") REFERENCES "table_visits"("id");--> statement-breakpoint
 ALTER TABLE "visit_participants" ADD CONSTRAINT "participant_assignment" FOREIGN KEY ("visit_id","assignment_id") REFERENCES "visit_tables"("visit_id","id");--> statement-breakpoint
 ALTER TABLE "visit_tables" ADD CONSTRAINT "visit_tables_visit_id_table_visits_id_fkey" FOREIGN KEY ("visit_id") REFERENCES "table_visits"("id");--> statement-breakpoint
-ALTER TABLE "visit_tables" ADD CONSTRAINT "visit_tables_table_id_restaurant_tables_id_fkey" FOREIGN KEY ("table_id") REFERENCES "restaurant_tables"("id");--> statement-breakpoint
-ALTER TABLE "dine_in_orders" ADD CONSTRAINT "ticket_origin" CHECK (revision > 0 AND num_nonnulls(visit_id, assignment_id, participant_id, origin) IN (0, 4) AND (origin IS NULL OR origin IN ('guest','staff')));--> statement-breakpoint
-ALTER TABLE "restaurant_tables" ADD CONSTRAINT "tables_generation" CHECK (occupancy_generation > 0);
+ALTER TABLE "visit_tables" ADD CONSTRAINT "visit_tables_table_id_restaurant_tables_id_fkey" FOREIGN KEY ("table_id") REFERENCES "restaurant_tables"("id");
+--> statement-breakpoint
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_device_required" CHECK (device_id IS NOT NULL AND btrim(device_id) <> '') NOT VALID;
+--> statement-breakpoint
+INSERT INTO "restaurant_catalogs" ("id", "payload", "revision", "updated_at")
+VALUES (1, '{"settings":{"name":"The Hood","tagline":"","description":"","address":"","hours":"","publicUrl":""},"categories":[],"items":[],"revision":0}', 0, 0);
 --> statement-breakpoint
 -- Handwritten D02 invariants beyond the Drizzle snapshot.
 CREATE FUNCTION preserve_history() RETURNS trigger LANGUAGE plpgsql AS $$

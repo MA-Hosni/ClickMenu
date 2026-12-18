@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomInt, randomBytes, createHash } from "node:crypto";
 import { tmpdir } from "node:os";
-import { cpSync, readdirSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, cpSync, readFileSync, readdirSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { once } from "node:events";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { readMigrationFiles } from "drizzle-orm/migrator";
 import { createTestCatalog } from "../support/catalog-fixture.mjs";
 
 // Never consume application connection strings. Only a private test cluster on loopback.
@@ -93,30 +94,22 @@ async function rehearse(database) {
     const directories = readdirSync(config.migrationsFolder, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name).sort();
-    if (database === "upgrade") {
-      const previous = join(root, "previous");
-      const history = directories.slice(0, directories.indexOf("20261210210856_image_lifecycle") + 1);
-      assert.equal(history.length, 3);
-      for (const name of history) {
-        cpSync(join(config.migrationsFolder, name), join(previous, name), { recursive: true });
-      }
-      await migrate(db, { ...config, migrationsFolder: previous });
-      assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"), 3);
-      // The image lifecycle migration seeds the singleton even on an empty database.
-      await query("DELETE FROM restaurant_catalogs");
-      assert.equal(await scalar("SELECT to_regclass('table_visits') AS value"), null);
+    assert.deepEqual(directories, ["20261218191950_commercial_baseline"]);
+    if (database === "incompatible") {
+      await query("CREATE TABLE unrelated(id integer); INSERT INTO unrelated VALUES (7)");
+      assert.throws(() => cli(database), /target refused/);
+      assert.equal(await scalar("SELECT to_regclass('__drizzle_migrations') AS value"), null);
+      await query("CREATE TABLE __drizzle_migrations(id serial, name text, hash text, created_at bigint)");
+      await query("INSERT INTO __drizzle_migrations(name,hash,created_at) VALUES ('prelaunch','unknown',9999999999999)");
+      assert.throws(() => cli(database), /target refused/);
+      assert.equal(await scalar("SELECT id AS value FROM unrelated"), 7);
+      assert.equal(await scalar("SELECT to_regclass('sessions') AS value"), null);
+      console.log("PASS unrelated schema and incompatible ledger refused without changes");
+      return;
     }
     if (database === "first_run") {
-      // Exercise the same config and ledger as the operator command.
-      execFileSync(process.execPath, [process.env.npm_execpath, "run", "db:migrate"], {
-        env: {
-          ...process.env,
-          DATABASE_DRIVER: "postgres",
-          DATABASE_URL_POOLED: "",
-          DATABASE_URL: `postgresql://postgres:${password}@127.0.0.1:${port}/${database}`,
-        },
-        stdio: "inherit",
-      });
+      cli(database);
+      cli(database);
     } else {
       await migrate(db, config);
     }
@@ -131,8 +124,22 @@ async function rehearse(database) {
       await scalar(
         "SELECT count(*)::int AS value FROM pg_tables WHERE schemaname='public'"
       ),
-      30
+      28
     );
+    const bindings = (await query(`SELECT proname, count(*)::int AS n, bool_and(tgenabled='O') enabled,
+      bool_and(tgdeferrable AND tginitdeferred) deferred FROM pg_trigger JOIN pg_proc ON pg_proc.oid=tgfoid
+      WHERE NOT tgisinternal AND pronamespace='public'::regnamespace GROUP BY proname ORDER BY proname`)).rows;
+    assert.deepEqual(bindings, [
+      { proname: "preserve_history", n: 10, enabled: true, deferred: false },
+      { proname: "verify_hold", n: 2, enabled: true, deferred: true },
+      { proname: "verify_line", n: 3, enabled: true, deferred: true },
+      { proname: "verify_receipt", n: 2, enabled: true, deferred: true },
+    ]);
+    assert.equal(await scalar("SELECT count(*)::int AS value FROM restaurant_catalogs WHERE id=1 AND revision=0 AND price_reviewed_at IS NULL"), 1);
+    for (const table of ["restaurant_settings", "image_upload_capacity", "menu_images"])
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM " + table), 0);
+    for (const name of ["orders", "legacy_orders_archive"])
+      assert.equal(await scalar("SELECT to_regclass('" + name + "') AS value"), null);
     if (process.platform === "linux") {
       await bootstrap(database);
       assert.equal(
@@ -190,6 +197,14 @@ async function rehearse(database) {
     await reject(receipt.replace("'cmd'", "'retry'"), "23505");
     await reject("UPDATE command_receipts SET result_revision=2");
     await scenario(database, query, scalar, reject);
+    if (database === "first_run") await futureMigration(database, query, scalar);
+    else {
+      await query("UPDATE __drizzle_migrations SET hash='mismatch'");
+      assert.throws(() => cli(database), /target refused/);
+      await query("UPDATE __drizzle_migrations SET hash=$1", [readMigrationFiles(config)[0].hash]);
+      await query("ALTER TABLE restaurant_tables RENAME COLUMN label TO missing_label");
+      assert.throws(() => cli(database), /target refused/);
+    }
     console.log(database, "passed");
   } finally {
     await client.end();
@@ -255,7 +270,7 @@ try {
   const admin = new pg.Client(connection("postgres"));
   await admin.connect();
   try {
-    for (const database of ["first_run", "second_run", "upgrade"]) {
+    for (const database of ["first_run", "second_run", "incompatible"]) {
       await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");
       await rehearse(database);
     }
@@ -269,6 +284,61 @@ try {
   if (container) docker("rm", "--force", container);
   if (started) ctl("-m", "fast", "stop");
   rmSync(root, { recursive: true, force: true });
+}
+
+function cli(database, args = ["migrate"], cwd = process.cwd()) {
+  const kit = join(process.cwd(), "node_modules/drizzle-kit/bin.js");
+  const npm = args[0] === "migrate" && cwd === process.cwd();
+  const result = spawnSync(process.execPath, npm ? [process.env.npm_execpath, "run", "db:migrate"] : [kit, ...args], {
+    cwd, timeout: 60000, encoding: "utf8",
+    env: {
+      ...process.env, DATABASE_DRIVER: "postgres", DATABASE_URL_POOLED: "",
+      DATABASE_URL: `postgresql://postgres:${password}@127.0.0.1:${port}/${database}`,
+    },
+  });
+  if (result.status !== 0) {
+    if ((result.stdout + result.stderr).includes("Migration target unverified")) throw Error("target refused");
+    throw Error("Drizzle " + args[0] + " failed");
+  }
+}
+
+async function futureMigration(database, query, scalar) {
+  // Nested temporary project resolves the locked tooling without copying credentials.
+  const cwd = mkdtempSync(join(process.cwd(), ".schema-rehearsal-"));
+  try {
+    for (const path of ["drizzle", "db/schema.ts", "db/driver-config.ts", "drizzle.config.ts", "scripts/check-migration-target.mjs"])
+      cpSync(path, join(cwd, path), { recursive: true });
+    const inventory = () => readdirSync(join(cwd, "drizzle")).sort();
+    const original = inventory();
+    cli(database, ["generate"], cwd);
+    assert.deepEqual(inventory(), original);
+    appendFileSync(join(cwd, "db/schema.ts"),
+      '\nexport const probe = pgTable("increment_probe", { id: integer("id").primaryKey() });\n');
+    cli(database, ["generate", "--name", "increment_probe"], cwd);
+    const next = inventory();
+    assert.deepEqual(next.slice(0, -1), original);
+    const sql = readFileSync(join(cwd, "drizzle", next.at(-1), "migration.sql"), "utf8");
+    assert.match(sql, /^CREATE TABLE "increment_probe"/);
+    assert.doesNotMatch(sql, /DROP|ALTER|UPDATE|DELETE/i);
+    const snapshot = async () => (await query(`
+      SELECT (SELECT jsonb_agg(p ORDER BY id) FROM payments p) payments,
+             (SELECT jsonb_agg(i ORDER BY id) FROM payment_items i) allocations,
+             (SELECT jsonb_agg(pg_get_triggerdef(oid) ORDER BY oid) FROM pg_trigger WHERE NOT tgisinternal) bindings,
+             (SELECT jsonb_agg(pg_get_constraintdef(oid) ORDER BY oid) FROM pg_constraint
+              WHERE connamespace='public'::regnamespace AND conrelid <> coalesce(to_regclass('increment_probe'),0)) checks
+    `)).rows[0];
+    const before = await snapshot();
+    assert.equal(before.payments.length, 2);
+    cli(database, ["migrate"], cwd);
+    await query("INSERT INTO increment_probe VALUES (1)");
+    cli(database, ["migrate"], cwd);
+    assert.equal(await scalar("SELECT id AS value FROM increment_probe"), 1);
+    assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"), next.length);
+    assert.deepEqual(await snapshot(), before);
+    console.log("PASS no generation drift, populated increment and repeat, payments, allocations, constraints and triggers retained");
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 }
 
 async function scenario(database, query, scalar, reject) {
@@ -306,18 +376,24 @@ async function scenario(database, query, scalar, reject) {
  VALUES ('l','ticket','v',1,'Test dish',2,6800,13600,'[]')`;
   await reject(line.replace("'ticket','v'", "'ticket',NULL"));
   await reject(line.replace("'ticket','v'", "'ticket','next'"), "23503");
-  await reject(line);
+  await query("BEGIN");
+  await query(line);
+  await reject("COMMIT");
   assert.equal(await scalar("SELECT count(*)::int AS value FROM dine_in_order_items WHERE id='l'"), 0);
   await query(
     line +
       `; INSERT INTO order_item_fulfillments(id,created_at,line_id,quantity,state,changed_at) VALUES ('one',3,'l',2,'confirmed',3)`
   );
-  await reject("UPDATE order_item_fulfillments SET quantity=1");
+  await query("BEGIN");
+  await query("UPDATE order_item_fulfillments SET quantity=1");
+  await reject("COMMIT");
+  assert.equal(await scalar("SELECT quantity AS value FROM order_item_fulfillments WHERE id='one'"), 2);
   await query(`UPDATE order_item_fulfillments SET quantity=1,revision=2;
  INSERT INTO order_item_fulfillments(id,created_at,line_id,quantity,state,changed_at) VALUES ('two',4,'l',1,'ready',4)`);
   const hold =
     "INSERT INTO cancellation_requests(id,created_at,fulfillment_id,requester_id,quantity,status) VALUES ('hold',4,'one','g',1,'pending')";
   await reject(hold.replace("'g',1", "'g',2"));
+  assert.equal(await scalar("SELECT count(*)::int AS value FROM cancellation_requests"), 0);
   await query(hold);
   await reject(
     "UPDATE order_item_fulfillments SET state='preparing' WHERE id='one'"
@@ -344,7 +420,9 @@ async function scenario(database, query, scalar, reject) {
  VALUES ('${id}',5,${total},'pos','cmd-${id}','v',${revision},${itemCount},'cash');
  INSERT INTO payment_items(id,created_at,visit_id,payment_id,line_id,quantity,unit_millimes,total_millimes,snapshot)
  VALUES ('item-${id}',5,'v','${id}','l',2,6800,13600,'{"name":"Test dish"}')`;
-  await reject(payment("wrong", 1, 1));
+  await query("BEGIN");
+  await query(payment("wrong", 1, 1));
+  await reject("COMMIT");
   await reject(payment("incomplete", 1, 13600, 2));
   assert.equal(await scalar("SELECT count(*)::int AS value FROM payments"), 0);
   assert.equal(await scalar("SELECT count(*)::int AS value FROM payment_items"), 0);
@@ -403,6 +481,7 @@ async function scenario(database, query, scalar, reject) {
   await reject(
     "UPDATE table_visits SET state='open',closed_at=NULL WHERE id='v'"
   );
+  assert.equal(await scalar("SELECT state AS value FROM table_visits WHERE id='v'"), "closed");
   await query(turnover);
   assert.equal(
     await scalar(

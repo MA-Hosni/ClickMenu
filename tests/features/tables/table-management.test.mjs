@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { getInitialMigrationFiles } from "../../support/migrations.mjs";
 import { describe, it } from "node:test";
 import "../../support/register-types.mjs";
 
@@ -646,10 +648,11 @@ describe("admin table endpoint authorization", () => {
 });
 
 describe("QR lifecycle migration and admin controls", () => {
-  it("backfills QR status, preserves tables, and constrains credential state", () => {
-    const migration = readFileSync(new URL("../../../drizzle/20261205080035_soft_speedball/migration.sql", import.meta.url), "utf8");
-    assert.match(migration, /UPDATE "restaurant_tables" SET "qr_status" = CASE WHEN "is_active" THEN 'active' ELSE 'inactive' END/u);
-    assert.match(migration, /ALTER COLUMN "qr_token_hash" DROP NOT NULL/u);
+  it("creates active QR status with nullable hashes and constrained credential state", () => {
+    const { migrationPath } = getInitialMigrationFiles(fileURLToPath(new URL("../../../", import.meta.url)));
+    const migration = readFileSync(migrationPath, "utf8");
+    assert.match(migration, /"qr_status" text DEFAULT 'active' NOT NULL/u);
+    assert.match(migration, /"qr_token_hash" text,/u);
     assert.match(migration, /qr_status_check/u);
     assert.match(migration, /qr_credential_state_check/u);
     assert.doesNotMatch(migration, /DROP TABLE|DROP CONSTRAINT.*table_id/u);

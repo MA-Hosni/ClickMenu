@@ -142,36 +142,6 @@ export const imageUploadCapacity = pgTable(
   ],
 );
 
-// Customer orders.
-export const orders = pgTable(
-  "orders",
-  {
-    id: text("id").primaryKey(),
-    // Temporary legacy storage partition; remove with the later storage redesign.
-    ownerId: text("owner_id").notNull(),
-    createdAt: bigint("created_at", { mode: "number" }).notNull(),
-    payload: text("payload").notNull(),
-  },
-  (table) => [
-    index("orders_owner_created_idx").on(
-      table.ownerId,
-      table.createdAt,
-    ),
-  ],
-);
-
-// Immutable copy of legacy order rows; its storage key is historical provenance only.
-export const legacyOrdersArchive = pgTable(
-  "legacy_orders_archive",
-  {
-    id: text("id").primaryKey(),
-    legacyStorageKey: text("legacy_storage_key").notNull(),
-    createdAt: bigint("created_at", { mode: "number" }).notNull(),
-    payload: text("payload").notNull(),
-  },
-  (table) => [index("legacy_orders_archive_created_idx").on(table.createdAt)],
-);
-
 export const tableVisits = pgTable(
   "table_visits",
   {
