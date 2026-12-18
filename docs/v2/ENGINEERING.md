@@ -4,7 +4,7 @@ The [14 December amendment](REQUIREMENTS.md) replaces the [former plan](https://
 
 ## Delivery sequence
 
-**Separate owner-authorized infrastructure work between M06-D and M06-E.** [Optional Sentry monitoring](../DEPLOYMENT_AND_RUNBOOK.md#optional-sentry-error-monitoring) is independent of the product flags and does not authorize cutover. M06-E through M07 and their review gates remain unchanged.
+**Separate owner-authorized infrastructure work between M06-D and M06-E.** [Optional Sentry monitoring](../DEPLOYMENT_AND_RUNBOOK.md#optional-sentry-error-monitoring) is independent of deployment intake and optional realtime and does not authorize cutover. M06-E through M07 and their review gates remain unchanged.
 
 Next instrumentation registers one reporter per runtime. Browser errors, unhandled rejections and the React global fallback share it. Server rendering and unhandled route failures use onRequestError. Catch unexpected failures at the existing response boundary before generic mapping. Explicit domain rejections, ordinary disconnects and framework navigation are excluded. Classify by error semantics rather than a blanket HTTP status filter. Transaction control failures use the same reporter. Server responses never await ingestion. Post-response flushing is bounded and delivery is best effort.
 
@@ -19,8 +19,8 @@ Work in order, one reviewable draft at a time. Dates are December 2026 targets. 
 | 15 · M03 | New rounds, shared current QR reads, round history, combined bill, owner pending cancellation and notification, network recovery. Test 4, 6–8, 11, 16 and 20 including redaction, altered retries and offline carts. |
 | 16 · M04 | Whole-ticket staff transitions, rejection, reasoned cancellation, availability, elapsed time, operational invalidations, optional audio and fallback. Repeat 7–8 and ordering in 21. Race confirm against cancel and stock edits against checkout. Verify conservation and stale revisions. |
 | 17 · M05 | Full manual payment, all three closure outcomes, immediate reuse and immutable financial history. Test 12–19 and 21 including free lines, simultaneous submissions, distinct payment keys and rollback. |
-| 18 · M06 | Integrate single-page customer actions, read-only and thank-you states, five admin sections, cards, detail drawer, history and ordering control. Exercise 4–6, 11, 15–17 and 22 across mobile and desktop, keyboard, EN/FR/AR, RTL and both switch positions. |
-| 19–20 · M07 | Run all 22 end to end, real concurrency, network interruption, regressions, migration compatibility, owner-led preparation, real-device rehearsal and release checklist below. |
+| 18 · M06 | Integrate single-page customer actions, read-only and thank-you states, five admin sections, cards, detail drawer, history and ordering control. Exercise 4–6, 11, 15–17 and 22 across mobile and desktop, keyboard, EN/FR/AR, and RTL. Exercise deployment intake and restaurant pause/resume independently, retain price approval checks and verify polling with realtime off. |
+| 19–20 · M07 | Run all 22 scenarios end to end, including the owner-led portion of scenario 22. Review its automated installation evidence and exercise real concurrency, network interruption, regressions, owner-led preparation, real-device rehearsal and the release checklist below. |
 
 ## Reuse and implementation boundaries
 
@@ -67,6 +67,6 @@ Retain the local rehearsal target of 30 tables, 80 customer browsers (including 
 ## M07 release checklist
 
 1. Keep db/schema.ts, drizzle.config.ts and drizzle/ canonical. Start from the [commercial baseline](M06_H4.md) on a fresh target. Preserve installed migration bytes thereafter. Review any future append, metadata and handwritten checks together. Run npm run db:generate for drift on implementation changes. Use npm run db:migrate only against verified targets. Never reset a ledger independently.
-2. Use disposable PostgreSQL 17 for two clean rehearsals, empty upgrade, replay, historical row upgrades and current application workflows on the complete schema. Bootstrap via CLI, synthetic reviewed catalog and two tables. Exercise auth, rotation, rate limits, transactions, constraints, history, recovery and concurrent devices. Mock Ably. Run unit, all integrations, isolated Chrome checkout, multi-browser scenarios, TypeScript, lint, build, audit, whitespace and CI. Record actual results and skipped checks.
+2. Use disposable PostgreSQL 17 for two clean installations, repeat migration, rejection of incompatible installations, incremental migration with synthetic records and current application workflows on the complete schema. Bootstrap via CLI, synthetic reviewed catalog and two tables. Exercise auth, rotation, rate limits, transactions, constraints, history, recovery and concurrent devices. Mock Ably. Run unit, all integrations, isolated Chrome checkout, multi-browser scenarios, TypeScript, lint, build, audit, whitespace and CI. Record actual results and skipped checks.
 3. Verify free quotas, environment isolation and rollback with the owner. Follow [safe rollout](HANDOFF.md#safe-rollout-and-rollback) and [runbook](../DEPLOYMENT_AND_RUNBOOK.md). Rehearse ordering, reconnect, closure and immediate reuse on real phones after authorized preparation. Check mobile accessibility, languages, secrets, intake off/on and degraded operation.
 4. Record exact candidate, checks, remaining findings, monitoring owner, rollback and explicit go/no-go. OPS-1 gates hosted preparation. OPS-2 and OPS-3 gate commercial launch. Device rehearsal does not authorize launch.
