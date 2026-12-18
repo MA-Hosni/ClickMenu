@@ -73,7 +73,7 @@ Partial indexes cover expired `uploading`/`provisional` records and `delete_pend
 
 Catalog item images are a discriminated union: `null`, `{ kind: "uploaded", imageId }`, or `{ kind: "external", url }`. Uploaded IDs may be shared by multiple items. Reconciliation holds the catalog advisory lock and expected-revision compare-and-swap transaction; an image is queued only when its ID disappears from the entire saved catalog. The catalog commits before S3 deletion. Failed deletion remains `delete_pending` for retry. Provisional uploads expire after 24 hours; attached and pending records still count toward the 300 limit until cleanup removes the object and row.
 
-The legacy transfer utility is retired. Old catalog image URL strings are not mapped to IDs. Disposable catalogs, metadata, quota rows and `menu-images/` objects must be cleared with the explicit-target guarded reset before applying this lifecycle migration. The reset is not run automatically by build, dev, tests or CI.
+Legacy transfer and standalone image reset are retired. Old URL strings are not mapped to IDs. The unchanged image lifecycle migration refuses existing metadata. Its historical reset instruction is obsolete. Stop and follow the [deployment prerequisites](DEPLOYMENT_AND_RUNBOOK.md#first-deployment).
 
 `restaurant_tables` stores each physical table. Admin APIs return internal IDs only to authenticated administrators. Public URLs contain a cryptographically random 32-byte token; only its SHA-256 hash is stored. Deactivation makes the token resolve as not found; reactivation restores it unless it has been rotated.
 

@@ -3,14 +3,12 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 import "../support/register-types.mjs";
 import { createTestCatalog } from "../support/catalog-fixture.mjs";
-import { resetDisposableImageData } from "../../scripts/reset-disposable-image-data.mjs";
 
 const requireTs = createRequire(import.meta.url);
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -36,16 +34,14 @@ function docker(args) {
 }
 function assertDocker(result, label) { assert.equal(result.status, 0, `${label}: ${result.stderr}`); }
 function pass(label) { passed += 1; console.log(`PASS ${label}`); }
-async function migrate({ lifecycle = true, older = true } = {}) {
-  const client = await pool.connect();
-  try {
-    const directories = readdirSync(path.join(root, "drizzle"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-    for (const directory of directories) {
-      if (directory >= "20261210210856_image_lifecycle" ? !lifecycle : !older) continue;
-      const source = readFileSync(path.join(root, "drizzle", directory, "migration.sql"), "utf8");
-      for (const statement of source.split(/^--> statement-breakpoint\s*$/mu).map((part) => part.trim()).filter(Boolean)) await client.query(statement);
-    }
-  } finally { client.release(); }
+async function migrate({ lifecycle = true, older = true, client = pool } = {}) {
+  const directories = readdirSync(path.join(root, "drizzle"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  for (const directory of directories) {
+    if (directory >= "20261210210856_image_lifecycle" ? !lifecycle : !older) continue;
+    const source = readFileSync(path.join(root, "drizzle", directory, "migration.sql"), "utf8");
+    for (const statement of source.split(/^--> statement-breakpoint\s*$/mu).map((part) => part.trim()).filter(Boolean)) await client.query(statement);
+  }
+
 }
 function metadata(index, now = Date.now()) {
   const id = index.toString(16).padStart(32, "0");
@@ -83,47 +79,19 @@ try {
   pool = new Pool({ connectionString, max: 12 });
   assert.match((await pool.query("SHOW server_version")).rows[0].server_version, /^17\./);
   await migrate({ lifecycle: false });
-  const resetId = "a".repeat(32);
-  const resetKey = `menu-images/${resetId}`;
-  const oldCatalog = { items: [{ image: `/api/images/${resetId}` }], revision: 1 };
-  const objectsToReset = new Set([resetKey]);
-  const storageEmulator = createServer((request, response) => {
-    if (request.method === "GET") {
-      response.setHeader("Content-Type", "application/xml");
-      const contents = [...objectsToReset].map((key) => `<Contents><Key>${key}</Key></Contents>`).join("");
-      response.end(`<ListBucketResult><IsTruncated>false</IsTruncated>${contents}</ListBucketResult>`);
-    } else if (request.method === "DELETE" && new URL(request.url, "http://localhost").pathname === `/uploads/${resetKey}`) {
-      objectsToReset.delete(resetKey);
-      response.writeHead(204).end();
-    } else response.writeHead(400).end();
-  });
-  await new Promise((resolve) => storageEmulator.listen(0, "127.0.0.1", resolve));
+  // Exercise the historical migration refusal without a destructive reset or storage access.
+  const legacy = await pool.connect();
   try {
-    await pool.query("INSERT INTO restaurant_catalogs (id,payload,revision,updated_at,price_reviewed_revision,price_reviewed_at) VALUES (1,$1,1,1,1,1)", [JSON.stringify(oldCatalog)]);
-    await pool.query("INSERT INTO menu_images (id,object_key,content_type,byte_length,created_at) VALUES ($1,$2,'image/png',4,1)", [resetId, resetKey]);
-    await pool.query("UPDATE image_upload_capacity SET image_count=1 WHERE id=1");
-    await assert.rejects(migrate({ older: false }), /Reset disposable image data/u);
-    await resetDisposableImageData({
-      environment: {
-        DATABASE_DRIVER: "postgres", DATABASE_URL: connectionString,
-        AWS_ENDPOINT_URL_S3: `http://127.0.0.1:${storageEmulator.address().port}`,
-        AWS_ACCESS_KEY_ID: "disposable-test-key", AWS_SECRET_ACCESS_KEY: "disposable-test-secret",
-      },
-      argument: `--confirm-target=127.0.0.1/${database}`,
-    });
-    const reset = (await pool.query("SELECT payload,revision,price_reviewed_revision FROM restaurant_catalogs WHERE id=1")).rows[0];
-    assert.equal(JSON.parse(reset.payload).items[0].image, null);
-    assert.equal(reset.revision, 2);
-    assert.equal(reset.price_reviewed_revision, null);
-    assert.equal(objectsToReset.size, 0);
-    assert.equal((await pool.query("SELECT count(*)::int AS count FROM menu_images")).rows[0].count, 0);
-    assert.equal((await pool.query("SELECT count(*)::int AS count FROM image_upload_capacity")).rows[0].count, 0);
-    await migrate({ older: false });
-    pass("guarded reset of a reviewed legacy catalog and local storage emulator permits the forward migration");
-    await pool.query("UPDATE restaurant_catalogs SET payload=$1, revision=0 WHERE id=1", [catalog([])]);
+    await legacy.query("BEGIN");
+    const id = "a".repeat(32);
+    await legacy.query("INSERT INTO menu_images (id,object_key,content_type,byte_length,created_at) VALUES ($1,$2,'image/png',4,1)", [id, `menu-images/${id}`]);
+    await assert.rejects(migrate({ older: false, client: legacy }), /Reset disposable image data/u);
   } finally {
-    await new Promise((resolve) => storageEmulator.close(resolve));
+    try { await legacy.query("ROLLBACK"); } finally { legacy.release(); }
   }
+  await migrate({ older: false });
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM menu_images")).rows[0].count, 0);
+  pass("legacy metadata blocks migration and a clean database migrates without a reset");
 
   previousEnvironment = Object.fromEntries(["DATABASE_DRIVER", "DATABASE_URL", "DATABASE_URL_POOLED"].map((name) => [name, process.env[name]]));
   process.env.DATABASE_DRIVER = "postgres";
