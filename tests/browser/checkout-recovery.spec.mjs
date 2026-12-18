@@ -4167,6 +4167,73 @@ for (const language of ["en", "fr", "ar"]) {
   })
 }
 
+for (const [workspace, language, width, height] of [
+  ["History", "en", 375, 820], ["History", "ar", 375, 820], ["Orders", "en", 1440, 940],
+]) {
+  test("H2B pagination follows the latest search in " + workspace + " " + language, async ({ isolated }) => {
+    const history = workspace === "History"
+    const { page } = await (history ? historyFixture : serviceQueue)(isolated, language, width, height)
+    const reads = []
+    const obsolete = Promise.withResolvers()
+    const current = Promise.withResolvers()
+    const ticket = (orderId, productName) => ({
+      orderId, tableLabel: "Garden", customerName: null, customerNotes: null,
+      createdAt: "1797334800000", status: "completed", revision: 1, totalMillimes: 4200,
+      items: [{ productName, quantity: 1, options: [], lineTotalMillimes: 4200 }],
+    })
+    await page.route("**/api/admin/dine-in/orders?*", route => {
+      const { search, searchParams } = new URL(route.request().url())
+      if (!history && searchParams.get("limit") !== "25") return route.fallback()
+      reads.push(search)
+      const filtered = searchParams.has("q")
+      if (searchParams.has("cursor")) {
+        if (!filtered) return obsolete.resolve(route)
+        if (reads.length === 4) return current.resolve(route)
+      }
+      const last = searchParams.has("cursor")
+      const item = last ? ticket(secondOrderId, "Mint tea") : ticket(firstOrderId, filtered ? "Brik" : "Toast")
+      return route.fulfill({ json: {
+        orders: [item], pagination: { limit: 25, nextCursor: last ? null : filtered ? "new" : "old" },
+      } })
+    })
+    if (history) {
+      await page.goto("/staff/history")
+      await page.locator("select:has(option[value=tickets])").selectOption("tickets")
+    } else {
+      await page.getByRole("tab").last().click()
+    }
+    const more = page.getByRole("button", { name: /^(Load more|تحميل المزيد)$/ })
+    const busy = page.getByRole("button", { name: /^(Loading more|جارٍ تحميل المزيد)/ })
+    await more.click()
+    const old = await obsolete.promise
+    await page.getByRole("searchbox").fill("Garden")
+    await expect(page.getByText(/Brik/)).toBeVisible()
+    await expect(page.getByText(/Toast/)).toHaveCount(0)
+    await expect(more).toBeEnabled()
+    await more.click()
+    const active = await current.promise
+    await expect(busy).toBeDisabled()
+    const staleFinished = page.waitForEvent("requestfinished", request => request === old.request())
+    await old.fulfill({ status: 503, json: {} })
+    await staleFinished
+    await expect(busy).toBeDisabled()
+    await expect(page.getByRole("alert").filter({ has: page.getByRole("button") })).toHaveCount(0)
+    await active.fulfill({ status: 503, json: {} })
+    const retry = page.getByRole("alert").getByRole("button")
+    await expect(retry).toBeEnabled()
+    await expect(page.getByText(/Brik/)).toBeVisible()
+    await retry.click()
+    await expect(page.getByText(/Mint tea/)).toBeVisible()
+    await expect(page.getByText(/Brik/)).toBeVisible()
+    await expect(more).toHaveCount(0)
+    assert.deepEqual(reads, [
+      "?limit=25", "?limit=25&cursor=old", "?limit=25&q=Garden",
+      "?limit=25&q=Garden&cursor=new", "?limit=25&q=Garden&cursor=new",
+    ])
+    isolated.assertIsolated()
+  })
+}
+
 test("H2B History archive retries, reflows and clears protected results on expiry", async ({ isolated }) => {
   const { page, records } = await historyFixture(isolated, "en", 320, 720)
   const reads = []

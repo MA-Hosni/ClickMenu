@@ -52,7 +52,7 @@ export function createHistoricalOrdersArchiveController(fetcher: typeof fetch = 
   };
   let generation = 0;
   let started = false;
-  let loadMoreInFlight = false;
+  let paginationGeneration: number | null = null;
   const listeners = new Set<(next: HistoricalArchiveState) => void>();
 
   function update(next: HistoricalArchiveState) {
@@ -61,7 +61,11 @@ export function createHistoricalOrdersArchiveController(fetcher: typeof fetch = 
   }
 
   async function loadFirstPage(requestGeneration: number, filter: HistoricalArchiveFilter) {
-    update({ ...state, ...filter, loading: true, error: false, loadMoreError: false });
+    paginationGeneration = null;
+    update({
+      ...state, ...filter, nextCursor: null,
+      loading: true, loadingMore: false, error: false, loadMoreError: false,
+    });
     try {
       const response = await fetcher(`/api/admin/dine-in/orders?${requestQuery(filter, null)}`, {
         cache: "no-store",
@@ -102,9 +106,9 @@ export function createHistoricalOrdersArchiveController(fetcher: typeof fetch = 
     },
     async loadMore() {
       const cursor = state.nextCursor;
-      if (!cursor || state.loading || state.loadingMore || loadMoreInFlight) return;
-      loadMoreInFlight = true;
+      if (!cursor || state.loading || state.loadingMore || paginationGeneration === generation) return;
       const requestGeneration = generation;
+      paginationGeneration = requestGeneration;
       const filter: HistoricalArchiveFilter = {
         query: state.query,
         fromDate: state.fromDate,
@@ -134,8 +138,7 @@ export function createHistoricalOrdersArchiveController(fetcher: typeof fetch = 
       } catch {
         if (requestGeneration === generation) update({ ...state, loadingMore: false, loadMoreError: true });
       } finally {
-        loadMoreInFlight = false;
-        if (state.loadingMore) update({ ...state, loadingMore: false });
+        if (paginationGeneration === requestGeneration) paginationGeneration = null;
       }
     },
   };

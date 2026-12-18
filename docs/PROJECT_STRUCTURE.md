@@ -3,7 +3,7 @@
 The Next.js App Router lives at the repository root; there is no src/ directory.
 
     app/
-      admin/{categories,login,menu,orders,qr,restaurant,tables}/page.tsx
+      admin/{categories,history,login,menu,orders,qr,restaurant,tables}/page.tsx
       admin/layout.tsx
       admin/page.tsx
       api/
@@ -14,7 +14,7 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
           dine-in/orders/{[id],summary}/route.ts
           images/route.ts
           images/cleanup/route.ts
-          orders/route.ts
+          history/route.ts
           tables/route.ts
           tables/[id]/route.ts
           tables/[id]/{recover,rotate}/route.ts
@@ -33,7 +33,7 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
       auth.ts
       globals.css
     components/
-      admin/{auth,categories,layout,menu,orders,qr,restaurant,tables}/
+      admin/{auth,categories,history,layout,menu,orders,qr,restaurant,tables}/
       customer/{menu,ordering,restaurant,shared}/
       ui/
     features/
@@ -41,7 +41,8 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
       catalog/
         images/
       orders/
-        legacy/
+        order-list.ts
+        order-list-store.ts
       storefront/
       tables/
     db/

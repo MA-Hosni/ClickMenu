@@ -96,7 +96,7 @@ Nullable tracking-token recovery envelope fields are part of the initial `dine_i
 
 ## Migrations
 
-The committed timestamped migrations describe the schema at their respective revisions; `db/schema.ts` is the current schema source. Apply the entire ordered migration set with `npm run db:migrate`. Migrations do not copy legacy users or images, nor archive records from an older database. They are intended for a clean setup unless the target's existing schema and migration history have been reviewed. The retained legacy order tables remain available for application history compatibility.
+The committed timestamped migrations describe the schema at their respective revisions; `db/schema.ts` is the current schema source. Apply the entire ordered migration set with `npm run db:migrate`. Migrations do not copy legacy users or images, nor archive records from an older database. They are intended for a clean setup unless the target's existing schema and migration history have been reviewed. The migration chain physically retains `orders` and `legacy_orders_archive` pending separate H4 verification. The application has no reader for either table. Neither supplies records to History.
 
 After an intentional schema change, update db/schema.ts, generate and review SQL with:
 
