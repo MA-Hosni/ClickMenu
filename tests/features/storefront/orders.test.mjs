@@ -5,8 +5,6 @@ import "../../support/register-types.mjs";
 
 const requireTs = createRequire(import.meta.url);
 const { POST } = requireTs("../../../app/api/orders/route.ts");
-const { createAdminLegacyHistoryGetHandler } = requireTs("../../../features/orders/legacy/legacy-order-history.ts");
-const { withStatus } = requireTs("../../../features/orders/legacy/orders.ts");
 
 async function submitLegacyOrder(orderType) {
   return POST(new Request("http://localhost/api/orders", {
@@ -46,43 +44,5 @@ describe("retired legacy order endpoint", () => {
     }));
     assert.equal(response.status, 410);
     assert.equal(response.headers.get("Location"), null);
-  });
-
-  it("continues to decode historical legacy order records", () => {
-    const archived = {
-      id: "c".repeat(32), createdAt: 456, status: "new", language: "fr",
-      name: "Historique", type: "delivery", address: "historic address",
-      lines: [{ name: "Old item", options: [], quantity: 1, total: 12000 }],
-      subtotal: 10000, deliveryFee: 2000, total: 12000, itemCount: 1,
-    };
-    const decoded = withStatus(archived);
-    assert.equal(decoded.id, archived.id);
-    assert.equal(decoded.total, 12000);
-    assert.equal(decoded.address, "historic address");
-    assert.equal(decoded.deliveryFee, 2000);
-  });
-
-  it("keeps historical records readable through the authenticated admin history API only", async () => {
-    const historical = {
-      id: "d".repeat(32), createdAt: 789, status: "new", language: "en",
-      name: "Archived customer", type: "delivery", address: "archived address",
-      notes: "Old note", lines: [{ name: "Old item", options: [], quantity: 1, total: 15000 }],
-      subtotal: 10000, deliveryFee: 5000, total: 15000, itemCount: 1,
-    };
-    const GET = createAdminLegacyHistoryGetHandler({
-      getCurrentUser: async () => ({ name: "Administrator" }),
-      listOrders: async () => [withStatus(historical)],
-    });
-    const response = await GET();
-    const body = await response.json();
-    assert.equal(response.status, 200);
-    assert.equal(body.orders[0].id, historical.id);
-    assert.equal(body.orders[0].lines[0].name, "Old item");
-    assert.equal(body.orders[0].lines[0].quantity, 1);
-    assert.equal("total" in body.orders[0], false);
-    assert.equal("total" in body.orders[0].lines[0], false);
-    assert.equal("type" in body.orders[0], false);
-    assert.equal("address" in body.orders[0], false);
-    assert.equal("deliveryFee" in body.orders[0], false);
   });
 });

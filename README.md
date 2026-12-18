@@ -7,7 +7,7 @@ ClickMenu is The Hood's restaurant menu and QR based dine-in ordering applicatio
 - Customer menu in English, French, and Arabic, with Arabic right-to-left layout.
 - Table QR management and token-protected dine-in checkout.
 - Password-only administrator access for menu, categories, restaurant settings, tables, and orders.
-- Order tracking, idempotent submission, and a read-only archive for retained legacy orders.
+- Order tracking, idempotent submission, and a searchable read-only order archive alongside separate financial History for closed visits.
 - Catalog revision checks and administrator price review before new dine-in orders can be accepted.
 
 ## Stack

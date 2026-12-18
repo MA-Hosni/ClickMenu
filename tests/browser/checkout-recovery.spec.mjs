@@ -4112,30 +4112,23 @@ test("E3 protected sources remain separate", async ({ isolated }) => {
       },
     }),
   )
-  await page.route("**/api/admin/orders", (r) =>
-    r.fulfill({
-      json: {
-        orders: [
-          {
-            id: "old",
-            name: "Sam",
-            lines: [{ name: "Mint tea", quantity: 2, options: [] }],
-            createdAt: state.rows[0].closedAt,
-          },
-        ],
-      },
-    }),
-  )
   await page.goto("/staff/history")
   await expect(records).toHaveCount(8)
   const source = page.getByLabel("Record source")
+  assert.deepEqual(await source.locator("option").evaluateAll(options => options.map(o => o.value)), ["sessions", "tickets"])
+  await expect(source).toHaveValue("sessions")
   await source.selectOption("tickets")
   await expect(page.getByText("No order matches this filter.")).toBeVisible()
   await expect(records).toHaveCount(0)
-  await source.selectOption("legacy")
-  await expect(page.getByText("Sam")).toBeVisible()
-  await expect(page.getByText("No order matches this filter.")).toHaveCount(0)
   assert.equal(state.reads.length, 1)
+  // An obsolete selection must default to the authenticated landing view.
+  await source.evaluate(select => {
+    select.value = "legacy"
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+  })
+  await expect(source).toHaveValue("sessions")
+  await expect(records).toHaveCount(8)
+  await expect(page.getByText("No order matches this filter.")).toHaveCount(0)
   isolated.assertIsolated()
 })
 
@@ -4155,6 +4148,123 @@ for (const status of [401, 403])
     await expect(page).toHaveURL(/\/admin\/login/)
     await expect(records).toHaveCount(0)
   await expect(sheet).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
+for (const language of ["en", "fr", "ar"]) {
+  test("H2B Orders shows one read-only archive in " + language, async ({ isolated }) => {
+    const { page } = await serviceQueue(isolated, language, 375, 820)
+    await page.getByRole("tab").last().click()
+    const panel = page.getByRole("tabpanel")
+    await expect(panel.getByRole("searchbox")).toBeVisible()
+    await expect(panel.locator("ol > li")).toHaveCount(6)
+    await expect(panel.locator("section")).toHaveCount(1)
+    await expect(panel.locator("li button, li a")).toHaveCount(0)
+    await expect(panel.locator("ol")).toHaveCSS("direction", language === "ar" ? "rtl" : "ltr")
+    await page.getByRole("tab").first().click()
+    await expect(page.getByRole("tabpanel").getByRole("searchbox")).toHaveCount(0)
+    isolated.assertIsolated()
+  })
+}
+
+for (const [workspace, language, width, height] of [
+  ["History", "en", 375, 820], ["History", "ar", 375, 820], ["Orders", "en", 1440, 940],
+]) {
+  test("H2B pagination follows the latest search in " + workspace + " " + language, async ({ isolated }) => {
+    const history = workspace === "History"
+    const { page } = await (history ? historyFixture : serviceQueue)(isolated, language, width, height)
+    const reads = []
+    const obsolete = Promise.withResolvers()
+    const current = Promise.withResolvers()
+    const ticket = (orderId, productName) => ({
+      orderId, tableLabel: "Garden", customerName: null, customerNotes: null,
+      createdAt: "1797334800000", status: "completed", revision: 1, totalMillimes: 4200,
+      items: [{ productName, quantity: 1, options: [], lineTotalMillimes: 4200 }],
+    })
+    await page.route("**/api/admin/dine-in/orders?*", route => {
+      const { search, searchParams } = new URL(route.request().url())
+      if (!history && searchParams.get("limit") !== "25") return route.fallback()
+      reads.push(search)
+      const filtered = searchParams.has("q")
+      if (searchParams.has("cursor")) {
+        if (!filtered) return obsolete.resolve(route)
+        if (reads.length === 4) return current.resolve(route)
+      }
+      const last = searchParams.has("cursor")
+      const item = last ? ticket(secondOrderId, "Mint tea") : ticket(firstOrderId, filtered ? "Brik" : "Toast")
+      return route.fulfill({ json: {
+        orders: [item], pagination: { limit: 25, nextCursor: last ? null : filtered ? "new" : "old" },
+      } })
+    })
+    if (history) {
+      await page.goto("/staff/history")
+      await page.locator("select:has(option[value=tickets])").selectOption("tickets")
+    } else {
+      await page.getByRole("tab").last().click()
+    }
+    const more = page.getByRole("button", { name: /^(Load more|تحميل المزيد)$/ })
+    const busy = page.getByRole("button", { name: /^(Loading more|جارٍ تحميل المزيد)/ })
+    await more.click()
+    const old = await obsolete.promise
+    await page.getByRole("searchbox").fill("Garden")
+    await expect(page.getByText(/Brik/)).toBeVisible()
+    await expect(page.getByText(/Toast/)).toHaveCount(0)
+    await expect(more).toBeEnabled()
+    await more.click()
+    const active = await current.promise
+    await expect(busy).toBeDisabled()
+    const staleFinished = page.waitForEvent("requestfinished", request => request === old.request())
+    await old.fulfill({ status: 503, json: {} })
+    await staleFinished
+    await expect(busy).toBeDisabled()
+    await expect(page.getByRole("alert").filter({ has: page.getByRole("button") })).toHaveCount(0)
+    await active.fulfill({ status: 503, json: {} })
+    const retry = page.getByRole("alert").getByRole("button")
+    await expect(retry).toBeEnabled()
+    await expect(page.getByText(/Brik/)).toBeVisible()
+    await retry.click()
+    await expect(page.getByText(/Mint tea/)).toBeVisible()
+    await expect(page.getByText(/Brik/)).toBeVisible()
+    await expect(more).toHaveCount(0)
+    assert.deepEqual(reads, [
+      "?limit=25", "?limit=25&cursor=old", "?limit=25&q=Garden",
+      "?limit=25&q=Garden&cursor=new", "?limit=25&q=Garden&cursor=new",
+    ])
+    isolated.assertIsolated()
+  })
+}
+
+test("H2B History archive retries, reflows and clears protected results on expiry", async ({ isolated }) => {
+  const { page, records } = await historyFixture(isolated, "en", 320, 720)
+  const reads = []
+  await page.route("**/api/admin/dine-in/orders?*", r => {
+    assert.equal(r.request().method(), "GET")
+    reads.push(new URL(r.request().url()).search)
+    if (reads.length === 1) return r.fulfill({ status: 503, json: {} })
+    if (reads.length > 2) return r.fulfill({ status: 401, json: {} })
+    return r.fulfill({ json: {
+      orders: [{
+        orderId: firstOrderId, tableLabel: "Grande terrasse côté jardin · الشرفة المطلة على الحديقة",
+        customerName: null, customerNotes: null, createdAt: "1797334800000", status: "completed",
+        revision: 1, totalMillimes: 12500,
+        items: [{ productName: "Shakshuka", quantity: 1, options: [], lineTotalMillimes: 12500 }],
+      }],
+      pagination: { limit: 25, nextCursor: "next" },
+    } })
+  })
+  await page.goto("/staff/history")
+  await expect(records).toHaveCount(8)
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%" })
+  await page.getByLabel("Record source").selectOption("tickets")
+  await page.getByRole("button", { name: "Try again" }).click()
+  await expect(page.getByText(/Shakshuka/)).toBeVisible()
+  assert.deepEqual(reads, ["?limit=25", "?limit=25"])
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+  await page.route("**/api/me", r => r.fulfill({ json: { user: null } }))
+  await page.getByRole("button", { name: "Load more" }).click()
+  await expect(page).toHaveURL(/\/admin\/login/)
+  await expect(page.getByText(/Shakshuka/)).toHaveCount(0)
+  assert.equal(reads.at(-1), "?limit=25&cursor=next")
   isolated.assertIsolated()
 })
 

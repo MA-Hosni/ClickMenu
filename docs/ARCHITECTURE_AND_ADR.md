@@ -44,7 +44,7 @@ QR reads saved catalog settings. Orders own separate loading, polling, filtering
 
 The admin orders page reads two independent stores and never mixes them. The live board owns the normalized `dine_in_orders` history: one client controller holds the list, the cursor, the active view filter, the date scope, the poll timer, and the local status overrides, and it refreshes itself every 30 seconds while the tab is visible. A background refresh merges into the list, keeps the loaded pages, and drops rows the server no longer returns under the active filter, so an order finished in another session stops looking actionable. A manual refresh requested while a background poll is in flight is queued behind it rather than dropped. The board figures come from a separate summary endpoint, and a failed background refresh is surfaced instead of being swallowed.
 
-The board has three status views — in progress (pending, confirmed, preparing), finished (completed, rejected, cancelled), and all — plus a date scope of "today" or "all time". The "past orders" tab is a read-only archive over the same normalized history, searched by customer name, table label, order reference, or an inclusive date range; the search runs in the database, not in the browser. The preserved records of the previous ordering system stay a separate read path with no table label and no amount, and are shown only when the store still holds rows.
+The board has three status views — in progress (pending, confirmed, preparing), finished (completed, rejected, cancelled), and all — plus a date scope of "today" or "all time". The "past orders" tab is a read-only archive over the same normalized history, searched by customer name, table label, order reference, or an inclusive date range; the search runs in the database, not in the browser. History opens closed visits by default and reuses the same ticket archive as its second source.
 
 The server owns order status. Staff send the ticket revision and an idempotency key to the [operations API](API_REFERENCE.md). Confirmation and preparation are separate commands. The December 14 staff cancellation rules apply. Customers may cancel only pending tickets.
 
@@ -57,10 +57,10 @@ The legacy WhatsApp checkout was removed. The normalized dine-in browser harness
 ## Data and security boundaries
 
 - GET /api/catalog reads The Hood's singleton catalog from PostgreSQL. Legacy `shop` query parameters are ignored; a missing catalog row yields a blank currency-free catalog rather than demo data.
-- POST /api/orders is retired and always returns 410 without reading or writing order data. GET /api/admin/orders exposes only an authenticated, read-only projection of retained historical records.
+- POST /api/orders is retired and always returns 410 without reading or writing order data.
 - Admin handlers validate the singleton administrator from the hashed session cookie, not request payloads.
 - The singleton administrator password uses an Argon2id hash initialized/reset by an interactive server-side CLI. Hashed session tokens and credential versions are stored in PostgreSQL. Session cookies are HttpOnly and SameSite=Lax; HTTPS requests also receive Secure.
-- The retained legacy `orders` table and adapter still use a server-only partition key for compatibility. It is not administrator identity or authorization. The normalized dine-in order tables and stores do not use an owner ID.
+- Neither serialized order table participates in the application. The full migration chain still creates both. See [schema retirement checks](DATABASE_SCHEMA.md#verify-the-legacy-archive-before-retirement).
 - Mutation requests use same-origin validation.
 - Menu photo bytes live in private S3-compatible object storage; PostgreSQL stores image IDs and metadata. The server image route retrieves object bytes without exposing storage credentials.
 - The /menu metadata lookup is request-time because it uses searchParams and a database lookup. Failure does not prevent the menu route itself from rendering.

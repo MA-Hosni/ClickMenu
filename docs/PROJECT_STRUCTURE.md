@@ -3,7 +3,7 @@
 The Next.js App Router lives at the repository root; there is no src/ directory.
 
     app/
-      admin/{categories,login,menu,orders,qr,restaurant,tables}/page.tsx
+      admin/{categories,history,login,menu,orders,qr,restaurant,tables}/page.tsx
       admin/layout.tsx
       admin/page.tsx
       api/
@@ -14,7 +14,7 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
           dine-in/orders/{[id],summary}/route.ts
           images/route.ts
           images/cleanup/route.ts
-          orders/route.ts
+          history/route.ts
           tables/route.ts
           tables/[id]/route.ts
           tables/[id]/{recover,rotate}/route.ts
@@ -33,7 +33,7 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
       auth.ts
       globals.css
     components/
-      admin/{auth,categories,layout,menu,orders,qr,restaurant,tables}/
+      admin/{auth,categories,history,layout,menu,orders,qr,restaurant,tables}/
       customer/{menu,ordering,restaurant,shared}/
       ui/
     features/
@@ -41,7 +41,8 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
       catalog/
         images/
       orders/
-        legacy/
+        order-list.ts
+        order-list-store.ts
       storefront/
       tables/
     db/
@@ -96,7 +97,7 @@ Owns table-token operations, table persistence, and reusable table API handler f
 ### features/orders/
 
 Owns the normalized dine-in order domain on the server side: request canonicalization, catalog-derived pricing, persistence, the list/detail/status queries, the dashboard summary, customer tracking, and tracking-token recovery.
-The preserved legacy order-history implementation lives in features/orders/legacy/ and remains separate from normalized orders.
+Orders and History share the read-only ticket archive in components/admin/orders/HistoricalOrders.tsx. Closed visits and financial receipts use components/admin/history/.
 
 ### features/storefront/
 
@@ -104,7 +105,7 @@ Owns storefront catalog/cart and checkout hooks plus customer translations under
 
 ### lib/
 
-Shared types, money and text utilities, request security, rate limiting, cryptographic helpers, and generic infrastructure adapters. Keep React UI out of lib. Database-dependent modules must remain server-only. `lib/legacy-restaurant-key.ts` remains a documented temporary exception used only by the legacy order store.
+Shared types, money and text utilities, request security, rate limiting, cryptographic helpers, and generic infrastructure adapters. Keep React UI out of lib. Database-dependent modules must remain server-only.
 
 ### db/
 

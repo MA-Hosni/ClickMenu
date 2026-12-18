@@ -89,6 +89,118 @@ describe("past order archive", () => {
     assert.equal(last.searchParams.get("q"), "patio");
   });
 
+  const filter = query => ({ query, fromDate: "", toDate: "" });
+
+  for (const status of [200, 503]) {
+    it("keeps the active page locked when superseded pagination settles with " + status, async () => {
+      const requests = [];
+      const pages = [];
+      const controller = createHistoricalOrdersArchiveController(async url => {
+        const params = new URL(url, "https://clickmenu.example").searchParams;
+        requests.push([params.get("q"), params.get("cursor")]);
+        if (!params.has("cursor")) return response(page([row()], "same"));
+        const next = Promise.withResolvers();
+        pages.push(next);
+        return next.promise;
+      });
+      await controller.start();
+      const first = controller.loadMore();
+      await controller.setFilter(filter("garden"));
+      const middle = controller.loadMore();
+      await controller.setFilter(filter("patio"));
+      const active = controller.loadMore();
+      await controller.loadMore();
+      assert.deepEqual(requests, [
+        [null, null], [null, "same"], ["garden", null], ["garden", "same"],
+        ["patio", null], ["patio", "same"],
+      ]);
+      pages[1].resolve(response(page([row("00000000-0000-4000-8000-000000000003")]), status));
+      await middle;
+      pages[0].resolve(response(page([], "obsolete"), status));
+      await first;
+      const state = controller.getSnapshot();
+      assert.equal(state.loadingMore, true);
+      assert.equal(state.loadMoreError, false);
+      assert.equal(state.nextCursor, "same");
+      assert.deepEqual(state.orders, [row()]);
+      await controller.loadMore();
+      assert.equal(requests.length, 6);
+      const extra = row("00000000-0000-4000-8000-000000000002");
+      pages[2].resolve(response(page([row(), extra], "next")));
+      await active;
+      assert.deepEqual(controller.getSnapshot().orders, [row(), extra]);
+      assert.equal(controller.getSnapshot().nextCursor, "next");
+      assert.equal(controller.getSnapshot().loadingMore, false);
+    });
+  }
+
+  it("paginates a new search even if the obsolete page never settles", async () => {
+    const requests = [];
+    const controller = createHistoricalOrdersArchiveController(async url => {
+      requests.push(url);
+      if (url.includes("cursor=old")) return new Promise(() => {});
+      if (url.includes("cursor=current")) return response(page([row()]));
+      return response(page([], url.includes("q=new") ? "current" : "old"));
+    });
+    await controller.start();
+    void controller.loadMore();
+    await controller.setFilter(filter("new"));
+    const state = controller.getSnapshot();
+    assert.equal(state.loading, false);
+    assert.equal(state.nextCursor, "current");
+    assert.equal(state.loadingMore, false);
+    await controller.loadMore();
+    assert.equal(requests.length, 4);
+    assert.match(requests[3], /q=new&cursor=current$/u);
+    assert.deepEqual(controller.getSnapshot().orders, [row()]);
+  });
+
+  it("clears pagination failure feedback as soon as a new search starts", async () => {
+    const next = Promise.withResolvers();
+    const controller = createHistoricalOrdersArchiveController(async url => {
+      if (url.includes("q=new")) return next.promise;
+      return url.includes("cursor=") ? response({}, 503) : response(page([row()], "old"));
+    });
+    await controller.start();
+    await controller.loadMore();
+    assert.equal(controller.getSnapshot().loadMoreError, true);
+    const pending = controller.setFilter(filter("new"));
+    assert.equal(controller.getSnapshot().loadMoreError, false);
+    assert.equal(controller.getSnapshot().nextCursor, null);
+    next.resolve(response(page([], "current")));
+    await pending;
+    assert.equal(controller.getSnapshot().nextCursor, "current");
+  });
+
+  it("ignores delayed pagination after a new search", async () => {
+    const old = Promise.withResolvers();
+    const controller = createHistoricalOrdersArchiveController(async url => {
+      if (url.includes("cursor=")) return old.promise;
+      return url.includes("q=new") ? response(page([])) : response(page([row()], "old"));
+    });
+    await controller.start();
+    const pending = controller.loadMore();
+    await controller.setFilter({ query: "new", fromDate: "", toDate: "" });
+    old.resolve(response(page([row()], "stale")));
+    await pending;
+    assert.deepEqual(controller.getSnapshot().orders, []);
+    assert.equal(controller.getSnapshot().nextCursor, null);
+  });
+
+  for (const status of [401, 403, 503]) {
+    it("handles archive pagination HTTP " + status, async () => {
+      const controller = createHistoricalOrdersArchiveController(async url => url.includes("cursor=")
+        ? response({}, status) : response(page([row()], "next")));
+      await controller.start();
+      await controller.loadMore();
+      const state = controller.getSnapshot();
+      assert.deepEqual(state.orders, status === 503 ? [row()] : []);
+      assert.equal(state.nextCursor, status === 503 ? "next" : null);
+      assert.equal(state.loadMoreError, status === 503);
+      assert.equal(state.error, status !== 503);
+    });
+  }
+
   it("keeps an empty result and reports the error state", async () => {
     const empty = createHistoricalOrdersArchiveController(async () => response(page([])));
     await empty.start();

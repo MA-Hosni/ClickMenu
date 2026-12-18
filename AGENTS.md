@@ -20,7 +20,7 @@ ClickMenu is The Hood's restaurant menu and QR based dine-in ordering applicatio
 - `components/customer/` and `components/admin/`: application-specific presentation, grouped by feature.
 - `components/ui/`: reusable UI primitives. Reuse existing shadcn components and the configured Base UI implementation; do not add Radix implementations beside Base UI without a justified migration. Keep business-specific presentation out of generic primitives.
 - `features/`: domain operations, persistence adapters, feature state, and translations. Features may depend on suitable `lib/` and `db/` modules, never on `app/` or `components/`.
-- `features/admin/auth/`, `catalog/`, `tables/`, `orders/`, and `storefront/`: own their respective authentication, catalog, table, normalized/legacy order, and customer workflows.
+- `features/admin/auth/`, `catalog/`, `tables/`, `orders/`, and `storefront/`: own their respective authentication, catalog, table, visit order, and customer workflows.
 - `lib/`: shared non-UI utilities and infrastructure adapters. `db/`: schema, database clients, pools, and transaction helpers. `drizzle/`: committed migrations and metadata. `tests/`: tests grouped by domain. `scripts/`: operational and maintenance commands.
 
 ## UI and React conventions
@@ -41,7 +41,7 @@ ClickMenu is The Hood's restaurant menu and QR based dine-in ordering applicatio
 - The server derives order prices, totals, and availability from the saved catalog. Intake is disabled unless server-only `DINE_IN_ORDER_INTAKE_ENABLED` equals exactly `true`. Preserve idempotency, tracking-token protections, and server/client order transition agreement. All fresh orders require a visit. Keep unbound archive rows read-only. For staff ticket actions, follow the owner amendment allowing staff cancellation of unpaid orders with a mandatory reason. Customers can cancel only pending tickets.
 - Admin menu, category, and restaurant settings share one catalog draft in `AdminProvider`; preserve saved snapshots, dirty state, validation, revision conflicts, and edits made while saves are in flight. QR generation uses saved settings.
 - Preserve the 14 December 2026 M04 amendments in docs/v2/CONTRACTS.md. Keep visible authenticated Orders monitoring active without input. Only the locked single-dish availability command may carry forward a valid price review. Full catalog saves always invalidate it.
-- The normalized dine-in order history and retained legacy history are separate stores and read paths. Never combine them into one list.
+- Keep financial History (closed visits) separate from the read-only dine-in ticket archive shared with Orders. The physical `orders` and `legacy_orders_archive` tables have no supported application reader. Leave their schema intact pending H4.
 - Menu image bytes use private S3-compatible storage; PostgreSQL stores metadata. Keep storage credentials server-only.
 
 ## Localization

@@ -18,7 +18,7 @@ The statement pages physical tables, computes the M03 ledger per selected visit 
 
 Use period=today (default), period=yesterday or both from and to in YYYY-MM-DD form. Never combine period and dates. The server resolves the calendar in Africa/Tunis with an inclusive first midnight and exclusive midnight following the last date. Optional tableId is a canonical table UUID. Optional outcome is paid, zero or unpaid. The same limit and cursor bounds apply as above. Read nextCursor with the same filters. Reset when filters change or a relative day rolls over. The cursor is a validated position, never a credential. Unknown or repeated query keys and mismatched cursors fail with 400.
 
-Returns resolved from, to, sessions and nextCursor. Seek by closedAt then visitId descending. Each closed session contains visitId, closedAt, tableId, label from its first submitted ticket, outcome, method, paidAt, finalAmount, outstanding and collected. Monetary fields are integer millimes. Times are epoch milliseconds. A reversed payment retains its historical gross and method with the reversal deducted from collected. Exceptional closure preserves the outstanding amount and contributes zero. No reasons, customer notes or prior tracking credentials appear in summaries. Use GET /api/admin/settlement?visitId=…&page=0 for authorized immutable detail including unpaid reason. Legacy history remains separate.
+Returns resolved from, to, sessions and nextCursor. Seek by closedAt then visitId descending. Each closed session contains visitId, closedAt, tableId, label from its first submitted ticket, outcome, method, paidAt, finalAmount, outstanding and collected. Monetary fields are integer millimes. Times are epoch milliseconds. A reversed payment retains its historical gross and method with the reversal deducted from collected. Exceptional closure preserves the outstanding amount and contributes zero. No reasons, customer notes or prior tracking credentials appear in summaries. Use GET /api/admin/settlement?visitId=…&page=0 for authorized immutable detail including unpaid reason. Individual tickets are searched separately in the order archive.
 
 ### GET and POST /api/admin/settings/ordering
 
@@ -175,7 +175,7 @@ Requires the singleton administrator session, same origin, and JSON `{ "expected
 
 Rows include `session` and `locked`. Unbound archive rows are read-only. Use only POST /api/admin/operations for eligible unlocked session tickets.
 
-Requires the singleton administrator session. Reads only the normalized `dine_in_orders` history; the legacy `/api/admin/orders` endpoint and legacy order store are separate.
+Requires the singleton administrator session. The live Orders board and both archive views read the same normalized `dine_in_orders` history. Closed-visit financial totals come from `/api/admin/history`.
 
 Optional query parameters:
 
@@ -268,12 +268,6 @@ Requires the singleton administrator session. The `id` path parameter must be a 
 ```
 
 The item names, prices, and option selections come from the immutable order snapshots, not the current catalog. `createdAt` is the exact stored BIGINT epoch-millisecond value as decimal text. Amounts are JSON integers at scale 1,000, validated against the database's supported safe-integer range; no floating-point conversion or currency code is used. The response omits database item IDs, product lookup data, tracking tokens and hashes, idempotency hashes, and tracking-recovery fields.
-
-### GET /api/admin/orders
-
-Requires the singleton administrator session. Returns a read-only projection of preserved historical legacy records. Legacy fulfillment/address fields remain stored in their original payloads but are not returned or managed by the active interface. There is no legacy order mutation endpoint.
-
-Response: `{ "orders": [ { "id": "…", "createdAt": 0, "name": "Guest", "notes": "", "lines": [ { "name": "…", "options": [], "quantity": 1 } ] } ] }`. The legacy records carry no price, no table label, and no currency; the admin shows them, when any exist, as a separate read-only section below the searchable past orders.
 
 ### POST /api/admin/images
 
