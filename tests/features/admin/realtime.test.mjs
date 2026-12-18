@@ -48,6 +48,7 @@ it("fails closed on invalid credentials, namespace or flags and prevents QR-only
     ["ABLY_API_KEY", ""],
     ["ABLY_API_KEY", "fake"],
     ["ABLY_CHANNEL_NAMESPACE", "*"],
+    ["REALTIME_ENABLED", ""],
     ["REALTIME_ENABLED", "1"],
     ["CLICKMENU_V2_ENABLED", "false"],
   ]) {

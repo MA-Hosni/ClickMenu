@@ -1,14 +1,30 @@
+import { Client as NeonClient } from "@neondatabase/serverless";
+import { Client } from "pg";
+
 export const ALLOWED_DEVELOPMENT_DATABASE_HOSTS = "CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS";
 export const ALLOWED_DEVELOPMENT_DATABASE_NAME = "CLICKMENU_DEV_DATABASE_ALLOWED_NAME";
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
-function parseConnection(value) {
+const TARGET_PARAMETERS = new Set(["host", "hostaddr", "port", "database", "dbname", "service", "options", "connectionstring"]);
+
+function parseConnection(value, Driver = Client) {
   if (!value) return null;
   try {
     const url = new URL(value);
     if (!["postgres:", "postgresql:"].includes(url.protocol)) return null;
-    return { host: url.hostname.replace(/^\[|\]$/gu, "").toLowerCase(), database: url.pathname.slice(1) };
+    const host = url.hostname.replace(/^\[|\]$/gu, "").toLowerCase();
+    const database = url.pathname.slice(1);
+    if (!host || !database || database.includes("/") || url.hash || url.port === "0") return null;
+    for (const key of url.searchParams.keys()) {
+      if (TARGET_PARAMETERS.has(key.toLowerCase())) return null;
+    }
+
+    // Construct without connecting. Refuse targets that the driver interprets differently.
+    const effective = new Driver({ connectionString: value }).connectionParameters;
+    if (host !== effective.host.toLowerCase() || database !== effective.database ||
+        effective.port !== Number(url.port || 5432)) return null;
+    return { host, database };
   } catch {
     return null;
   }
@@ -60,9 +76,12 @@ export function verifyDevelopmentDatabase(environment = process.env) {
     return { ok: true, message: "Development database target verified." };
   }
 
-  const pooled = parseConnection(environment.DATABASE_URL_POOLED);
+  const pooled = parseConnection(environment.DATABASE_URL_POOLED, NeonClient);
   const pooledFailure = targetFailure(pooled, "DATABASE_URL_POOLED", environment);
   if (pooledFailure) return { ok: false, message: pooledFailure };
+  if (LOOPBACK_HOSTS.has(direct.host) !== LOOPBACK_HOSTS.has(pooled.host)) {
+    return { ok: false, message: "Development startup stopped: do not mix loopback and remote database targets." };
+  }
   if (direct.database !== pooled.database) {
     return { ok: false, message: "Development startup stopped: direct and pooled URLs must target the same database." };
   }

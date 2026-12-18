@@ -6,6 +6,7 @@ const environmentExample = new URL("../../.env.example", import.meta.url);
 
 // A new operator-facing environment variable must be added to both this list and .env.example.
 const expectedVariables = [
+  "CLICKMENU_V2_ENABLED", "REALTIME_ENABLED", "ABLY_API_KEY", "ABLY_CHANNEL_NAMESPACE",
   "DB_READINESS_SECRET", "DATABASE_DRIVER", "DATABASE_URL", "DATABASE_URL_POOLED",
   "CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS", "CLICKMENU_DEV_DATABASE_ALLOWED_NAME",
   "AWS_ENDPOINT_URL_S3", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION", "CRON_SECRET",
@@ -17,10 +18,25 @@ const expectedVariables = [
   "SENTRY_UPLOAD_SOURCEMAPS", "SENTRY_ORG", "SENTRY_PROJECT", "SENTRY_AUTH_TOKEN",
 ];
 
+function activeAssignments(source) {
+  return source.match(/^[A-Za-z_][A-Za-z0-9_]*=.*$/gmu);
+}
+
+test("active assignments include digits in names and exclude commented options", () => {
+  const extra = ["CLICKMENU_V2_ENABLED=true", "AWS_ENDPOINT_URL_S3=https://example.invalid"];
+  const source = extra.flatMap((line) => ["# " + line, line]).join("\n");
+  assert.deepEqual(activeAssignments(source), extra);
+});
+
 test(".env.example documents every operator-facing application variable", async () => {
   const source = await readFile(environmentExample, "utf8");
+  const assignments = activeAssignments(source);
+  assert.deepEqual(assignments, [
+    "DATABASE_DRIVER=postgres",
+    "DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/clickmenu",
+  ]);
   const documented = new Set([
-    ...[...source.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)=/gmu)].map((match) => match[1]),
+    ...[...source.matchAll(/^(?:# )?([A-Za-z_][A-Za-z0-9_]*)=/gmu)].map((match) => match[1]),
     ...[...source.matchAll(/^# Managed: ([A-Za-z_][A-Za-z0-9_]*)$/gmu)].map((match) => match[1]),
   ]);
   assert.deepEqual(expectedVariables.filter((name) => !documented.has(name)), []);

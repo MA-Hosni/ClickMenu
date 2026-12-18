@@ -12,10 +12,10 @@ Install dependencies and copy the environment template:
 
 ```sh
 npm ci
-cp .env.example .env.local
+test -e .env || cp .env.example .env
 ```
 
-Set `DATABASE_URL` to the direct development connection used by Drizzle Kit and `DATABASE_URL_POOLED` to the pooled connection used by the Neon application. Local PostgreSQL uses `DATABASE_DRIVER=postgres`, `DATABASE_URL`, and no `DATABASE_URL_POOLED`. `npm run dev` allows loopback hosts by default. To use a remote development database, set `CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS` to the exact comma-separated direct and pooled hostnames and `CLICKMENU_DEV_DATABASE_ALLOWED_NAME` to the exact database name; see `.env.example`. Set `SITE_URL` only when you need a different metadata origin. Configure a random 32-byte base64 `TABLE_QR_RECOVERY_KEY` for QR rotation and keep it stable. Use an isolated development database and never point setup or migration commands at production. After migrations, initialize the singleton administrator password using `npm run admin:password`; intentional resets require `npm run admin:password -- --reset`.
+Use Docker PostgreSQL 17 on loopback. Configure only `DATABASE_DRIVER=postgres` and a private `DATABASE_URL` for that isolated database. Leave `DATABASE_URL_POOLED` unset. Check the [runbook](docs/DEPLOYMENT_AND_RUNBOOK.md#local-postgresql-development) for CLI precedence, optional local QR setup and advanced remote development. Never target production. After migrations, initialize the singleton administrator password using `npm run admin:password`. Intentional resets require `npm run admin:password -- --reset`.
 
 Run the committed migrations against an empty development database before using database-backed features:
 

@@ -153,3 +153,27 @@ test("remote refusal names configuration and does not reveal URL contents", () =
   assert.match(result.message, /\.env\.example/u);
   assert.doesNotMatch(result.message, /private-user|private-password|blocked\.example\.invalid|private-db|postgresql:\/\//u);
 });
+
+test("accepts IPv6 loopback and rejects missing or ambiguous effective targets", () => {
+  assert.equal(verifyDevelopmentDatabase({ ...local(), DATABASE_URL: "postgres://[::1]:5432/dev" }).ok, true);
+  for (const value of ["postgresql:///dev", "postgresql://localhost", "postgres://localhost/",
+    "postgresql://localhost:0/dev", "postgresql://localhost/foo/bar", "postgresql://localhost/dev#fragment",
+    ...["host", "hostaddr", "port", "database", "dbname", "service", "%68ost", "HOST"].map(
+      (key) => local().DATABASE_URL + "?" + key + "=private.invalid"),
+  ]) {
+    for (const variable of ["DATABASE_URL", "DATABASE_URL_POOLED"]) {
+      const result = verifyDevelopmentDatabase({ ...local("neon"), [variable]: value });
+      assert.equal(result.ok, false);
+      assert.doesNotMatch(result.message, /password|private|postgresql:/iu);
+    }
+  }
+});
+
+test("rejects different databases and mixed remote and loopback endpoints", () => {
+  const env = local("neon");
+  assert.equal(verifyDevelopmentDatabase({ ...env, DATABASE_URL_POOLED: env.DATABASE_URL_POOLED + "2" }).ok, false);
+  assert.equal(verifyDevelopmentDatabase({
+    ...env, DATABASE_URL_POOLED: "postgres://db.invalid/clickmenu",
+    [ALLOWED_DEVELOPMENT_DATABASE_HOSTS]: "db.invalid", [ALLOWED_DEVELOPMENT_DATABASE_NAME]: "clickmenu",
+  }).ok, false);
+});

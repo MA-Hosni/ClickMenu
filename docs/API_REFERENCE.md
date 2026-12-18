@@ -39,7 +39,7 @@ Matched responses receive `X-Content-Type-Options: nosniff`, `Referrer-Policy: s
 - Returns The Hood's singleton catalog. Legacy `shop` query parameters are ignored and never select data.
 - 200: The Hood's saved singleton catalog, or a blank catalog with no categories/dishes when initial setup has not saved a row yet. Catalog payloads contain no currency field.
 - Menu items include `dietaryFlags`, an ordered array containing only `vegetarian`, `vegan`, `gluten_free`, and `spicy`; free-text `tags` remain independent and do not imply dietary flags. Existing disposable stored catalogs missing the field receive an empty array; reset or re-save dummy catalogs as needed.
-- A menu item's `image` is `null`, `{ "kind": "uploaded", "imageId": "<32 lowercase hex>" }`, or `{ "kind": "external", "url": "https://…" }`. Uploaded IDs may be shared across items. External URLs cannot identify an application-owned `/api/images/<id>` route. Legacy URL-string image values are rejected; disposable catalogs must be reset before the lifecycle migration.
+- A menu item's `image` is `null`, `{ "kind": "uploaded", "imageId": "<32 lowercase hex>" }`, or `{ "kind": "external", "url": "https://…" }`. Uploaded IDs may be shared across items. External URLs cannot identify an application-owned `/api/images/<id>` route. Legacy URL-string image values are rejected. Stop if pre-lifecycle data is present and consult the [deployment prerequisites](DEPLOYMENT_AND_RUNBOOK.md#first-deployment).
 - 422: the saved catalog is invalid. 503: database or other infrastructure error.
 
 ### POST /api/orders
