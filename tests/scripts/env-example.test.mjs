@@ -39,5 +39,5 @@ test(".env.example documents every operator-facing application variable", async 
     ...[...source.matchAll(/^(?:# )?([A-Za-z_][A-Za-z0-9_]*)=/gmu)].map((match) => match[1]),
     ...[...source.matchAll(/^# Managed: ([A-Za-z_][A-Za-z0-9_]*)$/gmu)].map((match) => match[1]),
   ]);
-  assert.deepEqual(expectedVariables.filter((name) => !documented.has(name)), []);
+  assert.deepEqual(documented, new Set(expectedVariables));
 });

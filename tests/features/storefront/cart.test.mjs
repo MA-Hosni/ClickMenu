@@ -4,10 +4,10 @@ import { describe, it } from "node:test";
 import "../../support/register-types.mjs";
 
 const requireTs = createRequire(import.meta.url);
+const { reconcileDineInCart } = requireTs("../../../features/storefront/dine-in-order.ts");
 import { createTestCatalog } from "../../support/catalog-fixture.mjs";
 const {
   addToCart,
-  calculateCart,
   sanitizeCart,
   stepCartQuantity,
   updateCartQuantity,
@@ -67,11 +67,12 @@ describe("storefront cart", () => {
 
   it("includes option pricing and correct dine-in cart totals", () => {
     const cart = addToCart([], item, [option.id], 2);
-    const totals = calculateCart(cart, catalog.items);
+    const totals = reconcileDineInCart(cart, catalog.items);
     const expectedSubtotal = (item.price + option.price) * 2;
 
+    assert.equal(totals.valid, true);
     assert.equal(totals.itemCount, 2);
-    assert.equal(totals.subtotal, expectedSubtotal);
-    assert.equal(totals.total, expectedSubtotal);
+    assert.equal(totals.subtotalMillimes, expectedSubtotal);
+    assert.equal(totals.lines[0].lineTotalMillimes, expectedSubtotal);
   });
 });

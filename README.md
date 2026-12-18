@@ -19,7 +19,7 @@ The package manifest specifies Next.js 16.4.6, React/React DOM 19.3.1, TypeScrip
 1. Install Node.js 26 and npm, then run `npm ci`.
 2. Use an isolated Docker PostgreSQL 17 instance published only on loopback. In a fresh checkout, copy `.env.example` to `.env` **only if absent** and replace the database placeholders. Follow the [local setup and optional profiles](docs/DEPLOYMENT_AND_RUNBOOK.md#local-postgresql-development). Never use production targets or commit secrets.
 3. Keep `DATABASE_DRIVER=postgres` and `DATABASE_URL` for local tools and runtime. Leave `DATABASE_URL_POOLED` unset. Check for conflicting shell or Next.js overrides first.
-4. Apply reviewed migrations with `npm run db:migrate` against the intended database.
+4. For first installation, verify a dedicated empty target and follow the [commercial baseline procedure](docs/DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite) with `npm run db:migrate`. Pre-commercial ledgers are incompatible.
 5. Initialize the singleton administrator password in a trusted interactive terminal with `npm run admin:password`.
 6. Start development with `npm run dev`.
 

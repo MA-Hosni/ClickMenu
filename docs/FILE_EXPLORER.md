@@ -50,7 +50,7 @@ This guide points to current entry points and domain modules. Only App Router sp
 ## HTTP and persistence
 
 - app/api/ contains route handlers. Public customer handlers include catalog, dine-in orders, and tracking; protected administrator handlers live under admin.
-- lib/cart.ts contains cart calculations and saved-cart sanitization.
+- lib/cart.ts owns selection edits and saved-cart sanitization. features/storefront/dine-in-order.ts reconciles checkout lines and integer millime totals.
 - features/catalog/catalog-validation.ts validates currency-free singleton catalog payloads and integer prices.
 - features/catalog/catalog-store.ts performs catalog reads and revision-checked writes.
 - features/admin/auth/ owns password verification, hashed session-cookie utilities, and the PostgreSQL auth store. app/auth.ts remains the Next.js request-header adapter. `scripts/admin-password.mjs` initializes or resets the singleton credential from a hidden terminal prompt. lib/rate-limit-store.ts adapts shared rate limits to PostgreSQL.

@@ -18,14 +18,6 @@ export async function assertImage(bytes: Uint8Array): Promise<ImageType> {
   }
 }
 
-export function newImageId(): string {
-  return crypto.randomUUID().replaceAll("-", "");
-}
-
-export function imagePath(id: string): string {
-  return `/api/images/${id}`;
-}
-
 /** Uploaded photos never change, and are served so they can't run as a page. */
 export function imageResponse(
   bytes: Uint8Array<ArrayBuffer>,

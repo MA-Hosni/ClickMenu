@@ -5,8 +5,9 @@ import "../../support/register-types.mjs";
 import { createTestCatalog } from "../../support/catalog-fixture.mjs";
 
 const requireTs = createRequire(import.meta.url);
+const { reconcileDineInCart } = requireTs("../../../features/storefront/dine-in-order.ts");
 const { createEmptyCatalog } = requireTs("../../../features/catalog/menu-data.ts");
-const { addToCart, calculateCart, formatPrice } = requireTs("../../../lib/cart.ts");
+const { addToCart } = requireTs("../../../lib/cart.ts");
 const { CatalogValidationError, validateCatalog } = requireTs("../../../features/catalog/catalog-validation.ts");
 const { createCatalogOperations } = requireTs("../../../features/catalog/catalog-operations.ts");
 const { formatMajorUnitsInput, formatMinorUnits, formatTndPrice, parseMajorUnits } = requireTs("../../../lib/money.ts");
@@ -28,7 +29,6 @@ describe("currency-free fixed-scale prices", () => {
     assert.equal(formatMinorUnits(75_000, "en"), "75.000");
     assert.equal(formatMinorUnits(15_000, "en"), "15.000");
     assert.equal(formatMinorUnits(7_500, "en"), "7.500");
-    assert.equal(formatPrice(75_000, "en"), "75.000");
 
     const item = createTestCatalog().items[0];
     item.price = parseMajorUnits("75");
@@ -48,10 +48,10 @@ describe("currency-free fixed-scale prices", () => {
     const catalog = createTestCatalog();
     const item = { ...catalog.items[0], price: 75_000, options: [{ ...catalog.items[0].options[0], price: 7_500 }] };
     const cart = addToCart([], item, [item.options[0].id], 2);
-    const result = calculateCart(cart, [item]);
-    assert.equal(result.lines[0].unitPrice, 82_500);
-    assert.equal(result.lines[0].total, 165_000);
-    assert.equal(result.subtotal, 165_000);
+    const result = reconcileDineInCart(cart, [item]);
+    assert.equal(result.lines[0].unitPriceMillimes, 82_500);
+    assert.equal(result.lines[0].lineTotalMillimes, 165_000);
+    assert.equal(result.subtotalMillimes, 165_000);
   });
 
   it("accepts catalogues without a currency field and omits legacy labels", () => {
