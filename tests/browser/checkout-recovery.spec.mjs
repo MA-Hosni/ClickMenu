@@ -6891,7 +6891,8 @@ test("F3 available cart then ownership changes during placement", async ({ isola
   const v = visitFixture()
   v.state = "available"
   const { page, dialog, items } = await visitPage(isolated, v)
-  await items.nth(1).getByRole("button").last().click()
+  // Until context resolves, the only button opens product details.
+  await items.nth(1).getByRole("button", { name: "Add Avocado toast", exact: true }).click()
   await expect(page.locator("button.fixed")).toBeVisible()
   await page.locator("button.fixed").click()
   let posts = 0
