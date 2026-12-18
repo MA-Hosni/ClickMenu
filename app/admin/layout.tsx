@@ -1,14 +1,12 @@
 import type { ReactNode } from "react"
 import { AdminProvider } from "../../features/admin/AdminProvider"
+import { realtimeConfig } from "../../features/realtime/ably"
 import AdminShell from "../../components/admin/layout/AdminShell"
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <AdminProvider operations={process.env.CLICKMENU_V2_ENABLED === "true"}>
-      <AdminShell
-        sessionSync={process.env.CLICKMENU_V2_ENABLED === "true"}
-        realtime={process.env.REALTIME_ENABLED === "true"}
-      >
+    <AdminProvider>
+      <AdminShell realtime={Boolean(realtimeConfig())}>
         {children}
       </AdminShell>
     </AdminProvider>

@@ -94,10 +94,6 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   }
 
   assert.equal((await get({tableId},"")).status,401)
-  process.env.CLICKMENU_V2_ENABLED="false"
-  assert.equal((await get({tableId})).status,404)
-  assert.equal((await close({})).status,404)
-  process.env.CLICKMENU_V2_ENABLED="true"
   assert.equal(await review(),null)
   const firstProof = phone, originalKey = key()
   const first = await submit([dish,free],originalKey)

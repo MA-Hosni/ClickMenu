@@ -4,7 +4,6 @@ import { withDelivery } from "../../staff-delivery"
 import { withDatabaseTransaction } from "../../../../db/transaction"
 import { authorizeStaff } from "../../../../features/admin/auth/staff"
 import { reviewSettlement, settle, settlementHistory } from "../../../../features/orders/settlement"
-import { enabled } from "../../../../features/realtime/ably"
 import { isRestaurantTableId } from "../../../../features/tables/table-operations"
 import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requireSecureTransport } from "../../../../lib/api-security"
 import { enforceLimit } from "../../../../lib/rate-limit"
@@ -25,7 +24,6 @@ function recovery(cookie: string | null, tableId: string) {
 
 export async function GET(request: Request) {
   try {
-    if (!enabled()) throw new ApiError("not_found", 404)
     requireSecureTransport(request)
     const params = new URL(request.url).searchParams
     const table = params.get("tableId"), visit = params.get("visitId")
@@ -46,7 +44,6 @@ export async function GET(request: Request) {
 
 export const POST = withDelivery(async request => {
   try {
-    if (!enabled()) throw new ApiError("not_found", 404)
     requireSecureTransport(request)
     assertSameOrigin(request)
     await enforceLimit(postgresRateLimitStore(), "orderPerIp", "settlement:" + clientIp(request))

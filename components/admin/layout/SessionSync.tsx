@@ -24,7 +24,7 @@ export default function SessionSync({ realtime, orders, menu, hideRefresh }: { r
           if (!disposed) await reload()
           return 0
         }
-        if (disposed || !operationalReads || document.hidden) return 0
+        if (disposed || document.hidden) return 0
         return Math.max(0, ...await Promise.all([...operationalReads].map(read => read())))
       },
       (live, last) => setStatus({ live, last })

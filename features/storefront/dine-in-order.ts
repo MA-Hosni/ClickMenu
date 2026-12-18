@@ -57,13 +57,6 @@ export type DineInSubmissionResult =
   | { receipt: { orderId: string; trackingToken: string; status: string; createdAt: number }; error: null }
   | { receipt: null; error: "ownership-changed" | "intake-disabled" | "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" };
 
-export function isDineInIntakeUnavailable(
-  intakeEnabled: boolean,
-  submissionError?: DineInSubmissionResult["error"] | "terminal-storage" | "coordination" | "operation-changed" | null,
-): boolean {
-  return !intakeEnabled || submissionError === "intake-disabled";
-}
-
 export function isTerminalDineInSubmissionError(
   error: DineInSubmissionResult["error"] | "coordination" | "terminal-storage" | "operation-changed",
 ): boolean {

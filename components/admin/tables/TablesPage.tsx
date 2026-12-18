@@ -15,8 +15,7 @@ import ServiceGrid from "./ServiceGrid";
 import { Input } from "../../ui/input";
 
 export default function TablesPage({ manage = false }: { manage?: boolean }) {
-  const { operationalReads, t, user } = useAdmin();
-  if (!operationalReads) return <Management />;
+  const { t, user } = useAdmin();
   if (!user) return null;
   return (
     <section className="min-w-0 [overflow-wrap:anywhere]">

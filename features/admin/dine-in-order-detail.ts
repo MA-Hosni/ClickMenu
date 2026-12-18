@@ -32,30 +32,6 @@ export interface DineInOrderDetailState {
   detail: DineInOrderDetail | null;
   loading: boolean;
   error: boolean;
-  statusUpdating: boolean;
-  statusTarget: DineInOrderTargetStatus | null;
-  statusError: DineInOrderStatusUpdateError | null;
-  statusUpdated: boolean;
-}
-
-export type DineInOrderStatusUpdateError =
-  | "unauthorized" | "forbidden" | "notFound" | "conflict"
-  | "unavailable" | "network" | "unexpected";
-
-export type DineInOrderTargetStatus = Exclude<DineInOrderStatus, "pending">;
-
-const ALLOWED_STATUS_ACTIONS: Record<DineInOrderStatus, readonly DineInOrderTargetStatus[]> = {
-  pending: ["confirmed", "rejected", "cancelled"],
-  confirmed: ["preparing", "cancelled"],
-  // Mirrors the server: an order already being prepared can only be completed.
-  preparing: ["completed"],
-  completed: [],
-  rejected: [],
-  cancelled: [],
-};
-
-export function getDineInOrderStatusActions(status: DineInOrderStatus): readonly DineInOrderTargetStatus[] {
-  return ALLOWED_STATUS_ACTIONS[status];
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u;
@@ -154,10 +130,6 @@ export function createDineInOrderDetailController(fetcher: typeof fetch = fetch)
     detail: null,
     loading: false,
     error: false,
-    statusUpdating: false,
-    statusTarget: null,
-    statusError: null,
-    statusUpdated: false,
   };
   let generation = 0;
   let currentRequest: { orderId: string; promise: Promise<void> } | null = null;
@@ -176,7 +148,6 @@ export function createDineInOrderDetailController(fetcher: typeof fetch = fetch)
     const requestGeneration = generation;
     update({
       orderId, detail: null, loading: true, error: false,
-      statusUpdating: false, statusTarget: null, statusError: null, statusUpdated: false,
     });
     const promise = Promise.resolve().then(async () => {
       try {
@@ -205,66 +176,6 @@ export function createDineInOrderDetailController(fetcher: typeof fetch = fetch)
       return () => { listeners.delete(listener); };
     },
     open,
-    async updateStatus(targetStatus: DineInOrderTargetStatus): Promise<DineInOrderStatusUpdateError | "stale" | null> {
-      const current = state.detail;
-      const orderId = state.orderId;
-      if (!current || !orderId || state.statusUpdating ||
-        !getDineInOrderStatusActions(current.status).includes(targetStatus)) return "unexpected";
-
-      const requestGeneration = generation;
-      update({ ...state, statusUpdating: true, statusTarget: targetStatus, statusError: null, statusUpdated: false });
-      try {
-        const response = await fetcher(`/api/admin/dine-in/orders/${encodeURIComponent(orderId)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status: targetStatus }),
-        });
-        if (requestGeneration !== generation || state.orderId !== orderId) return "stale";
-        if (response.status !== 200) {
-          const errorByStatus: Record<number, DineInOrderStatusUpdateError> = {
-            401: "unauthorized", 403: "forbidden", 404: "notFound",
-            409: "conflict", 503: "unavailable",
-          };
-          const error = errorByStatus[response.status] ?? "unexpected";
-          if (error === "conflict") {
-            await open(orderId);
-            if (state.orderId === orderId)
-              update({ ...state, statusUpdating: false, statusTarget: null, statusError: error, statusUpdated: false });
-          } else {
-            update({ ...state, statusUpdating: false, statusTarget: null, statusError: error, statusUpdated: false });
-          }
-          return error;
-        }
-
-        let result: unknown;
-        try {
-          result = await response.json();
-        } catch {
-          if (requestGeneration !== generation || state.orderId !== orderId) return "stale";
-          update({ ...state, statusUpdating: false, statusTarget: null, statusError: "unexpected", statusUpdated: false });
-          return "unexpected";
-        }
-        if (requestGeneration !== generation || state.orderId !== orderId) return "stale";
-        if (!isRecord(result) || Object.keys(result).sort().join(",") !== "orderId,status" ||
-          result.orderId !== orderId || result.status !== targetStatus) {
-          update({ ...state, statusUpdating: false, statusTarget: null, statusError: "unexpected", statusUpdated: false });
-          return "unexpected";
-        }
-        update({
-          ...state,
-          detail: { ...current, status: targetStatus },
-          statusUpdating: false,
-          statusTarget: null,
-          statusError: null,
-          statusUpdated: true,
-        });
-        return null;
-      } catch {
-        if (requestGeneration === generation && state.orderId === orderId)
-          update({ ...state, statusUpdating: false, statusTarget: null, statusError: "network", statusUpdated: false });
-        return requestGeneration === generation && state.orderId === orderId ? "network" : "stale";
-      }
-    },
     retry() {
       return state.orderId ? open(state.orderId) : Promise.resolve();
     },
@@ -273,7 +184,6 @@ export function createDineInOrderDetailController(fetcher: typeof fetch = fetch)
       currentRequest = null;
       update({
         orderId: null, detail: null, loading: false, error: false,
-        statusUpdating: false, statusTarget: null, statusError: null, statusUpdated: false,
       });
     },
   };

@@ -115,7 +115,7 @@ export interface PreparedDineInOrder {
   readonly canonicalRequest: CanonicalDineInOrderRequest;
   readonly idempotencyKeyHash: string;
   readonly requestHash: string;
-  /** Transient concurrency guard; the current database schema has no revision column on orders. */
+  /** The reviewed catalog revision used to price this snapshot. */
   readonly sourceCatalogRevision: number;
   readonly snapshot: DineInOrderSnapshot;
 }

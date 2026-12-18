@@ -15,18 +15,11 @@ export async function generateCheckoutFixture(directory, root) {
       export default async function Page({searchParams}){
         const second=(await searchParams).second==="1"
         const mode=(await cookies()).get("fixture-discovery")?.value
-        return <RestaurantPage menuOnly sessionCheckout initialCatalog={discoveryCatalog(mode)} tableLabel={second?"6":"5"} dineInTableToken={(second?"C":"A").repeat(43)} />
+        return <RestaurantPage menuOnly initialCatalog={discoveryCatalog(mode)} tableLabel={second?"6":"5"} dineInTableToken={(second?"C":"A").repeat(43)} />
       }`,
     "app/page.jsx": 'export { default } from "@/app/page";',
     "app/menu/page.jsx": 'export { default, generateMetadata } from "@/app/menu/page";',
-    "app/admin/page.jsx": `import { cookies } from "next/headers"
-      import { redirect } from "next/navigation"
-      import { adminEntry } from "@/features/admin/navigation"
-      import AdminPage from "@/app/admin/page"
-      export default async function Entry(){
-        if ((await cookies()).has("fixture-operations")) redirect(adminEntry(true))
-        return <AdminPage/>
-      }`,
+    "app/admin/page.jsx": 'export { default } from "@/app/admin/page";',
     "app/admin/DraftProbe.jsx": `"use client"
       import { useAdmin } from "@/features/admin/AdminProvider"
       export default function DraftProbe() {
@@ -40,13 +33,9 @@ export async function generateCheckoutFixture(directory, root) {
       import { cookies } from "next/headers"
       import Link from "next/link"
       import Layout from "@/app/admin/layout"
-      import { AdminProvider } from "@/features/admin/AdminProvider"
-      import AdminShell from "@/components/admin/layout/AdminShell"
       export default async function Frame({children}){
-        const operations = (await cookies()).has("fixture-operations")
         const content = <>{children}{(await cookies()).has("fixture-probe") && <DraftProbe/>}{(await cookies()).has("fixture-alias") && <Link prefetch={false} href="/admin/categories">Alias</Link>}</>
-        if (!operations) return <Layout>{content}</Layout>
-        return <AdminProvider operations><AdminShell sessionSync realtime={false}>{content}</AdminShell></AdminProvider>
+        return <Layout>{content}</Layout>
       }`,
     "app/admin/restaurant/page.jsx": 'export { default } from "@/app/admin/restaurant/page";',
     "app/admin/tables/page.jsx": 'export { default } from "@/app/admin/tables/page";',
@@ -59,7 +48,7 @@ export async function generateCheckoutFixture(directory, root) {
       import { AdminProvider } from "@/features/admin/AdminProvider";
       import AdminShell from "@/components/admin/layout/AdminShell";
       export default function Layout({children}) {
-        return <AdminProvider operations><AdminShell sessionSync realtime>
+        return <AdminProvider><AdminShell realtime>
           <Link href="/live/categories">Leave board</Link>
           <Link href="/live/orders">Return to board</Link>
           {children}
@@ -67,25 +56,17 @@ export async function generateCheckoutFixture(directory, root) {
       }`,
     "app/live/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
     "app/live/categories/page.jsx": 'export default function Page(){return "Outside board"}',
-    "app/legacy/layout.jsx": `import { AdminProvider } from "@/features/admin/AdminProvider";
-      import AdminShell from "@/components/admin/layout/AdminShell";
-      export default function Layout({children}) {
-        return <AdminProvider><AdminShell sessionSync={false} realtime={false}>{children}</AdminShell></AdminProvider>
-      }`,
-    "app/legacy/tables/page.jsx": 'export { default } from "@/app/admin/tables/page";',
     "app/staff/layout.jsx": `import Link from "next/link"; import { AdminProvider } from "@/features/admin/AdminProvider";
       import AdminShell from "@/components/admin/layout/AdminShell";
       export default function Layout({children}) {
-        return <AdminProvider operations><AdminShell sessionSync realtime={false}>{children}</AdminShell>
+        return <AdminProvider><AdminShell realtime={false}>{children}</AdminShell>
           {["restaurant","menu"].map(section => <Link hidden prefetch={false} key={section} data-fixture={section} href={"/staff/"+section}>{section}</Link>)}
         </AdminProvider>
       }`,
     "app/staff/restaurant/page.jsx": 'export { default } from "@/app/admin/restaurant/page";',
-    "app/legacy/restaurant/page.jsx": 'export { default } from "@/app/admin/restaurant/page";',
     "app/staff/tables/page.jsx": 'export { default } from "@/app/admin/tables/page";',
     "app/staff/history/page.jsx": 'export { default } from "@/app/admin/history/page";',
     "app/admin/history/page.jsx": 'export { default } from "@/app/admin/history/page";',
-    "app/legacy/history/page.jsx": 'export { default } from "@/app/admin/history/page";',
     "app/staff/orders/page.jsx": 'export { default } from "@/app/admin/orders/page";',
     "app/staff/menu/page.jsx": 'export { default } from "@/app/admin/menu/page";',
     "app/staff/categories/page.jsx": 'export { default } from "@/app/admin/categories/page";',

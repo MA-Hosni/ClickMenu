@@ -5,7 +5,6 @@ import { readdirSync, readFileSync } from "node:fs"
 import pg from "pg"
 import "../support/register-types.mjs"
 import { createTestCatalog } from "../support/catalog-fixture.mjs"
-import { checkCurrentWorkflows } from "./migration-stages.mjs"
 
 const load = createRequire(import.meta.url)
 
@@ -17,7 +16,6 @@ export async function testAdmin(config, profile) {
     DATABASE_URL_POOLED: "",
     DATABASE_URL: `postgresql://postgres:${config.password}@127.0.0.1:${config.port}/admin_test`,
     NODE_ENV: "development",
-    CLICKMENU_V2_ENABLED: "false",
     REALTIME_ENABLED: "false",
     DINE_IN_ORDER_INTAKE_ENABLED: "true",
     TABLE_QR_RECOVERY_KEY: randomBytes(32).toString("base64"),
@@ -88,24 +86,15 @@ export async function testAdmin(config, profile) {
     await initializeAdminPassword(store, password)
     await query(`UPDATE restaurant_catalogs SET payload=$1, revision=1, price_reviewed_revision=1,
       price_reviewed_at=1 WHERE id=1`, [JSON.stringify({ ...createTestCatalog(), revision: 1 })])
-    await checkCurrentWorkflows(3, query, password)
-    const legacy = await signIn()
-    assert.ok(await getSessionUser(store, legacy))
-    assert.equal((await call("sessions", legacy)).status, 404)
-    const legacyHash = await sha256(legacy.split("=")[1])
-    await query("UPDATE sessions SET expires_at=created_at+2592000000")
-    const created = Number(await scalar("SELECT created_at FROM sessions"))
-    assert.ok(await store.getSessionUser(legacyHash, created + SESSION_TTL_MS - 1))
-    assert.equal(await store.getSessionUser(legacyHash, created + SESSION_TTL_MS), null)
-    for (const stage of [4, 5]) {
-      await apply(files[stage - 1])
-      await checkCurrentWorkflows(stage, query, password)
-    }
-    for (const name of files.slice(5)) await apply(name)
+    // Upgrade a real pre-device row without booting current routes on partial schemas.
+    const legacyHash = await sha256(randomBytes(32).toString("hex"))
+    const created = Date.now()
+    await query("INSERT INTO sessions(token_hash,credential_version,created_at,expires_at) VALUES ($1,1,$2,$3)",
+      [legacyHash, created, created + SESSION_TTL_MS])
+    for (const name of files.slice(3)) await apply(name)
+    assert.equal(await scalar("SELECT token_hash FROM sessions"), legacyHash)
     assert.equal(await scalar("SELECT device_id FROM sessions"), null)
-    assert.ok(await getSessionUser(store, legacy))
-    process.env.CLICKMENU_V2_ENABLED = "true"
-    assert.equal(await getSessionUser(store, legacy), null)
+    assert.equal(await store.getSessionUser(legacyHash, created), null)
     await store.deleteExpiredSessions(created + SESSION_TTL_MS)
     assert.equal(await count("sessions"), 0)
     assert.equal((await login(request("", { password: "bad" }))).status, 401)

@@ -52,7 +52,7 @@ export default function TndPriceReview() {
 
   // A remote save may invalidate the review. Never replace a local catalog draft.
   useEffect(() => {
-    if (!operationalReads || loading || savingReview || saving || dirty) return;
+    if (loading || savingReview || saving || dirty) return;
     const read = () => refreshReview(true);
     operationalReads.add(read);
     return () => { operationalReads.delete(read); };

@@ -21,11 +21,6 @@ async function read(route, staff, params) {
   return response.json()
 }
 
-export async function disabledReads() {
-  for (const route of routes) assert.equal((await get(route, "")).status, 404)
-  assert.equal((await settings.POST(new Request("https://localhost/"))).status, 404)
-}
-
 export async function checkSettings({ query, staff, counter, key, post, observe, send, config }) {
   const change = (enabled, revision, id = key(), cookie = staff) =>
     post(settings.POST, { enabled, expectedRevision: String(revision) }, cookie, id)
@@ -298,6 +293,9 @@ export async function checkSwitchRaces({ control, query, staff, post, tables, ch
   assert.equal((await refused.json()).code,"ordering_disabled")
   assert.equal((await current()).session.count,2)
   assert.equal((await state()).revision,"7")
+  // Continue serving the visit even if the deployment blocks new orders too.
+  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "false"
+  assert.equal((await state()).deploymentEnabled, false)
   const command = load("../../app/api/dine-in/session/route.ts").POST
   const act = fields => post(command,{tableToken,claim:owner.claim,...fields},cookie)
   assert.equal((await act({action:"request"})).status,200)
@@ -325,5 +323,6 @@ export async function checkSwitchRaces({ control, query, staff, post, tables, ch
   const past = await read(history,staff,{tableId:table.id,from:"2000-01-01",to:"2099-12-31"})
   assert.ok(past.sessions.some(row => row.visitId===review.visitId && row.outcome==="paid"))
   assert.equal((await state()).savedEnabled,false)
+  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true"
   console.log("PASS both switch races, recovery, staff outbox, rollback, blocked reclaim and continued service")
 }

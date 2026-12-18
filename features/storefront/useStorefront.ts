@@ -33,7 +33,6 @@ export function useStorefront(
   tableContext = "",
   initialCatalog?: Catalog,
   dineInTableToken?: string,
-  sessions = false,
 ) {
   const [catalog, setCatalog] = useState<Catalog>(
     () => initialCatalog ?? createEmptyCatalog(),
@@ -118,18 +117,15 @@ export function useStorefront(
   }, [cartScope, dineInTableToken, initialCatalog, reloadCount, tableContext]);
 
   useEffect(() => {
-    if (sessions || !cartStateCanPersist(cartState, loadedScope, cartScope)) return;
+    if (dineInTableToken || !cartStateCanPersist(cartState, loadedScope, cartScope)) return;
     const storage = getDineInStorage();
     if (storage) {
-      if (dineInTableToken) void saveDineInCart(storage, dineInTableToken, cartState.items);
-      else {
-        try { storage.setItem(cartScope, JSON.stringify(cartState.items)); } catch {}
-      }
+      try { storage.setItem(cartScope, JSON.stringify(cartState.items)); } catch {}
     }
-  }, [cartScope, cartState, dineInTableToken, loadedScope, sessions]);
+  }, [cartScope, cartState, dineInTableToken, loadedScope]);
 
   useEffect(() => {
-    if (!sessions || !dineInTableToken) return;
+    if (!dineInTableToken) return;
     const storage = getDineInStorage();
     if (!storage) return;
     const sync = async (event: StorageEvent) => {
@@ -145,10 +141,10 @@ export function useStorefront(
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
-  }, [cartScope, dineInTableToken, sessions]);
+  }, [cartScope, dineInTableToken]);
 
   const editCart = useCallback((change: (items: CartItem[]) => CartItem[], action: "add" | "edit" | "restore" = "edit") => {
-    if (!sessions || !dineInTableToken) {
+    if (!dineInTableToken) {
       setCartState(current => current.scope === cartScope
         ? { scope: cartScope, items: change(current.items) } : current);
       if (action === "add") setNotice(t.saved);
@@ -179,7 +175,7 @@ export function useStorefront(
       const snapshot = storage ? await readCartSnapshot(storage, dineInTableToken).catch(() => null) : null;
       await apply(snapshot);
     }).catch(() => { if (!entered) void apply(null); });
-  }, [cart, cartScope, dineInTableToken, sessions, t]);
+  }, [cart, cartScope, dineInTableToken, t]);
 
   useEffect(() => {
     if (!notice) return;

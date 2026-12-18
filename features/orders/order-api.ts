@@ -8,7 +8,6 @@ import { DineInOrderDomainError } from "./order-domain";
 import { DineInOrderServiceError, type DineInOrderReceipt } from "./order-service";
 
 export interface DineInOrderApiDependencies {
-  isIntakeEnabled(): boolean;
   submit(
     request: unknown,
     idempotencyKey: unknown,
@@ -34,8 +33,7 @@ function handledError(error: unknown): Response | null {
     );
   }
   if (error instanceof DineInOrderServiceError) {
-    const status = error.code === "idempotency_conflict" ? 409 : 404;
-    return jsonResponse({ code: error.code, error: error.message }, status);
+    return jsonResponse({ code: error.code, error: error.message }, 409);
   }
   if (error instanceof DineInOrderDomainError) {
     switch (error.code) {
@@ -55,12 +53,6 @@ function handledError(error: unknown): Response | null {
 
 export function createDineInOrderPostHandler(dependencies: DineInOrderApiDependencies) {
   return async function POST(request: Request): Promise<Response> {
-    if (!dependencies.isIntakeEnabled())
-      return jsonResponse(
-        { code: "ordering_disabled", error: "Ordering is temporarily unavailable." },
-        503,
-      );
-
     try {
       requireSecureTransport(request);
       assertSameOrigin(request);

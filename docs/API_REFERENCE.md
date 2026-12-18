@@ -1,12 +1,12 @@
 # HTTP API reference
 
-This describes implemented routes. The [14 December MVP contracts](v2/CONTRACTS.md) govern session workflows. Existing QR checkout and status rules remain in effect with the master flag off.
+This describes implemented routes. The [14 December MVP contracts](v2/CONTRACTS.md) govern session workflows. All routes require the complete migration chain.
 
 Route handlers live under app/api/. JSON responses use a generic { "error": "..." } body for handled errors. Mutations require an Origin header matching the request origin. Protected admin routes require the singleton administrator identity validated from the hashed session cookie.
 
 ## M06-C operational reads and ordering
 
-These routes require CLICKMENU_V2_ENABLED=true and a current device-backed administrator session. They use secure transport and private, no-store responses. Disabled routes return 404 before touching storage. Missing, expired or revoked authority returns 401. Invalid filters and malformed inputs return 400. Existing QR management, ownership reset and encrypted settlement recovery are unchanged.
+These routes require a current device-backed administrator session. They use secure transport and private, no-store responses. Disabled routes return 404 before touching storage. Missing, expired or revoked authority returns 401. Invalid filters and malformed inputs return 400. Existing QR management, ownership reset and encrypted settlement recovery are unchanged.
 
 ### GET /api/admin/tables/overview
 
@@ -48,7 +48,7 @@ This legacy creation endpoint is retired and always returns 410. It does not par
 
 ### POST /api/dine-in/context
 
-With CLICKMENU_V2_ENABLED off, context, session and reset routes return 404. Use same-origin JSON over HTTPS in production. Send `tableToken` and optionally a zero-based integer `page` (8 KiB maximum). Active QR required. No-store. Dedicated trusted-IP limit of 240 reads per fixed minute before body parsing. Malformed QR strings and unknown or inactive QRs also share a separate 120 failures per IP per ten minutes. HTTP 429 includes Retry-After in seconds. Returns state `available`, `unowned` (reset), `owner` or `other`. Except for `other` and the departing paid owner, responses return a 64-character lowercase hex `claim` for the exact observed checkout context. A persistent HttpOnly candidate cookie may be issued. Browsing creates no visit or authority. Do not log cookies, capabilities or request bodies.
+Use same-origin JSON over HTTPS in production. Send `tableToken` and optionally a zero-based integer `page` (8 KiB maximum). Active QR required. No-store. Dedicated trusted-IP limit of 240 reads per fixed minute before body parsing. Malformed QR strings and unknown or inactive QRs also share a separate 120 failures per IP per ten minutes. HTTP 429 includes Retry-After in seconds. Returns state `available`, `unowned` (reset), `owner` or `other`. Except for `other` and the departing paid owner, responses return a 64-character lowercase hex `claim` for the exact observed checkout context. A persistent HttpOnly candidate cookie may be issued. Browsing creates no visit or authority. Do not log cookies, capabilities or request bodies.
 
 The private, no-store `session` is null at vacancy. Otherwise it contains page, count, billRevision (decimal string), requested, accepted and pending amounts in millimes, and up to ten chronological rounds per page. Each shows number, time, status, total and items with name, quantity, unit, total and options (name and price adjustment). Order by submission time then ticket ID. Totals always cover the entire current visit. The owner alone receives a cancel target (ticket and decimal revision) on pending rounds. No names of customers, notes, staff, device/participant data, tracking, recovery or receipt material in shared output.
 
@@ -58,25 +58,21 @@ Owner-only same-origin JSON, HTTPS in production, 8 KiB maximum and 200 commands
 
 ### POST /api/dine-in/orders
 
-**M03 override when CLICKMENU_V2_ENABLED=true.** Include the observed `claim` in addition to the fields below and send the same browser cookies. QR-only requests fail with 400. Vacancy and fresh unowned claims bind ownership. Existing owners use the distinct owner claim from context to add independent tickets. Store the original payload including claim and retry it unchanged. The claim is a concurrency check, insufficient for authorization without the bound cookie. Active QR and current proof are required for receipt replay. A stale or unauthorized claim returns 409 `stale_revision`. Reconcile and preserve the cart for deliberate review. Use a new key only for deliberate new rounds. No legacy status change or confirm-and-prepare is available on a session ticket.
-
-**Existing checkout contract** (applies unchanged with the master flag off).
+Include the observed `claim` in addition to the fields below and send the same browser cookies. QR-only requests fail with 400. Vacancy and fresh unowned claims bind ownership. Existing owners use the distinct owner claim from context to add independent tickets. Store the original payload including claim and retry it unchanged. The claim is a concurrency check, insufficient for authorization without the bound cookie. Active QR and current proof are required for receipt replay. A stale or unauthorized claim returns 409 `stale_revision`. Reconcile and preserve the cart for deliberate review. Use a new key only for deliberate new rounds. No legacy status change or confirm-and-prepare is available on a session ticket.
 
 Creates a normalized dine-in order from the saved, reviewed catalog. The registered-table customer checkout calls this endpoint, but order intake remains disabled by default. Requests must be same-origin JSON over HTTPS in production and are rate-limited per client IP.
 
-The server-only environment variable `DINE_IN_ORDER_INTAKE_ENABLED` must equal the exact lowercase string `true` to enable intake. Missing, `false`, differently capitalized, whitespace-padded, or any other value leaves intake disabled. In legacy mode while disabled, the endpoint returns HTTP 503 with `{ "code": "ordering_disabled", "error": "Ordering is temporarily unavailable." }` before transport/origin checks, request parsing, rate limiting, or order persistence. The setting is never read from request data. Keep it absent or set to `false` until both customer checkout and staff order management are ready. Enabling it does not by itself establish production readiness.
-
-In legacy mode the server-rendered public table-menu bootstrap for `GET /t/[token]` includes `intakeEnabled`, derived from the same server-only setting. The customer checkout uses this value to show the unavailable state and disable submission while keeping menu browsing and cart building available; the server endpoint remains authoritative.
+New writes require server-only `DINE_IN_ORDER_INTAKE_ENABLED` exactly `true`, initialized open restaurant settings, reviewed prices and a valid table and browser claim. An absent setting or closed gate blocks fresh orders. Existing authorized exact recovery remains available. Never take permissions from the request.
 
 Order intake remains disabled by default. The development-only browser checkout harness uses synthetic data and a mocked transport; it does not connect to this route's persistence service or change the intake setting.
 
-Required header: `Idempotency-Key`, a canonical unpadded Base64URL encoding of 32 random bytes. The body accepts only `tableToken`, optional `customerName`/`notes`, and `items` containing `productId`, `quantity`, and `optionIds`. Prices, names, currency codes, table identity, totals, status, catalog revision, and review state are rejected by the domain validator.
+Required header: `Idempotency-Key`, a canonical unpadded Base64URL encoding of 32 random bytes. The body accepts only `claim`, `tableToken`, optional `customerName`/`notes`, and `items` containing `productId`, `quantity`, and `optionIds`. Prices, names, currency codes, table identity, totals, status, catalog revision, and review state are rejected by the domain validator.
 
 Success returns `{ "orderId": "…", "trackingToken": "…", "status": "pending", "createdAt": 0 }`. `orderId` is the random UUID order reference; the tracking token remains the separate customer capability. A new order returns 201; a matching retry returns 200 with the same order reference, tracking token, status, and order timestamp. Reusing a key for different canonical order contents returns 409 with code `idempotency_conflict`; an unready or changed catalog returns 409 with code `catalog_not_ready` or `catalog_not_reviewed`. The raw idempotency key is never stored. Keep the key stable while retrying an uncertain request; a new key means a distinct order is allowed. The tracking token is returned in this response and encrypted for server-side retry recovery. After a successful receipt, the browser stores the token per order and an order reference in a capped, table-scoped recent-order index. Choosing “Order something else” safely acknowledges and clears only that completed retry record; it creates a new idempotency key on the next submission. Tracking links place the token in the URL fragment, which is not sent in HTTP requests. Do not log either token or forward it to analytics. Browser storage can be cleared or unavailable; cross-device recovery is unsupported without the private tracking link.
 
 Fresh session checkout checks ordering availability before QR lookup, after resolving authorized exact retries. When ordering is disabled, even a well-formed unknown QR can return HTTP 503 `ordering_disabled`. This response says nothing about QR validity. With ordering enabled and other prerequisites satisfied, an unknown or inactive QR reaches lookup and returns HTTP 404 `table_unavailable`.
 
-400 indicates invalid input/key, 409 carries a stable `code` distinguishing a catalog review conflict from `idempotency_conflict`, 413 an oversized request, 429 rate limiting, and 500 a generic persistence failure. Rate-limit responses include integer `Retry-After` seconds, rounded up to the reset of the rejecting fixed window. The IP backstop is 200 requests per 10 minutes; new orders also have a 20-per-10-minute quota keyed by the server-validated table row, which survives QR rotation. Invalid table requests use only the IP backstop; matching idempotent retries use the IP backstop but do not consume the new-order table quota. Legacy intake-disabled requests return 503 before either quota. Session requests still pass transport, origin and IP checks before replay. A blocked fresh order consumes no table quota. The client coordinates pending retry data and cleanup through localStorage, IndexedDB, and Web Locks; if required storage or locks are unavailable it fails closed. The server's idempotency enforcement prevents a matching retry from creating a duplicate. Browser storage can be cleared or evicted. Order history is permanent; this endpoint exposes no deletion operation.
+400 indicates invalid input/key, 409 carries a stable `code` distinguishing a catalog review conflict from `idempotency_conflict`, 413 an oversized request, 429 rate limiting, and 500 a generic persistence failure. Rate-limit responses include integer `Retry-After` seconds, rounded up to the reset of the rejecting fixed window. The IP backstop is 200 requests per 10 minutes; new orders also have a 20-per-10-minute quota keyed by the server-validated table row, which survives QR rotation. Invalid table requests use only the IP backstop; matching idempotent retries use the IP backstop but do not consume the new-order table quota. Session requests still pass transport, origin and IP checks before replay. A blocked fresh order consumes no table quota. The client coordinates pending retry data and cleanup through localStorage, IndexedDB, and Web Locks; if required storage or locks are unavailable it fails closed. The server's idempotency enforcement prevents a matching retry from creating a duplicate. Browser storage can be cleared or evicted. Order history is permanent; this endpoint exposes no deletion operation.
 
 ### GET /api/dine-in/orders/[id]/tracking
 
@@ -91,7 +87,7 @@ Returns an attached uploaded JPEG, PNG, or WebP image. IDs must be 32 lowercase 
 
 ### GET /t/[token]
 
-Resolves an opaque table QR token server-side and renders the menu and customer checkout UI only when its table is active. Invalid, unknown, and inactive tokens use the same not-found response. The client receives the table label and opaque QR token needed to submit the order request; table database IDs and token hashes are not exposed. The order API remains disabled unless the server-only `DINE_IN_ORDER_INTAKE_ENABLED` setting is explicitly `true`; checkout UI presence does not mean customer orders are currently accepted in production.
+Resolves an opaque table QR token server-side and renders the menu and customer checkout UI only when its table is active. Invalid, unknown, and inactive tokens use the same not-found response. The client receives the table label and opaque QR token needed to submit the order request; table database IDs and token hashes are not exposed. New order creation remains disabled unless the server-only `DINE_IN_ORDER_INTAKE_ENABLED` setting is explicitly `true`; checkout UI presence does not mean customer orders are currently accepted in production.
 
 The development-only browser harness uses synthetic data and a mocked transport; it is not a production persistence test. Checkout controls may be present in a valid table context while the server intake flag is disabled; submissions remain rejected until the server flag is explicitly enabled.
 
@@ -115,7 +111,7 @@ Requires same origin, deletes the current session when one is present, and clear
 
 ### Staff foundations
 
-These routes return 404 unless CLICKMENU_V2_ENABLED is exactly true. They require a current administrator session with a device reference. Responses are private and no-store. New POSTs require same origin and JSON up to 8192 bytes. Errors include a stable code. Examples include authentication_required (401), forbidden (403), invalid_request (400), body_too_large (413), rate_limited (429 with Retry-After) and unavailable (503).
+These routes require a current administrator session with a device reference. Responses are private and no-store. New POSTs require same origin and JSON up to 8192 bytes. Errors include a stable code. Examples include authentication_required (401), forbidden (403), invalid_request (400), body_too_large (413), rate_limited (429 with Retry-After) and unavailable (503).
 
 | Method and path | Request and result |
 |---|---|
@@ -129,7 +125,7 @@ Sensitive credential operations use separate IP and account buckets with login l
 
 ### GET and POST /api/admin/settlement
 
-Requires CLICKMENU_V2_ENABLED, secure production transport and current device-bound staff authorization. Disabled routes return 404. Private no-store reads take exactly one target and optional zero-based page, ten rounds per page.
+Requires secure production transport and current device-bound staff authorization. Private no-store reads take exactly one target and optional zero-based page, ten rounds per page.
 
 - GET with tableId returns null for an available active table or a review with tableId, label, visitId, generation, expectedRevision, billRevision, requested, count, page, rounds, accepted, pending, outstanding, unfinished and eligible. Each round has time, status, items with quantities, submitted pricing and options, and total. All money uses integer millimes. Totals and eligibility span every page.
 - Successful table reads, including a vacant result, supply `X-Settlement-Scope` and `X-Settlement-Key` over the private no-store response. HKDF-SHA256 derives separate scope and AES-GCM key bytes per staff session and table. Keep the key in memory only. Never log these headers. History and failed authorization do not supply them.
@@ -141,7 +137,7 @@ Requires CLICKMENU_V2_ENABLED, secure production transport and current device-bo
 
 ### POST /api/admin/operations
 
-M04 requires CLICKMENU_V2_ENABLED=true, a current device-bound administrator session, secure production transport, same origin, JSON up to 8 KiB and an Idempotency-Key containing 32 random bytes as unpadded base64url. The trusted-IP bucket is separate from checkout and allows 200 attempts per ten minutes.
+M04 requires a current device-bound administrator session, secure production transport, same origin, JSON up to 8 KiB and an Idempotency-Key containing 32 random bytes as unpadded base64url. The trusted-IP bucket is separate from checkout and allows 200 attempts per ten minutes.
 
 Send exactly one of the following bodies. Use the decimal string form of the revision actually displayed. Never automatically replace a stale revision.
 
@@ -177,7 +173,7 @@ Requires the singleton administrator session, same origin, and JSON `{ "expected
 
 ### GET /api/admin/dine-in/orders
 
-With the master flag enabled, rows also include booleans `session` and `locked`. Session tickets use their own positive revision, distinct from update time. Paid or closed tickets expose no mutation controls. Use only POST /api/admin/operations for session tickets. The legacy example and shortcut below apply to non-session rows.
+Rows include `session` and `locked`. Unbound archive rows are read-only. Use only POST /api/admin/operations for eligible unlocked session tickets.
 
 Requires the singleton administrator session. Reads only the normalized `dine_in_orders` history; the legacy `/api/admin/orders` endpoint and legacy order store are separate.
 
@@ -205,7 +201,9 @@ Orders are sorted newest first by `created_at DESC, id DESC`. The cursor preserv
       "customerNotes": null,
       "tableLabel": "Patio 1",
       "totalMillimes": 4250,
-      "revision": 1790000000100,
+      "session": true,
+      "locked": false,
+      "revision": 1,
       "items": [
         { "productName": "Avocado toast", "quantity": 2, "lineTotalMillimes": 4250, "options": ["Extra cheese"] }
       ]
@@ -215,11 +213,11 @@ Orders are sorted newest first by `created_at DESC, id DESC`. The cursor preserv
 }
 ```
 
-`createdAt` is the exact stored epoch-millisecond BIGINT encoded as a decimal string. `totalMillimes` is a safe integer amount at scale 1,000; the API does not convert it to floating point or include a currency code. `revision` is the order's current transition revision and is the value to send as `revision` in the `confirm_and_prepare` body. `items` carries the saved product names, quantities, line totals, and option names only. A null `nextCursor` means the page is the last page. Responses are non-cacheable. Errors use the shared `{ "error": "..." }` response: 400 for invalid query input, 401 without a valid administrator session, and generic 503 for unexpected database or infrastructure failures.
+`createdAt` is the exact stored epoch-millisecond BIGINT encoded as a decimal string. `totalMillimes` is a safe integer amount at scale 1,000; the API does not convert it to floating point or include a currency code. `revision` is the order's current transition revision and is the value to send as a decimal string in `expectedRevision` on the visit command. `items` carries the saved product names, quantities, line totals, and option names only. A null `nextCursor` means the page is the last page. Responses are non-cacheable. Errors use the shared `{ "error": "..." }` response: 400 for invalid query input, 401 without a valid administrator session, and generic 503 for unexpected database or infrastructure failures.
 
 ### GET /api/admin/dine-in/orders/summary
 
-With the master flag enabled, the summary adds `billRequests`, an array of current table labels ordered by request time across open assigned visits. These notifications are independent of ticket filters. Dashboard totals are operational amounts, never proof of revenue.
+The summary includes `billRequests`, an array of current table labels ordered by request time across open assigned visits. These notifications are independent of ticket filters. Dashboard totals are operational amounts, never proof of revenue.
 
 Requires the singleton administrator session. Returns the counters the admin orders board reads before the list itself.
 
@@ -270,18 +268,6 @@ Requires the singleton administrator session. The `id` path parameter must be a 
 ```
 
 The item names, prices, and option selections come from the immutable order snapshots, not the current catalog. `createdAt` is the exact stored BIGINT epoch-millisecond value as decimal text. Amounts are JSON integers at scale 1,000, validated against the database's supported safe-integer range; no floating-point conversion or currency code is used. The response omits database item IDs, product lookup data, tracking tokens and hashes, idempotency hashes, and tracking-recovery fields.
-
-### PATCH /api/admin/dine-in/orders/[id]
-
-Legacy non-session orders only. Both forms exclude session-backed orders under lock.
-
-Requires the singleton administrator session and a same-origin JSON request. The `id` must be a lowercase UUID. The body must contain exactly one field, for example `{ "status": "confirmed" }`. Allowed targets are `confirmed`, `rejected`, `preparing`, `completed`, and `cancelled`.
-
-A second body form is accepted: `{ "action": "confirm_and_prepare", "revision": 1790000000100 }`. It performs the `pending` → `confirmed` → `preparing` transition in one revision bump and answers 200 with `{ "orderId": "<uuid>", "status": "preparing", "revision": 1790000000100 }`. `revision` must be the order's current revision, as returned by the list endpoint. An unsafe, negative, or stale revision is rejected with 400 or 409.
-
-Allowed transitions are `pending` → `confirmed`, `rejected`, or `cancelled`; `confirmed` → `preparing` or `cancelled`; and `preparing` → `completed`. `completed`, `rejected`, and `cancelled` are terminal. An order that is already being prepared cannot be cancelled: the kitchen has started on it, so the only way out is to complete it. Same-status updates and all other transitions return 409. The server reads the current status under a row lock; client-supplied current status is not accepted.
-
-200 response for the status form: `{ "orderId": "<uuid>", "status": "confirmed" }`. Invalid IDs, malformed JSON, a non-JSON content type, unknown targets, or extra fields return 400; unauthenticated requests return 401; a valid but missing order returns 404; a disallowed transition returns 409; unexpected database errors return the generic 503 response. Responses are `Cache-Control: no-store`.
 
 ### GET /api/admin/orders
 

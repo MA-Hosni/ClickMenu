@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { RefreshCw, X } from "lucide-react";
 import {
   SheetClose,
@@ -13,13 +13,10 @@ import { Button } from "../../ui/button";
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import {
   createDineInOrderDetailController,
-  getDineInOrderStatusActions,
 } from "../../../features/admin/dine-in-order-detail";
-import type { DineInOrderTargetStatus } from "../../../features/admin/dine-in-order-detail";
 import type { DineInOrderStatus } from "../../../features/admin/dine-in-orders-list";
 import type { DineInOrderDetailState } from "../../../features/admin/dine-in-order-detail";
 import { formatDineInTotal, parseDineInCreatedAt } from "../../../features/admin/dine-in-orders-list";
-import { requiresDineInDestructiveConfirmation } from "../../../features/admin/dine-in-order-card-actions";
 import DineInOrderNote from "./DineInOrderNote";
 
 /** The status colour of an order, matching the board. */
@@ -32,30 +29,19 @@ const STATUS_TEXT: Record<DineInOrderStatus, string> = {
   cancelled: "text-admin-off",
 };
 
-const DESTRUCTIVE_BUTTON =
-  "inline-flex items-center justify-center gap-2 min-h-[44px] px-[14px] py-[9px] border border-admin-error rounded-[6px] bg-admin-error text-white cursor-pointer hover:brightness-[0.92]";
-
 const SECONDARY_BUTTON =
   "inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-[44px] px-[14px] py-2 text-[0.8125rem] font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink";
 
 export default function DineInOrderDetailDrawer({
   orderId,
   latestListStatus,
-  readOnly,
-  onStatusUpdated,
-  onReconcile,
 }: {
   orderId: string;
-  readOnly: boolean;
   latestListStatus: DineInOrderStatus | null;
-  onStatusUpdated(orderId: string, status: DineInOrderTargetStatus): void;
-  onReconcile(): void;
 }) {
   const { t, language } = useAdminCopy();
   const [controller] = useState(() => createDineInOrderDetailController());
   const [state, setState] = useState<DineInOrderDetailState>(controller.getSnapshot());
-  const [confirmTarget, setConfirmTarget] = useState<DineInOrderTargetStatus | null>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
   const locale = language === "ar" ? "ar-TN" : language === "fr" ? "fr" : "en-GB";
 
   useEffect(() => {
@@ -67,22 +53,7 @@ export default function DineInOrderDetailDrawer({
   const detail = state.detail;
   const createdAt = detail ? parseDineInCreatedAt(detail.createdAt) : null;
   const listStatusChanged = !!detail && !!latestListStatus &&
-    latestListStatus !== detail.status && !state.statusUpdating;
-
-  async function updateStatus(status: DineInOrderTargetStatus) {
-    setConfirmTarget(null);
-    const error = await controller.updateStatus(status);
-    if (error === null) {
-      onStatusUpdated(orderId, status);
-      // The submitted action is disabled during the request and removed on success.
-      if (document.activeElement === document.body) closeButton.current?.focus();
-    } else if (error === "notFound" || error === "conflict") onReconcile();
-  }
-
-  async function refreshStatus() {
-    await controller.retry();
-    onReconcile();
-  }
+    latestListStatus !== detail.status;
 
   return (
     <SheetContent
@@ -105,7 +76,6 @@ export default function DineInOrderDetailDrawer({
           </SheetDescription>
         </div>
         <SheetClose
-          ref={closeButton}
           render={
             <Button
               type="button"
@@ -139,34 +109,6 @@ export default function DineInOrderDetailDrawer({
             {t.dineInOrderDetailRetry}
           </Button>
         </div>
-      )}
-
-      {state.statusError && (
-        <div
-          className="flex flex-wrap items-start justify-between gap-2.5 bg-admin-error-bg rounded-[6px] px-4 py-3 text-[0.8125rem] mt-3 mx-7 mb-0"
-          role="alert"
-        >
-          <p className="m-0 text-admin-error">{t.dineInOrderUpdateErrors[state.statusError]}</p>
-          {state.statusError === "unauthorized" && (
-            <a className="inline-block ms-2.5" href="/admin/login">{t.dineInOrderSignInAgain}</a>
-          )}
-          {(state.statusError === "unavailable" || state.statusError === "network" || state.statusError === "unexpected") && (
-            <Button variant="unstyled"
-              className="flex min-h-10 items-center gap-1.25 p-0 border-0 bg-transparent underline"
-              type="button"
-              onClick={() => void refreshStatus()}
-              disabled={state.loading}
-            >
-              {t.dineInOrderRefreshStatus}
-            </Button>
-          )}
-        </div>
-      )}
-
-      {state.statusUpdated && detail && (
-        <p className="mt-3 mx-7 mb-0 text-admin-ink" role="status">
-          {t.dineInOrderUpdated(t.dineInStatus[detail.status])}
-        </p>
       )}
 
       {detail && createdAt && (
@@ -215,61 +157,6 @@ export default function DineInOrderDetailDrawer({
                 {t.dineInOrderRefreshDetails}
               </Button>
             </p>
-          )}
-
-          {!readOnly && getDineInOrderStatusActions(detail.status).length > 0 && (
-            <section className="mt-5.5" aria-labelledby="dine-in-order-actions-heading" aria-busy={state.statusUpdating}>
-              <h3 id="dine-in-order-actions-heading" className="mt-0 mb-2.5 text-[1rem]">{t.dineInOrderActionsHeading}</h3>
-              <div className="flex flex-wrap gap-2">
-                {getDineInOrderStatusActions(detail.status).map((targetStatus) => {
-                  const destructive = requiresDineInDestructiveConfirmation(targetStatus);
-                  if (confirmTarget === targetStatus) return (
-                    <div
-                      className="flex flex-wrap items-center gap-2 w-full p-3 border border-admin-error rounded-[8px] bg-[color-mix(in_srgb,var(--admin-error)_5%,var(--admin-surface))]"
-                      role="group"
-                      key={targetStatus}
-                      aria-label={targetStatus === "rejected" ? t.dineInRejectConfirmPrompt : t.dineInCancelConfirmPrompt}
-                    >
-                      <p className="flex-[1_0_100%] mb-0.5 text-admin-ink">
-                        {targetStatus === "rejected" ? t.dineInRejectConfirmPrompt : t.dineInCancelConfirmPrompt}
-                      </p>
-                      <Button variant="unstyled"
-                        type="button"
-                        className={DESTRUCTIVE_BUTTON}
-                        onClick={() => void updateStatus(targetStatus)}
-                        disabled={state.statusUpdating || state.loading}
-                      >
-                        <X size={16} aria-hidden="true" />
-                        {targetStatus === "rejected" ? t.dineInRejectConfirmed : t.dineInCancelConfirmed}
-                      </Button>
-                      <Button variant="unstyled"
-                        type="button"
-                        className={SECONDARY_BUTTON}
-                        onClick={() => setConfirmTarget(null)}
-                        disabled={state.statusUpdating || state.loading}
-                      >
-                        {t.dineInKeepOrder}
-                      </Button>
-                    </div>
-                  );
-                  return (
-                    <Button variant="unstyled"
-                      type="button"
-                      key={targetStatus}
-                      className={destructive ? DESTRUCTIVE_BUTTON : SECONDARY_BUTTON}
-                      onClick={() => destructive ? setConfirmTarget(targetStatus) : void updateStatus(targetStatus)}
-                      disabled={state.statusUpdating || state.loading ||
-                        (!!state.statusError && state.statusError !== "conflict")}
-                      aria-busy={state.statusTarget === targetStatus}
-                    >
-                      {state.statusTarget === targetStatus
-                        ? t.dineInOrderUpdating
-                        : t.dineInOrderActions[targetStatus]}
-                    </Button>
-                  );
-                })}
-              </div>
-            </section>
           )}
 
           <h3 className="mt-6.5 mb-2 text-[1rem] font-semibold">{t.dineInOrderItemsHeading}</h3>

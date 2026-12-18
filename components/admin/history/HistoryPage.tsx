@@ -7,7 +7,7 @@ import Sessions from "./Sessions"
 import { useStaffRead } from "./reads"
 
 export default function HistoryPage() {
-  const { user, loading, operationalReads, t } = useAdmin()
+  const { user, loading, t } = useAdmin()
   const [expired, setExpired] = useState(false)
   const [source, setSource] = useState("sessions")
   const expire = useCallback(() => {
@@ -22,7 +22,6 @@ export default function HistoryPage() {
   )
   const h = t.history
   if (!user || loading || expired) return null
-  if (!operationalReads) return <p role="status">{h.unavailable}</p>
   return (
     <div className="mx-auto max-w-[78rem] pb-[env(safe-area-inset-bottom)] [overflow-wrap:anywhere] max-sm:-mt-4">
       <header className="mb-2 flex flex-wrap items-center justify-between gap-2">

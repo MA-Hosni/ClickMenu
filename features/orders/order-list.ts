@@ -1,5 +1,4 @@
 import "server-only";
-import { enabled } from "../realtime/ably";
 
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
@@ -237,13 +236,11 @@ export async function queryDineInOrderSummaries<Database extends PgAsyncDatabase
       customerName: dineInOrders.customerName,
       tableLabel: dineInOrders.tableLabelSnapshot,
       totalMillimes: dineInOrders.totalMillimes,
-      ...(enabled() ? {
-        session: sql<boolean>`${dineInOrders.visitId} IS NOT NULL`,
-        locked: sql<boolean>`${dineInOrders.visitId} IS NOT NULL AND (
-          NOT EXISTS (SELECT 1 FROM table_visits v WHERE v.id=dine_in_orders.visit_id AND v.state='open' AND v.ordering_gate='open')
-          OR EXISTS (SELECT 1 FROM payments p WHERE p.visit_id=dine_in_orders.visit_id))`,
-        revision: sql<string>`(CASE WHEN ${dineInOrders.visitId} IS NULL THEN ${dineInOrders.updatedAt} ELSE ${dineInOrders.revision} END)::text`,
-      } : { revision: sql<string>`${dineInOrders.updatedAt}::text` }),
+      session: sql<boolean>`${dineInOrders.visitId} IS NOT NULL`,
+      locked: sql<boolean>`${dineInOrders.visitId} IS NOT NULL AND (
+        NOT EXISTS (SELECT 1 FROM table_visits v WHERE v.id=dine_in_orders.visit_id AND v.state='open' AND v.ordering_gate='open')
+        OR EXISTS (SELECT 1 FROM payments p WHERE p.visit_id=dine_in_orders.visit_id))`,
+      revision: sql<string>`(CASE WHEN ${dineInOrders.visitId} IS NULL THEN ${dineInOrders.updatedAt} ELSE ${dineInOrders.revision} END)::text`,
       customerNotes: dineInOrders.customerNotes,
     })
     .from(dineInOrders)
@@ -319,4 +316,3 @@ export function createDineInOrderListGetHandler(dependencies: {
     }
   };
 }
-

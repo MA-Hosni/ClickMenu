@@ -2,16 +2,11 @@ import "server-only"
 import { createHmac } from "node:crypto"
 import { ApiError } from "../../lib/api-error"
 
-export function enabled() {
-  return process.env.CLICKMENU_V2_ENABLED === "true"
-}
-
 export function realtimeConfig() {
   const key = process.env.ABLY_API_KEY
   const namespace = process.env.ABLY_CHANNEL_NAMESPACE
   const environment = process.env.VERCEL_ENV || process.env.NODE_ENV
   if (
-    !enabled() ||
     process.env.REALTIME_ENABLED !== "true" ||
     !key ||
     !/^[\w-]+\.[\w-]+:[\w+/=-]{24,}$/.test(key) ||

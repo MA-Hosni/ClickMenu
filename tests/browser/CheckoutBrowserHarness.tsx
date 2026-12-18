@@ -32,7 +32,6 @@ export default function CheckoutBrowserHarness({ tableToken }: { tableToken: str
     cart,
     setCart,
     storefrontReady: true,
-    sessionCheckout: /^[DEF]/.test(tableToken),
     submitOperation: submitSyntheticOrder,
   });
 
@@ -49,7 +48,7 @@ export default function CheckoutBrowserHarness({ tableToken }: { tableToken: str
         quantity: 1,
         key: cartKey("test-product"),
       }];
-        if (/^[DEF]/.test(tableToken)) await saveDineInCart(localStorage, tableToken, draft);
+        await saveDineInCart(localStorage, tableToken, draft);
         setCart(draft);
       }}>Add synthetic item</button>
       <button type="button" onClick={async () => {

@@ -5,7 +5,6 @@ import { withDatabaseTransaction } from "../../../../../db/transaction"
 import { authorizeStaff } from "../../../../../features/admin/auth/staff"
 import { runStaffCommand } from "../../../../../features/admin/operations/commands"
 import { lockSeat, stale } from "../../../../../features/orders/ownership"
-import { enabled } from "../../../../../features/realtime/ably"
 import { isRestaurantTableId } from "../../../../../features/tables/table-operations"
 import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requireSecureTransport, routeError } from "../../../../../lib/api-security"
 import { enforceLimit } from "../../../../../lib/rate-limit"
@@ -17,7 +16,6 @@ function revision(value: unknown): value is string {
 
 export async function GET(request: Request) {
   try {
-    if (!enabled()) throw new ApiError("not_found", 404)
     requireSecureTransport(request)
     const tableId = new URL(request.url).searchParams.get("tableId")
     if (typeof tableId !== "string" || !isRestaurantTableId(tableId)) throw new ApiError("invalid_request", 400)
@@ -34,7 +32,6 @@ export async function GET(request: Request) {
 
 export const POST = withDelivery(async (request) => {
   try {
-    if (!enabled()) throw new ApiError("not_found", 404)
     requireSecureTransport(request)
     assertSameOrigin(request)
     await enforceLimit(postgresRateLimitStore(), "staffGrantPerIp", "reset:" + clientIp(request))

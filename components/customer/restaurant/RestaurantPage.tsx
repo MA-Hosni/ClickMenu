@@ -26,22 +26,17 @@ export default function RestaurantPage({
   tableLabel = "",
   dineInTableToken,
   initialCatalog,
-  intakeEnabled = true,
-  sessionCheckout = false,
 }: {
   menuOnly?: boolean;
   tableLabel?: string;
   dineInTableToken?: string;
   initialCatalog?: Catalog;
-  intakeEnabled?: boolean;
-  sessionCheckout?: boolean;
 }) {
   const dineInMode = Boolean(dineInTableToken);
-  const storefront = useStorefront(tableLabel, initialCatalog, dineInTableToken, sessionCheckout);
+  const storefront = useStorefront(tableLabel, initialCatalog, dineInTableToken);
   const [destination, navigate] = useState<VisitDestination | null>(null);
   const restaurantName = storefront.catalog.settings.name || "The Hood";
   const dineInCheckout = useDineInCheckout({
-    sessionCheckout,
     tableToken: dineInTableToken ?? "",
     menuItems: storefront.catalog.items,
     cart: storefront.cart,
@@ -98,7 +93,7 @@ export default function RestaurantPage({
         restaurantName={restaurantName}
         language={storefront.language}
         itemCount={storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}
-        showCart={!viewer && !shared && dineInMode && (sessionCheckout || storefront.cart.length > 0 || dineInCheckout.receipt !== null || dineInCheckout.orderHistory.length > 0)}
+        showCart={!viewer && !shared && dineInMode}
         onLanguageChange={changeLanguage}
         onOpenCart={() => show("cart")}
       />
@@ -122,7 +117,7 @@ export default function RestaurantPage({
             : dineInCheckout.ownership === "changed" ? storefront.t.dineOwnershipChanged
             : dineInCheckout.ownership === "unavailable" ? storefront.t.visitUnavailable
             : dineInCheckout.ownership !== "loading" && !dineInCheckout.paid &&
-              !(dineInCheckout.orderingEnabled ?? intakeEnabled) ? storefront.t.orderingUnavailable : dineInCheckout.claim ? storefront.t.visitOwner : ""}
+              !dineInCheckout.orderingEnabled ? storefront.t.orderingUnavailable : dineInCheckout.claim ? storefront.t.visitOwner : ""}
           orderingEnabled={orderingAvailable}
           dineInMode={dineInMode}
           onRetry={storefront.retry}
@@ -187,7 +182,6 @@ export default function RestaurantPage({
         cartProblem={storefront.cartProblem}
         onRecoverCart={storefront.recoverCart}
         checkout={dineInCheckout}
-        intakeEnabled={intakeEnabled}
         onRefreshCatalog={storefront.retry}
         finalFocus={() => trigger.current?.isConnected && trigger.current !== document.body
           ? trigger.current : floatingAction.current ?? menu.current?.querySelector<HTMLButtonElement>("#menu button:not(:disabled)") ?? null}

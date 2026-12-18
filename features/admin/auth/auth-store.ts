@@ -1,12 +1,10 @@
 import "server-only";
-import { and, eq, gt, lte, or } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { and, eq, gt, isNotNull, lte, or, sql } from "drizzle-orm";
 import { getDb } from "../../../db";
 import { hasDatabaseRows } from "../../../db/result";
 import { adminCredentials, sessions } from "../../../db/schema";
 import { withDatabaseTransaction, type DatabaseTransaction } from "../../../db/transaction";
 import { ApiError } from "../../../lib/api-error";
-import { enabled } from "../../realtime/ably";
 import { lockCredential, sessionChange } from "./staff";
 import { SESSION_TTL_MS, type AuthStore } from "./session";
 
@@ -67,17 +65,8 @@ export function postgresAuthStore(loginTransaction?: DatabaseTransaction): AuthS
         const credential = await lockCredential(tx, true);
         if (credential.version !== session.credentialVersion)
           throw new ApiError("Sign in again.", 401);
-        // Older hosted schemas have no device columns. Drizzle inserts include
-        // omitted columns as DEFAULT, so use an explicit projection there.
-        if (!enabled() && !hasDatabaseRows(await tx.execute(sql`
-          SELECT 1 FROM pg_attribute WHERE attrelid = 'sessions'::regclass
-          AND attname = 'device_id' AND NOT attisdropped`))) {
-          await tx.execute(sql`INSERT INTO sessions(token_hash, credential_version, expires_at, created_at)
-            VALUES (${session.tokenHash}, ${session.credentialVersion}, ${session.expiresAt}, ${session.createdAt})`);
-          return;
-        }
         await tx.insert(sessions).values(session);
-        if (enabled()) await sessionChange(tx, session.deviceId, "login");
+        await sessionChange(tx, session.deviceId, "login");
       }
       if (loginTransaction) await issue(loginTransaction);
       else await withDatabaseTransaction(issue);
@@ -92,15 +81,11 @@ export function postgresAuthStore(loginTransaction?: DatabaseTransaction): AuthS
         )
         .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now),
           gt(sessions.createdAt, now - SESSION_TTL_MS), lte(sessions.createdAt, now),
-          enabled() ? sql`device_id IS NOT NULL` : undefined))
+          isNotNull(sessions.deviceId)))
         .limit(1);
       return row ? { name: "The Hood" } : null;
     },
     async deleteSession(tokenHash) {
-      if (!enabled()) {
-        await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
-        return;
-      }
       return withDatabaseTransaction(async tx => {
         const credential = await lockCredential(tx, true);
         const [row] = await tx.delete(sessions).where(eq(sessions.tokenHash, tokenHash))

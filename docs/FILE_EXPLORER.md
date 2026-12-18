@@ -24,7 +24,7 @@ This guide points to current entry points and domain modules. Only App Router sp
 - components/admin/layout/ owns shared shell, navigation, header, and route-level save/status UI.
 - components/admin/menu/, categories/, restaurant/, and tables/ own their respective presentation. The components/admin/qr/QrPage.tsx file exists only as a redirect shim; manual QR generation was removed.
 - components/admin/tables/TablesPage.tsx lists and manages tables and displays, downloads, and prints generated QR codes.
-- components/admin/orders/OrdersPage.tsx switches between the live registered-table board and the past-order archive; DineInOrdersPanel.tsx owns the board, its polling, its scope, and the summary; DineInOrdersSummary.tsx renders the figures; DineInOrderTicket.tsx renders one order; DineInOrderDetailDrawer.tsx renders the full order; HistoricalOrders.tsx reads the searchable archive.
+- components/admin/orders/OrdersPage.tsx switches between the live registered-table board and the past-order archive; DineInOrdersPanel.tsx owns the board, its registered SessionSync read, its scope, and the summary; DineInOrdersSummary.tsx renders the figures; DineInOrderTicket.tsx renders one order; DineInOrderDetailDrawer.tsx renders the full order; HistoricalOrders.tsx reads the searchable archive.
 - components/admin/auth/ contains the administrator password sign-in UI and account controls.
 - features/admin/AdminProvider.tsx owns the authenticated user, single catalog draft, saved snapshot, dirty state, loading/saving, validation, conflicts, localization context, and save reconciliation.
 - features/admin/reconcileCatalogSave.ts is the pure reconciliation rule.
@@ -43,7 +43,7 @@ This guide points to current entry points and domain modules. Only App Router sp
 - features/orders/order-api.ts is the customer POST handler; features/orders/order-intake.ts reads the server-only intake flag.
 - features/orders/order-list.ts and order-list-store.ts serve the admin list query, its cursor, the date scope, and the archive search.
 - features/orders/order-detail.ts and order-detail-store.ts serve the admin order detail.
-- features/orders/order-status.ts and order-status-store.ts serve the status transitions, including the atomic confirm-and-prepare action. An order being prepared can only be completed.
+- features/orders/session.ts validates visit ticket transitions. Staff commands run through features/admin/operations/commands.ts with authorization, revision checks and idempotency receipts.
 - features/orders/order-dashboard-summary.ts and order-dashboard-summary-store.ts serve the admin board counters.
 - features/orders/order-tracking.ts and order-tracking-api.ts serve the customer tracking status; features/orders/tracking-token-recovery.ts encrypts the tracking token for server-side retry recovery; features/orders/crypto.ts holds the hashing and token helpers.
 

@@ -146,11 +146,11 @@ export default function Settlement({
   useEffect(() => {
     const requests = sequence;
     const refresh = () => read(displayed.current?.page ?? 0, true);
-    operationalReads?.add(refresh);
+    operationalReads.add(refresh);
     const timer = setTimeout(() => void read(), 0);
     return () => {
       clearTimeout(timer);
-      operationalReads?.delete(refresh);
+      operationalReads.delete(refresh);
       requests.current++;
     };
   }, [operationalReads, read]);

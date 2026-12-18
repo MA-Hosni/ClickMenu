@@ -36,7 +36,7 @@ To stop delivery immediately disable the client key in Sentry, set SENTRY_ENABLE
 
 ## M06-C owner procedure for ordering
 
-**No hosted action now.** Keep hosted flags disabled. This prerequisite applies to every earlier session-enabled rehearsal below. Legacy mode continues to use its existing deployment guard without accessing settings.
+**No hosted action now.** Keep hosted intake and providers disabled. Apply these prerequisites to every local ordering rehearsal below.
 
 1. On disposable local PostgreSQL 17 now, or only during a separately approved owner-controlled M07 cutover, verify the intended database and all five canonical migrations. Leave intake disabled. In a trusted SQL console run [initialize-restaurant-settings.sql](../scripts/initialize-restaurant-settings.sql) exactly once. A repeat is safe. This is an explicit operator script, outside migration and application startup.
 2. Verify with `SELECT id, revision, mode, timezone, thresholds, assistance_policy, limits FROM restaurant_settings WHERE id=1;`. A missing row becomes 1, revision 1, closed, Africa/Tunis with three empty JSON objects. Existing rows are untouched, including open ones. A no-row INSERT result means another initializer or prior configuration already supplied the row. Do not overwrite it.
@@ -49,9 +49,9 @@ Read-only verification on 12 December 2026 found a Ready Git-triggered Productio
 
 ### M02 isolated rehearsal
 
-Keep hosted flags off. No new migration, key, provider setup or reset. For disposable local PostgreSQL 17 use all five migrations, initialized administrator, reviewed catalog, active QR and existing TABLE_QR_RECOVERY_KEY and ORDER_TRACKING_RECOVERY_KEY. Set CLICKMENU_V2_ENABLED and DINE_IN_ORDER_INTAKE_ENABLED exactly true only for isolated session testing. REALTIME_ENABLED can stay false. The QR recovery key also derives a table-specific candidate authentication key. Keep keys stable across replicas and restarts. Key loss can require staff ownership reset and can break QR or tracking recovery.
+Keep hosted flags off. No new migration, key, provider setup or reset. For disposable local PostgreSQL 17 use all five migrations, initialized administrator, reviewed catalog, active QR and existing TABLE_QR_RECOVERY_KEY and ORDER_TRACKING_RECOVERY_KEY. Set DINE_IN_ORDER_INTAKE_ENABLED exactly true only for isolated session testing. REALTIME_ENABLED can stay false. The QR recovery key also derives a table-specific candidate authentication key. Keep keys stable across replicas and restarts. Key loss can require staff ownership reset and can break QR or tracking recovery.
 
-Run npm run test:integration:schema with CLICKMENU_TEST_CHROME=1 and installed Chrome for the real cookie restart check. All database targets are disposable. The separate test:browser:checkout harness uses synthetic transport. Never mix enabled and QR-only writers on a session database. Pause intake before rollback, isolate session data and restore only a compatible writer. Do not enable hosted sessions before the [owner cutover](v2/HANDOFF.md#owner-cutover-at-m07). Settlement and release are incomplete.
+Run npm run test:integration:schema with CLICKMENU_TEST_CHROME=1 and installed Chrome for the real cookie restart check. All database targets are disposable. The separate test:browser:checkout harness uses synthetic transport. Never mix visit and QR-only writers on a session database. Pause intake before rollback, isolate session data and restore only a compatible writer. Do not enable hosted sessions before the [owner cutover](v2/HANDOFF.md#owner-cutover-at-m07). Settlement and release are incomplete.
 
 ### M05 isolated settlement rehearsal
 
@@ -65,7 +65,7 @@ Use only the M04 disposable setup below with five migrations. Keep hosted flags 
 
 ### M04 isolated restaurant rehearsal
 
-Keep both hosted flags off. Use all five existing migrations on disposable PostgreSQL 17, the M02 keys and bootstrap, an active QR, a reviewed test catalog and two staff logins. For isolated testing only set CLICKMENU_V2_ENABLED and DINE_IN_ORDER_INTAKE_ENABLED to true. Start with REALTIME_ENABLED=false. Check new rounds, the bill request banner, confirmation, preparation, completion, reasoned cancellation and conflicting staff actions. Under the 14 December M04-B amendment, hide a reviewed dish, order another, restore the dish and order it without reviewing again. Verify unchanged review time and an unavailable selection error while hidden. An unapproved menu still needs human review. A dirty catalog still uses the normal save flow. A failed conflicting save leaves the local draft intact. Copy unsaved edits and keep original photo files before confirming reload. Reload replaces the draft with the saved catalog. Reapply the edits, verify availability and prices, then save and review the full menu.
+Keep hosted intake and realtime off. Use all five existing migrations on disposable PostgreSQL 17, the M02 keys and bootstrap, an active QR, a reviewed test catalog and two staff logins. For isolated testing only set DINE_IN_ORDER_INTAKE_ENABLED to true. Start with REALTIME_ENABLED=false. Check new rounds, the bill request banner, confirmation, preparation, completion, reasoned cancellation and conflicting staff actions. Under the 14 December M04-B amendment, hide a reviewed dish, order another, restore the dish and order it without reviewing again. Verify unchanged review time and an unavailable selection error while hidden. An unapproved menu still needs human review. A dirty catalog still uses the normal save flow. A failed conflicting save leaves the local draft intact. Copy unsaved edits and keep original photo files before confirming reload. Reload replaces the draft with the saved catalog. Reapply the edits, verify availability and prices, then save and review the full menu.
 
 Run test:integration:schema with CLICKMENU_TEST_CHROME=1 and test:browser:checkout. The integration runner supplies synthetic provider configuration and intercepts publishing. No hosted provider needed. For any eventual authorized activation follow the I03 environment isolation instructions below. Successful commands return before provider delivery. If delivery stalls, inspect pending outbox attempts and leases and verify authorized reconciliation before retrying any business command. A lost connection uses the same staff scheduler at five seconds instead of sixty. Pause intake before rollback, retain the existing schema and all session and outbox data, and use a compatible session writer. Never replay staff actions from a stale board or use legacy PATCH to repair session records.
 
@@ -87,19 +87,11 @@ The aggregate guard charges before parsing and bounds QR lookups even for changi
 
 At continuous activity the baseline is 4,800 calls/hour, each with a counter upsert and, for valid requests, a locked context transaction including bill reads for occupied tables. This can keep Neon awake and consume Vercel invocations and egress. The limit is an abuse ceiling, not a free-tier capacity guarantee. Check actual usage with the owner before cutover. No additional service or paid capacity. Keep the 15-second fallback isolated from future M04 invalidations.
 
-### I03 compatibility before cutover
+### Application schema prerequisite
 
-Keep `CLICKMENU_V2_ENABLED` and `REALTIME_ENABLED` off for existing checkout. Maintain the existing QR and tracking recovery keys, approved catalog and intake setting. No migration or reset is needed to deploy this compatibility fix. Rehearse `npm run test:integration:schema` with Docker PostgreSQL 17. It runs the same authenticated and checkout workflows while retaining rows through each upgrade.
+Apply the full five-migration chain before running the application. Intermediate schemas are migration checkpoints only. Stop incompatible writers. Preserve both recovery keys. Sessions without device identity require a new login. Run `npm run test:integration:schema` on disposable PostgreSQL 17 to verify the upgrade and current workflows.
 
-| Applied canonical migrations | Supported behavior with both flags off |
-|---|---|
-| 1–3, through image lifecycle | Login uses historical fields. Table creation, editing, QR rotation, browsing, checkout, retry, tracking and admin reads and transitions use only available columns. |
-| 1–4, through visit/fulfillment/settlement | Same workflows. New sessions carry device IDs. PostgreSQL initializes occupancy generation and order revision to 1. Current orders and items have no visit context. |
-| 1–5, through administrator session security | Same workflows. New session writes require a genuine device ID. Existing historical sessions retain their original data and the 12-hour cap. |
-
-Before migration five, ensure all login writers use I03 device issuance. Afterward roll back only to a compatible writer. Keep older deployments away from the migrated database. Enable staff foundations only on migration five or later under the [I03 rollout gates](v2/HANDOFF.md#safe-rollout-and-rollback). The master flag closes QR-only intake and selects M02 claim validation. Hosted cutover remains owner-controlled at M07 after OPS-1 and the [release rehearsals](v2/ENGINEERING.md#m07-release-checklist).
-
-The pinned Drizzle insert builder emits omitted columns with DEFAULT. PostgreSQL still resolves those names before applying defaults. Keep explicit shared-column inserts for table creation and current checkout until older targets are retired. M02 adds genuine visit and fulfillment writes behind the gate. Preserve existing checkout projections for disabled workflows until those targets retire. Remove the session column probe only when every supported target has device columns. Recheck generated reads and writes against the oldest supported schema with each extension.
+Before deploying any build, inspect the effective intake setting and restaurant preference. Remove stale intake opt-ins from unprepared deployments under separate owner authorization. Keep intake closed until readiness is independently verified. Never mix QR-only writers with visits. Roll back only to a compatible visit writer after pausing intake and reconciling uncertain commands. Preserve receipts and history. No reset or downgrade. See [release rehearsals](v2/ENGINEERING.md#m07-release-checklist).
 
 ### Neon migrations and environment separation
 
@@ -158,8 +150,7 @@ Start with [local Docker setup](#local-postgresql-development). The table is a r
 | DATABASE_DRIVER | Optional; defaults to `neon`; accepted values are `neon` and `postgres` | `db/driver-config.ts`, `db/index.ts`, `db/transaction.ts` |
 | DATABASE_URL | Required by Drizzle Kit; also required by the app when `DATABASE_DRIVER=postgres` | `drizzle.config.ts`; local runtime adapter |
 | DATABASE_URL_POOLED | Required by the app when using Neon | Neon runtime adapter in `db/index.ts` and `db/transaction.ts` |
-| CLICKMENU_V2_ENABLED | Current session workflow only, exact `true` | Server rollout and build headers |
-| REALTIME_ENABLED | Optional, exact `true` with V2 | Requires `ABLY_API_KEY` and `ABLY_CHANNEL_NAMESPACE` |
+| REALTIME_ENABLED | Optional, exact `true` at build and runtime | Requires `ABLY_API_KEY` and `ABLY_CHANNEL_NAMESPACE` |
 | SITE_URL | Required for production security and table/QR URLs; optional for local metadata | One canonical public origin; production requires HTTPS. Root metadata retains a build-safe localhost fallback only when unset. |
 | TRUSTED_CLIENT_IP_HEADER | Required in production | Exact header name set by the trusted ingress to one validated client IP; absent in direct loopback development |
 | TRUSTED_INGRESS_MODE | Required in production | Explicit ingress preset: `vercel`, `cloudflare`, or `proxy-overwrite` |
@@ -190,7 +181,7 @@ Check the intended target before each command. Drizzle and the password CLI read
 
 The preflight and Next run in separate processes. Leave `NODE_ENV` unset or use `development`. Both resolve shell values first, then `.env.development.local`, `.env.local`, `.env.development`, `.env` in that order. Production files are excluded. Stop before changing any target and restart via npm. Direct Next CLI invocation and hot reload do not run this startup guard.
 
-**B. Local QR service.** Add the exact loopback `SITE_URL` including port, both stable recovery keys below, `CLICKMENU_V2_ENABLED=true` and, only for deliberate local ordering, `DINE_IN_ORDER_INTAKE_ENABLED=true`. Follow the [settings procedure](#m06-c-owner-procedure-for-ordering), initialize closed, publish and approve prices, prepare an active table QR and explicitly open ordering. No provider is required.
+**B. Local QR service.** Add the exact loopback `SITE_URL` including port, both stable recovery keys below and, only for deliberate local ordering, `DINE_IN_ORDER_INTAKE_ENABLED=true`. Follow the [settings procedure](#m06-c-owner-procedure-for-ordering), initialize closed, publish and approve prices, prepare an active table QR and explicitly open ordering. No provider is required.
 
 **C. Production profile for separate approval.** Replace the local driver and URL. Default Neon runtime needs `DATABASE_URL_POOLED`, HTTPS `SITE_URL`, verified `TRUSTED_INGRESS_MODE` and matching `TRUSTED_CLIENT_IP_HEADER`. Keep direct `DATABASE_URL` separate for Drizzle. For current QR service add the two stable keys and two explicit switches from B only under release authorization. Require `SECURITY_HEADERS_CSP_MODE=enforce` after report-only verification. No automatic driver fallback. Optional `DB_READINESS_SECRET` gates the authenticated probe.
 

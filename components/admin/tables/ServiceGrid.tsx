@@ -82,11 +82,11 @@ export default function ServiceGrid() {
 
   useEffect(() => {
     const active = pending;
-    operationalReads?.add(refresh);
+    operationalReads.add(refresh);
     const timer = setTimeout(refresh, 0);
     return () => {
       clearTimeout(timer);
-      operationalReads?.delete(refresh);
+      operationalReads.delete(refresh);
       active.current?.abort();
     };
   }, [refresh, operationalReads]);

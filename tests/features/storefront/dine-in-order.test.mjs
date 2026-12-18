@@ -19,7 +19,6 @@ const {
   deriveTableStorageId,
   getDineInStorage,
   isDineInIdempotencyKey,
-  isDineInIntakeUnavailable,
   isTerminalDineInSubmissionError,
   loadDineInCart,
   loadDineInOrderSessionHistory,
@@ -973,9 +972,6 @@ describe("registered-table dine-in cart and submission", () => {
       receipt: null,
       error: "unavailable",
     });
-    assert.equal(isDineInIntakeUnavailable(false, undefined), true);
-    assert.equal(isDineInIntakeUnavailable(true, "intake-disabled"), true);
-    assert.equal(isDineInIntakeUnavailable(true, "unavailable"), false);
   });
 });
 

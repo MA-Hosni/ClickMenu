@@ -8,7 +8,7 @@ const { createDineInOrderPostHandler } = requireTs("../../../features/orders/ord
 const { DineInOrderDomainError } = requireTs("../../../features/orders/order-domain.ts");
 const { canonicalizeDineInOrderRequest } = requireTs("../../../features/orders/order-domain.ts");
 const { DineInOrderServiceError } = requireTs("../../../features/orders/order-service.ts");
-const { isDineInOrderIntakeEnabled } = requireTs("../../../features/orders/order-intake.ts");
+const { checkoutEnabled } = requireTs("../../../features/orders/order-intake.ts");
 const { ApiError } = requireTs("../../../lib/api-security.ts");
 
 function request(body, headers = {}) {
@@ -19,10 +19,9 @@ function request(body, headers = {}) {
   });
 }
 
-function handler(submit, hit = async () => 1, isIntakeEnabled = () => true, getRateLimitStore) {
+function handler(submit, hit = async () => 1, getRateLimitStore) {
   return createDineInOrderPostHandler({
     submit,
-    isIntakeEnabled,
     getRateLimitStore: getRateLimitStore ?? (() => ({ hit })),
     getClientIp: () => "127.0.0.1",
   });
@@ -44,60 +43,16 @@ async function withIntakeSetting(value, callback) {
 describe("dine-in order API", () => {
   it("enables intake only for the exact server setting", async () => {
     for (const value of [undefined, "false", "TRUE", "True", " true", "true ", "enabled", "1"]) {
-      await withIntakeSetting(value, async () => assert.equal(isDineInOrderIntakeEnabled(), false));
+      await withIntakeSetting(value, async () => assert.equal(checkoutEnabled(), false));
     }
-    await withIntakeSetting("true", async () => assert.equal(isDineInOrderIntakeEnabled(), true));
+    await withIntakeSetting("true", async () => assert.equal(checkoutEnabled(), true));
   });
 
-  it("fails closed before parsing, rate limiting, or calling order persistence", async () => {
-    await withIntakeSetting(undefined, async () => {
-      let submits = 0;
-      let storeReads = 0;
-      let rateLimitCalls = 0;
-      const post = handler(
-        async () => { submits += 1; throw new Error("must not submit"); },
-        async () => { rateLimitCalls += 1; return 1; },
-        isDineInOrderIntakeEnabled,
-        () => { storeReads += 1; return { hit: async () => { rateLimitCalls += 1; return 1; } }; },
-      );
-      const response = await post(new Request(
-        "https://clickmenu.example/api/dine-in/orders?DINE_IN_ORDER_INTAKE_ENABLED=true",
-        {
-          method: "POST",
-          headers: {
-            origin: "https://clickmenu.example",
-            "content-type": "application/json",
-            "x-dine-in-order-intake-enabled": "true",
-            cookie: "DINE_IN_ORDER_INTAKE_ENABLED=true",
-          },
-          body: "not-json",
-        },
-      ));
-      assert.equal(response.status, 503);
-      assert.deepEqual(await response.json(), { code: "ordering_disabled", error: "Ordering is temporarily unavailable." });
-      assert.equal(submits, 0);
-      assert.equal(storeReads, 0);
-      assert.equal(rateLimitCalls, 0);
-    });
-  });
-
-  it("does not allow client-controlled fields to override the server gate", async () => {
-    await withIntakeSetting("false", async () => {
-      let submits = 0;
-      const post = handler(
-        async () => { submits += 1; return {}; },
-        async () => 1,
-        isDineInOrderIntakeEnabled,
-      );
-      const response = await post(request({
-        tableToken: "opaque",
-        DINE_IN_ORDER_INTAKE_ENABLED: "true",
-        enabled: true,
-        items: [],
-      }, { "x-dine-in-order-intake-enabled": "true" }));
-      assert.equal(response.status, 503);
-      assert.equal(submits, 0);
-    });
+  it("maps a transactional intake refusal without accepting client overrides", async () => {
+    const post = handler(async () => { throw new ApiError("ordering_disabled", 503); });
+    const response = await post(request({ enabled: true }, { "x-dine-in-order-intake-enabled": "true" }));
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { code: "ordering_disabled", error: "Ordering is temporarily unavailable." });
   });
 
   it("uses the idempotency header and returns only tracking details after submit resolves", async () => {
@@ -146,7 +101,7 @@ describe("dine-in order API", () => {
         status: "pending",
         createdAt: 123,
         replayed: calls++ > 0,
-      }), async () => 1, isDineInOrderIntakeEnabled);
+      }), async () => 1);
       assert.equal((await post(request({}))).status, 201);
       assert.equal((await post(request({}))).status, 200);
     });
@@ -200,7 +155,7 @@ describe("dine-in order API", () => {
     const post = handler(async () => {
       submitted += 1;
       return { orderId: "order", trackingToken: "A".repeat(43), status: "pending", createdAt: 1, replayed: false };
-    }, async () => 1, () => true, () => store);
+    }, async () => 1, () => store);
 
     for (let attempt = 0; attempt < 200; attempt += 1)
       assert.equal((await post(request({}))).status, 201);

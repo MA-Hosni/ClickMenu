@@ -44,6 +44,10 @@ async function createBrowserSession(browser) {
     }
     await route.continue();
   });
+  await context.route(baseURL + "/api/dine-in/context", route => {
+    if (route.request().method() !== "POST") return route.fallback();
+    return route.fulfill({ json: { state: "available", orderingEnabled: true, claim: "a".repeat(64) } });
+  });
   await context.route("**/browser-test/order-mock", async (route) => {
     if (route.request().method() !== "POST") {
       blocked.push(`unexpected method ${route.request().method()} for test order transport`);
@@ -460,7 +464,7 @@ async function injectFaults(page, faults) {
 }
 
 function pendingRecord(token, key) {
-  const payload = { tableToken: token, items: [item] };
+  const payload = { tableToken: token, items: [item], claim: "a".repeat(64) };
   return { version: 2, state: "pending", idempotencyKey: key, payloadJson: JSON.stringify(payload) };
 }
 
@@ -974,6 +978,21 @@ test("shows a neutral dish placeholder without requesting a fake image URL", asy
   isolated.assertIsolated();
 });
 
+test("claimless stored checkout cannot be replayed", async ({ isolated }) => {
+  const page = await newPage(isolated);
+  const old = pendingRecord(tokenA, Buffer.alloc(32, 9).toString("base64url"));
+  old.payloadJson = JSON.stringify({ tableToken: tokenA, items: [item] });
+  await seedRecords(page, tokenA, old, null);
+  await page.reload();
+  await openCheckout(page);
+  await expect(page.getByTestId("pending-state")).toHaveText("terminal-conflict");
+  await expect(page.getByRole("button", { name: "Retry the same order" })).toBeDisabled();
+  await page.getByRole("button", { name: /Abandon this attempt/ }).click();
+  await expect(page.getByTestId("pending-state")).toHaveText("none");
+  assert.equal(isolated.requests.length, 0);
+  isolated.assertIsolated();
+});
+
 test("serializes a competing same-table submission and reuses the first operation", async ({ isolated }) => {
   const operation = pendingRecord(tokenA, Buffer.alloc(32, 9).toString("base64url"));
   const first = await newPage(isolated);
@@ -1276,6 +1295,27 @@ for (const mode of ["missing", "rejected"]) {
     isolated.assertIsolated();
   });
 }
+test("protected menu reads wait for staff authentication", async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  const session = Promise.withResolvers();
+  const checking = Promise.withResolvers();
+  await page.route("**/api/me", async route => {
+    checking.resolve();
+    await session.promise;
+    await route.fulfill({ json: { user: null } });
+  });
+  await page.goto("/admin/menu");
+  try {
+    await checking.promise;
+    await expect(page.getByText("Opening your restaurant workspace…")).toBeVisible();
+    assert.equal(await page.locator("#tnd-price-review-title").count(), 0);
+  } finally {
+    session.resolve();
+  }
+  await expect(page).toHaveURL("/admin/login");
+  isolated.assertIsolated();
+});
+
 test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => {
   const page = await isolated.context.newPage();
   const orderId = "5202d124-0000-4000-8000-000000000001";
@@ -1291,7 +1331,7 @@ test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => 
     latestPendingOrder: { orderId, createdAt: common.createdAt },
   });
   await page.route((url) => url.href.startsWith(endpoint + "?"), (route) => route.fulfill({ json: {
-    orders: [{ ...common, revision: 1, customerNotes: notes, items: [{ ...checkoutLine, options: [] }] }],
+    orders: [{ ...common, session: true, locked: false, revision: 1, customerNotes: notes, items: [{ ...checkoutLine, options: [] }] }],
     pagination: { limit: 25, nextCursor: null },
   } }));
   await page.route(endpoint + "/" + orderId, (route) => route.fulfill({ json: {
@@ -1310,7 +1350,7 @@ test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => 
   await expect(drawer.getByText(notes, { exact: false })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Fermer le détail de la commande" })).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(drawer.getByRole("button", { name: "Confirmer la commande", exact: true })).toBeFocused();
+  await expect(drawer.getByRole("button", { name: "Fermer le détail de la commande" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(drawer).toHaveCount(0);
   await expect(trigger).toBeFocused();
@@ -1318,9 +1358,9 @@ test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => 
   const checkNote = async (scope, label, actionName) => {
     const noteLabel = scope.getByText(label, { exact: true });
     const body = noteLabel.locator("+ p");
-    const action = scope.getByRole("button", { name: actionName }).first();
+    const action = actionName && scope.getByRole("button", { name: actionName }).first();
     await expect(body).toBeVisible();
-    await expect(action).toBeVisible();
+    if (action) await expect(action).toBeVisible();
     assert.deepEqual(await body.evaluate((node) => ({
       text: node.textContent,
       wrapped: node.scrollWidth <= node.clientWidth,
@@ -1329,15 +1369,15 @@ test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => 
       border: getComputedStyle(node.parentElement.parentElement).borderInlineStartWidth,
     })), { text: notes, wrapped: true, whitespace: "pre-wrap", markup: 0, border: "2px" });
     const bounds = await body.boundingBox();
-    assert.ok(bounds.y + bounds.height <= (await action.boundingBox()).y);
+    if (action) assert.ok(bounds.y + bounds.height <= (await action.boundingBox()).y);
   };
   await page.setViewportSize({ width: 375, height: 812 });
   notes = "Sans oignons.\nServir séparément <b>merci</b>.\n" + "x".repeat(220);
   await page.reload();
-  await checkNote(ticket, "Notes du client", /Confirmer et préparer/);
+  await checkNote(ticket, "Notes du client", /Confirmer la commande/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await trigger.click();
-  await checkNote(drawer, "Notes du client", /^Confirmer la commande$/);
+  await checkNote(drawer, "Notes du client");
   assert.ok(await drawer.evaluate((node) => node.scrollWidth <= node.clientWidth));
 
   for (const blank of [null, " \n "]) {
@@ -1346,7 +1386,7 @@ test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => 
     await expect(trigger).toBeVisible();
     await expect(ticket.getByText("Notes du client", { exact: true })).toHaveCount(0);
     await trigger.click();
-    await expect(drawer.getByRole("button", { name: "Confirmer la commande", exact: true })).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Fermer le détail de la commande" })).toBeVisible();
     await expect(drawer.getByText("Notes du client", { exact: true })).toHaveCount(0);
   }
 
@@ -1357,7 +1397,7 @@ test("admin order notes on desktop, mobile and Arabic", async ({ isolated }) => 
   const rtlTrigger = page.getByRole("button", { name: /عرض الطلب/ });
   const rtlTicket = page.locator("li").filter({ has: rtlTrigger }).last();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await checkNote(rtlTicket, "ملاحظات الزبون", /تحضير/);
+  await checkNote(rtlTicket, "ملاحظات الزبون", /تأكيد الطلب/);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await rtlTrigger.click();
   await expect(drawer).toHaveAttribute("dir", "rtl");
@@ -2767,15 +2807,6 @@ test("Workspace duplicate confirmation and bill-request refresh keep one target"
   isolated.assertIsolated();
 });
 
-test("Workspace legacy management requires no operational reads", async ({ isolated }) => {
-  const page = await isolated.context.newPage();
-  await staffFixture(page);
-  await page.route("**/api/admin/tables", (route) => route.fulfill({ json: { tables: [] } }));
-  await page.goto("/legacy/tables");
-  await expect(page.getByRole("button", { name: "Add table" })).toBeVisible();
-  await expect(page.locator("[data-service-table]")).toHaveCount(0);
-  isolated.assertIsolated();
-});
 
 test("Workspace distinguishes empty, rate limited and expired access", async ({ isolated }) => {
   const { page, tables } = await workspace(isolated);
@@ -3045,7 +3076,8 @@ test("E1 retries, filters, legacy controls and conflicting staff commands", asyn
   delete ticket.locked
   ticket.status="pending"
   await page.getByLabel("Date scope").selectOption("all")
-  await expect(button("Confirm & prepare")).toBeVisible()
+  await expect(button("Confirm & prepare")).toHaveCount(0)
+  await expect(button("Confirm order")).toHaveCount(0)
   await expect(button("Cancel order")).toHaveCount(0)
   await page.locator("summary").click()
   await expect(page.getByText(/Completed today/)).toBeVisible()
@@ -3137,7 +3169,7 @@ for (const mode of ["cancel","reject","lock","elsewhere"]) test(`E1 review passi
   isolated.assertIsolated()
 })
 
-test("E1 legacy drawer confirmation invalidates card rejection before list reconciliation", async ({isolated})=>{
+test("E1 unbound archive detail is read-only", async ({isolated})=>{
   const {page,ticket,button,heading} = await reviewTicket(isolated,"pending","en",375,true)
   const commands = []
   await page.route(`**/api/admin/dine-in/orders/${firstOrderId}`,r=>{
@@ -3156,28 +3188,17 @@ test("E1 legacy drawer confirmation invalidates card rejection before list recon
       })),
     }})
   })
-  await button("Reject order").click()
-  await expect(button("Yes, reject")).toBeVisible()
   await heading.click()
   const drawer = page.getByRole("dialog")
-  const refresh = Promise.withResolvers()
-  await page.route("**/api/admin/dine-in/orders?*",async r=>{
-    await r.fulfill({status:503})
-    refresh.resolve()
-  })
-  await drawer.getByRole("button",{name:"Confirm order",exact:true}).click()
-  await refresh.promise
-  await expect(drawer.getByText("Order status updated to Confirmed.")).toBeVisible()
-  await expect(heading).toContainText("Confirmed")
+  await expect(drawer).toContainText("Pending")
+  await expect(drawer.getByRole("button",{name:"Confirm order",exact:true})).toHaveCount(0)
   await expect(drawer.getByRole("button",{name:"Close order details"})).toBeFocused()
   await page.keyboard.press("Escape")
   await expect(drawer).toHaveCount(0)
   await expect(heading).toBeFocused()
   await expect(button("Yes, reject")).toHaveCount(0)
   await expect(button("Reject order")).toHaveCount(0)
-  await button("Start preparing").click()
-  await expect(button("Mark as done")).toBeVisible()
-  assert.deepEqual(commands,["confirmed","preparing"])
+  assert.deepEqual(commands,[])
   isolated.assertIsolated()
 })
 
@@ -3437,7 +3458,7 @@ test("E2 categories deep link, keyboard order and shared draft across browser hi
 test("E2 empty catalog and failed read are distinct, load retry and draft-only fallback", async ({
   isolated,
 }) => {
-  const { page, server, button, toggles } = await menuService(isolated)
+  const { page, server, button, toggles, edit } = await menuService(isolated)
   const pending = Promise.withResolvers()
   await page.route(
     "**/api/admin/catalog",
@@ -3453,6 +3474,9 @@ test("E2 empty catalog and failed read are distinct, load retry and draft-only f
   await expect(page.getByText(/Your menu could not be loaded/)).toBeVisible()
   await expect(button("Add dish")).toHaveCount(0)
   await button("Retry loading").click()
+  await edit.first().click()
+  await page.getByLabel(/Dish name/).fill("Recovered dish")
+  await button("Done editing").first().click()
   await toggles.first().click()
   await expect(page.getByText(/Availability stays in the draft/)).toBeVisible()
   assert.equal(server.quick.length, 0)
@@ -4073,12 +4097,8 @@ test("E3 unavailable records, cooldown and empty results are distinct", async ({
   isolated.assertIsolated()
 })
 
-test("E3 protected sources remain separate and disabled deployments skip history", async ({ isolated }) => {
+test("E3 protected sources remain separate", async ({ isolated }) => {
   const { page, state, records } = await historyFixture(isolated)
-  await page.goto("/legacy/history")
-  await expect(page.getByText("History is unavailable.")).toBeVisible()
-  await expect(page.getByRole("heading", { name: "History" })).toHaveCount(0)
-  assert.equal(state.reads.length, 0)
   await page.route("**/api/admin/dine-in/orders?*", (r) =>
     r.fulfill({
       json: {
@@ -4376,22 +4396,15 @@ for (const mode of [
   "lost",
   "limit",
   "bad",
-  "disabled",
 ])
   test("E4 preference " + mode, async ({ isolated }) => {
-    const { page, gate, action, status, confirm, button, publish } = await settingsFixture(isolated)
+    const { page, gate, action, status, confirm, button } = await settingsFixture(isolated)
     if (mode === "restricted") gate.deploymentEnabled = false
     if (mode === "setup") Object.assign(gate, { revision: null, savedEnabled: false })
     if (mode === "failure") gate.error = 503
-    await page.goto(mode === "disabled" ? "/legacy/restaurant" : "/staff/restaurant")
+    await page.goto("/staff/restaurant")
     await expect(page.locator("#profile-name")).toBeVisible()
-    if (mode === "disabled") {
-      await expect(status).toHaveCount(0)
-      assert.equal(gate.reads, 0)
-      await page.locator("#profile-tagline").fill("")
-      await publish.click()
-      await expect(publish).toBeDisabled()
-    } else if (mode === "failure" || mode === "setup") {
+    if (mode === "failure" || mode === "setup") {
       await expect(status).toHaveText(
         mode === "setup" ? "Ordering setup required" : "Ordering status unavailable",
       )
@@ -4765,10 +4778,7 @@ test("E5 Arabic menu and categories", async ({ isolated }) => {
   await expect(shellLinks(page).nth(2)).toHaveAttribute("aria-current", "page")
   isolated.assertIsolated()
 })
-for (const operations of [true, false])
-  test("E5 admin entry, logout and keyboard sign-in " + operations, async ({ isolated }) => {
-    if (operations)
-      await isolated.context.addCookies([{ name: "fixture-operations", value: "1", url: baseURL }])
+  test("E5 admin entry, logout and keyboard sign-in", async ({ isolated }) => {
     const { page, button } = await settingsFixture(isolated)
     await mockTables(page, [firstOrderId])
     let signedIn = true
@@ -4781,10 +4791,10 @@ for (const operations of [true, false])
       signedIn = true
       return r.fulfill({ json: {} })
     })
-    const destination = operations ? "/admin/tables" : "/admin/menu"
+    const destination = "/admin/tables"
     await page.goto("/admin")
     await expect(page).toHaveURL(destination)
-    await expect(shellLinks(page)).toHaveCount(operations ? 5 : 4)
+    await expect(shellLinks(page)).toHaveCount(5)
     await page.goto("/admin/login")
     await expect(page).toHaveURL(destination)
     await shellLinks(page).last().click()
@@ -4800,8 +4810,8 @@ for (const operations of [true, false])
     await password.fill("fixture")
     await password.press("Enter")
     await expect(page).toHaveURL(destination)
-    await expect(shellLinks(page)).toHaveCount(operations ? 5 : 4)
-    if (operations) {
+    await expect(shellLinks(page)).toHaveCount(5)
+    {
       await page.route("**/api/admin/tables", (r) => r.fulfill({ json: { tables: [] } }))
       await page.goto("/admin/qr")
       await expect(page).toHaveURL("/admin/tables?manage=1")
@@ -4810,7 +4820,6 @@ for (const operations of [true, false])
     isolated.assertIsolated()
   })
 test("E5 leave editor after conflict, preserve raw inputs and photo across history", async ({ isolated }) => {
-  await isolated.context.addCookies([{ name: "fixture-operations", value: "1", url: baseURL }])
   const { page, edit, button, server } = await settingsFixture(isolated)
   // Local photo previews are permitted by the administration CSP only.
   await page.goto("/admin/menu")
@@ -4892,7 +4901,6 @@ test("E5 uncertain ordering survives Tables until explicit retry", async ({ isol
   isolated.assertIsolated()
 })
 test("E5 an expired session removes navigation and the protected draft", async ({ isolated }) => {
-  await isolated.context.addCookies([{ name: "fixture-operations", value: "1", url: baseURL }])
   const { page } = await settingsFixture(isolated)
   await page.goto("/admin/restaurant")
   await page.locator("#profile-tagline").fill("Draft before expiry")
@@ -4906,7 +4914,7 @@ test("E5 an expired session removes navigation and the protected draft", async (
 
 async function editorHistory(isolated, start = "menu", language = "en") {
   await isolated.context.addCookies(
-    ["fixture-operations", "fixture-probe"].map((name) => ({ name, value: "1", url: baseURL })),
+    ["fixture-probe"].map((name) => ({ name, value: "1", url: baseURL })),
   )
   const fixture = await settingsFixture(isolated, language)
   const { page, server, button } = fixture
@@ -6081,7 +6089,7 @@ for (const variant of [
     const holder = await newPage(isolated)
     const x = pendingRecord(tokenA, Buffer.alloc(32, 2).toString("base64url"))
     const y = pendingRecord(tokenA, Buffer.alloc(32, 3).toString("base64url"))
-    y.payloadJson = JSON.stringify({ tableToken: tokenA, items: [{ ...item, quantity: 3 }] })
+    y.payloadJson = JSON.stringify({ tableToken: tokenA, items: [{ ...item, quantity: 3 }], claim: "a".repeat(64) })
     const place = variant.startsWith("place")
     if (!place) await seedRecords(holder, tokenA, x, null)
     const page = await newPage(isolated)

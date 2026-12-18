@@ -32,28 +32,23 @@ it("never formats invalid option prices or shows an invented checkout total", (t
   assert.doesNotMatch(html, /TND|data-cart-total/u);
 });
 
-it("keeps browsing and prior order links available with the right empty-cart copy", (t) => {
+it("keeps browsing available with the right empty-cart copy", (t) => {
   const Checkout = inlineCheckout(t);
-  const orderId = "00000000-0000-4000-8000-000000000001";
-  const token = "a".repeat(43);
-  globalThis.window = { localStorage: { getItem: () => JSON.stringify({ orderId, token }) } };
-  t.after(() => { delete globalThis.window; });
   for (const language of ["en", "fr", "ar"]) {
     const strings = copy[language];
-    for (const [intakeEnabled, submitState, available] of [
+    for (const [orderingEnabled, submitState, available] of [
       [true, { kind: "idle" }, true],
       [false, { kind: "idle" }, false],
-      [true, { kind: "error", reason: "intake-disabled" }, false],
+      [false, { kind: "error", reason: "intake-disabled" }, false],
     ]) {
       const html = renderToStaticMarkup(createElement(Checkout, {
-        open: true, language, intakeEnabled, catalog: { items: [] }, cart: [],
-        checkout: { orderHistory: [{ orderId }], submitState },
+        open: true, language, catalog: { items: [] }, cart: [],
+        checkout: { orderingEnabled, ownership: "owner", submitState },
       }));
       assert.ok(html.includes(available ? strings.empty : strings.cartEmpty));
       assert.equal(html.includes(strings.emptyText), available);
       assert.equal(html.includes(strings.orderingUnavailable), !available);
       assert.ok(html.includes(strings.continue));
-      assert.ok(html.includes(`href="/track/${orderId}#${token}"`));
     }
   }
 });

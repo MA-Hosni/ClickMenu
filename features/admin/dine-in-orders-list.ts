@@ -50,50 +50,6 @@ export interface DineInOrdersState {
   lastCheckedAt: number | null;
 }
 
-export interface DineInOrderPollingEnvironment {
-  startInterval(callback: () => void, milliseconds: number): () => void;
-  subscribeVisibility(callback: () => void): () => void;
-  isVisible(): boolean;
-}
-
-export function startDineInOrdersAutoRefresh(
-  refresh: () => Promise<unknown>,
-  environment: DineInOrderPollingEnvironment,
-): () => void {
-  let stopped = false;
-  let inFlight = false;
-  let refreshWhenAvailable = false;
-  const run = async (queueWhenBusy = false) => {
-    if (stopped || !environment.isVisible()) return;
-    if (inFlight) {
-      if (queueWhenBusy) refreshWhenAvailable = true;
-      return;
-    }
-    inFlight = true;
-    try {
-      await refresh();
-    } catch {
-      // The controller owns user-visible background error state.
-    } finally {
-      inFlight = false;
-      const shouldRefresh = refreshWhenAvailable;
-      refreshWhenAvailable = false;
-      if (shouldRefresh && !stopped && environment.isVisible()) {
-        void run();
-      }
-    }
-  };
-  const stopInterval = environment.startInterval(() => { void run(); }, 30_000);
-  const stopVisibility = environment.subscribeVisibility(() => { void run(true); });
-  return () => {
-    if (stopped) return;
-    stopped = true;
-    refreshWhenAvailable = false;
-    stopInterval();
-    stopVisibility();
-  };
-}
-
 const PAGE_SIZE = 25;
 const MAX_CURSOR_LENGTH = 1_024;
 const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u;
@@ -244,8 +200,6 @@ export function createDineInOrdersController(
   let inFlightRefresh: Promise<void> | null = null;
   let initialized = false;
   const knownOrderIds = new Set<string>();
-  let statusRevision = 0;
-  const localStatusChanges = new Map<string, { revision: number; status: DineInOrderStatus }>();
   const listeners = new Set<(next: DineInOrdersState) => void>();
 
   function update(next: DineInOrdersState) {
@@ -275,7 +229,7 @@ export function createDineInOrdersController(
     requestGeneration: number,
     view: DineInOrdersView,
     scope: DineInOrdersScope,
-    options: { background?: boolean; statusRevisionAtRequest?: number } = {},
+    options: { background?: boolean } = {},
   ) {
     try {
       const page = await requestPage(guardedFetch, view, scope, null);
@@ -284,13 +238,8 @@ export function createDineInOrdersController(
       const newlyDiscovered = background && initialized
         ? page.orders.filter((order) => !knownOrderIds.has(order.orderId)).map((order) => order.orderId)
         : [];
-      const incoming = page.orders.map((order) => {
-        knownOrderIds.add(order.orderId);
-        const localChange = localStatusChanges.get(order.orderId);
-        return localChange && localChange.revision > (options.statusRevisionAtRequest ?? statusRevision)
-          ? { ...order, status: localChange.status }
-          : order;
-      });
+      for (const order of page.orders) knownOrderIds.add(order.orderId);
+      const incoming = page.orders;
       const visibleIncoming = incoming.filter((order) => matchesView(view, order.status));
       let orders: DineInOrderSummary[];
       if (background) {
@@ -355,7 +304,6 @@ export function createDineInOrdersController(
     });
     const promise = loadFirstPage(requestGeneration, state.view, state.scope, {
       background,
-      statusRevisionAtRequest: statusRevision,
     });
     inFlightRefresh = promise;
     return promise;
@@ -365,18 +313,6 @@ export function createDineInOrdersController(
     getSnapshot,
     retryDelay: () => Math.max(0, retryAt - Date.now()),
     subscribe,
-    updateOrderStatus(orderId: string, status: DineInOrderStatus, revision?: number) {
-      statusRevision += 1;
-      localStatusChanges.set(orderId, { revision: statusRevision, status });
-      update({
-        ...state,
-        orders: state.orders
-          .map((order) => order.orderId === orderId
-            ? { ...order, status, ...(revision === undefined ? {} : { revision }) }
-            : order)
-          .filter((order) => matchesView(state.view, order.status)),
-      });
-    },
     start() {
       if (started) return Promise.resolve();
       started = true;
@@ -439,18 +375,12 @@ export function createDineInOrdersController(
       const requestGeneration = generation;
       const view = state.view;
       const scope = state.scope;
-      const statusRevisionAtRequest = statusRevision;
       update({ ...state, loadingMore: true, loadMoreError: false });
       try {
         const page = await requestPage(guardedFetch, view, scope, cursor);
         if (requestGeneration !== generation || state.view !== view || state.nextCursor !== cursor) return;
-        const incoming = page.orders.map((order) => {
-          knownOrderIds.add(order.orderId);
-          const localChange = localStatusChanges.get(order.orderId);
-          return localChange && localChange.revision > statusRevisionAtRequest
-            ? { ...order, status: localChange.status }
-            : order;
-        }).filter((order) => matchesView(view, order.status));
+        for (const order of page.orders) knownOrderIds.add(order.orderId);
+        const incoming = page.orders.filter((order) => matchesView(view, order.status));
         const seenIds = new Set(state.orders.map((order) => order.orderId));
         update({
           ...state,

@@ -1,18 +1,39 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import "../../support/register-types.mjs";
 
 const requireTs = createRequire(import.meta.url);
 import { createTestCatalog } from "../../support/catalog-fixture.mjs";
-const { createDineInOrderService } = requireTs("../../../features/orders/order-service.ts");
+const { createDineInOrderService: createService } = requireTs("../../../features/orders/order-service.ts");
 const { hashTableToken } = requireTs("../../../features/tables/table-operations.ts");
 const { hashTrackingToken } = requireTs("../../../features/orders/crypto.ts");
 const { createTrackingTokenRecovery } = requireTs("../../../features/orders/tracking-token-recovery.ts");
 
 const token = () => randomBytes(32).toString("base64url");
 const key = token;
+
+// Exercise the order domain with in-memory transaction collaborators.
+// Real row locks, proof validation and the outbox run in PostgreSQL integration.
+const { ApiError } = requireTs("../../../lib/api-error.ts");
+const ownership = requireTs("../../../features/orders/ownership.ts");
+mock.method(ownership, "lockSeat", async (tx, { qrHash }) => {
+  if (!tx.active || qrHash !== tx.currentTokenHash)
+    throw new ApiError("table_unavailable", 404);
+  return { table: { id: tx.tableId, label: "Table 3" } };
+});
+mock.method(ownership, "claimSeat", async () => ({ links: { visitId: "visit" }, digest: "device" }));
+mock.method(ownership, "authorizeReplay", () => "device");
+mock.method(ownership, "recordOrder", async () => {});
+mock.method(requireTs("../../../features/realtime/outbox.ts"), "invalidateStaff", async () => {});
+mock.method(requireTs("../../../features/admin/operations/ordering.ts"), "orderingState", async () => ({ effectiveEnabled: true }));
+
+function createDineInOrderService(...args) {
+  const service = createService(...args);
+  return { submit: (body, key, charge = async () => {}) =>
+    service.submit(body, key, charge, { claim: "a".repeat(64), cookie: "", secure: true }) };
+}
 
 function fixture() {
   const tableToken = token();
@@ -47,10 +68,6 @@ function fixture() {
         priceReviewedRevision: Object.hasOwn(tx, "reviewedRevision") ? tx.reviewedRevision : tx.revision,
         priceReviewedAt: Object.hasOwn(tx, "reviewedAt") ? tx.reviewedAt : 1_700_000_000_000,
       };
-    },
-    async lockActiveTable(tx, digest) {
-      if (!tx.active || digest !== tx.currentTokenHash) return null;
-      return { id: tx.tableId, label: "Table 3", qrTokenHash: digest };
     },
     async insertOrder(tx, order) {
       if (tx.orders.has(order.idempotencyKeyHash)) return null;
@@ -108,10 +125,12 @@ describe("dine-in order persistence service", () => {
     assert.equal(store.items[0].productNameSnapshot, JSON.parse(store.catalog).items[0].name.en);
   });
 
-  it("recovers the same order/token before checking changed table or catalog state", async () => {
+  it("recovers the same order/token after table validation despite changed catalog state", async () => {
     const { service, store, request, key: idempotencyKey } = fixture();
     const original = await service.submit(request, idempotencyKey);
     store.active = false;
+    await assert.rejects(service.submit(request, idempotencyKey), { status: 404, message: "table_unavailable" });
+    store.active = true;
     store.reviewedRevision = null;
     store.revision = 5;
     const replay = await service.submit(request, idempotencyKey);
@@ -138,7 +157,7 @@ describe("dine-in order persistence service", () => {
     assert.deepEqual(charged, ["table-id", "table-id"]);
     await assert.rejects(
       service.submit({ ...request, tableToken: token() }, key(), chargeTable),
-      { code: "table_unavailable" },
+      { status: 404, message: "table_unavailable" },
     );
     assert.equal(charged.length, 2);
     assert.equal(store.orders.size, 2);
@@ -255,7 +274,7 @@ describe("dine-in order persistence service", () => {
   it("rejects inactive or rotated QR tokens for a new order", async () => {
     const { service, store, request } = fixture();
     store.active = false;
-    await assert.rejects(service.submit(request, key()), { code: "table_unavailable" });
+    await assert.rejects(service.submit(request, key()), { status: 404, message: "table_unavailable" });
     assert.equal(store.orders.size, 0);
   });
 
@@ -268,7 +287,7 @@ describe("dine-in order persistence service", () => {
     );
     await assert.rejects(
       service.submit({ ...request, tableToken: token() }, key()),
-      { code: "table_unavailable" },
+      { status: 404, message: "table_unavailable" },
     );
     await assert.rejects(
       service.submit({ ...request, tableId: "attacker-selected-table" }, key()),
@@ -277,7 +296,7 @@ describe("dine-in order persistence service", () => {
 
     const rotatedToken = token();
     store.currentTokenHash = hashTableToken(rotatedToken);
-    await assert.rejects(service.submit(request, key()), { code: "table_unavailable" });
+    await assert.rejects(service.submit(request, key()), { status: 404, message: "table_unavailable" });
     assert.equal(store.orders.size, 0);
     assert.equal(store.items.length, 0);
   });

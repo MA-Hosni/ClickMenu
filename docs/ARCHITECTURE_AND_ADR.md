@@ -46,7 +46,7 @@ The admin orders page reads two independent stores and never mixes them. The liv
 
 The board has three status views — in progress (pending, confirmed, preparing), finished (completed, rejected, cancelled), and all — plus a date scope of "today" or "all time". The "past orders" tab is a read-only archive over the same normalized history, searched by customer name, table label, order reference, or an inclusive date range; the search runs in the database, not in the browser. The preserved records of the previous ordering system stay a separate read path with no table label and no amount, and are shown only when the store still holds rows.
 
-The status of an order is owned by the server. The board may show a local status until the next read confirms it, and it sends the order's current revision when it asks for the atomic confirm-and-prepare transition. An order that is already being prepared cannot be cancelled: the kitchen has started on it.
+The server owns order status. Staff send the ticket revision and an idempotency key to the [operations API](API_REFERENCE.md). Confirmation and preparation are separate commands. The December 14 staff cancellation rules apply. Customers may cancel only pending tickets.
 
 ### Customer storefront
 
