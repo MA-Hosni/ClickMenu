@@ -8020,3 +8020,92 @@ test("H2A queued sibling additions survive failed cleanup and explicit next roun
   assert.deepEqual(JSON.parse(isolated.requests[1].body).items, [item, { ...item, productId: "test-drink" }]);
   isolated.assertIsolated();
 });
+
+for (const recovery of ["second tab", "reload", "storage restored"]) {
+  test(`H2A visit cutover protects the next round after ${recovery}`, async ({ isolated }) => {
+    const token = "D".repeat(43);
+    const first = await newPage(isolated, token);
+    const other = await newPage(isolated, token);
+    const pending = page => page.getByTestId("pending-state");
+    await expect(pending(other)).toHaveText("none");
+    await openCheckout(first, { addItem: true });
+    const cartKey = "tabletap:dine-in-cart:visit:" + await scopedId(first, token);
+    const draft = () => first.evaluate(key => {
+      const { items, consumed, reserved } = JSON.parse(localStorage.getItem(key));
+      return { quantities: items.map(i => i.quantity), consumed: !!consumed, reserved: !!reserved };
+    }, cartKey);
+    // Drop the response only after the synthetic server has committed its receipt.
+    await first.evaluate(() => {
+      const send = window.fetch;
+      window.fetch = async (...args) => {
+        const response = await send(...args);
+        if (response.url.endsWith("/browser-test/order-mock") && response.status === 201) {
+          window.fetch = send;
+          window.lostAcceptedResponse = true;
+          throw new TypeError("lost response");
+        }
+        return response;
+      };
+    });
+    await first.getByRole("button", { name: "Place dine-in order" }).click();
+    const retry = page => page.getByRole("button", { name: "Retry the same order" });
+    await expect(retry(first)).toBeEnabled();
+    assert.equal(await first.evaluate(() => window.lostAcceptedResponse), true);
+    await expect(pending(other)).toHaveText("retryable");
+    const frozen = await readPrimary(first, token);
+    assert.equal(isolated.requests.length, 1);
+    assert.ok(frozen.idempotencyKey === isolated.requests[0].key && frozen.payloadJson === isolated.requests[0].body);
+    assert.deepEqual(await draft(), { quantities: [1], consumed: false, reserved: true });
+
+    const replay = recovery === "reload" ? first : other;
+    if (recovery === "reload") {
+      await first.reload();
+      await expect(pending(first)).toHaveText("retryable");
+    }
+    if (recovery === "storage restored") {
+      await other.getByRole("button", { name: "Add two products" }).click();
+      await expect.poll(async () => (await draft()).quantities).toEqual([2, 1]);
+      await blockCartWrites(other);
+    }
+    await openCheckout(replay);
+    await retry(replay).click();
+    const ack = replay.getByRole("button", { name: "I saved the tracking link" });
+    await expect(ack).toBeVisible();
+    assert.equal(isolated.requests.length, 2);
+    assert.ok(isolated.requests.every(r => r.key === frozen.idempotencyKey && r.body === frozen.payloadJson));
+    if (recovery === "storage restored") {
+      await ack.click();
+      await expect.poll(() => other.evaluate(() => window.blockedWrites)).toBe(2);
+      assert.equal((await readPrimary(first, token)).state, "pending");
+      await first.reload();
+      await expect(pending(first)).toHaveText("retryable");
+      await other.evaluate(() => (window.allowCart = true));
+    }
+    await ack.click();
+    await expect(pending(first)).toHaveText("completed");
+    await expect(pending(other)).toHaveText("completed");
+    assert.deepEqual(await readPrimary(first, token), { version: 2, state: "completed", orderId: firstOrderId });
+    const remaining = recovery === "storage restored" ? [1, 1] : [];
+    assert.deepEqual(await draft(), { quantities: remaining, consumed: true, reserved: false });
+    if (recovery !== "second tab") {
+      await first.reload();
+      await expect(pending(first)).toHaveText("completed");
+      await openCheckout(first);
+    }
+    await first.getByRole("button", { name: "Order something else" }).click();
+    await expect(first.getByRole("dialog")).toHaveCount(0);
+    assert.equal(await readPrimary(first, token), null);
+    await openCheckout(first);
+    await expect(first.locator("article output")).toHaveText(remaining.map(String));
+    assert.equal(isolated.requests.length, 2);
+    if (remaining.length) {
+      await submitOrder(first);
+      assert.equal(isolated.requests.length, 3);
+      assert.ok(isolated.requests[2].key !== frozen.idempotencyKey);
+      assert.deepEqual(JSON.parse(isolated.requests[2].body).items, [item, { ...item, productId: "test-drink" }]);
+    } else {
+      await expect(first.getByRole("button", { name: "Place dine-in order" })).toHaveCount(0);
+    }
+    isolated.assertIsolated();
+  });
+}

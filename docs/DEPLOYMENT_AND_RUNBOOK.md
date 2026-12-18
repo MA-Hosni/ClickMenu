@@ -87,6 +87,16 @@ The aggregate guard charges before parsing and bounds QR lookups even for changi
 
 At continuous activity the baseline is 4,800 calls/hour, each with a counter upsert and, for valid requests, a locked context transaction including bill reads for occupied tables. This can keep Neon awake and consume Vercel invocations and egress. The limit is an abuse ceiling, not a free-tier capacity guarantee. Check actual usage with the owner before cutover. No additional service or paid capacity. Keep the 15-second fallback isolated from future M04 invalidations.
 
+### Pre-launch visit cart cutover
+
+Use one build per browser profile and origin. A previous visit tab can acknowledge a current checkout through the shared pending record while cleaning only its old cart. After a lost response the current cart could then offer submitted items again. A deliberately placed next round has a fresh key and could duplicate those items.
+
+1. Keep visitor ordering unavailable. Verify the deployment intake opt-in is absent or off before switching builds. Do not assume a restaurant pause alone protects another deployment.
+2. On the original build, finish or explicitly reconcile outstanding test operations against staff records. Preserve private tracking links and use only the original saved request for eligible recovery. If the outcome is uncertain, stop here. Do not clear site data or submit a replacement.
+3. Close every previously opened ClickMenu tab on participating devices. Stop the obsolete development and preview instances involved in the cutover. Do not mix old and current visit clients, even for a single QR.
+4. Start a fresh session on the canonical build in an isolated test profile. With authorized synthetic ordering, verify a fresh visit, acknowledgement and another round. Check that only new selections appear and staff see exactly the intended tickets.
+5. Keep visitor intake off until readiness is independently confirmed and opening is explicitly authorized. If builds overlapped, reconcile orders and inspect the next draft before any further submission. Do not reset databases, storage or browser profiles.
+
 ### Application schema prerequisite
 
 Apply the full five-migration chain before running the application. Intermediate schemas are migration checkpoints only. Stop incompatible writers. Preserve both recovery keys. Sessions without device identity require a new login. Run `npm run test:integration:schema` on disposable PostgreSQL 17 to verify the upgrade and current workflows.
