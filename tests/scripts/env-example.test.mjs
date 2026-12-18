@@ -18,9 +18,19 @@ const expectedVariables = [
   "SENTRY_UPLOAD_SOURCEMAPS", "SENTRY_ORG", "SENTRY_PROJECT", "SENTRY_AUTH_TOKEN",
 ];
 
+function activeAssignments(source) {
+  return source.match(/^[A-Za-z_][A-Za-z0-9_]*=.*$/gmu);
+}
+
+test("active assignments include digits in names and exclude commented options", () => {
+  const extra = ["CLICKMENU_V2_ENABLED=true", "AWS_ENDPOINT_URL_S3=https://example.invalid"];
+  const source = extra.flatMap((line) => ["# " + line, line]).join("\n");
+  assert.deepEqual(activeAssignments(source), extra);
+});
+
 test(".env.example documents every operator-facing application variable", async () => {
   const source = await readFile(environmentExample, "utf8");
-  const assignments = source.match(/^[A-Z_]+=.*$/gmu);
+  const assignments = activeAssignments(source);
   assert.deepEqual(assignments, [
     "DATABASE_DRIVER=postgres",
     "DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/clickmenu",

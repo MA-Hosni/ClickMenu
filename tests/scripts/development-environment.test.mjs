@@ -50,3 +50,12 @@ test("development expansion matches the Next CLI and incompatible modes fail clo
   for (const NODE_ENV of ["test", "production", "staging"])
     check({ ".env": local }, 1, { NODE_ENV });
 });
+
+test("next dev sets NEXT_RUNTIME to nodejs before expanding database targets", () => {
+  const files = { ".env.development": "postgresql://localhost/${NEXT_RUNTIME:-dev}" };
+  for (const runtime of [{}, { NEXT_RUNTIME: "nodejs" }, { NEXT_RUNTIME: "edge" }]) {
+    check(files, 1, { ...runtime, CLICKMENU_DEV_DATABASE_ALLOWED_NAME: "dev" });
+    check(files, 0, { ...runtime, CLICKMENU_DEV_DATABASE_ALLOWED_NAME: "nodejs" });
+    check({ ".env.development": local }, 0, { ...runtime, CLICKMENU_DEV_DATABASE_ALLOWED_NAME: "dev" });
+  }
+});
