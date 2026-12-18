@@ -82,20 +82,12 @@ export async function testAdmin(config, profile) {
   try {
     const files = readdirSync("drizzle").sort()
     const apply = (name) => query(readFileSync("drizzle/" + name + "/migration.sql", "utf8"))
-    for (const name of files.slice(0, 3)) await apply(name)
+    for (const name of files) await apply(name)
     await initializeAdminPassword(store, password)
     await query(`UPDATE restaurant_catalogs SET payload=$1, revision=1, price_reviewed_revision=1,
       price_reviewed_at=1 WHERE id=1`, [JSON.stringify({ ...createTestCatalog(), revision: 1 })])
-    // Upgrade a real pre-device row without booting current routes on partial schemas.
-    const legacyHash = await sha256(randomBytes(32).toString("hex"))
-    const created = Date.now()
-    await query("INSERT INTO sessions(token_hash,credential_version,created_at,expires_at) VALUES ($1,1,$2,$3)",
-      [legacyHash, created, created + SESSION_TTL_MS])
-    for (const name of files.slice(3)) await apply(name)
-    assert.equal(await scalar("SELECT token_hash FROM sessions"), legacyHash)
-    assert.equal(await scalar("SELECT device_id FROM sessions"), null)
-    assert.equal(await store.getSessionUser(legacyHash, created), null)
-    await store.deleteExpiredSessions(created + SESSION_TTL_MS)
+    await assert.rejects(query("INSERT INTO sessions(token_hash,credential_version,created_at,expires_at) VALUES ('missing-device',1,1,2)"),
+      { code: "23514", constraint: "sessions_device_required" })
     assert.equal(await count("sessions"), 0)
     assert.equal((await login(request("", { password: "bad" }))).status, 401)
     assert.equal(await count("activity_events"), 0)
@@ -140,7 +132,7 @@ export async function testAdmin(config, profile) {
     assert.equal(sent.length, 1)
     assert.deepEqual(Object.keys(sent[0].data).sort(), ["aggregateId", "id", "type", "version"])
     console.log(
-      "PASS legacy upgrade, login, device metadata, absolute expiry, isolation, logout and authorized grants"
+      "PASS device enforcement, login, device metadata, absolute expiry, isolation, logout and authorized grants"
     )
 
     const key = () => randomBytes(32).toString("base64url")

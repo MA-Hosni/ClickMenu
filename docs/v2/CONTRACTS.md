@@ -10,7 +10,7 @@ Order recovery still uses the frozen key and protected tracking envelope. After 
 
 ## Decision continuity
 
-C1 as amended for H2B retires serialized order reads. Keep closed visits and ticket history separate. Physical retirement remains pending under DEAD-3. C2 quantity holds and preparation correction and C3 discard accounting move to [V3](V3_BACKLOG.md). Resolve work explicitly with whole-ticket actions. C4 becomes one ordering switch. C5 retains a revocable visit credential without joins or transfers. C6 retains applicable request bounds below. C7 keeps zero-cost delivery. C8 remains owner-only at M07. See [engineering](ENGINEERING.md) for storage mapping.
+C1 as amended for H2B retires serialized order reads. Keep closed visits and ticket history separate. H4 omits both serialized stores from new installations. Existing hosted verification remains pending under DEAD-3. C2 quantity holds and preparation correction and C3 discard accounting move to [V3](V3_BACKLOG.md). Resolve work explicitly with whole-ticket actions. C4 becomes one ordering switch. C5 retains a revocable visit credential without joins or transfers. C6 retains applicable request bounds below. C7 keeps zero-cost delivery. C8 remains owner-only at M07. See [engineering](ENGINEERING.md) for storage mapping.
 
 ## Authorization
 
@@ -103,4 +103,6 @@ Use separate browser contexts A and B on the same valid QR and an authenticated 
 19. Close a finished zero balance including a rejected-only case. Verify no payment and immediate release.
 20. Drop the response after first and later commits. Reconcile with original keys. Verify one ticket each, retained ownership and protected tracking recovery.
 21. Disconnect or exhaust mocked Ably. Submit and pay successfully, verify polling and reconcile on reconnect without duplicate writes.
-22. Disable both new flags at migration prefixes three, four and five. Verify admin login, table and QR management, catalog, checkout with intake enabled, tracking, recovery, status updates and logout. With intake disabled retain browsing and deny checkout.
+22. **Commercial installation and service continuity.**
+    - **Automated rehearsal.** Install the canonical commercial baseline on empty disposable PostgreSQL 17. Repeat migration and verify unchanged schema, ledger and data. Verify rejection of incompatible historical ledgers and incomplete or incompatible installation footprints. Apply a future incremental migration to a disposable copy populated with synthetic data and verify that records and integrity protections survive.
+    - **Owner-led M07 check.** Initialize the administrator, sign in, manage a table, register its QR code and verify catalog access and publication. Disable optional realtime and verify fallback polling. With restaurant ordering open and published prices approved, deliberately enable deployment intake and place an authorized visit-based QR order. Disable intake. Verify browsing continues, new checkout is refused and authorized tracking, recovery, staff processing and settlement continue. Sign out. Rehearse live realtime only when applicable and separately authorized.

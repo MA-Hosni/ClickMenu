@@ -34,12 +34,11 @@ function docker(args) {
 }
 function assertDocker(result, label) { assert.equal(result.status, 0, `${label}: ${result.stderr}`); }
 function pass(label) { passed += 1; console.log(`PASS ${label}`); }
-async function migrate({ lifecycle = true, older = true, client = pool } = {}) {
+async function migrate() {
   const directories = readdirSync(path.join(root, "drizzle"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   for (const directory of directories) {
-    if (directory >= "20261210210856_image_lifecycle" ? !lifecycle : !older) continue;
     const source = readFileSync(path.join(root, "drizzle", directory, "migration.sql"), "utf8");
-    for (const statement of source.split(/^--> statement-breakpoint\s*$/mu).map((part) => part.trim()).filter(Boolean)) await client.query(statement);
+    for (const statement of source.split(/^--> statement-breakpoint\s*$/mu).map((part) => part.trim()).filter(Boolean)) await pool.query(statement);
   }
 
 }
@@ -78,20 +77,10 @@ try {
   assert.ok(ready, "PostgreSQL did not become ready.");
   pool = new Pool({ connectionString, max: 12 });
   assert.match((await pool.query("SHOW server_version")).rows[0].server_version, /^17\./);
-  await migrate({ lifecycle: false });
-  // Exercise the historical migration refusal without a destructive reset or storage access.
-  const legacy = await pool.connect();
-  try {
-    await legacy.query("BEGIN");
-    const id = "a".repeat(32);
-    await legacy.query("INSERT INTO menu_images (id,object_key,content_type,byte_length,created_at) VALUES ($1,$2,'image/png',4,1)", [id, `menu-images/${id}`]);
-    await assert.rejects(migrate({ older: false, client: legacy }), /Reset disposable image data/u);
-  } finally {
-    try { await legacy.query("ROLLBACK"); } finally { legacy.release(); }
-  }
-  await migrate({ older: false });
+  await migrate();
+  assert.equal((await pool.query("SELECT count(*)::int AS count FROM image_upload_capacity")).rows[0].count, 0);
   assert.equal((await pool.query("SELECT count(*)::int AS count FROM menu_images")).rows[0].count, 0);
-  pass("legacy metadata blocks migration and a clean database migrates without a reset");
+  pass("fresh installation has no image metadata or capacity reservation");
 
   previousEnvironment = Object.fromEntries(["DATABASE_DRIVER", "DATABASE_URL", "DATABASE_URL_POOLED"].map((name) => [name, process.env[name]]));
   process.env.DATABASE_DRIVER = "postgres";

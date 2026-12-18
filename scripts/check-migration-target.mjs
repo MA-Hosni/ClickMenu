@@ -1,0 +1,68 @@
+import { readFileSync } from "node:fs"
+import { readMigrationFiles } from "drizzle-orm/migrator"
+import pg from "pg"
+
+// Drizzle RC6 skips by name alone. Never let it adopt an unknown ledger.
+const baseline = "20261218191950_commercial_baseline"
+const migrations = readMigrationFiles({ migrationsFolder: "./drizzle" })
+const client = new pg.Client({
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 10000,
+  statement_timeout: 10000,
+})
+
+async function compatible() {
+  if (migrations[0]?.name !== baseline) return false
+  const rows = async sql => (await client.query(sql)).rows
+  const [target] = await rows(`SELECT current_schema() AS schema,
+    to_regclass('public.__drizzle_migrations') AS ledger`)
+  if (target.schema !== "public") return false
+  if (!target.ledger) {
+    const objects = await rows(`SELECT 1 FROM pg_class WHERE relnamespace='public'::regnamespace
+      UNION ALL SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace
+      UNION ALL SELECT 1 FROM pg_type WHERE typnamespace='public'::regnamespace LIMIT 1`)
+    return objects.length === 0
+  }
+
+  const installed = await rows("SELECT name, hash, created_at FROM public.__drizzle_migrations ORDER BY id")
+  if (!installed.length || installed.some((row, i) =>
+    row.name !== migrations[i]?.name || row.hash !== migrations[i]?.hash ||
+    Number(row.created_at) !== migrations[i]?.folderMillis
+  )) return false
+
+  // Verify the baseline footprint even on repeat. Future intentional removals
+  // must revise this check alongside the migration that replaces the object.
+  const { ddl } = JSON.parse(readFileSync(`drizzle/${baseline}/snapshot.json`, "utf8"))
+  const objects = await rows(`
+    SELECT 'tables' AS kind, relname::text AS name FROM pg_class
+      WHERE relnamespace='public'::regnamespace AND relkind='r'
+    UNION ALL SELECT 'columns', c.relname || '.' || a.attname FROM pg_attribute a
+      JOIN pg_class c ON c.oid=a.attrelid WHERE c.relnamespace='public'::regnamespace
+      AND a.attnum>0 AND NOT a.attisdropped
+    UNION ALL SELECT 'indexes', tablename || '.' || indexname FROM pg_indexes WHERE schemaname='public'
+    UNION ALL SELECT 'constraints', c.relname || '.' || conname FROM pg_constraint
+      JOIN pg_class c ON c.oid=conrelid WHERE connamespace='public'::regnamespace`)
+  const found = new Set(objects.map(row => row.kind + ":" + row.name))
+  for (const { entityType, name, table } of ddl) {
+    const kind = ["pks", "checks", "uniques", "fks"].includes(entityType) ? "constraints" : entityType
+    if (!found.has(kind + ":" + (table ? table + "." : "") + name)) return false
+  }
+  const [state] = await rows(`SELECT EXISTS (SELECT 1 FROM public.restaurant_catalogs WHERE id=1) AS seeded,
+        count(*) FILTER (WHERE proname='preserve_history' AND NOT tgdeferrable) >= 10 AS immutable,
+        count(*) FILTER (WHERE proname='verify_line' AND tginitdeferred) >= 3 AS lines,
+        count(*) FILTER (WHERE proname='verify_receipt' AND tginitdeferred) >= 2 AS receipts,
+        count(*) FILTER (WHERE proname='verify_hold' AND tginitdeferred) >= 2 AS holds
+      FROM pg_trigger JOIN pg_proc p ON tgfoid=p.oid JOIN pg_class c ON tgrelid=c.oid
+      WHERE pronamespace='public'::regnamespace AND relnamespace='public'::regnamespace
+        AND NOT tgisinternal AND tgenabled='O'`)
+  return Object.values(state).every(value => value === true)
+}
+
+try {
+  await client.connect()
+  if (!(await compatible())) process.exitCode = 1
+} catch {
+  process.exitCode = 1
+} finally {
+  await client.end()
+}
