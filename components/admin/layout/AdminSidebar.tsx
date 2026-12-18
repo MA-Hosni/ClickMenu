@@ -25,16 +25,16 @@ export default function AdminSidebar({
   collapsed: boolean
   toggle: () => void
 }) {
-  const { catalog, t, operationalReads, editorExitRef } = useAdmin()
+  const { catalog, t, editorExitRef } = useAdmin()
   const nav = useRef<HTMLElement>(null)
   const active = workspace(section)
   const destinations = [
-    { id: "tables", icon: Table2, label: operationalReads ? t.service.title : t.navTables },
+    { id: "tables", icon: Table2, label: t.service.title },
     { id: "orders", icon: ReceiptText, label: t.navOrders },
     { id: "menu", icon: LayoutList, label: t.navMenu },
     { id: "history", icon: History, label: t.history.title },
     { id: "restaurant", icon: Settings, label: t.settings.title },
-  ].filter((item) => operationalReads || item.id !== "history")
+  ]
   useLayoutEffect(() => {
     const element = nav.current!
     const root = document.documentElement

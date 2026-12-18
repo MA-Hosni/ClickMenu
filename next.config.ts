@@ -26,7 +26,7 @@ function securityHeaders(localPhotoPreview = false) {
     "font-src 'self'",
     [
       "connect-src 'self'",
-      localPhotoPreview && process.env.CLICKMENU_V2_ENABLED === "true" && process.env.REALTIME_ENABLED === "true"
+      localPhotoPreview && process.env.REALTIME_ENABLED === "true"
         ? "wss://main.realtime.ably.net" : "",
       enabled ? `https://${ingest[1]}` : "",
     ].filter(Boolean).join(" "),

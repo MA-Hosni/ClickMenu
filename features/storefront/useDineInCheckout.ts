@@ -25,6 +25,7 @@ import {
   reconcilePendingDineInSubmission,
   removePendingDineInSubmission,
   releaseAcknowledgedDineInOrder,
+  saveDineInCart,
   savePendingDineInSubmission,
   sameSubmission,
   withDineInTableLock,
@@ -95,6 +96,11 @@ function stateForStorage(ownerToken: string, stored: PendingDineInStorageState):
     case "none":
       return { ...state, pendingStatus: "none" };
     case "retryable":
+      // Pre-visit attempts have no authority. Allow explicit discard, never replay or rebind.
+      if (!stored.operation.payload.claim) return {
+        ...state, pendingStatus: "terminal-conflict", pending: stored.operation,
+        submitState: { kind: "error", reason: "ownership-changed" },
+      };
       return {
         ...state,
         pendingStatus: "retryable",
@@ -129,7 +135,6 @@ export function useDineInCheckout({
   setCart,
   storefrontReady,
   cartUnsaved = false,
-  sessionCheckout = false,
   submitOperation = postDineInSubmission,
 }: {
   tableToken: string;
@@ -138,7 +143,6 @@ export function useDineInCheckout({
   setCart: (cart: CartItem[]) => void;
   storefrontReady: boolean;
   cartUnsaved?: boolean;
-  sessionCheckout?: boolean;
   submitOperation?: typeof postDineInSubmission;
 }) {
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
@@ -151,7 +155,7 @@ export function useDineInCheckout({
   const retryAt = useRef(0);
   const reading = useRef(false);
   const quietUntil = useRef(0);
-  const observed = sessionCheckout && context?.token === tableToken ? context : null;
+  const observed = context?.token === tableToken ? context : null;
   const storageReadGeneration = useRef(0);
   const activeState = state.ownerToken === tableToken ? state : emptyState(tableToken);
   const ready = activeState.ready && storefrontReady;
@@ -182,7 +186,7 @@ export function useDineInCheckout({
   }, [setCart, updateOwnedState]);
 
   const refreshContext = useCallback(async (reason: "auto" | "review" | "update" = "auto", target?: number, restart?: string) => {
-    if (!sessionCheckout || !isRegisteredTableToken(tableToken) || document.hidden) return;
+    if (!isRegisteredTableToken(tableToken) || document.hidden) return;
     // Foreground events often arrive together. Only explicit navigation or a
     // mutation can supersede a read that may already be holding the table lock.
     if (reason === "auto" && (reading.current || Date.now() < quietUntil.current)) return;
@@ -265,10 +269,10 @@ export function useDineInCheckout({
         quietUntil.current = navigator.onLine ? Date.now() + 2000 : 0;
       }
     }
-  }, [applyStorageState, sessionCheckout, setCart, tableToken]);
+  }, [applyStorageState, setCart, tableToken]);
 
   useEffect(() => {
-    if (!sessionCheckout) return;
+    if (!isRegisteredTableToken(tableToken)) return;
     const requests = sequence;
     page.current = 0;
     let lastActive = Date.now();
@@ -322,7 +326,7 @@ export function useDineInCheckout({
       document.removeEventListener("pointerdown", activity);
       document.removeEventListener("keydown", activity);
     };
-  }, [refreshContext, sessionCheckout]);
+  }, [refreshContext, tableToken]);
 
   useEffect(() => {
     if (!storefrontReady || !isRegisteredTableToken(tableToken)) return;
@@ -385,7 +389,7 @@ export function useDineInCheckout({
 
   const send = useCallback(async (ownerToken: string, operation: PendingDineInSubmission, retry: boolean) => {
     updateOwnedState(ownerToken, (current) => ({ ...current, submitState: { kind: "submitting", retry } }));
-    const result = sessionCheckout && !navigator.onLine
+    const result = !navigator.onLine
       ? { receipt: null, error: "network" as const }
       : await submitOperation(operation);
     if (!result.receipt) {
@@ -407,20 +411,16 @@ export function useDineInCheckout({
       return;
     }
 
-    if (sessionCheckout) {
-      // Still inside the submission lock. A retry is a frozen payload, while
-      // another tab may have appended products to the next draft.
-      const storage = getDineInStorage();
-      if (storage) {
-        await consumeSubmittedCart(storage, ownerToken, operation);
-      }
-      void refreshContext("review", 0);
-    }
+    // Server acceptance is final even when local storage fails. Keep the
+    // frozen operation until acknowledgement can finish the same cleanup.
+    const storage = getDineInStorage();
     persistTrackingCapability(result.receipt.orderId, result.receipt.trackingToken);
-    const orderHistory = await rememberDineInOrderInSession(getDineInStorage(), ownerToken, {
-      orderId: result.receipt.orderId,
-      createdAt: result.receipt.createdAt,
-    });
+    let cleanupFailed = !storage;
+    if (storage) {
+      try { await consumeSubmittedCart(storage, ownerToken, operation); }
+      catch { cleanupFailed = true; }
+    }
+    void refreshContext("review", 0);
 
     updateOwnedState(ownerToken, (current) => ({
       ...current,
@@ -430,11 +430,15 @@ export function useDineInCheckout({
       receipt: result.receipt,
       receiptOperation: operation,
       receiptAcknowledged: false,
-      receiptAckError: false,
-      orderHistory,
+      receiptAckError: cleanupFailed,
       submitState: { kind: "idle" },
     }));
-  }, [refreshContext, sessionCheckout, submitOperation, updateOwnedState]);
+
+    const history = await rememberDineInOrderInSession(storage, ownerToken, {
+      orderId: result.receipt.orderId, createdAt: result.receipt.createdAt,
+    }).catch(() => null);
+    if (history) updateOwnedState(ownerToken, current => ({ ...current, orderHistory: history }));
+  }, [refreshContext, submitOperation, updateOwnedState]);
 
   const acknowledgeReceipt = useCallback(async () => {
     const receipt = activeState.receipt;
@@ -476,8 +480,8 @@ export function useDineInCheckout({
     // Bind this click to the operation shown before waiting for another tab.
     const reviewed = activeState.pending;
     if ((intent === "place" && cartUnsaved) || submitting.current || (intent === "retry") !== Boolean(reviewed)) return;
-    if (sessionCheckout && (observed?.state === "other" ||
-        (!activeState.pending && (!observed?.claim || observed.orderingEnabled !== true)))) return;
+    if (observed?.state === "other" || (reviewed && !reviewed.payload.claim) ||
+        (!reviewed && (!observed?.claim || observed.orderingEnabled !== true))) return;
     if (!ready || !canSubmitWithPendingState(activeState.pendingStatus) ||
       activeState.submitState.kind === "submitting" || activeState.receipt) return;
     if (activeState.submitState.kind === "error" &&
@@ -511,26 +515,26 @@ export function useDineInCheckout({
           applyStorageState(tableToken, { kind: "unknown", reason: "unavailable" }, false);
           return;
         }
-        if (sessionCheckout) {
-          const latest = await loadDineInCart(storage, tableToken);
-          const selections = (lines: CartItem[]) => JSON.stringify(lines.map(line => [line.key, line.quantity]));
-          if (selections(latest) !== selections(cart)) {
-            setCart(latest);
-            updateOwnedState(tableToken, current => ({
-              ...current, submitState: { kind: "error", reason: "operation-changed" },
-            }));
-            return;
-          }
+        const latest = await loadDineInCart(storage, tableToken);
+        const selections = (lines: CartItem[]) => JSON.stringify(lines.map(line => [line.key, line.quantity]));
+        if (selections(latest) !== selections(cart)) {
+          setCart(latest);
+          updateOwnedState(tableToken, current => ({
+            ...current, submitState: { kind: "error", reason: "operation-changed" },
+          }));
+          return;
         }
         let operation: PendingDineInSubmission;
         try {
-          if (observed?.claim) payload.payload.claim = observed.claim;
+          if (!observed?.claim) return;
+          payload.payload.claim = observed.claim;
           operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload.payload);
         } catch {
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "storage" } }));
           return;
         }
-        if (!await savePendingDineInSubmission(storage, tableToken, operation)) {
+        if (!await saveDineInCart(storage, tableToken, latest, operation) ||
+            !await savePendingDineInSubmission(storage, tableToken, operation)) {
           applyStorageState(tableToken, { kind: "unknown", reason: "unavailable" }, false);
           return;
         }
@@ -542,7 +546,7 @@ export function useDineInCheckout({
     } finally {
       submitting.current = false;
     }
-  }, [activeState, applyStorageState, cart, cartUnsaved, menuItems, observed, ready, send, sessionCheckout, setCart, tableToken, updateOwnedState]);
+  }, [activeState, applyStorageState, cart, cartUnsaved, menuItems, observed, ready, send, setCart, tableToken, updateOwnedState]);
 
   const reloadPending = useCallback(async () => {
     try {
@@ -592,8 +596,8 @@ export function useDineInCheckout({
 
   const restoreDraft = useCallback(async () => {
     const storage = getDineInStorage();
-    setCart(sessionCheckout && storage ? await loadDineInCart(storage, tableToken) : []);
-  }, [sessionCheckout, setCart, tableToken]);
+    setCart(storage ? await loadDineInCart(storage, tableToken) : []);
+  }, [setCart, tableToken]);
 
   const startNewOrder = useCallback(async (): Promise<boolean> => {
     const expectedOrderId = activeState.completedOrderId ??
@@ -659,8 +663,8 @@ export function useDineInCheckout({
     ready,
     orderAgain,
     paid: Boolean(observed?.restart),
-    ownership: sessionCheckout ? observed?.state ?? "loading" : null,
-    orderingEnabled: sessionCheckout ? observed?.orderingEnabled === true : undefined,
+    ownership: observed?.state ?? "loading",
+    orderingEnabled: observed?.orderingEnabled === true,
     tableToken,
     session: observed?.session,
     claim: observed?.state === "owner" ? observed.claim : undefined,

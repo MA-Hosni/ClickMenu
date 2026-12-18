@@ -20,8 +20,7 @@ const { createTransactionRunner } = requireTs("../../db/transaction.ts");
 const { createPostgresDineInOrderPersistence } = requireTs("../../features/orders/order-persistence.ts");
 const { createDineInOrderService } = requireTs("../../features/orders/order-service.ts");
 const { createDineInOrderPostHandler } = requireTs("../../features/orders/order-api.ts");
-const { createPostgresConfirmAndPrepareUpdater, createPostgresDineInOrderStatusUpdater } = requireTs("../../features/orders/order-status-store.ts");
-const { DineInOrderTransitionConflict } = requireTs("../../features/orders/order-status.ts");
+const { lockSeat, observeSeat } = requireTs("../../features/orders/ownership.ts");
 const { queryDineInOrderSummaries } = requireTs("../../features/orders/order-list.ts");
 const { queryDineInOrderDashboardSummary } = requireTs("../../features/orders/order-dashboard-summary.ts");
 const { queryDineInOrderDetail } = requireTs("../../features/orders/order-detail.ts");
@@ -125,7 +124,6 @@ function makeRequest(catalog, tableToken) {
 
 function makeOrderApi(service) {
   return createDineInOrderPostHandler({
-    isIntakeEnabled: () => true,
     submit: (body, key, chargeNewOrderTable) => service.submit(body, key, chargeNewOrderTable),
     getRateLimitStore: () => ({ hit: async () => 1 }),
     getClientIp: () => "127.0.0.1",
@@ -251,7 +249,6 @@ try {
     executeCommand: (client, command) => client.query(command),
     release: (client, error) => client.release(error),
   });
-  const updateStatus = createPostgresDineInOrderStatusUpdater(transactionRunner);
   const listingDb = drizzle({ client: pool, schema });
   const persistence = createPostgresDineInOrderPersistence(transactionRunner);
   const catalog = createTestCatalog();
@@ -265,12 +262,27 @@ try {
   const tableToken = randomBytes(32).toString("base64url");
   await seed(catalog, tableToken);
   const request = makeRequest(catalog, tableToken);
-  const service = makeService(persistence);
+  process.env.TABLE_QR_RECOVERY_KEY = randomBytes(32).toString("base64");
+  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true";
+  process.env.REALTIME_ENABLED = "false";
+  await pool.query(readFileSync(path.join(root, "scripts/initialize-restaurant-settings.sql"), "utf8"));
+  await pool.query("UPDATE restaurant_settings SET mode='open'");
+  await pool.query("INSERT INTO admin_credentials(id,password_hash) VALUES (1,'unused')");
+  const observe = (cookie = "") => persistence.withTransaction(async tx =>
+    observeSeat(tx, await lockSeat(tx, { qrHash: hashTableToken(tableToken) }), cookie, true));
+  const initialAccess = await observe();
+  const cookie = initialAccess.cookies.at(-1).split(";")[0];
+  const proof = { cookie, claim: initialAccess.claim, secure: true };
+  const raw = makeService(persistence);
+  const service = {
+    submit: (body, key, charge = async () => {}) => raw.submit(body, key, charge, proof),
+  };
 
   for (let attempt = 0; attempt < 20; attempt += 1) {
     await service.submit(request, randomBytes(32).toString("base64url"), (stableTableId) =>
       enforceLimit(rateLimitStore, "orderPerTable", `order:table:${stableTableId}`).then(() => undefined),
     );
+    if (attempt === 0) proof.claim = (await observe(cookie)).claim;
   }
   await assert.rejects(
     service.submit(request, randomBytes(32).toString("base64url"), (stableTableId) =>
@@ -326,14 +338,14 @@ try {
     "UPDATE restaurant_catalogs SET payload=$1, revision=2, price_reviewed_revision=NULL, price_reviewed_at=NULL WHERE id=1",
     [JSON.stringify(changedCatalog)],
   );
+  await assert.rejects(service.submit(request, replayKey), { status: 404 });
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='active' WHERE id='table-1'", [originalHash]);
   const replay = await service.submit(request, replayKey);
   assert.equal(replay.replayed, true);
   assert.equal(replay.trackingToken, initial.trackingToken);
   assert.notEqual(originalHash, hashTableToken(rotatedToken));
   assert.equal((await queryCustomerDineInTrackingStatus(listingDb, replay.orderId, replay.trackingToken)).status, "pending");
-  pass("matching retry returns the original order after QR rotation/deactivation and catalog revision change");
-
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='active' WHERE id='table-1'", [originalHash]);
+  pass("revoked QR blocks replay while a valid owner can recover despite a catalog revision change");
   await pool.query("UPDATE restaurant_catalogs SET payload=$1, revision=1, price_reviewed_revision=1, price_reviewed_at=1700000000000 WHERE id=1", [JSON.stringify(catalog)]);
 
   const uncertainKey = randomBytes(32).toString("base64url");
@@ -445,7 +457,6 @@ try {
   assert.equal(JSON.stringify(customerPayload).includes(persistedReceipt.trackingToken), false);
   pass("PostgreSQL-backed customer lookup returns only status/reference/timestamp and rejects wrong or sequential IDs");
 
-  const preUpdateTimestamp = tracked.updatedAt;
   const previousQrHash = hashTableToken(rotatedToken);
   await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='inactive' WHERE id='table-1'", [previousQrHash]);
   assert.equal((await queryCustomerDineInTrackingStatus(listingDb, persistedReceipt.orderId, persistedReceipt.trackingToken)).status, "pending");
@@ -456,14 +467,12 @@ try {
   const sharedLockB = gate();
   const txA = persistence.withTransaction(async (transaction) => {
     await persistence.lockCatalog(transaction);
-    await persistence.lockActiveTable(transaction, originalHash);
     sharedLockA.signal();
     await sharedLockA.wait;
   });
   await sharedLockA.opened;
   const txB = persistence.withTransaction(async (transaction) => {
     await persistence.lockCatalog(transaction);
-    await persistence.lockActiveTable(transaction, originalHash);
     sharedLockB.signal();
     await sharedLockB.wait;
   });
@@ -471,13 +480,13 @@ try {
   sharedLockA.release();
   sharedLockB.release();
   await Promise.all([txA, txB]);
-  pass("distinct order transactions concurrently hold shared catalog and table locks");
+  pass("distinct order transactions concurrently hold shared catalog locks");
 
   for (const resource of ["catalog", "table"]) {
     const holderGate = gate();
     const heldTransaction = persistence.withTransaction(async (transaction) => {
       if (resource === "catalog") await persistence.lockCatalog(transaction);
-      else await persistence.lockActiveTable(transaction, originalHash);
+      else await lockSeat(transaction, { qrHash: originalHash });
       holderGate.signal();
       await holderGate.wait;
     });
@@ -509,7 +518,7 @@ try {
 
   const updateFirstOldTokenKey = randomBytes(32).toString("base64url");
   await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1 WHERE id='table-1'", [hashTableToken(rotatedToken)]);
-  await assert.rejects(service.submit(request, updateFirstOldTokenKey), { code: "table_unavailable" });
+  await assert.rejects(service.submit(request, updateFirstOldTokenKey), { status: 404 });
   await assertOrderAbsent(updateFirstOldTokenKey, "An update committed first must make the old token unusable.");
   await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1 WHERE id='table-1'", [originalHash]);
   pass("a committed QR rotation is observed and stale-token order creation is rejected");
@@ -708,64 +717,6 @@ try {
   assert.equal(allItems.rows[0].order_subtotal, allItems.rows[0].item_subtotal);
   pass("all committed headers have their expected items and aggregate subtotal matches item snapshots");
 
-  const conflictingUpdates = await Promise.allSettled([
-    updateStatus(persistedReceipt.orderId, "confirmed"),
-    updateStatus(persistedReceipt.orderId, "rejected"),
-  ]);
-  const successfulUpdates = conflictingUpdates.filter((result) => result.status === "fulfilled");
-  const rejectedUpdates = conflictingUpdates.filter((result) => result.status === "rejected");
-  assert.equal(successfulUpdates.length, 1);
-  assert.equal(rejectedUpdates.length, 1);
-  assert.ok(rejectedUpdates[0].reason instanceof DineInOrderTransitionConflict);
-  const persistedStatus = await pool.query("SELECT status FROM dine_in_orders WHERE id=$1", [persistedReceipt.orderId]);
-  assert.equal(persistedStatus.rows[0].status, successfulUpdates[0].value.status);
-  assert.ok(["confirmed", "rejected"].includes(persistedStatus.rows[0].status));
-  const refreshedTracking = await queryCustomerDineInTrackingStatus(listingDb, persistedReceipt.orderId, persistedReceipt.trackingToken);
-  assert.equal(refreshedTracking.status, persistedStatus.rows[0].status);
-  assert.ok(refreshedTracking.updatedAt >= preUpdateTimestamp);
-  pass("concurrent conflicting status updates serialize on the production FOR UPDATE query and only one commits");
-  pass("customer tracking lookup reflects the persisted admin status change");
-
-  for (const status of ["pending", "confirmed", "preparing", "completed", "rejected", "cancelled"]) {
-    const first = await service.submit(request, randomBytes(32).toString("base64url"));
-    await pool.query("UPDATE dine_in_orders SET status=$1 WHERE id=$2", [status, first.orderId]);
-    const nextKey = randomBytes(32).toString("base64url");
-    const second = await service.submit(request, nextKey);
-    const retry = await service.submit(request, nextKey);
-    assert.notEqual(second.orderId, first.orderId);
-    assert.equal(retry.orderId, second.orderId);
-    assert.equal(retry.replayed, true);
-    const tableOrders = await queryDineInOrderSummaries(listingDb, { limit: 100, status: null, cursor: null });
-    assert.ok(tableOrders.orders.some((order) => order.orderId === first.orderId));
-    assert.ok(tableOrders.orders.some((order) => order.orderId === second.orderId));
-  }
-  pass("PostgreSQL accepts a new same-table order after each status, preserves same-key retries, and lists both orders");
-
-  // Keep orders created by earlier integration cases out of this isolated
-  // pagination fixture so the final page assertion covers exactly four rows.
-  await resetOrders();
-
-  const combinedOrderId = randomUUID();
-  const combinedTrackingToken = randomBytes(32).toString("base64url");
-  const combinedRevision = Date.now();
-  const combinedDigests = [randomBytes(32).toString("hex"), randomBytes(32).toString("hex"), randomBytes(32).toString("hex")];
-  await pool.query(`
-    INSERT INTO dine_in_orders (
-      id, tracking_token_hash, request_hash, idempotency_key_hash, table_id,
-      table_label_snapshot, status, subtotal_millimes, total_millimes,
-      created_at, updated_at
-    ) VALUES ($1,$2,$3,$4,'table-1','Combined action table','pending',1000,1000,$5,$5)
-  `, [combinedOrderId, hashTrackingToken(combinedTrackingToken), combinedDigests[1], combinedDigests[2], combinedRevision]);
-  const confirmAndPrepare = createPostgresConfirmAndPrepareUpdater(transactionRunner);
-  const combinedResult = await confirmAndPrepare(combinedOrderId, combinedRevision);
-  assert.equal(combinedResult.orderId, combinedOrderId);
-  assert.equal(combinedResult.status, "preparing");
-  assert.ok(Number.isSafeInteger(combinedResult.revision));
-  assert.ok(combinedResult.revision > combinedRevision);
-  await assert.rejects(confirmAndPrepare(combinedOrderId, combinedRevision), DineInOrderTransitionConflict);
-  const combinedTracking = await queryCustomerDineInTrackingStatus(listingDb, combinedOrderId, combinedTrackingToken);
-  assert.equal(combinedTracking.status, "preparing");
-  pass("confirm-and-prepare applies both legal steps in one locked write, rejects a stale retry, and updates customer tracking");
   await resetOrders();
 
   // Pin now() to one transaction even if the test crosses Tunis midnight.
@@ -921,7 +872,7 @@ try {
   assert.ok(firstPage.nextCursor);
   assert.equal(firstPage.orders[0].createdAt, listingTime);
   assert.equal(firstPage.orders[0].totalMillimes, 1234);
-  assert.deepEqual(Object.keys(firstPage.orders[0]).sort(), ["createdAt", "customerName", "customerNotes", "items", "orderId", "revision", "status", "tableLabel", "totalMillimes"].sort());
+  assert.deepEqual(Object.keys(firstPage.orders[0]).sort(), ["createdAt", "customerName", "customerNotes", "items", "locked", "orderId", "revision", "session", "status", "tableLabel", "totalMillimes"].sort());
 
   const secondPage = await queryDineInOrderSummaries(listingDb, { limit: 2, status: null, cursor: firstPage.nextCursor });
   assert.deepEqual(secondPage.orders.map((order) => order.orderId), listingIds.slice().reverse().slice(2));

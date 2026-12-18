@@ -4,9 +4,8 @@ import { createRequire } from "node:module"
 
 const { adminEntry, workspace } = createRequire(import.meta.url)("../../../features/admin/navigation.ts")
 
-test("administration entry follows deployment eligibility", () => {
-  assert.equal(adminEntry(true), "/admin/tables")
-  assert.equal(adminEntry(false), "/admin/menu")
+test("administration opens Tables", () => {
+  assert.equal(adminEntry, "/admin/tables")
 })
 
 test("categories belong to Menu and each primary route selects itself", () => {

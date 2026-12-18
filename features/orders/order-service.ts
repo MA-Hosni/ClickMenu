@@ -1,7 +1,6 @@
 import "server-only";
 import { invalidateStaff } from "../realtime/outbox";
 
-import { enabled } from "../realtime/ably";
 import { orderingState } from "../admin/operations/ordering";
 import { ApiError } from "../../lib/api-error";
 import type { DatabaseTransaction } from "../../db/transaction";
@@ -33,12 +32,8 @@ import {
   type TrackingTokenRecovery,
 } from "./tracking-token-recovery";
 
-export type DineInOrderServiceErrorCode =
-  | "idempotency_conflict"
-  | "table_unavailable";
-
 export class DineInOrderServiceError extends Error {
-  constructor(readonly code: DineInOrderServiceErrorCode, message: string) {
+  constructor(readonly code: "idempotency_conflict", message: string) {
     super(message);
     this.name = "DineInOrderServiceError";
   }
@@ -128,11 +123,10 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
     async submit(
       requestValue: unknown,
       idempotencyKey: unknown,
-      chargeNewOrderTable?: (stableTableId: string) => Promise<void>,
-      proof?: CheckoutProof,
+      chargeNewOrderTable: (stableTableId: string) => Promise<void>,
+      proof: CheckoutProof,
     ): Promise<DineInOrderReceipt> {
-      // A caller cannot select the legacy writer on a session-enabled deployment.
-      if (enabled() !== Boolean(proof)) stale();
+      if (!proof) stale();
       // The base hash covers business inputs. Session writes additionally bind
       // the observed QR, claim and browser digest before storing or replaying.
       const identified = identifyDineInOrderRequest(requestValue, idempotencyKey);
@@ -144,16 +138,12 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
         const existing = await persistence.findByIdempotencyKeyHash(
           transaction,
           identified.idempotencyKeyHash,
-          !!proof,
         );
         const qrHash = identified.canonicalRequest.tableTokenHash;
         if (existing) {
-          let requestHash = identified.requestHash;
-          if (proof) {
-            const seat = await lockSeat(transaction, { qrHash });
-            const digest = authorizeReplay(seat, proof, existing.visitId ?? null);
-            requestHash = orderIntent(requestHash, qrHash, proof.claim, digest);
-          }
+          const seat = await lockSeat(transaction, { qrHash });
+          const digest = authorizeReplay(seat, proof, existing.visitId);
+          const requestHash = orderIntent(identified.requestHash, qrHash, proof.claim, digest);
           return recoverExisting(existing, requestHash, identified.idempotencyKeyHash);
         }
 
@@ -161,7 +151,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
         // review updates cannot race price validation; QR edits cannot race the
         // active-token check. Competing updates serialize before this snapshot.
         const storedCatalog = await persistence.lockCatalog(transaction);
-        if (proof && !(await orderingState(transaction, true)).effectiveEnabled)
+        if (!(await orderingState(transaction, true)).effectiveEnabled)
           throw new ApiError("ordering_disabled", 503);
         if (!storedCatalog)
           throw new DineInOrderDomainError("catalog_not_ready", "The saved catalog is not ready for ordering.");
@@ -180,15 +170,8 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           revision: storedCatalog.revision,
         };
 
-        const seat = proof ? await lockSeat(transaction, { qrHash }) : null;
-        const table = seat
-          ? { id: seat.table.id, label: seat.table.label, qrTokenHash: qrHash }
-          : await persistence.lockActiveTable(transaction, qrHash);
-        if (!table)
-          throw new DineInOrderServiceError(
-            "table_unavailable",
-            "This table QR is invalid or inactive.",
-          );
+        const seat = await lockSeat(transaction, { qrHash });
+        const table = { id: seat.table.id, label: seat.table.label, qrTokenHash: qrHash };
 
         const readiness =
           storedCatalog.priceReviewedRevision === storedCatalog.revision &&
@@ -212,11 +195,11 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
         const createdAt = now();
         if (!Number.isSafeInteger(createdAt) || createdAt < 0)
           throw new Error("The order timestamp is invalid.");
-        const binding = seat && proof ? await claimSeat(transaction, seat, proof, createdAt) : null;
+        const binding = await claimSeat(transaction, seat, proof, createdAt);
 
         // Charge only after idempotency and active-table validation, so retries
         // and invalid table capabilities never consume a table's new-order quota.
-        if (chargeNewOrderTable) await chargeNewOrderTable(table.id);
+        await chargeNewOrderTable(table.id);
 
         const id = createOrderId();
         const trackingToken = createToken();
@@ -232,10 +215,8 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           id,
           trackingTokenHash,
           idempotencyKeyHash: identified.idempotencyKeyHash,
-          links: binding?.links,
-          requestHash: proof && binding
-            ? orderIntent(identified.requestHash, qrHash, proof.claim, binding.digest)
-            : identified.requestHash,
+          links: binding.links,
+          requestHash: orderIntent(identified.requestHash, qrHash, proof.claim, binding.digest),
           tableId: table.id,
           tableLabelSnapshot: table.label,
           status: prepared.snapshot.status,
@@ -253,17 +234,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
 
         assertSafeOrderTotals(header.subtotalMillimes, header.totalMillimes);
         const insertedHeader = await persistence.insertOrder(transaction, header);
-        if (!insertedHeader) {
-          if (binding) stale(); // Roll back the speculative claim with the losing insert.
-          // Handles a writer that reached the unique index without taking our
-          // advisory lock. ON CONFLICT DO NOTHING keeps this transaction usable.
-          const winner = await persistence.findByIdempotencyKeyHash(
-            transaction,
-            identified.idempotencyKeyHash,
-          );
-          if (!winner) throw new Error("The order idempotency conflict could not be resolved.");
-          return recoverExisting(winner, identified.requestHash, identified.idempotencyKeyHash);
-        }
+        if (!insertedHeader) stale(); // Roll back the speculative claim with the losing insert.
         if (
           insertedHeader.id !== id ||
           insertedHeader.status !== "pending" ||
@@ -278,7 +249,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           throw new Error("An order must contain at least one item.");
         const items: NewDineInOrderItem[] = prepared.snapshot.items.map((item, index) => ({
           id: createItemId(),
-          visitId: binding?.links.visitId,
+          visitId: binding.links.visitId,
           orderId: id,
           lineNumber: index + 1,
           productIdSnapshot: item.productIdSnapshot,
@@ -317,10 +288,8 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
         )
           throw new Error("The persisted order totals failed verification.");
 
-        if (binding && seat) {
-          await recordOrder(transaction, items, binding.deviceRef, createdAt, binding.action);
-          await invalidateStaff(transaction, binding.links.visitId, (seat.active?.visit.revision ?? 0) + 1);
-        }
+        await recordOrder(transaction, items, binding.deviceRef, createdAt, binding.action);
+        await invalidateStaff(transaction, binding.links.visitId, (seat.active?.visit.revision ?? 0) + 1);
         return {
           orderId: id,
           trackingToken,

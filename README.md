@@ -23,7 +23,7 @@ The package manifest specifies Next.js 16.4.6, React/React DOM 19.3.1, TypeScrip
 5. Initialize the singleton administrator password in a trusted interactive terminal with `npm run admin:password`.
 6. Start development with `npm run dev`.
 
-The committed migrations are for a clean database. They do not migrate legacy account or image data. Order intake defaults to disabled; details and recovery-key requirements are in the runbook.
+Run the visit-based application only on the full five-migration schema. The committed migrations are for a clean database. They do not migrate legacy account or image data. Order intake defaults to disabled; details and recovery-key requirements are in the runbook.
 
 ## Commands
 
@@ -42,7 +42,7 @@ Integration tests use disposable PostgreSQL 17 containers and require Docker. `n
 
 ## Routes
 
-Customer routes are `/`, `/menu`, `/t/[token]`, and `/track/[orderId]`. Only `/t/[token]` establishes table context. Admin routes are `/admin/login`, `/admin/menu`, `/admin/categories`, `/admin/orders`, `/admin/restaurant`, and `/admin/tables`; `/admin` and `/admin/qr` redirect to the menu and tables pages respectively. See [API reference](docs/API_REFERENCE.md) and [project structure](docs/PROJECT_STRUCTURE.md) for details.
+Customer routes are `/`, `/menu`, `/t/[token]`, and `/track/[orderId]`. Only `/t/[token]` establishes table context. Staff sign in at `/admin/login`. Protected destinations include `/admin/tables`, `/admin/orders`, `/admin/menu`, `/admin/categories`, `/admin/restaurant` and `/admin/history`. For authenticated staff, `/admin` redirects to Tables and `/admin/qr` opens table management at `/admin/tables?manage=1`. See [API reference](docs/API_REFERENCE.md) and [project structure](docs/PROJECT_STRUCTURE.md) for details.
 
 ## Deployment
 

@@ -4,7 +4,6 @@ import { restaurantSettings } from "../../../db/schema"
 import type { DatabaseTransaction } from "../../../db/transaction"
 import { checkoutEnabled } from "../../orders/order-intake"
 import { stale } from "../../orders/ownership"
-import { enabled } from "../../realtime/ably"
 import { invalidateStaff } from "../../realtime/outbox"
 import { runStaffCommand } from "./commands"
 import { authorizeStaff } from "../auth/staff"
@@ -13,7 +12,7 @@ export async function orderingState(tx: DatabaseTransaction, lock = false) {
   const query = tx.select({ mode: restaurantSettings.mode, revision: restaurantSettings.revision })
     .from(restaurantSettings).where(eq(restaurantSettings.id, 1))
   const [row] = await (lock ? query.for("share") : query)
-  const deploymentEnabled = enabled() && checkoutEnabled()
+  const deploymentEnabled = checkoutEnabled()
   const savedEnabled = row?.mode === "open"
   return { revision: row ? String(row.revision) : null, savedEnabled, deploymentEnabled,
     effectiveEnabled: deploymentEnabled && savedEnabled }

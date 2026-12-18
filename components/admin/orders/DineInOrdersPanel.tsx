@@ -12,14 +12,12 @@ import DineInOrdersSummary from "./DineInOrdersSummary";
 import { createDineInIdempotencyKey } from "../../../features/storefront/dine-in-order";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
-import { requestDineInOrderCardAction } from "../../../features/admin/dine-in-order-card-actions";
 import type {
   DineInOrderCardActionError,
   DineInOrderCardActionRequest,
 } from "../../../features/admin/dine-in-order-card-actions";
 import {
   createDineInOrdersController,
-  startDineInOrdersAutoRefresh,
 } from "../../../features/admin/dine-in-orders-list";
 import type { DineInOrdersState } from "../../../features/admin/dine-in-orders-list";
 import {
@@ -93,7 +91,6 @@ export default function DineInOrdersPanel() {
   const latestPendingOrderRef = useRef<{ orderId: string; createdAt: string } | null | undefined>(undefined);
   const summaryRetryAt = useRef(0);
   const summaryRequest = useRef(0);
-  const locale = language === "ar" ? "ar-TN" : language === "fr" ? "fr-TN" : "en-TN";
 
   const loadSummary = useCallback(async () => {
     if (summaryRetryAt.current > Date.now()) return summaryRetryAt.current - Date.now();
@@ -169,25 +166,11 @@ export default function DineInOrdersPanel() {
       if (!delay && controller.getSnapshot().backgroundRefreshFailed) throw new Error("Dashboard unavailable");
       return delay;
     };
-    operationalReads?.add(read);
-    const stopAutoRefresh = operationalReads ? () => operationalReads.delete(read) : startDineInOrdersAutoRefresh(
-      async () => { await refreshAll(true); },
-      {
-        startInterval(callback, milliseconds) {
-          const interval = window.setInterval(callback, milliseconds);
-          return () => window.clearInterval(interval);
-        },
-        subscribeVisibility(callback) {
-          document.addEventListener("visibilitychange", callback);
-          return () => document.removeEventListener("visibilitychange", callback);
-        },
-        isVisible: () => document.visibilityState === "visible",
-      },
-    );
+    operationalReads.add(read);
     return () => {
       disposed = true;
       resume?.();
-      stopAutoRefresh();
+      operationalReads.delete(read);
       requests.current++;
       void audioContext.current?.close().catch(() => undefined);
       audioContext.current = null;
@@ -222,7 +205,7 @@ export default function DineInOrdersPanel() {
   async function runCardAction(orderId: string, action: DineInOrderCardActionRequest) {
     if (actionInFlight.current) return;
     const ticket = state.orders.find(order => order.orderId === orderId);
-    if (!ticket || !!ticket.session !== action.session || ticket.locked) return;
+    if (!ticket?.session || ticket.locked) return;
     actionInFlight.current = true;
     setBusyOrderId(orderId);
     try {
@@ -243,50 +226,32 @@ export default function DineInOrdersPanel() {
     const { orderId } = ticket;
     setActionError(null);
     setActionErrorOrderId(null);
-    if (action.session) {
-      const body = JSON.stringify({ ticket: orderId, expectedRevision: String(ticket.revision), ...action.command });
-      try {
-        if (retry.current?.body !== body) retry.current = { body, key: createDineInIdempotencyKey() };
-        const result = await fetch("/api/admin/operations", {
-          method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": retry.current.key },
-          body, signal: AbortSignal.timeout(10000),
-        });
-        if (result.ok) retry.current = null;
-        else {
-          setActionErrorOrderId(orderId);
-          setActionError(result.status === 409 ? "conflict" : result.status === 401 ? "unauthorized" : "unavailable");
-        }
-        await refreshAll();
-      } catch {
+    const body = JSON.stringify({ ticket: orderId, expectedRevision: String(ticket.revision), ...action });
+    try {
+      if (retry.current?.body !== body) retry.current = { body, key: createDineInIdempotencyKey() };
+      const result = await fetch("/api/admin/operations", {
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": retry.current.key },
+        body, signal: AbortSignal.timeout(10000),
+      });
+      if (result.ok) retry.current = null;
+      else {
         setActionErrorOrderId(orderId);
-        setActionError("network");
+        setActionError(result.status === 409 ? "conflict" : result.status === 401 ? "unauthorized" : "unavailable");
       }
-      return;
-    }
-    const result = await requestDineInOrderCardAction(orderId, action.command);
-    if (result.error) {
-      setActionError(result.error);
-      setActionErrorOrderId(orderId);
-      if (result.error === "conflict" || result.error === "notFound") await refreshAll();
-    } else {
-      controller.updateOrderStatus(orderId, result.status, result.revision ?? undefined);
       await refreshAll();
+    } catch {
+      setActionErrorOrderId(orderId);
+      setActionError("network");
     }
   }
 
   const busy = state.loading || state.refreshing || state.backgroundRefreshing;
-  const checkedAt = state.lastCheckedAt === null ? null : new Intl.DateTimeFormat(locale, {
-    hour: "2-digit", minute: "2-digit",
-  }).format(state.lastCheckedAt);
 
   return (
     <>
       <section aria-label={t.dineInOrdersHeading}>
         <div className="flex flex-wrap items-start gap-x-1 mt-1">
           <DineInOrdersSummary summary={summaryError ? null : summary} />
-          {!operationalReads && <span className="my-auto text-[0.8125rem] text-admin-muted">
-            {checkedAt ? t.dineInChecked(checkedAt) : t.dineInCheckedNever}
-          </span>}
           <Button variant="unstyled" type="button"
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-admin-accent hover:bg-admin-paper disabled:opacity-60 [&_svg]:size-5 aria-pressed:bg-admin-quiet-bg"
             aria-pressed={soundEnabled} onClick={toggleSound}
@@ -425,13 +390,7 @@ export default function DineInOrdersPanel() {
         {selectedOrderId && (
           <DineInOrderDetailDrawer
             orderId={selectedOrderId}
-            readOnly={!state.orders.some(order => order.orderId === selectedOrderId && !order.session)}
             latestListStatus={state.orders.find((order) => order.orderId === selectedOrderId)?.status ?? null}
-            onStatusUpdated={(orderId, status) => {
-              controller.updateOrderStatus(orderId, status);
-              void refreshAll();
-            }}
-            onReconcile={() => void refreshAll()}
           />
         )}
       </Sheet>

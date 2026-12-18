@@ -166,6 +166,11 @@ export async function visit({
   )
   await staff.waitForURL("**/admin/tables")
   await expect(staff.locator("[data-service-table]")).toBeVisible()
+  // A staff session cannot use the retired per-order command endpoint.
+  const retired = await staff.request.patch(baseURL + "/api/admin/dine-in/orders/00000000-0000-4000-8000-000000000001", {
+    headers: { origin: baseURL }, data: { status: "confirmed" },
+  })
+  assert.equal(retired.status(), 405)
   step("Staff orders")
   await go(staff, "/admin/orders")
   await expect(button(staff, "Confirm order")).toBeVisible()

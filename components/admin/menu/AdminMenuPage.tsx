@@ -16,8 +16,9 @@ import TndPriceReview from "./TndPriceReview";
 const newId = () => crypto.randomUUID().replaceAll("-", "");
 
 export default function AdminMenuPage({ categoriesFirst = false }: { categoriesFirst?: boolean }) {
-  const { user } = useAdmin();
-  return <MenuWorkspace categoriesFirst={categoriesFirst} key={user ? "admin" : "guest"} />;
+  const { user, loading } = useAdmin();
+  if (loading || !user) return null;
+  return <MenuWorkspace categoriesFirst={categoriesFirst} />;
 }
 
 function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {

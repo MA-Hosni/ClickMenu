@@ -141,7 +141,6 @@ async function start(url) {
     NEXT_TELEMETRY_DISABLED: "1",
     DATABASE_DRIVER: "postgres",
     DATABASE_URL: url,
-    CLICKMENU_V2_ENABLED: "true",
     DINE_IN_ORDER_INTAKE_ENABLED: "true",
     ORDER_TRACKING_RECOVERY_KEY: key(),
     TABLE_QR_RECOVERY_KEY: key(),

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import DineInCheckout from "../../components/customer/ordering/DineInCheckout";
-import { saveDineInCart } from "../../features/storefront/dine-in-order";
-import { cartKey, stepCartQuantity } from "../../lib/cart";
+import { getDineInStorage, readCartSnapshot, saveDineInCart, withDineInTableLock } from "../../features/storefront/dine-in-order";
+import { addToCart, stepCartQuantity } from "../../lib/cart";
 import type { CartItem, Language } from "../../lib/types";
 import { useDineInCheckout } from "../../features/storefront/useDineInCheckout";
 import { postBrowserTestSubmission } from "./checkout-test-transport";
@@ -32,9 +32,18 @@ export default function CheckoutBrowserHarness({ tableToken }: { tableToken: str
     cart,
     setCart,
     storefrontReady: true,
-    sessionCheckout: /^[DEF]/.test(tableToken),
     submitOperation: submitSyntheticOrder,
   });
+
+  const editCart = async (change: (items: CartItem[]) => CartItem[]) => {
+    await withDineInTableLock(tableToken, async () => {
+      const storage = getDineInStorage();
+      if (!storage) return;
+      const { items } = await readCartSnapshot(storage, tableToken);
+      const next = change(items);
+      if (await saveDineInCart(storage, tableToken, next)) setCart(next);
+    }).catch(() => { /* Leave the last saved selection intact on coordination failure. */ });
+  };
 
   return (
     <main dir={language === "ar" ? "rtl" : "ltr"}>
@@ -42,23 +51,12 @@ export default function CheckoutBrowserHarness({ tableToken }: { tableToken: str
         <DishPhoto src={catalog.items[0].image} alt="Synthetic sandwich" />
       </div>
       <p data-testid="pending-state">{checkout.pendingStatus}</p>
-      <button type="button" data-testid="add-test-item" onClick={async () => {
-        const draft = [{
-        itemId: "test-product",
-        optionIds: [],
-        quantity: 1,
-        key: cartKey("test-product"),
-      }];
-        if (/^[DEF]/.test(tableToken)) await saveDineInCart(localStorage, tableToken, draft);
-        setCart(draft);
-      }}>Add synthetic item</button>
-      <button type="button" onClick={async () => {
-        const draft = catalog.items.map(({ id }) => ({
-          itemId: id, optionIds: [], quantity: 1, key: cartKey(id),
-        }));
-        await saveDineInCart(localStorage, tableToken, draft);
-        setCart(draft);
-      }}>Add two products</button>
+      <button type="button" data-testid="add-test-item" onClick={() =>
+        editCart(items => addToCart(items, catalog.items[0]))
+      }>Add synthetic item</button>
+      <button type="button" onClick={() =>
+        editCart(items => catalog.items.reduce((draft, product) => addToCart(draft, product), items))
+      }>Add two products</button>
       <button type="button" data-testid="open-checkout" onClick={() => setOpen(true)}>Open checkout</button>
       <DineInCheckout
         open={open}
@@ -68,7 +66,7 @@ export default function CheckoutBrowserHarness({ tableToken }: { tableToken: str
         language={language}
         catalog={catalog}
         cart={cart}
-        onQuantityChange={(key, step) => setCart(current => stepCartQuantity(current, key, step))}
+        onQuantityChange={(key, step) => editCart(current => stepCartQuantity(current, key, step))}
         onRefreshCatalog={() => {}}
         checkout={checkout}
       />

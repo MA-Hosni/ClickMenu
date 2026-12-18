@@ -104,7 +104,7 @@ export default function DineInOrderTicket({
         <span className="text-admin-muted">{t.dineInOrderTotal}</span>
         <strong className="money text-base">{formatDineInTotal(order.totalMillimes, language)}</strong>
       </div>
-      {!order.locked && <TicketActions key={`${order.revision}:${order.status}`} order={order} {...actions} />}
+      {order.session && !order.locked && <TicketActions key={`${order.revision}:${order.status}`} order={order} {...actions} />}
       {actionError && actions.busyOrderId !== order.orderId && (
         <p className="bg-admin-error-bg p-2 text-admin-error" role="alert">
           {t.dineInOrderUpdateErrors[actionError]}
@@ -131,9 +131,7 @@ function TicketActions({ order, busyOrderId, onAction }: Pick<TicketProps, "orde
   const reject = useRef<HTMLButtonElement>(null);
   const busy = busyOrderId !== null;
   const updating = busyOrderId === order.orderId;
-  const availableActions: ReturnType<typeof getDineInOrderCardActions> = order.session && order.status === "pending"
-    ? ["rejected"]
-    : getDineInOrderCardActions(order.status);
+  const availableActions = getDineInOrderCardActions(order.status);
   const statusActions = availableActions.filter((target): target is "preparing" | "completed" =>
     target === "preparing" || target === "completed");
 
@@ -155,7 +153,7 @@ function TicketActions({ order, busyOrderId, onAction }: Pick<TicketProps, "orde
                 {t.dineInKeepOrder}
               </Button>
               <Button variant="unstyled" className={DESTRUCTIVE} disabled={busy}
-                onClick={() => onAction(order.orderId, { session: !!order.session, command: { status: "rejected" } })}>
+                onClick={() => onAction(order.orderId, { status: "rejected" })}>
                 {t.dineInRejectConfirmed}
               </Button>
             </div>
@@ -169,26 +167,16 @@ function TicketActions({ order, busyOrderId, onAction }: Pick<TicketProps, "orde
             </label>
             <Button variant="unstyled" className={CARD_ACTION_SECONDARY} disabled={busy} onClick={keep}>{t.dineInKeepOrder}</Button>
             <Button variant="unstyled" className={DESTRUCTIVE} disabled={busy || !reason.trim()}
-              onClick={() => onAction(order.orderId, { session: true, command: { status: "cancelled", reason: reason.trim() } })}>
+              onClick={() => onAction(order.orderId, { status: "cancelled", reason: reason.trim() })}>
               {t.dineInCancelConfirmed}
             </Button>
           </div>
         ) : (
           <>
-            {order.session && order.status === "pending" && (
+            {order.status === "pending" && (
               <Button variant="unstyled" className={CARD_ACTION_PRIMARY} disabled={busy}
-                onClick={() => onAction(order.orderId, { session: true, command: { status: "confirmed" } })}>
+                onClick={() => onAction(order.orderId, { status: "confirmed" })}>
                 {updating ? t.dineInOrderUpdating : t.dineInOrderActions.confirmed}
-              </Button>
-            )}
-            {availableActions.includes("confirm_and_prepare") && (
-              <Button variant="unstyled"
-                type="button"
-                className={CARD_ACTION_PRIMARY}
-                disabled={busy}
-                onClick={() => onAction(order.orderId, { session: false, command: { confirmAndPrepareRevision: order.revision } })}
-              >
-                {updating ? t.dineInOrderUpdating : t.dineInOrderConfirmPrepare}
               </Button>
             )}
             {statusActions.map((target) => (
@@ -197,7 +185,7 @@ function TicketActions({ order, busyOrderId, onAction }: Pick<TicketProps, "orde
                 className={CARD_ACTION_PRIMARY}
                 key={target}
                 disabled={busy}
-                onClick={() => onAction(order.orderId, { session: !!order.session, command: { status: target } })}
+                onClick={() => onAction(order.orderId, { status: target })}
               >
                 {updating ? t.dineInOrderUpdating : t.dineInOrderActions[target]}
               </Button>
@@ -208,7 +196,7 @@ function TicketActions({ order, busyOrderId, onAction }: Pick<TicketProps, "orde
                 {t.dineInOrderActions.rejected}
               </Button>
             )}
-            {order.session && !["rejected", "cancelled"].includes(order.status) && (
+            {!["rejected", "cancelled"].includes(order.status) && (
               <Button ref={cancel} variant="unstyled" className={CARD_ACTION_SECONDARY} disabled={busy}
                 onClick={() => setReason("")}>{t.dineInOrderActions.cancelled}</Button>
             )}

@@ -2,13 +2,11 @@ import { withDelivery } from "../../staff-delivery"
 import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requestIsSecure, requireSecureTransport, routeError } from "../../../../lib/api-security"
 import { enforceLimit } from "../../../../lib/rate-limit"
 import { clientIp, postgresRateLimitStore } from "../../../../lib/rate-limit-store"
-import { enabled } from "../../../../features/realtime/ably"
 import { hashTableToken, isRestaurantTableId } from "../../../../features/tables/table-operations"
 import { ownerCommand } from "../../../../features/orders/session"
 
 export const POST = withDelivery(async (request) => {
   try {
-    if (!enabled()) throw new ApiError("not_found", 404)
     requireSecureTransport(request)
     assertSameOrigin(request)
     await enforceLimit(postgresRateLimitStore(), "orderPerIp", "customer-command:" + clientIp(request))

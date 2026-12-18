@@ -9,13 +9,12 @@ import type { CartItem, Catalog, Language } from "../../../lib/types";
 import { formatTndPrice } from "../../../lib/money";
 import { pickText } from "../../../lib/text";
 import {
-  isDineInIntakeUnavailable,
   isTerminalDineInSubmissionError,
   reconcileDineInCart,
 } from "../../../features/storefront/dine-in-order";
 import type { useDineInCheckout } from "../../../features/storefront/useDineInCheckout";
 import { copy } from "../../../features/storefront/i18n/copy";
-import { loadTrackingCapability, trackingLink } from "../../../features/storefront/order-tracking";
+import { trackingLink } from "../../../features/storefront/order-tracking";
 import type { VisitDestination } from "../../../features/storefront/dine-in-order";
 import SessionBill, { useVisitCommand, VisitNavigation } from "./SessionBill";
 import Modal from "../shared/Modal";
@@ -38,7 +37,6 @@ export default function DineInCheckout({
   onRefreshCatalog,
   checkout,
   tableLabel,
-  intakeEnabled = true,
 }: {
   open: boolean;
   destination: VisitDestination;
@@ -54,7 +52,6 @@ export default function DineInCheckout({
   onRefreshCatalog: () => void;
   checkout: ReturnType<typeof useDineInCheckout>;
   tableLabel?: string;
-  intakeEnabled?: boolean;
 }) {
   const inFlight = useRef<{ dismissed: boolean } | null>(null);
   const [restarting, setRestarting] = useState(false);
@@ -125,11 +122,7 @@ export default function DineInCheckout({
             : "";
   const orderingAvailable =
     !ownershipMessage &&
-    checkout.ownership !== "loading" &&
-    !isDineInIntakeUnavailable(
-      checkout.orderingEnabled ?? intakeEnabled,
-      !checkout.ownership && checkout.submitState.kind === "error" ? checkout.submitState.reason : undefined,
-    );
+    checkout.orderingEnabled;
   const errorText =
     checkout.submitState.kind !== "error"
       ? ""
@@ -151,47 +144,11 @@ export default function DineInCheckout({
           "operation-changed": t.dineErrorOperationChanged,
         }[checkout.submitState.reason];
   const canStart =
-    !checkout.ownership ||
     checkout.ownership === "owner" ||
     checkout.ownership === "available" ||
     checkout.ownership === "unowned";
   const terminalError =
     checkout.submitState.kind === "error" && isTerminalDineInSubmissionError(checkout.submitState.reason);
-
-  function tableOrderHistory() {
-    if (checkout.ownership || !checkout.orderHistory.length || typeof window === "undefined") return null;
-    try {
-      const orders = checkout.orderHistory.flatMap((entry) => {
-        const token = loadTrackingCapability(window.localStorage, entry.orderId);
-        return token ? [{ ...entry, token }] : [];
-      });
-      if (!orders.length) return null;
-      return (
-        <section
-          className="grid gap-2.5 border-t border-border px-6 pt-5 pb-6.5"
-          aria-label={t.yourTableOrders}
-        >
-          <h4 className="m-0 text-[0.95rem] font-semibold">{t.yourTableOrders}</h4>
-          <ol className="m-0 grid list-none gap-2 p-0">
-            {orders.map((entry) => (
-              <li key={entry.orderId} className="text-[0.9rem]">
-                <a
-                  className="underline underline-offset-[3px]"
-                  href={`/track/${encodeURIComponent(entry.orderId)}#${entry.token}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t.tableOrderReference} {entry.orderId.slice(0, 8).toUpperCase()}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </section>
-      );
-    } catch {
-      return null;
-    }
-  }
 
   const closeButton = (
     <Button
@@ -252,7 +209,7 @@ export default function DineInCheckout({
   const unknown = pendingStatus === "unknown";
   const canAbandon =
     checkout.ownership === "other" || reason === "ownership-changed" || reason === "idempotency-conflict";
-  const canRecover = Boolean(pending && checkout.ownership && !ownershipMessage);
+  const canRecover = Boolean(pending && !ownershipMessage);
   const blocked = !orderingAvailable && !canRecover;
   const message = ownershipMessage || t.orderingUnavailable;
   const showAccess =
@@ -305,8 +262,7 @@ export default function DineInCheckout({
         {showAccess && (
           <div className="mx-4 mt-4 bg-primary-tint px-4 py-3 text-[0.95rem]">
             <p role="status">{checkout.ownership === "other" && checkout.privateReceipt ? t.visitPrivateReceipt : message}</p>
-            {checkout.ownership &&
-              (!received ||
+            {              (!received ||
                 checkout.ownership === "changed" ||
                 (!checkout.session && checkout.ownership !== "loading")) && (
                 <Button
@@ -335,7 +291,6 @@ export default function DineInCheckout({
               checkout={checkout}
               onContinue={canStart ? orderSomethingElse : undefined}
             />
-            {checkout.ownership !== "other" && tableOrderHistory()}
           </>
         ) : unknown ? (
           <section className="grid gap-4 p-5">
@@ -358,13 +313,6 @@ export default function DineInCheckout({
         ) : received ? (
           <section className="grid gap-4 p-5">
             <p role="status">{t.dineReceiptAcknowledgedElsewhere}</p>
-            {!checkout.ownership && checkout.completedOrderId && (
-              <p>
-                {t.dineOrderIdLabel}{" "}
-                <bdi dir="ltr">{checkout.completedOrderId.slice(0, 8).toUpperCase()}</bdi>
-              </p>
-            )}
-            {tableOrderHistory()}
             {continueButton}
           </section>
         ) : sending || pending ? (
@@ -461,7 +409,6 @@ export default function DineInCheckout({
             <ShoppingBag size={36} strokeWidth={1.25} />
             <h3 className="text-3xl">{orderingAvailable ? t.empty : t.cartEmpty}</h3>
             {orderingAvailable && <p className="text-muted-foreground">{t.emptyText}</p>}
-            {tableOrderHistory()}
             <Button className="min-h-12 rounded-full px-6 text-base" onClick={onClose}>
               {t.continue}
             </Button>

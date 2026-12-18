@@ -92,7 +92,7 @@ Signed CSS gap between last /admin link bottom and fixed top (viewport bottom wh
 
 ## Integrated journeys and scenarios
 
-[Settlement](../../../tests/integration/settlement.mjs) · [Operations](../../../tests/integration/operations.mjs) · [Rounds](../../../tests/integration/rounds.mjs) · [Ownership](../../../tests/integration/ownership.mjs) · [Transitions](../../../tests/integration/processing.mjs) · [Disabled stages](../../../tests/integration/migration-stages.mjs)
+[Settlement](../../../tests/integration/settlement.mjs) · [Operations](../../../tests/integration/operations.mjs) · [Rounds](../../../tests/integration/rounds.mjs) · [Ownership](../../../tests/integration/ownership.mjs) · [Transitions](../../../tests/integration/processing.mjs) · [Disabled stages](https://github.com/MA-Hosni/ClickMenu/blob/3a30e9ca0e79374c746f797bf6c4520a141cea7a/tests/integration/migration-stages.mjs)
 
 | Journey | Status | What crossed a real boundary |
 |---|---|---|

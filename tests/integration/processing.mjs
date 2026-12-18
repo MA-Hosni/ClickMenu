@@ -76,11 +76,6 @@ export async function checkProcessing({query, post: send, tables, race, staff, c
     const unauthorized = await post(processOrder, reject, cookie)
     assert.equal(unauthorized.status,401)
     assert.deepEqual(await unauthorized.json(),{error:"authentication_required"})
-    process.env.CLICKMENU_V2_ENABLED = "false"
-    const disabledRoute = await staffPost(reject)
-    assert.equal(disabledRoute.status,404)
-    assert.deepEqual(await disabledRoute.json(),{error:"not_found"})
-    process.env.CLICKMENU_V2_ENABLED = "true"
     // Only the framework's post-response callback may contact the transport.
     const deferred = async (command, fail) => {
       const publish = globalThis.fetch

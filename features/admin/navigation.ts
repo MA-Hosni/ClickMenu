@@ -1,6 +1,4 @@
-export function adminEntry(operations: boolean) {
-  return operations ? "/admin/tables" : "/admin/menu"
-}
+export const adminEntry = "/admin/tables"
 
 export function workspace(section: string) {
   switch (section) {

@@ -8,7 +8,6 @@ import { sha256 } from "../../../lib/crypto"
 import { hashIdempotencyKey } from "../../orders/crypto"
 import { authorizeStaff } from "../auth/staff"
 import { recordActivity } from "./activity"
-import { enabled } from "../../realtime/ably"
 
 type Outcome = { unchanged?: boolean; resourceId: string; revision: number; status: 200 | 201 | 202 }
 type Command = {
@@ -38,7 +37,6 @@ export async function runCommand(
   namespace: string,
   authorize: (tx: DatabaseTransaction) => Promise<{ actorScope: string; deviceRef: string; actorKind: string }>
 ) {
-  if (!enabled()) throw new ApiError("not_found", 404)
   const keyDigest = hashIdempotencyKey(command.key)
   if (!keyDigest || (command.reason && [...command.reason].length > 500))
     throw new ApiError("invalid_request", 400)

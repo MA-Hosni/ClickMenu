@@ -2,7 +2,6 @@ import { withDatabaseTransaction } from "../../../../db/transaction"
 import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requestIsSecure, requireSecureTransport, routeError } from "../../../../lib/api-security"
 import { enforceLimit } from "../../../../lib/rate-limit"
 import { clientIp, postgresRateLimitStore } from "../../../../lib/rate-limit-store"
-import { enabled } from "../../../../features/realtime/ably"
 import { hashTableToken } from "../../../../features/tables/table-operations"
 import { hashIdempotencyKey } from "../../../../features/orders/crypto"
 import { readBill } from "../../../../features/orders/session"
@@ -11,7 +10,6 @@ import { lockSeat, observeSeat } from "../../../../features/orders/ownership"
 
 export async function POST(request: Request) {
   try {
-    if (!enabled()) throw new ApiError("not_found", 404)
     requireSecureTransport(request)
     assertSameOrigin(request)
     const store = postgresRateLimitStore()

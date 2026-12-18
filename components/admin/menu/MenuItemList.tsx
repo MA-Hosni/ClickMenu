@@ -42,7 +42,6 @@ export default function MenuItemList({
     uiLanguage,
     t,
     updateCatalog,
-    operationalReads,
     saving,
     saveUncertain,
     dirty,
@@ -61,7 +60,7 @@ export default function MenuItemList({
   }
 
   const copy = t.menuWorkspace;
-  const immediate = Boolean(operationalReads) && !dirty;
+  const immediate = !dirty;
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 pb-1">

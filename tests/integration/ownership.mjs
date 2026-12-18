@@ -35,15 +35,23 @@ export async function checkOwnership(query, staff, profile, counter, config) {
   }
   const send = (browser, overrides = {}) => post(checkout, { ...body, claim: browser.claim, ...overrides }, browser.cookie, browser.key)
   const count = async name => (await query("SELECT count(*)::int n FROM " + name)).rows[0].n
-  process.env.CLICKMENU_V2_ENABLED = "false"
-  assert.equal((await post(context, { tableToken })).status, 404)
-  assert.equal((await post(reset, {}, staff)).status, 404)
-  process.env.CLICKMENU_V2_ENABLED = "true"
   const { checkSettings } = await import("./operations.mjs")
   const control = await checkSettings({ query, staff, counter, key, post, observe, send, config })
   const [a, b] = await Promise.all([observe(), observe()])
   assert.equal((await post(checkout, body)).status, 400)
   assert.equal((await observe(a.cookie)).claim, a.claim)
+  for (const old of [undefined, "true", "false"]) {
+    if (old === undefined) delete process.env.CLICKMENU_V2_ENABLED
+    else process.env.CLICKMENU_V2_ENABLED = old
+    const same = await observe(a.cookie)
+    assert.equal(same.claim, a.claim)
+    assert.equal(same.orderingEnabled, true)
+    assert.equal((await post(checkout, body)).status, 400)
+  }
+  delete process.env.CLICKMENU_V2_ENABLED
+  delete process.env.DINE_IN_ORDER_INTAKE_ENABLED
+  assert.equal((await send(a)).status, 503)
+  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true"
   assert.equal((await send({ ...a, cookie: a.cookie.split("=")[0] + "=" + key() })).status, 409)
   assert.equal((await send({ ...a, cookie: "" })).status, 409)
   process.env.DINE_IN_ORDER_INTAKE_ENABLED = "false"
@@ -114,9 +122,6 @@ export async function checkOwnership(query, staff, profile, counter, config) {
   assert.deepEqual(await (await send(winner)).json(), receipt)
   assert.equal((await send({ ...winner, cookie: loser.cookie })).status, 409)
   assert.equal((await send(winner, { notes: "changed" })).status, 409)
-  const { updateDineInOrderStatus, confirmAndPrepareDineInOrder } = load("../../features/orders/order-status-store.ts")
-  assert.equal(await updateDineInOrderStatus(receipt.orderId, "confirmed"), null)
-  assert.equal(await confirmAndPrepareDineInOrder(receipt.orderId, receipt.createdAt), null)
   await assert.rejects(tables.update(table.id, { isActive: false }), /changed/)
   const held = (await query(`SELECT o.total_millimes, i.line_subtotal_millimes, i.quantity, f.quantity AS units
     FROM dine_in_orders o JOIN dine_in_order_items i ON o.id=i.order_id AND o.visit_id=i.visit_id

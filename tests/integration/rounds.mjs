@@ -144,7 +144,7 @@ export async function checkRounds({ query, post, tables, race, staff, key, conte
   const { createDineInOrderService } = load("../../features/orders/order-service.ts")
   const { postgresDineInOrderPersistence } = load("../../features/orders/order-persistence.ts")
   const at = time => createDineInOrderService(postgresDineInOrderPersistence, { now: () => time })
-    .submit({ tableToken, items }, key(), undefined, { cookie, claim, secure: cookie.startsWith("__Host-") })
+    .submit({ tableToken, items }, key(), async () => {}, { cookie, claim, secure: cookie.startsWith("__Host-") })
   const tieTime = lastPage.rounds[0].time + 1000
   await at(tieTime)
   const before = (await read(cookie, 1)).session.rounds[1]

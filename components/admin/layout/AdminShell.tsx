@@ -14,11 +14,9 @@ type AdminSection = (typeof sections)[number]
 
 export default function AdminShell({
   children,
-  sessionSync,
   realtime,
 }: {
   children: ReactNode
-  sessionSync: boolean
   realtime: boolean
 }) {
   const pathname = usePathname()
@@ -47,7 +45,7 @@ export default function AdminShell({
       )}
       <div className="min-w-0">
         <AdminHeader authenticated={!!authenticated} />
-        {sessionSync && authenticated && (
+        {authenticated && (
           <SessionSync
             realtime={realtime}
             orders={section === "orders"}

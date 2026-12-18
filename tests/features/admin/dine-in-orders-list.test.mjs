@@ -8,7 +8,6 @@ const {
   createDineInOrdersController,
   formatDineInTotal,
   parseDineInCreatedAt,
-  startDineInOrdersAutoRefresh,
 } = requireTs("../../../features/admin/dine-in-orders-list.ts");
 const { DINE_IN_ORDERS_COPY } = requireTs("../../../features/admin/i18n/dine-in-orders-copy.ts");
 
@@ -204,59 +203,6 @@ describe("normalized dine-in orders list state", () => {
     });
   });
 
-  it("polls every 30 seconds only while visible, refreshes on visibility, and cleans up", async () => {
-    let intervalCallback;
-    let visibilityCallback;
-    let visible = false;
-    let intervalStopped = 0;
-    let visibilityStopped = 0;
-    let calls = 0;
-    const first = deferred();
-    const second = deferred();
-    const stop = startDineInOrdersAutoRefresh(() => {
-      calls += 1;
-      return calls === 1 ? first.promise : second.promise;
-    }, {
-      startInterval(callback, milliseconds) {
-        assert.equal(milliseconds, 30_000);
-        intervalCallback = callback;
-        return () => { intervalStopped += 1; };
-      },
-      subscribeVisibility(callback) {
-        visibilityCallback = callback;
-        return () => { visibilityStopped += 1; };
-      },
-      isVisible: () => visible,
-    });
-
-    intervalCallback();
-    assert.equal(calls, 0);
-    visible = true;
-    visibilityCallback();
-    assert.equal(calls, 1);
-    intervalCallback();
-    assert.equal(calls, 1);
-    visible = false;
-    visibilityCallback();
-    visible = true;
-    visibilityCallback();
-    first.resolve();
-    await first.promise;
-    await Promise.resolve();
-    await Promise.resolve();
-    assert.equal(calls, 2);
-    intervalCallback();
-    assert.equal(calls, 2);
-    stop();
-    stop();
-    second.resolve();
-    await second.promise;
-    visibilityCallback();
-    assert.equal(calls, 2);
-    assert.equal(intervalStopped, 1);
-    assert.equal(visibilityStopped, 1);
-  });
-
   it("merges background first-page updates and new orders without dropping loaded pages or cursor", async () => {
     let requestCount = 0;
     const first = row();
@@ -298,50 +244,6 @@ describe("normalized dine-in orders list state", () => {
     assert.equal(controller.getSnapshot().backgroundRefreshFailed, true);
     assert.equal(controller.getSnapshot().error, false);
     assert.equal(controller.getSnapshot().nextCursor, "cursor-first");
-  });
-
-  it("removes a locally updated order that no longer matches the active status filter", async () => {
-    const controller = createDineInOrdersController(async () => response(page([row()], "cursor-first")));
-    await controller.start();
-    await controller.setView("finished");
-    controller.updateOrderStatus(row().orderId, "confirmed");
-    assert.deepEqual(controller.getSnapshot().orders, []);
-    assert.equal(controller.getSnapshot().view, "finished");
-    assert.equal(controller.getSnapshot().nextCursor, "cursor-first");
-  });
-
-  it("preserves a newer status update when an older background response arrives", async () => {
-    const poll = deferred();
-    let requestCount = 0;
-    const controller = createDineInOrdersController(async () => {
-      requestCount += 1;
-      if (requestCount === 1) return response(page([row()]));
-      return poll.promise;
-    });
-    await controller.start();
-    const background = controller.refresh({ background: true });
-    controller.updateOrderStatus(row().orderId, "confirmed");
-    poll.resolve(response(page([row()])));
-    await background;
-    assert.equal(controller.getSnapshot().orders[0].status, "confirmed");
-  });
-
-  it("does not reinsert a filtered order from a load-more response older than its status update", async () => {
-    const nextPage = deferred();
-    let requestCount = 0;
-    const controller = createDineInOrdersController(async () => {
-      requestCount += 1;
-      if (requestCount <= 2) return response(page([row()], "cursor-next"));
-      return nextPage.promise;
-    });
-    await controller.start();
-    await controller.setView("finished");
-    const loadingMore = controller.loadMore();
-    controller.updateOrderStatus(row().orderId, "confirmed");
-    nextPage.resolve(response(page([row()])));
-    await loadingMore;
-    assert.deepEqual(controller.getSnapshot().orders, []);
-    assert.equal(controller.getSnapshot().nextCursor, null);
   });
 
   it("ignores an old background result after the active filter changes", async () => {

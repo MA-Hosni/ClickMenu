@@ -11,7 +11,7 @@ import {
 } from "../../../lib/api-security"
 import { enforceLimit } from "../../../lib/rate-limit"
 import { clientIp, postgresRateLimitStore } from "../../../lib/rate-limit-store"
-import { enabled, staffGrant } from "../../realtime/ably"
+import { staffGrant } from "../../realtime/ably"
 import { authorizeStaff, changeCredentials, listActivity, listSessions } from "./staff"
 import { clearedSessionCookie, readSessionToken } from "./session"
 
@@ -20,7 +20,6 @@ type Action = "sessions" | "activity" | "change-password" | "revoke-all" | "gran
 export function staffHandler(action: Action) {
   return async (request: Request) => {
     try {
-      if (!enabled()) throw new ApiError("not_found", 404)
       requireSecureTransport(request)
       const cookie = request.headers.get("cookie")
       if (!readSessionToken(cookie)) throw new ApiError("authentication_required", 401)

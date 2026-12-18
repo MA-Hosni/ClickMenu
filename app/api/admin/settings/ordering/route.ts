@@ -1,5 +1,4 @@
 import { changeOrdering, orderingState } from "../../../../../features/admin/operations/ordering"
-import { enabled } from "../../../../../features/realtime/ably"
 import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requireSecureTransport } from "../../../../../lib/api-security"
 import { enforceLimit } from "../../../../../lib/rate-limit"
 import { clientIp, postgresRateLimitStore } from "../../../../../lib/rate-limit-store"
@@ -14,7 +13,6 @@ export const GET = staffRead(async (tx, params) => {
 
 export const POST = withDelivery(async request => {
   try {
-    if (!enabled()) throw new ApiError("not_found", 404)
     requireSecureTransport(request)
     assertSameOrigin(request)
     await enforceLimit(postgresRateLimitStore(), "orderPerIp", "staff-operations:" + clientIp(request))

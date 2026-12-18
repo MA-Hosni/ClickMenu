@@ -21,7 +21,7 @@ test("only explicitly enabled production builds expose public settings and one a
       [{ SENTRY_DSN: dsn.replace(".io", ".io.invalid") }, false], [{}, true],
     ]) {
       process.env = { NODE_ENV: "production", VERCEL_ENV: "production", VERCEL_GIT_COMMIT_SHA: release,
-        CLICKMENU_V2_ENABLED: "true", REALTIME_ENABLED: "true",
+        REALTIME_ENABLED: "true",
         SENTRY_ENABLED: "true", SENTRY_DSN: dsn, SENTRY_AUTH_TOKEN: "CANARY", ...overrides }
       delete requireTs.cache[path]
       const config = requireTs(path).default

@@ -15,7 +15,6 @@ export default function RestaurantPage() {
     loading,
     catalog,
     saved,
-    operationalReads,
     updateCatalog,
     clearNotice,
     t,
@@ -80,7 +79,7 @@ export default function RestaurantPage() {
   return (
     <div className="mx-auto max-w-[960px] pb-[env(safe-area-inset-bottom)] text-sm leading-relaxed [overflow-wrap:anywhere]">
       <h1 className="-mt-2 mb-3 font-sans text-xl font-semibold tracking-tight sm:text-2xl">{copy.title}</h1>
-      {operationalReads && <Ordering />}
+      <Ordering />
       {catalogUnavailable ? (
         <CatalogFeedback restaurant />
       ) : (

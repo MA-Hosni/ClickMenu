@@ -32,7 +32,7 @@ type CatalogUpdater = (current: Catalog) => Catalog;
 interface AdminContextValue {
   editorExitRef: React.RefObject<((target: string) => void) | null>;
   ordering: ReturnType<typeof createOrderingControl>;
-  operationalReads: Set<() => Promise<number>> | null;
+  operationalReads: Set<() => Promise<number>>;
   pendingAvailability: (id: string) => boolean | undefined;
   markAvailabilityEdit: (id: string, edited: boolean) => void;
   quickAvailability: (id: string, available: boolean) => Promise<void>;
@@ -66,10 +66,10 @@ interface AdminContextValue {
 
 const AdminContext = createContext<AdminContextValue | null>(null);
 
-export function AdminProvider({ children, operations = false }: { children: ReactNode; operations?: boolean }) {
+export function AdminProvider({ children }: { children: ReactNode }) {
   const editorExitRef = useRef<((target: string) => void) | null>(null);
   const [ordering] = useState(() => createOrderingControl(createDineInIdempotencyKey));
-  const [operationalReads] = useState(() => operations ? new Set<() => Promise<number>>() : null);
+  const [operationalReads] = useState(() => new Set<() => Promise<number>>());
   const quickRetry = useRef<{ body: string; key: string } | null>(null);
   // Comparing booleans alone loses an edit that toggles back to the starting value.
   const quick = useRef<{ product: string; edited: boolean } | null>(null);
@@ -202,7 +202,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
   const clearNotice = useCallback(() => setNotice(""), []);
 
   const quickAvailability = useCallback(async (product: string, available: boolean) => {
-    if (!operationalReads || dirty || saveInProgress.current || uncertainSave.current) return;
+    if (!user || dirty || saveInProgress.current || uncertainSave.current) return;
     const body = JSON.stringify({ product, available, expectedRevision: String(saved.revision) });
     const pending = { product, edited: false };
     quick.current = pending;
@@ -233,7 +233,7 @@ export function AdminProvider({ children, operations = false }: { children: Reac
       saveInProgress.current = false;
       setSaving(false);
     }
-  }, [dirty, operationalReads, saved, t]);
+  }, [dirty, user, saved, t]);
 
   const saveCatalog = useCallback(async ({ checkOnly = false } = {}) => {
     if (saveInProgress.current || (checkOnly && !uncertainSave.current)) return;

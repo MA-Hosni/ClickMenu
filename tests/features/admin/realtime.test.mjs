@@ -7,7 +7,6 @@ import "../../support/register-types.mjs"
 const load = createRequire(import.meta.url)
 const { staffGrant, realtimeConfig, publish } = load("../../../features/realtime/ably.ts")
 const { reconcile } = load("../../../features/realtime/reconcile.ts")
-const { isDineInOrderIntakeEnabled } = load("../../../features/orders/order-intake.ts")
 const config = load("../../../next.config.ts").default
 const secret = randomBytes(32).toString("base64")
 const event = { type: "sessions.changed", aggregateId: "sessions", version: "4", id: "event" }
@@ -16,7 +15,6 @@ beforeEach(() => {
   Object.assign(process.env, {
     ABLY_API_KEY: "app.key:" + secret,
     ABLY_CHANNEL_NAMESPACE: "test",
-    CLICKMENU_V2_ENABLED: "true",
     REALTIME_ENABLED: "true",
     VERCEL_ENV: "preview",
   })
@@ -41,24 +39,24 @@ it("issues signed expiring subscribe-only staff grants with isolated environment
   assert.notEqual(staffGrant(601000, 1000).channel, channel)
 })
 
-it("fails closed on invalid credentials, namespace or flags and prevents QR-only intake after cutover", () => {
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true"
-  assert.equal(isDineInOrderIntakeEnabled(), false)
+it("fails closed on invalid credentials, namespace or missing provider opt-in", () => {
+  const enabled = process.env.REALTIME_ENABLED
+  delete process.env.REALTIME_ENABLED
+  assert.throws(() => staffGrant(Date.now() + 60000), { status: 503 })
+  process.env.REALTIME_ENABLED = enabled
   for (const [key, value] of [
     ["ABLY_API_KEY", ""],
     ["ABLY_API_KEY", "fake"],
     ["ABLY_CHANNEL_NAMESPACE", "*"],
     ["REALTIME_ENABLED", ""],
     ["REALTIME_ENABLED", "1"],
-    ["CLICKMENU_V2_ENABLED", "false"],
+    ["REALTIME_ENABLED", "false"],
   ]) {
     const original = process.env[key]
     process.env[key] = value
     assert.throws(() => staffGrant(Date.now() + 60000), { status: 503 })
     process.env[key] = original
   }
-  process.env.CLICKMENU_V2_ENABLED = "false"
-  assert.equal(isDineInOrderIntakeEnabled(), true)
 })
 
 it("restricts the WebSocket exception to enabled admin documents", async () => {

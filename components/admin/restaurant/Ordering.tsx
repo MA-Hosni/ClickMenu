@@ -16,7 +16,6 @@ export default function Ordering() {
   const trigger = useRef<HTMLButtonElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (!operationalReads) return
     operationalReads.add(ordering.refresh)
     const timer = setTimeout(ordering.refresh, 0)
     return () => {
