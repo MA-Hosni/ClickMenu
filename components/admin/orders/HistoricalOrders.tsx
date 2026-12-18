@@ -9,12 +9,11 @@ import {
   createHistoricalOrdersArchiveController,
   isHistoricalArchiveFilterEmpty,
 } from "../../../features/admin/historical-orders-archive";
-import type { HistoricalOrderRecord } from "../../../features/admin/historical-orders-archive";
 import { formatDineInTotal } from "../../../features/admin/dine-in-orders-list";
 import type { DineInOrderSummary } from "../../../features/admin/dine-in-orders-list";
 import { Input } from "../../ui/input";
 
-/** The status colour of a preserved order, matching the live board. */
+/** The status colour of an archived ticket, matching the live board. */
 const STATUS_TEXT: Record<DineInOrderSummary["status"], string> = {
   pending: "text-admin-attention-ink",
   confirmed: "text-admin-accent",
@@ -24,11 +23,13 @@ const STATUS_TEXT: Record<DineInOrderSummary["status"], string> = {
   cancelled: "text-admin-off",
 };
 
-export default function HistoricalOrders() {
-  return <><NormalizedOrders /><PreservedOrders /></>;
-}
-
-export function NormalizedOrders({fetcher,standalone=false}: {fetcher?: typeof fetch;standalone?:boolean}) {
+export default function HistoricalOrders({
+  fetcher,
+  standalone = false,
+}: {
+  fetcher?: typeof fetch;
+  standalone?: boolean;
+}) {
   const { user } = useAdmin();
   const { t, language } = useAdminCopy();
   const [controller] = useState(() => createHistoricalOrdersArchiveController(fetcher));
@@ -74,19 +75,19 @@ export function NormalizedOrders({fetcher,standalone=false}: {fetcher?: typeof f
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <label className="inline-flex items-center gap-1.75 text-admin-muted text-[0.75rem]">
+        <label className="inline-flex max-w-full flex-wrap items-center gap-1.75 text-admin-muted text-[0.75rem]">
           <span>{t.historicalOrdersFrom}</span>
           <Input
-            className="min-h-10 px-2.5 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
+            className="min-h-10 min-w-0 max-w-full px-2.5 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
             type="date"
             value={fromDate}
             onChange={(event) => setFromDate(event.target.value)}
           />
         </label>
-        <label className="inline-flex items-center gap-1.75 text-admin-muted text-[0.75rem]">
+        <label className="inline-flex max-w-full flex-wrap items-center gap-1.75 text-admin-muted text-[0.75rem]">
           <span>{t.historicalOrdersTo}</span>
           <Input
-            className="min-h-10 px-2.5 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
+            className="min-h-10 min-w-0 max-w-full px-2.5 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
             type="date"
             value={toDate}
             onChange={(event) => setToDate(event.target.value)}
@@ -135,12 +136,12 @@ export function NormalizedOrders({fetcher,standalone=false}: {fetcher?: typeof f
             const validDate = !Number.isNaN(placed.getTime());
             return (
               <li className="pt-4.5 pr-0 pb-4.5 pl-0 text-[0.8125rem] border-b border-admin-line" key={order.orderId}>
-                <div className="flex justify-between gap-4">
+                <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
                   <strong className="block text-[0.875rem] font-medium">
                     {t.dineInTable(order.tableLabel)}
                     {order.customerName?.trim() ? ` · ${order.customerName.trim()}` : ""}
                   </strong>
-                  <div className="text-end tabular-nums">
+                  <div className="ms-auto text-end tabular-nums">
                     <span
                       className={`block mt-0.75 text-[0.8125rem] font-semibold whitespace-nowrap ${STATUS_TEXT[order.status]}`}
                     >
@@ -155,12 +156,12 @@ export function NormalizedOrders({fetcher,standalone=false}: {fetcher?: typeof f
                 </div>
                 <ul className="mt-3 mb-0 p-0 list-none">
                   {order.items.map((item, index) => (
-                    <li className="flex justify-between gap-4 py-0.75 tabular-nums" key={index}>
+                    <li className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-0.75 tabular-nums" key={index}>
                       <span>
                         {t.dineInOrderQuantity(item.quantity)} {item.productName}
                         {item.options.length ? ` (${item.options.join(", ")})` : ""}
                       </span>
-                      <strong>{formatDineInTotal(item.lineTotalMillimes, language)}</strong>
+                      <strong className="ms-auto">{formatDineInTotal(item.lineTotalMillimes, language)}</strong>
                     </li>
                   ))}
                 </ul>
@@ -194,68 +195,6 @@ export function NormalizedOrders({fetcher,standalone=false}: {fetcher?: typeof f
           {state.loadingMore ? t.dineInOrdersLoadingMore : t.dineInOrdersLoadMore}
         </Button>
       )}
-
     </section>
-  );
-}
-
-export function PreservedOrders({fetcher=fetch,standalone=false}:{fetcher?:typeof fetch; standalone?:boolean}){
-  const {user,t,uiLanguage}=useAdmin();
-  const [preserved,setPreserved]=useState<HistoricalOrderRecord[] | null>(null);
-  const [failed,setFailed]=useState(false);
-  const [attempt,setAttempt]=useState(0);
-  useEffect(()=>{
-    if(!user)return;
-    const controller=new AbortController();
-    fetcher("/api/admin/orders",{cache:"no-store",signal:controller.signal})
-      .then(async response=>{
-        if(!response.ok)throw new Error();
-        const {orders}=await response.json();
-        if(!Array.isArray(orders))throw new Error();
-        if(!controller.signal.aborted)setPreserved(orders);
-      })
-      .catch(()=>{if(!controller.signal.aborted)setFailed(true)});
-    return ()=>controller.abort();
-  },[user,attempt,fetcher]);
-  const time=new Intl.DateTimeFormat(uiLanguage+"-TN",{dateStyle:"medium",timeStyle:"short",...(standalone?{timeZone:"Africa/Tunis"}:{})});
-  if(!user)return null;
-  if(standalone && failed)return <div role="alert">{t.historicalOrdersError} <Button variant="outline" onClick={()=>{setFailed(false);setAttempt(n=>n+1)}}>{t.dineInOrdersRetry}</Button></div>
-  if(!preserved?.length)return standalone?<p role="status">{preserved?t.history.noLegacy:t.history.loading}</p>:null;
-  return (
-        <section className="mt-7.5 pt-5 border-t border-admin-line" aria-label={t.historicalOrdersPreservedHeading}>
-          <h3 className="mt-0 mb-1.5 text-[1rem] font-semibold">{t.historicalOrdersPreservedHeading}</h3>
-          <p className="my-4.5 text-admin-muted text-[0.8125rem] leading-[1.65]">{t.historicalOrderReadOnly}</p>
-          <ol className="m-0 p-0 list-none">
-            {preserved.map((order) => {
-              const placed = new Date(order.createdAt);
-              const validDate = !Number.isNaN(placed.getTime());
-              return (
-                <li className="pt-4.5 pr-0 pb-4.5 pl-0 text-[0.8125rem] border-b border-admin-line" key={order.id}>
-                  <div className="flex justify-between gap-4">
-                    <strong className="block text-[0.875rem] font-medium">{order.name || t.historicalOrder}</strong>
-                    <div className="text-end tabular-nums">
-                      {validDate && (
-                        <time className="block mt-0.75 text-[0.8125rem] text-admin-muted" dateTime={placed.toISOString()}>
-                          {time.format(placed)}
-                        </time>
-                      )}
-                    </div>
-                  </div>
-                  <ul className="mt-3 mb-0 p-0 list-none">
-                    {order.lines.map((line, index) => (
-                      <li className="flex justify-between gap-4 py-0.75 tabular-nums" key={index}>
-                        <span>
-                          {line.quantity} × {line.name}
-                          {line.options.length ? ` (${line.options.join(", ")})` : ""}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {order.notes && <p className="mt-2 mb-0 text-admin-muted leading-normal">{order.notes}</p>}
-                </li>
-              );
-            })}
-          </ol>
-        </section>
   );
 }

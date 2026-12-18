@@ -2,17 +2,17 @@
 
 import { useCallback, useState } from "react"
 import { useAdmin } from "@/features/admin/AdminProvider"
-import { NormalizedOrders, PreservedOrders } from "../orders/HistoricalOrders"
+import HistoricalOrders from "../orders/HistoricalOrders"
 import Sessions from "./Sessions"
 import { useStaffRead } from "./reads"
 
 export default function HistoryPage() {
   const { user, loading, t } = useAdmin()
   const [expired, setExpired] = useState(false)
-  const [source, setSource] = useState("sessions")
+  const [source, setSource] = useState<"sessions" | "tickets">("sessions")
   const expire = useCallback(() => {
     setExpired(true)
-    // A soft navigation can reuse a stale staff provider and bounce login back to Menu.
+    // A soft navigation can reuse a stale staff provider and bounce login back to Tables.
     window.location.replace("/admin/login")
   }, [])
   const read = useStaffRead(expire)
@@ -30,19 +30,16 @@ export default function HistoryPage() {
           className="min-h-11 max-w-full rounded-md border border-admin-control bg-admin-surface px-2 font-medium"
           aria-label={h.source}
           value={source}
-          onChange={(e) => setSource(e.target.value)}
+          onChange={(e) => setSource(e.target.value === "tickets" ? "tickets" : "sessions")}
         >
           <option value="sessions">{h.sessions}</option>
           <option value="tickets">{h.tickets}</option>
-          <option value="legacy">{h.legacy}</option>
         </select>
       </header>
       {source === "sessions" ? (
         <Sessions read={read} />
-      ) : source === "tickets" ? (
-        <NormalizedOrders standalone fetcher={archiveRead} />
       ) : (
-        <PreservedOrders fetcher={archiveRead} standalone />
+        <HistoricalOrders standalone fetcher={archiveRead} />
       )}
     </div>
   )

@@ -16,8 +16,8 @@ No new table stores summary totals. Active assignment, orders, line snapshots an
 | menu_images | Opaque image ID, owning catalog, unique server-generated object key, validated content type and size, lifecycle status, hashed upload idempotency key, content SHA-256, lifecycle timestamps, and cleanup attempts |
 | image_upload_capacity | Per-catalog quota row; `image_count` constrained to 0–300 and counts every image lifecycle row |
 | restaurant_tables | Random internal ID, case-insensitively unique label, unique SHA-256 QR token hash, QR version, latest rotation idempotency hash and encrypted recovery token, active state, created/updated timestamps |
-| orders | Legacy source table: order ID, legacy partition key, creation time, serialized JSON payload; retained for compatibility |
-| legacy_orders_archive | Copy of legacy order ID, original storage key as historical provenance, creation time, and exact JSON payload |
+| orders | Legacy source table: order ID, legacy partition key, creation time, serialized JSON payload; no application reader |
+| legacy_orders_archive | Historical structure for legacy order ID, original storage key as historical provenance, creation time, and exact JSON payload |
 | dine_in_orders | New normalized dine-in order header with tracking, idempotency-key, and request hashes, registered table reference and label snapshot, status, integer totals, optional customer name/notes, nullable encrypted tracking-token recovery envelope, and timestamps |
 | dine_in_order_items | New normalized item snapshots with product name/ID snapshot, quantity, integer prices at scale 1,000, line number, and immutable JSONB option snapshots |
 | admin_credentials | Singleton key constrained to 1, Argon2id password hash, credential version, password changed time |
@@ -25,7 +25,7 @@ No new table stores summary totals. Active assignment, orders, line snapshots an
 | sessions | Hashed token primary key, credential version, expiry, creation time. A version mismatch invalidates sessions from an older password. |
 | rate_limits | Hashed limit key primary key, window start, request count |
 
-The singleton catalog and legacy orders still use serialized text payloads. `legacy_orders_archive` preserves the legacy payload exactly; its `legacy_storage_key` is inert historical provenance, not identity or authorization. The normalized dine-in order service persists orders through `POST /api/dine-in/orders`; customer checkout, tracking, and staff order management use this normalized workflow, while intake remains controlled by the server-only feature flag. The tables have foreign keys from `dine_in_order_items` to `dine_in_orders` and from `dine_in_orders.table_id` to `restaurant_tables.id`, both with deletion restricted so order references remain valid. The retained legacy `orders` table has no foreign keys. Menu products/options are not referenced by foreign keys; snapshots preserve history independently of catalog edits.
+The singleton catalog uses a serialized text payload. The historical `legacy_orders_archive` relation has a payload column. Its contents have not been verified and its `legacy_storage_key` is inert historical provenance, not identity or authorization. The normalized dine-in order service persists orders through `POST /api/dine-in/orders`; customer checkout, tracking, and staff order management use this normalized workflow, while intake remains controlled by the server-only feature flag. The tables have foreign keys from `dine_in_order_items` to `dine_in_orders` and from `dine_in_orders.table_id` to `restaurant_tables.id`, both with deletion restricted so order references remain valid. The retained legacy `orders` table has no foreign keys. Menu products/options are not referenced by foreign keys; snapshots preserve history independently of catalog edits.
 
 Catalog edits use compare-and-swap revision updates against the singleton row. A missing row is an explicit uninitialized state; public access returns a blank The Hood catalog and the authenticated admin receives the same blank catalog to set up. No catalog row or demo product is written by that fallback. Legacy currency labels in saved catalog JSON are ignored and omitted from validated API payloads.
 
@@ -47,23 +47,20 @@ For deterministic all-orders keyset pagination, sort by `created_at DESC, id DES
 
 Order status values are `pending`, `confirmed`, `preparing`, `completed`, `rejected`, and `cancelled`. The documented transitions are pending → confirmed/rejected/cancelled, confirmed → preparing/cancelled, and preparing → completed/cancelled. Completed, rejected, and cancelled are terminal. The initial schema constrains the allowed status values; transition enforcement belongs to the domain/API implementation. Order items restrict deletion of their parent order; the service must prohibit hard deletion. Cancellation and rejection are the supported alternatives.
 
-Catalog item and option prices are integer amounts at scale 1,000. The authenticated price-review workflow validates the catalog and records an administrator attestation for the exact saved revision. It does not certify commercial correctness. Every full catalog save clears that review. The owner-approved M04-B exception (14 December 2026) advances an already valid reviewed revision only on the locked single-dish availability path. It preserves the original review timestamp and audit event, including when restoring a previously unavailable dish. `POST /api/dine-in/orders` requires a persisted review matching the exact current catalog revision and validates it while holding the catalog row lock. The initial schema uses currency-neutral review metadata and has no currency column; historical legacy order JSON remains preserved and only a read-only, fulfillment-neutral projection is exposed in admin history.
+Catalog item and option prices are integer amounts at scale 1,000. The authenticated price-review workflow validates the catalog and records an administrator attestation for the exact saved revision. It does not certify commercial correctness. Every full catalog save clears that review. The owner-approved M04-B exception (14 December 2026) advances an already valid reviewed revision only on the locked single-dish availability path. It preserves the original review timestamp and audit event, including when restoring a previously unavailable dish. `POST /api/dine-in/orders` requires a persisted review matching the exact current catalog revision and validates it while holding the catalog row lock. The initial schema uses currency-neutral review metadata and has no currency column. H2B exposes no serialized historical order JSON.
 
 ### Settlement of session orders
 
 M05 uses the existing five migrations. A paid visit closes with one payment and one immutable allocation per completed line, including free lines. A zero balance closes without payment. An unpaid departure is exceptional with closure kind other, a reason and the exact positive unresolved amount. See the [settlement contract](v2/CONTRACTS.md#m05-settlement-and-release) for the application locks that serialize these outcomes. The schema also supports deferred workflows, so the one-payment policy depends on using that command path. Revenue for a visit is payments less reversals, never ticket totals.
 
-### Legacy order partition
+### Serialized order tables pending H4
 
-Only orders retain a temporary legacy storage partition. The sole runtime value comes from the server-only `LEGACY_RESTAURANT_STORAGE_KEY` in `lib/legacy-restaurant-key.ts`; it does not determine identity or authorization.
+The first migration creates two independent relations with text primary keys. Neither has a supported runtime reader or writer after H2B.
 
-- `db/schema.ts`: the retained legacy `orders` table includes its historical `owner_id` partition column.
-- `features/orders/legacy/order-store.ts`: `listOrders(ownerId, ...)` reads historical legacy records for the administrator history view; it has no write or status-update operation.
-- `app/api/admin/orders/route.ts` GET requires administrator authorization and returns a fulfillment-neutral projection. The legacy PATCH route has been removed.
-- `app/api/orders/route.ts` POST returns 410 and performs no catalog or storage operation.
-- The current schema retains the legacy order partition only for compatibility with the read-only history store; normalized dine-in orders do not use it. Old account, catalog-owner, and image-owner schema is not part of the current database.
+- `orders` held the serialized payload read by the retired administrator endpoint. Its `owner_id` was a partition key. Its secondary index is `orders_owner_created_idx`.
+- `legacy_orders_archive` is the separate DEAD-3 structure with provenance field `legacy_storage_key` and index `legacy_orders_archive_created_idx`. Creating it does not copy records.
 
-Only retained legacy order history uses the `owner_id` partition. It is a storage compatibility detail, not restaurant identity or authorization. Catalog and image metadata are singleton/global records in the current schema.
+The committed chain has no foreign keys, functions or triggers linking these tables to visit orders. Keep both declarations, all five migrations, snapshots and schema tests intact. Only consider omission from a separately approved fresh baseline after checking external consumers and retention. Never omit normalized tickets, immutable item snapshots, financial receipts, allocations or reversal records.
 
 ## Image object storage
 
@@ -117,9 +114,9 @@ These commands use DATABASE_URL. Do not run migrations as part of routine applic
 
 ### Verify the legacy archive before retirement
 
-The initial migration `20261202062122_nice_salo` creates `legacy_orders_archive` and its creation-time index, and its snapshot and `db/schema.ts` describe them. Later snapshots inherit that baseline. Repository search found no runtime query or maintenance script using the archive table. The administrator's legacy history follows `GET /api/admin/orders` through `createAdminLegacyHistoryGetHandler` and `listOrders` to the separate `orders` table. Keep that history and its storage intact.
+The initial migration `20261202062122_nice_salo` declares both relations and indexes. Later snapshots inherit them. No repository maintenance command transfers orders between these tables. The former application reader used only `orders`.
 
-An owner with authorized read-only access should run the following on each relevant deployed Neon database. Identify the environment and branch privately. Report the environment label, presence, aggregate count, whether the initial migration and later ledger entries match the release, and whether external dependencies exist. Omit connection strings and row contents.
+Only under separate authorization, check **both** relations. Repeat the archive queries below for `public.orders`. An owner with authorized read-only access should run the following on each relevant deployed Neon database. Identify the environment and branch privately. Report the environment label, presence, aggregate count, whether the initial migration and later ledger entries match the release, and whether external dependencies exist. Omit connection strings and row contents.
 
 ```sql
 BEGIN READ ONLY;
@@ -142,4 +139,4 @@ WHERE contype = 'f' AND confrelid = to_regclass('public.legacy_orders_archive');
 ROLLBACK;
 ```
 
-Compare the ledger with the known release's migration history. Review scheduled jobs, SQL functions with dynamic references, reporting, and export consumers separately because catalog dependencies do not establish those uses. Retain the table until the checks and retention review are complete. If the owner approves retirement, rehearse a forward-only migration on an isolated clone, verify an approved recoverable backup or preservation destination for any retained data, update the schema and add a new migration that drops only the archive relation without `CASCADE`. Preserve existing migrations and snapshots.
+Compare the ledger with the known release's migration history. Review scheduled jobs, SQL functions with dynamic references, reporting, and export consumers separately because catalog dependencies do not establish those uses. Retain both tables and the current migration chain. H4 concerns a fresh installation only. An existing database would require a separate retention decision, verified recovery plan and authorized forward migration.

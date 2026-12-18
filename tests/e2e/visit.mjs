@@ -156,6 +156,14 @@ export async function visit({
   await expect(dialog(customer)).toContainText("Retry details were removed")
   await click(customer, "Order something else")
   await expect(dialog(customer)).toBeHidden()
+  // Check route removal and real staff authorization against the same visit.
+  async function verifyHistoryAccess(authenticated) {
+    const status = async path => (await staff.request.get(baseURL + path, { maxRedirects: 0 })).status()
+    assert.equal(await status("/api/admin/orders"), 404)
+    for (const path of ["/api/admin/dine-in/orders?limit=25", "/api/admin/history"])
+      assert.equal(await status(path), authenticated ? 200 : 401)
+  }
+  await verifyHistoryAccess(false)
   step("Login")
   await go(staff, "/admin/login")
   const field = staff.locator("input[type=password]")
@@ -166,6 +174,7 @@ export async function visit({
   )
   await staff.waitForURL("**/admin/tables")
   await expect(staff.locator("[data-service-table]")).toBeVisible()
+  await verifyHistoryAccess(true)
   // A staff session cannot use the retired per-order command endpoint.
   const retired = await staff.request.patch(baseURL + "/api/admin/dine-in/orders/00000000-0000-4000-8000-000000000001", {
     headers: { origin: baseURL }, data: { status: "confirmed" },

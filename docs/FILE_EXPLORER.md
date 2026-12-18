@@ -24,7 +24,7 @@ This guide points to current entry points and domain modules. Only App Router sp
 - components/admin/layout/ owns shared shell, navigation, header, and route-level save/status UI.
 - components/admin/menu/, categories/, restaurant/, and tables/ own their respective presentation. The components/admin/qr/QrPage.tsx file exists only as a redirect shim; manual QR generation was removed.
 - components/admin/tables/TablesPage.tsx lists and manages tables and displays, downloads, and prints generated QR codes.
-- components/admin/orders/OrdersPage.tsx switches between the live registered-table board and the past-order archive; DineInOrdersPanel.tsx owns the board, its registered SessionSync read, its scope, and the summary; DineInOrdersSummary.tsx renders the figures; DineInOrderTicket.tsx renders one order; DineInOrderDetailDrawer.tsx renders the full order; HistoricalOrders.tsx reads the searchable archive.
+- components/admin/orders/OrdersPage.tsx switches between the live registered-table board and the past-order archive; DineInOrdersPanel.tsx owns the board, its registered SessionSync read, its scope, and the summary; DineInOrdersSummary.tsx renders the figures; DineInOrderTicket.tsx renders one order; DineInOrderDetailDrawer.tsx renders the full order; HistoricalOrders.tsx renders the searchable archive shared with HistoryPage.tsx. Sessions.tsx and Detail.tsx present closed visits and immutable financial receipts.
 - components/admin/auth/ contains the administrator password sign-in UI and account controls.
 - features/admin/AdminProvider.tsx owns the authenticated user, single catalog draft, saved snapshot, dirty state, loading/saving, validation, conflicts, localization context, and save reconciliation.
 - features/admin/reconcileCatalogSave.ts is the pure reconciliation rule.
@@ -51,12 +51,9 @@ This guide points to current entry points and domain modules. Only App Router sp
 
 - app/api/ contains route handlers. Public customer handlers include catalog, dine-in orders, and tracking; protected administrator handlers live under admin.
 - lib/cart.ts contains cart calculations and saved-cart sanitization.
-- features/orders/legacy/orders.ts holds the legacy order record shape read by the admin history view.
 - features/catalog/catalog-validation.ts validates currency-free singleton catalog payloads and integer prices.
 - features/catalog/catalog-store.ts performs catalog reads and revision-checked writes.
-- features/orders/legacy/ contains the separate read-only adapter and projection for retained legacy `orders` rows. New orders are persisted by features/orders/order-persistence.ts.
 - features/admin/auth/ owns password verification, hashed session-cookie utilities, and the PostgreSQL auth store. app/auth.ts remains the Next.js request-header adapter. `scripts/admin-password.mjs` initializes or resets the singleton credential from a hidden terminal prompt. lib/rate-limit-store.ts adapts shared rate limits to PostgreSQL.
-- `lib/legacy-restaurant-key.ts` contains the server-only temporary partition key used only by the legacy order store; remove it in the order persistence phase.
 - features/catalog/images/ owns image validation, upload handling, metadata persistence, and private object workflows; app/api/images/[id]/route.ts retrieves and serves image bytes. The generic S3 adapter remains in lib/s3-storage.ts.
 - features/tables/table-operations.ts validates and hashes public table tokens; features/tables/table-store.ts resolves only active tables and persists table records. Admin table APIs require the existing administrator session. Rotation recovery encrypts the most recent token using the server-only TABLE_QR_RECOVERY_KEY.
 - `scripts/migrate-menu-images-to-s3.mjs` only reports that transfer is retired and exits unsuccessfully. Fresh installations require no image transfer or reset.

@@ -7,26 +7,21 @@ import { useAdminCopy } from "../../../features/admin/i18n/admin-copy";
 import DineInOrdersPanel from "./DineInOrdersPanel";
 import HistoricalOrders from "./HistoricalOrders";
 
-type OrderSystem = "dine_in" | "historical";
+type OrdersView = "dine_in" | "historical";
 
 const SWITCH_BUTTON =
   "min-h-11 px-2.5 sm:px-4 py-[6px] border-0 rounded-[6px] bg-transparent text-admin-muted text-[0.8125rem] font-medium focus-visible:outline-offset-[2px]";
 
-/**
- * Two different order systems live in the same database: the live
- * registered-table orders and the preserved records of the previous one.
- * They are read separately so the two never mix on screen.
- */
 export default function OrdersPage() {
   const { t } = useAdminCopy();
-  const [system, setSystem] = useState<OrderSystem>("dine_in");
+  const [view, setView] = useState<OrdersView>("dine_in");
 
   return (
     <div className="mx-auto max-w-[90rem] pb-[env(safe-area-inset-bottom)] max-sm:-mt-3">
       <Tabs
-        value={system}
+        value={view}
         onValueChange={(value) => {
-          if (value === "dine_in" || value === "historical") setSystem(value);
+          if (value === "dine_in" || value === "historical") setView(value);
         }}
       >
         <div className="flex flex-wrap items-center justify-between gap-1">
@@ -39,7 +34,7 @@ export default function OrdersPage() {
               value="dine_in"
               className={cn(
                 SWITCH_BUTTON,
-                system === "dine_in" ? "bg-admin-ink text-admin-on-ink" : "hover:text-admin-ink",
+                view === "dine_in" ? "bg-admin-ink text-admin-on-ink" : "hover:text-admin-ink",
               )}
             >
               {t.dineInOrdersTab}
@@ -48,7 +43,7 @@ export default function OrdersPage() {
               value="historical"
               className={cn(
                 SWITCH_BUTTON,
-                system === "historical" ? "bg-admin-ink text-admin-on-ink" : "hover:text-admin-ink",
+                view === "historical" ? "bg-admin-ink text-admin-on-ink" : "hover:text-admin-ink",
               )}
             >
               {t.historicalOrdersTab}

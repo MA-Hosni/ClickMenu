@@ -9,15 +9,6 @@ import type { DineInOrderSummary } from "./dine-in-orders-list";
 
 const PAGE_SIZE = 25;
 
-/** A record kept from the previous ordering system. It has no table and no amount. */
-export interface HistoricalOrderRecord {
-  id: string;
-  createdAt: number;
-  name: string;
-  notes?: string;
-  lines: { name: string; options: string[]; quantity: number }[];
-}
-
 export interface HistoricalArchiveFilter {
   query: string;
   fromDate: string;
@@ -124,6 +115,11 @@ export function createHistoricalOrdersArchiveController(fetcher: typeof fetch = 
         const response = await fetcher(`/api/admin/dine-in/orders?${requestQuery(filter, cursor)}`, {
           cache: "no-store",
         });
+        if (response.status === 401 || response.status === 403) {
+          if (requestGeneration === generation)
+            update({ ...state, orders: [], nextCursor: null, loadingMore: false, error: true });
+          return;
+        }
         if (!response.ok) throw new Error("Past orders could not be loaded.");
         const page = parseDineInOrderPage(await response.json(), PAGE_SIZE);
         if (requestGeneration !== generation || state.nextCursor !== cursor) return;

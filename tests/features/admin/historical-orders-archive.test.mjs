@@ -89,6 +89,35 @@ describe("past order archive", () => {
     assert.equal(last.searchParams.get("q"), "patio");
   });
 
+  it("ignores delayed pagination after a new search", async () => {
+    const old = Promise.withResolvers();
+    const controller = createHistoricalOrdersArchiveController(async url => {
+      if (url.includes("cursor=")) return old.promise;
+      return url.includes("q=new") ? response(page([])) : response(page([row()], "old"));
+    });
+    await controller.start();
+    const pending = controller.loadMore();
+    await controller.setFilter({ query: "new", fromDate: "", toDate: "" });
+    old.resolve(response(page([row()], "stale")));
+    await pending;
+    assert.deepEqual(controller.getSnapshot().orders, []);
+    assert.equal(controller.getSnapshot().nextCursor, null);
+  });
+
+  for (const status of [401, 403, 503]) {
+    it("handles archive pagination HTTP " + status, async () => {
+      const controller = createHistoricalOrdersArchiveController(async url => url.includes("cursor=")
+        ? response({}, status) : response(page([row()], "next")));
+      await controller.start();
+      await controller.loadMore();
+      const state = controller.getSnapshot();
+      assert.deepEqual(state.orders, status === 503 ? [row()] : []);
+      assert.equal(state.nextCursor, status === 503 ? "next" : null);
+      assert.equal(state.loadMoreError, status === 503);
+      assert.equal(state.error, status !== 503);
+    });
+  }
+
   it("keeps an empty result and reports the error state", async () => {
     const empty = createHistoricalOrdersArchiveController(async () => response(page([])));
     await empty.start();

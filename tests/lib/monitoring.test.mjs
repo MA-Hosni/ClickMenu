@@ -47,6 +47,7 @@ test("every application page and handler has an exact template before matching d
     const route = "/" + path.split("/").slice(0, -1).join("/")
     assert.equal(routeTemplate(route + "?token=CANARY#CANARY"), route)
   }
+  assert.equal(routeTemplate("/api/admin/orders?private=CANARY"), "other")
   assert.equal(routeTemplate("/"), "/")
   assert.equal(routeTemplate("/api/admin/tables/overview"), "/api/admin/tables/overview")
   assert.equal(routeTemplate("/api/admin/dine-in/orders/summary"), "/api/admin/dine-in/orders/summary")

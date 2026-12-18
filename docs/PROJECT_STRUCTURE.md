@@ -96,7 +96,7 @@ Owns table-token operations, table persistence, and reusable table API handler f
 ### features/orders/
 
 Owns the normalized dine-in order domain on the server side: request canonicalization, catalog-derived pricing, persistence, the list/detail/status queries, the dashboard summary, customer tracking, and tracking-token recovery.
-The preserved legacy order-history implementation lives in features/orders/legacy/ and remains separate from normalized orders.
+Orders and History share the read-only ticket archive in components/admin/orders/HistoricalOrders.tsx. Closed visits and financial receipts use components/admin/history/.
 
 ### features/storefront/
 
@@ -104,7 +104,7 @@ Owns storefront catalog/cart and checkout hooks plus customer translations under
 
 ### lib/
 
-Shared types, money and text utilities, request security, rate limiting, cryptographic helpers, and generic infrastructure adapters. Keep React UI out of lib. Database-dependent modules must remain server-only. `lib/legacy-restaurant-key.ts` remains a documented temporary exception used only by the legacy order store.
+Shared types, money and text utilities, request security, rate limiting, cryptographic helpers, and generic infrastructure adapters. Keep React UI out of lib. Database-dependent modules must remain server-only.
 
 ### db/
 
