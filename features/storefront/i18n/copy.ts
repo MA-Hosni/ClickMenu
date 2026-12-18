@@ -205,7 +205,7 @@ export const copy = {
     dinePendingPersonalData: "This browser keeps the order, including any name and notes, for an exact retry. Clearing browser data can remove this saved order.",
     dineAcknowledgeReceipt: "I saved the tracking link",
     dineReceiptAcknowledged: "Retry details were removed. Tracking access is saved in this browser when local storage is available; keep the private link as a backup.",
-    dineReceiptAckFailed: "Order received. We couldn’t record that you saved the link. Keep a copy and try acknowledging again.",
+    dineReceiptAckFailed: "Order received. We couldn’t record the update on this device. Save the tracking link, allow browser storage and confirm.",
     dineEditInvalidOrder: "Edit the rejected order and submit it as a new attempt",
   },
   fr: {
@@ -416,7 +416,7 @@ export const copy = {
     dinePendingPersonalData: "Ce navigateur conserve la commande, le nom et les notes pour un nouvel essai à l’identique. Effacer ses données peut supprimer cette commande enregistrée.",
     dineAcknowledgeReceipt: "J’ai enregistré le lien de suivi",
     dineReceiptAcknowledged: "Les détails de reprise ont été supprimés. L’accès de suivi est conservé dans ce navigateur si le stockage local est disponible; gardez aussi le lien privé.",
-    dineReceiptAckFailed: "Commande reçue. Impossible de confirmer la sauvegarde du lien. Gardez une copie et réessayez de confirmer.",
+    dineReceiptAckFailed: "Commande reçue. Enregistrement impossible sur cet appareil. Gardez le lien de suivi, autorisez le stockage dans le navigateur et confirmez.",
     dineEditInvalidOrder: "Modifier la commande refusée et l’envoyer comme nouvelle tentative",
   },
   ar: {
@@ -623,7 +623,7 @@ export const copy = {
     dinePendingPersonalData: "يحفظ هذا المتصفح الطلب مع الاسم والملاحظات لإعادة المحاولة دون تغيير. قد يؤدي مسح بيانات المتصفح إلى حذف الطلب المحفوظ.",
     dineAcknowledgeReceipt: "حفظت رابط التتبع",
     dineReceiptAcknowledged: "تمت إزالة تفاصيل إعادة المحاولة. تُحفظ إمكانية التتبع في هذا المتصفح عند توفر التخزين المحلي؛ احتفظ أيضًا بالرابط الخاص.",
-    dineReceiptAckFailed: "وصل طلبك. تعذّر تسجيل تأكيد حفظ الرابط. احتفظ بنسخة وحاول تأكيد الحفظ مجددًا.",
+    dineReceiptAckFailed: "وصل طلبك. تعذّر حفظ التحديث على هذا الجهاز. احفظ رابط التتبّع، واسمح للمتصفح بتخزين البيانات ثم أكّد الحفظ.",
     dineEditInvalidOrder: "عدّل الطلب المرفوض وأرسله كمحاولة جديدة",
   },
 } as const;

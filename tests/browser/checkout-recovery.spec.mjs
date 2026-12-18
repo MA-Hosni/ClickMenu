@@ -1874,7 +1874,7 @@ async function paidTabs(isolated, acknowledge = false) {
     await openCheckout(tab);
     await expect(again(tab)).toBeVisible();
   }
-  const key = "tabletap:dine-in-cart:v2:"+await scopedId(a,token);
+  const key = "tabletap:dine-in-cart:visit:"+await scopedId(a,token);
   const draft = () => a.evaluate(key => JSON.parse(localStorage.getItem(key)),key);
   return {a,b,again,draft,token,occupy(value){state=value;}};
 }
@@ -1883,6 +1883,7 @@ test("a stale paid tab cannot erase a two-product draft after Order Again", asyn
   const {a,b,again,draft} = await paidTabs(isolated);
   await again(a).click();
   await a.getByRole("button",{name:"Add two products"}).click();
+  await expect.poll(async () => (await draft()).items.length).toBe(2);
   const saved = await draft();
   assert.equal(saved.items.length,2);
   await again(b).click();
@@ -1958,6 +1959,7 @@ for (const interrupt of ["reload","network","429"]) {
     const {a,b,again,token,draft,occupy} = await paidTabs(isolated);
     await a.keyboard.press("Escape");
     await a.getByRole("button",{name:"Add two products"}).click();
+    await expect.poll(async () => (await draft()).items.length).toBe(2);
     const saved = await readPrimary(a,token);
     const cart = await draft();
     const entered = Promise.withResolvers(), release = Promise.withResolvers();
@@ -2097,6 +2099,9 @@ for (const [width,letter,close,again] of [[375,"D","Close","Order again"],[390,"
     const page=await newPage(isolated,token);
     await page.setViewportSize({width,height:800});
     await page.getByRole("button",{name:"Add two products"}).click();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem(
+      Object.keys(localStorage).find(k => k.startsWith("tabletap:dine-in-cart:")),
+    ))?.length)).toBe(2);
     paid=true;
     await page.reload();
     const storage=()=>page.evaluate(()=>JSON.stringify(localStorage));
@@ -5370,7 +5375,7 @@ const noPageOverflow = async (page) =>
 for (const lang of ["en", "fr", "ar"]) {
   test("F1 options, totals, focus and persisted configurations in " + lang, async ({ isolated }) => {
     const { page, items, dialog } = await discovery(isolated, lang)
-    const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenA))
+    const key = "tabletap:dine-in-cart:visit:" + (await scopedId(page, tokenA))
     const cart = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), key)
     const opener = items.first().getByRole("button").last()
     const boxes = dialog.getByRole("checkbox")
@@ -5700,7 +5705,7 @@ test("F1-R1 focused categories survive resize and language changes", async ({ is
 
 test("F1-R1 quick Add counts activations and configured Add submits once", async ({ isolated }) => {
   const { page, items, dialog } = await discovery(isolated)
-  const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenA))
+  const key = "tabletap:dine-in-cart:visit:" + (await scopedId(page, tokenA))
   const cart = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), key)
   const toast = items.nth(1).getByRole("button").last()
   const line = (quantity) => ({ key: "toast:", itemId: "toast", optionIds: [], quantity })
@@ -5744,7 +5749,7 @@ async function cartFixture(
   const access = { state, orderingEnabled: enabled, claim: "a".repeat(64) }
   await isolated.context.route("**/api/dine-in/context", (r) => r.fulfill({ json: access }))
   const { page, dialog } = await discovery(isolated, lang, width, height, mode, "/browser-test/discovery")
-  const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenA))
+  const key = "tabletap:dine-in-cart:visit:" + (await scopedId(page, tokenA))
   await page.evaluate(([key, lines]) => localStorage.setItem(key, JSON.stringify(lines)), [key, lines])
   await page.reload()
   const trigger = page.locator("header button").first()
@@ -5756,7 +5761,10 @@ async function cartFixture(
   await open()
   const submit = dialog.getByRole("button", { name: "Place dine-in order" })
   const retry = dialog.getByRole("button", { name: "Retry the same order" })
-  const cart = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key)
+  const cart = () => page.evaluate((key) => {
+    const saved = JSON.parse(localStorage.getItem(key))
+    return saved.items ?? saved
+  }, key)
   return { page, dialog, trigger, submit, retry, cart, access }
 }
 test("F2 rapid updates affect only the chosen configuration and submit exact lines", async ({ isolated }) => {
@@ -6424,7 +6432,7 @@ test("F2 review navigation while a cart edit waits for another tab", async ({ is
   await page.locator("header button").first().click()
   await expect(dialog.locator("article")).toHaveCount(0)
   await expect(dialog.getByRole("alert")).toHaveCount(0)
-  const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenB))
+  const key = "tabletap:dine-in-cart:visit:" + (await scopedId(page, tokenB))
   assert.equal(await page.evaluate((k) => localStorage.getItem(k), key), null)
   isolated.assertIsolated()
 })
@@ -6682,7 +6690,7 @@ test("F3 viewer keeps a local draft, can read the bill directly and has no priva
   const { page, dialog, items } = await visitPage(isolated, v)
   const bill = visitButton(page, "Bill")
   await expect(bill).toBeVisible()
-  const key = "tabletap:dine-in-cart:v2:" + (await scopedId(page, tokenA))
+  const key = "tabletap:dine-in-cart:visit:" + (await scopedId(page, tokenA))
   await page.evaluate(([key, lines]) => localStorage.setItem(key, JSON.stringify(lines)), [key, pair])
   await freezeVisit(page)
   await expect(page.locator("#menu")).toContainText("Your unsent items")
@@ -7862,3 +7870,152 @@ if (process.env.CLICKMENU_G1_AUDIT === "1" || process.env.CLICKMENU_G2 === "matr
     cartFixture, pair, baseURL, firstOrderId, trackingToken, visitFixture, visitPage,
   })
 }
+
+test("H2A older unlocked QR saves cannot replace visit edits", async ({ isolated }) => {
+  const old = await newPage(isolated);
+  const current = await newPage(isolated);
+  await current.getByRole("button", { name: "Add two products" }).click();
+  await openCheckout(current);
+  await expect(current.locator("article")).toHaveCount(2);
+  // Merge-base QR-only writer replaces the whole array without the table lock.
+  const key = "tabletap:dine-in-cart:v2:" + await scopedId(old, tokenA);
+  await old.evaluate(key => localStorage.setItem(key, "[]"), key);
+  await current.getByRole("button", { name: "Place dine-in order" }).click();
+  await expect.poll(() => isolated.requests.length, { timeout: 3000 }).toBe(1);
+  assert.deepEqual(JSON.parse(isolated.requests[0].body).items.map(i => i.productId), ["test-product", "test-drink"]);
+  isolated.assertIsolated();
+});
+
+test("H2A harness serializes rapid edits, decrement and removal before checkout", async ({ isolated }) => {
+  const page = await newPage(isolated);
+  await page.getByRole("button", { name: "Add two products" }).click();
+  await openCheckout(page);
+  const button = name => page.getByRole("button", { name });
+  await button(/Increase/).first().evaluate(b => { b.click(); b.click(); });
+  await expect(page.locator("article output").first()).toHaveText("3");
+  await button(/Decrease/).first().click();
+  await button(/Remove/).last().click();
+  await expect(page.locator("article output")).toHaveText(["2"]);
+  await button("Place dine-in order").click();
+  await expect.poll(() => isolated.requests.length, { timeout: 3000 }).toBe(1);
+  assert.deepEqual(JSON.parse(isolated.requests[0].body).items, [{ ...item, quantity: 2 }]);
+  await expect(page.getByRole("heading", { name: "Order received", exact: true })).toBeVisible();
+  assert.equal(isolated.requests.length, 1);
+  isolated.assertIsolated();
+});
+
+for (const fault of ["write", "read", "unavailable", "malformed", "optional"]) {
+  test(`H2A accepted receipt survives ${fault} storage failure`, async ({ isolated }) => {
+    const page = await newPage(isolated);
+    await openCheckout(page, { addItem: true });
+    const gate = Promise.withResolvers();
+    isolated.setResponder(async () => {
+      await gate.promise;
+      return { status: 201, body: { orderId: firstOrderId, trackingToken, status: "pending", createdAt: 1800000000000 } };
+    });
+    const sent = isolated.nextRequest();
+    await page.getByRole("button", { name: "Place dine-in order" }).click();
+    const request = await sent;
+    const frozen = await readPrimary(page, tokenA);
+    assert.ok(frozen.idempotencyKey === request.key && frozen.payloadJson === request.body);
+    await page.evaluate(mode => {
+      const key = Object.keys(localStorage).find(k => k.startsWith("tabletap:dine-in-cart:"));
+      const descriptor = Object.getOwnPropertyDescriptor(window, "localStorage");
+      const storage = localStorage;
+      const { setItem, getItem } = Storage.prototype;
+      window.failures = 0;
+      const blocked = () => { window.failures++; throw new DOMException("blocked"); };
+      window.recover = () => {
+        Object.assign(Storage.prototype, { setItem, getItem });
+        if (mode === "unavailable") Object.defineProperty(window, "localStorage", descriptor);
+      };
+      if (mode === "unavailable") Object.defineProperty(window, "localStorage", {
+        configurable: true, get: blocked,
+      });
+      if (mode === "malformed") storage.setItem(key, "{");
+      Storage.prototype.getItem = function(k) {
+        if (mode === "read" && k === key) blocked();
+        return getItem.call(this, k);
+      };
+      Storage.prototype.setItem = function(k, v) {
+        if ((mode === "write" && k === key) || (mode === "optional" && /order-tracking|dine-in-orders/.test(k)))
+          blocked();
+        return setItem.call(this, k, v);
+      };
+    }, fault);
+    gate.resolve();
+    const link = page.getByRole("link", { name: "Track this order" });
+    await expect(link).toBeVisible({ timeout: 3000 });
+    const valid = async () => assert.ok(await link.getAttribute("href") === "/track/" + firstOrderId + "#" + trackingToken);
+    await valid();
+    const ack = page.getByRole("button", { name: "I saved the tracking link" });
+    if (fault !== "optional" && fault !== "malformed") {
+      for (let i = 0; i < 2; i++) {
+        // The alert can already be visible. Wait for this attempt's storage
+        // access inside the lock before restoring writes or clicking again.
+        const before = await page.evaluate(() => window.failures);
+        await ack.click();
+        await expect.poll(() => page.evaluate(() => window.failures)).toBeGreaterThanOrEqual(
+          before + (fault === "unavailable" ? 2 : 1),
+        );
+        await expect(page.getByRole("alert")).toContainText("couldn’t record");
+        await valid();
+      }
+      await page.evaluate(() => window.recover());
+      const retained = await readPrimary(page, tokenA);
+      assert.ok(retained.idempotencyKey === request.key && retained.payloadJson === request.body);
+    }
+    await ack.click();
+    await expect(page.getByText(/Retry details were removed/)).toBeVisible();
+    assert.equal((await readPrimary(page, tokenA)).orderId, firstOrderId);
+    if (fault !== "malformed") {
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem(
+        Object.keys(localStorage).find(k => k.startsWith("tabletap:dine-in-cart:")),
+      )).items), []);
+    }
+    await page.getByRole("button", { name: "Order something else" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await openCheckout(page);
+    await expect(page.locator("article")).toHaveCount(0);
+    assert.equal(isolated.requests.length, 1);
+    isolated.assertIsolated();
+  });
+}
+
+test("H2A queued sibling additions survive failed cleanup and explicit next round", async ({ isolated }) => {
+  const page = await newPage(isolated);
+  const sibling = await newPage(isolated);
+  await openCheckout(page, { addItem: true });
+  const gate = Promise.withResolvers();
+  isolated.setResponder(async (_, index) => {
+    await gate.promise;
+    return { status: 201, body: {
+      orderId: index ? secondOrderId : firstOrderId, trackingToken, status: "pending", createdAt: 1800000000000,
+    } };
+  });
+  const sent = isolated.nextRequest();
+  await page.getByRole("button", { name: "Place dine-in order" }).click();
+  const first = await sent;
+  await blockCartWrites(page);
+  await sibling.getByRole("button", { name: "Add two products" }).click();
+  gate.resolve();
+  await expect(page.getByRole("alert")).toContainText("couldn’t record");
+  const key = "tabletap:dine-in-cart:visit:" + await scopedId(page, tokenA);
+  const quantities = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)).items.map(i => i.quantity), key);
+  await expect.poll(quantities).toEqual([2, 1]);
+  const more = page.getByRole("button", { name: "Order something else" });
+  await more.click();
+  await expect.poll(() => page.evaluate(() => window.blockedWrites)).toBe(2);
+  await page.evaluate(() => (window.allowCart = true));
+  await more.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.deepEqual(await quantities(), [1, 1]);
+  assert.equal(isolated.requests.length, 1);
+  await openCheckout(page);
+  await expect(page.locator("article output")).toHaveText(["1", "1"]);
+  await submitOrder(page);
+  assert.equal(isolated.requests.length, 2);
+  assert.ok(first.key !== isolated.requests[1].key);
+  assert.deepEqual(JSON.parse(isolated.requests[1].body).items, [item, { ...item, productId: "test-drink" }]);
+  isolated.assertIsolated();
+});

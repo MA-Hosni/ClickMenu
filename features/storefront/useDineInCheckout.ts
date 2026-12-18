@@ -25,6 +25,7 @@ import {
   reconcilePendingDineInSubmission,
   removePendingDineInSubmission,
   releaseAcknowledgedDineInOrder,
+  saveDineInCart,
   savePendingDineInSubmission,
   sameSubmission,
   withDineInTableLock,
@@ -410,18 +411,16 @@ export function useDineInCheckout({
       return;
     }
 
-    // Still inside the submission lock. A retry is a frozen payload, while
-    // another tab may have appended products to the next draft.
+    // Server acceptance is final even when local storage fails. Keep the
+    // frozen operation until acknowledgement can finish the same cleanup.
     const storage = getDineInStorage();
+    persistTrackingCapability(result.receipt.orderId, result.receipt.trackingToken);
+    let cleanupFailed = !storage;
     if (storage) {
-      await consumeSubmittedCart(storage, ownerToken, operation);
+      try { await consumeSubmittedCart(storage, ownerToken, operation); }
+      catch { cleanupFailed = true; }
     }
     void refreshContext("review", 0);
-    persistTrackingCapability(result.receipt.orderId, result.receipt.trackingToken);
-    const orderHistory = await rememberDineInOrderInSession(getDineInStorage(), ownerToken, {
-      orderId: result.receipt.orderId,
-      createdAt: result.receipt.createdAt,
-    });
 
     updateOwnedState(ownerToken, (current) => ({
       ...current,
@@ -431,10 +430,14 @@ export function useDineInCheckout({
       receipt: result.receipt,
       receiptOperation: operation,
       receiptAcknowledged: false,
-      receiptAckError: false,
-      orderHistory,
+      receiptAckError: cleanupFailed,
       submitState: { kind: "idle" },
     }));
+
+    const history = await rememberDineInOrderInSession(storage, ownerToken, {
+      orderId: result.receipt.orderId, createdAt: result.receipt.createdAt,
+    }).catch(() => null);
+    if (history) updateOwnedState(ownerToken, current => ({ ...current, orderHistory: history }));
   }, [refreshContext, submitOperation, updateOwnedState]);
 
   const acknowledgeReceipt = useCallback(async () => {
@@ -530,7 +533,8 @@ export function useDineInCheckout({
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "storage" } }));
           return;
         }
-        if (!await savePendingDineInSubmission(storage, tableToken, operation)) {
+        if (!await saveDineInCart(storage, tableToken, latest, operation) ||
+            !await savePendingDineInSubmission(storage, tableToken, operation)) {
           applyStorageState(tableToken, { kind: "unknown", reason: "unavailable" }, false);
           return;
         }

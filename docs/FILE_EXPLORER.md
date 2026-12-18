@@ -19,8 +19,8 @@ This guide points to current entry points and domain modules. Only App Router sp
 ## Admin application
 
 - app/admin/layout.tsx mounts AdminProvider once and composes the persistent shell.
-- app/admin/page.tsx redirects to /admin/menu. Nested page files compose focused components from components/admin/.
-- app/admin/qr/page.tsx redirects the retired manual QR generator to /admin/tables.
+- app/admin/page.tsx redirects authenticated staff to /admin/tables. Financial History lives at /admin/history. Nested page files compose focused components from components/admin/.
+- app/admin/qr/page.tsx redirects the retired manual QR generator to /admin/tables?manage=1.
 - components/admin/layout/ owns shared shell, navigation, header, and route-level save/status UI.
 - components/admin/menu/, categories/, restaurant/, and tables/ own their respective presentation. The components/admin/qr/QrPage.tsx file exists only as a redirect shim; manual QR generation was removed.
 - components/admin/tables/TablesPage.tsx lists and manages tables and displays, downloads, and prints generated QR codes.
@@ -28,11 +28,11 @@ This guide points to current entry points and domain modules. Only App Router sp
 - components/admin/auth/ contains the administrator password sign-in UI and account controls.
 - features/admin/AdminProvider.tsx owns the authenticated user, single catalog draft, saved snapshot, dirty state, loading/saving, validation, conflicts, localization context, and save reconciliation.
 - features/admin/reconcileCatalogSave.ts is the pure reconciliation rule.
-- features/admin/dine-in-orders-list.ts is the client controller for the board: filtering, pagination, polling, and the merge of background refreshes.
+- features/admin/dine-in-orders-list.ts filters and paginates the board and merges background reads. SessionSync coordinates refreshes.
 - features/admin/dine-in-orders-summary.ts reads and validates the board summary counters.
 - features/admin/historical-orders-archive.ts is the client controller for the past-order archive: the search term, the date range, and pagination.
-- features/admin/dine-in-order-detail.ts owns the selected-order detail and its status transitions.
-- features/admin/dine-in-order-card-actions.ts owns the request and error mapping for the actions shown on a ticket.
+- features/admin/dine-in-order-detail.ts manages selected-order reads. DineInOrdersPanel.tsx submits staff commands to /api/admin/operations.
+- features/admin/dine-in-order-card-actions.ts defines card action and error types and maps statuses to actions.
 - features/admin/i18n/admin-copy.ts contains admin dictionaries, context, localization helpers, and error mapping. features/admin/i18n/dine-in-table-label.ts formats table labels per language.
 
 ## Normalized dine-in orders

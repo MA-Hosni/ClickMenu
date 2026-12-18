@@ -187,7 +187,7 @@ export type DineInPayloadResult =
   | { payload: null; error: "cart" | "name" | "notes" };
 
 export async function tableCartStorageKey(tableToken: string): Promise<string> {
-  return `tabletap:dine-in-cart:v2:${await deriveTableStorageId(tableToken)}`;
+  return `tabletap:dine-in-cart:visit:${await deriveTableStorageId(tableToken)}`;
 }
 
 export async function pendingDineInStorageKey(tableToken: string): Promise<string> {
@@ -257,13 +257,19 @@ export async function loadDineInCart(storage: StringStorage, tableToken: string)
   }
 }
 
-export async function saveDineInCart(storage: StringStorage, tableToken: string, cart: CartItem[]): Promise<boolean> {
+export async function saveDineInCart(
+  storage: StringStorage, tableToken: string, cart: CartItem[], reserve?: PendingDineInSubmission,
+): Promise<boolean> {
   try {
     const key = await tableCartStorageKey(tableToken);
     const raw = storage.getItem(key);
-    let consumed: string | undefined;
-    try { consumed = JSON.parse(raw || "null")?.consumed; } catch { /* Replace malformed cart data. */ }
-    storage.setItem(key, JSON.stringify(consumed ? { consumed, items: cart } : cart));
+    let saved;
+    try { saved = JSON.parse(raw || "null"); } catch { /* Replace malformed cart data. */ }
+    // Only a fresh checkout binds this namespace to an operation. A pending
+    // receipt from before the cutover must never debit a newly created draft.
+    const reserved = reserve ? await deriveTableStorageId(reserve.idempotencyKey) : saved?.reserved;
+    const consumed = saved?.consumed;
+    storage.setItem(key, JSON.stringify(reserved || consumed ? { reserved, consumed, items: cart } : cart));
     return true;
   } catch {
     return false;
@@ -274,9 +280,13 @@ export async function saveDineInCart(storage: StringStorage, tableToken: string,
 // it consumed atomically. Replaying an unacknowledged receipt cannot subtract twice.
 export async function consumeSubmittedCart(storage: StringStorage, token: string, operation: PendingDineInSubmission) {
   const key = await tableCartStorageKey(token);
-  const saved = JSON.parse(storage.getItem(key) || "[]");
+  const raw = storage.getItem(key);
+  let saved;
+  // As in readCartSnapshot, malformed JSON has no orderable selections.
+  // A storage access exception, in contrast, must block release of the slot.
+  try { saved = JSON.parse(raw || "[]"); } catch { return; }
   const consumed = await deriveTableStorageId(operation.idempotencyKey);
-  if (saved?.consumed === consumed) return;
+  if (saved?.reserved !== consumed || saved.consumed === consumed) return;
   const submitted = cartFromDineInPayload(operation.payload);
   const items = restoreDineInCart(Array.isArray(saved) ? saved : saved?.items).map(line => ({
     ...line, quantity: line.quantity - (submitted.find(s => s.key === line.key)?.quantity ?? 0),
@@ -365,6 +375,10 @@ export async function acknowledgeDineInSubmission(
   if (current.kind === "completed" && current.orderId === orderId) return true;
   if (current.kind !== "retryable" ||
     !sameSubmission(current.operation, operation)) return false;
+  // Both explicit acknowledgement and starting another round pass through
+  // here under the table lock. Never free the slot before cart reconciliation.
+  try { await consumeSubmittedCart(storage, tableToken, operation); }
+  catch { return false; }
   return writeCompletedMarker(storage, tableToken, orderId);
 }
 

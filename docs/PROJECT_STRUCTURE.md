@@ -55,7 +55,7 @@ The Next.js App Router lives at the repository root; there is no src/ directory.
 
 ### app/
 
-Owns App Router conventions: route page.tsx files, layouts, metadata, and HTTP route handlers. Customer routes are /, /menu, /t/[token], and /track/[orderId] (order status tracking). Admin routes are /admin/login, /admin/menu, /admin/categories, /admin/orders, /admin/restaurant, and /admin/tables. The legacy /admin/qr URL redirects to /admin/tables; /admin redirects to /admin/menu.
+Owns App Router conventions: route page.tsx files, layouts, metadata, and HTTP route handlers. Customer routes are /, /menu, /t/[token], and /track/[orderId] (order status tracking). Staff sign in at /admin/login to access /admin/menu, /admin/categories, /admin/orders, /admin/restaurant, /admin/history and /admin/tables. For authenticated staff /admin redirects to /admin/tables and /admin/qr redirects to /admin/tables?manage=1.
 
 The isolated runner generates browser-test routes outside the production app. Harness source lives in `tests/browser/`.
 

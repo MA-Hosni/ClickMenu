@@ -94,6 +94,10 @@ it("consumes a confirmed round once without erasing later additions", async () =
   const payload = { tableToken: tokenA, items: [{ productId: item.id, quantity: 1, optionIds: [] }] };
   const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload);
   const [line] = cartFromDineInPayload(payload);
+  await saveDineInCart(storage, tokenA, [line]);
+  await dine.consumeSubmittedCart(storage, tokenA, operation);
+  assert.deepEqual(await loadDineInCart(storage, tokenA), [line], "an unbound pre-cutover replay leaves the draft intact");
+  await saveDineInCart(storage, tokenA, [line], operation);
   await saveDineInCart(storage, tokenA, [{ ...line, quantity: 2 }]);
   await dine.consumeSubmittedCart(storage, tokenA, operation);
   assert.deepEqual(await loadDineInCart(storage, tokenA), [line]);

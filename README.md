@@ -42,7 +42,7 @@ Integration tests use disposable PostgreSQL 17 containers and require Docker. `n
 
 ## Routes
 
-Customer routes are `/`, `/menu`, `/t/[token]`, and `/track/[orderId]`. Only `/t/[token]` establishes table context. Admin routes are `/admin/login`, `/admin/menu`, `/admin/categories`, `/admin/orders`, `/admin/restaurant`, and `/admin/tables`; `/admin` and `/admin/qr` redirect to the menu and tables pages respectively. See [API reference](docs/API_REFERENCE.md) and [project structure](docs/PROJECT_STRUCTURE.md) for details.
+Customer routes are `/`, `/menu`, `/t/[token]`, and `/track/[orderId]`. Only `/t/[token]` establishes table context. Staff sign in at `/admin/login`. Protected destinations include `/admin/tables`, `/admin/orders`, `/admin/menu`, `/admin/categories`, `/admin/restaurant` and `/admin/history`. For authenticated staff, `/admin` redirects to Tables and `/admin/qr` opens table management at `/admin/tables?manage=1`. See [API reference](docs/API_REFERENCE.md) and [project structure](docs/PROJECT_STRUCTURE.md) for details.
 
 ## Deployment
 
