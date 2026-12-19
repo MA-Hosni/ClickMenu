@@ -1,10 +1,10 @@
 # Batch B | Customer reads on restaurant Wi-Fi
 
-Independent review required. [Batch A1](../pre-m07-a1/README.md) merged in [#81](https://github.com/MA-Hosni/ClickMenu/pull/81) at `b3854bc6263374bdbb2928981a0a9c563204a8b7`. Both [push jobs](https://github.com/MA-Hosni/ClickMenu/actions/runs/50454489517) passed. The pressure reproduction used that application. No separate pre-M07 audit was found in the tracked tree. No hosted provider, database, installation or release claim.
+[Independent review corrections and supplementary gallery](CORRECTIONS.md) supersede the original results below where noted. [Batch A1](../pre-m07-a1/README.md) merged in [#81](https://github.com/MA-Hosni/ClickMenu/pull/81) at `b3854bc6263374bdbb2928981a0a9c563204a8b7`. Both [push jobs](https://github.com/MA-Hosni/ClickMenu/actions/runs/50454489517) passed. The pressure reproduction used that application. No separate pre-M07 audit was found in the tracked tree. No hosted provider, database, installation or release claim.
 
 ## Reproduce locally
 
-Use a clean separate checkout without local environment files. Node 26, Docker with PostgreSQL 17, Chrome, and OpenSSL (Git for Windows or PATH on Unix) are required. In PowerShell run the following in sequence. The unreachable build placeholder is only for module initialization. The visit runner creates a fresh labeled container, migrates it, supplies new secrets and starts the production server on loopback. Never substitute an application database. Keep the build unchanged until shutdown.
+Use a clean separate checkout without local environment files. Node 26, Docker with PostgreSQL 17, Chrome, and OpenSSL (an absolute PATH directory containing openssl.exe on Windows or openssl on Unix, with C:/Program Files/Git/usr/bin/openssl.exe as Windows fallback) are required. In PowerShell run the following in sequence. The unreachable build placeholder is only for module initialization. The visit runner creates a fresh labeled container, migrates it, supplies new secrets and starts the production server on loopback. Never substitute an application database. Keep the build unchanged until shutdown.
 
 ```powershell
 npm ci
@@ -16,7 +16,7 @@ npm run test:e2e:visit -- --pressure
 npm run test:e2e:visit -- --capacity
 ```
 
-For the baseline, build the starting commit with only the three candidate e2e runner files overlaid and add `--original-cadence` to the pressure invocation. The pressure command deliberately offers fixed waves through the production endpoints despite rejections. Output is elapsed milliseconds, endpoint (T tracking, C context), offered clients and HTTP status/Retry-After mapped to [count, successful or rejected p95 ms]. It uses real HTTP, synthetic pending rows shaped like read-only archive tickets with distinct valid capabilities, and one active QR. No unbound order is created through checkout or mutated. Each scale probe has a distinct synthetic trusted IP. The sustained waves share one other IP across both routes. No browser in this probe. A window boundary can change the rejection count.
+For the baseline, build the starting commit with only the three candidate e2e runner files overlaid and add `--original-cadence` to the pressure invocation. The pressure command deliberately offers fixed waves through the production endpoints despite rejections. Output is elapsed milliseconds, endpoint (T tracking, C context), offered clients and HTTP status/Retry-After mapped to count, first completion, p50, p95 and maximum in ms for that response group. It uses real HTTP, synthetic pending rows shaped like read-only archive tickets with distinct valid capabilities, and one active QR. No unbound order is created through checkout or mutated. Each scale probe has a distinct synthetic trusted IP. The sustained waves share one other IP across both routes. No browser in this probe. A window boundary can change the rejection count.
 
 ## Baseline
 

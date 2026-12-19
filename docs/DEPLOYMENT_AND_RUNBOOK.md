@@ -79,6 +79,12 @@ M04-A (14 December 2026) keeps a visible Orders tablet monitoring throughout the
 
 Use the M02 prerequisites and existing keys. No additional migration or service. Test with two isolated browser profiles and one active QR. Verify a second owner round, viewer redaction, pending cancellation and a bill request followed by another order. Verify the staff indicator via authenticated GET /api/admin/tables. Use test fixtures for future statuses and turnover. The current customer fallback uses bounded context reads with no customer Ably grants. Keep hosted flags off and do not mix writers. Pause intake before rollback. Preserve current visit data and use a compatible session writer.
 
+#### Tracking counter transition and rollback
+
+Batch B uses a separate fixed internal minute namespace for the aggregate trusted-IP tracking counter. The pre-B 600/ten-minute key and the corrected 480/minute key cannot reset one another. This is **not a combined quota**. During overlap a shared IP can reach both ceilings, up to 5,400 aggregate admissions in an aligned ten-minute period (600 + 10 × 480), with fixed-window boundary bursts. Every attempted request still charges a counter. Invalid and validated token quotas remain shared across versions. Prefer a single traffic target and drain old requests. Verify ingress routing including direct deployment URLs. Do not mix the uncorrected draft 189ae56 with pre-B builds since both write incompatible starts to the legacy row.
+
+On rollback to pre-B, drain the outgoing target. The previous ten-minute counter may still be in force. New clients polling every 15 seconds may see 429s under that lower allowance. Honor Retry-After. Never clear or transfer counters to facilitate cutover. Old counts stop applying at their fixed reset. Unused rows with window starts older than 24 hours become eligible for opportunistic cleanup on the existing 1% sample of hits. No migration, schema rollback or new service. See [transition evidence](v2/pre-m07-b/CORRECTIONS.md).
+
 #### Shared Wi-Fi context budget
 
 Each of context and private tracking admits 480 reads per trusted IP per fixed minute. At 80 active pages on one route, 320 steady reads/minute leave 160 for arrivals, phase shifts, foreground events and deliberate requests. Hidden pages pause. A terminal private order stops polling. Context pauses after five idle minutes. Both use 15-second steady reads with a staggered first follow-up.
