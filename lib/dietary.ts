@@ -16,10 +16,6 @@ export function hasDietaryFlag(item: MenuItem, flag: DietaryFlag): boolean {
   return item.dietaryFlags.includes(flag);
 }
 
-export function filterVegetarianItems(items: readonly MenuItem[]): MenuItem[] {
-  return items.filter((item) => hasDietaryFlag(item, "vegetarian"));
-}
-
 export function hasPlantBasedFlag(item: MenuItem): boolean {
   return hasDietaryFlag(item, "vegetarian") || hasDietaryFlag(item, "vegan");
 }

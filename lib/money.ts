@@ -3,10 +3,6 @@ import type { Language } from "./types";
 const MONEY_SCALE = 1000;
 export const DISPLAY_CURRENCY = "TND";
 
-export function minorUnitsPerMajorUnit(): number {
-  return MONEY_SCALE;
-}
-
 /** Parses a decimal major-unit input without floating-point monetary math. */
 export function parseMajorUnits(
   value: string,

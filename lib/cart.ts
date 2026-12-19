@@ -1,27 +1,4 @@
-import type {
-  CartItem,
-  Language,
-  MenuItem,
-  MenuOption,
-} from "./types";
-import { formatMinorUnits } from "./money";
-
-export interface CartLine {
-  key: string;
-  item: MenuItem;
-  options: MenuOption[];
-  quantity: number;
-  unitPrice: number;
-  total: number;
-}
-
-/** Formats integer millimes as Tunisian dinars. */
-export function formatPrice(
-  amount: number,
-  language: Language = "en",
-): string {
-  return formatMinorUnits(amount, language);
-}
+import type { CartItem, MenuItem } from "./types";
 
 export function cartKey(itemId: string, optionIds: string[] = []): string {
   return `${itemId}:${[...new Set(optionIds)].sort().join(",")}`;
@@ -101,38 +78,4 @@ export function sanitizeCart(value: unknown, items: MenuItem[]): CartItem[] {
     result = addToCart(result, item, row.optionIds, row.quantity);
   }
   return result;
-}
-
-export function getCartLines(cart: CartItem[], items: MenuItem[]): CartLine[] {
-  return sanitizeCart(cart, items).map((row) => {
-    const item = items.find((entry) => entry.id === row.itemId)!;
-    const options = item.options.filter((option) =>
-      row.optionIds.includes(option.id),
-    );
-    const unitPrice =
-      item.price + options.reduce((sum, option) => sum + option.price, 0);
-    return {
-      key: row.key,
-      item,
-      options,
-      quantity: row.quantity,
-      unitPrice,
-      total: unitPrice * row.quantity,
-    };
-  });
-}
-
-export function calculateCart(
-  cart: CartItem[],
-  items: MenuItem[],
-) {
-  const lines = getCartLines(cart, items);
-  const subtotal = lines.reduce((sum, line) => sum + line.total, 0);
-  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
-  return {
-    lines,
-    subtotal,
-    total: subtotal,
-    itemCount,
-  };
 }

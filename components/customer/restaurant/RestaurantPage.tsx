@@ -33,7 +33,7 @@ export default function RestaurantPage({
   initialCatalog?: Catalog;
 }) {
   const dineInMode = Boolean(dineInTableToken);
-  const storefront = useStorefront(tableLabel, initialCatalog, dineInTableToken);
+  const storefront = useStorefront(initialCatalog, dineInTableToken);
   const [destination, navigate] = useState<VisitDestination | null>(null);
   const restaurantName = storefront.catalog.settings.name || "The Hood";
   const dineInCheckout = useDineInCheckout({
@@ -44,6 +44,7 @@ export default function RestaurantPage({
     setCart: storefront.replaceCart,
     storefrontReady: !storefront.loading && !storefront.error,
   });
+  const cartQuantity = storefront.cart.reduce((sum, item) => sum + item.quantity, 0);
   const orderTotals = reconcileDineInCart(storefront.cart, storefront.catalog.items);
   const floatingAction = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
@@ -92,7 +93,7 @@ export default function RestaurantPage({
       <RestaurantHeader
         restaurantName={restaurantName}
         language={storefront.language}
-        itemCount={storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}
+        itemCount={cartQuantity}
         showCart={!viewer && !shared && dineInMode}
         onLanguageChange={changeLanguage}
         onOpenCart={() => show("cart")}
@@ -143,7 +144,7 @@ export default function RestaurantPage({
         {/* Keep the modal's background exclusion in place across access recovery. */}
         <div inert={!!destination}>
           {shared && <VisitNavigation checkout={dineInCheckout} language={storefront.language}
-            quantity={storefront.cart.reduce((sum, item) => sum + item.quantity, 0)} navigate={show} />}
+            quantity={cartQuantity} navigate={show} />}
         </div>
         {showFloating && (
           <Button variant="unstyled"
@@ -151,7 +152,7 @@ export default function RestaurantPage({
             className="fixed bottom-[var(--edge)] left-1/2 -translate-x-1/2 z-10 @container flex flex-wrap items-center gap-x-4 gap-y-1 bg-primary text-primary-foreground py-[min(0.75rem,16px)] px-[min(0.75rem,16px)] border border-primary-edge rounded-[2rem] w-[min(90%,22.5rem)] [@media(max-width:760px)]:w-[min(90%,26.25rem)] text-[0.875rem] shadow-[0_5px_25px_var(--shadow-color)] motion-safe:active:translate-y-px [@media(max-width:760px)]:gap-x-[min(0.75rem,12px)] [@media(max-width:760px)]:text-[0.8125rem] print:hidden"
             onClick={() => show("cart")}
           >
-            {!dineInCheckout.paid && storefront.cart.length > 0 && <span className="flex items-center justify-center min-h-[min(1.9375rem,48px)] min-w-[min(1.9375rem,48px)] shrink-0 px-1 rounded-full bg-primary-veil">{storefront.cart.reduce((sum, item) => sum + item.quantity, 0)}</span>}
+            {!dineInCheckout.paid && storefront.cart.length > 0 && <span className="flex items-center justify-center min-h-[min(1.9375rem,48px)] min-w-[min(1.9375rem,48px)] shrink-0 px-1 rounded-full bg-primary-veil">{cartQuantity}</span>}
             <span className="min-w-0 flex-1 text-balance [overflow-wrap:anywhere]">{dineInCheckout.paid ? storefront.t.paidThanks : dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
             {!dineInCheckout.paid && !dineInCheckout.receipt && !dineInCheckout.pending && storefront.cart.length > 0 && orderTotals.subtotalMillimes !== null && (
               <span className="money max-w-full @max-[16rem]:order-last @max-[16rem]:basis-full whitespace-normal! [overflow-wrap:anywhere]">{formatTndPrice(orderTotals.subtotalMillimes, storefront.language)}</span>

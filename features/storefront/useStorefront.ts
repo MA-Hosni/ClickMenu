@@ -30,7 +30,6 @@ export function cartStateCanPersist(state: ScopedCartState, loadedScope: string,
 }
 
 export function useStorefront(
-  tableContext = "",
   initialCatalog?: Catalog,
   dineInTableToken?: string,
 ) {
@@ -38,7 +37,6 @@ export function useStorefront(
     () => initialCatalog ?? createEmptyCatalog(),
   );
   const [language, setLanguage] = useLocale("storefront");
-  const [tableFromLink, setTableFromLink] = useState(tableContext);
   const cartScope = dineInTableToken
     ? `table:${dineInTableToken}`
     : `tabletap:cart:v1:${RESTAURANT_KEY}`;
@@ -65,7 +63,6 @@ export function useStorefront(
     let live = true;
     queueMicrotask(() => {
       if (!live) return;
-      setTableFromLink(tableContext);
       if (!initialCatalog || reloadCount > 0) setLoading(true);
       setError("");
     });
@@ -114,7 +111,7 @@ export function useStorefront(
       live = false;
       controller.abort();
     };
-  }, [cartScope, dineInTableToken, initialCatalog, reloadCount, tableContext]);
+  }, [cartScope, dineInTableToken, initialCatalog, reloadCount]);
 
   useEffect(() => {
     if (dineInTableToken || !cartStateCanPersist(cartState, loadedScope, cartScope)) return;
@@ -192,11 +189,6 @@ export function useStorefront(
   const changeQuantity = useCallback((key: string, step: -1 | 0 | 1) => {
     editCart(items => stepCartQuantity(items, key, step));
   }, [editCart]);
-  const clearCart = useCallback(() => {
-    setCartState((current) => current.scope === cartScope
-      ? { scope: cartScope, items: [] }
-      : current);
-  }, [cartScope, setCartState]);
   const replaceCart = useCallback((next: CartItem[]) => {
     setCartState((current) => current.scope === cartScope && !current.problem
       ? { scope: cartScope, items: next }
@@ -206,14 +198,12 @@ export function useStorefront(
     setLanguage(next);
   }, [setLanguage]);
   const retry = useCallback(() => setReloadCount((count) => count + 1), []);
-  const clearNotice = useCallback(() => setNotice(""), []);
 
   return {
     catalog,
     cartProblem: cartState.scope === cartScope ? cartState.problem : undefined,
     recoverCart: () => editCart(items => items, cartState.problem === "changed" ? "restore" : "edit"),
     language,
-    tableFromLink,
     cart,
     loading: loading || (!scopeReady && !error),
     catalogLoading: loading,
@@ -222,10 +212,8 @@ export function useStorefront(
     t,
     addItem,
     changeQuantity,
-    clearCart,
     replaceCart,
     changeLanguage,
     retry,
-    clearNotice,
   };
 }
