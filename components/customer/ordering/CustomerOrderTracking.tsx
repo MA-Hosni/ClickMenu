@@ -7,6 +7,7 @@ import Link from "next/link";
 import { cn } from "cn";
 import {
   forgetTrackingCapability,
+  loadTrackingCapability,
   isTerminalCustomerOrderStatus,
   resolveTrackingCapability,
   saveTrackingCapability,
@@ -93,13 +94,16 @@ function TrackingCard({ orderId, token, forget, forgotten }: {
     };
   }, [orderId, token]);
   useEffect(() => {
-    if (!token || !status) return;
+    if (!token) return;
     try {
-      saveTrackingCapability(window.localStorage, orderId, token);
+      if (view.unavailable && loadTrackingCapability(window.localStorage, orderId) === token)
+        forgetTrackingCapability(window.localStorage, orderId);
+      else if (status)
+        saveTrackingCapability(window.localStorage, orderId, token);
     } catch {
       // The fragment is still usable without storage.
     }
-  }, [orderId, status, token]);
+  }, [orderId, status, token, view.unavailable]);
 
   const steps = [
     { status: "pending", label: t.trackingStepReceived },
@@ -136,7 +140,6 @@ function TrackingCard({ orderId, token, forget, forgotten }: {
     }
     forget();
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
-
   }
 
   return (
@@ -152,7 +155,7 @@ function TrackingCard({ orderId, token, forget, forgotten }: {
       </header>
       <section className="mx-auto mt-[clamp(48px,10vh,100px)] @max-[14rem]:mt-4 @max-[14rem]:px-3 w-[min(560px,100%)] rounded-[16px] border border-border bg-card p-[clamp(24px,6vw,48px)] shadow-[0_18px_52px_var(--shadow-color)]">
         <p className="eyebrow">{t.trackingEyebrow}</p>
-        <h1 className="mt-2 mb-6.5 hyphens-auto text-[clamp(2rem,7vw,3.25rem)] leading-[1.05]">{t.trackingTitle}</h1>
+        <h1 className="mt-2 mb-6.5 hyphens-auto text-[clamp(2rem,7vw,3.25rem)] @max-[11rem]:text-[1.625rem] leading-[1.05]">{t.trackingTitle}</h1>
         <div role="status">
           {warning && (
             <p data-tracking-warning className="mb-3 border-s-2 border-primary ps-3 text-sm leading-relaxed">

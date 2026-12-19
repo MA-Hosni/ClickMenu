@@ -99,6 +99,20 @@ export async function localIngress(work, port) {
       server.close()
       server.closeAllConnections()
     },
+    verify() {
+      for (const [op, times] of samples) {
+        if (op === "POST /api/admin/settlement 409") continue
+        assert.ok(/ 20[01]$/.test(op), "Unexpected response " + op)
+        const warm = times.slice(1).sort((a, b) => a - b)
+        const read =
+          op.startsWith("GET ") || op.startsWith("POST /api/dine-in/context ")
+        if (warm.length)
+          assert.ok(
+            warm[Math.ceil(0.95 * warm.length) - 1] < (read ? 500 : 1000),
+            "Warm p95 " + op
+          )
+      }
+    },
     report() {
       console.log("Peak API requests", peak, Object.fromEntries(peaks))
       for (const [op, times] of samples) {
@@ -376,6 +390,13 @@ export async function restaurantLoad({
     await at(660)
     await activity()
     await at(900)
+    console.log(
+      (
+        await pool.query(
+          "select xact_commit,xact_rollback,deadlocks,blks_read,blks_hit from pg_stat_database where datname=current_database()"
+        )
+      ).rows
+    )
     for (const [type, values] of Object.entries(gaps)) {
       values.sort((a, b) => a - b)
       console.log(
@@ -386,6 +407,11 @@ export async function restaurantLoad({
     }
     console.log("viewer violations or unreadable responses", violations)
     assert.equal(violations, 0)
+    const collected = await pool.query(
+      "select sum(amount_millimes)::int as amount from payments"
+    )
+    assert.equal(collected.rows[0].amount, 63000)
+    console.log("collected millimes", collected.rows[0].amount)
     const ledger = (
       await pool.query(
         "select count(*) orders,count(distinct visit_id) visits,count(*) filter(where status='completed') done,sum(total_millimes) total,(select count(distinct visit_id) from payments) paid,(select count(*) from payments) payments from dine_in_orders"
@@ -396,6 +422,7 @@ export async function restaurantLoad({
       Object.values(ledger).map(Number),
       [35, 30, 25, 147000, 10, 10]
     )
+    ingress.verify()
   } finally {
     clearInterval(monitor)
     ingress.report()

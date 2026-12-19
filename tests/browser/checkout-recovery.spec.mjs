@@ -213,6 +213,7 @@ test("private tracking pauses, recovers and retires obsolete observations", { ta
   await refresh.click();
   await expect(page.locator("section").getByRole("alert")).toBeVisible();
   await expect(page.locator("strong")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(id => localStorage.getItem("tabletap:order-tracking:v1:" + id), firstOrderId)).toBeNull();
   await page.clock.fastForward(60000);
   assert.equal(reads, 7);
   await page.evaluate(() => { location.hash = "C".repeat(43); });
