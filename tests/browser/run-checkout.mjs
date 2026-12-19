@@ -182,6 +182,11 @@ try {
     safeEnvironment.CLICKMENU_G2 = quality;
     invocation.args.push("--grep", quality === "matrix" ? "G1 audit" : "G2 ");
   }
+  if (process.argv.includes("--workflows")) {
+    if (Object.keys(safeEnvironment).some(key => /^CLICKMENU_G[1-5]/.test(key)))
+      throw new Error("Run cross-engine workflows separately from visual audits.");
+    safeEnvironment.CLICKMENU_WORKFLOWS = "1";
+  }
   const captures = await createCaptureDirectory(repositoryRoot, safeEnvironment);
   if (captures) {
     safeEnvironment.CLICKMENU_CAPTURE_DIR = captures;

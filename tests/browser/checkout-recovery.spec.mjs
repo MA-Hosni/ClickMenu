@@ -6,7 +6,8 @@ import { Buffer } from "node:buffer";
 import { test as base, expect } from "@playwright/test";
 import { registerAudit } from "./integrated-quality.mjs";
 import { registerQuality } from "./quality-regressions.mjs";
-import { registerAcceptance, publicAssets } from "./acceptance.mjs";
+import { registerAcceptance, publicAssets, ready } from "./acceptance.mjs";
+import { capturePath } from "./audit-captures.mjs";
 import { registerResilience } from "./resilience.mjs";
 
 const baseURL = process.env.CLICKMENU_CHECKOUT_BROWSER_BASE_URL;
@@ -22,11 +23,18 @@ const item = { productId: "test-product", quantity: 1, optionIds: [] };
 const test = base.extend({
   isolated: async ({ browser }, provide) => {
     const session = await createBrowserSession(browser);
-    if (process.env.CLICKMENU_G3) await publicAssets(session.context);
+    if (process.env.CLICKMENU_G3 || process.env.CLICKMENU_WORKFLOWS) await publicAssets(session.context);
     try { await provide(session); }
     finally { await session.context.close(); }
   },
 });
+
+async function workflowShot(page, name) {
+  if (!process.env.CLICKMENU_WORKFLOWS) return;
+  await ready(page);
+  const path = capturePath(test.info().project.name + "-" + name);
+  await page.screenshot({ path, animations: "disabled", quality: 85 });
+}
 
 async function createBrowserSession(browser) {
   const context = await browser.newContext({ baseURL, serviceWorkers: "block" });
@@ -205,7 +213,7 @@ test("parallel tabs and reload retain the original claim for a lost response", a
   isolated.assertIsolated();
 });
 
-test("owner continues shopping, retries round two and controls a bill shared with another phone", async ({ isolated, browser }) => {
+test("owner continues shopping, retries round two and controls a bill shared with another phone", { tag: "@workflow" }, async ({ isolated, browser }) => {
   const viewer = await createBrowserSession(browser);
   const token = "D".repeat(43);
   let requested = false, cancelled = false;
@@ -262,6 +270,7 @@ test("owner continues shopping, retries round two and controls a bill shared wit
     await a.getByRole("button", { name: /Retry/ }).click();
     await a.getByRole("button", { name: "Orders", exact:true }).click();
     await expect(a.getByText(/Coffee × 1/)).toHaveCount(2);
+  await workflowShot(a, "round");
     assert.deepEqual(isolated.requests[1], isolated.requests[2]);
     assert.notEqual(isolated.requests[0].key, isolated.requests[1].key);
     assert.equal(JSON.parse(isolated.requests[1].body).items.length, 1);
@@ -896,7 +905,7 @@ test("retry reuses the upload key and recovers a committed catalog after a lost 
   assert.equal(requests[0][1], requests[1][1]);
 });
 
-test("opens checkout from the registered table menu and submits the selected dish", async ({ isolated }) => {
+test("opens checkout from the registered table menu and submits the selected dish", { tag: "@workflow" }, async ({ isolated }) => {
   const page = await isolated.context.newPage();
   let submitted;
   await page.route(new URL("/api/dine-in/orders", baseURL).href, async (route) => {
@@ -912,11 +921,18 @@ test("opens checkout from the registered table menu and submits the selected dis
   isolated.assertIsolated();
 });
 
-test("keeps the exact request until acknowledgment and recovers the original receipt after reload", async ({ isolated }) => {
+test("keeps the exact request until acknowledgment and recovers the original receipt after reload", { tag: "@workflow" }, async ({ isolated }) => {
   const page = await newPage(isolated);
   await openCheckout(page, { addItem: true });
-  await page.getByLabel(/Your name/i).fill("Synthetic guest");
-  await page.getByLabel(/Anything we should know/i).fill("Synthetic note");
+  // Exercise receipt recovery after the initial pending-operation read.
+  await expect(page.getByTestId("pending-state")).toHaveText("none");
+  await expect(page.getByRole("button", { name: "Place dine-in order" })).toBeEnabled();
+  const name = page.getByLabel(/Your name/i);
+  const notes = page.getByLabel(/Anything we should know/i);
+  await name.fill("Synthetic guest");
+  await notes.fill("Synthetic note");
+  await expect(name).toHaveValue("Synthetic guest");
+  await expect(notes).toHaveValue("Synthetic note");
   await submitOrder(page);
 
   const original = await readPrimary(page, tokenA);
@@ -924,6 +940,7 @@ test("keeps the exact request until acknowledgment and recovers the original rec
   assert.equal(original.payloadJson, isolated.requests[0].body);
   assert.equal(original.idempotencyKey, isolated.requests[0].key);
   assert.match(original.payloadJson, /Synthetic guest/u);
+  assert.match(original.payloadJson, /Synthetic note/u);
   assert.equal(original.payloadJson.includes(trackingToken), false);
 
   await page.reload();
@@ -1483,13 +1500,29 @@ for (const live of [false, true]) test(`passive Orders monitors 30 minutes, paus
   isolated.assertIsolated();
 });
 
-test("staff fallback board processes rounds, alerts once and confirms reasoned cancellation", async ({ isolated }) => {
+test("staff fallback board processes rounds, alerts once and confirms reasoned cancellation", { tag: "@workflow" }, async ({ isolated }) => {
   const page = await isolated.context.newPage();
-  await page.addInitScript(() => {
+  await page.addInitScript(simulateAudio => {
     window.tones = 0;
+    // Playwright WebKit on Windows lacks Web Audio. Count oscillator starts
+    // at that boundary only, leaving native browser coverage intact.
+    if (simulateAudio && typeof AudioContext === "undefined") {
+      window.AudioContext = class {
+        currentTime = 0;
+        async resume() {}
+        async close() {}
+        createGain() {
+          return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} };
+        }
+        createOscillator() {
+          return { frequency: {}, connect() {}, start() { window.tones++; }, stop() {} };
+        }
+      };
+      return;
+    }
     const original = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (...args) { window.tones++; original.apply(this, args); };
-  });
+  }, test.info().project.name === "webkit");
   const mock = (path, body) => page.route(new URL(path, baseURL).href, route => route.fulfill({ json: body() }));
   await mock("/api/me", () => ({ user: { name: "Staff" } }));
   await mock("/api/admin/catalog", () => ({ revision: 0 }));
@@ -1813,7 +1846,7 @@ test("Tables blocks unfinished work and confirms only a freshly reviewed bill, w
   isolated.assertIsolated();
 });
 
-test("paid owner starts fresh without submitting a previous round or reopening its bill", async ({ isolated }) => {
+test("paid owner starts fresh without submitting a previous round or reopening its bill", { tag: "@workflow" }, async ({ isolated }) => {
   const token = "D".repeat(43);
   let paid = false, restarted = false;
   await isolated.context.route("**/api/dine-in/context", route => {
@@ -1830,6 +1863,7 @@ test("paid owner starts fresh without submitting a previous round or reopening i
   await page.reload();
   await openCheckout(page);
   await expect(page.getByRole("status").filter({hasText:"Payment received. Thank you!"})).toBeVisible();
+  await workflowShot(page, "paid");
   await page.getByRole("button",{name:"Order again",exact:true}).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   assert.equal(restarted,true);
@@ -2977,7 +3011,7 @@ async function serviceQueue(isolated, language, width, height) {
 for (const [language, width, height] of [
   ["en",375,820], ["fr",375,820], ["ar",375,820], ["en",320,720], ["ar",390,844],
   ["fr",768,1024], ["en",1024,768], ["en",1280,860], ["en",1440,940],
-]) test(`E1 service ${language} ${width}`, async ({isolated}) => {
+]) test(`E1 service ${language} ${width}`, width === 1440 ? { tag: "@workflow" } : {}, async ({isolated}) => {
   const {page,ticket,primary,setOffline,clear}=await serviceQueue(isolated,language,width,height)
   const top = Math.round((await ticket.boundingBox()).y)
   const action = Math.round((await primary.boundingBox()).y)
@@ -3174,7 +3208,7 @@ for (const mode of ["cancel","reject","lock","elsewhere"]) test(`E1 review passi
   isolated.assertIsolated()
 })
 
-test("E1 unbound archive detail is read-only", async ({isolated})=>{
+test("E1 unbound archive detail is read-only", { tag: "@workflow" }, async ({isolated})=>{
   const {page,ticket,button,heading} = await reviewTicket(isolated,"pending","en",375,true)
   const commands = []
   await page.route(`**/api/admin/dine-in/orders/${firstOrderId}`,r=>{
@@ -3198,6 +3232,7 @@ test("E1 unbound archive detail is read-only", async ({isolated})=>{
   await expect(drawer).toContainText("Pending")
   await expect(drawer.getByRole("button",{name:"Confirm order",exact:true})).toHaveCount(0)
   await expect(drawer.getByRole("button",{name:"Close order details"})).toBeFocused()
+  await workflowShot(page, "drawer");
   await page.keyboard.press("Escape")
   await expect(drawer).toHaveCount(0)
   await expect(heading).toBeFocused()
@@ -3900,7 +3935,7 @@ async function historyFixture(isolated, language = "en", width = 375, height = 8
 }
 
 for (const [language, width, height] of historyWidths)
-  test(`E3 history and receipt geometry ${language} ${width}`, async ({ isolated }) => {
+  test(`E3 history and receipt geometry ${language} ${width}`, language === "ar" && width === 375 ? { tag: "@workflow" } : {}, async ({ isolated }) => {
     const { page, state, records, sheet } = await historyFixture(isolated, language, width, height)
     await page.goto("/staff/history")
     await expect(records).toHaveCount(8)
@@ -3915,6 +3950,7 @@ for (const [language, width, height] of historyWidths)
     await page.keyboard.press("Enter")
     await expect(sheet.getByText(/Harissa maison/)).toBeVisible()
     await expect(sheet).toHaveAttribute("dir", language === "ar" ? "rtl" : "ltr")
+    await workflowShot(page, "receipt");
     assert.ok(
       await sheet.evaluate((el) =>
         [el, ...el.querySelectorAll("div")].every((d) => d.scrollWidth <= d.clientWidth + 1),
@@ -4849,7 +4885,7 @@ for (const [lang, w, h] of [
     }
     isolated.assertIsolated()
   })
-test("E5 Tables, settlement and management", async ({ isolated }) => {
+test("E5 Tables, settlement and management", { tag: "@workflow" }, async ({ isolated }) => {
   const { page, state } = await workspace(isolated)
   await page.setViewportSize({ width: 375, height: 820 })
   await page.goto("/staff/tables")
@@ -4893,7 +4929,7 @@ test("E5 Arabic menu and categories", async ({ isolated }) => {
   await expect(shellLinks(page).nth(2)).toHaveAttribute("aria-current", "page")
   isolated.assertIsolated()
 })
-  test("E5 admin entry, logout and keyboard sign-in", async ({ isolated }) => {
+  test("E5 admin entry, logout and keyboard sign-in", { tag: "@workflow" }, async ({ isolated }) => {
     const { page, button } = await settingsFixture(isolated)
     await mockTables(page, [firstOrderId])
     let signedIn = true
@@ -5015,7 +5051,7 @@ test("E5 uncertain ordering survives Tables until explicit retry", async ({ isol
   assert.deepEqual(gate.posts[0], gate.posts[1])
   isolated.assertIsolated()
 })
-test("E5 an expired session removes navigation and the protected draft", async ({ isolated }) => {
+test("E5 an expired session removes navigation and the protected draft", { tag: "@workflow" }, async ({ isolated }) => {
   const { page } = await settingsFixture(isolated)
   await page.goto("/admin/restaurant")
   await page.locator("#profile-tagline").fill("Draft before expiry")
@@ -5483,7 +5519,7 @@ async function discovery(
 const noPageOverflow = async (page) =>
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0)
 for (const lang of ["en", "fr", "ar"]) {
-  test("F1 options, totals, focus and persisted configurations in " + lang, async ({ isolated }) => {
+  test("F1 options, totals, focus and persisted configurations in " + lang, lang === "fr" ? { tag: "@workflow" } : {}, async ({ isolated }) => {
     const { page, items, dialog } = await discovery(isolated, lang)
     const key = "tabletap:dine-in-cart:visit:" + (await scopedId(page, tokenA))
     const cart = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "[]"), key)
@@ -5498,6 +5534,7 @@ for (const lang of ["en", "fr", "ar"]) {
     await expect(buttons.nth(1)).toBeDisabled()
     await boxes.last().check()
     await expect(total).toHaveText(amount("12.000"))
+    await workflowShot(page, "options")
     await page.keyboard.press("Escape")
     await expect(opener).toBeFocused()
     assert.deepEqual(await cart(), [])
@@ -5877,6 +5914,52 @@ async function cartFixture(
   }, key)
   return { page, dialog, trigger, submit, retry, cart, access }
 }
+for (const stage of ["pending", "confirmed", "preparing", "completed"]) {
+  test("Scenario 6 cake after coffee at " + stage, { tag: "@workflow" }, async ({ isolated }) => {
+    const { page, dialog, access, cart, submit } = await cartFixture(isolated, [cartDish("coffee")])
+    const posts = []
+    await page.route("**/api/dine-in/orders", async route => {
+      const request = route.request()
+      posts.push({ key: request.headers()["idempotency-key"], ...request.postDataJSON() })
+      if (posts.length === 1) {
+        access.state = "owner"
+        access.claim = "b".repeat(64)
+        access.session = {
+          page: 0, count: 1, requested: false,
+          accepted: stage === "pending" ? 0 : 6500, pending: stage === "pending" ? 6500 : 0,
+          rounds: [{
+            number: 1, time: cartReceipt.createdAt, status: stage, total: 6500,
+            items: [{ name: "Iced latte", quantity: 1, total: 6500, unit: 6500, options: [] }],
+          }],
+        }
+      }
+      await route.fulfill({ status: 201, json: { ...cartReceipt, orderId: posts.length === 1 ? firstOrderId : secondOrderId } })
+    })
+    await submit.click()
+    await dialog.getByRole("button", { name: "Order something else" }).click()
+    await expect(dialog).toBeHidden()
+    await page.locator("#menu article").filter({ hasText: "Orange cake" }).getByRole("button").last().click()
+    await expect.poll(cart).toEqual([cartDish("dessert")])
+    await page.reload()
+    const draft = page.locator("nav.fixed button").first()
+    await expect(draft).toContainText("(1)")
+    await draft.click()
+    await expect(dialog.locator("article")).toHaveCount(1)
+    await expect(dialog.locator("article")).toContainText("Orange cake")
+    await expect(dialog).toContainText("7.500")
+    if (stage === "pending") await workflowShot(page, "cake")
+    await submit.click()
+    await expect(dialog.getByRole("heading", { name: "Order received", exact: true })).toBeVisible()
+    assert.deepEqual(posts.map(p => p.items), [
+      [{ ...item, productId: "coffee" }], [{ ...item, productId: "dessert" }],
+    ])
+    assert.ok(posts.every(p => p.key && p.tableToken === tokenA))
+    assert.notEqual(posts[0].key, posts[1].key)
+    assert.ok(posts[0].claim === "a".repeat(64) && posts[1].claim === access.claim)
+    isolated.assertIsolated()
+  })
+}
+
 test("F2 rapid updates affect only the chosen configuration and submit exact lines", async ({ isolated }) => {
   const { page, dialog, cart, submit } = await cartFixture(isolated)
   const rows = dialog.locator("article"),
@@ -5970,10 +6053,11 @@ test("F2 first send stays distinct from recovery and tracking actions cannot ack
   isolated.assertIsolated()
 })
 
-test("F2 lost receipt survives dismissal, reload and paused intake until exact explicit retry", async ({
+test("F2 lost receipt survives dismissal, reload and paused intake until exact explicit retry", { tag: "@workflow" }, async ({
   isolated,
 }) => {
   const { page, dialog, submit, trigger, retry, access } = await cartFixture(isolated)
+  await workflowShot(page, "checkout");
   const commands = []
   const receipts = new Map()
   let release
@@ -6041,7 +6125,7 @@ test("F2 lost receipt survives dismissal, reload and paused intake until exact e
   isolated.assertIsolated()
 })
 
-test("F2 removed product, sold out and missing option block checkout without losing another dish", async ({
+test("F2 removed product, sold out and missing option block checkout without losing another dish", { tag: "@workflow" }, async ({
   isolated,
 }) => {
   const { dialog, submit, cart } = await cartFixture(isolated, [

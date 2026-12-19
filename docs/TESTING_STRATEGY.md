@@ -6,6 +6,8 @@
 | --- | --- |
 | Lint | `npm run lint` |
 | Unit tests | `npm test` |
+| Infrastructure smoke and dedicated application health | `npm run test:e2e:smoke` and `npm run test:e2e:app-health` separately |
+| [Cross-engine workflows](v2/pre-m07-a/README.md) | `npm run test:browser:checkout -- --workflows` (local Chrome, Playwright Firefox and WebKit) |
 | Checkout browser recovery | `npm run test:browser:checkout` (local Chrome) |
 | Tracking recovery PostgreSQL integration | `npm run test:integration:tracking-recovery` |
 | TND catalog review PostgreSQL integration | `npm run test:integration:catalog-review` |

@@ -331,6 +331,74 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   console.log("PASS M05 three-round turnover, exact allocations, ten rollback stages, payment methods, races and closure history")
   const { endSession } = load("../../features/admin/auth/session.ts")
   await checkLists({query,staff,tableId,detail:history,tables})
+  // Contract 6. A completed ticket is terminal, but its visit can still accept another round.
+  const roundsMenu = await readCatalog()
+  const [coffee, cake] = roundsMenu.items
+  coffee.price = 3000
+  coffee.name.en = "Coffee"
+  cake.price = 4500
+  cake.name.en = "Cake"
+  await reviewCatalogPrices((await saveCatalog(roundsMenu)).revision, "rounds")
+  // Keep this workload separate from the table used by the settlement races.
+  const roundsTable = await tables.create("Coffee and cake")
+  const token = new URL(roundsTable.url).pathname.split("/").pop()
+  const current = async () => {
+    const response = await get({tableId: roundsTable.table.id})
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  const observe = async (cookie = "") => {
+    const response = await post(context, {tableToken: token}, cookie)
+    assert.equal(response.status, 200)
+    return {...await response.json(), cookie: response.headers.getSetCookie().at(-1)?.split(";")[0] ?? cookie}
+  }
+  const sendRound = async (product, proof, id) => {
+    const items = [{productId: product.id, quantity: 1, optionIds: []}]
+    const response = await post(checkout, {tableToken: token, claim: proof.claim, items}, proof.cookie, id)
+    assert.ok(response.ok, "round submission returned " + response.status)
+    return (await response.json()).orderId
+  }
+  const stages = ["pending", "confirmed", "preparing", "completed"]
+  for (const [index, stage] of stages.entries()) {
+    const original = await observe()
+    assert.equal(original.state, "available")
+    const firstKey = key(), secondKey = key()
+    assert.notEqual(firstKey, secondKey)
+    const firstTicket = await sendRound(coffee, original, firstKey)
+    for (let i = 1; i <= index; i++)
+      assert.equal((await move(firstTicket, stages[i], i)).status, 200)
+    const beforeCake = await current()
+    assert.equal(beforeCake.count, 1)
+    assert.equal(beforeCake.rounds[0].status, stage)
+    assert.equal(beforeCake.rounds[0].total, 3000)
+    const customer = await observe(original.cookie)
+    assert.equal(customer.state, "owner")
+    const secondTicket = await sendRound(cake, customer, secondKey)
+    assert.notEqual(firstTicket, secondTicket)
+    const replayed = await sendRound(coffee, original, firstKey)
+    assert.equal(replayed, firstTicket)
+    const afterCake = await current()
+    assert.equal(afterCake.visitId, beforeCake.visitId)
+    assert.equal(afterCake.count, 2)
+    assert.deepEqual(afterCake.rounds[0], beforeCake.rounds[0])
+    const secondRound = afterCake.rounds[1]
+    assert.equal(secondRound.status, "pending")
+    assert.deepEqual(secondRound.items.map(item => [item.name, item.quantity, item.total]), [["Cake", 1, 4500]])
+    const { session } = await observe(customer.cookie)
+    assert.equal(session.accepted, index ? 3000 : 0)
+    assert.equal(session.pending, index ? 4500 : 7500)
+    for (let i = index + 1; i < stages.length; i++)
+      assert.equal((await move(firstTicket, stages[i], i)).status, 200)
+    await complete(secondTicket)
+    const bill = await current()
+    assert.equal(bill.outstanding, 7500)
+    assert.equal((await close({...intent(bill), tableId: roundsTable.table.id})).status, 200)
+    const record = await history(beforeCake.visitId)
+    assert.deepEqual([record.finalAmount, record.collected, record.outstanding], [7500, 7500, 0])
+    assert.deepEqual(record.rounds, bill.rounds)
+    assert.equal(await current(), null)
+    console.log("PASS scenario 6 coffee then cake at", stage)
+  }
   const { postgresAuthStore } = load("../../features/admin/auth/auth-store.ts")
   await endSession(postgresAuthStore(),counter)
   const loggedOut = await get({tableId},counter)
