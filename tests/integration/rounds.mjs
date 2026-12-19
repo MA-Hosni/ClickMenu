@@ -180,7 +180,7 @@ export async function checkRounds({ query, post, tables, race, staff, key, conte
     for (let tick = 0; tick < 80; tick++) {
       now = start + tick * 15000
       if (tick === 30) assert.equal((await post(checkout, intent, proof)).status, 201)
-      const phones = Array.from({ length: tick < 20 ? 20 : 24 }, (_, i) => i)
+      const phones = Array.from({ length: tick < 20 ? 20 : tick < 76 ? 24 : 80 }, (_, i) => i)
       await Promise.all(phones.map(async i => {
         const otherTable = i % 2 === 1
         const response = await post(context, { tableToken: otherTable ? second : tableToken },
@@ -199,7 +199,7 @@ export async function checkRounds({ query, post, tables, race, staff, key, conte
     assert.equal(blocked.status, 429)
     assert.equal(blocked.headers.get("retry-after"), "600")
     assert.equal((await post(context, { tableToken: second }, proof)).status, 200)
-    for (let n = 122; n < 240; n++) assert.equal((await post(context, {})).status, 400)
+    for (let n = 122; n < 480; n++) assert.equal((await post(context, {})).status, 400)
     const excess = await post(context, { tableToken: second })
     assert.equal(excess.status, 429)
     assert.equal(excess.headers.get("retry-after"), "60")

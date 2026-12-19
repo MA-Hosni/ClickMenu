@@ -41,11 +41,12 @@ export const LIMITS = {
     windowMs: 10 * MINUTE,
     message: "Too many orders for this table. Please wait a few minutes.",
   },
-  contextPerIp: { limit: 240, windowMs: MINUTE, message: "rate_limited" },
+  // Separate shared Wi-Fi budgets. 80 visible clients × (4 polls + 2 extra reads).
+  contextPerIp: { limit: 480, windowMs: MINUTE, message: "rate_limited" },
   contextInvalidPerIp: { limit: 120, windowMs: 10 * MINUTE, message: "rate_limited" },
   orderTrackingPerIp: {
-    limit: 600,
-    windowMs: 10 * MINUTE,
+    limit: 480,
+    windowMs: MINUTE,
     message: "Too many order status checks. Please wait a few minutes.",
   },
   orderTrackingInvalidPerIp: {
@@ -140,7 +141,9 @@ export async function clearLimit(
 }
 
 async function limitKey(name: keyof typeof LIMITS, subject: string): Promise<string> {
-  return `${name}:${await sha256(`${name}:${subject}`)}`;
+  // The pre-B ten-minute policy must never overwrite a minute counter during rollout.
+  const scope = name === "orderTrackingPerIp" ? "orderTrackingPerIp:minute" : name;
+  return `${scope}:${await sha256(`${scope}:${subject}`)}`;
 }
 
 export const RATE_LIMIT_MAX_WINDOW_MS = 24 * HOUR;

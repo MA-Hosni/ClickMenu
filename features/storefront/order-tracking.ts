@@ -1,3 +1,5 @@
+import { retryDelay } from "./customer-polling";
+
 export const CUSTOMER_ORDER_STATUSES = [
   "pending",
   "confirmed",
@@ -158,11 +160,17 @@ export function parseCustomerOrderTrackingStatus(value: unknown): CustomerOrderT
   };
 }
 
+export type TrackingRead =
+  | { kind: "success"; status: CustomerOrderTrackingStatus }
+  | { kind: "unavailable" }
+  | { kind: "temporary"; delay: number };
+
 export async function fetchCustomerOrderTrackingStatus(
   orderId: string,
   trackingToken: string,
   fetcher: typeof fetch = fetch,
-): Promise<CustomerOrderTrackingStatus | null> {
+  signal?: AbortSignal,
+): Promise<TrackingRead> {
   try {
     const response = await fetcher(
       `/api/dine-in/orders/${encodeURIComponent(orderId)}/tracking`,
@@ -170,11 +178,15 @@ export async function fetchCustomerOrderTrackingStatus(
         cache: "no-store",
         credentials: "omit",
         headers: { Authorization: `Bearer ${trackingToken}` },
+        signal,
       },
     );
-    if (!response.ok) return null;
-    return parseCustomerOrderTrackingStatus(await response.json());
+    if ([401, 403, 404, 410].includes(response.status)) return { kind: "unavailable" };
+    if (!response.ok) return { kind: "temporary", delay: retryDelay(response) };
+    const status = parseCustomerOrderTrackingStatus(await response.json());
+    if (status) return { kind: "success", status };
   } catch {
-    return null;
+    // A network error or unreadable response cannot revoke an observation.
   }
+  return { kind: "temporary", delay: 0 };
 }

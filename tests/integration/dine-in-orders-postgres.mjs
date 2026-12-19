@@ -209,6 +209,29 @@ try {
   closeRateLimitPool = requireTs("../../db/index.ts").closePostgresDatabasePool;
   closeRateLimitTransactionPool = requireTs("../../db/transaction.ts").closePostgresTransactionPool;
   const rateLimitStore = postgresRateLimitStore(undefined, { now: () => 10_000_000_000, random: () => 1 });
+  // Frozen pre-B aggregate identity and ten-minute window, same real store.
+  const subject = "tracking:ip-all:192.0.2.233";
+  const { sha256 } = requireTs("../../lib/crypto.ts");
+  const legacyKey = "orderTrackingPerIp:" + await sha256("orderTrackingPerIp:" + subject);
+  const legacyStart = 9_999_600_000;
+  const oldCharge = () => rateLimitStore.hit(legacyKey, legacyStart);
+  const minuteCharge = (offset = 60_000) => enforceLimit(rateLimitStore, "orderTrackingPerIp", subject, legacyStart + offset);
+  const alternating = [await oldCharge(), (await minuteCharge()).count, await oldCharge(), (await minuteCharge()).count];
+  assert.deepEqual(alternating, [1, 1, 2, 2]);
+  for (let n = 3; n <= 480; n++) {
+    assert.equal(await oldCharge(), n);
+    assert.equal((await minuteCharge()).count, n);
+  }
+  await assert.rejects(minuteCharge(), { status: 429, retryAfterSeconds: 60 });
+  assert.equal(await oldCharge(), 481);
+  assert.equal((await minuteCharge(120_000)).count, 1);
+  assert.equal(await oldCharge(), 482);
+  for (let n = 483; n <= 601; n++) assert.equal(await oldCharge(), n);
+  assert.equal((await minuteCharge(120_000)).count, 2);
+  assert.equal((await minuteCharge(600_000)).count, 1);
+  assert.equal(await rateLimitStore.hit(legacyKey, legacyStart + 600_000), 1);
+  assert.equal((await minuteCharge(600_000)).count, 2);
+  pass("alternating legacy and minute tracking charges survive divergent and aligned starts");
   const rateLimitKey = `integration:${randomUUID()}`;
   const concurrentCounts = await Promise.all(Array.from({ length: 40 }, () => rateLimitStore.hit(rateLimitKey, 10_000_000_000)));
   assert.deepEqual([...concurrentCounts].sort((left, right) => left - right), Array.from({ length: 40 }, (_, index) => index + 1));

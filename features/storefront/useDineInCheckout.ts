@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { customerPollDelay, failureDelay, retryDelay } from "./customer-polling";
 import type { readBill } from "../orders/session";
 import type { CartItem, MenuItem } from "../../lib/types";
 import { saveTrackingCapability } from "./order-tracking";
@@ -153,6 +154,8 @@ export function useDineInCheckout({
   const sequence = useRef(0);
   const page = useRef(0);
   const retryAt = useRef(0);
+  const failures = useRef(0);
+  const schedule = useRef<(delay: number) => void>(() => {});
   const reading = useRef(false);
   const quietUntil = useRef(0);
   const observed = context?.token === tableToken ? context : null;
@@ -185,11 +188,14 @@ export function useDineInCheckout({
     else if (stored.kind === "completed") setCart([]);
   }, [setCart, updateOwnedState]);
 
-  const refreshContext = useCallback(async (reason: "auto" | "review" | "update" = "auto", target?: number, restart?: string) => {
+  const refreshContext = useCallback(async (reason: "auto" | "review" | "update" = "auto", target?: number, restart?: string, periodic = false) => {
     if (!isRegisteredTableToken(tableToken) || document.hidden) return;
     // Foreground events often arrive together. Only explicit navigation or a
     // mutation can supersede a read that may already be holding the table lock.
     if (reason === "auto" && (reading.current || Date.now() < quietUntil.current)) return;
+    if (reason === "auto" && !navigator.onLine) return;
+    // Spread automatic arrivals. An explicit reconciliation starts a full interval.
+    schedule.current(customerPollDelay(reason === "auto" && !periodic));
     reading.current = true;
     const version = ++sequence.current;
     if (target !== undefined) page.current = target;
@@ -209,11 +215,8 @@ export function useDineInCheckout({
           body: JSON.stringify({ tableToken, page: page.current, restart, completed }), signal: AbortSignal.timeout(10000),
         });
         if (!response.ok) {
-          const delay = Number(response.headers.get("retry-after"));
-          if (response.status === 429 || delay > 0) {
-            const seconds = Number.isFinite(delay) && delay > 0 ? delay : 15;
-            retryAt.current = Date.now() + seconds * 1000 + Math.random() * 3000;
-          }
+          const delay = retryDelay(response);
+          if (delay) retryAt.current = Math.max(retryAt.current, Date.now() + delay);
           if (response.status === 409 && version === sequence.current) page.current = 0;
           throw new Error("Context unavailable");
         }
@@ -242,6 +245,7 @@ export function useDineInCheckout({
           applyStorageState(tableToken, latest, false);
           if (latest.kind === "none") setCart(draft);
         }
+        failures.current = 0;
         setContext(current => {
           // Focus/reconnect must not turn a stale cart into a new claim.
           const previousClaim = current?.claim ?? current?.previousClaim;
@@ -254,8 +258,10 @@ export function useDineInCheckout({
       });
     } catch {
       if (version !== sequence.current) return;
-      if (restart) return false;
       const throttled = Date.now() < retryAt.current;
+      if (throttled) schedule.current(retryAt.current - Date.now());
+      else if (navigator.onLine) schedule.current(failureDelay(++failures.current));
+      if (restart) return false;
       setContext(current => {
         // A suppressed poll has no new evidence about the retired proof.
         if (current?.token === tableToken && current.restart && throttled) return current;
@@ -266,7 +272,7 @@ export function useDineInCheckout({
     } finally {
       if (version === sequence.current) {
         reading.current = false;
-        quietUntil.current = navigator.onLine ? Date.now() + 2000 : 0;
+        quietUntil.current = navigator.onLine ? Math.min(Date.now() + 2000, retryAt.current > Date.now() ? retryAt.current : Infinity) : 0;
       }
     }
   }, [applyStorageState, setCart, tableToken]);
@@ -276,6 +282,18 @@ export function useDineInCheckout({
     const requests = sequence;
     page.current = 0;
     let lastActive = Date.now();
+    let timer: number;
+    failures.current = 0;
+    schedule.current = (delay) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (document.hidden || !navigator.onLine || Date.now() - lastActive >= 300000) return;
+        const remaining = Math.max(retryAt.current, quietUntil.current) - Date.now();
+        if (remaining > 0) schedule.current(remaining);
+        else if (reading.current) schedule.current(2000);
+        else void refreshContext("auto", undefined, undefined, true);
+      }, Math.min(delay, 2_147_483_647));
+    };
     const refresh = () => {
       lastActive = Date.now();
       if (!document.hidden) void refreshContext();
@@ -287,13 +305,10 @@ export function useDineInCheckout({
       }
     };
     const activity = () => {
-      if (Date.now() - lastActive > 300000) refresh();
+      if (Date.now() - lastActive >= 300000) refresh();
       lastActive = Date.now();
     };
     refresh();
-    const timer = setInterval(() => {
-      if (!document.hidden && Date.now() - lastActive < 300000) void refreshContext();
-    }, 15000);
     const invalidate = (event?: Event) => {
       sequence.current++;
       reading.current = false;
@@ -316,7 +331,8 @@ export function useDineInCheckout({
       requests.current++;
       reading.current = false;
       quietUntil.current = 0;
-      clearInterval(timer);
+      schedule.current = () => {};
+      window.clearTimeout(timer);
       window.removeEventListener("offline", invalidate);
       window.removeEventListener("pagehide", invalidate);
       window.removeEventListener("pageshow", restored);

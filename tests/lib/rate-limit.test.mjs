@@ -48,7 +48,7 @@ describe("fixed-window rate limits", () => {
   it("bounds aggregate and invalid reads independently of checkout and tracking", async () => {
     const store = memoryStore();
     const ip = "192.0.2.10";
-    for (const [name, limit, delay] of [["contextInvalidPerIp", 120, 600], ["contextPerIp", 240, 60]]) {
+    for (const [name, limit, delay] of [["contextInvalidPerIp", 120, 600], ["contextPerIp", 480, 60], ["orderTrackingPerIp", 480, 60]]) {
       for (let i = 0; i < limit; i++) await enforceLimit(store, name, ip, 0);
       await assert.rejects(enforceLimit(store, name, ip, 0), { status: 429, retryAfterSeconds: delay });
     }

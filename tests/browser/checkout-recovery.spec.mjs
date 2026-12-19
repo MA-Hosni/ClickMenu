@@ -150,6 +150,117 @@ test("competing phones keep the losing cart and cannot resubmit into an owned ta
   } finally { await second.context.close(); }
 });
 
+test("terminal tracking requires an authoritative recovery after a failed check", { tag: "@workflow" }, async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  const now = new Date("2026-12-19T10:00:00Z");
+  await page.clock.install({ time: now });
+  let reads = 0;
+  await page.route("**/api/dine-in/orders/*/tracking", route => {
+    reads++;
+    if (reads === 2 || reads === 3) return route.fulfill({ status: 503 });
+    if (reads === 4) return route.fulfill({ status: 429, headers: { "Retry-After": "30" } });
+    return route.fulfill({ json: { orderReference: "00000000", status: "completed", updatedAt: 123 } });
+  });
+  await page.goto("/track/" + firstOrderId + "#" + trackingToken);
+  await expect(page.getByText("Order complete", { exact: true })).toBeVisible();
+  await page.clock.pauseAt(new Date(now.getTime() + 60000));
+  const refresh = page.getByRole("button", { name: "Refresh status", exact: true });
+  const warning = page.locator("[data-tracking-warning]");
+  await refresh.focus();
+  await page.keyboard.press("Enter");
+  await expect(warning).toContainText("temporarily unavailable");
+  const observed = await warning.locator("bdi").innerText();
+  await page.clock.fastForward(6000);
+  await expect(warning).toContainText("Refresh to try again");
+  await expect(warning.locator("bdi")).toHaveText(observed);
+  await expect(page.getByText("Last known status")).toBeVisible();
+  await refresh.focus();
+  await page.keyboard.press("Space");
+  await expect(warning).toContainText("automatically");
+  await expect(refresh).toBeDisabled();
+  await page.clock.fastForward(29999);
+  assert.equal(reads, 4);
+  await page.clock.fastForward(3001);
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByText("Current status")).toBeVisible();
+  await page.clock.fastForward(600000);
+  assert.equal(reads, 5);
+});
+
+test("private tracking pauses, recovers and retires obsolete observations", { tag: "@workflow" }, async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await page.clock.install();
+  let reads = 0;
+  const held = Promise.withResolvers();
+  await page.route("**/api/dine-in/orders/*/tracking", async route => {
+    const n = ++reads;
+    if (n === 1) await held.promise;
+    if (n === 2) return route.fulfill({ status: 429, headers: { "Retry-After": "60" } });
+    if (n === 3) return route.fulfill({ status: 503 });
+    if (n === 5) return route.fulfill({ json: { orderReference: "00000000", status: "pending", updatedAt: 1 } });
+    if (n === 7) return route.fulfill({ status: 404 });
+    return route.fulfill({ json: { orderReference: "00000000", status: n === 6 ? "completed" : n === 1 ? "pending" : "preparing", updatedAt: 100+n } });
+  });
+  const burst = () => page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("online"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.goto("/track/" + firstOrderId + "#" + trackingToken);
+  await expect.poll(() => reads).toBe(1);
+  await burst();
+  held.resolve();
+  const step = page.locator('[aria-current="step"]');
+  await expect(step).toHaveText("Received");
+  await burst();
+  assert.equal(reads, 1);
+  const refresh = page.locator("section button").last();
+  await refresh.click();
+  await expect(page.getByText("Last known status")).toBeVisible();
+  await expect(refresh).toBeDisabled();
+  await page.clock.fastForward(59000);
+  await burst();
+  assert.equal(reads, 2);
+  await page.clock.fastForward(5000);
+  await expect.poll(() => reads).toBe(3);
+  await expect(page.getByText(/temporarily unavailable/i)).toBeVisible();
+  await expect(step).toHaveText("Received");
+  await page.clock.fastForward(15000);
+  await expect(step).toHaveText("Being prepared");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.clock.fastForward(60000);
+  assert.equal(reads, 4);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByText("Last known status")).toBeVisible();
+  await expect(step).toHaveText("Being prepared");
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await page.clock.fastForward(60000);
+  assert.equal(reads, 5);
+  await burst();
+  await expect(step).toHaveText("Completed");
+  await page.clock.fastForward(60000);
+  await burst();
+  assert.equal(reads, 6);
+  await refresh.click();
+  await expect(page.locator("section").getByRole("alert")).toBeVisible();
+  await expect(page.locator("strong")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(id => localStorage.getItem("tabletap:order-tracking:v1:" + id), firstOrderId)).toBeNull();
+  await page.clock.fastForward(60000);
+  assert.equal(reads, 7);
+  await page.evaluate(() => { location.hash = "C".repeat(43); });
+  await expect(step).toHaveText("Being prepared");
+  await page.getByRole("button", { name: /Forget this order/ }).click();
+  await page.clock.fastForward(60000);
+  assert.equal(reads, 8);
+  await expect(page.locator("strong")).toHaveCount(0);
+});
+
 test("shared Wi-Fi coalesces lifecycle bursts and honors Retry-After without rebinding the cart", async ({ isolated }) => {
   const page = await isolated.context.newPage();
   await page.clock.install();
@@ -317,6 +428,8 @@ async function newPage(session, token = tokenA) {
 }
 
 async function openCheckout(page, { addItem = false } = {}) {
+  // The harness controls exist in server HTML before their handlers attach.
+  await expect(page.locator('main[data-hydrated="true"]')).toBeVisible();
   if (addItem) await page.getByTestId("add-test-item").click();
   await page.getByTestId("open-checkout").click();
   await expect(page.getByRole("dialog")).toBeVisible();
