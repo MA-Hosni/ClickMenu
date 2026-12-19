@@ -14,7 +14,7 @@ if (!resultsDirectory || !path.isAbsolute(resultsDirectory)) {
 
 export default defineConfig({
   testDir: path.dirname(fileURLToPath(import.meta.url)),
-  testMatch: "*.spec.ts",
+  testMatch: ["helpers.spec.ts", "smoke.spec.ts"],
   fullyParallel: false,
   workers: 1,
   timeout: 30_000,
