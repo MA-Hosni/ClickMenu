@@ -1,5 +1,5 @@
 
-import { and, eq, lt, sql } from "drizzle-orm";
+import { and, eq, gte, lt, sql } from "drizzle-orm";
 
 import { getDb } from "../db";
 import { rateLimits } from "../db/schema";
@@ -35,7 +35,8 @@ export function postgresRateLimitStore(
           );
       }
 
-      // Atomically insert or increment the counter.
+      // The conflicting row is locked by the upsert. Charge late arrivals to its
+      // active window so only a strictly newer window can reset the count.
       const [row] = await db
         .insert(rateLimits)
         .values({
@@ -48,33 +49,34 @@ export function postgresRateLimitStore(
           set: {
             count: sql`
               CASE
-                WHEN ${rateLimits.windowStart} = ${windowStart}
+                WHEN ${rateLimits.windowStart} >= excluded.window_start
                 THEN ${rateLimits.count} + 1
                 ELSE 1
               END
             `,
-            windowStart,
+            windowStart: sql`greatest(${rateLimits.windowStart}, excluded.window_start)`,
           },
         })
         .returning({
           count: rateLimits.count,
+          windowStart: rateLimits.windowStart,
         });
 
-      return row?.count ?? 1;
+      return row.windowStart === windowStart ? row.count : row;
     },
     async clear(key) {
       await db.delete(rateLimits).where(eq(rateLimits.key, key));
     },
     async read(key, windowStart) {
       const [row] = await db
-        .select({ count: rateLimits.count })
+        .select({ count: rateLimits.count, windowStart: rateLimits.windowStart })
         .from(rateLimits)
         .where(and(
           eq(rateLimits.key, key),
-          eq(rateLimits.windowStart, windowStart),
+          gte(rateLimits.windowStart, windowStart),
         ))
         .limit(1);
-      return row?.count ?? 0;
+      return row && row.windowStart > windowStart ? row : row?.count ?? 0;
     },
     async withLimitLock(key, callback) {
       return withDatabaseTransaction(async (transaction) => {

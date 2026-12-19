@@ -6,7 +6,7 @@ const load = createRequire(import.meta.url)
 const key = () => randomBytes(32).toString("base64url")
 const origin = "https://localhost"
 const post = (handler, body, cookie = "", id = key()) => handler(new Request(origin, {
-  method: "POST", headers: { origin, cookie, "content-type": "application/json", "idempotency-key": id },
+  method: "POST", headers: { origin, cookie, "x-test-ip": "192.0.2.44", "content-type": "application/json", "idempotency-key": id },
   body: JSON.stringify(body),
 }))
 

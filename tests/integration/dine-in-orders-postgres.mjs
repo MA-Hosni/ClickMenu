@@ -209,6 +209,76 @@ try {
   closeRateLimitPool = requireTs("../../db/index.ts").closePostgresDatabasePool;
   closeRateLimitTransactionPool = requireTs("../../db/transaction.ts").closePostgresTransactionPool;
   const rateLimitStore = postgresRateLimitStore(undefined, { now: () => 10_000_000_000, random: () => 1 });
+  // Frozen pre-B aggregate identity and ten-minute window, same real store.
+  const subject = "tracking:ip-all:192.0.2.233";
+  const { sha256 } = requireTs("../../lib/crypto.ts");
+  const legacyKey = "orderTrackingPerIp:" + await sha256("orderTrackingPerIp:" + subject);
+  const legacyStart = 9_999_600_000;
+  const oldCharge = () => rateLimitStore.hit(legacyKey, legacyStart);
+  const minuteCharge = (offset = 60_000) => enforceLimit(rateLimitStore, "orderTrackingPerIp", subject, legacyStart + offset);
+  const alternating = [await oldCharge(), (await minuteCharge()).count, await oldCharge(), (await minuteCharge()).count];
+  assert.deepEqual(alternating, [1, 1, 2, 2]);
+  for (let n = 3; n <= 480; n++) {
+    assert.equal(await oldCharge(), n);
+    assert.equal((await minuteCharge()).count, n);
+  }
+  await assert.rejects(minuteCharge(), { status: 429, retryAfterSeconds: 60 });
+  assert.equal(await oldCharge(), 481);
+  assert.equal((await minuteCharge(120_000)).count, 1);
+  assert.equal(await oldCharge(), 482);
+  for (let n = 483; n <= 601; n++) assert.equal(await oldCharge(), n);
+  assert.equal((await minuteCharge(120_000)).count, 2);
+  assert.equal((await minuteCharge(600_000)).count, 1);
+  assert.equal(await rateLimitStore.hit(legacyKey, legacyStart + 600_000), 1);
+  assert.equal((await minuteCharge(600_000)).count, 2);
+  pass("alternating legacy and minute tracking charges survive divergent and aligned starts");
+  const minuteKey = "orderTrackingPerIp:minute:" + await sha256("orderTrackingPerIp:minute:" + subject);
+  async function storedCounter(key) {
+    const { rows } = await pool.query("SELECT window_start, count FROM rate_limits WHERE key=$1", [key]);
+    assert.equal(rows.length, 1);
+    return [Number(rows[0].window_start), rows[0].count];
+  }
+  const active = legacyStart + 600_000;
+  assert.deepEqual(await storedCounter(minuteKey), [active, 2]);
+  const delayed = await minuteCharge(599_999);
+  assert.deepEqual(await storedCounter(minuteKey), [active, 3]);
+  assert.deepEqual(delayed, {
+    allowed: true, limit: 480, count: 3, remaining: 477, resetAt: active + 60_000, retryAfterSeconds: 60,
+  });
+  assert.deepEqual(await storedCounter(legacyKey), [active, 1]);
+  assert.equal((await minuteCharge(660_000)).count, 1);
+  assert.deepEqual(await storedCounter(minuteKey), [active + 60_000, 1]);
+  pass("delayed tracking charges preserve the newest window and reset independently");
+
+  const login = "login:account:window-order";
+  const loginKey = "adminLoginPerAccount:" + await sha256("adminLoginPerAccount:" + login);
+  const loginStart = 900_000;
+  const charge = (at) => enforceLimit(rateLimitStore, "adminLoginPerAccount", login, at);
+  assert.equal((await charge(0)).count, 1);
+  assert.deepEqual(await storedCounter(loginKey), [0, 1]);
+  assert.equal((await charge(loginStart)).count, 1);
+  assert.deepEqual(await storedCounter(loginKey), [loginStart, 1]);
+  // Every contender observes the seeded window regardless of lock acquisition order.
+  const attempts = await Promise.allSettled(Array.from({ length: 39 }, (_, i) =>
+    charge(i % 2 ? loginStart : loginStart - 1)));
+  const admitted = attempts.filter((r) => r.status === "fulfilled").map((r) => r.value);
+  const denied = attempts.filter((r) => r.status === "rejected").map((r) => r.reason);
+  assert.deepEqual(admitted.map((r) => r.count).sort((a, b) => a - b), Array.from({ length: 29 }, (_, i) => i + 2));
+  assert.deepEqual(denied.map((e) => e.result.count).sort((a, b) => a - b), Array.from({ length: 10 }, (_, i) => i + 31));
+  for (const error of denied) assert.equal(error.status, 429);
+  for (const result of [...admitted, ...denied.map((e) => e.result)]) {
+    assert.equal(result.resetAt, 2 * loginStart);
+    assert.equal(result.retryAfterSeconds, 900);
+    assert.equal(result.remaining, Math.max(0, 30 - result.count));
+  }
+  await assert.rejects(checkLimit(rateLimitStore, "adminLoginPerAccount", login, 0),
+    { status: 429, retryAfterSeconds: 900, result: { allowed: false, limit: 30, remaining: 0, retryAfterSeconds: 900, count: 40, resetAt: 2 * loginStart } });
+  await assert.rejects(charge(0), { status: 429, retryAfterSeconds: 900, result: { allowed: false, limit: 30, remaining: 0, retryAfterSeconds: 900, count: 41, resetAt: 2 * loginStart } });
+  assert.deepEqual(await storedCounter(loginKey), [loginStart, 41]);
+  assert.equal((await checkLimit(rateLimitStore, "adminLoginPerAccount", login, 2 * loginStart)).count, 0);
+  assert.equal((await charge(2 * loginStart)).count, 1);
+  assert.deepEqual(await storedCounter(loginKey), [2 * loginStart, 1]);
+  pass("concurrent delayed and current charges share one quota, including account prechecks");
   const rateLimitKey = `integration:${randomUUID()}`;
   const concurrentCounts = await Promise.all(Array.from({ length: 40 }, () => rateLimitStore.hit(rateLimitKey, 10_000_000_000)));
   assert.deepEqual([...concurrentCounts].sort((left, right) => left - right), Array.from({ length: 40 }, (_, index) => index + 1));
@@ -220,6 +290,7 @@ try {
   await cleanupStore.hit(`integration:cleanup:${randomUUID()}`, 10_000_000_000);
   const stale = await pool.query("SELECT key FROM rate_limits WHERE key=$1", [staleKey]);
   assert.equal(stale.rowCount, 0);
+  assert.deepEqual(await storedCounter(minuteKey), [active + 60_000, 1]);
 
   const accountSubject = "login:account:integration-singleton";
   const accountAttempts = await Promise.allSettled(Array.from({ length: 40 }, () =>
