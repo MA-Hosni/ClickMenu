@@ -14,6 +14,8 @@ ClickMenu is The Hood's restaurant menu and QR based dine-in ordering applicatio
 
 The package manifest specifies Next.js 16.4.6, React/React DOM 19.3.1, TypeScript 5, Tailwind CSS 4, shadcn CLI 4.23.1 with its configured Base UI implementation (`@base-ui/react` 1.9), Drizzle ORM/Kit 1.0.0-rc.6, and PostgreSQL through Neon by default or an explicit `pg` driver. Styling uses Tailwind CSS v4 and CSS variables in `app/globals.css`. Tests use Node's built-in test runner; optional browser tests use Playwright. Use Node.js 26 and npm. See [the tested npm versions and version checks](CONTRIBUTING.md#prerequisites-and-setup).
 
+[Owner testing](docs/v2/m06-g5/OWNER_CHECKS.md) · [Release checklist](docs/v2/ENGINEERING.md#m07-release-checklist)
+
 ## Local setup
 
 1. Install Node.js 26 and npm, then run `npm ci`.

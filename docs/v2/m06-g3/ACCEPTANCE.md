@@ -1,4 +1,6 @@
-# G3 acceptance inventory
+# Historical G3 acceptance inventory
+
+Use the [current inventory](../m06-g5/ACCEPTANCE.md#current-inventory) for release decisions. Earlier references to printing below record the old scope only.
 
 Baseline 0042f83c38305e452c325a3aa5c0236e32104356, [#70](https://github.com/MA-Hosni/ClickMenu/pull/70), [both main jobs green](https://github.com/MA-Hosni/ClickMenu/actions/runs/49923693815). All eight G2 corrections independently accepted. The extra asset-backed run exposes a remaining clearance failure. **Keep S9, S10 and M06 open.**
 

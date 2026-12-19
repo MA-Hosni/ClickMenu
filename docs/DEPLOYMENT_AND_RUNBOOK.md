@@ -51,7 +51,7 @@ Read-only verification on 12 December 2026 found a Ready Git-triggered Productio
 
 Keep hosted flags off. No new migration, key, provider setup or reset. For disposable local PostgreSQL 17 use the commercial baseline, initialized administrator, reviewed catalog, active QR and existing TABLE_QR_RECOVERY_KEY and ORDER_TRACKING_RECOVERY_KEY. Set DINE_IN_ORDER_INTAKE_ENABLED exactly true only for isolated session testing. REALTIME_ENABLED can stay false. The QR recovery key also derives a table-specific candidate authentication key. Keep keys stable across replicas and restarts. Key loss can require staff ownership reset and can break QR or tracking recovery.
 
-Run npm run test:integration:schema with CLICKMENU_TEST_CHROME=1 and installed Chrome for the real cookie restart check. All database targets are disposable. The separate test:browser:checkout harness uses synthetic transport. Never mix visit and QR-only writers on a session database. Pause intake before rollback, isolate session data and restore only a compatible writer. Do not enable hosted sessions before the [owner cutover](v2/HANDOFF.md#owner-cutover-at-m07). Settlement and release are incomplete.
+Run npm run test:integration:schema with CLICKMENU_TEST_CHROME=1 and installed Chrome for the real cookie restart check. All database targets are disposable. The separate test:browser:checkout harness uses synthetic transport. Never mix visit and QR-only writers on a session database. Pause intake before rollback, isolate session data and restore only a compatible writer. Do not enable hosted sessions before the [owner cutover](v2/HANDOFF.md#owner-cutover-at-m07). For settlement and release use the M05 procedure below.
 
 ### M05 isolated settlement rehearsal
 
@@ -77,7 +77,7 @@ M04-A (14 December 2026) keeps a visible Orders tablet monitoring throughout the
 
 ### M03 isolated rehearsal
 
-Use the M02 prerequisites and existing keys. No additional migration or service. Test with two isolated browser profiles and one active QR. Verify a second owner round, viewer redaction, pending cancellation and a bill request followed by another order. Verify the staff indicator via authenticated GET /api/admin/tables. Use test fixtures for future statuses and turnover. The current customer fallback uses bounded context reads with no customer Ably grants. Keep hosted flags off and do not mix writers. Pause intake before rollback. Preserve current visit data and use a compatible session writer.
+Use the M02 prerequisites and existing keys. No additional migration or service. Test with two isolated browser profiles and one active QR. Verify a second owner round, viewer redaction, pending cancellation and a bill request followed by another order. Verify the staff indicator via authenticated GET /api/admin/tables. Use disposable fixtures for processing and turnover. The current customer fallback uses bounded context reads with no customer Ably grants. Keep hosted flags off and do not mix writers. Pause intake before rollback. Preserve current visit data and use a compatible session writer.
 
 #### Tracking counter transition and rollback
 
@@ -91,7 +91,7 @@ Each of context and private tracking admits 480 reads per trusted IP per fixed m
 
 The aggregate guard charges before parsing and bounds QR lookups even for changing tokens. Invalid QR strings and missing or inactive tables also cost one failure against 120/IP/ten minutes. A well-formed unknown token still needs a lookup to distinguish it from a legitimate scan. Exhausting the failure bucket alone leaves valid customers able to read. Both counters use hashed IP subjects in existing PostgreSQL storage. No per-token counter growth. A saturated aggregate can still throttle everyone behind that IP until the minute resets.
 
-At continuous activity the baseline is 4,800 calls/hour, each with a counter upsert and, for valid requests, a locked context transaction including bill reads for occupied tables. This can keep Neon awake and consume Vercel invocations and egress. The limit is an abuse ceiling, not a free-tier capacity guarantee. Check actual usage with the owner before cutover. No additional service or paid capacity. Keep the 15-second fallback isolated from future M04 invalidations.
+At continuous activity the baseline is 4,800 calls/hour, each with a counter upsert and, for valid requests, a locked context transaction including bill reads for occupied tables. This can keep Neon awake and consume Vercel invocations and egress. The limit is an abuse ceiling, not a free-tier capacity guarantee. Check actual usage with the owner before cutover. No additional service or paid capacity. Customer fallback is independent of staff invalidations.
 
 ### Pre-launch visit cart cutover
 
@@ -247,6 +247,8 @@ Local PostgreSQL tests execute the production TypeScript order service and Drizz
 
 ## First deployment
 
+Follow the [release checklist](v2/ENGINEERING.md#m07-release-checklist) and separate owner authorization before any hosted steps. Verify the destination by [digital QR scan](v2/m06-g5/OWNER_CHECKS.md#digital-qr-procedure). Physical printing is outside acceptance.
+
 1. Provision PostgreSQL and set DATABASE_URL (direct connection) and DATABASE_URL_POOLED (pooled Neon URL).
 2. Use a verified clean target. Stop if pre-launch data or a historical ledger exists. Future pre-launch resets require separate owner authorization, independent verification of database and storage ownership and isolation, and a reviewed recovery plan for partial failure. Metadata removal cannot guarantee object removal.
 3. Apply the committed ordered migration set with `npm run db:migrate` using DATABASE_URL. Old URL strings are not converted. Keep `CRON_SECRET` configured in Vercel for the daily cleanup route.
@@ -256,7 +258,7 @@ Local PostgreSQL tests execute the production TypeScript order service and Drizz
 7. Configure the same stable server-only `ORDER_TRACKING_RECOVERY_KEY` on every runtime instance before any normalized dine-in submissions. Keep `DINE_IN_ORDER_INTAKE_ENABLED` absent or set to `false`. The exact server-side value `true` is required for new orders; request data cannot change it. This switch remains disabled until checkout, tracking, staff processing, and operational review are complete.
 8. Install with npm ci, run lint/tests/type-check/build, then deploy the production build with npm run start or a compatible Next.js runtime.
 
-The final sellable deployment should use a new Neon database and a new private object-storage bucket rather than resetting existing infrastructure in place. Verify the cleanup schedule and scoped secret in the deployed environment. Deletion remains eventual and browser caches retain the existing lifetime.
+Use an independently verified fresh database target and isolated private object storage. Follow the [owner cutover](v2/HANDOFF.md#owner-cutover-at-m07) for any separately authorized pre-commercial reset. Neither a new subscription nor a bucket purge is authorized. Verify the cleanup schedule and scoped secret in the deployed environment. Deletion remains eventual and browser caches retain the existing lifetime.
 
 The initial migration must only be used for a clean database. Do not run it over an existing schema or use this reset history to erase tables in a database that may contain data. For Neon, confirm the target is empty and obtain explicit approval before applying it.
 
@@ -296,7 +298,7 @@ Do not enable order intake as part of initial setup. The feature flag remains ab
 
 The policy uses `script-src 'self' 'unsafe-inline'` for Next.js and the theme bootstrap; this is a compatibility compromise and is not equivalent to a nonce-based strict script policy. Development additionally allows `'unsafe-eval'` for framework debugging and omits `upgrade-insecure-requests` so loopback HTTP works. `style-src 'unsafe-inline'` supports current inline style properties and theme transition handling. `img-src 'self' https:` is intentionally broad because catalog images may use arbitrary HTTPS URLs; `data:` images are not currently used. Restricting/proxying catalog image hosts is future work.
 
-The application does not emit HSTS; it relies on Vercel's platform `Strict-Transport-Security` response header. Vercel documents a two-year default for deployment responses, including `*.vercel.app`; after attaching the custom domain, verify HSTS on that domain with a deployed response before QR codes are printed. No `includeSubDomains` or preload directive is configured. ClickMenu does not need cross-origin framing, so `frame-ancestors 'none'` and `X-Frame-Options: DENY` are set. COOP and CORP are `same-origin`; COEP is not emitted because it could block arbitrary HTTPS catalog images. Hosting-provider changes require reviewing this policy and the trusted-ingress contract together.
+The application does not emit HSTS; it relies on Vercel's platform `Strict-Transport-Security` response header. Vercel documents a two-year default for deployment responses, including `*.vercel.app`; after attaching the custom domain, verify HSTS on that domain with a deployed response before distributing digital table codes. No `includeSubDomains` or preload directive is configured. ClickMenu does not need cross-origin framing, so `frame-ancestors 'none'` and `X-Frame-Options: DENY` are set. COOP and CORP are `same-origin`; COEP is not emitted because it could block arbitrary HTTPS catalog images. Hosting-provider changes require reviewing this policy and the trusted-ingress contract together.
 
 ### Database routes or authenticated readiness return 503
 

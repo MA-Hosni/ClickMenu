@@ -4305,7 +4305,24 @@ for (const language of ["en", "fr", "ar"]) {
     const { page } = await serviceQueue(isolated, language, 375, 820)
     await page.getByRole("tab").last().click()
     const panel = page.getByRole("tabpanel")
-    await expect(panel.getByRole("searchbox")).toBeVisible()
+    const search = panel.getByRole("searchbox")
+    await expect(search).toBeVisible()
+    const [name, hint] = {
+      fr: ["Rechercher par nom, table ou référence", "Nom, table ou référence"],
+      en: ["Search by name, table, or reference", "Name, table, or reference"],
+      ar: ["ابحث بالاسم أو الطاولة أو المرجع", "ابحث بالاسم أو الطاولة أو المرجع"],
+    }[language]
+    await expect(search).toHaveAccessibleName(name)
+    await expect(search).toHaveAttribute("placeholder", hint)
+    await page.setViewportSize({ width: 320, height: 820 })
+    assert.ok(await search.evaluate(input => {
+      const style = getComputedStyle(input)
+      const ctx = document.createElement("canvas").getContext("2d")
+      ctx.font = style.font
+      return ctx.measureText(input.placeholder).width <=
+        input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+    }))
+    await page.setViewportSize({ width: 375, height: 820 })
     await expect(panel.locator("ol > li")).toHaveCount(6)
     await expect(panel.locator("section")).toHaveCount(1)
     await expect(panel.locator("li button, li a")).toHaveCount(0)
@@ -4382,6 +4399,47 @@ for (const [workspace, language, width, height] of [
     isolated.assertIsolated()
   })
 }
+
+test("Archive search keeps its French name, clears empty results and recovers in History", async ({ isolated }) => {
+  const { page } = await historyFixture(isolated, "fr", 320, 720)
+  let failed = false
+  await page.route("**/api/admin/dine-in/orders?*", route => {
+    const query = new URL(route.request().url()).searchParams.get("q")
+    if (query === "Jardin" && !failed) {
+      failed = true
+      return route.fulfill({ status: 503, json: {} })
+    }
+    const order = {
+      orderId: firstOrderId, tableLabel: "Jardin", customerName: null, customerNotes: null,
+      createdAt: "1797334800000", status: "completed", revision: 1, totalMillimes: 4200,
+      items: [{ productName: "Brik", quantity: 1, options: [], lineTotalMillimes: 4200 }],
+    }
+    return route.fulfill({ json: {
+      orders: query === "Absent" ? [] : [order], pagination: { limit: 25, nextCursor: null },
+    } })
+  })
+  await page.goto("/staff/history")
+  await page.locator("select:has(option[value=tickets])").selectOption("tickets")
+  const search = page.getByRole("searchbox", { name: "Rechercher par nom, table ou référence", exact: true })
+  await expect(search).toHaveAttribute("placeholder", "Nom, table ou référence")
+  await expect(page.getByText(/Brik/)).toBeVisible()
+  await search.focus()
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Shift+Tab")
+  await expect(search).toBeFocused()
+  await search.fill("Absent")
+  await expect(page.getByText("Aucune commande ne correspond à ce filtre.")).toBeVisible()
+  await page.getByRole("button", { name: "Effacer les filtres" }).press("Enter")
+  await expect(search).toHaveValue("")
+  await expect(page.getByText(/Brik/)).toBeVisible()
+  await search.fill("Jardin")
+  await page.getByRole("alert").getByRole("button").click()
+  await expect(page.getByRole("alert").getByRole("button")).toHaveCount(0)
+  await expect(page.getByText(/Brik/)).toBeVisible()
+  await expect(search).toHaveValue("Jardin")
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+  isolated.assertIsolated()
+})
 
 test("H2B History archive retries, reflows and clears protected results on expiry", async ({ isolated }) => {
   const { page, records } = await historyFixture(isolated, "en", 320, 720)

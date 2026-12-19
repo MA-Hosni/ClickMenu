@@ -10,6 +10,10 @@ These decisions supersede the original general idle and review rules only in the
 
 **Owner amendment · 14 December 2026 · target 20 December 2026.** This specification supersedes conflicting decisions in the [original 74 requirements](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754cf85fcfebf4494b0c1dede3000/docs/v2/REQUIREMENTS.md) and cancels V04 and the rest of the original implementation queue. Deliver a complete ordering, billing and table reuse cycle first. The [roadmap](ENGINEERING.md) defines sequencing, the [contracts](CONTRACTS.md) define safeguards and acceptance, and the [handoff](HANDOFF.md) distinguishes shipped work from plans. Only the owner can change scope.
 
+## Digital QR acceptance · owner clarification
+
+Verify generation, preview, digital download, native camera scanning from a screen, replacement after rotation and reuse after turnover through the [owner walkthrough](m06-g5/OWNER_CHECKS.md). Printer integration, paper, printed replacement cards, native print completion and physical print quality are outside acceptance. Existing browser printing is optional. No physical scan has been signed off.
+
 ## Table and access
 
 One physical table has at most one active session, one ordering browser at a time, one combined bill and at most one final payment. The permanent QR survives turnover. Scanning a valid QR opens browsing without activating anything. No manual activation, registration, accounts, identification, names, guest numbers, joining, approval or matching step. No transfers, combinations or staff entry. A group orders on one phone.

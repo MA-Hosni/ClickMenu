@@ -75,7 +75,7 @@ The first hidden treatment inherited no wrapping and failed three G4 text-range 
 - Clean export with TypeScript, lint, 582/582 unit tests, schema generation without drift, production build, private map guard and both npm audits clean.
 - Disposable integration scripts for schema (18 reported PASS groups including compatibility), catalog review (10), image lifecycle (12), transactions (5), tracking recovery (34) and dine-in orders (37). Chrome cookie proof enabled. Windows local execution excludes the Linux interactive terminal case.
 
-The visual review covered the selected synthetic frames only. The compact cart amount, queue controls and receipt figures remained readable. Device keyboards, native sharing, printing, assistive speech and production providers require separate evidence.
+The visual review covered the selected synthetic frames only. The compact cart amount, queue controls and receipt figures remained readable. Device keyboards, native sharing, digital QR scans, assistive speech and production providers require separate evidence. Physical printing was not tested and is now outside scope.
 
 ## Independent review follow-up
 
