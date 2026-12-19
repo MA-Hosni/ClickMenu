@@ -391,6 +391,8 @@ async function newPage(session, token = tokenA) {
 }
 
 async function openCheckout(page, { addItem = false } = {}) {
+  // The harness controls exist in server HTML before their handlers attach.
+  await expect(page.locator('main[data-hydrated="true"]')).toBeVisible();
   if (addItem) await page.getByTestId("add-test-item").click();
   await page.getByTestId("open-checkout").click();
   await expect(page.getByRole("dialog")).toBeVisible();

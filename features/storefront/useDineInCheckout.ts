@@ -194,7 +194,8 @@ export function useDineInCheckout({
     // mutation can supersede a read that may already be holding the table lock.
     if (reason === "auto" && (reading.current || Date.now() < quietUntil.current)) return;
     if (reason === "auto" && !navigator.onLine) return;
-    schedule.current(customerPollDelay(!periodic));
+    // Spread automatic arrivals. An explicit reconciliation starts a full interval.
+    schedule.current(customerPollDelay(reason === "auto" && !periodic));
     reading.current = true;
     const version = ++sequence.current;
     if (target !== undefined) page.current = target;

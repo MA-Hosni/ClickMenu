@@ -46,7 +46,7 @@ export default function CheckoutBrowserHarness({ tableToken }: { tableToken: str
   };
 
   return (
-    <main dir={language === "ar" ? "rtl" : "ltr"}>
+    <main ref={node => { if (node) node.dataset.hydrated = "true"; }} dir={language === "ar" ? "rtl" : "ltr"}>
       <div data-testid="dish-photo-placeholder">
         <DishPhoto src={catalog.items[0].image} alt="Synthetic sandwich" />
       </div>
