@@ -924,8 +924,15 @@ test("opens checkout from the registered table menu and submits the selected dis
 test("keeps the exact request until acknowledgment and recovers the original receipt after reload", { tag: "@workflow" }, async ({ isolated }) => {
   const page = await newPage(isolated);
   await openCheckout(page, { addItem: true });
-  await page.getByLabel(/Your name/i).fill("Synthetic guest");
-  await page.getByLabel(/Anything we should know/i).fill("Synthetic note");
+  // Exercise receipt recovery after the initial pending-operation read.
+  await expect(page.getByTestId("pending-state")).toHaveText("none");
+  await expect(page.getByRole("button", { name: "Place dine-in order" })).toBeEnabled();
+  const name = page.getByLabel(/Your name/i);
+  const notes = page.getByLabel(/Anything we should know/i);
+  await name.fill("Synthetic guest");
+  await notes.fill("Synthetic note");
+  await expect(name).toHaveValue("Synthetic guest");
+  await expect(notes).toHaveValue("Synthetic note");
   await submitOrder(page);
 
   const original = await readPrimary(page, tokenA);
@@ -933,6 +940,7 @@ test("keeps the exact request until acknowledgment and recovers the original rec
   assert.equal(original.payloadJson, isolated.requests[0].body);
   assert.equal(original.idempotencyKey, isolated.requests[0].key);
   assert.match(original.payloadJson, /Synthetic guest/u);
+  assert.match(original.payloadJson, /Synthetic note/u);
   assert.equal(original.payloadJson.includes(trackingToken), false);
 
   await page.reload();
