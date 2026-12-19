@@ -1,3 +1,4 @@
+import { verifyOwnerMenu } from "./owner-menu.mjs"
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -301,7 +302,7 @@ async function prepare(base) {
   }
 }
 
-async function openWindows(base) {
+async function openWindows(base, initial = false) {
   stage = "Browser"
   try {
     if (!browser?.isConnected()) browser = await chromium.launch({
@@ -333,16 +334,7 @@ async function openWindows(base) {
         })
         await page.locator(selector).first().waitFor({ timeout: 30000 })
         if (route.startsWith("/t/")) {
-          await expect(page.locator('footer a[href="tel:+12025550147"]')).toHaveCount(1)
-          await expect(page.locator("#menu article .money").filter({ hasText: "Free" }).first()).toBeAttached()
-          await page
-            .locator("#menu article button:enabled")
-            .first()
-            .waitFor({ timeout: 15000 })
-          await page
-            .locator("#menu article img")
-            .first()
-            .evaluate((img) => img.decode(), undefined, { timeout: 10000 })
+          await verifyOwnerMenu(page, initial)
         }
         report("Opened " + destination)
       } catch (error) {
@@ -360,7 +352,7 @@ async function openWindows(base) {
 }
 
 async function owner(base) {
-  await openWindows(base)
+  await openWindows(base, true)
   signal.throwIfAborted()
   process.title = "ClickMenu Owner - " + base
   report("READY " + base + " " + container)

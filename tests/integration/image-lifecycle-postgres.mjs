@@ -254,6 +254,50 @@ try {
   assert.equal((await pool.query("SELECT image_count FROM image_upload_capacity WHERE catalog_id=1")).rows[0].image_count, 0);
   pass("failed rows do not starve later rows, overlapping claims are excluded, and expired claims recover exactly once");
 
+  // Exercise the real PUT boundary. An older validator knows none of the four keys.
+  const { createAdminCatalogPutHandler } = requireTs("../../features/catalog/admin-catalog-handlers.ts");
+  const { readCatalog, saveCatalog } = requireTs("../../features/catalog/catalog-store.ts");
+  const origin = "https://thehood.example";
+  const publish = (body, read = readCatalog) => createAdminCatalogPutHandler({
+    getCurrentUser: async () => ({ name: "Test" }),
+    readCatalog: read,
+    saveCatalog,
+  })(new Request(origin + "/api/admin/catalog", {
+    method: "PUT", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body),
+  }));
+  const legacy = await readCatalog();
+  const full = structuredClone(legacy);
+  Object.assign(full.settings, contacts);
+  const created = await publish(full, () => assert.fail("complete contact intent needs no read"));
+  assert.equal(created.status, 200);
+  legacy.revision = (await created.json()).revision;
+  legacy.settings.address = "Edited by earlier client";
+  const edited = await publish(legacy);
+  assert.equal(edited.status, 200);
+  const acknowledgement = await edited.json();
+  const persisted = await readPublicCatalog();
+  assert.deepEqual(acknowledgement, persisted);
+  assert.equal(persisted.settings.address, legacy.settings.address);
+  for (const [key, value] of Object.entries(contacts)) assert.equal(persisted.settings[key], value);
+  assert.equal((await publish(legacy)).status, 409);
+  legacy.revision = persisted.revision;
+  legacy.settings.phone = "";
+  const clearedPhone = await publish(legacy);
+  assert.equal(clearedPhone.status, 200);
+  const latest = await readPublicCatalog();
+  assert.deepEqual(await clearedPhone.json(), latest);
+  assert.equal(latest.settings.phone, undefined);
+  assert.equal(latest.settings.facebook, contacts.facebook);
+  legacy.revision = latest.revision;
+  const race = await publish(legacy, async () => {
+    const snapshot = await readCatalog();
+    await saveCatalog({ ...snapshot, settings: { ...snapshot.settings, phone: contacts.phone } });
+    return snapshot;
+  });
+  assert.equal(race.status, 409);
+  assert.equal((await readPublicCatalog()).settings.phone, contacts.phone);
+  pass("full publication, omitted contacts, explicit clearing and conflicting writes preserve contact intent");
+
   console.log(`Completed ${passed} image lifecycle PostgreSQL assertions.`);
 } catch (error) { failure = error; }
 finally {

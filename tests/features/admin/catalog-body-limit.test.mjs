@@ -89,6 +89,7 @@ function createPutHandler(calls) {
       calls.push("auth");
       return { name: "Admin" };
     },
+    async readCatalog() { return { ...createTestCatalog(), revision: 2_000_000_000 }; },
     async saveCatalog(catalog) {
       calls.push(["save", catalog.items.length]);
       return createTestCatalog();

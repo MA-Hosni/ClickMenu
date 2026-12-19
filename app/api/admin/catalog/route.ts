@@ -11,6 +11,7 @@ import { createEmptyCatalog } from "@/features/catalog/menu-data";
 
 export const PUT = withDelivery(createAdminCatalogPutHandler({
   getCurrentUser,
+  readCatalog,
   saveCatalog,
 }));
 

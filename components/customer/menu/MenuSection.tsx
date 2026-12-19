@@ -43,10 +43,12 @@ export default function MenuSection({
   const t = copy[language];
   const filterStart = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const bar = toolbar.current!;
     const section = bar.closest("section")!;
     const viewport = window.visualViewport;
+    let pinnedHeight = 0;
     function measure() {
       const height = bar.offsetHeight;
       // Leave room for dishes and the cart on short, zoomed or keyboard-sized screens.
@@ -56,10 +58,18 @@ export default function MenuSection({
       const focused = document.activeElement;
       if (wasPinned && !pin && focused && bar.contains(focused))
         focused.scrollIntoView({ block: "nearest", behavior: "instant" });
-      section.style.setProperty("--menu-offset", (pin ? height + 8 : 8) + "px");
+      const previousHeight = pinnedHeight;
+      pinnedHeight = pin ? height : 0;
+      section.style.setProperty("--menu-offset", (pinnedHeight + 8) + "px");
+      if (pin && height !== previousHeight && focused && results.current?.contains(focused)) {
+        const control = focused.getBoundingClientRect();
+        const bounds = bar.getBoundingClientRect();
+        if (control.bottom > bounds.top && control.top < bounds.bottom)
+          focused.scrollIntoView({ block: "start", behavior: "instant" });
+      }
     }
     const observer = new ResizeObserver(measure);
-    observer.observe(bar);
+    observer.observe(bar, { box: "border-box" });
     viewport?.addEventListener("resize", measure);
     return () => {
       observer.disconnect();
@@ -265,6 +275,7 @@ export default function MenuSection({
         </div>
       ) : (
         <div
+          ref={results}
           className="grid grid-cols-1 [&_button]:scroll-mt-[var(--menu-offset)] md:grid-cols-2 gap-x-8 xl:gap-x-14 gap-y-5 md:gap-y-8"
           onFocusCapture={({ target }) => {
             // Native Tab can leave an already onscreen control behind a sticky sibling.

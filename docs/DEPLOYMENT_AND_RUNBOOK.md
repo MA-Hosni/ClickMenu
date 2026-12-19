@@ -266,6 +266,8 @@ The selected driver's runtime URL is required during `db/index.ts` module initia
 
 ## Empty catalog and restaurant setup
 
+Use a single compatible catalog writer build. Follow [Batch D writer isolation](v2/pre-m07-d/README.md#d-01--catalog-writers-and-contact-intent) before cutover or rollback. A pre-D server can discard contacts even at the current revision. Keep publication paused if incompatible writers can reach the database.
+
 An empty database does not receive generated menu data. Public `GET /api/catalog` and the storefront return a blank The Hood catalog with no categories or dishes; the authenticated admin catalog setup starts at revision 0. Sign in at `/admin/login`, create and save categories at `/admin/categories`, then create dishes at `/admin/menu`. Enter prices through the frontend price input (stored as integer units at scale 1,000); dish images are optional. There are no seed dishes or prices.
 
 Create each physical table in `/admin/tables` and use its generated QR code for that table. QR URLs contain opaque tokens, not table IDs. Rotating a QR token invalidates its previous token. Review the saved catalog revision using the TND price review control after checking its prices. Any subsequent full catalog save invalidates that review and requires review of the new exact revision. Empty catalogs cannot accept orders.

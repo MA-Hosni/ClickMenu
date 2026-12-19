@@ -189,6 +189,7 @@ describe("secure administrator transport handlers", () => {
     await withNodeEnv("production", async () => {
       const calls = [];
       const put = createAdminCatalogPutHandler({
+        async readCatalog() { return createTestCatalog(); },
         async getCurrentUser() { calls.push("catalog-auth"); return { name: "Admin" }; },
         async saveCatalog() { calls.push("catalog-save"); return createTestCatalog(); },
       });
@@ -213,6 +214,7 @@ describe("secure administrator transport handlers", () => {
       const calls = [];
       const catalog = createTestCatalog();
       const put = createAdminCatalogPutHandler({
+        async readCatalog() { return createTestCatalog(); },
         async getCurrentUser() { calls.push("catalog-auth"); return { name: "Admin" }; },
         async saveCatalog(value) { calls.push(["catalog-save", value]); return value; },
       });

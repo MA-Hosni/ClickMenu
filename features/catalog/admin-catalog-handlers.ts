@@ -11,7 +11,7 @@ import {
   type RequestIdentity,
 } from "../../lib/api-security";
 import type { Catalog } from "../../lib/types";
-import { CatalogValidationError, validateCatalog } from "./catalog-validation";
+import { CatalogValidationError, contactKeys, validateCatalog } from "./catalog-validation";
 import type { CatalogReviewState } from "./catalog-operations";
 
 // The measured well-formed maximum is 2,252,410 bytes plus a 15% margin, rounded up to 50,000.
@@ -19,6 +19,7 @@ const ADMIN_CATALOG_MAX_BODY_BYTES = 2_600_000;
 
 export function createAdminCatalogPutHandler(dependencies: {
   getCurrentUser(): Promise<RequestIdentity | null>;
+  readCatalog(): Promise<Catalog | null>;
   saveCatalog(catalog: Catalog): Promise<Catalog>;
 }) {
   return async function PUT(request: Request): Promise<Response> {
@@ -28,6 +29,19 @@ export function createAdminCatalogPutHandler(dependencies: {
       assertSameOrigin(request);
       const payload = await readBoundedJson(request, ADMIN_CATALOG_MAX_BODY_BYTES);
       const catalog = validateCatalog(payload);
+      // Older writers omit contacts. Only an explicit blank means clear.
+      const supplied = (payload as Catalog).settings;
+      const omitted = contactKeys.filter(key => !Object.hasOwn(supplied, key));
+      if (catalog.revision && omitted.length) {
+        const current = await dependencies.readCatalog();
+        if (current?.revision !== catalog.revision)
+          throw new ApiError("This menu was changed in another tab. Reload the latest version before saving.", 409);
+        for (const key of omitted) {
+          const value = current.settings[key];
+          if (value) catalog.settings[key] = value;
+        }
+      }
+      // The normal revision-checked write still rejects a concurrent change after the read.
       return jsonResponse(await dependencies.saveCatalog(catalog));
     } catch (error) {
       if (error instanceof CatalogValidationError)

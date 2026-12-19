@@ -1,3 +1,4 @@
+import { verifyOwnerMenu } from "../e2e/owner-menu.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -3443,7 +3444,9 @@ async function menuService(isolated, language = "en", width = 375, height = 820,
       const data = r.request().postDataJSON()
       server.writes.push(data)
       if (server.failure) return r.fulfill({ status: server.failure, json: {} })
-      server.catalog = { ...data, revision: data.revision + 1 }
+      server.catalog = { ...structuredClone(data), revision: data.revision + 1 }
+      for (const key of ["phone", "instagram", "facebook", "tiktok"])
+        if (!server.catalog.settings[key]) delete server.catalog.settings[key]
       server.approved = false
     }
     return r.fulfill({ json: server.catalog })
@@ -8741,8 +8744,10 @@ test("Batch D contact draft, validation, publication and clearing", async ({ iso
   await phone.clear()
   await publish.click()
   await expect(publish).toHaveText("Saved")
-  assert.equal(server.writes[1].settings.phone, undefined)
-  assert.equal(server.writes[1].settings.instagram, undefined)
+  assert.equal(server.writes[1].settings.phone, "")
+  assert.equal(server.writes[1].settings.instagram, "")
+  assert.equal(server.catalog.settings.phone, undefined)
+  assert.equal(server.catalog.settings.instagram, undefined)
   await page.reload()
   await expect(phone).toHaveValue("")
   isolated.assertIsolated()
@@ -8766,5 +8771,61 @@ test("Batch D preserves focus across short landscape and sticky reflow", async (
   await expect(add).toBeFocused()
   assert.ok((await add.boundingBox()).y >= await rail.evaluate(el => el.parentElement.parentElement.getBoundingClientRect().bottom))
   await noPageOverflow(page)
+  isolated.assertIsolated()
+})
+
+test("Batch D keeps an already focused dish visible when pinning", { tag: "@workflow" }, async ({ isolated }) => {
+  const { page, items, rail } = await discovery(isolated, "en", 375, 220, "maximum")
+  const bar = rail.locator("../..")
+  const add = items.nth(60).locator("button").last()
+  await expect(bar).toHaveCSS("position", "static")
+  await add.focus()
+  await add.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - 32, behavior: "instant" }))
+  await expect(add).toBeFocused()
+  await expect(add).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(bar).toHaveCSS("position", "sticky")
+  await expect.poll(async () => (await add.boundingBox()).y >= await bar.evaluate(el => el.getBoundingClientRect().bottom)).toBe(true)
+  await expect(add).toBeFocused()
+  await expect(add).toBeInViewport({ ratio: 1 })
+  // Simulate taller controls after text reflow while the same dish retains focus.
+  await bar.evaluate(el => { el.style.paddingBottom = "64px" })
+  await expect.poll(async () => (await add.boundingBox()).y >= await bar.evaluate(el => el.getBoundingClientRect().bottom)).toBe(true)
+  await expect(add).toBeFocused()
+  await expect(add).toBeInViewport({ ratio: 1 })
+  isolated.assertIsolated()
+})
+
+test("Batch D refuses a lossy publication acknowledgement and retains newer edits", async ({ isolated }) => {
+  const { page, publish } = await settingsFixture(isolated)
+  await page.goto("/staff/restaurant")
+  const phone = page.locator("#profile-phone")
+  await phone.fill("20 123 456")
+  const received = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  await page.route("**/api/admin/catalog", async r => {
+    if (r.request().method() !== "PUT") return r.fallback()
+    const body = r.request().postDataJSON()
+    received.resolve(body.settings.phone)
+    await release.promise
+    delete body.settings.phone
+    await r.fulfill({ json: { ...body, revision: body.revision + 1 } })
+  })
+  await publish.click()
+  assert.equal(await received.promise, "20 123 456")
+  await phone.fill("71 222 333")
+  release.resolve()
+  await expect(page.locator("main").getByRole("alert").first()).toBeVisible()
+  await expect(phone).toHaveValue("71 222 333")
+  await expect(publish).not.toHaveText("Saved")
+  isolated.assertIsolated()
+})
+
+test("Batch D reopened owner menu still checks dishes and photos after contact removal", async ({ isolated }) => {
+  const initial = await discovery(isolated, "en", 375, 812, "maximum")
+  await verifyOwnerMenu(initial.page, true)
+  const reopened = await discovery(isolated)
+  await expect(reopened.page.locator('footer a[href^="tel:"]')).toHaveCount(0)
+  await verifyOwnerMenu(reopened.page)
   isolated.assertIsolated()
 })
