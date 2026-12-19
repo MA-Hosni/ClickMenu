@@ -206,6 +206,7 @@ export default function DineInCheckout({
 
   const reason = submitState.kind === "error" ? submitState.reason : null;
   const received = Boolean(checkout.receipt) || pendingStatus === "completed";
+  const initializing = pendingStatus === "loading";
   const unknown = pendingStatus === "unknown";
   const canAbandon =
     checkout.ownership === "other" || reason === "ownership-changed" || reason === "idempotency-conflict";
@@ -259,7 +260,11 @@ export default function DineInCheckout({
           <SessionBill key={view} checkout={checkout} language={language} bill={view === "bill"}
             command={command} hasDraft={!checkout.receipt && cart.length > 0} />
         ) : <>
-        {showAccess && (
+        {initializing && cart.length > 0 ? (
+          <p role="status" className="mx-4 mt-4 bg-primary-tint px-4 py-3 text-[0.95rem]">
+            {t.dineCheckingDraft}
+          </p>
+        ) : showAccess && (
           <div className="mx-4 mt-4 bg-primary-tint px-4 py-3 text-[0.95rem]">
             <p role="status">{checkout.ownership === "other" && checkout.privateReceipt ? t.visitPrivateReceipt : message}</p>
             {              (!received ||
@@ -426,8 +431,9 @@ export default function DineInCheckout({
                     {t.name} <small>({t.optional})</small>
                   </span>
                   <Input
+                    disabled={initializing}
                     dir={checkout.customerName ? "auto" : undefined}
-                    className="min-h-11 scroll-my-44 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2"
+                    className="min-h-11 scroll-my-44 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 disabled:cursor-wait disabled:bg-muted"
                     value={checkout.customerName}
                     maxLength={100}
                     onChange={(event) => checkout.setCustomerName(event.target.value)}
@@ -439,8 +445,9 @@ export default function DineInCheckout({
                     {t.notes} <small>({t.optional})</small>
                   </span>
                   <Textarea
+                    disabled={initializing}
                     dir={checkout.notes ? "auto" : undefined}
-                    className="min-h-20 scroll-my-44 w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-3 py-2 placeholder:text-muted-foreground"
+                    className="min-h-20 scroll-my-44 w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-3 py-2 disabled:cursor-wait disabled:bg-muted placeholder:text-muted-foreground"
                     value={checkout.notes}
                     maxLength={500}
                     onChange={(event) => checkout.setNotes(event.target.value)}

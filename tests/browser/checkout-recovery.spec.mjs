@@ -8303,3 +8303,185 @@ for (const recovery of ["second tab", "reload", "storage restored"]) {
     isolated.assertIsolated();
   });
 }
+
+// Hold recovery in a real sibling tab, after warming the same registered route in both.
+async function delayedDraft(isolated, lang = "en", width = 375, freeze = false) {
+  const fixture = await cartFixture(isolated, [cartDish("eggs", 1, ["bread"])], { lang, width })
+  const { page, trigger, dialog } = fixture
+  await page.goto("/t/" + tokenA)
+  await expect(trigger).toContainText("1")
+  await trigger.click()
+  const place = dialog.locator("[data-cart-footer] button")
+  await expect(place).toBeEnabled()
+  const { page: sibling } = await discovery(isolated, lang, width)
+  await expect(sibling.locator("header button").first()).toContainText("1")
+  const name = dialog.locator("input")
+  const note = dialog.locator("textarea")
+  const posts = []
+  await page.route("**/api/dine-in/orders", route => {
+    const request = route.request()
+    posts.push({ key: request.headers()["idempotency-key"], body: request.postData() })
+    if (freeze && posts.length === 1) return route.abort()
+    return route.fulfill({ status: 201, json: cartReceipt })
+  })
+  if (freeze) {
+    await name.fill("Synthetic guest")
+    await note.fill("Synthetic note")
+    await place.click()
+    await expect(fixture.retry).toBeEnabled()
+  }
+  const release = await waitUntilLockHeld(sibling, tokenA)
+  await page.reload()
+  await expect(trigger).toContainText("1")
+  await trigger.click()
+  await expect(name).toBeDisabled()
+  await expect(note).toBeDisabled()
+  await expect(place).toBeDisabled()
+  return { ...fixture, name, note, place, release, posts }
+}
+
+for (const [lang, width] of [["en", 375], ["fr", 375], ["ar", 390], ["en", 320], ["en", 1440]]) {
+  test("A1 delayed checkout " + lang + width, { tag: "@workflow" }, async ({ isolated }) => {
+    const { page, dialog, trigger, place, release, name, note, posts } = await delayedDraft(isolated, lang, width)
+    const status = dialog.getByRole("status").filter({ hasText: { en: /Checking for/, fr: /Vérification/, ar: /التحقق/ }[lang] })
+    await expect(status).toBeVisible()
+    await expect(dialog).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr")
+    await expect(name).toHaveAccessibleName(/.+/)
+    await expect(note).toHaveAccessibleName(/.+/)
+    await workflowShot(page, "delayed-" + lang + width)
+    const close = dialog.locator("header button").first()
+    await close.focus()
+    await release()
+    await expect(name).toBeEditable()
+    await expect(note).toBeEditable()
+    await expect(place).toBeEnabled()
+    await expect(close).toBeFocused()
+    await expect(status).toHaveCount(0)
+    await expect(name).toHaveAttribute("autocomplete", "name")
+    await workflowShot(page, "ready-" + lang + width)
+    await name.fill("Synthetic guest")
+    await name.press("Tab")
+    await expect(note).toBeFocused()
+    await note.fill("Synthetic note")
+    await page.keyboard.press("Escape")
+    await expect(dialog).toBeHidden()
+    await trigger.click()
+    await expect(name).toHaveValue("Synthetic guest")
+    await expect(note).toHaveValue("Synthetic note")
+    if (lang === "en" && width === 375) {
+      await Promise.all([
+        page.waitForResponse(r => new URL(r.url()).pathname === "/api/dine-in/context"),
+        page.evaluate(() => {
+          Object.defineProperty(document, "hidden", { configurable: true, value: true })
+          document.dispatchEvent(new Event("visibilitychange"))
+          delete document.hidden
+          document.dispatchEvent(new Event("visibilitychange"))
+        }),
+      ])
+      await expect(name).toHaveValue("Synthetic guest")
+      await expect(note).toHaveValue("Synthetic note")
+      await dialog.getByRole("button", { name: /Increase/ }).click()
+      await expect(dialog.locator("article output")).toHaveText("2")
+      await workflowShot(page, "entered")
+    }
+    assert.equal(posts.length, 0)
+    await place.click()
+    await expect(dialog.locator('a[href^="/track/"]')).toBeVisible()
+    assert.equal(posts.length, 1)
+    const payload = JSON.parse(posts[0].body)
+    assert.ok(posts[0].key && payload.claim && payload.tableToken === tokenA)
+    assert.equal(payload.customerName, "Synthetic guest")
+    assert.equal(payload.notes, "Synthetic note")
+    assert.deepEqual(payload.items, [{ productId: "eggs", optionIds: ["bread"], quantity: lang === "en" && width === 375 ? 2 : 1 }])
+    isolated.assertIsolated()
+  })
+}
+
+test("A1 frozen attempt survives failed storage reads and explicit recovery", { tag: "@workflow" }, async ({ isolated }) => {
+  const { page, dialog, retry, trigger, release, posts } = await delayedDraft(isolated, "en", 375, true)
+  await release()
+  await expect(retry).toBeEnabled()
+  await expect(dialog.locator("input,textarea")).toHaveCount(0)
+  assert.equal(posts.length, 1)
+  await workflowShot(page, "frozen")
+  await page.addInitScript(() => {
+    const read = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key) {
+      if (!window.restoreRead && key.startsWith("tabletap:dine-in-pending:"))
+        throw new DOMException("Unavailable", "SecurityError")
+      return read.call(this, key)
+    }
+  })
+  await page.reload()
+  await trigger.click()
+  const recover = dialog.getByRole("button", { name: "Check saved attempt again" })
+  await expect(recover).toBeVisible()
+  await expect(dialog.getByRole("alert")).toContainText(/could not safely check/)
+  await expect(dialog.locator("input,textarea")).toHaveCount(0)
+  await workflowShot(page, "failure")
+  await page.evaluate(() => { window.restoreRead = true })
+  await recover.click()
+  await expect(retry).toBeEnabled()
+  assert.equal(posts.length, 1)
+  await retry.click()
+  await expect(dialog.getByRole("heading", { name: "Order received", exact: true })).toBeVisible()
+  assert.equal(posts.length, 2)
+  assert.ok(posts[0].key && posts[0].key === posts[1].key && posts[0].body === posts[1].body)
+  const payload = JSON.parse(posts[1].body)
+  assert.equal(payload.customerName, "Synthetic guest")
+  assert.equal(payload.notes, "Synthetic note")
+  await dialog.getByRole("button", { name: "Order something else" }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole("button", { name: "Add Avocado toast", exact: true }).click()
+  await expect(trigger).toContainText("1")
+  await trigger.click()
+  await expect(dialog.locator("input")).toHaveValue("")
+  await expect(dialog.locator("textarea")).toHaveValue("")
+  assert.equal(posts.length, 2)
+  isolated.assertIsolated()
+})
+
+test("A1 failed initial coordination explains recovery and prevents editing", async ({ isolated }) => {
+  const { page, trigger, dialog } = await cartFixture(isolated)
+  await page.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }))
+  await page.reload()
+  await trigger.click()
+  await expect(dialog.getByRole("alert")).toContainText(/coordinate the open tabs/)
+  await expect(dialog.locator("input,textarea")).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: "Check saved attempt again" })).toBeVisible()
+  await expect(dialog.getByRole("button", { name: /Abandon saved attempt/ })).toBeVisible()
+  isolated.assertIsolated()
+})
+
+test("A1 delayed previous table cannot populate a different draft", async ({ isolated }) => {
+  const { page, release, trigger, posts, dialog } = await delayedDraft(isolated, "en", 375, true)
+  await page.goto("/browser-test/discovery?second=1")
+  await page.getByRole("button", { name: "Add Avocado toast", exact: true }).click()
+  await expect(trigger).toContainText("1")
+  await trigger.click()
+  await expect(dialog.locator("input")).toBeEditable()
+  await expect(dialog.locator("input")).toHaveValue("")
+  await expect(dialog.locator("textarea")).toHaveValue("")
+  await dialog.locator("textarea").fill("New table")
+  await release()
+  await assertLockReleased(page, tokenA)
+  await expect(dialog.locator("input")).toHaveValue("")
+  await expect(dialog.locator("textarea")).toHaveValue("New table")
+  assert.equal(posts.length, 1)
+  isolated.assertIsolated()
+})
+
+test("A1 unavailable local storage keeps checkout in explicit recovery", async ({ isolated }) => {
+  const page = await isolated.context.newPage()
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Unavailable", "SecurityError") } })
+  })
+  await page.goto("/browser-test/checkout/" + tokenA)
+  await expect(page.getByTestId("pending-state")).toHaveText("unknown")
+  await openCheckout(page)
+  await expect(page.getByRole("alert")).toContainText(/could not safely check/)
+  await expect(page.getByRole("button", { name: "Check saved attempt again" })).toBeVisible()
+  await expect(page.locator("input,textarea")).toHaveCount(0)
+  assert.equal(isolated.requests.length, 0)
+  isolated.assertIsolated()
+})
