@@ -10,7 +10,7 @@ Order recovery still uses the frozen key and protected tracking envelope. After 
 
 ## Decision continuity
 
-C1 as amended for H2B retires serialized order reads. Keep closed visits and ticket history separate. H4 omits both serialized stores from new installations. Existing hosted verification remains pending under DEAD-3. C2 quantity holds and preparation correction and C3 discard accounting move to [V3](V3_BACKLOG.md). Resolve work explicitly with whole-ticket actions. C4 becomes one ordering switch. C5 retains a revocable visit credential without joins or transfers. C6 retains applicable request bounds below. C7 keeps zero-cost delivery. C8 remains owner-only at M07. See [engineering](ENGINEERING.md) for storage mapping.
+C1 as amended for H2B retires serialized order reads. Keep closed visits and ticket history separate. H4 omits both serialized stores from new installations. Existing hosted verification remains pending under DEAD-3. C2 quantity holds and preparation correction and C3 discard accounting move to [V3](V3_BACKLOG.md). Resolve work explicitly with whole-ticket actions. C4 becomes one ordering switch. C5 retains a revocable visit credential without joins or transfers. C6 retains applicable request bounds below. C7 keeps zero-cost delivery. The original C8 cutover decision remains owner-only at M07. The separate [M06 C8 payment acknowledgement](m06-f4/README.md) was accepted in #68. See [engineering](ENGINEERING.md) for storage mapping.
 
 ## Authorization
 

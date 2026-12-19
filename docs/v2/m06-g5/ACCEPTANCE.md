@@ -1,4 +1,50 @@
-# M06 engineering inventory
+# ClickMenu acceptance inventory
+
+## Current inventory
+
+[Contract scenarios 1–22](../CONTRACTS.md#acceptance-scenarios) is authoritative. Each row links to that section by scenario number. Use distinct A and B browser contexts and authenticated staff, isolate fixtures and inspect durable records as well as the UI. **All 22 require full M07 replay.** The final column identifies particular checks within that replay. The hosted checks and owner observations in this table remain pending. Retained automated evidence only covers the indicated scope. No row is a final launch pass.
+
+**Implementation key.** [Ownership](../../../features/orders/ownership.ts), [Session](../../../features/orders/session.ts), [Checkout](../../../features/storefront/useDineInCheckout.ts) with [server service](../../../features/orders/order-service.ts), [Settlement](../../../features/orders/settlement.ts), [Delivery](../CONTRACTS.md#delivery) with [tracking](../../../features/storefront/watch-tracking.ts), [H4](../M06_H4.md).
+
+**Automated evidence key.** At the [accepted Batch B merge](https://github.com/MA-Hosni/ClickMenu/tree/764eeefa9692d136662fc78ebbf256e09e1d32a6), O [ownership](../../../tests/integration/ownership.mjs), R [rounds](../../../tests/integration/rounds.mjs), P [processing](../../../tests/integration/processing.mjs), S [settlement](../../../tests/integration/settlement.mjs), T [tracking recovery](../../../tests/integration/tracking-recovery-postgres.mjs), D [deployment and pause](../../../tests/integration/operations.mjs), I [installation](../../../tests/integration/schema-postgres.mjs) and B [browser regressions](../../../tests/browser/checkout-recovery.spec.mjs). V is the [G5 local visit](README.md). “Automated” means the named local behavior has retained automated evidence. “Partial” flags additional gaps in the full sequence. No database or restaurant rehearsal was run locally in Batch C. The [historical inventory](#historical-g5-record) describes earlier execution. Later evidence comes from [F4](../m06-f4/README.md), [A](../pre-m07-a/README.md), [A1](../pre-m07-a1/README.md), [Wi-Fi](../pre-m07-b/CORRECTIONS.md) and [H4 installation safety](../M06_H4.md#installation-safety-and-coverage).
+
+| Contract | Scenario | Implementation · automation | Local status | Owner/device pending | Hosted and M07 replay pending |
+|---|---|---|---|---|---|
+| [1](../CONTRACTS.md#acceptance-scenarios) | Scan both phones without activation | Ownership · O, V | Automated | Camera and vacant state on both | QR origin, no visit or assignment |
+| [2](../CONTRACTS.md#acceptance-scenarios) | Invalid then valid checkout | Checkout · O, B, A1 | Automated | Early edits survive initialization | One owner, ticket and conserved lines |
+| [3](../CONTRACTS.md#acceptance-scenarios) | Concurrent first submissions | Ownership · O, B | Automated | Losing cart retained | Distinct keys, one winner and conflict |
+| [4](../CONTRACTS.md#acceptance-scenarios) | Viewer isolation | Session · O, R, B, Wi-Fi | Automated | Shared lines only, clear explanation | No secrets, deny submit, cancel and bill request |
+| [5](../CONTRACTS.md#acceptance-scenarios) | Credential continuity | Ownership · O, B | Partial | Terminate browser, relaunch and reconnect | Same proof, session and authority |
+| [6](../CONTRACTS.md#acceptance-scenarios) | Coffee then cake | Checkout · A, R, S, V | Automated | Repeat at pending, confirmed, preparing and completed while open | Second ticket only cake, reconcile each ledger |
+| [7](../CONTRACTS.md#acceptance-scenarios) | Reject first ticket | Session · P, B | Automated | Same owner can reorder | Session and owner survive rejection |
+| [8](../CONTRACTS.md#acceptance-scenarios) | Pending cancellation | Session · R, P, B | Automated | Bill and cancelled history | Race confirmation, one transition, accepted totals intact |
+| [9](../CONTRACTS.md#acceptance-scenarios) | Staff reset | Ownership · O, B | Automated | Review occupied table and audit | Identical visit, orders and balance, no owner |
+| [10](../CONTRACTS.md#acceptance-scenarios) | Reject stale writes | Ownership · O | Automated | B deliberately claims | Deny A before and after B submits |
+| [11](../CONTRACTS.md#acceptance-scenarios) | Bill request then another round | Session · R, P, V | Automated | Indicator and continued ordering | No reopening, correct combined bill |
+| [12](../CONTRACTS.md#acceptance-scenarios) | Changed settlement review | Settlement · S | Automated | Refresh stale review | No payment on old revision even at equal amount |
+| [13](../CONTRACTS.md#acceptance-scenarios) | Unfinished work | Settlement · S | Automated | Check blocking explanation | All three open ticket stages block paid, zero and unpaid |
+| [14](../CONTRACTS.md#acceptance-scenarios) | Competing payments | Settlement · S, Wi-Fi | Automated | One staff outcome, reconcile retry | Different keys, winner replay, one immutable allocation set |
+| [15](../CONTRACTS.md#acceptance-scenarios) | Paid release | Settlement · S, V, Wi-Fi | Automated | Verify C8 thanks and Close | Atomic payment, closure, revocation, release |
+| [16](../CONTRACTS.md#acceptance-scenarios) | Turnover | Ownership · O, S, V | Automated | Fresh party scans same QR | No prior data, stale queued writes refused |
+| [17](../CONTRACTS.md#acceptance-scenarios) | Deliberate restart | Checkout · B, F4 | Automated | Two paid tabs, two products preserved | Race, occupancy change, reload and disconnect, distinct bill only on submit |
+| [18](../CONTRACTS.md#acceptance-scenarios) | Unpaid departure | Settlement · S | Automated | Reason and outstanding receipt | Reject missing reason, no collection |
+| [19](../CONTRACTS.md#acceptance-scenarios) | Zero closure | Settlement · S | Automated | Check rejected-only and free visits | Finished balance zero, no payment, immediate release |
+| [20](../CONTRACTS.md#acceptance-scenarios) | Lost acknowledgements | Checkout · O, R, B, A1, T | Automated | Recover first and later receipts | Original key, one ticket each, owner and private tracking retained |
+| [21](../CONTRACTS.md#acceptance-scenarios) | Realtime degradation | Delivery · B, P, Wi-Fi | Partial | Observe polling, reconnect and payment | Exhaust/disconnect mock, reconcile without duplicates, live only if authorized |
+| [22](../CONTRACTS.md#acceptance-scenarios) | Commercial installation and continuity | H4 · I, D, H4 | Partial | Owner-led M07 sequence below | Fresh install, repeat, refusal, populated increment and intake off/on/off |
+
+### Current decisions
+
+- Scenario 6 supersedes the G5 stage coverage gap. Batch A exercised pending, confirmed, preparing and completed while the visit remained open. Rejected and cancelled cases remain distinct. [A1](../pre-m07-a1/README.md) protects early name and note edits during initial recovery classification without changing exact replay.
+- C8 payment acknowledgement was independently accepted in [#68](https://github.com/MA-Hosni/ClickMenu/pull/68). Close and Order Again remain distinct. Native sharing, S9 accessibility and S10 language acceptance remain open with the [owner](OWNER_CHECKS.md).
+- [Batch B](../pre-m07-b/CORRECTIONS.md) was independently accepted and merged via [#82](https://github.com/MA-Hosni/ClickMenu/pull/82) at `764eeefa9692d136662fc78ebbf256e09e1d32a6`. Retained local evidence covers 80 real Chrome customer contexts, five staff contexts, 30 tables and 15 minutes on a shared customer IP. Browser-associated request clients sent 20 simultaneous submissions. Ten competing payment pairs produced ten single winners. No unintended 429, duplicate or lost confirmed write, unauthorized disclosure or duplicate payment was observed in ordinary operation.
+- The historical 767 ms context and 568 ms tracking synchronized p95 results exceeded 500 ms. Both are accepted local stress exceptions. Preserve [wave data](../pre-m07-b/pressure.md) and [original evidence](../pre-m07-b/README.md). The subsequent [counter correction](../pre-m07-b/CORRECTIONS.md#final-postgresql-accounting-correction) verified delayed and concurrent charges separately. It did not rerun the restaurant journey. Preserve terminal recovery, independent aggregate windows, rollout overlap exposure and clock synchronization requirements. Real networks, device browsers, hosted latency and provider quotas remain unverified.
+- Scenario 22 replaces the historical prefix exercise. H4 automation covers empty PostgreSQL 17, unchanged repeat schema, ledger and data, incompatible or incomplete targets and a future increment preserving populated records and constraints. **Owner-led M07 still required.** Initialize administrator, sign in, manage table and register QR, verify catalog access, publish and review prices. Disable optional realtime and check fallback. With restaurant ordering open, deliberately enable intake in the approved isolated rehearsal, submit an authorized visit order, then disable deployment intake. Browse, verify fresh checkout refusal, continue authorized tracking, exact recovery, processing and settlement, then sign out. Rehearse live delivery only if applicable and separately authorized.
+- Digital QR camera verification remains NOT TESTED. Optional browser printing remains available. Printer ownership, paper, print completion and physical print quality are OUTSIDE APPROVED SCOPE. Earlier paper requirements below are historical only.
+
+## Historical G5 record
+
+The following original assessments retain their G5 meaning and are superseded for current decisions by the inventory above. Prior pending tasks, printing references and migration prefixes do not define today's release scope.
 
 **Keep S9, S10 and M06 open.** Accept the demonstrated local transaction and homepage semantics for independent review. Run the [owner checks](OWNER_CHECKS.md) before final sign-off. No new confirmed application blocker in the tested flow.
 

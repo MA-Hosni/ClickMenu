@@ -1,4 +1,6 @@
-# Outstanding checks
+# Historical G3 checks
+
+Superseded by the [single owner walkthrough](../m06-g5/OWNER_CHECKS.md). Keep the original rows below as dated evidence only. The printer row is outside scope. Digital phone scans are still NOT TESTED.
 
 Each row starts **NOT TESTED** on the specified real setup. Record build, device, OS, browser, assistive technology version, locale and orientation. Use the isolated synthetic restaurant over a trusted test origin with disposable accounts and a test printer. Never save a live QR, tracking URL, private receipt capability, address bar or credential in evidence. A failed step stays open. Repeat affected steps after corrections.
 

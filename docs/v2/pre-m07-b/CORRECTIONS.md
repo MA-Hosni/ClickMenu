@@ -1,5 +1,7 @@
 # Batch B review corrections
 
+**Historical evidence.** Independently accepted and merged through [#82](https://github.com/MA-Hosni/ClickMenu/pull/82) at 764eeefa9692d136662fc78ebbf256e09e1d32a6, including the two local stress exceptions and final accounting correction. The earlier review instructions below are superseded by the [current inventory](../m06-g5/ACCEPTANCE.md#current-inventory).
+
 [Draft PR #82](https://github.com/MA-Hosni/ClickMenu/pull/82) · [Independent review](https://github.com/MA-Hosni/ClickMenu/pull/82#pullrequestreview-6423073475) · [Original evidence and 11 screenshots](README.md)
 
 The reviewed head was `189ae56ee9ad170e8367d37ac61c8c1d66782e8e`. The corrected application and measurement runners are at `c727efc524e0783a2c71120601f51b53e436cedd`. Only this PR branch was used. No hosted testing, owner service changes, paid capacity, schema changes, release acceptance or merge.

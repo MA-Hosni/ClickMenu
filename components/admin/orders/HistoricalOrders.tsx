@@ -68,10 +68,10 @@ export default function HistoricalOrders({
         <label className="min-w-0 max-w-full">
           <span className="sr-only">{t.historicalOrdersSearch}</span>
           <Input
-            className="min-h-10 w-75 min-w-0 max-w-full px-3 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
+            className="min-h-10 w-75 placeholder:text-admin-muted min-w-0 max-w-full px-3 py-1.5 border border-admin-control rounded-[6px] bg-admin-surface text-admin-ink text-[0.8125rem]"
             type="search"
             value={query}
-            placeholder={t.historicalOrdersSearch}
+            placeholder={t.historicalOrdersSearchHint}
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
