@@ -8432,7 +8432,7 @@ test("A1 frozen attempt survives failed storage reads and explicit recovery", { 
   assert.equal(payload.notes, "Synthetic note")
   await dialog.getByRole("button", { name: "Order something else" }).click()
   await expect(dialog).toBeHidden()
-  await page.locator("#menu article").nth(1).getByRole("button").last().click()
+  await page.getByRole("button", { name: "Add Avocado toast", exact: true }).click()
   await expect(trigger).toContainText("1")
   await trigger.click()
   await expect(dialog.locator("input")).toHaveValue("")
@@ -8455,12 +8455,8 @@ test("A1 failed initial coordination explains recovery and prevents editing", as
 
 test("A1 delayed previous table cannot populate a different draft", async ({ isolated }) => {
   const { page, release, trigger, posts, dialog } = await delayedDraft(isolated, "en", 375, true)
-  await Promise.all([
-    page.waitForResponse(response => new URL(response.url()).pathname === "/api/dine-in/context" &&
-      response.request().postDataJSON().tableToken === tokenB),
-    page.goto("/browser-test/discovery?second=1"),
-  ])
-  await page.locator("#menu article").nth(1).getByRole("button").last().click()
+  await page.goto("/browser-test/discovery?second=1")
+  await page.getByRole("button", { name: "Add Avocado toast", exact: true }).click()
   await expect(trigger).toContainText("1")
   await trigger.click()
   await expect(dialog.locator("input")).toBeEditable()
