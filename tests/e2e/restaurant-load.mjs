@@ -328,8 +328,27 @@ export async function restaurantLoad({
       await Promise.all(guests.map((p) => p.keyboard.press("Shift")))
     }
     await activity()
-    for (const p of guests.slice(30, 35)) await p.context().setOffline(true)
-    for (const p of guests.slice(30, 35)) await p.context().setOffline(false)
+    // Interrupt between observations. Check each browser's visible offline
+    // state and the first successful private read after reconnect.
+    await Promise.all(
+      guests.slice(30, 35).map(async (p) => {
+        const observed = () =>
+          p.waitForResponse(
+            (r) => new URL(r.url()).pathname.endsWith("/tracking") && r.ok()
+          )
+        await (await observed()).finished()
+        await p.context().setOffline(true)
+        await p
+          .locator("[data-tracking-warning]")
+          .filter({ hasText: "offline" })
+          .waitFor()
+        const resumed = observed()
+        await p.context().setOffline(false)
+        await (await resumed).finished()
+        await p.locator("[data-tracking-warning]").waitFor({ state: "hidden" })
+      })
+    )
+    console.log("5 tracking pages reconnected")
     await at(360)
     await transition([...first, ...second], "completed", 3)
     await at(420)
