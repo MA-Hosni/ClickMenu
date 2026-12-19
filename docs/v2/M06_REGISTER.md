@@ -1,5 +1,7 @@
 # M06 visual improvement register
 
+[Pre-M07 Batch B](pre-m07-b/README.md) records localized degraded tracking and shared-IP verification after A1 merged through #81. Await independent review. Keep M06 and operational acceptance open.
+
 [Approved plan](M06_PLAN.md) · [M06-A baseline](m06-a/README.md) · [M06-B comparison](m06-b/README.md) · [Handoff](HANDOFF.md)
 
 Every M06 agent must update this register and handoff with evidence, remaining limitations and the next review gate. Keep earlier findings and the December 14 amendments. “Review” means implemented in the indicated phase and awaiting independent review. “Open” means the full acceptance evidence is still required. A baseline screenshot, existing API or shared primitive does not complete a future interface.
