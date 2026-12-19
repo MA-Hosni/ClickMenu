@@ -150,6 +150,79 @@ test("competing phones keep the losing cart and cannot resubmit into an owned ta
   } finally { await second.context.close(); }
 });
 
+test("private tracking pauses, recovers and retires obsolete observations", { tag: "@workflow" }, async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  await page.clock.install();
+  let reads = 0;
+  const held = Promise.withResolvers();
+  await page.route("**/api/dine-in/orders/*/tracking", async route => {
+    const n = ++reads;
+    if (n === 1) await held.promise;
+    if (n === 2) return route.fulfill({ status: 429, headers: { "Retry-After": "60" } });
+    if (n === 3) return route.fulfill({ status: 503 });
+    if (n === 5) return route.fulfill({ json: { orderReference: "00000000", status: "pending", updatedAt: 1 } });
+    if (n === 7) return route.fulfill({ status: 404 });
+    return route.fulfill({ json: { orderReference: "00000000", status: n === 6 ? "completed" : n === 1 ? "pending" : "preparing", updatedAt: 100+n } });
+  });
+  const burst = () => page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("online"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.goto("/track/" + firstOrderId + "#" + trackingToken);
+  await expect.poll(() => reads).toBe(1);
+  await burst();
+  held.resolve();
+  const step = page.locator('[aria-current="step"]');
+  await expect(step).toHaveText("Received");
+  await burst();
+  assert.equal(reads, 1);
+  const refresh = page.locator("section button").last();
+  await refresh.click();
+  await expect(page.getByText("Last known status")).toBeVisible();
+  await expect(refresh).toBeDisabled();
+  await page.clock.fastForward(59000);
+  await burst();
+  assert.equal(reads, 2);
+  await page.clock.fastForward(5000);
+  await expect.poll(() => reads).toBe(3);
+  await expect(page.getByText(/temporarily unavailable/i)).toBeVisible();
+  await expect(step).toHaveText("Received");
+  await page.clock.fastForward(15000);
+  await expect(step).toHaveText("Being prepared");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.clock.fastForward(60000);
+  assert.equal(reads, 4);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByText("Last known status")).toBeVisible();
+  await expect(step).toHaveText("Being prepared");
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await page.clock.fastForward(60000);
+  assert.equal(reads, 5);
+  await burst();
+  await expect(step).toHaveText("Completed");
+  await page.clock.fastForward(60000);
+  await burst();
+  assert.equal(reads, 6);
+  await refresh.click();
+  await expect(page.locator("section").getByRole("alert")).toBeVisible();
+  await expect(page.locator("strong")).toHaveCount(0);
+  await page.clock.fastForward(60000);
+  assert.equal(reads, 7);
+  await page.evaluate(() => { location.hash = "C".repeat(43); });
+  await expect(step).toHaveText("Being prepared");
+  await page.getByRole("button", { name: /Forget this order/ }).click();
+  await page.clock.fastForward(60000);
+  assert.equal(reads, 8);
+  await expect(page.locator("strong")).toHaveCount(0);
+});
+
 test("shared Wi-Fi coalesces lifecycle bursts and honors Retry-After without rebinding the cart", async ({ isolated }) => {
   const page = await isolated.context.newPage();
   await page.clock.install();

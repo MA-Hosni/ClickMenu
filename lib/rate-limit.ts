@@ -41,11 +41,12 @@ export const LIMITS = {
     windowMs: 10 * MINUTE,
     message: "Too many orders for this table. Please wait a few minutes.",
   },
-  contextPerIp: { limit: 240, windowMs: MINUTE, message: "rate_limited" },
+  // Separate shared Wi-Fi budgets. 80 visible clients × (4 polls + 2 extra reads).
+  contextPerIp: { limit: 480, windowMs: MINUTE, message: "rate_limited" },
   contextInvalidPerIp: { limit: 120, windowMs: 10 * MINUTE, message: "rate_limited" },
   orderTrackingPerIp: {
-    limit: 600,
-    windowMs: 10 * MINUTE,
+    limit: 480,
+    windowMs: MINUTE,
     message: "Too many order status checks. Please wait a few minutes.",
   },
   orderTrackingInvalidPerIp: {

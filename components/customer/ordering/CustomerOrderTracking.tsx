@@ -2,22 +2,19 @@
 
 import { Button } from "@/components/ui/button";
 
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { cn } from "cn";
 import {
-  fetchCustomerOrderTrackingStatus,
-  createCustomerTrackingRequestGate,
   forgetTrackingCapability,
   isTerminalCustomerOrderStatus,
   resolveTrackingCapability,
   saveTrackingCapability,
-  shouldPollCustomerOrderStatus,
   trackingLink,
   trackingTokenFromHash,
   type CustomerOrderStatus,
-  type CustomerOrderTrackingStatus,
 } from "../../../features/storefront/order-tracking";
+import { watchTracking, type TrackingView } from "../../../features/storefront/watch-tracking";
 import { useLocale } from "@/lib/use-locale";
 import type { Language } from "../../../lib/types";
 import { copy } from "../../../features/storefront/i18n/copy";
@@ -51,78 +48,58 @@ const STATUS_LABEL: Record<Language, Record<CustomerOrderStatus, keyof typeof co
 };
 
 export default function CustomerOrderTracking({ orderId }: { orderId: string }) {
-  const [language] = useLocale("storefront");
-  const [token, setToken] = useState<string | null>(null);
-  const [tokenResolved, setTokenResolved] = useState(false);
-  const [status, setStatus] = useState<CustomerOrderTrackingStatus | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [linkActionMessage, setLinkActionMessage] = useState("");
-  const [requestGate] = useState(createCustomerTrackingRequestGate);
-  const requestIdentity = JSON.stringify([orderId, token]);
-  const t = copy[language];
+  return <TrackingIdentity key={orderId} orderId={orderId} />;
+}
 
+function TrackingIdentity({ orderId }: { orderId: string }) {
+  const [forgotten, setForgotten] = useState(false);
+  const [token, setToken] = useState<string | null>();
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    function resolve() {
+      setForgotten(false);
       const hash = window.location.hash;
-      let capability = hash && hash !== "#" ? trackingTokenFromHash(hash) : null;
-      if (!hash || hash === "#") {
-        try {
-          capability = resolveTrackingCapability(hash, window.localStorage, orderId);
-        } catch {
-          // The recovery copy is optional; storage can be disabled or cleared.
-        }
-      }
-      setToken(capability);
-      setTokenResolved(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [orderId]);
-
-  useLayoutEffect(() => {
-    requestGate.activate(requestIdentity);
-    return () => requestGate.deactivate();
-  }, [requestGate, requestIdentity]);
-
-  const refresh = useCallback(async () => {
-    if (!token) {
-      setUnavailable(true);
-      setRefreshing(false);
-      return;
-    }
-    const ticket = requestGate.begin(requestIdentity);
-    if (!ticket) return;
-    setRefreshing(true);
-    try {
-      const result = await fetchCustomerOrderTrackingStatus(orderId, token);
-      if (!requestGate.canCommit(ticket)) return;
-      if (!result) {
-        setUnavailable(true);
-        return;
-      }
-      setUnavailable(false);
-      setStatus(result);
       try {
-        saveTrackingCapability(window.localStorage, orderId, token);
+        setToken(resolveTrackingCapability(hash, window.localStorage, orderId));
       } catch {
-        // The URL fragment remains a usable capability if local storage is unavailable.
+        setToken(trackingTokenFromHash(hash));
       }
-    } finally {
-      if (requestGate.finish(ticket)) setRefreshing(false);
     }
-  }, [orderId, requestGate, requestIdentity, token]);
+    const timer = window.setTimeout(resolve, 0);
+    window.addEventListener("hashchange", resolve);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("hashchange", resolve);
+    };
+  }, [orderId]);
+  return <TrackingCard key={token ?? "empty"} orderId={orderId} token={token} forgotten={forgotten} forget={() => { setForgotten(true); setToken(null); }} />;
+}
 
+function TrackingCard({ orderId, token, forget, forgotten }: {
+  orderId: string; token: string | null | undefined; forget: () => void; forgotten: boolean;
+}) {
+  const [language] = useLocale("storefront");
+  const t = copy[language];
+  const [view, setView] = useState<TrackingView>({});
+  const { status, refreshing, warning, lastSync } = view;
+  const [linkActionMessage, setLinkActionMessage] = useState("");
+  const controller = useRef<ReturnType<typeof watchTracking> | null>(null);
   useEffect(() => {
-    if (!tokenResolved) return;
-    const timer = window.setTimeout(() => void refresh(), 0);
-    return () => window.clearTimeout(timer);
-  }, [refresh, tokenResolved]);
-
+    if (!token) return;
+    const watcher = watchTracking(orderId, token, setView);
+    controller.current = watcher;
+    return () => {
+      controller.current = null;
+      watcher.stop();
+    };
+  }, [orderId, token]);
   useEffect(() => {
-    if (!shouldPollCustomerOrderStatus(status)) return;
-    const interval = window.setInterval(() => void refresh(), 30_000);
-    return () => window.clearInterval(interval);
-  }, [refresh, status]);
+    if (!token || !status) return;
+    try {
+      saveTrackingCapability(window.localStorage, orderId, token);
+    } catch {
+      // The fragment is still usable without storage.
+    }
+  }, [orderId, status, token]);
 
   const steps = [
     { status: "pending", label: t.trackingStepReceived },
@@ -157,11 +134,9 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
     } catch {
       // The storage implementation already reports unavailable storage safely.
     }
-    setToken(null);
-    setStatus(null);
-    setUnavailable(true);
+    forget();
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    setLinkActionMessage(t.trackingForgotten);
+
   }
 
   return (
@@ -175,17 +150,26 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
         </Link>
         <Link className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" href="/menu">{t.menu}</Link>
       </header>
-      <section className="mx-auto mt-[clamp(48px,10vh,100px)] @max-[14rem]:mt-4 @max-[14rem]:px-3 w-[min(560px,100%)] rounded-[16px] border border-border bg-card p-[clamp(24px,6vw,48px)] shadow-[0_18px_52px_var(--shadow-color)]" aria-live="polite">
+      <section className="mx-auto mt-[clamp(48px,10vh,100px)] @max-[14rem]:mt-4 @max-[14rem]:px-3 w-[min(560px,100%)] rounded-[16px] border border-border bg-card p-[clamp(24px,6vw,48px)] shadow-[0_18px_52px_var(--shadow-color)]">
         <p className="eyebrow">{t.trackingEyebrow}</p>
         <h1 className="mt-2 mb-6.5 hyphens-auto text-[clamp(2rem,7vw,3.25rem)] leading-[1.05]">{t.trackingTitle}</h1>
+        <div role="status">
+          {warning && (
+            <p data-tracking-warning className="mb-3 border-s-2 border-primary ps-3 text-sm leading-relaxed">
+              {warning === "offline" ? t.trackingOffline : warning === "waiting" ? t.trackingWaiting :
+                warning === "delayed" ? t.trackingDelayed : t.trackingTemporary}
+              {lastSync && <> {t.trackingLastSync} <bdi>{new Intl.DateTimeFormat(language, { timeStyle: "medium" }).format(lastSync)}</bdi></>}
+            </p>
+          )}
+        </div>
         {status ? (
           <>
             <p className="flex flex-wrap justify-between gap-x-5 gap-y-1 border-b border-border py-3.5">
               {t.trackingReference}: <strong dir="ltr" className="ms-auto tracking-[0.08em]">#{status.orderReference}</strong>
             </p>
             <p className="flex flex-wrap justify-between gap-x-5 gap-y-1 border-b border-border py-3.5">
-              <span>{t.trackingCurrentStatus}</span>
-              <strong className="ms-auto">{statusLabel}</strong>
+              <span>{warning ? t.trackingPrevious : t.trackingCurrentStatus}</span>
+              <strong aria-live="polite" className="ms-auto">{statusLabel}</strong>
             </p>
             {status.status === "rejected" || status.status === "cancelled" ? (
               <p className="my-6 rounded-lg border-s-4 border-s-primary bg-surface-warm p-4">{t[STATUS_LABEL[language][status.status]]}</p>
@@ -225,19 +209,19 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
             </div>
             <p className="text-[0.86rem] leading-normal text-muted-foreground">{t.trackingRecoveryScope}</p>
           </>
-        ) : unavailable ? (
+        ) : view.unavailable || token === null ? (
           <p role="alert" className="text-destructive">
-            {token ? t.trackingUnavailable : t.trackingLinkMissing}
+            {forgotten ? t.trackingForgotten : token ? t.trackingUnavailable : t.trackingLinkMissing}
           </p>
         ) : (
-          <p role="status">{t.trackingLoading}</p>
+          !warning && <p role="status">{t.trackingLoading}</p>
         )}
         {linkActionMessage && <p role="status">{linkActionMessage}</p>}
         <Button variant="unstyled"
           className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5"
           type="button"
-          disabled={!tokenResolved || refreshing}
-          onClick={() => void refresh()}
+          disabled={!token || refreshing || warning === "waiting" || warning === "offline"}
+          onClick={() => controller.current?.refresh()}
         >
           {refreshing ? t.trackingRefreshing : t.trackingRefresh}
         </Button>

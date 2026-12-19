@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { randomBytes, randomUUID } from "node:crypto"
-import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { readdir, cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import { createServer } from "node:net"
 import path from "node:path"
@@ -29,7 +29,9 @@ const work = await mkdtemp(path.join(root, ".checkout-browser-runtime-"))
 const control = new AbortController()
 const { signal } = control
 const postgres = disposablePostgres(container, signal)
-let server, browser, database, pool
+let server, browser, database, pool, ingress
+const pressure = process.argv.includes("--pressure")
+const capacity = pressure || process.argv.includes("--capacity")
 
 async function seed() {
   const dbPassword = key()
@@ -109,26 +111,37 @@ async function seed() {
 }
 
 async function start(url) {
-  // Copy only application sources. Never load the developer's environment or build cache.
-  for (const name of [
-    "app",
-    "components",
-    "features",
-    "lib",
-    "db",
-    "public",
-    "package.json",
-    "tsconfig.json",
-    "proxy.ts",
-    "postcss.config.mjs",
-    "instrumentation.ts",
-    "instrumentation-client.ts",
-  ])
-    await cp(path.join(root, name), path.join(work, name), { recursive: true })
-  await writeFile(
-    path.join(work, "next.config.mjs"),
-    'import config from "../next.config.ts"; export default { ...config, devIndicators: false };'
-  )
+  if (capacity) {
+    assert.ok(
+      !(await readdir(root)).some(
+        (name) => name.startsWith(".env") && name !== ".env.example"
+      ),
+      "Use a clean worktree without environment files"
+    )
+  } else {
+    // Copy only application sources. Never load the developer's environment or build cache.
+    for (const name of [
+      "app",
+      "components",
+      "features",
+      "lib",
+      "db",
+      "public",
+      "package.json",
+      "tsconfig.json",
+      "proxy.ts",
+      "postcss.config.mjs",
+      "instrumentation.ts",
+      "instrumentation-client.ts",
+    ])
+      await cp(path.join(root, name), path.join(work, name), {
+        recursive: true,
+      })
+    await writeFile(
+      path.join(work, "next.config.mjs"),
+      'import config from "../next.config.ts"; export default { ...config, devIndicators: false };'
+    )
+  }
   const listener = createServer()
   await new Promise((resolve, reject) =>
     listener.once("error", reject).listen(0, "127.0.0.1", resolve)
@@ -136,15 +149,25 @@ async function start(url) {
   const { port } = listener.address()
   await new Promise((resolve) => listener.close(resolve))
   const baseURL = "http://127.0.0.1:" + port
+  if (capacity && !pressure) {
+    const { localIngress } = await import("./restaurant-load.mjs")
+    ingress = await localIngress(work, port)
+  }
   const env = {
-    NODE_ENV: "development",
+    NODE_ENV: capacity ? "production" : "development",
     NEXT_TELEMETRY_DISABLED: "1",
     DATABASE_DRIVER: "postgres",
     DATABASE_URL: url,
     DINE_IN_ORDER_INTAKE_ENABLED: "true",
     ORDER_TRACKING_RECOVERY_KEY: key(),
     TABLE_QR_RECOVERY_KEY: key(),
-    SITE_URL: baseURL,
+    SITE_URL: pressure ? "https://127.0.0.1" : (ingress?.origin ?? baseURL),
+    ...(capacity
+      ? {
+          TRUSTED_INGRESS_MODE: "proxy-overwrite",
+          TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
+        }
+      : {}),
     REALTIME_ENABLED: "false",
   }
   for (const k of [
@@ -168,15 +191,14 @@ async function start(url) {
     process.execPath,
     [
       path.join(root, "node_modules/next/dist/bin/next"),
-      "dev",
-      "--webpack",
+      ...(capacity ? ["start"] : ["dev", "--webpack"]),
       "--hostname",
       "127.0.0.1",
       "--port",
       String(port),
     ],
     {
-      cwd: work,
+      cwd: capacity ? root : work,
       env,
       windowsHide: true,
       detached: process.platform !== "win32",
@@ -205,6 +227,8 @@ async function start(url) {
       { timeout: 90000 }
     )
     .toBe(true)
+  if (pressure) return baseURL
+  if (capacity) return ingress.origin
   // Compile the local routes before interactive navigation. GET on mutation-only routes returns 405.
   for (const route of [
     "/admin/login",
@@ -244,24 +268,42 @@ try {
   stage = "application readiness"
   const baseURL = await start(url)
   signal.throwIfAborted()
-  browser = await chromium.launch({ channel: "chrome" })
-  signal.throwIfAborted()
-  const parent = path.join(root, "audit-captures")
-  await mkdir(parent, { recursive: true })
-  const output = await mkdtemp(path.join(parent, "g5-visit-"))
-  console.log("Audit screenshots:", output)
-  await visit({
-    browser,
-    baseURL,
-    pool,
-    table,
-    password,
-    output,
-    step(name) {
-      stage = name
-      console.log(name)
-    },
-  })
+  if (pressure) {
+    const { pressureRun } = await import("./restaurant-pressure.mjs")
+    await pressureRun({ baseURL, pool, table, signal })
+  } else {
+    browser = await chromium.launch({ channel: "chrome" })
+    signal.throwIfAborted()
+    if (capacity) {
+      const { restaurantLoad } = await import("./restaurant-load.mjs")
+      await restaurantLoad({
+        browser,
+        baseURL,
+        pool,
+        table,
+        password,
+        signal,
+        ingress,
+      })
+    } else {
+      const parent = path.join(root, "audit-captures")
+      await mkdir(parent, { recursive: true })
+      const output = await mkdtemp(path.join(parent, "g5-visit-"))
+      console.log("Audit screenshots:", output)
+      await visit({
+        browser,
+        baseURL,
+        pool,
+        table,
+        password,
+        output,
+        step(name) {
+          stage = name
+          console.log(name)
+        },
+      })
+    }
+  }
   signal.throwIfAborted()
 } catch (error) {
   console.error(
@@ -285,6 +327,7 @@ try {
     }
   }
   await cleanup("browser", () => browser?.close())
+  await cleanup("ingress", () => ingress?.close())
   await cleanup("application server", async () => {
     if (!server?.pid || server.exitCode !== null || server.signalCode !== null)
       return

@@ -133,7 +133,7 @@ describe("customer order tracking", () => {
     let hits = 0;
     const get = createCustomerDineInTrackingGetHandler({
       getStatus: async () => status,
-      getRateLimitStore: () => ({ hit: () => { hits += 1; return 601; } }),
+      getRateLimitStore: () => ({ hit: () => { hits += 1; return 481; } }),
       getClientIp: () => "127.0.0.1",
     });
     const response = await get(request(`Bearer ${token}`), { params: Promise.resolve({ id }) });
@@ -205,7 +205,7 @@ describe("customer order tracking", () => {
     assert.equal(lookups, 61);
   });
 
-  it("applies the 600-request aggregate IP backstop before token lookup", async () => {
+  it("applies the 480-request aggregate IP backstop before token lookup", async () => {
     const limits = countingStore();
     let lookups = 0;
     const get = createCustomerDineInTrackingGetHandler({
@@ -213,7 +213,7 @@ describe("customer order tracking", () => {
       getRateLimitStore: () => limits,
       getClientIp: () => "198.51.100.10",
     });
-    for (let attempt = 0; attempt < 600; attempt += 1) {
+    for (let attempt = 0; attempt < 480; attempt += 1) {
       const tokenBytes = Buffer.alloc(32);
       tokenBytes.writeUInt32BE(attempt, 28);
       const distinctToken = tokenBytes.toString("base64url");
@@ -221,10 +221,10 @@ describe("customer order tracking", () => {
       assert.equal(response.status, 200);
     }
     const nextTokenBytes = Buffer.alloc(32);
-    nextTokenBytes.writeUInt32BE(600, 28);
+    nextTokenBytes.writeUInt32BE(480, 28);
     const blocked = await get(request(`Bearer ${nextTokenBytes.toString("base64url")}`), { params: Promise.resolve({ id }) });
     assert.equal(blocked.status, 429);
-    assert.equal(lookups, 600);
+    assert.equal(lookups, 480);
   });
 
   it("reloads status from the server without sending the token in the URL or cookies", async () => {
@@ -236,8 +236,8 @@ describe("customer order tracking", () => {
     };
     const first = await fetchCustomerOrderTrackingStatus(id, token, fetcher);
     const afterReload = await fetchCustomerOrderTrackingStatus(id, token, fetcher);
-    assert.equal(first.status, "pending");
-    assert.equal(afterReload.status, "confirmed");
+    assert.equal(first.status.status, "pending");
+    assert.equal(afterReload.status.status, "confirmed");
     for (const sent of requests) {
       assert.equal(sent.url, `/api/dine-in/orders/${id}/tracking`);
       assert.equal(sent.options.headers.Authorization, `Bearer ${token}`);
@@ -250,12 +250,12 @@ describe("customer order tracking", () => {
     const success = await fetchCustomerOrderTrackingStatus(id, token, async () =>
       Response.json(status),
     );
-    assert.deepEqual(success, status);
+    assert.deepEqual(success, { kind: "success", status });
 
     const failure = await fetchCustomerOrderTrackingStatus(id, token, async () =>
       new Response(null, { status: 503 }),
     );
-    assert.equal(failure, null);
+    assert.deepEqual(failure, { kind: "temporary", delay: 0 });
   });
 
   it("does not allow a slow old identity response to replace a newer response", async () => {
@@ -336,5 +336,34 @@ describe("customer order tracking", () => {
       assert.equal(shouldPollCustomerOrderStatus({ ...status, status: terminal }), false);
     }
     assert.equal(shouldPollCustomerOrderStatus(status), true);
+  });
+});
+
+describe("customer refresh policy", () => {
+  const { customerPollDelay, retryDelay, failureDelay } = requireTs("../../../features/storefront/customer-polling.ts");
+  it("spreads arrivals without stretching subsequent 15-second reads", () => {
+    assert.equal(customerPollDelay(true, () => 0), 12000);
+    assert.equal(customerPollDelay(true, () => 0.99999), 14999);
+    assert.equal(customerPollDelay(false, () => 0), 15000);
+    assert.equal(failureDelay(1, () => 0), 5000);
+    assert.equal(failureDelay(2, () => 0), 10000);
+    assert.equal(failureDelay(100, () => 0.99999), 60999);
+  });
+  it("never subtracts jitter from a server deadline", () => {
+    const after = value => new Response(null, { status: 429, headers: { "Retry-After": value } });
+    assert.equal(retryDelay(after("60"), 0, () => 0), 60000);
+    assert.equal(retryDelay(after("60"), 0, () => 0.99999), 62999);
+    assert.equal(retryDelay(after(new Date(60000).toUTCString()), 5000, () => 0), 55000);
+    assert.equal(retryDelay(after("invalid"), 0, () => 0), 15000);
+  });
+  it("distinguishes revoked access from unreadable, failed and timed out reads", async () => {
+    for (const code of [401, 403, 404, 410])
+      assert.deepEqual(await fetchCustomerOrderTrackingStatus(id, token, async () => new Response(null, { status: code })), { kind: "unavailable" });
+    for (const read of [
+      async () => Response.json({ status: "completed" }),
+      async () => new Response("invalid"),
+      async () => new Response(null, { status: 500 }),
+      async () => { throw new DOMException("Timeout", "TimeoutError"); },
+    ]) assert.deepEqual(await fetchCustomerOrderTrackingStatus(id, token, read), { kind: "temporary", delay: 0 });
   });
 });
