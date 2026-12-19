@@ -77,11 +77,23 @@ The owner runs A, D, G and H on available devices. Arrange another physical devi
 | G · Native sharing · 5 min | On each phone open its own synthetic receipt, copy, invoke native share, cancel, reopen and acknowledge once. | Correct private destination and no extra order. Wrong order, lost acknowledgement or duplicated command fails. | Outcome only, no clipboard or share sheet | NOT TESTED |
 | H · Digital QR · both phones | Follow the [digital procedure](#digital-qr-procedure) on each phone. | Correct table, retired entry refused, new code and turnover work. | Device and outcomes only | NOT TESTED |
 
-**Required-choice subcheck from G3.** On each phone, if a required group is available, try adding without a choice, listen for the requirement and error, then correct it. Record the swipe and announcement sequence. Silent errors fail. The [current option model](../../../components/customer/menu/MenuItemDetails.tsx) has optional checkboxes only. Record the unavailable group as NOT TESTED with the reason “no required group in this build”. Do not count the invalid-cart exercise as a pass for a mandatory group.
+**Group E · Required-choice validation.** Recheck each build. If it supports required option groups, test on each phone. Try adding an item without a required choice, listen for the requirement and error, then correct the omission. Record the swipe and announcement sequence. Silent errors fail. The invalid-cart exercise cannot substitute for this check.
+
+The [current option model](../../../components/customer/menu/MenuItemDetails.tsx) offers only optional checkboxes. Record only this subcheck as **NOT APPLICABLE** with the reason “This build supports optional checkboxes only.” If a later build supports required choices, this subcheck becomes mandatory again.
 
 ## Phase 5 · Evidence and sign-off
 
-Copy one line per check and per device. Record **PASS**, **FAIL**, **NOT TESTED** or **OUTSIDE APPROVED SCOPE**. A group stays open while any required check is missing or failed. Repeat failures on a recorded corrected build. Physical print quality and completion are OUTSIDE APPROVED SCOPE. No printing pass is claimed.
+Record one result per check and device on the tested build.
+
+| Result | When to use it |
+|---|---|
+| **PASS** | The applicable check was performed successfully. |
+| **FAIL** | The applicable check was performed and revealed a defect. |
+| **NOT TESTED** | The applicable check remains outstanding, including when a device, assistive technology or fixture for supported functionality is unavailable. |
+| **NOT APPLICABLE** | Only for a conditional subcheck whose documented product prerequisite is absent from this build. Give a short reason identifying the missing prerequisite. |
+| **OUTSIDE APPROVED SCOPE** | The owner explicitly excluded the requirement. Physical printing, print quality and print completion are excluded. |
+
+A group can pass only when every applicable check passes on each required setup. Missing results, **NOT TESTED**, **FAIL** and unjustified exclusions keep the group open. A justified **NOT APPLICABLE** subcheck does not block its parent group and never counts as an executed pass. Never use it to excuse an untested supported feature, missing test resources, an accessibility failure or an applicable owner check. Retest failures on a recorded corrected build.
 
 | Check | Date / build | Device / OS / browser / assistive software versions | Language / orientation / text or zoom / network | Expected / observed / result | Reviewer / defect / retest |
 |---|---|---|---|---|---|
