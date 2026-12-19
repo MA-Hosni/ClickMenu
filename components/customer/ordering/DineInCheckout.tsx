@@ -643,7 +643,7 @@ function CartLines({
                 </h3>
                 {line.lineTotalMillimes !== null && (
                   <strong className="money font-semibold @max-[18rem]:whitespace-normal!">
-                    {formatTndPrice(line.lineTotalMillimes, language)}
+                    {line.lineTotalMillimes === 0 ? t.included : formatTndPrice(line.lineTotalMillimes, language)}
                   </strong>
                 )}
               </div>

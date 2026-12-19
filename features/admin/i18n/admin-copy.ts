@@ -96,6 +96,10 @@ const en = {
     publish: "Publish all changes",
     menuDraft: "Includes unpublished menu edits.",
     nameError: "Enter the restaurant name.",
+    contacts: "Contact links",
+    phone: "Phone",
+    profileError: "Enter a valid HTTPS profile URL.",
+    phoneError: "Enter 8 local digits or an international number with +.",
     urlError: "Enter a full HTTPS address or leave this blank.",
   },
   history: {
@@ -843,6 +847,10 @@ const fr: AdminCopy = {
     publish: "Tout publier",
     menuDraft: "Inclut des modifications de la carte.",
     nameError: "Saisissez le nom du restaurant.",
+    contacts: "Coordonnées",
+    phone: "Téléphone",
+    profileError: "Saisissez une URL de profil HTTPS valide.",
+    phoneError: "Saisissez 8 chiffres locaux ou un numéro international avec +.",
     urlError: "Saisissez une adresse HTTPS complète ou laissez le champ vide.",
   },
   history: {
@@ -1134,6 +1142,10 @@ const ar: AdminCopy = {
     publish: "نشر كل التغييرات",
     menuDraft: "يشمل تغييرات غير منشورة في القائمة.",
     nameError: "أدخل اسم المطعم.",
+    contacts: "معلومات الاتصال",
+    phone: "الهاتف",
+    profileError: "أدخل رابط ملف شخصي صالحًا يبدأ بـ HTTPS.",
+    phoneError: "أدخل 8 أرقام محلية أو رقمًا دوليًا يبدأ بعلامة +.",
     urlError: "أدخل عنوان HTTPS كاملًا أو اترك الحقل فارغًا.",
   },
   history: {

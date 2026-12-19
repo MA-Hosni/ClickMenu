@@ -17,8 +17,9 @@ import { createInterface } from "node:readline"
 import { appendFileSync, mkdirSync } from "node:fs"
 if (!process.stdout.isTTY || !process.stdin.isTTY)
   throw Error("Run in a private interactive terminal")
-const production = process.argv[2] === "--production"
-if (process.argv.length > (production ? 3 : 2)) throw Error("Use owner.mjs [--production]")
+const usb = process.argv[2] === "--usb"
+const production = usb || process.argv[2] === "--production"
+if (process.argv.length > (production ? 3 : 2)) throw Error("Use owner.mjs [--production|--usb]")
 let ingress
 
 const root = fileURLToPath(new URL("../../", import.meta.url))
@@ -108,10 +109,14 @@ const tables = Array.from({ length: 9 }, (_, i) => ({
   token: randomBytes(32).toString("base64url"),
 }))
 const catalog = require("../browser/discovery-catalog.ts").discoveryCatalog(
-  "home"
+  "home-owner"
 )
 catalog.categories.pop()
 Object.assign(catalog.settings, {
+  facebook: "https://www.facebook.com/ClickMenuDemo00000",
+  instagram: "https://www.instagram.com/clickmenu_demo_00000/",
+  tiktok: "https://www.tiktok.com/@clickmenu_demo_00000",
+  phone: "+1 202 555 0147",
   address: "12 rue des Oliviers، تونس · +216 00 000 000",
   hours: "08:00 – 12:00 · 14:00 – 22:00",
   description:
@@ -328,6 +333,8 @@ async function openWindows(base) {
         })
         await page.locator(selector).first().waitFor({ timeout: 30000 })
         if (route.startsWith("/t/")) {
+          await expect(page.locator('footer a[href="tel:+12025550147"]')).toHaveCount(1)
+          await expect(page.locator("#menu article .money").filter({ hasText: "Free" }).first()).toBeAttached()
           await page
             .locator("#menu article button:enabled")
             .first()
@@ -481,7 +488,7 @@ async function start(url) {
   if (production) {
     stage = "local HTTPS certificate and listener"
     const { localIngress } = await import("./owner-https.mjs")
-    ingress = await localIngress(work, bind, signal)
+    ingress = await localIngress(work, bind, signal, usb)
   }
   let port = production ? undefined : await freePort()
   const baseURL = ingress?.url ?? "http://127.0.0.1:" + port

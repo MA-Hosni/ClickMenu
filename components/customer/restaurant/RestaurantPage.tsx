@@ -130,6 +130,7 @@ export default function RestaurantPage({
         />
       </main>
       <RestaurantFooter
+        settings={storefront.catalog.settings}
         restaurantName={restaurantName}
         language={storefront.language}
       />

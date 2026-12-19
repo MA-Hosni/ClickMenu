@@ -41,6 +41,37 @@ export default function MenuSection({
   onAddToCart: (item: MenuItem, options: string[], quantity: number) => void;
 }) {
   const t = copy[language];
+  const filterStart = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const bar = toolbar.current!;
+    const section = bar.closest("section")!;
+    const viewport = window.visualViewport;
+    function measure() {
+      const height = bar.offsetHeight;
+      // Leave room for dishes and the cart on short, zoomed or keyboard-sized screens.
+      const pin = height < (viewport?.height ?? innerHeight) * 0.45;
+      const wasPinned = bar.classList.contains("sticky");
+      bar.classList.toggle("sticky", pin);
+      const focused = document.activeElement;
+      if (wasPinned && !pin && focused && bar.contains(focused))
+        focused.scrollIntoView({ block: "nearest", behavior: "instant" });
+      section.style.setProperty("--menu-offset", (pin ? height + 8 : 8) + "px");
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    viewport?.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      viewport?.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  function showResults() {
+    const anchor = filterStart.current;
+    if (anchor && anchor.getBoundingClientRect().top < -1)
+      anchor.scrollIntoView({ block: "start", behavior: "instant" });
+  }
   const firstCategoryRef = useRef<HTMLButtonElement>(null);
   const [category, setCategory] = useState<Category | "all">("all");
   const [search, setSearch] = useState("");
@@ -155,7 +186,8 @@ export default function MenuSection({
       ) : (
         <p>{menuOnly ? t.menuHowTo : t.menuIntro}</p>
       )}
-      <div className="my-3 grid gap-2 md:my-5">
+      <div ref={filterStart} aria-hidden="true" />
+      <div ref={toolbar} className="top-0 z-5 grid gap-2 bg-background pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:pb-5 print:static">
         <MenuCategoryNavigation
           firstCategoryRef={firstCategoryRef}
           categories={menuCategories}
@@ -163,15 +195,15 @@ export default function MenuSection({
           label={t.menu}
           moreLabel={t.moreCategories}
           firstLabel={t.firstCategory}
-          onSelect={(id) => setCategory(id)}
+          onSelect={(id) => { showResults(); setCategory(id); }}
         />
         <MenuSearch
           search={search}
           vegetarian={vegetarian}
           searchLabel={t.search}
           vegetarianLabel={t.veg}
-          onSearchChange={setSearch}
-          onVegetarianChange={() => setVegetarian((current) => !current)}
+          onSearchChange={(value) => { showResults(); setSearch(value); }}
+          onVegetarianChange={() => { showResults(); setVegetarian((current) => !current); }}
         />
       </div>
       {loading ? (
@@ -221,6 +253,7 @@ export default function MenuSection({
             variant="unstyled"
             className="inline-flex items-center gap-3.75 min-h-11 bg-transparent border-0 px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover"
             onClick={() => {
+              showResults();
               setSearch("");
               setVegetarian(false);
               setCategory("all");
@@ -231,7 +264,16 @@ export default function MenuSection({
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 xl:gap-x-14 gap-y-5 md:gap-y-8">
+        <div
+          className="grid grid-cols-1 [&_button]:scroll-mt-[var(--menu-offset)] md:grid-cols-2 gap-x-8 xl:gap-x-14 gap-y-5 md:gap-y-8"
+          onFocusCapture={({ target }) => {
+            // Native Tab can leave an already onscreen control behind a sticky sibling.
+            const bar = toolbar.current;
+            if (bar?.classList.contains("sticky") &&
+                target.getBoundingClientRect().top < bar.getBoundingClientRect().bottom)
+              target.scrollIntoView({ block: "start", behavior: "instant" });
+          }}
+        >
           {filtered.map((item, index) => (
             <MenuItemCard
               key={item.id}

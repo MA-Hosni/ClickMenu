@@ -7,6 +7,8 @@
     "node": ">=26 <27"
   },
   "scripts": {
+    "localtest": "node scripts/localtest.mjs",
+    "localtest:android": "node scripts/localtest.mjs --android",
     "dev": "node scripts/verify-development-database.mjs && next dev",
     "build": "next build && node scripts/check-private-maps.mjs",
     "start": "next start",

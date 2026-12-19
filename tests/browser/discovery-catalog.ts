@@ -106,6 +106,20 @@ export function discoveryCatalog(mode: string): Catalog {
     dish("tea", 4, label("Mint tea", "Thé à la menthe", "شاي بالنعناع"), 3500, 7),
     dish("dessert", 5, label("Orange cake", "Gâteau à l’orange", "كعكة البرتقال"), 7500, 8),
   ]
+  if (mode === "maximum" || mode === "home-owner") {
+    items[4].options = [
+      { id: "lemon", price: 1500, label: label("Fresh lemon", "Citron frais", "ليمون طازج") },
+      { id: "ice", price: 0, label: label("Ice", "Glaçons", "ثلج") },
+    ]
+  }
+  if (mode === "maximum") {
+    while (categories.length < 20) {
+      const n = categories.length
+      categories.push({ id: "group-" + n, name: label("Specials " + n, "Spécialités " + n, "أطباق " + n) })
+    }
+    for (let n = items.length; n < 100; n++)
+      items.push(dish("dish-" + n, n % 20, label("Plate " + n, "Assiette " + n, "طبق " + n), 7500, 1 + n % 8))
+  }
   if (mode === "stress")
     items.unshift(dish("long", 0, label("A".repeat(68), "B".repeat(68), "س".repeat(68)), 1000000, 9))
   return {
@@ -123,6 +137,12 @@ export function discoveryCatalog(mode: string): Catalog {
       tagline: mode === "blank" ? "   " : mode === "custom" ? "Café du matin" :
         mode === "lines" ? "Café\nقهوة" : mode.startsWith("home") ? "Good food. Slow mornings." : "",
       publicUrl: "",
+      ...(mode === "maximum" ? {
+        facebook: "https://www.facebook.com/ClickMenuDemo00000",
+        instagram: "https://www.instagram.com/clickmenu_demo_00000/",
+        tiktok: "https://www.tiktok.com/@clickmenu_demo_00000",
+        phone: "+1 202 555 0147",
+      } : {}),
     },
     categories: mode === "single" ? categories.slice(0, 1) : categories,
     items: mode === "single" ? [eggs] : items,

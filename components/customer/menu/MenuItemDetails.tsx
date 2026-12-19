@@ -34,6 +34,9 @@ export default function MenuItemDetails({
 }) {
   const t = copy[language];
 
+  const total = item ? quantity * (item.price + item.options
+    .filter(option => options.includes(option.id))
+    .reduce((sum, option) => sum + option.price, 0)) : 0;
   const OptionRow = orderingEnabled ? "label" : "div";
   return (
     <Modal
@@ -66,7 +69,7 @@ export default function MenuItemDetails({
               <h2 className="text-[1.875rem] leading-tight rtl:leading-relaxed">
                 <bdi>{pickText(item.name, language)}</bdi>
               </h2>
-              <strong className="money font-semibold">{formatTndPrice(item.price, language)}</strong>
+              <strong className="money font-semibold">{item.price === 0 ? t.included : formatTndPrice(item.price, language)}</strong>
             </div>
             <p className="mt-2 text-foreground-soft leading-relaxed">
               {pickText(item.description, language)}
@@ -139,14 +142,7 @@ export default function MenuItemDetails({
               >
                 {t.addOrder}
                 <strong className="money @max-[16rem]:text-[0.8rem]" aria-live="polite">
-                  {formatTndPrice(
-                    (item.price +
-                      item.options
-                        .filter((option) => options.includes(option.id))
-                        .reduce((sum, option) => sum + option.price, 0)) *
-                      quantity,
-                    language,
-                  )}
+                  {total === 0 ? t.included : formatTndPrice(total, language)}
                 </strong>
               </Button>
             </div>

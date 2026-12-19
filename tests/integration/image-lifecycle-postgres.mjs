@@ -51,8 +51,9 @@ function metadata(index, now = Date.now()) {
     readyAt: null, attachedAt: null, detachedAt: null, expiresAt: now + 86_400_000, cleanupAttempts: 0,
   };
 }
-function catalog(ids, revision = 0) {
+function catalog(ids, revision = 0, contacts = {}) {
   const fixture = createTestCatalog();
+  Object.assign(fixture.settings, contacts);
   fixture.items = ids.map((imageId, index) => ({
     ...fixture.items[index], image: imageId ? { kind: "uploaded", imageId } : null,
   }));
@@ -155,9 +156,15 @@ try {
   assert.deepEqual(await storage.saveImage(payloadBytes, "image/png", "integration-upload-key-0002"), first);
   assert.equal(await storage.readImage(first.imageId), null);
   assert.equal((await storage.readImage(first.imageId, true)).provisional, true);
-  let saved = await saveCatalogWithImages(0, catalog([first.imageId]), 1, now + 1, { transaction: withTransaction });
+  const contacts = {
+    phone: "+1 202 555 0147", instagram: "https://instagram.com/clickmenu_demo_00000",
+    facebook: "https://facebook.com/ClickMenuDemo00000", tiktok: "https://www.tiktok.com/@clickmenu_demo_00000",
+  };
+  let saved = await saveCatalogWithImages(0, catalog([first.imageId], 0, contacts), 1, now + 1, { transaction: withTransaction });
   assert.equal(saved, true);
   assert.deepEqual(await publicImageIds(), [first.imageId]);
+  const published = await readPublicCatalog();
+  for (const [key, value] of Object.entries(contacts)) assert.equal(published.settings[key], value);
   const attachedPhoto = await storage.readImage(first.imageId);
   assert.equal(attachedPhoto.provisional, false);
   assert.deepEqual(attachedPhoto.bytes, payloadBytes);
@@ -166,6 +173,9 @@ try {
 
   saved = await saveCatalogWithImages(1, catalog([first.imageId, first.imageId]), 2, now + 2, { transaction: withTransaction });
   assert.equal(saved, true);
+  const cleared = await readPublicCatalog();
+  for (const key of Object.keys(contacts)) assert.equal(cleared.settings[key], undefined);
+  pass("optional contacts survive publication and disappear on replacement");
   assert.deepEqual(await publicImageIds(), [first.imageId, first.imageId]);
   assert.equal((await pool.query("SELECT status FROM menu_images WHERE id=$1", [first.imageId])).rows[0].status, "attached");
   saved = await saveCatalogWithImages(2, catalog([first.imageId, second.imageId]), 3, now + 3, { transaction: withTransaction });

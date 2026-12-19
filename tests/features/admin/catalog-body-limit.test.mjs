@@ -97,7 +97,7 @@ function createPutHandler(calls) {
 }
 
 describe("admin catalog PUT body limit", () => {
-  it("accepts the validator-maximum payload made from three-byte BMP characters", async () => {
+  it("accepts the original validator-maximum payload made from three-byte BMP characters", async () => {
     const catalog = makeCatalog({ itemCount: 100, optionCount: 12 });
     const body = JSON.stringify(catalog);
     assert.equal(Buffer.byteLength(body, "utf8"), MAXIMUM_WELL_FORMED_BYTES);
@@ -108,6 +108,19 @@ describe("admin catalog PUT body limit", () => {
 
     assert.equal(response.status, 200);
     assert.deepEqual(calls, ["auth", ["save", 100]]);
+  });
+
+  it("publishes all contacts with 100 fully populated dishes under the existing cap", async () => {
+    const catalog = makeCatalog({ itemCount: 100, optionCount: 12 });
+    for (const platform of ["facebook", "instagram", "tiktok"]) {
+      const handle = platform === "tiktok" ? "@olive" : "olive";
+      catalog.settings[platform] = (`https://${platform}.com/${handle}?ref=`).padEnd(1200, "一");
+    }
+    catalog.settings.phone = "+216 71 123 456";
+    const body = JSON.stringify(catalog);
+    assert.ok(Buffer.byteLength(body) < BODY_LIMIT_BYTES);
+    const response = await createPutHandler([])(putRequest(body));
+    assert.equal(response.status, 200);
   });
 
   it("rejects a catalog body exactly one byte above the limit with the existing 413 contract", async () => {
