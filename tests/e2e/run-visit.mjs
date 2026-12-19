@@ -270,7 +270,14 @@ try {
   signal.throwIfAborted()
   if (pressure) {
     const { pressureRun } = await import("./restaurant-pressure.mjs")
-    await pressureRun({ baseURL, pool, table, signal })
+    stage = "pressure waves"
+    try {
+      await pressureRun({ baseURL, pool, table, signal })
+    } catch (error) {
+      // Stop sibling waves too if a request fails before the next scheduled batch.
+      if (!signal.aborted) control.abort(error)
+      throw error
+    }
   } else {
     browser = await chromium.launch({ channel: "chrome" })
     signal.throwIfAborted()
@@ -309,7 +316,7 @@ try {
   console.error(
     "Visit failed during",
     stage,
-    signal.aborted
+    signal.aborted && signal.reason?.name === "AbortError"
       ? "Interrupted"
       : error.name === "TimeoutError"
         ? "Timeout"

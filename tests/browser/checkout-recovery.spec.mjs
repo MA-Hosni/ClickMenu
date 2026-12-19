@@ -150,6 +150,43 @@ test("competing phones keep the losing cart and cannot resubmit into an owned ta
   } finally { await second.context.close(); }
 });
 
+test("terminal tracking requires an authoritative recovery after a failed check", { tag: "@workflow" }, async ({ isolated }) => {
+  const page = await isolated.context.newPage();
+  const now = new Date("2026-12-19T10:00:00Z");
+  await page.clock.install({ time: now });
+  let reads = 0;
+  await page.route("**/api/dine-in/orders/*/tracking", route => {
+    reads++;
+    if (reads === 2 || reads === 3) return route.fulfill({ status: 503 });
+    if (reads === 4) return route.fulfill({ status: 429, headers: { "Retry-After": "30" } });
+    return route.fulfill({ json: { orderReference: "00000000", status: "completed", updatedAt: 123 } });
+  });
+  await page.goto("/track/" + firstOrderId + "#" + trackingToken);
+  await expect(page.getByText("Order complete", { exact: true })).toBeVisible();
+  await page.clock.pauseAt(new Date(now.getTime() + 60000));
+  const refresh = page.getByRole("button", { name: "Refresh status", exact: true });
+  const warning = page.locator("[data-tracking-warning]");
+  await refresh.focus();
+  await page.keyboard.press("Enter");
+  await expect(warning).toContainText("temporarily unavailable");
+  const observed = await warning.locator("bdi").innerText();
+  await page.clock.fastForward(6000);
+  await expect(warning).toContainText("Refresh to try again");
+  await expect(warning.locator("bdi")).toHaveText(observed);
+  await expect(page.getByText("Last known status")).toBeVisible();
+  await refresh.focus();
+  await page.keyboard.press("Space");
+  await expect(warning).toContainText("automatically");
+  await expect(refresh).toBeDisabled();
+  await page.clock.fastForward(29999);
+  assert.equal(reads, 4);
+  await page.clock.fastForward(3001);
+  await expect(warning).toHaveCount(0);
+  await expect(page.getByText("Current status")).toBeVisible();
+  await page.clock.fastForward(600000);
+  assert.equal(reads, 5);
+});
+
 test("private tracking pauses, recovers and retires obsolete observations", { tag: "@workflow" }, async ({ isolated }) => {
   const page = await isolated.context.newPage();
   await page.clock.install();

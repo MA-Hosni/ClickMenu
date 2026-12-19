@@ -2,8 +2,9 @@ import { createServer } from "node:https"
 import { request } from "node:http"
 import { randomBytes, randomUUID } from "node:crypto"
 import { createRequire } from "node:module"
-import { readFile } from "node:fs/promises"
-import { join } from "node:path"
+import { constants } from "node:fs"
+import { access, readFile } from "node:fs/promises"
+import { delimiter, isAbsolute, join } from "node:path"
 import { setTimeout as wait } from "node:timers/promises"
 import assert from "node:assert/strict"
 import { command } from "./lifecycle.mjs"
@@ -14,15 +15,36 @@ const { hashTableToken } = createRequire(import.meta.url)(
 const secret = () => randomBytes(32).toString("base64url")
 const range = (n) => Array.from({ length: n }, (_, i) => i)
 
+async function openssl() {
+  const windows = process.platform === "win32"
+  const candidates = (process.env.PATH ?? "")
+    .split(delimiter)
+    .map((entry) => entry.replace(/^"|"$/g, ""))
+    .filter(isAbsolute)
+    .map((dir) => join(dir, windows ? "openssl.exe" : "openssl"))
+  if (windows) candidates.push("C:/Program Files/Git/usr/bin/openssl.exe")
+  for (const file of candidates) {
+    try {
+      await access(file, constants.X_OK)
+      return file
+    } catch {
+      // Continue through absolute PATH entries only.
+    }
+  }
+  console.error(
+    "OpenSSL unavailable. Put its executable directory on PATH" +
+      (windows ? " or install Git for Windows at C:/Program Files/Git." : ".")
+  )
+  throw Error("Missing OpenSSL")
+}
+
 // Terminate TLS locally for production secure cookies and overwrite the identity
 // at a single trusted boundary. Never record request bodies, query strings or IDs.
 export async function localIngress(work, port) {
   const key = join(work, "key.pem"),
     cert = join(work, "cert.pem")
   await command(
-    process.platform === "win32"
-      ? "C:/Program Files/Git/usr/bin/openssl.exe"
-      : "openssl",
+    await openssl(),
     [
       "req",
       "-x509",

@@ -6,13 +6,14 @@ import {
   type CustomerOrderTrackingStatus,
 } from "./order-tracking";
 
-export type TrackingWarning = "temporary" | "offline" | "waiting" | "delayed";
+export type TrackingWarning = "temporary" | "offline" | "waiting" | "delayed" | "manual" | "manualWaiting";
 export type TrackingView = {
   status?: CustomerOrderTrackingStatus;
   warning?: TrackingWarning;
   unavailable?: boolean;
   lastSync?: number;
   refreshing?: boolean;
+  terminalOffline?: boolean;
 };
 
 export function watchTracking(orderId: string, token: string, render: (view: TrackingView) => void) {
@@ -22,6 +23,9 @@ export function watchTracking(orderId: string, token: string, render: (view: Tra
   let timer: number, slow: number;
   let request: AbortController | undefined;
   let retryAt = 0, quietUntil = 0, failures = 0;
+  // A failed explicit terminal check earns one retry, never a polling loop.
+  let terminalRetry = false;
+  let autoRetryAt = 0;
   let stopped = false, paused = false;
   function update(next: TrackingView) {
     view = next;
@@ -34,17 +38,20 @@ export function watchTracking(orderId: string, token: string, render: (view: Tra
   async function read(reason: "manual" | "restore" | "timer") {
     if (stopped || paused || document.hidden || !navigator.onLine) return;
     if (reason !== "manual" && view.unavailable) return;
-    if (reason !== "manual" && view.status && isTerminalCustomerOrderStatus(view.status.status)) {
-      if (view.warning === "waiting" && retryAt > Date.now()) schedule(retryAt - Date.now());
-      else if (view.warning) update({ status: view.status, lastSync: view.lastSync });
+    const now = Date.now();
+    const terminal = view.status && isTerminalCustomerOrderStatus(view.status.status);
+    if (retryAt > now) return schedule(retryAt - now);
+    if (reason !== "manual" && terminal && !terminalRetry) {
+      if (view.warning === "manualWaiting") update({ ...view, warning: "manual" });
       return;
     }
-    const now = Date.now();
-    if (retryAt > now) return schedule(retryAt - now);
+    if (reason !== "manual" && autoRetryAt > now) return schedule(autoRetryAt - now);
     if (reason === "restore" && quietUntil > now) return;
     const ticket = gate.begin(token);
     if (!ticket) return;
     window.clearTimeout(timer);
+    autoRetryAt = retryAt = 0;
+    if (terminal) terminalRetry = reason === "manual";
     request = new AbortController();
     if (reason === "manual") update({ ...view, refreshing: true });
     slow = window.setTimeout(() => {
@@ -57,10 +64,12 @@ export function watchTracking(orderId: string, token: string, render: (view: Tra
     request = undefined;
     quietUntil = Date.now() + 2000;
     if (result.kind === "unavailable") {
+      terminalRetry = false;
       update({ unavailable: true });
       return;
     }
     if (result.kind === "success" && (!view.status || result.status.updatedAt >= view.status.updatedAt)) {
+      terminalRetry = false;
       failures = 0;
       update({ status: result.status, lastSync: Date.now() });
       if (!isTerminalCustomerOrderStatus(result.status.status))
@@ -69,9 +78,14 @@ export function watchTracking(orderId: string, token: string, render: (view: Tra
     }
     const cooldown = result.kind === "temporary" ? result.delay : 0;
     const backoff = failureDelay(++failures);
-    retryAt = cooldown ? Date.now() + Math.max(cooldown, backoff) : 0;
-    update({ ...view, refreshing: false, unavailable: false, warning: cooldown ? "waiting" : "temporary" });
-    schedule(Math.max(backoff, cooldown));
+    const delay = Math.max(backoff, cooldown);
+    retryAt = cooldown ? Date.now() + delay : 0;
+    const manualOnly = terminal && !terminalRetry;
+    autoRetryAt = manualOnly ? 0 : Date.now() + delay;
+    const warning = manualOnly ? (cooldown ? "manualWaiting" : "manual")
+      : cooldown ? "waiting" : "temporary";
+    update({ ...view, refreshing: false, unavailable: false, warning });
+    if (!manualOnly || cooldown) schedule(delay);
   }
   function pause(event: Event) {
     paused = true;
@@ -80,15 +94,27 @@ export function watchTracking(orderId: string, token: string, render: (view: Tra
     request?.abort();
     window.clearTimeout(timer);
     window.clearTimeout(slow);
+    if (view.status && isTerminalCustomerOrderStatus(view.status.status)) {
+      if (event.type === "offline") update({ ...view, terminalOffline: true });
+      if (request) {
+        // A lifecycle cancellation is not a successful observation.
+        terminalRetry = false;
+        update({ ...view, refreshing: false, warning: "manual" });
+        request = undefined;
+      }
+      return;
+    }
     if (view.refreshing) update({ ...view, refreshing: false });
-    if (!view.unavailable && !(view.status && isTerminalCustomerOrderStatus(view.status.status)))
+    if (!view.unavailable)
       update({ ...view, refreshing: false, warning: event.type === "offline" ? "offline" : "delayed" });
   }
   function restore() {
     if (document.hidden || !navigator.onLine) return;
     if (paused) gate.activate(token);
     paused = false;
-    if (retryAt > Date.now()) update({ ...view, warning: "waiting" });
+    if (view.terminalOffline) update({ ...view, terminalOffline: false });
+    if (retryAt > Date.now() && view.warning !== "manualWaiting") update({ ...view, warning: "waiting" });
+    else if (autoRetryAt > Date.now() && retryAt <= Date.now()) update({ ...view, warning: "temporary" });
     else if (view.warning === "offline") update({ ...view, warning: "delayed" });
     void read("restore");
   }

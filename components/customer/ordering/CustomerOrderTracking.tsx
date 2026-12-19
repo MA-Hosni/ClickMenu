@@ -159,7 +159,8 @@ function TrackingCard({ orderId, token, forget, forgotten }: {
         <div role="status">
           {warning && (
             <p data-tracking-warning className="mb-3 border-s-2 border-primary ps-3 text-sm leading-relaxed">
-              {warning === "offline" ? t.trackingOffline : warning === "waiting" ? t.trackingWaiting :
+              {warning === "manual" ? t.trackingManual : warning === "manualWaiting" ? t.trackingManualWaiting :
+                warning === "offline" ? t.trackingOffline : warning === "waiting" ? t.trackingWaiting :
                 warning === "delayed" ? t.trackingDelayed : t.trackingTemporary}
               {lastSync && <> {t.trackingLastSync} <bdi>{new Intl.DateTimeFormat(language, { timeStyle: "medium" }).format(lastSync)}</bdi></>}
             </p>
@@ -223,7 +224,7 @@ function TrackingCard({ orderId, token, forget, forgotten }: {
         <Button variant="unstyled"
           className="inline-flex min-h-12.5 w-full items-center justify-center gap-6 rounded-[30px] border border-transparent bg-primary px-6 py-3.25 text-[0.9375rem] font-medium text-primary-foreground not-disabled:hover:bg-primary-strong [transition:transform_var(--dur-quick)_var(--ease-out),background-color_150ms_ease,color_150ms_ease] active:scale-[0.97] active:translate-y-0 motion-reduce:active:scale-none motion-reduce:active:translate-y-0 mt-2.5"
           type="button"
-          disabled={!token || refreshing || warning === "waiting" || warning === "offline"}
+          disabled={!token || refreshing || view.terminalOffline || warning === "waiting" || warning === "manualWaiting" || warning === "offline"}
           onClick={() => controller.current?.refresh()}
         >
           {refreshing ? t.trackingRefreshing : t.trackingRefresh}

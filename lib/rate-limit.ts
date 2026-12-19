@@ -141,7 +141,9 @@ export async function clearLimit(
 }
 
 async function limitKey(name: keyof typeof LIMITS, subject: string): Promise<string> {
-  return `${name}:${await sha256(`${name}:${subject}`)}`;
+  // The pre-B ten-minute policy must never overwrite a minute counter during rollout.
+  const scope = name === "orderTrackingPerIp" ? "orderTrackingPerIp:minute" : name;
+  return `${scope}:${await sha256(`${scope}:${subject}`)}`;
 }
 
 export const RATE_LIMIT_MAX_WINDOW_MS = 24 * HOUR;
