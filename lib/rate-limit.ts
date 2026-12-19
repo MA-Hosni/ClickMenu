@@ -2,12 +2,21 @@ import type { DatabaseTransaction } from "../db/transaction";
 import { ApiError } from "./api-security";
 import { sha256 } from "./crypto";
 
-/** Counts requests per key in fixed windows; returns the count including this one. */
+/** A bare count uses the requested window. A newer stored window takes precedence. */
+type Counter = number | { count: number; windowStart: number };
 export interface RateLimitStore {
-  hit(key: string, windowStart: number): Promise<number> | number;
+  hit(key: string, windowStart: number): Promise<Counter> | Counter;
   clear(key: string): Promise<void> | void;
-  read(key: string, windowStart: number): Promise<number> | number;
+  read(key: string, windowStart: number): Promise<Counter> | Counter;
   withLimitLock<Result>(key: string, callback: (tx?: DatabaseTransaction) => Promise<Result>): Promise<Result>;
+}
+
+function counterTiming(counter: Counter, requested: number, windowMs: number, now: number) {
+  const { count, windowStart } = typeof counter === "number" ? { count: counter, windowStart: requested } : counter;
+  const resetAt = windowStart + windowMs;
+  // A delayed caller may have sampled its clock before the active window began.
+  const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - Math.max(now, windowStart)) / 1_000));
+  return { count, resetAt, retryAfterSeconds };
 }
 
 export interface RateLimitResult {
@@ -80,14 +89,13 @@ export async function enforceLimit(
   store: RateLimitStore,
   name: keyof typeof LIMITS,
   subject: string,
-  now = Date.now(),
+  now?: number,
 ): Promise<RateLimitResult> {
   const { limit, windowMs, message } = LIMITS[name];
-  const windowStart = Math.floor(now / windowMs) * windowMs;
-  const resetAt = windowStart + windowMs;
-  const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - now) / 1_000));
+  const windowStart = Math.floor((now ?? Date.now()) / windowMs) * windowMs;
   const key = await limitKey(name, subject);
-  const count = await store.hit(key, windowStart);
+  const counter = await store.hit(key, windowStart);
+  const { count, resetAt, retryAfterSeconds } = counterTiming(counter, windowStart, windowMs, now ?? Date.now());
   const result: RateLimitResult = {
     allowed: count <= limit,
     limit,
@@ -104,13 +112,13 @@ export async function checkLimit(
   store: RateLimitStore,
   name: keyof typeof LIMITS,
   subject: string,
-  now = Date.now(),
+  now?: number,
 ): Promise<RateLimitResult> {
   const { limit, windowMs, message } = LIMITS[name];
-  const windowStart = Math.floor(now / windowMs) * windowMs;
-  const resetAt = windowStart + windowMs;
-  const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - now) / 1_000));
-  const count = await store.read(await limitKey(name, subject), windowStart);
+  const windowStart = Math.floor((now ?? Date.now()) / windowMs) * windowMs;
+  const key = await limitKey(name, subject);
+  const counter = await store.read(key, windowStart);
+  const { count, resetAt, retryAfterSeconds } = counterTiming(counter, windowStart, windowMs, now ?? Date.now());
   const result: RateLimitResult = {
     allowed: count < limit,
     limit,

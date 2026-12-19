@@ -169,6 +169,9 @@ export async function checkRounds({ query, post, tables, race, staff, key, conte
   // Same trusted ingress identity for every phone. Advance only the limiter clock
   // in this isolated fixture so wall-clock minute boundaries cannot affect counts.
   const second = new URL((await tables.create("WiFi")).url).pathname.split("/").pop()
+  // Isolate synthetic clock windows from real-time requests after clock restoration.
+  const previousHeader = process.env.TRUSTED_CLIENT_IP_HEADER
+  process.env.TRUSTED_CLIENT_IP_HEADER = "x-test-ip"
   const clock = Date.now
   const start = Math.ceil(clock() / 600000) * 600000
   let now = start
@@ -205,6 +208,7 @@ export async function checkRounds({ query, post, tables, race, staff, key, conte
     assert.equal(excess.headers.get("retry-after"), "60")
   } finally {
     Date.now = clock
+    process.env.TRUSTED_CLIENT_IP_HEADER = previousHeader
   }
   await query("UPDATE restaurant_catalogs SET payload=$1", [catalog])
   console.log("PASS owner rounds, replay, shared redaction, mixed bill, cancellation, bill request and revocation")

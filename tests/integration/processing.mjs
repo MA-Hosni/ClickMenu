@@ -59,6 +59,9 @@ export async function checkProcessing({query, post: send, tables, race, staff, c
       assert.equal(response.status,status)
       assert.deepEqual(await response.json(),{error:code})
     }
+    // Isolate synthetic clock windows from real-time requests after clock restoration.
+    const previousHeader = process.env.TRUSTED_CLIENT_IP_HEADER
+    process.env.TRUSTED_CLIENT_IP_HEADER = "x-test-ip"
     const clock = Date.now
     try {
       Date.now = () => 600000
@@ -67,7 +70,10 @@ export async function checkProcessing({query, post: send, tables, race, staff, c
       assert.equal(limited.status,429)
       assert.equal(limited.headers.get("retry-after"),"600")
       assert.deepEqual(await limited.json(),{error:"rate_limited"})
-    } finally { Date.now = clock }
+    } finally {
+      Date.now = clock
+      process.env.TRUSTED_CLIENT_IP_HEADER = previousHeader
+    }
     const first = await submit()
     const bill = async () => Number((await read()).session.billRevision)
     const initialBill = await bill()

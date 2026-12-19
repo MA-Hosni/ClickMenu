@@ -103,3 +103,39 @@ Production Chrome renders with synthetic responses, a controlled clock and keybo
 - H4 SQL SHA-256 `87a7bfc0f5cf23d5233e3c4d8f096f3f5dceabfead90ec9b84c7d10b96aac9bc`, snapshot `be8950de0e0104260f4a87e80c3707d0a60826ca9660c598a8e96f391ef3b0ca`. Both match the accepted baseline.
 
 The five review corrections are ready for independent final review. Keep the PR in draft. The distributed restaurant workload passed. The synchronized tracking threshold did not pass every wave. Resolve the remaining latency decision independently before merge. No Batch C, hosted M07, commercial readiness or gate closure.
+
+## Final PostgreSQL accounting correction
+
+The owner accepted the preceding five corrections and both historical pressure exceptions (767 ms context and 568 ms tracking) for this PR. [The subsequent architecture review](https://github.com/MA-Hosni/ClickMenu/pull/82#pullrequestreview-6423502099) identified a separate ordering defect at `fff1f1b880c0a40e6ea7ca2e404673d4bb9adef5`.
+
+### Invariant and scope
+
+The caller samples a fixed window before asynchronous hashing and database work. PostgreSQL previously reset on **any** different window. With two hits stored at 10000200000 ms, a delayed request from 10000140000 ms replaced the row with the earlier start and count 1 on disposable PostgreSQL 17.12. A subsequent current hit could reset the count again.
+
+For each live key, the stored window is the maximum start seen since creation, explicit clear or expiry. Only a strictly newer window starts at one. Equal and delayed attempts increment the active count, including attempts over quota. This conservatively charges delayed work against the capacity it can consume now. The same atomic primary-key upsert returns the effective window and count under the existing row lock. There is no read before the write, extra key, additional round trip or new lock. Account prechecks read the requested or newer row without charging. Older rows still mean zero for a forward check.
+
+Admission uses the returned count. Reset is the effective start plus the unchanged duration. Retry-After rounds up from the response-side clock, with a minimum of one second and a maximum of one window if the clock trails the stored start. Production still depends on reasonably synchronized clocks. A fast writer can keep a key in a future window until time catches up. Explicit clears and the existing 1% cleanup of rows older than 24 hours remain unchanged. Older writers can still regress a shared row during rollout or rollback. Drain them before relying on the invariant. The separate legacy and minute tracking identities and their overlap exposure described above still apply.
+
+This covers aggregate and invalid context and tracking requests, per-token tracking, checkout IP and table charges, customer commands, staff grants and resets, login and credential IP/account checks, staff operations, ordering controls and settlement. No policy, trusted identity, authorization, transaction, schema or presentation changes.
+
+### Database regression
+
+[Production-store assertions](../../../tests/integration/dine-in-orders-postgres.mjs) now check stored rows alongside decisions. The same delayed hit leaves the newer minute at count 3. Its legacy neighbor stays at 1. The next minute starts at 1. With a seeded account charge and 39 concurrent current and delayed attempts, counts 2–30 passed and 31–40 returned 429 regardless of lock order. A delayed precheck observed 40 without incrementing. A delayed charge returned 429 at 41. Both used the active reset. Forward reads, independent identities, cleanup, mixed builds and current-only contention remain covered.
+
+The schema journey initially stopped at the next context request after a simulated future quota exhaustion. Two fixtures relied on winding the same identity's clock backwards. They now use a dedicated synthetic ingress IP during the controlled-clock scenarios and restore the test configuration afterwards. The original invalid, aggregate and staff boundary assertions are unchanged.
+
+### Focused accounting comparison
+
+After browser testing finished, a temporary harness used the dine-in integration runner's migrated loopback PostgreSQL 17.12 database and the same five-connection application pool. It loaded both limiter modules from the reviewed git head and the corrected working tree in one process. Each series called `enforceLimit` for one synthetic tracking IP at a fixed minute, with sampled cleanup disabled for both versions. Each width had one unmeasured series per version, then old/new/new/old and new/old/old/new. Each series warmed a fresh key with 40 charges and measured 400 in batches of the indicated width. Counts 41 through 440 were verified exactly in every series. Each row below covers 1,600 timed charges per version. Latency is nearest-rank milliseconds per call including hashing and pool wait. Rates use total timed calls divided by total elapsed batch time.
+
+| Concurrent calls | Prior p50 / p95 / max | Corrected p50 / p95 / max | Prior / corrected charges per second |
+|---:|---:|---:|---:|
+| 1 | 0.927 / 1.115 / 3.677 | 0.948 / 1.161 / 8.884 | 1,047 / 1,018 |
+| 20 | 6.671 / 11.717 / 15.989 | 6.600 / 11.543 / 12.964 | 1,663 / 1,692 |
+| 80 | 24.181 / 44.823 / 51.936 | 24.110 / 44.724 / 49.218 | 1,705 / 1,713 |
+
+Serial p95 increased 0.046 ms and throughput fell 2.8%. Both concurrent p95 values changed by less than 0.2 ms. The extra scalar comparison and returned bigint leave ordinary access, locking and charge volume intact. This local comparison shows no material throughput change. The accepted 900-second restaurant rehearsal remains historical evidence. Neither it nor the pressure investigation was repeated. These timings measure the limiter alone and cannot establish hosted or end-to-end latency.
+
+### Final verification
+
+TypeScript, ESLint, production build, private map guard, 587 unit tests (including 39 focused tests), 449 checkout tests, 78 cross-engine workflows, five smoke tests and one app-health test passed. The health guard initially stopped on the live checkout fixture and passed after fixture cleanup. All six disposable PostgreSQL suites passed after fixture isolation. The dine-in suite grew from 34 to 36 assertion groups. Other inventories and the H4 hashes above are unchanged. No automatic retries or screenshot changes. Independent final review remains pending. M06, S9, S10, DEAD-3 and operational gates remain open.
