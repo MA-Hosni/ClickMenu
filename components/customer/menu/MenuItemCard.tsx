@@ -78,7 +78,7 @@ export default function MenuItemCard({
             {pickText(item.description, language)}
           </p>
           <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5 pt-2">
-            <strong className="money text-base font-semibold">{formatTndPrice(item.price, language)}</strong>
+            <strong className="money text-base font-semibold">{item.price === 0 ? t.included : formatTndPrice(item.price, language)}</strong>
             {orderingEnabled && (
               <Button
                 variant="unstyled"

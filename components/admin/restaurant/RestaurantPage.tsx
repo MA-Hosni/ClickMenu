@@ -2,7 +2,7 @@
 
 import { ExternalLink } from "lucide-react"
 import { useAdmin } from "@/features/admin/AdminProvider"
-import { validPublicUrl } from "@/features/catalog/catalog-validation"
+import { validPublicUrl, contactHref, contactKeys } from "@/features/catalog/catalog-validation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -30,9 +30,13 @@ export default function RestaurantPage() {
   if (!user || loading) return null
   const copy = t.settings
   const values = catalog.settings
-  const errors = {
+  const errors: Partial<Record<keyof typeof values, string>> = {
     name: values.name.trim() ? undefined : copy.nameError,
     publicUrl: validPublicUrl(values.publicUrl) ? undefined : copy.urlError,
+  }
+  for (const key of contactKeys) {
+    const input = values[key]?.trim()
+    if (input && !contactHref(key, input)) errors[key] = key === "phone" ? copy.phoneError : copy.profileError
   }
   const menuDraft =
     dirty &&
@@ -41,13 +45,14 @@ export default function RestaurantPage() {
       JSON.stringify(catalog.items) !== JSON.stringify(saved.items) ||
       JSON.stringify(catalog.categories) !== JSON.stringify(saved.categories))
   function field(key: keyof typeof values, label: string, maxLength: number) {
-    const error = key === "name" || key === "publicUrl" ? errors[key] : undefined
+    const error = errors[key]
+    const url = ["publicUrl", "facebook", "instagram", "tiktok"].includes(key)
     const control = {
       id: "profile-" + key,
       name: key,
       maxLength,
-      value: values[key],
-      dir: key === "publicUrl" ? "ltr" : "auto",
+      value: values[key] ?? "",
+      dir: url || key === "phone" ? "ltr" : "auto",
       "aria-invalid": !!error,
       "aria-describedby": error ? "error-" + key : key === "publicUrl" ? "url-help" : undefined,
       className:
@@ -66,7 +71,7 @@ export default function RestaurantPage() {
         {key === "description" ? (
           <Textarea {...control} rows={4} />
         ) : (
-          <Input {...control} required={key === "name"} type={key === "publicUrl" ? "url" : "text"} />
+          <Input {...control} required={key === "name"} type={url ? "url" : key === "phone" ? "tel" : "text"} />
         )}
         {error && (
           <p id={"error-" + key} className="mt-1 text-admin-error">
@@ -96,6 +101,13 @@ export default function RestaurantPage() {
                 <h2 className="font-sans text-lg font-semibold">{copy.location}</h2>
                 {field("address", t.address, 300)}
                 {field("hours", t.hours, 300)}
+              </section>
+              <section className="space-y-4">
+                <h2 className="font-sans text-lg font-semibold">{copy.contacts}</h2>
+                {field("facebook", "Facebook", 1200)}
+                {field("instagram", "Instagram", 1200)}
+                {field("tiktok", "TikTok", 1200)}
+                {field("phone", copy.phone, 32)}
               </section>
               <section>
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2">
@@ -137,7 +149,7 @@ export default function RestaurantPage() {
                   variant="unstyled"
                   className="min-h-11 rounded-md bg-admin-ink px-4 py-2 font-medium text-admin-on-ink disabled:bg-admin-disabled-bg disabled:text-admin-muted disabled:opacity-100"
                   disabled={
-                    !!(errors.name || errors.publicUrl || saving || conflict || (!dirty && catalog.revision))
+                    !!(Object.values(errors).some(Boolean) || saving || conflict || (!dirty && catalog.revision))
                   }
                   onClick={() => void saveCatalog()}
                 >

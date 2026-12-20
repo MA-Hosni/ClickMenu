@@ -51,8 +51,9 @@ function metadata(index, now = Date.now()) {
     readyAt: null, attachedAt: null, detachedAt: null, expiresAt: now + 86_400_000, cleanupAttempts: 0,
   };
 }
-function catalog(ids, revision = 0) {
+function catalog(ids, revision = 0, contacts = {}) {
   const fixture = createTestCatalog();
+  Object.assign(fixture.settings, contacts);
   fixture.items = ids.map((imageId, index) => ({
     ...fixture.items[index], image: imageId ? { kind: "uploaded", imageId } : null,
   }));
@@ -155,9 +156,15 @@ try {
   assert.deepEqual(await storage.saveImage(payloadBytes, "image/png", "integration-upload-key-0002"), first);
   assert.equal(await storage.readImage(first.imageId), null);
   assert.equal((await storage.readImage(first.imageId, true)).provisional, true);
-  let saved = await saveCatalogWithImages(0, catalog([first.imageId]), 1, now + 1, { transaction: withTransaction });
+  const contacts = {
+    phone: "+1 202 555 0147", instagram: "https://instagram.com/clickmenu_demo_00000",
+    facebook: "https://facebook.com/ClickMenuDemo00000", tiktok: "https://www.tiktok.com/@clickmenu_demo_00000",
+  };
+  let saved = await saveCatalogWithImages(0, catalog([first.imageId], 0, contacts), 1, now + 1, { transaction: withTransaction });
   assert.equal(saved, true);
   assert.deepEqual(await publicImageIds(), [first.imageId]);
+  const published = await readPublicCatalog();
+  for (const [key, value] of Object.entries(contacts)) assert.equal(published.settings[key], value);
   const attachedPhoto = await storage.readImage(first.imageId);
   assert.equal(attachedPhoto.provisional, false);
   assert.deepEqual(attachedPhoto.bytes, payloadBytes);
@@ -166,6 +173,9 @@ try {
 
   saved = await saveCatalogWithImages(1, catalog([first.imageId, first.imageId]), 2, now + 2, { transaction: withTransaction });
   assert.equal(saved, true);
+  const cleared = await readPublicCatalog();
+  for (const key of Object.keys(contacts)) assert.equal(cleared.settings[key], undefined);
+  pass("optional contacts survive publication and disappear on replacement");
   assert.deepEqual(await publicImageIds(), [first.imageId, first.imageId]);
   assert.equal((await pool.query("SELECT status FROM menu_images WHERE id=$1", [first.imageId])).rows[0].status, "attached");
   saved = await saveCatalogWithImages(2, catalog([first.imageId, second.imageId]), 3, now + 3, { transaction: withTransaction });
@@ -243,6 +253,50 @@ try {
   })).deleted, 1);
   assert.equal((await pool.query("SELECT image_count FROM image_upload_capacity WHERE catalog_id=1")).rows[0].image_count, 0);
   pass("failed rows do not starve later rows, overlapping claims are excluded, and expired claims recover exactly once");
+
+  // Exercise the real PUT boundary. An older validator knows none of the four keys.
+  const { createAdminCatalogPutHandler } = requireTs("../../features/catalog/admin-catalog-handlers.ts");
+  const { readCatalog, saveCatalog } = requireTs("../../features/catalog/catalog-store.ts");
+  const origin = "https://thehood.example";
+  const publish = (body, read = readCatalog) => createAdminCatalogPutHandler({
+    getCurrentUser: async () => ({ name: "Test" }),
+    readCatalog: read,
+    saveCatalog,
+  })(new Request(origin + "/api/admin/catalog", {
+    method: "PUT", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body),
+  }));
+  const legacy = await readCatalog();
+  const full = structuredClone(legacy);
+  Object.assign(full.settings, contacts);
+  const created = await publish(full, () => assert.fail("complete contact intent needs no read"));
+  assert.equal(created.status, 200);
+  legacy.revision = (await created.json()).revision;
+  legacy.settings.address = "Edited by earlier client";
+  const edited = await publish(legacy);
+  assert.equal(edited.status, 200);
+  const acknowledgement = await edited.json();
+  const persisted = await readPublicCatalog();
+  assert.deepEqual(acknowledgement, persisted);
+  assert.equal(persisted.settings.address, legacy.settings.address);
+  for (const [key, value] of Object.entries(contacts)) assert.equal(persisted.settings[key], value);
+  assert.equal((await publish(legacy)).status, 409);
+  legacy.revision = persisted.revision;
+  legacy.settings.phone = "";
+  const clearedPhone = await publish(legacy);
+  assert.equal(clearedPhone.status, 200);
+  const latest = await readPublicCatalog();
+  assert.deepEqual(await clearedPhone.json(), latest);
+  assert.equal(latest.settings.phone, undefined);
+  assert.equal(latest.settings.facebook, contacts.facebook);
+  legacy.revision = latest.revision;
+  const race = await publish(legacy, async () => {
+    const snapshot = await readCatalog();
+    await saveCatalog({ ...snapshot, settings: { ...snapshot.settings, phone: contacts.phone } });
+    return snapshot;
+  });
+  assert.equal(race.status, 409);
+  assert.equal((await readPublicCatalog()).settings.phone, contacts.phone);
+  pass("full publication, omitted contacts, explicit clearing and conflicting writes preserve contact intent");
 
   console.log(`Completed ${passed} image lifecycle PostgreSQL assertions.`);
 } catch (error) { failure = error; }

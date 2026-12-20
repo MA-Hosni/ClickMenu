@@ -14,7 +14,7 @@ import type { Catalog, Language } from "../../lib/types";
 import { createOrderingControl } from "./ordering-control";
 import { createDineInIdempotencyKey } from "../storefront/dine-in-order";
 import { createEmptyCatalog } from "../catalog/menu-data";
-import { validateCatalog } from "../catalog/catalog-validation";
+import { contactKeys, validateCatalog } from "../catalog/catalog-validation";
 import { reconcileCatalogSave } from "./reconcileCatalogSave";
 import {
   AdminCopyContext,
@@ -314,10 +314,13 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       if (photos.size > 0) {
         uncertainSave.current = { submitted: submittedDraft, expected: { ...checked, revision: checked.revision + 1 }, photos };
       }
+      // Keep explicit clears on the wire and the canonical catalog for recovery.
+      const settings = { ...checked.settings };
+      for (const key of contactKeys) settings[key] ??= "";
       const response = await fetch("/api/admin/catalog", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(checked),
+        body: JSON.stringify({ ...checked, settings }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -328,7 +331,12 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         }
         throw new Error((data as { error?: string }).error || t.errorSave);
       }
-      acceptSave(submittedDraft, validateCatalog(data), photos);
+      const result = validateCatalog(data);
+      if (contactKeys.some(key => result.settings[key] !== checked.settings[key])) {
+        setConflict(true);
+        throw new Error(t.errorSave);
+      }
+      acceptSave(submittedDraft, result, photos);
       return true as const;
     } catch (cause) {
       checkFailed = checkOnly;

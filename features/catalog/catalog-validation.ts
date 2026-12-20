@@ -143,12 +143,60 @@ export function validPublicUrl(value: string) {
   }
 }
 
+export const contactKeys = ["facebook", "instagram", "tiktok", "phone"] as const;
+export type ContactKey = typeof contactKeys[number];
+
+// Only emit direct profile destinations. Drop share/tracking parameters and fragments.
+export function contactHref(key: ContactKey, input: string): string | null {
+  if (typeof input !== "string" || !input.isWellFormed() || input.length > (key === "phone" ? 32 : 1200)) return null;
+  const value = input.trim();
+  if (key === "phone") {
+    if (!/^\+?(?:\d|\(\d+\))(?:[ .-]?(?:\d|\(\d+\)))*$/.test(value)) return null;
+    const digits = value.replace(/[ ().-]/g, "");
+    if (/^[2-9]\d{7}$/.test(digits)) return "tel:+216" + digits;
+    if (digits.startsWith("+216")) return /^\+216[2-9]\d{7}$/.test(digits) ? "tel:" + digits : null;
+    return /^\+[1-9]\d{6,14}$/.test(digits) ? "tel:" + digits : null;
+  }
+
+  const parts = /^https:\/\/([a-z.]+)\/([^?#\s\\]+)(?:[?#][^\s\\]*)?$/i.exec(value);
+  if (!parts || Array.from(value).some((c) => c < " " || c === "\x7f")) return null;
+  const host = parts[1].toLowerCase();
+  const domain = key + ".com";
+  if (host !== domain && host !== "www." + domain &&
+      !(key === "facebook" && (host === "m.facebook.com" || host === "web.facebook.com"))) return null;
+
+  const path = parts[2].replace(/\/$/, "");
+  const base = "https://" + host + "/";
+  if (key === "facebook") {
+    if (path === "profile.php") {
+      const ids = new URL(value).searchParams.getAll("id");
+      return ids.length === 1 && /^[1-9]\d{0,19}$/.test(ids[0]) ? base + path + "?id=" + ids[0] : null;
+    }
+    if (/^people\/[a-z0-9._-]+\/[1-9]\d{0,19}$/i.test(path)) return base + path;
+    if (/^(?:login|share|sharer|watch|groups|events|pages|help|marketplace|reel|dialog)$|\.php$/i.test(path)) return null;
+    return /^[a-z0-9]+(?:\.[a-z0-9]+)*$/i.test(path) ? base + path : null;
+  }
+  if (key === "instagram") {
+    if (/^(?:accounts|p|reels?|stories|explore|direct|share|about|tv)$/i.test(path)) return null;
+    return path.length <= 30 && /^[\w]+(?:\.[\w]+)*$/.test(path) ? base + path : null;
+  }
+  return /^@[\w.]{0,23}\w$/.test(path) ? base + path : null;
+}
+
 function settings(value: unknown): RestaurantSettings {
   const row = object(value, "settings");
   if (typeof row.slug === "string" && !row.slug.isWellFormed())
     throw new CatalogValidationError(
       "Restaurant slug must contain well-formed text.",
     );
+  const contacts: Partial<Record<ContactKey, string>> = {};
+  for (const key of contactKeys) {
+    if (row[key] === undefined) continue;
+    const raw = string(row[key], key, key === "phone" ? 32 : 1200, true).trim();
+    if (!raw) continue;
+    if (!contactHref(key, raw)) throw new CatalogValidationError("Invalid " + key + " contact.");
+    contacts[key] = raw;
+  }
   const publicUrl = string(row.publicUrl, "Public URL", 1200, true);
   if (!validPublicUrl(publicUrl)) {
     throw new CatalogValidationError("Enter a full HTTPS public URL, or leave it blank.");
@@ -160,6 +208,7 @@ function settings(value: unknown): RestaurantSettings {
     address: string(row.address, "Address", 300, true),
     hours: string(row.hours, "Opening hours", 300, true),
     publicUrl,
+    ...contacts,
   };
 }
 

@@ -31,6 +31,8 @@ Use the [commercial baseline](docs/DEPLOYMENT_AND_RUNBOOK.md#application-schema-
 
 | Task | Command |
 | --- | --- |
+| [Disposable owner desktop](docs/v2/pre-m07-d/README.md) | `npm run localtest` |
+| Android prerequisite check | `npm run localtest:android` |
 | Development server | `npm run dev` |
 | Production build / server | `npm run build` / `npm run start` |
 | Lint / type check | `npm run lint` / `npx tsc --noEmit` |

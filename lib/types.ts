@@ -43,6 +43,10 @@ export interface RestaurantSettings {
   hours: string;
   /** Public site origin or base URL. Blank until configured. */
   publicUrl: string;
+  facebook?: string;
+  instagram?: string;
+  tiktok?: string;
+  phone?: string;
 }
 
 export interface Catalog {

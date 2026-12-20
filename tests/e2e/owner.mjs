@@ -1,3 +1,4 @@
+import { verifyOwnerMenu } from "./owner-menu.mjs"
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -17,8 +18,9 @@ import { createInterface } from "node:readline"
 import { appendFileSync, mkdirSync } from "node:fs"
 if (!process.stdout.isTTY || !process.stdin.isTTY)
   throw Error("Run in a private interactive terminal")
-const production = process.argv[2] === "--production"
-if (process.argv.length > (production ? 3 : 2)) throw Error("Use owner.mjs [--production]")
+const usb = process.argv[2] === "--usb"
+const production = usb || process.argv[2] === "--production"
+if (process.argv.length > (production ? 3 : 2)) throw Error("Use owner.mjs [--production|--usb]")
 let ingress
 
 const root = fileURLToPath(new URL("../../", import.meta.url))
@@ -108,10 +110,14 @@ const tables = Array.from({ length: 9 }, (_, i) => ({
   token: randomBytes(32).toString("base64url"),
 }))
 const catalog = require("../browser/discovery-catalog.ts").discoveryCatalog(
-  "home"
+  "home-owner"
 )
 catalog.categories.pop()
 Object.assign(catalog.settings, {
+  facebook: "https://www.facebook.com/ClickMenuDemo00000",
+  instagram: "https://www.instagram.com/clickmenu_demo_00000/",
+  tiktok: "https://www.tiktok.com/@clickmenu_demo_00000",
+  phone: "+1 202 555 0147",
   address: "12 rue des Oliviers، تونس · +216 00 000 000",
   hours: "08:00 – 12:00 · 14:00 – 22:00",
   description:
@@ -296,7 +302,7 @@ async function prepare(base) {
   }
 }
 
-async function openWindows(base) {
+async function openWindows(base, initial = false) {
   stage = "Browser"
   try {
     if (!browser?.isConnected()) browser = await chromium.launch({
@@ -308,7 +314,7 @@ async function openWindows(base) {
     })
     for (const [route, selector] of [
       ["/", "h1"],
-      ["/t/" + tables[0].token, "#menu article"],
+      ["/t/" + tables[0].token, initial ? "#menu article" : "#menu"],
       ["/admin/login", "input[type=password]"],
     ]) {
       const destination = route.startsWith("/t/") ? "customer menu" : route
@@ -328,14 +334,7 @@ async function openWindows(base) {
         })
         await page.locator(selector).first().waitFor({ timeout: 30000 })
         if (route.startsWith("/t/")) {
-          await page
-            .locator("#menu article button:enabled")
-            .first()
-            .waitFor({ timeout: 15000 })
-          await page
-            .locator("#menu article img")
-            .first()
-            .evaluate((img) => img.decode(), undefined, { timeout: 10000 })
+          await verifyOwnerMenu(page, initial)
         }
         report("Opened " + destination)
       } catch (error) {
@@ -353,7 +352,7 @@ async function openWindows(base) {
 }
 
 async function owner(base) {
-  await openWindows(base)
+  await openWindows(base, true)
   signal.throwIfAborted()
   process.title = "ClickMenu Owner - " + base
   report("READY " + base + " " + container)
@@ -481,7 +480,7 @@ async function start(url) {
   if (production) {
     stage = "local HTTPS certificate and listener"
     const { localIngress } = await import("./owner-https.mjs")
-    ingress = await localIngress(work, bind, signal)
+    ingress = await localIngress(work, bind, signal, usb)
   }
   let port = production ? undefined : await freePort()
   const baseURL = ingress?.url ?? "http://127.0.0.1:" + port

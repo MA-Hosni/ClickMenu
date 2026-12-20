@@ -1,3 +1,5 @@
+import { discoveryCatalog } from "./discovery-catalog.ts";
+import { verifyOwnerMenu } from "../e2e/owner-menu.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -3443,7 +3445,9 @@ async function menuService(isolated, language = "en", width = 375, height = 820,
       const data = r.request().postDataJSON()
       server.writes.push(data)
       if (server.failure) return r.fulfill({ status: server.failure, json: {} })
-      server.catalog = { ...data, revision: data.revision + 1 }
+      server.catalog = { ...structuredClone(data), revision: data.revision + 1 }
+      for (const key of ["phone", "instagram", "facebook", "tiktok"])
+        if (!server.catalog.settings[key]) delete server.catalog.settings[key]
       server.approved = false
     }
     return r.fulfill({ json: server.catalog })
@@ -5793,7 +5797,7 @@ test("F1 combined category, search and dietary recovery", async ({ isolated }) =
   await expect(items).toHaveCount(0)
   await page.getByText("Clear filters").click()
   await expect(items).toHaveCount(9)
-  await expect(items.nth(4).locator(".money")).toHaveText("0.000 TND")
+  await expect(items.nth(4).locator(".money")).toHaveText("Free")
   await expect(items.nth(4).getByRole("img")).toBeVisible()
   isolated.assertIsolated()
 })
@@ -8656,3 +8660,205 @@ test("A1 unavailable local storage keeps checkout in explicit recovery", async (
   assert.equal(isolated.requests.length, 0)
   isolated.assertIsolated()
 })
+
+test("Batch D maximum menu keeps filters reachable and releases at the footer", { tag: "@workflow" }, async ({ isolated }) => {
+  const { page, items, rail } = await discovery(isolated, "en", 375, 812, "maximum")
+  await expect(items).toHaveCount(100)
+  await expect(rail.getByRole("button")).toHaveCount(21)
+  const search = page.getByRole("searchbox")
+  const deep = async () => {
+    await items.nth(75).evaluate(e => e.scrollIntoView({ block: "center", behavior: "instant" }))
+    await expect(rail).toBeInViewport()
+    await expect(search).toBeInViewport()
+  }
+  await deep()
+  await search.pressSequentially("Plate 9")
+  await expect(search).toBeFocused()
+  assert.equal(await search.evaluate(el => el.selectionStart), 7)
+  await expect(items.first()).toBeInViewport()
+  await search.clear()
+  await deep()
+  await rail.getByRole("button").last().click()
+  await expect(rail.getByRole("button").last()).toBeInViewport()
+  await expect(items).toHaveCount(5)
+  await expect(items.first()).toBeInViewport()
+  await search.fill("zzz")
+  await page.getByText("Clear filters").click()
+  await expect(rail.getByRole("button").first()).toBeFocused()
+  await deep()
+  await page.getByRole("button", { name: "Vegetarian", exact: true }).click()
+  await expect(items).toHaveCount(2)
+  await items.first().locator("button").last().click()
+  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }))
+  await expect(search).not.toBeInViewport()
+  const contacts = page.locator("footer a[aria-label]")
+  await expect(contacts).toHaveCount(4)
+  await expect(contacts.last()).toHaveAttribute("href", "tel:+12025550147")
+  for (const link of await contacts.all()) {
+    await link.focus()
+    await expect(link).toBeFocused()
+    await link.click({ trial: true })
+  }
+  await noPageOverflow(page)
+  isolated.assertIsolated()
+})
+
+for (const [lang, free] of [["en", "Free"], ["fr", "Gratuit"], ["ar", "مجاني"]])
+  test("Batch D free prices and paid extras " + lang, async ({ isolated }) => {
+    const { items, dialog, page } = await discovery(isolated, lang, 390, 840, "maximum")
+    await expect(items.nth(3).locator("button").last()).toBeDisabled()
+    const water = items.nth(4)
+    await expect(water.locator(".money")).toHaveText(free)
+    await water.locator("button").last().click()
+    const add = dialog.getByRole("button").last()
+    await expect(dialog.locator(".money").first()).toHaveText(free)
+    await dialog.getByRole("checkbox").last().check()
+    await expect(add).toContainText(free)
+    await dialog.getByRole("checkbox").first().check()
+    await expect(add).toContainText(lang === "en" ? "1.500 TND" : "1,500 TND")
+    await dialog.getByRole("checkbox").first().uncheck()
+    await add.click()
+    await page.locator("button.fixed").click()
+    await expect(dialog.locator(".money").filter({ hasText: free }).first()).toBeVisible()
+    await expect(dialog).toContainText(lang === "en" ? "0.000 TND" : "0,000 TND")
+    isolated.assertIsolated()
+  })
+
+test("Batch D contact draft, validation, publication and clearing", async ({ isolated }) => {
+  const { page, publish, server } = await settingsFixture(isolated)
+  await page.goto("/staff/restaurant")
+  const phone = page.locator("#profile-phone")
+  const profile = page.locator("#profile-instagram")
+  await profile.fill("https://instagram.com.invalid/example")
+  await expect(profile).toHaveAttribute("aria-invalid", "true")
+  await expect(publish).toBeDisabled()
+  await profile.fill("https://instagram.com/clickmenu_demo_00000")
+  await phone.fill("123")
+  await expect(publish).toBeDisabled()
+  await phone.fill("20 123 456")
+  await publish.click()
+  await expect(publish).toHaveText("Saved")
+  assert.equal(server.writes[0].settings.phone, "20 123 456")
+  await page.reload()
+  await expect(phone).toHaveValue("20 123 456")
+  await profile.clear()
+  await phone.clear()
+  await publish.click()
+  await expect(publish).toHaveText("Saved")
+  assert.equal(server.writes[1].settings.phone, "")
+  assert.equal(server.writes[1].settings.instagram, "")
+  assert.equal(server.catalog.settings.phone, undefined)
+  assert.equal(server.catalog.settings.instagram, undefined)
+  await page.reload()
+  await expect(phone).toHaveValue("")
+  isolated.assertIsolated()
+})
+
+test("Batch D preserves focus across short landscape and sticky reflow", async ({ isolated }) => {
+  const { page, items, rail } = await discovery(isolated, "en", 375, 812, "maximum")
+  const position = () => rail.evaluate(el => getComputedStyle(el.parentElement.parentElement).position)
+  await items.nth(75).evaluate(el => el.scrollIntoView({ block: "center", behavior: "instant" }))
+  const search = page.getByRole("searchbox")
+  await search.click()
+  await page.setViewportSize({ width: 740, height: 230 })
+  await expect.poll(position).toBe("static")
+  await expect(search).toBeFocused()
+  await expect(search).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect.poll(position).toBe("sticky")
+  const add = items.nth(60).locator("button").last()
+  await add.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - 32, behavior: "instant" }))
+  await add.focus()
+  await expect(add).toBeFocused()
+  assert.ok((await add.boundingBox()).y >= await rail.evaluate(el => el.parentElement.parentElement.getBoundingClientRect().bottom))
+  await noPageOverflow(page)
+  isolated.assertIsolated()
+})
+
+test("Batch D keeps an already focused dish visible when pinning", { tag: "@workflow" }, async ({ isolated }) => {
+  const { page, items, rail } = await discovery(isolated, "en", 375, 220, "maximum")
+  const bar = rail.locator("../..")
+  const add = items.nth(60).locator("button").last()
+  await expect(bar).toHaveCSS("position", "static")
+  await add.focus()
+  await add.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - 32, behavior: "instant" }))
+  await expect(add).toBeFocused()
+  await expect(add).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(bar).toHaveCSS("position", "sticky")
+  await expect.poll(async () => (await add.boundingBox()).y >= await bar.evaluate(el => el.getBoundingClientRect().bottom)).toBe(true)
+  await expect(add).toBeFocused()
+  await expect(add).toBeInViewport({ ratio: 1 })
+  // Simulate taller controls after text reflow while the same dish retains focus.
+  await bar.evaluate(el => { el.style.paddingBottom = "64px" })
+  await expect.poll(async () => (await add.boundingBox()).y >= await bar.evaluate(el => el.getBoundingClientRect().bottom)).toBe(true)
+  await expect(add).toBeFocused()
+  await expect(add).toBeInViewport({ ratio: 1 })
+  isolated.assertIsolated()
+})
+
+test("Batch D refuses a lossy publication acknowledgement and retains newer edits", async ({ isolated }) => {
+  const { page, publish } = await settingsFixture(isolated)
+  await page.goto("/staff/restaurant")
+  const phone = page.locator("#profile-phone")
+  await phone.fill("20 123 456")
+  const received = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  await page.route("**/api/admin/catalog", async r => {
+    if (r.request().method() !== "PUT") return r.fallback()
+    const body = r.request().postDataJSON()
+    received.resolve(body.settings.phone)
+    await release.promise
+    delete body.settings.phone
+    await r.fulfill({ json: { ...body, revision: body.revision + 1 } })
+  })
+  await publish.click()
+  assert.equal(await received.promise, "20 123 456")
+  await phone.fill("71 222 333")
+  release.resolve()
+  await expect(page.locator("main").getByRole("alert").first()).toBeVisible()
+  await expect(phone).toHaveValue("71 222 333")
+  await expect(publish).not.toHaveText("Saved")
+  isolated.assertIsolated()
+})
+
+test("Batch D reopened owner menu still checks dishes and photos after contact removal", async ({ isolated }) => {
+  const initial = await discovery(isolated, "en", 375, 812, "maximum")
+  await verifyOwnerMenu(initial.page, true)
+  const reopened = await discovery(isolated)
+  await expect(reopened.page.locator('footer a[href^="tel:"]')).toHaveCount(0)
+  await reopened.page.route("**/api/catalog", route => route.fulfill({ json: discoveryCatalog("normal") }))
+  await verifyOwnerMenu(reopened.page)
+  isolated.assertIsolated()
+})
+
+for (const mode of ["single", "sold-out", "no-photos", "empty-menu"]) {
+  test("Batch D owner reopens published menu · " + mode, async ({ isolated }) => {
+    const { page, items } = await discovery(isolated, "en", 375, 812, mode, "/browser-test/discovery")
+    const catalog = discoveryCatalog(mode)
+    await page.route("**/api/catalog", route => route.fulfill({ json: catalog }))
+    await expect(items).toHaveCount(catalog.items.length)
+    if (mode === "single") {
+      await expect(items.locator(".money")).toHaveText("12.000 TND")
+      await expect(items.locator("button").first()).toBeEnabled()
+      await items.locator("img").evaluate(img => {
+        const decode = img.decode.bind(img)
+        img.decode = async () => {
+          await decode()
+          img.dataset.verified = "yes"
+        }
+      })
+    }
+    await verifyOwnerMenu(page)
+    if (mode === "single") await expect(items.locator("img")).toHaveAttribute("data-verified", "yes")
+    if (mode === "sold-out") {
+      await expect(items.locator("button:enabled")).toHaveCount(0)
+      await expect(items.locator("img").first()).toBeVisible()
+    }
+    if (mode === "no-photos") {
+      await expect(items.locator("button:enabled").first()).toBeVisible()
+      await expect(items.locator("img")).toHaveCount(0)
+    }
+    isolated.assertIsolated()
+  })
+}
