@@ -120,6 +120,9 @@ export function discoveryCatalog(mode: string): Catalog {
     for (let n = items.length; n < 100; n++)
       items.push(dish("dish-" + n, n % 20, label("Plate " + n, "Assiette " + n, "طبق " + n), 7500, 1 + n % 8))
   }
+  if (mode === "sold-out") for (const item of items) item.available = false
+  if (mode === "no-photos") for (const item of items) item.image = null
+  if (mode === "empty-menu") items.length = 0
   if (mode === "stress")
     items.unshift(dish("long", 0, label("A".repeat(68), "B".repeat(68), "س".repeat(68)), 1000000, 9))
   return {

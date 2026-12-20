@@ -314,7 +314,7 @@ async function openWindows(base, initial = false) {
     })
     for (const [route, selector] of [
       ["/", "h1"],
-      ["/t/" + tables[0].token, "#menu article"],
+      ["/t/" + tables[0].token, initial ? "#menu article" : "#menu"],
       ["/admin/login", "input[type=password]"],
     ]) {
       const destination = route.startsWith("/t/") ? "customer menu" : route

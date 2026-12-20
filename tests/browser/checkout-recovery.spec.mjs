@@ -1,3 +1,4 @@
+import { discoveryCatalog } from "./discovery-catalog.ts";
 import { verifyOwnerMenu } from "../e2e/owner-menu.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -8826,6 +8827,38 @@ test("Batch D reopened owner menu still checks dishes and photos after contact r
   await verifyOwnerMenu(initial.page, true)
   const reopened = await discovery(isolated)
   await expect(reopened.page.locator('footer a[href^="tel:"]')).toHaveCount(0)
+  await reopened.page.route("**/api/catalog", route => route.fulfill({ json: discoveryCatalog("normal") }))
   await verifyOwnerMenu(reopened.page)
   isolated.assertIsolated()
 })
+
+for (const mode of ["single", "sold-out", "no-photos", "empty-menu"]) {
+  test("Batch D owner reopens published menu · " + mode, async ({ isolated }) => {
+    const { page, items } = await discovery(isolated, "en", 375, 812, mode, "/browser-test/discovery")
+    const catalog = discoveryCatalog(mode)
+    await page.route("**/api/catalog", route => route.fulfill({ json: catalog }))
+    await expect(items).toHaveCount(catalog.items.length)
+    if (mode === "single") {
+      await expect(items.locator(".money")).toHaveText("12.000 TND")
+      await expect(items.locator("button").first()).toBeEnabled()
+      await items.locator("img").evaluate(img => {
+        const decode = img.decode.bind(img)
+        img.decode = async () => {
+          await decode()
+          img.dataset.verified = "yes"
+        }
+      })
+    }
+    await verifyOwnerMenu(page)
+    if (mode === "single") await expect(items.locator("img")).toHaveAttribute("data-verified", "yes")
+    if (mode === "sold-out") {
+      await expect(items.locator("button:enabled")).toHaveCount(0)
+      await expect(items.locator("img").first()).toBeVisible()
+    }
+    if (mode === "no-photos") {
+      await expect(items.locator("button:enabled").first()).toBeVisible()
+      await expect(items.locator("img")).toHaveCount(0)
+    }
+    isolated.assertIsolated()
+  })
+}

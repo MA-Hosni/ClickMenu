@@ -90,7 +90,7 @@ The PostgreSQL 17 integration runs real PUTs and public reads. It verifies the f
 
 ### D-03 · Owner reopen
 
-[Discussion 4990342622](https://github.com/MA-Hosni/ClickMenu/pull/84#discussion_r4990342622). Only the initial launch requires the seeded phone. Every registered-table window continues through the free price, enabled dish and decoded photo checks. A permanent browser case exercises the shared verification helper on initial and phone-free menus.
+[Discussion 4990342622](https://github.com/MA-Hosni/ClickMenu/pull/84#discussion_r4990342622). Only the initial launch requires the seeded phone. At this checkpoint every registered-table window still required a free price, enabled dish and decoded photo. D-04 below supersedes those reopen assumptions. A permanent browser case exercises the shared verification helper on initial and phone-free menus.
 
 An interactive production launcher session used temporary local Playwright instrumentation to drive the real admin UI. Initial checks passed. A different synthetic number was published and reloaded at revision 3. The terminal `open` command showed that new link. Clearing and republishing removed the stored key at revision 4. A second `open` showed no telephone link. Both PUT responses and independent read-only PostgreSQL checks matched. Both reopen cycles opened all three windows without warnings. `stop` removed the disposable container and runtime, and the checked database, storage and ingress ports were released. The temporary instrumentation was removed.
 
@@ -99,3 +99,13 @@ An interactive production launcher session used temporary local Playwright instr
 TypeScript, unfiltered ESLint, all 593 unit tests, all six disposable PostgreSQL suites, production build and private-map guard passed. Image lifecycle now includes 14 assertions with the additional writer case. Full Chrome checkout passed 459/459, adding pinning, lossy acknowledgement and owner reopening. The isolated cross-engine run passed 84/84 (28 workflows across Chrome, Firefox and WebKit, adding the focus transition). H4 hashes, 22 scenarios, local references and whitespace verified. No gallery changes.
 
 Before correction the focused Chrome checks reproduced both obscured focus and acceptance of a lossy response. During implementation all three engines caught a second overlap when padding increased without a content-size change. Observing the border box fixed this with unchanged assertions. A subsequent workflow run alongside Chrome passed 83/84. WebKit timed out waiting for initial hydration in the paid-owner restart fixture before any submission. The cause is unconfirmed. The complete isolated run passed with the original timeouts, no automatic retries and no checkout changes. No physical-device or hosted acceptance.
+
+### D-04 · Reopening an edited catalog
+
+[Review 6427126789](https://github.com/MA-Hosni/ClickMenu/pull/84#pullrequestreview-6427126789) and [discussion 4990543593](https://github.com/MA-Hosni/ClickMenu/pull/84#discussion_r4990543593). The positive-only fixture failed on the seeded Free assertion before the fix. Startup still requires the original telephone, Free price, enabled dish and decoded photo.
+
+After publication finishes, type `open`. The registered-table check makes one uncached same-origin public catalog read and checks the rendered dish count. It expects an enabled button when a dish is available, disabled controls when all are sold out, and a decoded uploaded photo when one is published. Without uploaded photos it checks the accessible image or fallback. An empty menu must show its empty state. A retired launcher table link still requires a valid replacement address. Use the current table link privately after rotation.
+
+In an interactive production launcher session, temporary local instrumentation published three edits through the authenticated catalog API. Read-only checks confirmed nine positive-priced dishes including eight available dishes and eight photos at revision 3, nine sold-out dishes without photos at revision 4, and an empty catalog at revision 5. Each reopen passed all three windows. Stop removed the temporary runtime and container and released the checked ports. No owner resources were used.
+
+All 13 focused Batch D Chrome tests passed. Four new cases cover positive-only pricing with a verified image decode, sold-out dishes with photos, available dishes without photos and an empty catalog. TypeScript, ESLint and 593 unit tests passed. This test-only correction did not rerun the full local browser or PostgreSQL suites.
