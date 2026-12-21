@@ -2,7 +2,7 @@
 
 ## Live checkpoint
 
-**Pre-M07 [Batch E1](pre-m07-e1/README.md) · Independent acceptance pending.** Batch D merged via [#84](https://github.com/MA-Hosni/ClickMenu/pull/84) at c4c24d2 with both checks green. The production-mode owner launcher reproduced silent cancellation, temporary SVG storage and two-page A4 output. See the E1 report for evidence, downloads, limitations and outstanding checks. Next, independently verify table lifecycle, dish draft rollback and explicit price approval on the second Windows computer. Preserve the owner’s existing session and use a fresh checkout. Do not begin E2 or M07, merge or deploy.
+**Pre-M07 [Batch E1](pre-m07-e1/README.md) · [Draft #85](https://github.com/MA-Hosni/ClickMenu/pull/85) awaits independent acceptance.** Both E1 workflows passed on three engines. Recheck the intermittent customer cart and Scenario 6 results in [validation](pre-m07-e1/README.md#validation-and-limits). Batch D merged via [#84](https://github.com/MA-Hosni/ClickMenu/pull/84) at c4c24d2 with both checks green. The production-mode owner launcher reproduced silent cancellation, temporary SVG storage and two-page A4 output. See the E1 report for evidence, downloads, limitations and outstanding checks. Next, independently verify table lifecycle, dish draft rollback and explicit price approval on the second Windows computer. Preserve the owner’s existing session and use a fresh checkout. Do not begin E2 or M07, merge or deploy.
 
 ### Batch D checkpoint at submission
 

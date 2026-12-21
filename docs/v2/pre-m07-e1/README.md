@@ -33,3 +33,40 @@ The PDF action replaces the table print command. It builds one fixed A4 page loc
 | Arabic and Latin | [PDF](ar.pdf) | [PNG](ar.png) |
 
 Poppler reported one 595 × 842 pt page each. ZXing-C++ decoded each 850 px rendering to the corresponding `https://menu.example.invalid/t/sample-…` destination. The first French rendering split words. The revised version wraps around the nearest space and fits long unbroken names by grapheme cluster. No registered capabilities are included.
+
+## Launcher acceptance
+
+The two production-mode sessions used separate builds, databases, storage and pinned browser contexts. The original session used the stock preflight. On this loaded Windows machine, Docker inspection sometimes took longer than the launcher timeout. The follow-up diagnostic session allowed a longer wait for the same checks. Neither that change nor the terminal probe is in the patch. No normal browser was pointed at the temporary certificate.
+
+| Action on disposable data | Observed result |
+| --- | --- |
+| Add table, download both files, cancel rotation with Escape | Active version 1, customer context available. Cancelling left the table write count at one and restored trigger focus. |
+| Rotate, then recover | Active version 2. The previous token returned 404. The new one returned available. Authorized recovery returned the same new URL. |
+| Deactivate, reactivate | Inactive version 2 refused the link. Active version 3 accepted the replacement and refused the earlier link. |
+| Deactivate, delete QR and regenerate | Deleted version 4 refused the URL. Active version 5 served the regenerated URL. |
+| Deactivate an occupied table | The staff page showed the occupancy or stale QR explanation. |
+| Competing rotations and stale deactivation | One rotation won, one conflicted. A version 1 deactivation against version 2 conflicted and left the row active. |
+| Edit, cancel deletion, discard, reopen | The original name returned. A second edit with Done and Save persisted on reopen. Confirming deletion then reduced the draft from nine dishes to eight. |
+| Pause and enable, publish, pause and enable again | The initial reviewed menu resumed. After publication the stored pair was (3, null) and Settings showed Price review required. |
+| Escape review, reopen by keyboard, confirm, pause and enable | The pair became (3, 3) and Settings showed New orders enabled. A customer submitted tea through the protected intake flow. The resulting tracking capability still returned the order status after QR rotation. |
+
+PostgreSQL checks read QR status, version and reviewed revision. QR availability checks called the public context handler with the respective tokens. The saved SVG and PDF independently decoded to the same pinned loopback table destination. Files were still present after a clean stop and were then deleted. Both launcher sessions reported clean shutdown. No physical-device, printer or hosted check is claimed.
+
+## Visual comparisons
+
+| Area | Before | After |
+| --- | --- | --- |
+| Management | [Original](management-before.jpg) | [PDF and SVG](management-after.jpg) |
+| Rotation | [Silent cancellation](before.jpg) | [Confirmation](rotate.jpg) |
+| Dish actions | [Editor](editor-before.jpg) | [Draft](editor-after.jpg) · [Delete choice](delete.jpg) |
+| Price review | [No request](price-before.jpg) | [Revision and choice](price-after.jpg) |
+| Guest card | [Technical status](card-before.jpg) | [Customer preview](card-after.jpg) · [Rendered PDF](en.png) |
+
+[English desktop](dialog-en.jpg) · [French dark at 375 px](dialog-fr.jpg) · [Arabic RTL at 320 px with enlarged text](dialog-ar.jpg). Cancel took initial focus in each language. Dialog scroll and client widths matched. The displayed table URLs in the management and card comparisons are synthetic fixtures.
+
+## Validation and limits
+
+* The [initial PR run](https://github.com/MA-Hosni/ClickMenu/actions/runs/50843651322) passed quality and postgres-integration. CI runs TypeScript, ESLint, unit tests, production build with private source-map check and the six disposable PostgreSQL suites. Both interactive builds also checked static assets for source maps. Local TypeScript passed. Local lint found two unused imports which were removed. The initial 595 unit cases passed locally. After adding a stale-version regression, all 31 table cases passed locally.
+* Full local Chrome checkout ran all 464 cases. 462 passed. A two-tab customer cart test reported 5 instead of 6 after simultaneous increases. The new admin test matched both the closing dialog button and its identically named opener. It now waits for dialog removal before checking focus. Both cases then passed three isolated repeats each. The full suite was not repeated after that adjustment.
+* Earlier attempts encountered resource contention, missing Playwright browsers and the same closing-dialog selector race in the rotation test. After installation and the selector correction, 86 of 90 workflows passed in the three-engine run. Both E1 workflows passed in Chromium, Firefox and WebKit. Firefox exceeded 45 seconds on two-phone ordering. On WebKit, three Scenario 6 stages still showed a dialog after Order something else. A focused run with default limits passed 8/10, with Firefox timing out again and WebKit still showing the pending dialog. A separate diagnostic with a 120-second overall test limit passed all four remaining engine/case combinations. Assertions were unchanged. The longer limit was not committed. Treat the customer-flow instability as unresolved. No storefront behavior was changed.
+* CodeRabbit reported that draft review was skipped. No review findings were available. Independent acceptance should repeat the cart and Scenario 6 checks as well as the owner-reported actions on the second Windows computer. Keep M07, E2 and rollout on hold.

@@ -63,9 +63,9 @@ function memoryStore() {
       rows.set(row.id, row);
       return true;
     },
-    async update(tableId, changes, updatedAt) {
+    async update(tableId, changes, updatedAt, status, version) {
       const row = rows.get(tableId);
-      if (!row) return false;
+      if (!row || (status && row.qrStatus !== status) || (version !== undefined && row.qrVersion !== version)) return false;
       rows.set(tableId, { ...row, ...changes, updatedAt });
       return true;
     },
@@ -89,9 +89,9 @@ function memoryStore() {
         qrStatus: row.qrStatus,
       } : null;
     },
-    async deleteCredential(tableId, updatedAt) {
+    async deleteCredential(tableId, updatedAt, version) {
       const row = rows.get(tableId);
-      if (!row || row.qrStatus !== "inactive" || !row.qrTokenHash) return false;
+      if (!row || row.qrStatus !== "inactive" || !row.qrTokenHash || (version !== undefined && row.qrVersion !== version)) return false;
       rows.set(tableId, {
         ...row,
         qrStatus: "deleted",
@@ -206,6 +206,21 @@ describe("restaurant table management", () => {
     await assert.rejects(operations.create(" main   room "), DuplicateTableLabelError);
     await assert.rejects(operations.create(" \n "), TableLabelError);
     await assert.rejects(operations.create("x".repeat(41)), TableLabelError);
+  });
+
+  it("does not deactivate or delete a newer QR with an obsolete confirmation", async () => {
+    const store = memoryStore();
+    const operations = operationsFor(store);
+    await operations.create("Café");
+    const rotated = await operations.rotate(id, rotationId, 1);
+    await assert.rejects(operations.update(id, { isActive: false }, 1), /changed/u);
+    assert.equal(store.rows.get(id).qrStatus, "active");
+    await operations.update(id, { isActive: false }, rotated.qrVersion);
+    await assert.rejects(operations.deleteCredential(id, 1), /inactive QR/u);
+    assert.equal(store.rows.get(id).qrStatus, "inactive");
+    assert.equal(store.rows.get(id).qrVersion, 2);
+    await operations.deleteCredential(id, 2);
+    assert.equal(store.rows.get(id).qrStatus, "deleted");
   });
 
   it("activates with one conditional rotation and never restores the old token", async () => {
