@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmButton from "../ConfirmButton";
 import { Button } from "@/components/ui/button";
 
 import type { ReactNode } from "react";
@@ -136,26 +137,22 @@ export function CatalogFeedback({ menu = false, restaurant = false }: { menu?: b
         >
           <p className="text-admin-error">{error}{(menu || restaurant) && conflict && <> {t.menuWorkspace.conflict}</>}</p>
           {conflict ? (
-            <Button variant="unstyled"
+            <ConfirmButton variant="unstyled"
               type="button"
               className="bg-none border-0 underline flex items-center gap-1.25 p-0 [@media(max-width:640px)]:min-h-10"
-              onClick={() => {
-                if (window.confirm(t.confirmReloadSaved)) void reload();
-              }}
+              action={t.reloadSaved} consequence={t.confirmReloadSaved} onConfirm={reload}
             >
               {t.reloadSaved}
-            </Button>
+            </ConfirmButton>
           ) : (
-            <Button variant="unstyled"
+            <ConfirmButton variant="unstyled"
               type="button"
               className="bg-none border-0 underline flex items-center gap-1.25 p-0 [@media(max-width:640px)]:min-h-10"
-              onClick={() => {
-                if (!dirty || window.confirm(t.confirmReload)) void reload();
-              }}
+              requiredConfirmation={dirty} action={t.reloadSaved} consequence={t.confirmReload} onConfirm={reload}
             >
               <RefreshCw size={14} />
               {t.retryLoading}
-            </Button>
+            </ConfirmButton>
           )}
         </div>
       )}

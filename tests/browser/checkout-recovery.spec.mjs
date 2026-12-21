@@ -904,8 +904,8 @@ for (const status of [200, 409]) {
     });
     const initialCatalogReads = catalogReads();
     const initialReviewReads = reviewReads();
-    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "I checked every TND price" }).click();
+    await page.getByRole("dialog").last().getByRole("button").last().click()
     await started.promise;
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.getByLabel(/Dish name/i).fill("Changed during review");
@@ -917,8 +917,8 @@ for (const status of [200, 409]) {
     await page.getByRole("button", { name: "Done editing", exact: true }).first().click();
     if (status === 409) {
       await expect(page.getByText("The saved catalog changed. Reload and try again.")).toBeVisible();
-      page.once("dialog", (dialog) => dialog.dismiss());
       await page.getByRole("button", { name: "Reload saved menu" }).click();
+      await page.keyboard.press("Escape")
       await expect(page.getByRole("strong").filter({ hasText: "Changed during review" })).toBeVisible();
     } else {
       await expect(page.getByText("This saved TND revision has been marked reviewed.")).toBeVisible();
@@ -1884,8 +1884,8 @@ test("background review recovery clears only read errors", async ({isolated}) =>
   await sync();
   await expect(page.getByText(/revision 1 has not been reviewed/)).toBeVisible();
   await expect(loadError).toHaveCount(0);
-  page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button",{name:"I checked every TND price"}).click();
+  await page.getByRole("dialog").last().getByRole("button").last().click()
   const mutation = page.getByText(/could not be reviewed/);
   await expect(mutation).toBeVisible();
   reviewed = true;
@@ -2439,7 +2439,7 @@ async function staffFixture(page) {
   await page.route("**/api/admin/catalog", route => route.fulfill({ json: { revision: 0 } }));
 }
 
-test("generated and rotated QR values survive narrow layouts, copy, print and download", async ({ isolated }) => {
+test("generated and rotated QR values survive narrow layouts, copy, PDF and download", { tag: "@workflow" }, async ({ isolated }) => {
   const page = await isolated.context.newPage();
   await staffFixture(page);
   const url = baseURL + "/" + "restaurant".repeat(12) + "/t/" + tokenA;
@@ -2467,14 +2467,25 @@ test("generated and rotated QR values survive narrow layouts, copy, print and do
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download QR" }).click();
   assert.equal((await download).suggestedFilename(), "terrace-qr.svg");
-  await page.emulateMedia({ media: "print" });
-  await expect(code).toBeVisible();
-  await page.emulateMedia({ media: "screen" });
+  const pdfDownload = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Download PDF" }).click()
+  const pdf = await pdfDownload
+  assert.equal(pdf.suggestedFilename(), "terrace-qr.pdf")
+  const contents = (await (await import("node:fs/promises")).readFile(await pdf.path())).toString("latin1")
+  assert.ok(contents.startsWith("%PDF-"))
+  assert.equal(contents.match(/\/Type \/Page\b/g)?.length, 1)
+  assert.ok(contents.endsWith("%%EOF\n"))
   await page.setViewportSize({ width: 320, height: 640 });
   await page.getByRole("tab", { name: "Saved tables" }).click();
-  page.once("dialog", dialog => dialog.accept());
   const trigger = page.getByRole("button", { name: "Rotate QR code" });
   await trigger.click();
+  const confirmation = page.getByRole("dialog", { name: /Rotate QR code.*Terrace/ })
+  await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(trigger).toBeFocused()
+  await trigger.press("Enter")
+  await confirmation.getByRole("button", { name: "Rotate QR code" }).click()
+  await expect(confirmation).toHaveCount(0)
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("textbox")).toHaveValue(rotated);
   const graphic = dialog.locator("[data-table-qr-code] svg");
@@ -2487,10 +2498,7 @@ test("generated and rotated QR values survive narrow layouts, copy, print and do
   const rotatedDownload = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download QR" }).click();
   assert.equal((await rotatedDownload).suggestedFilename(), "terrace-qr.svg");
-  await page.emulateMedia({ media: "print" });
-  // Print CSS hides the dialog itself and exposes only the printable card.
-  await expect(page.locator("[data-table-qr-card] [data-table-qr-code] svg")).toBeVisible();
-  await page.emulateMedia({ media: "screen" });
+  await expect(dialog.getByRole("button", { name: "Download PDF" })).toBeEnabled()
   assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
   await page.evaluate(() => {
     Object.defineProperty(navigator.clipboard, "writeText", { value: async value => { window.copied = value; } });
@@ -3580,8 +3588,8 @@ test("E2 quick vs draft commands, failed saves, conflict and review", async ({ i
   await expect(page.getByText(/revision 9 has not been reviewed/)).toBeVisible()
   assert.equal(server.writes.length, 3)
   assert.equal(server.catalog.items[0].image.imageId, "1".repeat(32))
-  page.once("dialog", (d) => d.accept())
   await button("I checked every TND price").click()
+  await page.getByRole("dialog").last().getByRole("button").last().click()
   await expect(page.getByText(/revision 9 is marked/)).toBeVisible()
   isolated.assertIsolated()
 })
@@ -3603,8 +3611,8 @@ test("E2 categories deep link, keyboard order and shared draft across browser hi
   await region.getByLabel("French").fill("Saison")
   await button("Move New category up").press("Enter")
   await expect(page.locator("fieldset section strong").nth(2)).toHaveText("New category")
-  page.once("dialog", (d) => d.accept())
   await button("Delete New category").click()
+  await page.getByRole("dialog").last().getByRole("button").last().click()
   await expect(region).toHaveCount(0)
   await page.goBack()
   await expect(page.getByText("Garden eggs")).toBeVisible()
@@ -3774,8 +3782,8 @@ test("E2 correction protects an empty category until discard or finish", async (
   await button("Done editing").first().click()
   await tabs.nth(1).click()
   await expect(remove).toBeEnabled()
-  page.once("dialog", (d) => d.accept())
   await remove.click()
+  await page.getByRole("dialog").last().getByRole("button").last().click()
   await button("Save changes").click()
   await expect(button("Saved")).toBeVisible()
   assert.equal(server.writes.length, 2)
@@ -5587,8 +5595,8 @@ for (const expiry of [false, true])
       else {
         await page.route("**/api/auth/signout", (r) => r.fulfill({ json: {} }))
         await button("Account").click()
-        page.once("dialog", (d) => d.accept())
         await button("Sign out").click()
+        await page.getByRole("dialog").last().getByRole("button").last().click()
       }
       await expect(page).toHaveURL("/admin/login")
       const cleared = await draft()
@@ -8862,3 +8870,35 @@ for (const mode of ["single", "sold-out", "no-photos", "empty-menu"]) {
     isolated.assertIsolated()
   })
 }
+
+test("E1 dish deletion and price approval require a deliberate choice", { tag: "@workflow" }, async ({ isolated }) => {
+  const { page, server, button, edit } = await menuService(isolated)
+  server.approved = false
+  server.catalog.items[1].tags = ["legacy"]
+  await page.goto("/staff/menu")
+  const dialog = page.getByRole("dialog")
+  const approve = button("I checked every TND price")
+  await approve.click()
+  await expect(dialog).toContainText("revision 7")
+  await expect(button("Cancel")).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(approve).toBeFocused()
+  assert.equal(server.approved, false)
+  await edit.first().click()
+  await expect(page.getByLabel("Labels", { exact: true })).toHaveCount(0)
+  await button("Delete dish").click()
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await expect(button("Delete dish")).toBeFocused()
+  await button("Delete dish").press("Enter")
+  await dialog.getByRole("button", { name: "Delete dish" }).click()
+  await expect(edit).toHaveCount(server.catalog.items.length - 1)
+  assert.equal(server.writes.length, 0)
+  await button("Save changes").click()
+  await expect(approve).toBeEnabled()
+  assert.deepEqual(server.catalog.items[0].tags, ["legacy"])
+  await approve.press("Enter")
+  await expect(dialog).toContainText("revision 8")
+  await dialog.getByRole("button", { name: "I checked every TND price" }).click()
+  await expect(page.getByText(/revision 8 is marked/)).toBeVisible()
+  isolated.assertIsolated()
+})

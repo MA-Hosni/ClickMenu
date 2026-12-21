@@ -1,3 +1,4 @@
+import { ownerDownloads } from "./owner-downloads.mjs"
 import { verifyOwnerMenu } from "./owner-menu.mjs"
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
@@ -21,7 +22,7 @@ if (!process.stdout.isTTY || !process.stdin.isTTY)
 const usb = process.argv[2] === "--usb"
 const production = usb || process.argv[2] === "--production"
 if (process.argv.length > (production ? 3 : 2)) throw Error("Use owner.mjs [--production|--usb]")
-let ingress
+let ingress, downloads
 
 const root = fileURLToPath(new URL("../../", import.meta.url))
 const require = createRequire(import.meta.url)
@@ -328,6 +329,7 @@ async function openWindows(base, initial = false) {
           new URL(r.request().url()).origin === base ? r.continue() : r.abort()
         )
         const page = await ctx.newPage()
+        downloads.watch(page)
         await page.goto(base + route, {
           waitUntil: "domcontentloaded",
           timeout: 60000,
@@ -352,6 +354,7 @@ async function openWindows(base, initial = false) {
 }
 
 async function owner(base) {
+  downloads = ownerDownloads(base)
   await openWindows(base, true)
   signal.throwIfAborted()
   process.title = "ClickMenu Owner - " + base
@@ -676,6 +679,7 @@ try {
       console.error("Cleanup failed:", label)
     }
   }
+  await cleanup("downloads", () => downloads?.finish())
   await cleanup("browser", () => browser?.close())
   await cleanup("application server", async () => {
     if (!server?.pid || server.exitCode !== null || server.signalCode !== null)

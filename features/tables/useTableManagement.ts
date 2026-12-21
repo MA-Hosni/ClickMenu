@@ -21,6 +21,7 @@ type SelectedQr = {
 };
 
 type PendingRotation = {
+  activate?: boolean;
   tableId: string;
   expectedVersion: number;
   rotationId: string;
@@ -75,7 +76,7 @@ export function useTableManagement() {
           const pending = stored ? JSON.parse(stored) as PendingRotation : null;
           const table = pending && data.find((entry) => entry.id === pending.tableId);
           if (
-            pending && table && table.qrStatus === "active" &&
+            pending && table && (table.qrStatus === "active" || (pending.activate === true && table.qrStatus === "inactive")) &&
             typeof pending.rotationId === "string" &&
             /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(pending.rotationId) &&
             Number.isSafeInteger(pending.expectedVersion) && pending.expectedVersion >= 1 &&
@@ -106,17 +107,17 @@ export function useTableManagement() {
       errorCorrectionLevel: "H",
       margin: 4,
       width: 320,
-      color: { dark: "#252b20", light: "#ffffff" },
+      color: { dark: "#000000", light: "#ffffff" },
     })
       .then((svg) => { if (active) setQrSvg({ url: selectedQr.url, svg }); })
       .catch(() => { if (active) setError(t.tableRequestError); });
     return () => { active = false; };
   }, [selectedQr, t.tableRequestError]);
 
-  async function parseResponse(response: Response) {
+  async function parseResponse(response: Response, conflict = t.duplicateTableLabel) {
     const data = await response.json();
     if (!response.ok) {
-      if (response.status === 409) throw new Error(t.duplicateTableLabel);
+      if (response.status === 409) throw new Error(conflict);
       throw new Error(data.error || t.tableRequestError);
     }
     return data;
@@ -149,9 +150,9 @@ export function useTableManagement() {
     try {
       const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(changes.isActive === false ? { "X-QR-Version": String(table.qrVersion) } : {}) },
         body: JSON.stringify(changes),
-      }));
+      }), changes.isActive === false ? t.tableBusy : t.duplicateTableLabel);
       const updated: TableRow = {
         ...table,
         ...changes,
@@ -179,11 +180,11 @@ export function useTableManagement() {
   }
 
   async function deleteQr(table: TableRow) {
-    if (table.qrStatus !== "inactive" || !window.confirm(t.deleteTableQrWarning)) return;
+    if (table.qrStatus !== "inactive") return;
     setSaving(true);
     setError("");
     try {
-      const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}`, { method: "DELETE" }));
+      const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}`, { method: "DELETE", headers: { "X-QR-Version": String(table.qrVersion) } }), t.qrRotationOutdated);
       setTables((current) => current.map((entry) => entry.id === table.id
         ? { ...entry, qrStatus: data.qrStatus, isActive: false, qrVersion: entry.qrVersion + 1 }
         : entry));
@@ -206,7 +207,7 @@ export function useTableManagement() {
       const response = await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}/rotate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rotationId: pending.rotationId, expectedVersion: pending.expectedVersion }),
+        body: JSON.stringify({ rotationId: pending.rotationId, expectedVersion: pending.expectedVersion, activate: pending.activate }),
       });
       if (response.status === 409) {
         const latest = await fetch("/api/admin/tables", { cache: "no-store" });
@@ -235,9 +236,12 @@ export function useTableManagement() {
     } finally { setSaving(false); }
   }
 
-  async function rotateQr(table: TableRow) {
-    if (table.qrStatus !== "active" || !window.confirm(t.rotateTableWarning)) return;
-    const pending = { tableId: table.id, expectedVersion: table.qrVersion, rotationId: crypto.randomUUID() };
+  async function issueQr(table: TableRow, expected: TableRow["qrStatus"]) {
+    if (table.qrStatus !== expected) return;
+    const pending = {
+      tableId: table.id, expectedVersion: table.qrVersion, rotationId: crypto.randomUUID(),
+      activate: expected === "inactive" ? true : undefined,
+    };
     try { localStorage.setItem(PENDING_ROTATION_KEY, JSON.stringify(pending)); }
     catch { setError(t.qrRecoveryStorageError); return; }
     setPendingRotation(pending);
@@ -245,27 +249,9 @@ export function useTableManagement() {
     await submitRotation(pending);
   }
 
-  async function activateTable(table: TableRow) {
-    if (table.qrStatus !== "inactive" || !window.confirm(t.activateTableQrWarning)) return;
-    const updated = await updateTable(table, { isActive: true });
-    if (!updated) return;
-    const pending = { tableId: table.id, expectedVersion: updated.qrVersion, rotationId: crypto.randomUUID() };
-    try { localStorage.setItem(PENDING_ROTATION_KEY, JSON.stringify(pending)); }
-    catch { setError(t.qrRecoveryStorageError); return; }
-    setPendingRotation(pending);
-    setRecoveryKey("qrPendingRecovery");
-    await submitRotation(pending);
-  }
-
-  async function generateQr(table: TableRow) {
-    if (table.qrStatus !== "deleted") return;
-    const pending = { tableId: table.id, expectedVersion: table.qrVersion, rotationId: crypto.randomUUID() };
-    try { localStorage.setItem(PENDING_ROTATION_KEY, JSON.stringify(pending)); }
-    catch { setError(t.qrRecoveryStorageError); return; }
-    setPendingRotation(pending);
-    setRecoveryKey("qrPendingRecovery");
-    await submitRotation(pending);
-  }
+  const rotateQr = (table: TableRow) => issueQr(table, "active");
+  const activateTable = (table: TableRow) => issueQr(table, "inactive");
+  const generateQr = (table: TableRow) => issueQr(table, "deleted");
 
   async function recoverLatestQr(table: TableRow) {
     if (table.qrStatus !== "active") return;
@@ -273,7 +259,7 @@ export function useTableManagement() {
     setError("");
     setSelectedQr(null);
     try {
-      const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}/recover`, { cache: "no-store" }));
+      const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}/recover`, { cache: "no-store" }), t.qrRotationOutdated);
       if (data.qrVersion !== table.qrVersion) throw new Error(t.qrRotationOutdated);
       setSelectedQr({ tableId: table.id, label: table.label, url: data.url, recovered: true });
       setQrDrawerOpen(true);

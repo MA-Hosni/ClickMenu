@@ -35,8 +35,8 @@ export interface RestaurantTableStore {
   insert(
     table: RestaurantTable & { qrTokenHash: string },
   ): Promise<boolean>;
-  update(id: string, changes: TableChanges, updatedAt: number, expectedStatus?: RestaurantTableQrStatus): Promise<boolean>;
-  deleteCredential(id: string, updatedAt: number): Promise<boolean>;
+  update(id: string, changes: TableChanges, updatedAt: number, expectedStatus?: RestaurantTableQrStatus, version?: number): Promise<boolean>;
+  deleteCredential(id: string, updatedAt: number, version?: number): Promise<boolean>;
   readRotation(id: string): Promise<{
     qrVersion: number;
     qrTokenHash: string | null;
@@ -238,7 +238,7 @@ export function createTableOperations(
       throw new Error("Could not create a unique table QR token.");
     },
 
-    async update(id: string, changes: { label?: string; isActive?: boolean }) {
+    async update(id: string, changes: { label?: string; isActive?: boolean }, version?: number) {
       if (!isRestaurantTableId(id)) throw new TableNotFoundError();
       const current = await store.readStatus(id);
       if (!current) throw new TableNotFoundError();
@@ -255,7 +255,7 @@ export function createTableOperations(
           if (current.qrStatus === "deleted") throw new TableNotFoundError();
           next.qrStatus = changes.isActive ? "active" : "inactive";
         }
-        if (await store.update(id, next, now(), current.qrStatus))
+        if (await store.update(id, next, now(), current.qrStatus, version))
           return { updated: true, qrStatus: next.qrStatus ?? current.qrStatus, isActive: (next.qrStatus ?? current.qrStatus) === "active" };
       } catch (error) {
         if (isUniqueViolation(error)) throw new DuplicateTableLabelError();
@@ -265,14 +265,14 @@ export function createTableOperations(
       throw new TableRotationConflictError("This table QR has changed. Refresh the table list before trying again.");
     },
 
-    async deleteCredential(id: string) {
+    async deleteCredential(id: string, version?: number) {
       if (!isRestaurantTableId(id)) throw new TableNotFoundError();
-      if (await store.deleteCredential(id, now())) return { updated: true, qrStatus: "deleted", isActive: false };
+      if (await store.deleteCredential(id, now(), version)) return { updated: true, qrStatus: "deleted", isActive: false };
       if (!(await store.exists(id))) throw new TableNotFoundError();
       throw new TableRotationConflictError("Only an inactive QR code can be deleted.");
     },
 
-    async rotate(id: string, rotationId: unknown, expectedVersion: unknown) {
+    async rotate(id: string, rotationId: unknown, expectedVersion: unknown, activate = false) {
       if (!isRestaurantTableId(id)) throw new TableNotFoundError();
       if (
         typeof rotationId !== "string" ||
@@ -299,7 +299,7 @@ export function createTableOperations(
           throw new Error("Table QR recovery data is stale.");
         return { url: urlFor(token), qrVersion: existing.qrVersion, recovered: true };
       }
-      if (existing.qrVersion !== version || (existing.qrStatus !== "active" && existing.qrStatus !== "deleted"))
+      if (existing.qrVersion !== version || (activate ? existing.qrStatus !== "inactive" : existing.qrStatus !== "active" && existing.qrStatus !== "deleted"))
         throw new TableRotationConflictError("This table QR has changed.");
 
       for (let attempt = 0; attempt < TOKEN_COLLISION_RETRIES; attempt++) {

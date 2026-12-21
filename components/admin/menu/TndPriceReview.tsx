@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import ConfirmButton from "../ConfirmButton";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAdmin } from "../../../features/admin/AdminProvider";
@@ -68,7 +68,6 @@ export default function TndPriceReview() {
   const currentStateKnown = Boolean(review && review.revision === saved.revision);
 
   async function confirmReview() {
-    if (!window.confirm(t.tndReviewConfirm)) return;
 
     setSavingReview(true);
     setError("");
@@ -157,27 +156,27 @@ export default function TndPriceReview() {
           </p>
         )}
         {(staleRevision === saved.revision || (review && !currentStateKnown)) && (
-          <Button
+          <ConfirmButton
             type="button"
             variant="outline"
             disabled={saving}
-            onClick={() => {
-              if (window.confirm(t.confirmReloadSaved)) void reload();
-            }}
+            action={t.reloadSaved} consequence={t.confirmReloadSaved} onConfirm={reload}
           >
             {t.reloadSaved}
-          </Button>
+          </ConfirmButton>
         )}
-        {!reviewed && !dirty && !loading && <Button variant="outline" className="min-h-11 h-auto max-w-full whitespace-normal"
+        {!reviewed && !dirty && !loading && <ConfirmButton variant="outline" className="min-h-11 h-auto max-w-full whitespace-normal"
           type="button"
-          onClick={() => void confirmReview()}
+          action={t.tndReviewButton} destructive={false}
+          consequence={t.tndReviewUnreviewed(saved.revision) + " " + t.tndReviewConfirm}
+          onConfirm={confirmReview}
           disabled={
             loading || savingReview || saving || dirty || saved.revision < 1 ||
             !currentStateKnown
           }
         >
           {savingReview ? t.tndReviewSaving : t.tndReviewButton}
-        </Button>}
+        </ConfirmButton>}
       </div>
     </section>
   );

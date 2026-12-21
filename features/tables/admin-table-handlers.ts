@@ -13,11 +13,19 @@ import { toTableApiError } from "./table-operations";
 type TableOperations = {
   list(): Promise<unknown[]>;
   create(label: unknown): Promise<unknown>;
-  update(id: string, changes: { label?: string; isActive?: boolean }): Promise<unknown>;
-  deleteCredential(id: string): Promise<unknown>;
-  rotate(id: string, rotationId: unknown, expectedVersion: unknown): Promise<unknown>;
+  update(id: string, changes: { label?: string; isActive?: boolean }, version?: number): Promise<unknown>;
+  deleteCredential(id: string, version?: number): Promise<unknown>;
+  rotate(id: string, rotationId: unknown, expectedVersion: unknown, activate?: boolean): Promise<unknown>;
   recover(id: string): Promise<unknown>;
 };
+
+function qrVersion(request: Request) {
+  const raw = request.headers.get("x-qr-version");
+  if (raw === null) return undefined;
+  if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw)))
+    throw new ApiError("Send a valid table request.", 400);
+  return Number(raw);
+}
 
 function respondWithError(error: unknown): Response {
   return routeError(toTableApiError(error) ?? error);
@@ -66,7 +74,7 @@ export function createAdminTableItemHandlers(dependencies: {
         requireSecureTransport(request);
         requireAdmin(await dependencies.getCurrentUser());
         assertSameOrigin(request);
-        return jsonResponse(await dependencies.tables.deleteCredential(id));
+        return jsonResponse(await dependencies.tables.deleteCredential(id, qrVersion(request)));
       } catch (error) {
         return respondWithError(error);
       }
@@ -85,7 +93,7 @@ export function createAdminTableItemHandlers(dependencies: {
         if (Object.hasOwn(payload, "isActive"))
           changes.isActive = payload.isActive as boolean;
         return jsonResponse(
-          await dependencies.tables.update(id, changes),
+          await dependencies.tables.update(id, changes, qrVersion(request)),
         );
       } catch (error) {
         return respondWithError(error);
@@ -99,7 +107,7 @@ export function createAdminTableItemHandlers(dependencies: {
         const payload = readObject(await readBoundedJson(request, 2_000));
         if (
           Object.keys(payload).some(
-            (key) => key !== "rotationId" && key !== "expectedVersion",
+            (key) => key !== "rotationId" && key !== "expectedVersion" && !(key === "activate" && payload.activate === true),
           )
         )
           throw new ApiError("Send a valid table request.", 400);
@@ -108,6 +116,7 @@ export function createAdminTableItemHandlers(dependencies: {
             id,
             payload.rotationId,
             payload.expectedVersion,
+            payload.activate === true,
           ),
         );
       } catch (error) {

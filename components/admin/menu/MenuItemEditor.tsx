@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmButton from "../ConfirmButton";
 import { Button } from "@/components/ui/button";
 
 import { useId, useState } from "react";
@@ -91,7 +92,6 @@ export default function MenuItemEditor({
     editItem({ options: item.options.map((option, i) => i === index ? { ...option, ...patch } : option) });
   }
   function deleteItem() {
-    if (!window.confirm(t.confirmDelete(label(item.name, uiLanguage)))) return;
     updateCatalog((current) => ({
       ...current,
       items: current.items.filter((row) => row.id !== item.id),
@@ -213,25 +213,6 @@ export default function MenuItemEditor({
                             editItem({ image });
                           }}
                         />
-                        <label className="block text-sm font-medium mb-4">
-                          {t.labels}
-                          <Input
-                            className="block w-full border border-admin-control rounded-[6px] p-[10px_12px] min-h-10 bg-admin-surface text-admin-ink text-[0.875rem] mt-2 outline-offset-2 [@media(max-width:640px)]:text-[1rem] [@media(max-width:640px)]:min-h-11"
-                            value={item.tags.join(", ")}
-                            onChange={(e) =>
-                              editItem({
-                                tags: e.target.value
-                                  .split(",")
-                                  .map((tag) => tag.trim())
-                                  .filter(Boolean),
-                              })
-                            }
-                            placeholder={t.labelsPlaceholder}
-                          />
-                          <small className="block text-admin-muted text-[0.8125rem] font-normal leading-normal mt-2">
-                            {t.labelsHint}
-                          </small>
-                        </label>
                         <fieldset className="mb-5">
                           <legend className="text-[0.8125rem] font-medium mb-2">{t.dietaryFlags}</legend>
                           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-2">
@@ -348,15 +329,15 @@ export default function MenuItemEditor({
                           )}
                         </section>
                         <div className="mt-6.5 pt-5.5 border-t border-admin-line flex flex-wrap items-center justify-between gap-3">
-                          <Button variant="unstyled"
+                          <ConfirmButton variant="unstyled"
                             type="button"
                             className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-error text-[0.8125rem]! hover:underline disabled:text-admin-muted"
-                            disabled={catalog.items.length < 2}
-                            onClick={deleteItem}
+                            disabled={saving || catalog.items.length < 2}
+                            action={t.deleteDish} consequence={t.confirmDelete(label(item.name, uiLanguage))} onConfirm={deleteItem}
                           >
                             <Trash2 size={15} />
                             {t.deleteDish}
-                          </Button>
+                          </ConfirmButton>
                           <Button type="button" variant="outline" className="min-h-11 h-auto whitespace-normal" disabled={saving || !onDiscard} onClick={onDiscard}>
                             {t.discardDishEdits}
                           </Button>

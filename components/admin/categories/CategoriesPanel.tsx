@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmButton from "../ConfirmButton";
 import { Button } from "@/components/ui/button";
 
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
@@ -125,20 +126,19 @@ export default function CategoriesPanel({
                 >
                   <ArrowDown size={16} />
                 </Button>
-                <Button variant="unstyled"
+                <ConfirmButton variant="unstyled"
                   type="button"
                   className="border-0 bg-none size-11 grid place-items-center rounded-md hover:bg-admin-paper justify-center p-[8px_0] gap-1.75 text-[0.8125rem]! text-admin-error disabled:text-admin-muted disabled:opacity-35"
                   aria-label={t.deleteSection(nameOf(entry))}
                   title={reason}
                   aria-description={reason}
                   disabled={Boolean(reason)}
-                  onClick={() => {
-                    if (!reason && window.confirm(t.confirmDeleteSection(nameOf(entry))))
-                      onChange(categories.filter((_, i) => i !== index));
-                  }}
+                  action={t.deleteSection(nameOf(entry))}
+                  consequence={t.confirmDeleteSection(nameOf(entry))}
+                  onConfirm={() => onChange(categories.filter(row => row.id !== entry.id))}
                 >
                   <Trash2 size={16} />
-                </Button>
+                </ConfirmButton>
               </div>
               {held && <p className="order-first text-sm text-admin-attention-ink">{reason}</p>}
             </section>

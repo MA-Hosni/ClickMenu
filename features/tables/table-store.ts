@@ -73,12 +73,12 @@ export function createRestaurantTableStore(): RestaurantTableStore {
       }).onConflictDoNothing().returning({ id: restaurantTables.id });
       return Boolean(inserted);
     },
-    async update(id: string, changes: TableChanges, updatedAt: number, expectedStatus?: RestaurantTable["qrStatus"]) {
+    async update(id: string, changes: TableChanges, updatedAt: number, expectedStatus?: RestaurantTable["qrStatus"], version?: number) {
       if (changes.qrStatus === "inactive") {
         return withDatabaseTransaction(async tx => {
-          const [row] = await tx.select({ status: restaurantTables.qrStatus }).from(restaurantTables)
+          const [row] = await tx.select({ status: restaurantTables.qrStatus, version: restaurantTables.qrVersion }).from(restaurantTables)
             .where(eq(restaurantTables.id, id)).for("update");
-          if (!row || (expectedStatus && row.status !== expectedStatus)) return false;
+          if (!row || (version !== undefined && version !== row.version) || (expectedStatus && row.status !== expectedStatus)) return false;
           const [occupied] = await tx.select({ id: visitTables.id }).from(visitTables)
             .where(and(eq(visitTables.tableId, id), isNull(visitTables.releasedAt)));
           if (occupied) return false;
@@ -91,12 +91,13 @@ export function createRestaurantTableStore(): RestaurantTableStore {
         .set({ ...changes, updatedAt })
         .where(and(
           eq(restaurantTables.id, id),
+          ...(version !== undefined ? [eq(restaurantTables.qrVersion, version)] : []),
           ...(expectedStatus ? [eq(restaurantTables.qrStatus, expectedStatus)] : []),
         ))
         .returning({ id: restaurantTables.id });
       return Boolean(row);
     },
-    async deleteCredential(id: string, updatedAt: number) {
+    async deleteCredential(id: string, updatedAt: number, version?: number) {
       const [row] = await db
         .update(restaurantTables)
         .set({
@@ -110,6 +111,7 @@ export function createRestaurantTableStore(): RestaurantTableStore {
         .where(and(
           eq(restaurantTables.id, id),
           eq(restaurantTables.qrStatus, "inactive"),
+          ...(version !== undefined ? [eq(restaurantTables.qrVersion, version)] : []),
           sql`${restaurantTables.qrTokenHash} IS NOT NULL`,
         ))
         .returning({ id: restaurantTables.id });

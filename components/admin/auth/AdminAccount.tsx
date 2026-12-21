@@ -1,13 +1,13 @@
 "use client"
+import ConfirmButton from "../ConfirmButton";
 import { useState } from "react"
 import { ArrowUpRight, CircleUserRound } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useAdmin } from "@/features/admin/AdminProvider"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
 
 export default function AdminAccount() {
-  const { user, signOut, t, uiLanguage, catalog, saving, loading } = useAdmin()
+  const { user, dirty, signOut, t, uiLanguage, catalog, saving, loading } = useAdmin()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -50,9 +50,9 @@ export default function AdminAccount() {
           <ArrowUpRight size={16} aria-hidden />
         </a>
         {failed && <p role="alert">{t.shell.logoutFailed}</p>}
-        <Button variant="outline" className="min-h-11" disabled={busy || saving || loading} onClick={logout}>
+        <ConfirmButton variant="outline" className="min-h-11" disabled={busy || saving || loading} requiredConfirmation={dirty} action={t.signOut} consequence={t.confirmSignOut} onConfirm={logout}>
           {t.signOut}
-        </Button>
+        </ConfirmButton>
       </DialogContent>
     </Dialog>
   )

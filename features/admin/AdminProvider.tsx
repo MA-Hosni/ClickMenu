@@ -350,7 +350,6 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (saveInProgress.current) return false;
-    if (dirty && !window.confirm(t.confirmSignOut)) return false;
     try {
       const response = await fetch("/api/auth/signout", { method: "POST" });
       if (!response.ok) return;
@@ -364,7 +363,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     } catch {
       return;
     }
-  }, [dirty, ordering, replaceCatalog, t]);
+  }, [ordering, replaceCatalog]);
 
   const value = useMemo(
     () => ({

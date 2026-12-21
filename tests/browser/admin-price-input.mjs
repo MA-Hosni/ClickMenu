@@ -84,11 +84,11 @@ try {
   await extras.fill("1,5");
   await button("Save changes").click();
   await expect(extras).toHaveAccessibleDescription(/decimal point/);
-  page.once("dialog", dialog => dialog.dismiss());
   await button("Retry loading").click();
+  await page.keyboard.press("Escape")
   await expect(extras).toHaveValue("1,5");
-  page.once("dialog", dialog => dialog.accept());
   await button("Retry loading").click();
+  await page.getByRole("dialog").last().getByRole("button").last().click()
   await button("Edit").first().click();
   await expect(extras).toHaveValue("0");
   await extras.fill("0.0001");

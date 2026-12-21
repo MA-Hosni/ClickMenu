@@ -1,5 +1,7 @@
 "use client";
 
+import ConfirmButton from "../ConfirmButton";
+import { tableCardPdf } from "./tableCardPdf";
 import { useRef, useState } from "react";
 import { Check, Copy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,15 +47,50 @@ function Management() {
   const opener = useRef<HTMLButtonElement>(null);
   const savedTab = useRef<HTMLButtonElement>(null);
 
-  function downloadQr() {
-    if (!currentQrSvg || !selectedQr) return;
-    const objectUrl = URL.createObjectURL(new Blob([currentQrSvg], { type: "image/svg+xml;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = objectUrl;
-    link.download = `${selectedQr.label.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "table"}-qr.svg`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  const [exporting, setExporting] = useState(false);
+  const [exportFailed, setExportFailed] = useState(false);
+  async function downloadQr(format: "svg" | "pdf") {
+    if (!currentQrSvg || !selectedQr || exporting) return;
+    setExporting(true);
+    setExportFailed(false);
+    try {
+      const blob = format === "svg"
+        ? new Blob([currentQrSvg], { type: "image/svg+xml;charset=utf-8" })
+        : await tableCardPdf(selectedQr.url, saved.settings.name,
+          t.dineInOrderTableLabel + " " + selectedQr.label, t.scanMenu, t.scanHelp, language === "ar");
+      const link = document.createElement("a");
+      const objectUrl = URL.createObjectURL(blob);
+      link.href = objectUrl;
+      const slug = selectedQr.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      link.download = (slug || "table") + "-qr." + format;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+    } catch {
+      setExportFailed(true);
+    } finally {
+      setExporting(false);
+    }
   }
+  const controls = (
+    <>
+      <Button className="h-auto min-h-11 whitespace-normal" variant="outline" disabled={!currentQrSvg || exporting} onClick={() => downloadQr("svg")}>{t.downloadTableQr}</Button>
+      <Button className="h-auto min-h-11 whitespace-normal" disabled={!currentQrSvg || exporting} onClick={() => downloadQr("pdf")}>{exporting ? t.qrPreparing : t.downloadPdf}</Button>
+      {exportFailed && <p role="alert" className="text-admin-error">{t.exportFailed}</p>}
+    </>
+  );
+  const preview = selectedQr && (
+    <div className="grid w-full min-w-0 max-w-sm grid-cols-1 justify-items-center gap-3 border border-admin-line bg-white px-4 py-7 text-center text-[#252b20] [overflow-wrap:anywhere]" data-table-qr-card>
+      <strong className="text-lg">{saved.settings.name}</strong>
+      <span className="h-0.5 w-10 bg-[#53623a]" />
+      <h3 className="font-sans text-2xl font-bold tracking-normal">{t.dineInOrderTableLabel} <bdi>{selectedQr.label}</bdi></h3>
+      <div className="w-full max-w-72 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full" data-table-qr-code role="img" aria-label={t.tableQrAlt}>
+        {currentQrSvg ? <div dangerouslySetInnerHTML={{ __html: currentQrSvg }} /> : <span role="status">{t.qrPreparing}</span>}
+      </div>
+      <strong className="text-xl text-[#53623a]">{t.scanMenu}</strong>
+      <span className="text-sm">{t.scanHelp}</span>
+      <small className="mt-3 text-[#53623a]">ClickMenu</small>
+    </div>
+  );
   async function copyQrUrl() {
     if (!selectedQr) return;
     try {
@@ -67,6 +104,7 @@ function Management() {
   return (
     <section className="min-w-0 [overflow-wrap:anywhere]">
       <p className="text-sm bg-admin-notice-bg rounded-[6px] px-4 py-3.5 leading-[1.6] mb-6">{t.qrRecoveryHelp}</p>
+      {saving && <p role="status" className="mb-4 text-sm text-admin-muted">{t.saving}</p>}
       {loadFailed && (
         <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md bg-admin-error-bg px-4 py-3 text-sm text-admin-error">
           <span>{t.tablesLoadError}</span>
@@ -116,18 +154,11 @@ function Management() {
               </form>
               {selectedQr && <div className="mt-6 flex flex-wrap items-center gap-3">
                 <span dir="ltr" className="min-w-0 basis-full select-all text-sm leading-5 text-admin-muted [overflow-wrap:anywhere]">{selectedQr.url}</span>
-                <Button variant="unstyled" className="rounded-md border border-admin-control bg-admin-surface px-3 py-2 text-sm hover:bg-admin-panel" type="button" disabled={!currentQrSvg} onClick={downloadQr}>{t.downloadTableQr}</Button>
-                <Button variant="unstyled" className="rounded-md bg-admin-ink px-3 py-2 text-sm text-admin-on-ink hover:bg-admin-ink-hover" type="button" disabled={!currentQrSvg} onClick={() => window.print()}>{t.printTableQr}</Button>
+                {controls}
               </div>}
             </div>
             <div className="grid min-w-0 grid-cols-1 justify-items-center content-center gap-4 rounded-lg bg-admin-panel p-3 sm:min-h-[28rem] sm:p-6" data-table-qr-section aria-label={t.tableQrReady}>
-              {selectedQr ? <div className="grid min-w-0 w-full max-w-80 grid-cols-1 [overflow-wrap:anywhere] justify-items-center gap-3 border border-admin-line bg-admin-surface px-4 py-6 text-center sm:px-7 text-admin-ink shadow-sm" data-table-qr-card>
-                <strong className="font-serif text-lg">{saved.settings.name}</strong>
-                <span className="text-sm text-admin-muted">{t.tableQrReady}</span>
-                <h3 className="font-sans text-xl font-semibold tracking-normal">{selectedQr.label}</h3>
-                <div className="w-full max-w-[15rem] [&_svg]:block [&_svg]:h-auto [&_svg]:w-full" data-table-qr-code aria-label={t.tableQrAlt}>{currentQrSvg ? <div dangerouslySetInnerHTML={{ __html: currentQrSvg }} /> : <span role="status">{t.qrPreparing}</span>}</div>
-                <span className="text-xs text-admin-muted">{selectedQr.recovered ? t.qrRecoveredLabel : t.qrNewLabel}</span>
-              </div> : <div className="max-w-xs py-8 text-center">
+              {preview ?? <div className="max-w-xs py-8 text-center">
                 <div className="mx-auto mb-5 grid size-16 place-items-center border border-admin-control bg-admin-surface text-admin-muted" aria-hidden="true"><span className="text-3xl">▦</span></div>
                 <h3 className="font-sans text-lg font-semibold tracking-normal">{t.qrPreviewTitle}</h3>
                 <p className="mt-2 text-sm leading-6 text-admin-muted">{t.qrPreviewIntro}</p>
@@ -183,41 +214,45 @@ function Management() {
               <div className="flex flex-wrap items-center gap-2">
                 {table.qrStatus === "active" ? (
                   <>
-                    <Button variant="unstyled"
+                    <ConfirmButton variant="unstyled"
                       className="inline-flex items-center gap-1.75 border-0 bg-transparent py-2 text-admin-ink text-sm hover:underline"
                       type="button"
                       disabled={saving || Boolean(pendingRotation)}
-                      onClick={() => { if (window.confirm(t.service.deactivate)) void updateTable(table, { isActive: false }); }}
+                      revision={table.qrVersion} action={t.deactivateTable} subject={table.label}
+                      consequence={t.service.deactivate} onConfirm={() => void updateTable(table, { isActive: false })}
                     >
                       {t.deactivateTable}
-                    </Button>
-                    <Button variant="unstyled"
+                    </ConfirmButton>
+                    <ConfirmButton variant="unstyled"
                       className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-sm font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
                       type="button"
                       disabled={saving || Boolean(pendingRotation)}
-                      onClick={(event) => { opener.current = event.currentTarget; void rotateQr(table); }}
+                      revision={table.qrVersion} action={t.rotateTableQr} subject={table.label}
+                      consequence={t.rotateTableWarning} onConfirm={trigger => { opener.current = trigger; void rotateQr(table); }}
                     >
                       {t.rotateTableQr}
-                    </Button>
+                    </ConfirmButton>
                   </>
                 ) : table.qrStatus === "inactive" ? (
                   <>
-                    <Button variant="unstyled"
+                    <ConfirmButton variant="unstyled"
                       className="inline-flex items-center gap-1.75 border-0 bg-transparent py-2 text-admin-ink text-sm hover:underline"
                       type="button"
                       disabled={saving || Boolean(pendingRotation)}
-                      onClick={(event) => { opener.current = event.currentTarget; void activateTable(table); }}
+                      revision={table.qrVersion} action={t.activateTable} subject={table.label}
+                      consequence={t.activateTableQrWarning} onConfirm={trigger => { opener.current = trigger; void activateTable(table); }}
                     >
                       {t.activateTable}
-                    </Button>
-                    <Button variant="unstyled"
+                    </ConfirmButton>
+                    <ConfirmButton variant="unstyled"
                       className="inline-flex items-center gap-1.75 border-0 bg-transparent py-2 text-admin-ink text-sm hover:underline"
                       type="button"
                       disabled={saving || Boolean(pendingRotation)}
-                      onClick={() => void deleteQr(table)}
+                      revision={table.qrVersion} action={t.deleteTableQr} subject={table.label}
+                      consequence={t.deleteTableQrWarning} onConfirm={() => void deleteQr(table)}
                     >
                       {t.deleteTableQr}
-                    </Button>
+                    </ConfirmButton>
                   </>
                 ) : (
                   <Button variant="unstyled"
@@ -265,15 +300,7 @@ function Management() {
               <SheetClose render={<Button variant="outline" size="icon" className="size-11 shrink-0" aria-label={t.closeQrDrawer}><X size={18} aria-hidden="true" /></Button>} />
             </SheetHeader>
             <div className="grid grid-cols-1 justify-items-center gap-4 px-4 py-5 sm:px-6">
-              <div className="grid min-w-0 w-full max-w-80 grid-cols-1 [overflow-wrap:anywhere] justify-items-center gap-3 border border-admin-line bg-white px-7 py-7 text-center text-[#252b20]" data-table-qr-card>
-                <strong className="font-serif text-lg">{saved.settings.name}</strong>
-                <span className="text-sm">{t.tableQrReady}</span>
-                <h2 className="font-sans text-xl font-semibold tracking-normal">{selectedQr.label}</h2>
-                <div className="w-full max-w-[15rem] [&_svg]:block [&_svg]:h-auto [&_svg]:w-full" data-table-qr-code role="img" aria-label={t.tableQrAlt}>
-                  {currentQrSvg ? <div dangerouslySetInnerHTML={{ __html: currentQrSvg }} /> : <span role="status">{t.qrPreparing}</span>}
-                </div>
-                <span className="text-xs">{selectedQr.recovered ? t.qrRecoveredLabel : t.qrNewLabel}</span>
-              </div>
+              {preview}
               <div className="w-full">
                 <label htmlFor="table-qr-url" className="mb-2 block text-sm font-medium">{t.tableQrUrlLabel}</label>
                 <div className="flex min-w-0 rounded-md border border-admin-control bg-admin-surface">
@@ -283,8 +310,7 @@ function Management() {
                 <p className="mt-1 text-sm text-admin-muted" role="status">{copied ? t.copiedQrUrl : ""}</p>
               </div>
               <div className="flex w-full flex-wrap justify-center gap-2">
-                <Button variant="default" type="button" onClick={downloadQr} disabled={!currentQrSvg}>{t.downloadTableQr}</Button>
-                <Button variant="outline" type="button" onClick={() => window.print()} disabled={!currentQrSvg}>{t.printTableQr}</Button>
+                {controls}
                 <Button variant="outline" type="button" onClick={() => void copyQrUrl()}>{copied ? t.copiedQrUrl : t.copyQrUrl}</Button>
               </div>
             </div>

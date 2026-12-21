@@ -208,6 +208,21 @@ describe("restaurant table management", () => {
     await assert.rejects(operations.create("x".repeat(41)), TableLabelError);
   });
 
+  it("activates with one conditional rotation and never restores the old token", async () => {
+    const store = memoryStore();
+    const operations = operationsFor(store);
+    const first = await operations.create("Patio");
+    const old = new URL(first.url).pathname.split("/").at(-1);
+    await assert.rejects(operations.rotate(id, rotationId, 1, true), /changed/u);
+    await operations.update(id, { isActive: false });
+    await assert.rejects(operations.rotate(id, rotationId, 1), /changed/u);
+    const result = await operations.rotate(id, rotationId, 1, true);
+    assert.equal(await operations.resolve(old), null);
+    assert.equal(result.qrVersion, 2);
+    assert.equal((await operations.rotate(id, rotationId, 1, true)).url, result.url);
+    assert.equal((await operations.recover(id)).url, result.url);
+  });
+
   it("restores an inactive token when activated and invalidates it when rotated", async () => {
     const store = memoryStore();
     const tokens = [deterministicToken(5), deterministicToken(6)];
@@ -665,8 +680,9 @@ describe("QR lifecycle migration and admin controls", () => {
     assert.match(page, /table\.qrStatus === "inactive"[\s\S]*?t\.activateTable[\s\S]*?t\.deleteTableQr/u);
     assert.match(page, /t\.generateTableQr/u);
     assert.doesNotMatch(page, /isActive \? t\.deactivateTable : t\.activateTable/u);
-    assert.match(workflow, /table\.qrStatus !== "inactive" \|\| !window\.confirm\(t\.deleteTableQrWarning\)/u);
-    assert.ok(workflow.indexOf("window.confirm(t.deleteTableQrWarning)") < workflow.indexOf('method: "DELETE"'));
+    assert.match(workflow, /table\.qrStatus !== "inactive"\) return;/u);
+    assert.match(page, /consequence=\{t\.deleteTableQrWarning\} onConfirm=\{\(\) => void deleteQr\(table\)\}/u);
+    assert.doesNotMatch(page + workflow, /window\.confirm/u);
   });
 });
 

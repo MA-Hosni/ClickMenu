@@ -100,6 +100,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
       options: [],
     };
     updateCatalog((current) => ({ ...current, items: [...current.items, item] }));
+    setDiscarded(false);
     setEditing({ id: item.id, original: null, revision: saved.revision, prices: new Map() });
     clearNotice();
   }
@@ -112,6 +113,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
   const restoreItem = restoreOpeningDraft ? editing.original : savedItem;
   const missingCategory = !!restoreItem && !catalog.categories.some(entry => entry.id === restoreItem.category);
 
+  const [discarded, setDiscarded] = useState(false);
   function discardDish() {
     if (!editing || missingCategory) return;
     const { id } = editing;
@@ -137,6 +139,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
     }));
     setPhotoDraft(id, openingPhoto?.committedImageId ? undefined : openingPhoto);
     restoreDishPrices(id, restoreOpeningDraft ? editing.prices : new Map());
+    setDiscarded(true);
     setEditing(null);
   }
 
@@ -180,6 +183,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
         {!saveUncertain && <TndPriceReview />}
       </div>
       <TabsContent value="products" keepMounted ref={products}>
+        {!selected && discarded && <p role="status" className="my-3 text-sm text-admin-muted">{t.discardedDish}</p>}
         {selected && editing ? (
           <MenuItemEditor removesDish={!restoreItem} key={selected.id} item={selected} onBack={finish} onDiscard={missingCategory ? undefined : discardDish} />
         ) : (
@@ -206,6 +210,7 @@ function MenuWorkspace({ categoriesFirst }: { categoriesFirst: boolean }) {
               const item = catalog.items.find((row) => row.id === id);
               if (!item) return;
               setOutside(false);
+              setDiscarded(false);
               setEditing({
                 id,
                 original: item,
