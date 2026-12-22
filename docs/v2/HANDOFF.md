@@ -1,12 +1,12 @@
 # Start here | ClickMenu MVP
 
-## Live checkpoint
+## Environment configuration
 
 **22 December 2026 · Owner-approved environment simplification.** Based on main c4c24d2 (#84 merged, push CI successful). #85 remains separate. Development now uses the [shared Neon configuration](../ENVIRONMENT.md). Local writes can affect live resources. No deployment, production migration or hosted configuration change was made.
 
 Windows Node 26.13.1 passed fresh npm ci, dev/start liveness with synthetic Neon URLs, lint, typecheck, production build, 580 unit tests and six disposable PostgreSQL suites. The Linux-only password bootstrap was skipped on Windows. A separate interactive Windows check initialized one administrator on disposable PostgreSQL 17. After a Windows fixture file read failed, a clean install passed all 463 Chrome checkout tests. Smoke passed 5, isolated health passed 1 and the continuous visit passed with public SITE_URL and Vercel ingress settings. Live provider connectivity was not tested. Next action is independent review of this branch and its CI before merge. Existing rollout and owner checks remain separate.
 
-### Previous product checkpoint
+## Live checkpoint
 
 **Pre-M07 Batch D · D-01 through D-03 independently accepted at f2a78cc. Await independent final review of [D-04 owner reopening](pre-m07-d/README.md#d-04--reopening-an-edited-catalog) on draft [#84](https://github.com/MA-Hosni/ClickMenu/pull/84). Isolate incompatible catalog writers before any rollout. The corrected client detects a lossy acknowledgement but cannot reverse an old server write.** Batch C merged through [#83](https://github.com/MA-Hosni/ClickMenu/pull/83) at 4a8d803. The owner accepted the archive correction, visual evidence, digital QR decision and scenario reconciliation. [Archive comparison](pre-m07-c/README.md) covers the clipped French and English hints, full accessible names and RTL. [Batch B](pre-m07-b/CORRECTIONS.md) was independently accepted and merged via [#82](https://github.com/MA-Hosni/ClickMenu/pull/82) at `764eeefa9692d136662fc78ebbf256e09e1d32a6`. [Both main jobs passed](https://github.com/MA-Hosni/ClickMenu/actions/runs/50490568615). The synchronized 767 ms and 568 ms p95 misses are accepted local stress exceptions only. [A1](pre-m07-a1/README.md) merged in #81 at b3854bc.
 
