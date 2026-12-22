@@ -17,7 +17,10 @@ export function clientIp(request: Request): string {
   }
   const identity = resolveIngressClientIdentity(request, {
     environment: process.env.NODE_ENV,
-    trustedHeader: process.env.TRUSTED_CLIENT_IP_HEADER,
+    // Direct next dev requests have no trusted platform proxy.
+    trustedHeader: process.env.NODE_ENV === "development" && process.env.TRUSTED_INGRESS_MODE
+      ? undefined
+      : process.env.TRUSTED_CLIENT_IP_HEADER,
   });
   if (!identity)
     throw new ApiError("Rate limiting is unavailable for this request.", 503);

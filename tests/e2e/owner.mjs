@@ -10,7 +10,6 @@ import { fileURLToPath } from "node:url"
 import { chromium, expect } from "@playwright/test"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
-import { verifyDevelopmentDatabase } from "../../scripts/development-database-guard.mjs"
 import { command, disposablePostgres, visitDatabase } from "./lifecycle.mjs"
 import "../support/register-types.mjs"
 import { createServer as httpServer } from "node:http"
@@ -495,7 +494,6 @@ async function start(url) {
     NEXT_TELEMETRY_DISABLED: "1",
     DATABASE_DRIVER: "postgres",
     DATABASE_URL: url,
-    CLICKMENU_V2_ENABLED: "true",
     DINE_IN_ORDER_INTAKE_ENABLED: "true",
     ORDER_TRACKING_RECOVERY_KEY: key(),
     TABLE_QR_RECOVERY_KEY: key(),
@@ -522,7 +520,9 @@ async function start(url) {
     "ComSpec",
   ])
     if (process.env[k]) env[k] = process.env[k]
-  assert.ok(verifyDevelopmentDatabase(env).ok)
+  assert.equal(env.DATABASE_DRIVER, "postgres")
+  assert.equal(env.DATABASE_URL, url)
+  assert.equal(env.DATABASE_URL_POOLED, undefined)
   signal.throwIfAborted()
   const next = path.join(root, "node_modules/next/dist/bin/next")
   if (production) {

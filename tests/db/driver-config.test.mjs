@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
+import pg from "pg";
 import { createRequire } from "node:module";
 import { describe, it } from "node:test";
 import "../support/register-types.mjs";
 
 const requireTs = createRequire(import.meta.url);
-const { resolveDatabaseDriver } = requireTs("../../db/driver-config.ts");
-const { resolveDatabaseRuntimeConfiguration } = requireTs("../../db/runtime-config.ts");
+const { resolveDatabaseDriver, resolveDatabaseRuntimeConfiguration, verifiedConnectionString } = requireTs("../../db/driver-config.ts");
 
 describe("database driver configuration", () => {
   it("preserves Neon as the default and uses the pooled Neon URL", () => {
@@ -46,4 +46,22 @@ describe("database driver configuration", () => {
       DATABASE_DRIVER: "",
     }), /DATABASE_URL_POOLED/u);
   });
+});
+
+it("accepts remote Neon in development and pins pg TLS verification", () => {
+  const credentials = "postgresql://user:p&sslmode=require&ss@localhost/menu";
+  assert.equal(verifiedConnectionString(credentials), credentials);
+  const base = "postgresql://user:p%40ss@ep-example-pooler.eu.aws.neon.tech/menu?";
+  for (const mode of ["prefer", "require", "verify-ca", "verify-full"]) {
+    const url = base + "sslmode=" + mode + "&channel_binding=require";
+    const expected = base + "sslmode=verify-full&channel_binding=require";
+    assert.equal(verifiedConnectionString(url), expected);
+    const client = new pg.Client({ connectionString: verifiedConnectionString(url) });
+    assert.ok(client.ssl);
+    assert.notEqual(client.ssl.rejectUnauthorized, false);
+    assert.equal(client.ssl.checkServerIdentity, undefined);
+    assert.deepEqual(resolveDatabaseRuntimeConfiguration({
+      NODE_ENV: "development", DATABASE_URL_POOLED: url,
+    }), { driver: "neon", connectionString: expected });
+  }
 });

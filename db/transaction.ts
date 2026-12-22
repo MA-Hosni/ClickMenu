@@ -6,7 +6,7 @@ import { drizzle as drizzleNeon } from "drizzle-orm/neon-serverless";
 import { Pool as PostgresPool, type PoolClient as PostgresPoolClient } from "pg";
 import { drizzle as drizzlePostgres } from "drizzle-orm/node-postgres";
 import { relations } from "./relational-schema";
-import { resolveDatabaseRuntimeConfiguration } from "./runtime-config";
+import { resolveDatabaseRuntimeConfiguration } from "./driver-config";
 import { closePool, getOrCreatePool } from "./pool";
 
 type NeonTransactionDatabase = ReturnType<typeof createNeonTransactionDatabase>;

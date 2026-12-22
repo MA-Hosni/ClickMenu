@@ -8,7 +8,7 @@ Rechecked the local H1 decision report, configuration register, database review 
 
 | ID and original concern | Current evidence and removal risk | Decision and remaining dependency |
 |---|---|---|
-| H1-01 environment selection | scripts/verify-development-database.mjs uses Next development expansion. The guard checks effective driver targets. Removing it risks writing to a different database. | Already resolved in H3. Keep loopback defaults and explicit remote authorization. |
+| H1-01 environment selection | Superseded by shared Neon development. See [environment configuration](../../ENVIRONMENT.md). | Test isolation remains required. |
 | H1-02 destructive image reset | No standalone reset script or package command remains. Scheduled cleanup still needs object ownership, retries and capacity accounting. | Already resolved in H3. Any resource reset requires separate owner approval and target verification. |
 | H1-03 environment inventory | tests/scripts/env-example.test.mjs checked only missing entries. An extra documented option could escape review. | Safe to simplify now. Compare both sets exactly, including managed names. Still require exactly two active assignments. |
 | H1-04 version selection | app/admin/layout.tsx uses real provider configuration. tests/integration/ownership.mjs exercises ignored historical values. The local owner runner still supplies an inert value. Removing the independent intake or ownership checks would expose checkout. | Already resolved in H2A. Leave owner tools alone. Follow the [mixed-build cutover](../../DEPLOYMENT_AND_RUNBOOK.md#pre-launch-visit-cart-cutover) before switching builds. |

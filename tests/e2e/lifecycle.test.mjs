@@ -132,7 +132,7 @@ for (const mode of ["interrupt", "deadline", "leased shutdown"]) {
       const db = visitDatabase(
         "postgresql://fixture@127.0.0.1:" +
           server.address().port +
-          "/fixture?sslmode=disable",
+          "/fixture",
         control.signal,
         200
       )
@@ -192,3 +192,8 @@ for (const mode of ["sync", "async", "timeout"]) {
     }
   )
 }
+
+test("fixture connections reject remote targets and query overrides before acquiring a pool", () => {
+  for (const url of ["postgresql://host.invalid:5432/menu", "postgresql://127.0.0.1:1234/menu?host=host.invalid"])
+    assert.throws(() => visitDatabase(url, new AbortController().signal), /disposable loopback/)
+})
