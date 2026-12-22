@@ -121,7 +121,6 @@ try {
     });
   });
   const baseURL = `http://127.0.0.1:${port}`;
-  safeEnvironment.DINE_IN_ORDER_INTAKE_ENABLED = "true";
   safeEnvironment.PORT = String(port);
   failIfInterrupted();
   const server = spawnOwned(process.execPath, [

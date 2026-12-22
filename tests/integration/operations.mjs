@@ -21,14 +21,14 @@ async function read(route, staff, params) {
   return response.json()
 }
 
-export async function checkSettings({ query, staff, counter, key, post, observe, send, config }) {
+export async function checkSettings({ query, staff, counter, key, post, observe, send }) {
   const change = (enabled, revision, id = key(), cookie = staff) =>
     post(settings.POST, { enabled, expectedRevision: String(revision) }, cookie, id)
   for (const route of routes) assert.equal((await get(route, "")).status, 401)
   assert.equal((await change(true, 1, key(), "")).status, 401)
   assert.equal((await post(settings.POST, { enabled: true, expectedRevision: "1", mode: "open" }, staff)).status, 400)
   const state = () => read(settings, staff)
-  assert.deepEqual(await state(), { revision: null, savedEnabled: false, deploymentEnabled: true, effectiveEnabled: false })
+  assert.deepEqual(await state(), { revision: "0", savedEnabled: false, effectiveEnabled: false })
   const phone = await observe()
   assert.equal(phone.orderingEnabled, false)
   assert.equal("savedEnabled" in phone, false)
@@ -44,12 +44,11 @@ export async function checkSettings({ query, staff, counter, key, post, observe,
   const snapshot = async () => (await query("SELECT * FROM restaurant_settings")).rows
   assert.deepEqual(await snapshot(), [])
   const init = readFileSync("scripts/initialize-restaurant-settings.sql", "utf8")
-  const other = new pg.Client(config)
-  await other.connect()
-  try {
-    const results = await Promise.all([query(init), other.query(init)])
-    assert.deepEqual(results.map(r => r.rowCount).sort(), [0, 1])
-  } finally { await other.end() }
+  assert.equal((await change(true, 0, key(), "")).status, 401)
+  const attempts = await Promise.all([change(false, 0), change(false, 0, key(), counter)])
+  assert.deepEqual(attempts.map(r => r.status).sort(), [200, 409])
+  assert.equal((await change(true, 0)).status, 409)
+  assert.equal((await query(init)).rowCount, 0)
   assert.deepEqual(await snapshot(), [{ id: 1, revision: "1", mode: "closed", timezone: "Africa/Tunis",
     thresholds: {}, assistance_policy: {}, limits: {} }])
   assert.equal((await send(phone)).status, 503)
@@ -74,13 +73,10 @@ export async function checkSettings({ query, staff, counter, key, post, observe,
   assert.equal((await unavailable.json()).code, "table_unavailable")
   assert.equal((await query(init)).rowCount, 0)
   assert.deepEqual(await snapshot(), [{ ...before, mode: "open", revision: "2" }])
-  assert.equal((await query("SELECT * FROM activity_events WHERE action='staff.ordering'")).rowCount, 1)
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "false"
-  assert.deepEqual(await state(), { revision: "2", savedEnabled: true, deploymentEnabled: false, effectiveEnabled: false })
-  assert.equal((await observe()).orderingEnabled, false)
-  assert.equal((await send(phone)).status, 503)
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true"
-  console.log("PASS missing, closed, concurrent provisioning, switch CAS, replay and deployment gate")
+  assert.equal((await query("SELECT * FROM activity_events WHERE action='staff.ordering'")).rowCount, 2)
+  assert.deepEqual(await state(), { revision: "2", savedEnabled: true, effectiveEnabled: true })
+  assert.equal((await observe()).orderingEnabled, true)
+  console.log("PASS default pause, concurrent admin initialization, switch CAS and replay")
   return {
     change, state,
     async expired() {
@@ -279,9 +275,6 @@ export async function checkSwitchRaces({ control, query, staff, post, tables, ch
   assert.equal((await tracked.json()).status,"pending")
   assert.equal((await submit(owner.claim)).status,503)
   assert.deepEqual(await (await submit(claim,id)).json(),receipt)
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "false"
-  assert.deepEqual(await (await submit(claim,id)).json(),receipt)
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true"
   assert.equal((await change(true,5)).status,200)
   const second = await submit(owner.claim)
   assert.equal(second.status,201)
@@ -293,9 +286,8 @@ export async function checkSwitchRaces({ control, query, staff, post, tables, ch
   assert.equal((await refused.json()).code,"ordering_disabled")
   assert.equal((await current()).session.count,2)
   assert.equal((await state()).revision,"7")
-  // Continue serving the visit even if the deployment blocks new orders too.
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "false"
-  assert.equal((await state()).deploymentEnabled, false)
+  // Continue serving the visit while new orders are paused.
+  assert.equal((await state()).effectiveEnabled, false)
   const command = load("../../app/api/dine-in/session/route.ts").POST
   const act = fields => post(command,{tableToken,claim:owner.claim,...fields},cookie)
   assert.equal((await act({action:"request"})).status,200)
@@ -323,6 +315,5 @@ export async function checkSwitchRaces({ control, query, staff, post, tables, ch
   const past = await read(history,staff,{tableId:table.id,from:"2000-01-01",to:"2099-12-31"})
   assert.ok(past.sessions.some(row => row.visitId===review.visitId && row.outcome==="paid"))
   assert.equal((await state()).savedEnabled,false)
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true"
   console.log("PASS both switch races, recovery, staff outbox, rollback, blocked reclaim and continued service")
 }

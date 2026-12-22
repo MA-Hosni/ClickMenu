@@ -38,10 +38,10 @@ To stop delivery immediately disable the client key in Sentry, set SENTRY_ENABLE
 
 **No hosted action now.** Keep hosted intake and providers disabled. Apply these prerequisites to every local ordering rehearsal below.
 
-1. On disposable local PostgreSQL 17 now, or only during a separately approved owner-controlled M07 cutover, verify the intended database and the commercial baseline. Leave intake disabled. In a trusted SQL console run [initialize-restaurant-settings.sql](../scripts/initialize-restaurant-settings.sql) exactly once. A repeat is safe. This is an explicit operator script, outside migration and application startup.
-2. Verify with `SELECT id, revision, mode, timezone, thresholds, assistance_policy, limits FROM restaurant_settings WHERE id=1;`. A missing row becomes 1, revision 1, closed, Africa/Tunis with three empty JSON objects. Existing rows are untouched, including open ones. A no-row INSERT result means another initializer or prior configuration already supplied the row. Do not overwrite it.
-3. When separately authorized for session testing, sign in with a current staff session. Check [ordering settings](API_REFERENCE.md#get-and-post-apiadminsettingsordering) before changing anything. A null revision means provisioning is incomplete. Never enable intake as a side effect of provisioning. For a deliberate switch use the reviewed current revision and a fresh command key. On response loss replay those same inputs and key. On conflict reread before deciding. Confirm effectiveEnabled and rehearse a blocked cart, permitted checkout, retry and closing existing service.
-4. To pause new orders set the restaurant preference off with the current revision and verify. Allow service to finish and reconcile all unsettled visits and uncertain commands. Before reverting to an older build that lacks this gate, disable deployment intake and drain active visits. Preserve configuration, receipts and all history. Never use a schema downgrade or reset as a rollback.
+1. Install the commercial schema and provision the administrator. Missing restaurant settings mean paused. No separate SQL initialization is needed.
+2. Before enabling orders, inventory all deployments, local servers and tunnels sharing the commercial database. Every checkout-capable instance using that database follows the same saved mode. Stop or restrict unintended instances, or use disposable databases for them. Keep production credentials out of Preview and verify the target before restarting any instance. Pausing stops fresh submissions but does not reverse committed tickets.
+3. In the dashboard, open restaurant settings. Verify the saved mode and reviewed prices. Enable new orders only when ready. The first change creates settings using Africa/Tunis. Existing settings retain their timezone and other fields.
+4. Pause new orders before maintenance. Finish existing service and reconcile unsettled visits and uncertain commands. Recheck the saved mode before rolling back or replacing a deployment.
 
 ## Vercel release path
 
@@ -49,7 +49,7 @@ Read-only verification on 12 December 2026 found a Ready Git-triggered Productio
 
 ### M02 isolated rehearsal
 
-Keep hosted flags off. No new migration, key, provider setup or reset. For disposable local PostgreSQL 17 use the commercial baseline, initialized administrator, reviewed catalog, active QR and existing TABLE_QR_RECOVERY_KEY and ORDER_TRACKING_RECOVERY_KEY. Set DINE_IN_ORDER_INTAKE_ENABLED exactly true only for isolated session testing. REALTIME_ENABLED can stay false. The QR recovery key also derives a table-specific candidate authentication key. Keep keys stable across replicas and restarts. Key loss can require staff ownership reset and can break QR or tracking recovery.
+Keep hosted flags off. No new migration, key, provider setup or reset. For disposable local PostgreSQL 17 use the commercial baseline, initialized administrator, reviewed catalog, active QR and existing TABLE_QR_RECOVERY_KEY and ORDER_TRACKING_RECOVERY_KEY. Enable orders in the isolated dashboard. REALTIME_ENABLED can stay false. The QR recovery key also derives a table-specific candidate authentication key. Keep keys stable across replicas and restarts. Key loss can require staff ownership reset and can break QR or tracking recovery.
 
 Run npm run test:integration:schema with CLICKMENU_TEST_CHROME=1 and installed Chrome for the real cookie restart check. All database targets are disposable. The separate test:browser:checkout harness uses synthetic transport. Never mix visit and QR-only writers on a session database. Pause intake before rollback, isolate session data and restore only a compatible writer. Do not enable hosted sessions before the [owner cutover](v2/HANDOFF.md#owner-cutover-at-m07). For settlement and release use the M05 procedure below.
 
@@ -65,7 +65,7 @@ Use only the M04 disposable setup below with the commercial baseline. Keep hoste
 
 ### M04 isolated restaurant rehearsal
 
-Keep hosted intake and realtime off. Use the commercial baseline on disposable PostgreSQL 17, the M02 keys and bootstrap, an active QR, a reviewed test catalog and two staff logins. For isolated testing only set DINE_IN_ORDER_INTAKE_ENABLED to true. Start with REALTIME_ENABLED=false. Check new rounds, the bill request banner, confirmation, preparation, completion, reasoned cancellation and conflicting staff actions. Under the 14 December M04-B amendment, hide a reviewed dish, order another, restore the dish and order it without reviewing again. Verify unchanged review time and an unavailable selection error while hidden. An unapproved menu still needs human review. A dirty catalog still uses the normal save flow. A failed conflicting save leaves the local draft intact. Copy unsaved edits and keep original photo files before confirming reload. Reload replaces the draft with the saved catalog. Reapply the edits, verify availability and prices, then save and review the full menu.
+Keep hosted intake and realtime off. Use the commercial baseline on disposable PostgreSQL 17, the M02 keys and bootstrap, an active QR, a reviewed test catalog and two staff logins. Enable orders in the isolated dashboard. Start with REALTIME_ENABLED=false. Check new rounds, the bill request banner, confirmation, preparation, completion, reasoned cancellation and conflicting staff actions. Under the 14 December M04-B amendment, hide a reviewed dish, order another, restore the dish and order it without reviewing again. Verify unchanged review time and an unavailable selection error while hidden. An unapproved menu still needs human review. A dirty catalog still uses the normal save flow. A failed conflicting save leaves the local draft intact. Copy unsaved edits and keep original photo files before confirming reload. Reload replaces the draft with the saved catalog. Reapply the edits, verify availability and prices, then save and review the full menu.
 
 Run test:integration:schema with CLICKMENU_TEST_CHROME=1 and test:browser:checkout. The integration runner supplies synthetic provider configuration and intercepts publishing. No hosted provider needed. For any eventual authorized activation follow the I03 environment isolation instructions below. Successful commands return before provider delivery. If delivery stalls, inspect pending outbox attempts and leases and verify authorized reconciliation before retrying any business command. A lost connection uses the same staff scheduler at five seconds instead of sixty. Pause intake before rollback, retain the existing schema and all session and outbox data, and use a compatible session writer. Never replay staff actions from a stale board or use legacy PATCH to repair session records.
 
@@ -97,7 +97,7 @@ At continuous activity the baseline is 4,800 calls/hour, each with a counter ups
 
 Use one build per browser profile and origin. A previous visit tab can acknowledge a current checkout through the shared pending record while cleaning only its old cart. After a lost response the current cart could then offer submitted items again. A deliberately placed next round has a fresh key and could duplicate those items.
 
-1. Keep visitor ordering unavailable. Verify the deployment intake opt-in is absent or off before switching builds. Do not assume a restaurant pause alone protects another deployment.
+1. Keep visitor ordering unavailable. Verify the saved mode is closed before switching builds. Do not assume a restaurant pause alone protects another deployment.
 2. On the original build, finish or explicitly reconcile outstanding test operations against staff records. Preserve private tracking links and use only the original saved request for eligible recovery. If the outcome is uncertain, stop here. Do not clear site data or submit a replacement.
 3. Close every previously opened ClickMenu tab on participating devices. Stop the obsolete development and preview instances involved in the cutover. Do not mix old and current visit clients, even for a single QR.
 4. Start a fresh session on the canonical build in an isolated test profile. With authorized synthetic ordering, verify a fresh visit, acknowledgement and another round. Check that only new selections appear and staff see exactly the intended tickets.
@@ -110,10 +110,10 @@ Use a **new dedicated PostgreSQL 17 database** with an empty public schema and n
 1. Stop writers. Run one migrator at a time from the locked checkout. Require CONNECT, USAGE and CREATE on public, permission to create the ledger schema if required by Drizzle, PL/pgSQL access, and ownership or equivalent rights for DDL, indexes, constraints, triggers, functions, sequences and seed DML. Use a trusted search path with public current. Keep intake and external providers off.
 2. Use the selected driver's direct DATABASE_URL with `npm run db:migrate`. The repository config checks the target before migration. The check is a separate connection. Prevent concurrent DDL and target changes. Do not use push, custom configs, manual ledger edits or unguarded SQL. Programmatic test migrations are for newly created disposable databases only.
 3. Verify one entry for `20261218191950_commercial_baseline` in public.__drizzle_migrations, matching the committed LF SQL SHA-256. Repeat the command and check unchanged ledger and [installation inventory](v2/M06_H4.md). Before first setup only, confirm one empty catalog (id 1, revision zero, prices unreviewed), no restaurant settings or image capacity rows, four functions and 17 enabled application triggers. Stop on any mismatch, partial install or refusal. Investigate before retrying.
-4. Bootstrap the administrator, configure stable recovery keys, save and review the catalog, register tables and separately provision closed settings using the [owner procedure](#m06-c-owner-procedure-for-ordering). Verify protected access and both History sources. Enabling intake is a separate decision.
+4. Bootstrap the administrator, configure stable recovery keys, save and review the catalog, register tables and verify the paused state using the [owner procedure](#m06-c-owner-procedure-for-ordering). Verify protected access and both History sources. Enabling intake is a separate decision.
 5. For later releases append reviewed migrations and snapshots, rehearse against a populated disposable copy, verify the ledger prefix and backup recovery. Update footprint checks alongside any deliberate replacement. Never rewrite installed SQL. Before launch, revert code only with its matching database. The pinned five-stage source at `60471f521a7e04e12dfa48ab5a6fdbe3d4f75d87` can recreate the former environment on another empty target. Never downgrade a ledger or reset a live database.
 
-Before deploying any build, inspect the effective intake setting and restaurant preference. Remove stale intake opt-ins from unprepared deployments under separate owner authorization. Keep intake closed until readiness is independently verified. Never mix QR-only writers with visits. Roll back only to a compatible visit writer after pausing intake and reconciling uncertain commands. Preserve receipts and history. No reset or downgrade. See [release rehearsals](v2/ENGINEERING.md#m07-release-checklist).
+Check the saved ordering mode before deploying. Keep intake closed until readiness is independently verified. Never mix QR-only writers with visits. Roll back only to a compatible visit writer after pausing intake and reconciling uncertain commands. Preserve receipts and history. No reset or downgrade. See [release rehearsals](v2/ENGINEERING.md#m07-release-checklist).
 
 ### Neon migrations and environment separation
 
@@ -179,14 +179,13 @@ Start with [local setup](#local-postgresql-development). The table is a referenc
 | TRUSTED_ADDITIONAL_ORIGINS | Optional; blank by default | Comma-separated exact HTTPS mutation origins, for example restricted preview origins; wildcards are rejected |
 | TABLE_QR_RECOVERY_KEY | Required for table QR rotations | 32-byte base64 AES-256-GCM recovery key; server-side only |
 | ORDER_TRACKING_RECOVERY_KEY | Required for normalized order creation and retry recovery | Canonical padded Base64 encoding of 32 random bytes; server-side only |
-| DINE_IN_ORDER_INTAKE_ENABLED | Optional; defaults to disabled | Only exact lowercase `true` enables public dine-in order creation; server-side only |
 | AWS_ENDPOINT_URL_S3 | Required for image uploads | Neon S3-compatible endpoint |
 | S3_BUCKET | Optional, defaults to uploads | Private bucket for reads, writes and cleanup |
 | AWS_REGION | Optional; defaults to eu-central-1 | S3 signing region |
 | AWS_ACCESS_KEY_ID | Required for image uploads | Server-side object-storage access key |
 | AWS_SECRET_ACCESS_KEY | Required for image uploads | Server-side object-storage secret |
 
-With intake disabled, the customer checkout shows an unavailable state while menu browsing and cart building remain available. Enabling intake requires setting `DINE_IN_ORDER_INTAKE_ENABLED=true` and redeploying; this is the deliberate OPS-3 launch gate.
+With intake disabled, the customer checkout shows an unavailable state while menu browsing and cart building remain available. Enable new orders in the dashboard without redeploying.
 
 The application uses `S3_BUCKET` (default `uploads`). Existing metadata stores object keys only. Changing the bucket does not move existing objects. Keep it private; the app serves images through `/api/images/[id]` and never returns object keys or storage credentials. Do not configure bucket public access. Only server-side runtime environments need S3 credentials. `CRON_SECRET` is optional for manual administrator cleanup and required for the scheduled cleanup route; Vercel sends it as a Bearer token on scheduled requests.
 
@@ -202,7 +201,7 @@ Use the same application values as Vercel in an ignored root `.env`. See [enviro
 
 For isolated PostgreSQL use `DATABASE_DRIVER=postgres`, a direct `DATABASE_URL` and no pooled URL. Docker PostgreSQL 17 on loopback is optional. Follow the [baseline procedure](#application-schema-prerequisite) only on a verified fresh target. Legacy transfer and standalone reset are retired.
 
-For QR service retain both recovery keys, the saved ordering switch and the intake gate. Follow the [settings procedure](#m06-c-owner-procedure-for-ordering). QR links use the canonical SITE_URL. For private synthetic testing only, a loopback SITE_URL can target a local scanner. Keep intake disabled outside deliberately authorized environments.
+For QR service retain both recovery keys, the saved ordering switch. Follow the [settings procedure](#m06-c-owner-procedure-for-ordering). QR links use the canonical SITE_URL. For private synthetic testing only, a loopback SITE_URL can target a local scanner. Keep intake disabled outside deliberately authorized environments.
 
 The dish editor previews selected files locally. Done editing keeps the catalog draft. Discard dish edits restores the dish to its state when the editor opened, or removes a new unsaved dish. Save validates the draft, uploads staged photos and saves the catalog with their image IDs. Retrying after an ambiguous response reuses the staged keys and checks whether the catalog write committed. Restaurant admins receive generic upload failure guidance. Operators can inspect capacity in PostgreSQL.
 
@@ -244,7 +243,7 @@ Follow the [release checklist](v2/ENGINEERING.md#m07-release-checklist) and sepa
 4. From a trusted interactive terminal with the target environment's selected database configuration, run `npm run admin:password` to initialize the administrator credential. Neon uses `DATABASE_URL_POOLED`; local PostgreSQL uses `DATABASE_URL` with `DATABASE_DRIVER=postgres`. Use `-- --reset` only for an intentional reset; this increments the credential version and revokes all sessions.
 5. Set `SITE_URL` to the one canonical public origin. Production must use HTTPS and configure the trusted ingress contract below; local metadata retains its localhost default.
 6. Configure TABLE_QR_RECOVERY_KEY before enabling table QR rotation.
-7. Configure the same stable server-only `ORDER_TRACKING_RECOVERY_KEY` on every runtime instance before any normalized dine-in submissions. Keep `DINE_IN_ORDER_INTAKE_ENABLED` absent or set to `false`. The exact server-side value `true` is required for new orders; request data cannot change it. This switch remains disabled until checkout, tracking, staff processing, and operational review are complete.
+7. Configure the same stable server-only `ORDER_TRACKING_RECOVERY_KEY` on every runtime instance before any normalized dine-in submissions. Leave new orders paused in the dashboard during setup.
 8. Install with npm ci, run lint/tests/type-check/build, then deploy the production build with npm run start or a compatible Next.js runtime.
 
 Use an independently verified fresh database target and isolated private object storage. Follow the [owner cutover](v2/HANDOFF.md#owner-cutover-at-m07) for any separately authorized pre-commercial reset. Neither a new subscription nor a bucket purge is authorized. Verify the cleanup schedule and scoped secret in the deployed environment. Deletion remains eventual and browser caches retain the existing lifetime.
@@ -257,17 +256,17 @@ The selected driver's runtime URL is required during `db/index.ts` module initia
 
 Use a single compatible catalog writer build. Follow [Batch D writer isolation](v2/pre-m07-d/README.md#d-01--catalog-writers-and-contact-intent) before cutover or rollback. A pre-D server can discard contacts even at the current revision. Keep publication paused if incompatible writers can reach the database.
 
-An empty database does not receive generated menu data. Public `GET /api/catalog` and the storefront return a blank The Hood catalog with no categories or dishes; the authenticated admin catalog setup starts at revision 0. Sign in at `/admin/login`, create and save categories at `/admin/categories`, then create dishes at `/admin/menu`. Enter prices through the frontend price input (stored as integer units at scale 1,000); dish images are optional. There are no seed dishes or prices.
+An empty database does not receive generated menu data. Public `GET /api/catalog` and the storefront return a blank restaurant catalog with no categories or dishes; the authenticated admin catalog setup starts at revision 0. Sign in at `/admin/login`, create and save categories at `/admin/categories`, then create dishes at `/admin/menu`. Enter prices through the frontend price input (stored as integer units at scale 1,000); dish images are optional. There are no seed dishes or prices.
 
 Create each physical table in `/admin/tables` and use its generated QR code for that table. QR URLs contain opaque tokens, not table IDs. Rotating a QR token invalidates its previous token. Review the saved catalog revision using the TND price review control after checking its prices. Any subsequent full catalog save invalidates that review and requires review of the new exact revision. Empty catalogs cannot accept orders.
 
-Do not enable order intake as part of initial setup. The feature flag remains absent or `false`; with it disabled, fresh eligible submissions return 503 and do not persist an order. Authorized exact session retries can still return committed results. Checkout acceptance requires a deliberate server-side configuration change after the workflow has been reviewed.
+Do not enable order intake as part of initial setup. While paused, fresh eligible submissions return 503 and do not persist an order. Authorized exact session retries can still return committed results. Checkout acceptance requires an explicit dashboard action after the workflow has been reviewed.
 
 ## Operational checks
 
 - GET /api/health/live tests the application runtime without database or storage access.
 - GET /api/health/db requires the dedicated bearer credential. Expect 404 if disabled or unauthorized, 200 when ready and 503 on outage or timeout.
-- GET /api/catalog reads The Hood's singleton catalog; `shop` query parameters are ignored. Before initial setup it returns a blank catalog with no categories or dishes.
+- GET /api/catalog reads the restaurant's singleton catalog; `shop` query parameters are ignored. Before initial setup it returns a blank catalog with no categories or dishes.
 - /menu loads the singleton catalog after hydration; metadata lookup failure falls back to base metadata.
 - /api/admin/catalog, /api/admin/catalog/review, /api/admin/history, /api/admin/settlement, /api/admin/dine-in/orders (including /summary and /[id]), /api/admin/images, and /api/admin/tables (including /[id], /[id]/rotate, and /[id]/recover) require a valid singleton administrator session.
 - Production order submission and administrator sign-in depend on database connectivity and PostgreSQL-backed rate limits.

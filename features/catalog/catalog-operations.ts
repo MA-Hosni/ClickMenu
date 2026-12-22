@@ -1,5 +1,6 @@
 import "server-only";
 
+import { publicRestaurantName } from "./menu-data";
 import { randomUUID } from "node:crypto";
 import { ApiError } from "../../lib/api-security";
 import {
@@ -54,7 +55,9 @@ function toCatalog(row: StoredCatalog): Catalog {
     throw new CatalogValidationError("The saved catalog is not valid JSON.");
   }
   const catalog = upgradeStoredCatalog(parsed) as Catalog;
-  return validateCatalog({ ...catalog, revision: row.revision });
+  const validated = validateCatalog({ ...catalog, revision: row.revision });
+  validated.settings.name = publicRestaurantName(row.revision, validated.settings.name);
+  return validated;
 }
 
 function reviewState(row: StoredCatalog | null): CatalogReviewState {

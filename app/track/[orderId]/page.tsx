@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import CustomerOrderTracking from "../../../components/customer/ordering/CustomerOrderTracking";
 
 export const metadata: Metadata = {
-  title: "Order tracking · The Hood",
+  title: "Order tracking · ClickMenu",
   referrer: "no-referrer",
   robots: { index: false, follow: false },
 };

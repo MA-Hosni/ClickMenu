@@ -1,7 +1,6 @@
 type Preference = {
-  revision: string | null
+  revision: string
   savedEnabled: boolean
-  deploymentEnabled: boolean
   effectiveEnabled: boolean
 }
 type Command = { enabled: boolean; expectedRevision: string; key: string }
@@ -31,9 +30,8 @@ export function preference(data: Preference) {
   if (
     !data ||
     typeof data.savedEnabled !== "boolean" ||
-    typeof data.deploymentEnabled !== "boolean" ||
-    data.effectiveEnabled !== (data.deploymentEnabled && data.savedEnabled) ||
-    (data.revision === null ? data.savedEnabled : !revision(data.revision))
+    data.effectiveEnabled !== data.savedEnabled ||
+    (data.revision === "0" ? data.savedEnabled : !revision(data.revision))
   )
     throw new Error()
   return data
@@ -159,8 +157,7 @@ export function createOrderingControl(createKey: () => string) {
       } else if (
         !retry &&
         state.preference &&
-        (state.preference.revision !== current.revision ||
-          state.preference.deploymentEnabled !== current.deploymentEnabled)
+        state.preference.revision !== current.revision
       )
         feedback = "changed"
     } else if (feedback === "confirmed") feedback = undefined

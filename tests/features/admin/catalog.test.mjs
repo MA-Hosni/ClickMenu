@@ -467,7 +467,7 @@ describe("admin catalog", () => {
     assert.equal(reads, 2);
     for (const response of responses) {
       const body = await response.json();
-      assert.equal(body.settings.name, "The Hood");
+      assert.equal(body.settings.name, "ClickMenu");
       assert.equal(Object.hasOwn(body.settings, "currency"), false);
       assert.deepEqual(body.categories, []);
       assert.deepEqual(body.items, []);

@@ -157,7 +157,6 @@ async function start(url) {
     NEXT_TELEMETRY_DISABLED: "1",
     DATABASE_DRIVER: "postgres",
     DATABASE_URL: url,
-    DINE_IN_ORDER_INTAKE_ENABLED: "true",
     ORDER_TRACKING_RECOVERY_KEY: key(),
     TABLE_QR_RECOVERY_KEY: key(),
     // Exercise local mutations with the same public origin and ingress settings as Vercel.

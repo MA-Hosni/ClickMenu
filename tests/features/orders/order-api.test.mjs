@@ -8,7 +8,6 @@ const { createDineInOrderPostHandler } = requireTs("../../../features/orders/ord
 const { DineInOrderDomainError } = requireTs("../../../features/orders/order-domain.ts");
 const { canonicalizeDineInOrderRequest } = requireTs("../../../features/orders/order-domain.ts");
 const { DineInOrderServiceError } = requireTs("../../../features/orders/order-service.ts");
-const { checkoutEnabled } = requireTs("../../../features/orders/order-intake.ts");
 const { ApiError } = requireTs("../../../lib/api-security.ts");
 
 function request(body, headers = {}) {
@@ -27,27 +26,7 @@ function handler(submit, hit = async () => 1, getRateLimitStore) {
   });
 }
 
-async function withIntakeSetting(value, callback) {
-  const name = "DINE_IN_ORDER_INTAKE_ENABLED";
-  const previous = process.env[name];
-  if (value === undefined) delete process.env[name];
-  else process.env[name] = value;
-  try {
-    return await callback();
-  } finally {
-    if (previous === undefined) delete process.env[name];
-    else process.env[name] = previous;
-  }
-}
-
 describe("dine-in order API", () => {
-  it("enables intake only for the exact server setting", async () => {
-    for (const value of [undefined, "false", "TRUE", "True", " true", "true ", "enabled", "1"]) {
-      await withIntakeSetting(value, async () => assert.equal(checkoutEnabled(), false));
-    }
-    await withIntakeSetting("true", async () => assert.equal(checkoutEnabled(), true));
-  });
-
   it("maps a transactional intake refusal without accepting client overrides", async () => {
     const post = handler(async () => { throw new ApiError("ordering_disabled", 503); });
     const response = await post(request({ enabled: true }, { "x-dine-in-order-intake-enabled": "true" }));
@@ -92,19 +71,17 @@ describe("dine-in order API", () => {
     assert.equal(persisted, 0);
   });
 
-  it("preserves 201 creation and 200 replay responses when the server explicitly enables intake", async () => {
-    await withIntakeSetting("true", async () => {
-      let calls = 0;
-      const post = handler(async () => ({
-        orderId: "00000000-0000-4000-8000-000000000001",
-        trackingToken: "A".repeat(43),
-        status: "pending",
-        createdAt: 123,
-        replayed: calls++ > 0,
-      }), async () => 1);
-      assert.equal((await post(request({}))).status, 201);
-      assert.equal((await post(request({}))).status, 200);
-    });
+  it("preserves 201 creation and 200 replay responses for accepted orders", async () => {
+    let calls = 0;
+    const post = handler(async () => ({
+      orderId: "00000000-0000-4000-8000-000000000001",
+      trackingToken: "A".repeat(43),
+      status: "pending",
+      createdAt: 123,
+      replayed: calls++ > 0,
+    }), async () => 1);
+    assert.equal((await post(request({}))).status, 201);
+    assert.equal((await post(request({}))).status, 200);
   });
 
   it("maps typed domain and idempotency errors without exposing internals", async () => {

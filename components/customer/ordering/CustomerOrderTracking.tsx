@@ -16,6 +16,7 @@ import {
   type CustomerOrderStatus,
 } from "../../../features/storefront/order-tracking";
 import { watchTracking, type TrackingView } from "../../../features/storefront/watch-tracking";
+import { trackingBrand } from "../../../features/storefront/tracking-brand";
 import { useLocale } from "@/lib/use-locale";
 import type { Language } from "../../../lib/types";
 import { copy } from "../../../features/storefront/i18n/copy";
@@ -48,11 +49,35 @@ const STATUS_LABEL: Record<Language, Record<CustomerOrderStatus, keyof typeof co
   },
 };
 
+type TrackingProps = { orderId: string; restaurantName: string };
+
 export default function CustomerOrderTracking({ orderId }: { orderId: string }) {
-  return <TrackingIdentity key={orderId} orderId={orderId} />;
+  const [restaurantName, setRestaurantName] = useState("ClickMenu");
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 3000);
+    void trackingBrand(controller.signal).then(name => {
+      window.clearTimeout(timeout);
+      if (!controller.signal.aborted) setRestaurantName(name);
+    });
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, []);
+  useEffect(() => {
+    const previous = document.title;
+    const title = `Order tracking · ${restaurantName}`;
+    document.title = title;
+    return () => {
+      if (document.title === title) document.title = previous;
+    };
+  }, [restaurantName]);
+
+  return <TrackingIdentity key={orderId} orderId={orderId} restaurantName={restaurantName} />;
 }
 
-function TrackingIdentity({ orderId }: { orderId: string }) {
+function TrackingIdentity({ orderId, restaurantName }: TrackingProps) {
   const [forgotten, setForgotten] = useState(false);
   const [token, setToken] = useState<string | null>();
   useEffect(() => {
@@ -72,10 +97,11 @@ function TrackingIdentity({ orderId }: { orderId: string }) {
       window.removeEventListener("hashchange", resolve);
     };
   }, [orderId]);
-  return <TrackingCard key={token ?? "empty"} orderId={orderId} token={token} forgotten={forgotten} forget={() => { setForgotten(true); setToken(null); }} />;
+  return <TrackingCard key={token ?? "empty"} orderId={orderId} restaurantName={restaurantName} token={token} forgotten={forgotten} forget={() => { setForgotten(true); setToken(null); }} />;
 }
 
-function TrackingCard({ orderId, token, forget, forgotten }: {
+function TrackingCard({ orderId, restaurantName, token, forget, forgotten }: {
+  restaurantName: string;
   orderId: string; token: string | null | undefined; forget: () => void; forgotten: boolean;
 }) {
   const [language] = useLocale("storefront");
@@ -149,7 +175,7 @@ function TrackingCard({ orderId, token, forget, forgotten }: {
           className="inline-flex min-h-11 items-center gap-2.25 max-w-full font-serif text-[1.875rem] font-semibold tracking-[-0.04em] [@media(max-width:1100px)]:text-[1.625rem] [@media(max-width:760px)]:gap-0.5 [@media(max-width:760px)]:text-[1.375rem] [@media(min-width:0px)_and_(max-width:350px)]:text-[1.25rem] arabic:tracking-[normal] arabic:leading-[1.35]"
           href="/"
         >
-          The Hood
+          <bdi>{restaurantName}</bdi>
         </Link>
         <Link className="inline-flex min-h-11 items-center gap-3.75 border-0 bg-transparent px-0 py-1.75 text-[0.9375rem] underline underline-offset-[5px] hover:text-link-hover" href="/menu">{t.menu}</Link>
       </header>

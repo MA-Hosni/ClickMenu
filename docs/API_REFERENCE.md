@@ -22,11 +22,11 @@ Returns resolved from, to, sessions and nextCursor. Seek by closedAt then visitI
 
 ### GET and POST /api/admin/settings/ordering
 
-GET takes no parameters. Returns savedEnabled, revision (decimal string or null when uninitialized), deploymentEnabled and effectiveEnabled. Only open is enabled. Missing settings fail closed and cannot be created through POST. Effective intake requires both saved and deployment permission. Additional QR, ownership and catalog checks always apply.
+GET returns savedEnabled, effectiveEnabled and a decimal revision. Both booleans reflect the saved mode. Missing settings return revision "0" and both flags false. Reads never write. QR, ownership and catalog checks still apply.
 
-POST accepts only `{"enabled":true,"expectedRevision":"1"}` or the corresponding false value and current revision. Require same origin, JSON up to 8192 bytes and Idempotency-Key (32 random bytes encoded as 43 canonical unpadded Base64URL characters). Shares the staff operations IP budget and Retry-After behavior. Returns resourceId "1", revision and status 200. Identical authorized replay returns the original receipt. A missing or malformed `expectedRevision` returns HTTP 400 `invalid_request`. Supply a positive decimal string without leading zeros within the safe integer range. For a fresh command with a valid revision, either a mismatch or a missing settings singleton returns HTTP 409 `stale_revision`. Changed input under the same key returns HTTP 409 `idempotency_conflict`. Reread GET to display current state. No implicit retry with new inputs.
+POST accepts only `{"enabled":true,"expectedRevision":"1"}` or the corresponding false value and current revision. Require same origin, JSON up to 8192 bytes and Idempotency-Key (32 random bytes encoded as 43 canonical unpadded Base64URL characters). Shares the staff operations IP budget and Retry-After behavior. Returns resourceId "1", revision and status 200. Identical authorized replay returns the original receipt. A missing or malformed `expectedRevision` returns HTTP 400 `invalid_request`. For the first command, send "0" to create the settings atomically. Concurrent first commands conflict. Otherwise supply a positive decimal string without leading zeros within the safe integer range. For a fresh command with a valid revision, a mismatched revision returns HTTP 409 `stale_revision`. Changed input under the same key returns HTTP 409 `idempotency_conflict`. Reread GET to display current state. No implicit retry with new inputs.
 
-POST /api/dine-in/context adds only orderingEnabled for the combined intake gate. A successful context never guarantees checkout. The server authorizes exact recovery first, then checks new session submissions under the settings lock. An unavailable gate returns 503 ordering_disabled. Keep the cart and existing recovery key. Tracking, bill requests, cancellation, processing, settlement and closure remain available.
+POST /api/dine-in/context adds only orderingEnabled for the restaurant’s saved mode. A successful context never guarantees checkout. The server authorizes exact recovery first, then checks new session submissions under the settings lock. An unavailable gate returns 503 ordering_disabled. Keep the cart and existing recovery key. Tracking, bill requests, cancellation, processing, settlement and closure remain available.
 
 ## Global browser response headers
 
@@ -34,10 +34,14 @@ Matched responses receive `X-Content-Type-Options: nosniff`, `Referrer-Policy: s
 
 ## Customer routes
 
+### GET /api/catalog/name
+
+Public, uncached restaurant name for the tracking header and title. Takes no parameters and returns only `{ "name": "…" }`. The initial catalog uses ClickMenu. The tracking page starts independently and retains ClickMenu on failure or timeout. The browser omits credentials and referrer.
+
 ### GET /api/catalog
 
-- Returns The Hood's singleton catalog. Legacy `shop` query parameters are ignored and never select data.
-- 200: The Hood's saved singleton catalog, or a blank catalog with no categories/dishes when initial setup has not saved a row yet. Catalog payloads contain no currency field.
+- Returns the restaurant's singleton catalog. Legacy `shop` query parameters are ignored and never select data.
+- 200: the restaurant's saved singleton catalog, or a blank catalog with no categories/dishes when initial setup has not saved a row yet. Catalog payloads contain no currency field.
 - Menu items include `dietaryFlags`, an ordered array containing only `vegetarian`, `vegan`, `gluten_free`, and `spicy`; free-text `tags` remain independent and do not imply dietary flags. Existing disposable stored catalogs missing the field receive an empty array; reset or re-save dummy catalogs as needed.
 - A menu item's `image` is `null`, `{ "kind": "uploaded", "imageId": "<32 lowercase hex>" }`, or `{ "kind": "external", "url": "https://…" }`. Uploaded IDs may be shared across items. External URLs cannot identify an application-owned `/api/images/<id>` route. Legacy URL-string image values are rejected. Stop if pre-lifecycle data is present and consult the [deployment prerequisites](DEPLOYMENT_AND_RUNBOOK.md#first-deployment).
 - 422: the saved catalog is invalid. 503: database or other infrastructure error.
@@ -62,7 +66,7 @@ Include the observed `claim` in addition to the fields below and send the same b
 
 Creates a normalized dine-in order from the saved, reviewed catalog. The registered-table customer checkout calls this endpoint, but order intake remains disabled by default. Requests must be same-origin JSON over HTTPS in production and are rate-limited per client IP.
 
-New writes require server-only `DINE_IN_ORDER_INTAKE_ENABLED` exactly `true`, initialized open restaurant settings, reviewed prices and a valid table and browser claim. An absent setting or closed gate blocks fresh orders. Existing authorized exact recovery remains available. Never take permissions from the request.
+New writes require initialized open restaurant settings, reviewed prices and a valid table and browser claim. An absent setting or closed gate blocks fresh orders. Existing authorized exact recovery remains available. Never take permissions from the request.
 
 Order intake remains disabled by default. The development-only browser checkout harness uses synthetic data and a mocked transport; it does not connect to this route's persistence service or change the intake setting.
 
@@ -87,9 +91,9 @@ Returns an attached uploaded JPEG, PNG, or WebP image. IDs must be 32 lowercase 
 
 ### GET /t/[token]
 
-Resolves an opaque table QR token server-side and renders the menu and customer checkout UI only when its table is active. Invalid, unknown, and inactive tokens use the same not-found response. The client receives the table label and opaque QR token needed to submit the order request; table database IDs and token hashes are not exposed. New order creation remains disabled unless the server-only `DINE_IN_ORDER_INTAKE_ENABLED` setting is explicitly `true`; checkout UI presence does not mean customer orders are currently accepted in production.
+Resolves an opaque table QR token server-side and renders the menu and customer checkout UI only when its table is active. Invalid, unknown, and inactive tokens use the same not-found response. The client receives the table label and opaque QR token needed to submit the order request; table database IDs and token hashes are not exposed. New order creation remains disabled unless the owner enables orders in the dashboard; checkout UI presence does not mean customer orders are currently accepted in production.
 
-The development-only browser harness uses synthetic data and a mocked transport; it is not a production persistence test. Checkout controls may be present in a valid table context while the server intake flag is disabled; submissions remain rejected until the server flag is explicitly enabled.
+The development-only browser harness uses synthetic data and a mocked transport; it is not a production persistence test. Checkout controls may be present in a valid table context while new orders are paused. Submissions remain blocked until the owner enables them in restaurant settings.
 
 ## Admin and session routes
 
@@ -148,7 +152,7 @@ Success and authorized replay return HTTP 200 with resourceId, decimal revision 
 
 ### GET /api/admin/catalog
 
-Requires the singleton administrator session. Returns The Hood's stored catalog or an empty setup catalog when no catalog has been saved.
+Requires the singleton administrator session. Returns the restaurant's stored catalog or an empty setup catalog when no catalog has been saved.
 
 - 422: the saved catalog is invalid. 503: database or other infrastructure error.
 

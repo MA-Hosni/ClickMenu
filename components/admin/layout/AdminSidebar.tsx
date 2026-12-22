@@ -58,7 +58,7 @@ export default function AdminSidebar({
       <div className="admin-brand">
         <div className="flex items-center gap-2 font-semibold tracking-tight text-lg">
           <Coffee aria-hidden size={23} className="text-admin-accent" />
-          Click Menu.
+          ClickMenu
         </div>
         <bdi className="block mt-1 text-admin-muted text-sm [overflow-wrap:anywhere]">
           {catalog.settings.name}

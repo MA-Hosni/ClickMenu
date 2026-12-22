@@ -20,7 +20,7 @@ export const POST = withDelivery(async request => {
     if (!body || typeof body !== "object" || Object.keys(body).length !== 2 ||
         !("enabled" in body) || typeof body.enabled !== "boolean" ||
         !("expectedRevision" in body) || typeof body.expectedRevision !== "string" ||
-        !/^[1-9]\d{0,15}$/.test(body.expectedRevision) || !Number.isSafeInteger(Number(body.expectedRevision)))
+        !/^(?:0|[1-9]\d{0,15})$/.test(body.expectedRevision) || !Number.isSafeInteger(Number(body.expectedRevision)))
       throw new ApiError("invalid_request", 400)
     return jsonResponse(await changeOrdering(request.headers.get("cookie"), request.headers.get("idempotency-key"),
       body.enabled, body.expectedRevision), 200, { "Cache-Control": "private, no-store" })

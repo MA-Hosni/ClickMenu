@@ -24,38 +24,25 @@ export default function Ordering() {
     }
   }, [operationalReads, ordering, saved.revision, saveUncertain])
 
-  const setup = preference?.revision === null
-  const restricted = preference && !preference.deploymentEnabled
   const approval = prices && prices.revision >= saved.revision && !saveUncertain ? prices.approved : undefined
   const status = !loaded
     ? copy.waiting
     : !preference
       ? copy.unknown
-      : setup
-        ? copy.setup
-        : restricted
-          ? copy.blocked
-          : !preference.effectiveEnabled
-            ? copy.off
-            : approval === undefined
-              ? copy.noPrices
-              : approval
-                ? copy.on
-                : copy.prices
-  const action = preference?.savedEnabled
-    ? restricted
-      ? copy.deny
-      : copy.pause
-    : restricted
-      ? copy.allow
-      : copy.enable
+      : !preference.effectiveEnabled
+        ? copy.off
+        : approval === undefined
+          ? copy.noPrices
+          : approval
+            ? copy.on
+            : copy.prices
+  const action = preference?.savedEnabled ? copy.pause : copy.enable
   const busy = feedback === "saving" || feedback === "checking"
   const context =
     preference &&
     JSON.stringify([
       preference.revision,
       preference.savedEnabled,
-      preference.deploymentEnabled,
       approval,
       prices?.revision,
     ])
@@ -63,7 +50,7 @@ export default function Ordering() {
   if (intent && (context !== reviewed || blocked)) setIntent(undefined)
   const open = !!intent && reviewed === context && !blocked && !busy
   const help = saveUncertain ? copy.awaitCatalog : approval === false ? copy.reviewHelp : t.tndReviewLoadError
-  const note = restricted ? copy.restriction : approval ? copy.startHelp : help
+  const note = approval ? copy.startHelp : help
   const commit = () => {
     if (intent && open) {
       setIntent(undefined)
@@ -88,7 +75,7 @@ export default function Ordering() {
             {status}
           </p>
         </div>
-        {preference?.revision && (
+        {preference && (
           <Button
             data-ordering-action
             ref={trigger}
@@ -106,30 +93,21 @@ export default function Ordering() {
           </Button>
         )}
       </div>
-      {preference?.revision && (
+      {preference && (
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-admin-muted">
           <span>{preference.savedEnabled ? copy.enabled : copy.paused}</span>
           {approval && <span>{copy.approved}</span>}
         </div>
       )}
-      {setup && <p>{copy.setupHelp}</p>}
-      {preference?.revision && (
-        <>
-          {restricted && <p className="mt-2">{copy.restriction}</p>}
-          {!approval && (
-            <p className="mt-2">
-              {help}{" "}
-              {!saveUncertain && (
-                <Link
-                  href="/admin/menu"
-                  className="inline-flex min-h-11 items-center font-semibold underline"
-                >
-                  {copy.review}
-                </Link>
-              )}
-            </p>
+      {preference && !approval && (
+        <p className="mt-2">
+          {help}{" "}
+          {!saveUncertain && (
+            <Link href="/admin/menu" className="inline-flex min-h-11 items-center font-semibold underline">
+              {copy.review}
+            </Link>
           )}
-        </>
+        </p>
       )}
       <div role="status" className="font-medium empty:hidden mt-2">
         {blocked

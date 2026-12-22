@@ -334,7 +334,6 @@ try {
   await seed(catalog, tableToken);
   const request = makeRequest(catalog, tableToken);
   process.env.TABLE_QR_RECOVERY_KEY = randomBytes(32).toString("base64");
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true";
   process.env.REALTIME_ENABLED = "false";
   await pool.query(readFileSync(path.join(root, "scripts/initialize-restaurant-settings.sql"), "utf8"));
   await pool.query("UPDATE restaurant_settings SET mode='open'");

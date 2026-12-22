@@ -26,7 +26,6 @@ All rows work locally and on Vercel with the same spelling. A dash means unset w
 | SECURITY_HEADERS_CSP_MODE | optional, report-only | enforce to enforce CSP | B next.config.ts |
 | TABLE_QR_RECOVERY_KEY | QR and ownership, – | stable padded Base64 of 32 random bytes | R features/tables/table-operations.ts, features/orders/ownership.ts |
 | ORDER_TRACKING_RECOVERY_KEY | creation and retry recovery, – | distinct stable padded Base64 of 32 random bytes | R features/orders/tracking-token-recovery.ts |
-| DINE_IN_ORDER_INTAKE_ENABLED | optional, off | only true enables intake subject to restaurant settings | R features/orders/order-intake.ts |
 | DB_READINESS_SECRET | authenticated readiness, – | 64 lowercase hex characters | R app/api/health/db/route.ts |
 | AWS_ENDPOINT_URL_S3 | private images, – | S3-compatible HTTPS endpoint | R lib/s3-storage.ts |
 | AWS_ACCESS_KEY_ID | private images, – | storage access ID | R lib/s3-storage.ts |

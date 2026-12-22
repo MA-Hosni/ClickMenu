@@ -200,3 +200,13 @@ describe("TND catalog price review", () => {
     assert.equal(fixture.audit.length, 0);
   });
 });
+
+it("uses ClickMenu for the untouched baseline and preserves the saved restaurant identity", async () => {
+  const seed = { ...makeCatalog(), revision: 0, categories: [], items: [] };
+  const initial = makeStore(seed);
+  assert.equal((await initial.store.read()).settings.name, "ClickMenu");
+  assert.equal(JSON.parse(initial.row.payload).settings.name, seed.settings.name);
+  const saved = makeCatalog();
+  saved.settings.name = "مطعم الزيتونة";
+  assert.equal((await makeStore(saved).store.read()).settings.name, saved.settings.name);
+});
