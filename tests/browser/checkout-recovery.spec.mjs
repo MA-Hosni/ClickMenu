@@ -54,6 +54,7 @@ async function createBrowserSession(browser) {
     }
     await route.continue();
   });
+  await context.route(baseURL + "/api/catalog/name", route => route.fulfill({ json: { name: "ClickMenu" } }));
   await context.route(baseURL + "/api/dine-in/context", route => {
     if (route.request().method() !== "POST") return route.fallback();
     return route.fulfill({ json: { state: "available", orderingEnabled: true, claim: "a".repeat(64) } });
@@ -151,6 +152,34 @@ test("competing phones keep the losing cart and cannot resubmit into an owned ta
     isolated.assertIsolated();
   } finally { await second.context.close(); }
 });
+
+for (const variant of ["stalled", "failed", "saved"]) {
+  test("tracking remains usable with " + variant + " branding", async ({ isolated }) => {
+    const page = await isolated.context.newPage();
+    const pending = Promise.withResolvers();
+    const requested = Promise.withResolvers();
+    await page.route("**/api/catalog/name", async route => {
+      requested.resolve();
+      if (variant === "stalled") await pending.promise;
+      if (variant === "failed") return route.fulfill({ status: 503 });
+      return route.fulfill({ json: { name: "Café Olive" } });
+    });
+    await page.route("**/api/dine-in/orders/*/tracking", route =>
+      route.fulfill({ json: { orderReference: "00000000", status: "completed", updatedAt: 123 } }));
+    try {
+      await page.goto("/track/" + firstOrderId + "#" + trackingToken);
+      await requested.promise;
+      await expect(page.getByText("Order complete", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Refresh status", exact: true })).toBeVisible();
+      const name = variant === "saved" ? "Café Olive" : "ClickMenu";
+      await expect(page.locator('header a[href="/"]')).toHaveText(name);
+      await expect(page).toHaveTitle("Order tracking · " + name);
+    } finally {
+      pending.resolve();
+    }
+    isolated.assertIsolated();
+  });
+}
 
 test("terminal tracking requires an authoritative recovery after a failed check", { tag: "@workflow" }, async ({ isolated }) => {
   const page = await isolated.context.newPage();
@@ -4597,19 +4626,18 @@ async function settingsFixture(isolated, language = "en", width = 375, height = 
     publicUrl: "https://cafe.example.org",
   })
 
-  const gate = { revision: "4", savedEnabled: true, deploymentEnabled: true, posts: [], reads: 0, error: 0 }
+  const gate = { revision: "4", savedEnabled: true, posts: [], reads: 0, error: 0 }
   await page.route("**/api/admin/settings/ordering", async (r) => {
     const request = r.request()
     if (request.method() === "GET") {
       gate.reads++
       if (gate.error) return r.fulfill({ status: gate.error, json: {} })
-      const { revision, savedEnabled, deploymentEnabled } = gate
+      const { revision, savedEnabled } = gate
       return r.fulfill({
         json: {
           revision,
           savedEnabled,
-          deploymentEnabled,
-          effectiveEnabled: savedEnabled && deploymentEnabled,
+          effectiveEnabled: savedEnabled,
         },
       })
     }
@@ -4714,8 +4742,8 @@ test("E4 confirmation freezes intent, keeps draft independent and reads after th
   isolated.assertIsolated()
 })
 for (const mode of [
-  "restricted",
-  "setup",
+  "first enable",
+  "saved pause",
   "failure",
   "conflict",
   "uncertain",
@@ -4725,30 +4753,29 @@ for (const mode of [
 ])
   test("E4 preference " + mode, async ({ isolated }) => {
     const { page, gate, action, status, confirm, button } = await settingsFixture(isolated)
-    if (mode === "restricted") gate.deploymentEnabled = false
-    if (mode === "setup") Object.assign(gate, { revision: null, savedEnabled: false })
+    if (mode === "first enable") Object.assign(gate, { revision: "0", savedEnabled: false })
     if (mode === "failure") gate.error = 503
     await page.goto("/staff/restaurant")
     await expect(page.locator("#profile-name")).toBeVisible()
-    if (mode === "failure" || mode === "setup") {
-      await expect(status).toHaveText(
-        mode === "setup" ? "Ordering setup required" : "Ordering status unavailable",
-      )
+    if (mode === "failure") {
+      await expect(status).toHaveText("Ordering status unavailable")
       await expect(action).toHaveCount(0)
-      if (mode === "failure") {
-        gate.error = 0
-        await button("Check ordering status").click()
-        await expect(action).toBeEnabled()
-      }
+      gate.error = 0
+      await button("Check ordering status").click()
+      await expect(action).toBeEnabled()
       assert.equal(gate.posts.length, 0)
     } else {
       await expect(action).toBeEnabled()
-      if (mode === "restricted") {
-        await expect(status).toContainText("blocked")
-        await expect(page.getByText("Saved preference · On")).toBeVisible()
+      if (mode === "first enable" || mode === "saved pause") {
+        const enabling = mode === "first enable"
+        await expect(action).toHaveText(enabling ? "Enable new orders" : "Pause new orders")
         await confirm()
-        await expect(page.getByText("Saved preference · Off")).toBeVisible()
-        await expect(status).toContainText("blocked")
+        const result = enabling ? "New orders enabled" : "New orders paused"
+        await expect(status).toHaveText(result)
+        assert.deepEqual(gate.posts[0].body, { enabled: enabling, expectedRevision: enabling ? "0" : "4" })
+        await page.reload()
+        await expect(status).toHaveText(result)
+        await expect(action).toHaveText(enabling ? "Pause new orders" : "Enable new orders")
       } else if (mode === "conflict") {
         await action.click()
         Object.assign(gate, { savedEnabled: false, revision: "5" })
@@ -4847,7 +4874,7 @@ test("E4 preserves catalog uncertainty and newer edits across ordering refresh",
   const { page, button, server, uploads } = await lostPhotoSave(isolated, true)
   await page.route("**/api/admin/settings/ordering", (r) =>
     r.fulfill({
-      json: { revision: "4", savedEnabled: true, deploymentEnabled: true, effectiveEnabled: true },
+      json: { revision: "4", savedEnabled: true, effectiveEnabled: true },
     }),
   )
   await settingsNavigate(page, "restaurant")

@@ -1,32 +1,18 @@
 import type { Metadata } from "next";
-import { cache, Suspense } from "react";
-import { connection } from "next/server";
-import { readPublicCatalog } from "@/features/catalog/catalog-store";
+import { Suspense } from "react";
 import CustomerOrderTracking from "../../../components/customer/ordering/CustomerOrderTracking";
 
-const restaurantName = cache(async () => {
-  await connection();
-  try {
-    return (await readPublicCatalog()).settings.name || "ClickMenu";
-  } catch {
-    // Tracking must remain usable during a catalog outage.
-    return "ClickMenu";
-  }
-});
-
-export async function generateMetadata(): Promise<Metadata> {
-  return {
-    title: `Order tracking · ${await restaurantName()}`,
-    referrer: "no-referrer",
-    robots: { index: false, follow: false },
-  };
-}
+export const metadata: Metadata = {
+  title: "Order tracking · ClickMenu",
+  referrer: "no-referrer",
+  robots: { index: false, follow: false },
+};
 
 async function TrackingContent({ params }: {
   params: Promise<{ orderId: string }>;
 }) {
   const { orderId } = await params;
-  return <CustomerOrderTracking orderId={orderId} restaurantName={await restaurantName()} />;
+  return <CustomerOrderTracking orderId={orderId} />;
 }
 
 export default function CustomerOrderTrackingRoute({

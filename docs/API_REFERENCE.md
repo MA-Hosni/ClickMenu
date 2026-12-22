@@ -34,6 +34,10 @@ Matched responses receive `X-Content-Type-Options: nosniff`, `Referrer-Policy: s
 
 ## Customer routes
 
+### GET /api/catalog/name
+
+Public, uncached restaurant name for the tracking header and title. Takes no parameters and returns only `{ "name": "…" }`. The initial catalog uses ClickMenu. The tracking page starts independently and retains ClickMenu on failure or timeout. The browser omits credentials and referrer.
+
 ### GET /api/catalog
 
 - Returns the restaurant's singleton catalog. Legacy `shop` query parameters are ignored and never select data.

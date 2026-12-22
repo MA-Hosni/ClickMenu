@@ -16,6 +16,7 @@ import {
   type CustomerOrderStatus,
 } from "../../../features/storefront/order-tracking";
 import { watchTracking, type TrackingView } from "../../../features/storefront/watch-tracking";
+import { trackingBrand } from "../../../features/storefront/tracking-brand";
 import { useLocale } from "@/lib/use-locale";
 import type { Language } from "../../../lib/types";
 import { copy } from "../../../features/storefront/i18n/copy";
@@ -50,7 +51,29 @@ const STATUS_LABEL: Record<Language, Record<CustomerOrderStatus, keyof typeof co
 
 type TrackingProps = { orderId: string; restaurantName: string };
 
-export default function CustomerOrderTracking({ orderId, restaurantName }: TrackingProps) {
+export default function CustomerOrderTracking({ orderId }: { orderId: string }) {
+  const [restaurantName, setRestaurantName] = useState("ClickMenu");
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 3000);
+    void trackingBrand(controller.signal).then(name => {
+      window.clearTimeout(timeout);
+      if (!controller.signal.aborted) setRestaurantName(name);
+    });
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, []);
+  useEffect(() => {
+    const previous = document.title;
+    const title = `Order tracking · ${restaurantName}`;
+    document.title = title;
+    return () => {
+      if (document.title === title) document.title = previous;
+    };
+  }, [restaurantName]);
+
   return <TrackingIdentity key={orderId} orderId={orderId} restaurantName={restaurantName} />;
 }
 
