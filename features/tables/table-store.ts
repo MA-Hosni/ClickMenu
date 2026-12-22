@@ -78,7 +78,7 @@ export function createRestaurantTableStore(): RestaurantTableStore {
         return withDatabaseTransaction(async tx => {
           const [row] = await tx.select({ status: restaurantTables.qrStatus, version: restaurantTables.qrVersion }).from(restaurantTables)
             .where(eq(restaurantTables.id, id)).for("update");
-          if (!row || (version !== undefined && version !== row.version) || (expectedStatus && row.status !== expectedStatus)) return false;
+          if (!row || version !== row.version || row.status !== "active") return false;
           const [occupied] = await tx.select({ id: visitTables.id }).from(visitTables)
             .where(and(eq(visitTables.tableId, id), isNull(visitTables.releasedAt)));
           if (occupied) return false;
@@ -88,7 +88,7 @@ export function createRestaurantTableStore(): RestaurantTableStore {
       }
       const [row] = await db
         .update(restaurantTables)
-        .set({ ...changes, updatedAt })
+        .set({ label: changes.label, updatedAt })
         .where(and(
           eq(restaurantTables.id, id),
           ...(version !== undefined ? [eq(restaurantTables.qrVersion, version)] : []),
@@ -97,7 +97,7 @@ export function createRestaurantTableStore(): RestaurantTableStore {
         .returning({ id: restaurantTables.id });
       return Boolean(row);
     },
-    async deleteCredential(id: string, updatedAt: number, version?: number) {
+    async deleteCredential(id: string, updatedAt: number, version: number) {
       const [row] = await db
         .update(restaurantTables)
         .set({
@@ -111,7 +111,7 @@ export function createRestaurantTableStore(): RestaurantTableStore {
         .where(and(
           eq(restaurantTables.id, id),
           eq(restaurantTables.qrStatus, "inactive"),
-          ...(version !== undefined ? [eq(restaurantTables.qrVersion, version)] : []),
+          eq(restaurantTables.qrVersion, version),
           sql`${restaurantTables.qrTokenHash} IS NOT NULL`,
         ))
         .returning({ id: restaurantTables.id });

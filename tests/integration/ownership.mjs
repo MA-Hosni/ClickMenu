@@ -13,7 +13,7 @@ const post = (handler, body, cookie = "", id = key()) => handler(new Request(ori
 export async function checkOwnership(query, staff, profile, counter, config) {
   process.env.REALTIME_ENABLED = "false"
   const { createRestaurantTableStore } = load("../../features/tables/table-store.ts")
-  const { createTableOperations } = load("../../features/tables/table-operations.ts")
+  const { createTableOperations, InvalidTableRotationRequestError } = load("../../features/tables/table-operations.ts")
   const { readPublicCatalog } = load("../../features/catalog/catalog-store.ts")
   const { POST: checkout } = load("../../app/api/dine-in/orders/route.ts")
   const tables = createTableOperations(createRestaurantTableStore(), { siteUrl: origin })
@@ -122,7 +122,7 @@ export async function checkOwnership(query, staff, profile, counter, config) {
   assert.deepEqual(await (await send(winner)).json(), receipt)
   assert.equal((await send({ ...winner, cookie: loser.cookie })).status, 409)
   assert.equal((await send(winner, { notes: "changed" })).status, 409)
-  await assert.rejects(tables.update(table.id, { isActive: false }), /changed/)
+  await assert.rejects(tables.update(table.id, { isActive: false }, table.qrVersion), /changed/)
   const held = (await query(`SELECT o.total_millimes, i.line_subtotal_millimes, i.quantity, f.quantity AS units
     FROM dine_in_orders o JOIN dine_in_order_items i ON o.id=i.order_id AND o.visit_id=i.visit_id
     JOIN order_item_fulfillments f ON f.line_id=i.id JOIN order_item_events e ON e.fulfillment_id=f.id
@@ -188,6 +188,19 @@ export async function checkOwnership(query, staff, profile, counter, config) {
   assert.equal(await count("dine_in_orders WHERE visit_id IS NOT NULL"), 3)
   await tables.rotate(table.id, randomUUID(), 1)
   assert.equal((await send(fresh)).status, 404)
+  const lifecycle = await tables.create("QR lifecycle")
+  const originalToken = new URL(lifecycle.url).pathname.split("/").pop()
+  const qrId = lifecycle.table.id
+  await tables.update(qrId, { isActive: false }, 1)
+  await assert.rejects(tables.update(qrId, { isActive: true }, 1), InvalidTableRotationRequestError)
+  await assert.rejects(tables.deleteCredential(qrId), InvalidTableRotationRequestError)
+  const renewed = await tables.rotate(qrId, randomUUID(), 1, true)
+  await assert.rejects(tables.update(qrId, { isActive: false }, 1), /changed/)
+  assert.equal(await tables.resolve(originalToken), null)
+  assert.equal((await tables.resolve(new URL(renewed.url).pathname.split("/").pop())).label, "QR lifecycle")
+  await tables.update(qrId, { isActive: false }, 2)
+  await assert.rejects(tables.deleteCredential(qrId, 1), /inactive QR/)
+  await tables.deleteCredential(qrId, 2)
   // Racing deactivation must never strand an active visit behind a disabled QR.
   const changing = await tables.create("Changing")
   const changingToken = new URL(changing.url).pathname.split("/").pop()
@@ -196,7 +209,7 @@ export async function checkOwnership(query, staff, profile, counter, config) {
   const changingCookie = observed.headers.get("set-cookie").split(";")[0]
   const [activation, deactivated] = await race(
     () => post(checkout, changingBody, changingCookie),
-    () => tables.update(changing.table.id, { isActive: false }).then(() => true, error => {
+    () => tables.update(changing.table.id, { isActive: false }, changing.table.qrVersion).then(() => true, error => {
       assert.match(error.message, /changed/)
       return false
     }), changing.table.id)

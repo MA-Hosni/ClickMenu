@@ -14,14 +14,14 @@ type TableOperations = {
   list(): Promise<unknown[]>;
   create(label: unknown): Promise<unknown>;
   update(id: string, changes: { label?: string; isActive?: boolean }, version?: number): Promise<unknown>;
-  deleteCredential(id: string, version?: number): Promise<unknown>;
+  deleteCredential(id: string, version: number): Promise<unknown>;
   rotate(id: string, rotationId: unknown, expectedVersion: unknown, activate?: boolean): Promise<unknown>;
   recover(id: string): Promise<unknown>;
 };
 
 function qrVersion(request: Request) {
   const raw = request.headers.get("x-qr-version");
-  if (raw === null) return undefined;
+  if (raw === null) throw new ApiError("Send the current QR version.", 400);
   if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(Number(raw)))
     throw new ApiError("Send a valid table request.", 400);
   return Number(raw);
@@ -90,10 +90,12 @@ export function createAdminTableItemHandlers(dependencies: {
         const changes: { label?: string; isActive?: boolean } = {};
         if (Object.hasOwn(payload, "label"))
           changes.label = payload.label as string;
-        if (Object.hasOwn(payload, "isActive"))
-          changes.isActive = payload.isActive as boolean;
+        if (Object.hasOwn(payload, "isActive")) {
+          if (payload.isActive !== false) throw new ApiError("Activate by rotating the QR code.", 400);
+          changes.isActive = false;
+        }
         return jsonResponse(
-          await dependencies.tables.update(id, changes, qrVersion(request)),
+          await dependencies.tables.update(id, changes, changes.isActive === false ? qrVersion(request) : undefined),
         );
       } catch (error) {
         return respondWithError(error);

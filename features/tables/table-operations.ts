@@ -26,7 +26,7 @@ export type RestaurantTable = {
 };
 type RestaurantTableSummary = Omit<RestaurantTable, "qrTokenHash"> & { billRequested?: boolean };
 
-export type TableChanges = { label?: string; qrStatus?: RestaurantTableQrStatus };
+export type TableChanges = { label?: string; qrStatus?: "inactive" };
 
 export interface RestaurantTableStore {
   list(): Promise<RestaurantTableSummary[]>;
@@ -36,7 +36,7 @@ export interface RestaurantTableStore {
     table: RestaurantTable & { qrTokenHash: string },
   ): Promise<boolean>;
   update(id: string, changes: TableChanges, updatedAt: number, expectedStatus?: RestaurantTableQrStatus, version?: number): Promise<boolean>;
-  deleteCredential(id: string, updatedAt: number, version?: number): Promise<boolean>;
+  deleteCredential(id: string, updatedAt: number, version: number): Promise<boolean>;
   readRotation(id: string): Promise<{
     qrVersion: number;
     qrTokenHash: string | null;
@@ -245,7 +245,8 @@ export function createTableOperations(
       const next: TableChanges = {};
       if ("label" in changes) next.label = normalizeTableLabel(changes.label);
       if ("isActive" in changes) {
-        if (typeof changes.isActive !== "boolean") throw new TableLabelError();
+        if (changes.isActive !== false || version === undefined || !Number.isSafeInteger(version) || version < 1)
+          throw new InvalidTableRotationRequestError();
       }
       if (!Object.keys(next).length && !("isActive" in changes)) throw new TableLabelError();
       if (next.label && await store.hasLabel(next.label, id))
@@ -253,7 +254,8 @@ export function createTableOperations(
       try {
         if ("isActive" in changes) {
           if (current.qrStatus === "deleted") throw new TableNotFoundError();
-          next.qrStatus = changes.isActive ? "active" : "inactive";
+          if (current.qrStatus !== "active") throw new TableRotationConflictError();
+          next.qrStatus = "inactive";
         }
         if (await store.update(id, next, now(), current.qrStatus, version))
           return { updated: true, qrStatus: next.qrStatus ?? current.qrStatus, isActive: (next.qrStatus ?? current.qrStatus) === "active" };
@@ -265,8 +267,9 @@ export function createTableOperations(
       throw new TableRotationConflictError("This table QR has changed. Refresh the table list before trying again.");
     },
 
-    async deleteCredential(id: string, version?: number) {
+    async deleteCredential(id: string, version: number) {
       if (!isRestaurantTableId(id)) throw new TableNotFoundError();
+      if (!Number.isSafeInteger(version) || version < 1) throw new InvalidTableRotationRequestError();
       if (await store.deleteCredential(id, now(), version)) return { updated: true, qrStatus: "deleted", isActive: false };
       if (!(await store.exists(id))) throw new TableNotFoundError();
       throw new TableRotationConflictError("Only an inactive QR code can be deleted.");

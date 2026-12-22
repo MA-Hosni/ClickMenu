@@ -10,6 +10,7 @@ const requireTs = createRequire(import.meta.url);
 const {
   createTableOperations,
   DuplicateTableLabelError,
+  InvalidTableRotationRequestError,
   hashTableToken,
   TableLabelError,
   TableNotFoundError,
@@ -180,7 +181,7 @@ describe("restaurant table management", () => {
     assert.equal(await operations.resolve("short"), null);
     assert.equal(await operations.resolve(`${token}=`), null);
     assert.equal(await operations.resolve(deterministicToken(3)), null);
-    await operations.update(id, { isActive: false });
+    await operations.update(id, { isActive: false }, 1);
     assert.equal(await operations.resolve(token), null);
     let catalogReads = 0;
     assert.equal(await loadPublicTableMenu(token, {
@@ -195,7 +196,7 @@ describe("restaurant table management", () => {
     const operations = operationsFor(store, { createToken: () => deterministicToken(58) });
     await operations.create("Hall");
     store.update = async () => false;
-    await assert.rejects(operations.update(id, { isActive: false }), /changed/u);
+    await assert.rejects(operations.update(id, { isActive: false }, 1), /changed/u);
     assert.equal(store.rows.get(id).qrStatus, "active");
   });
 
@@ -229,7 +230,7 @@ describe("restaurant table management", () => {
     const first = await operations.create("Patio");
     const old = new URL(first.url).pathname.split("/").at(-1);
     await assert.rejects(operations.rotate(id, rotationId, 1, true), /changed/u);
-    await operations.update(id, { isActive: false });
+    await operations.update(id, { isActive: false }, 1);
     await assert.rejects(operations.rotate(id, rotationId, 1), /changed/u);
     const result = await operations.rotate(id, rotationId, 1, true);
     assert.equal(await operations.resolve(old), null);
@@ -238,18 +239,20 @@ describe("restaurant table management", () => {
     assert.equal((await operations.recover(id)).url, result.url);
   });
 
-  it("restores an inactive token when activated and invalidates it when rotated", async () => {
+  it("rejects generic reactivation and unversioned lifecycle commands", async () => {
     const store = memoryStore();
     const tokens = [deterministicToken(5), deterministicToken(6)];
     const operations = operationsFor(store, { createToken: () => tokens.shift() });
     const first = await operations.create("Terrace");
+    await assert.rejects(operations.update(id, { isActive: false }), InvalidTableRotationRequestError);
     const oldToken = new URL(first.url).pathname.split("/").at(-1);
-    await operations.update(id, { isActive: false });
+    await operations.update(id, { isActive: false }, 1);
     assert.equal(await operations.resolve(oldToken), null);
-    await operations.update(id, { isActive: true });
-    assert.deepEqual(await operations.resolve(oldToken), { label: "Terrace" });
+    await assert.rejects(operations.update(id, { isActive: true }, 1), InvalidTableRotationRequestError);
+    await assert.rejects(operations.deleteCredential(id), InvalidTableRotationRequestError);
+    assert.equal(await operations.resolve(oldToken), null);
 
-    const rotated = await operations.rotate(id, rotationId, 1);
+    const rotated = await operations.rotate(id, rotationId, 1, true);
     const newToken = new URL(rotated.url).pathname.split("/").at(-1);
     assert.notEqual(newToken, oldToken);
     assert.equal(await operations.resolve(oldToken), null);
@@ -263,9 +266,9 @@ describe("restaurant table management", () => {
     const token = new URL(created.url).pathname.split("/").at(-1);
     const historicalOrders = [{ tableId: id, orderId: "order-kept" }];
 
-    await assert.rejects(operations.deleteCredential(id), /inactive QR/u);
-    await operations.update(id, { isActive: false });
-    await operations.deleteCredential(id);
+    await assert.rejects(operations.deleteCredential(id, 1), /inactive QR/u);
+    await operations.update(id, { isActive: false }, 1);
+    await operations.deleteCredential(id, 1);
 
     assert.equal(await operations.resolve(token), null);
     let catalogReads = 0;
@@ -280,7 +283,7 @@ describe("restaurant table management", () => {
     assert.equal(store.rows.get(id).rotationTokenCiphertext, null);
     assert.equal(store.rows.has(id), true);
     assert.deepEqual(historicalOrders, [{ tableId: id, orderId: "order-kept" }]);
-    await assert.rejects(operations.update(id, { isActive: true }), TableNotFoundError);
+    await assert.rejects(operations.update(id, { isActive: true }, 2), InvalidTableRotationRequestError);
   });
 
   it("generates a new credential after deletion without restoring the old URL", async () => {
@@ -289,8 +292,8 @@ describe("restaurant table management", () => {
     const operations = operationsFor(store, { createToken: () => tokens.shift() });
     const created = await operations.create("Window");
     const oldToken = new URL(created.url).pathname.split("/").at(-1);
-    await operations.update(id, { isActive: false });
-    await operations.deleteCredential(id);
+    await operations.update(id, { isActive: false }, 1);
+    await operations.deleteCredential(id, 1);
 
     const generated = await operations.rotate(id, rotationId, 2);
     const newToken = new URL(generated.url).pathname.split("/").at(-1);
@@ -322,8 +325,8 @@ describe("restaurant table management", () => {
     };
     const pendingRotation = operations.rotate(id, rotationId, 1);
     await reached;
-    await operations.update(id, { isActive: false });
-    await operations.deleteCredential(id);
+    await operations.update(id, { isActive: false }, 1);
+    await operations.deleteCredential(id, 1);
     releaseRead();
     await assert.rejects(pendingRotation, /changed/u);
     assert.equal(store.rows.get(id).qrStatus, "deleted");
@@ -341,8 +344,8 @@ describe("restaurant table management", () => {
     store.readCurrentRecovery = async (tableId) => {
       reads += 1;
       if (reads === 2) {
-        await operations.update(id, { isActive: false });
-        await operations.deleteCredential(id);
+        await operations.update(id, { isActive: false }, 2);
+        await operations.deleteCredential(id, 2);
       }
       return originalRead(tableId);
     };
@@ -399,7 +402,7 @@ describe("restaurant table management", () => {
     const recovered = await operations.recover(id);
     assert.equal(recovered.url, rotated.url);
     assert.equal(recovered.qrVersion, 2);
-    await operations.update(id, { isActive: false });
+    await operations.update(id, { isActive: false }, 2);
     await assert.rejects(operations.recover(id), TableNotFoundError);
   });
 
@@ -563,7 +566,7 @@ describe("admin table endpoint authorization", () => {
       });
       const request = (method, path, body = "") => new Request(`https://thehood.example${path}`, {
         method,
-        headers: { origin: "https://thehood.example", "content-type": "application/json" },
+        headers: { origin: "https://thehood.example", "content-type": "application/json", "x-qr-version": "1" },
         body,
       });
 
@@ -646,9 +649,25 @@ describe("admin table endpoint authorization", () => {
     assert.equal(response.status, 200);
     assert.deepEqual(calls, [["rotate", id, rotationId, 1]]);
 
+    for (const method of ["PATCH", "DELETE"]) {
+      const missing = new Request(sameOrigin.url, {
+        method, headers: { origin: "https://thehood.example", "content-type": "application/json" },
+        body: method === "PATCH" ? JSON.stringify({ isActive: false }) : undefined,
+      });
+      assert.equal((await item[method](missing, id)).status, 400);
+    }
+    for (const version of ["2", "0", "1.5", "9007199254740992"]) {
+      const invalid = new Request(sameOrigin.url, {
+        method: "PATCH",
+        headers: { origin: "https://thehood.example", "content-type": "application/json", "x-qr-version": version },
+        body: JSON.stringify({ label: "Patio", isActive: version === "2" }),
+      });
+      assert.equal((await item.PATCH(invalid, id)).status, 400);
+    }
+    assert.equal(calls.length, 1);
     const deactivate = new Request(`https://thehood.example/api/admin/tables/${id}`, {
       method: "PATCH",
-      headers: { origin: "https://thehood.example", "content-type": "application/json" },
+      headers: { "x-qr-version": "2", origin: "https://thehood.example", "content-type": "application/json" },
       body: JSON.stringify({ isActive: false }),
     });
     assert.equal((await item.PATCH(deactivate, id)).status, 200);
@@ -664,7 +683,7 @@ describe("admin table endpoint authorization", () => {
 
     const deleteRequest = new Request(`https://thehood.example/api/admin/tables/${id}`, {
       method: "DELETE",
-      headers: { origin: "https://thehood.example" },
+      headers: { "x-qr-version": "2", origin: "https://thehood.example" },
     });
     const crossOriginDelete = new Request(`https://thehood.example/api/admin/tables/${id}`, {
       method: "DELETE",
