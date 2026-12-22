@@ -1,6 +1,6 @@
 # ClickMenu
 
-ClickMenu is The Hood's restaurant menu and QR based dine-in ordering application. Public visitors can browse the menu; ordering is available only through a valid active table QR link and remains disabled server-side unless explicitly enabled.
+ClickMenu is a restaurant menu and QR based dine-in ordering application. Public visitors can browse the menu; ordering is available only through a valid active table QR link and remains disabled server-side unless explicitly enabled.
 
 ## Features
 
@@ -30,7 +30,9 @@ Open http://localhost:3000. Keep the public SITE_URL and ingress settings. Neon 
 
 ### First installation only
 
-For a verified empty target follow the [commercial baseline procedure](docs/DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite). Run `npm run db:migrate` and then `npm run admin:password` in a trusted terminal. Startup never migrates. Never apply the baseline over historical data. Order intake defaults to disabled.
+For a verified empty target follow the [commercial baseline procedure](docs/DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite). Run `npm run db:migrate` and then `npm run admin:password` in a trusted terminal. Startup never migrates. Never apply the baseline over historical data. New orders default to paused. The first dashboard toggle initializes settings. Existing open restaurants stay open. Check the saved mode before upgrading. Price approval is unchanged.
+
+`npm run dev` uses your configured resources. Computers using the same Neon database share the menu, owner switch and live writes. Use the same commit on each device. `npm run localtest` builds the checked-out application with disposable PostgreSQL and example data, starts ordering enabled and ignores personal environment files. Restart it after pulling updates.
 
 ## Commands
 

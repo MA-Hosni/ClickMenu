@@ -17,7 +17,6 @@ export async function testAdmin(config, profile) {
     DATABASE_URL: `postgresql://postgres:${config.password}@127.0.0.1:${config.port}/admin_test`,
     NODE_ENV: "development",
     REALTIME_ENABLED: "false",
-    DINE_IN_ORDER_INTAKE_ENABLED: "true",
     TABLE_QR_RECOVERY_KEY: randomBytes(32).toString("base64"),
     ORDER_TRACKING_RECOVERY_KEY: randomBytes(32).toString("base64"),
     ABLY_CHANNEL_NAMESPACE: "test",
@@ -70,7 +69,7 @@ export async function testAdmin(config, profile) {
     assert.equal(res.status, 200)
     const header = res.headers.get("set-cookie")
     assert.match(header, /HttpOnly; SameSite=Lax; Max-Age=43200; Secure/)
-    assert.deepEqual(await res.json(), { user: { name: "The Hood" } })
+    assert.deepEqual(await res.json(), { user: { name: "Owner" } })
     return header.split(";")[0]
   }
   const original = globalThis.fetch

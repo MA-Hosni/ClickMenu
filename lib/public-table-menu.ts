@@ -1,6 +1,6 @@
 import type { Catalog } from "./types";
 
-/** Resolve the table before loading The Hood's public catalog. */
+/** Resolve the table before loading the restaurant's public catalog. */
 export async function loadPublicTableMenu(
   token: string,
   dependencies: {

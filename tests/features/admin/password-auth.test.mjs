@@ -40,7 +40,7 @@ function createMemoryStore() {
     async getSessionUser(hash, now) {
       const session = sessions.get(hash);
       return credential && session && session.expiresAt > now && session.credentialVersion === credential.credentialVersion
-        ? { name: "The Hood" }
+        ? { name: "Owner" }
         : null;
     },
     async deleteSession(hash) { sessions.delete(hash); },
@@ -83,7 +83,7 @@ describe("single administrator password authentication", () => {
     const store = createMemoryStore();
     await initializeAdminPassword(store, password, 100);
     const login = await loginAdminWithPassword(store, { password }, 200);
-    assert.deepEqual(login.user, { name: "The Hood" });
+    assert.deepEqual(login.user, { name: "Owner" });
     assert.equal(store.sessions.size, 1);
     await assert.rejects(loginAdminWithPassword(store, { password, deviceLabel: password }), { status: 400 });
     await assert.rejects(loginAdminWithPassword(store, { password, deviceLabel: "x".repeat(41) }), { status: 400 });
@@ -108,7 +108,7 @@ describe("single administrator password authentication", () => {
   });
 
   it("requires the authenticated singleton admin for protected handlers", () => {
-    assert.doesNotThrow(() => requireAdmin({ name: "The Hood" }));
+    assert.doesNotThrow(() => requireAdmin({ name: "Owner" }));
     assert.throws(() => requireAdmin(null), (error) => error instanceof ApiError && error.status === 401);
   });
 

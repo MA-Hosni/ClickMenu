@@ -1,10 +1,10 @@
 import type { Catalog } from "../../lib/types";
 
-/** Blank The Hood catalog used for initial setup and public empty states. */
+/** Blank ClickMenu catalog used for initial setup and public empty states. */
 export function createEmptyCatalog(): Catalog {
   return {
     settings: {
-      name: "The Hood",
+      name: "ClickMenu",
       tagline: "",
       description: "",
       address: "",

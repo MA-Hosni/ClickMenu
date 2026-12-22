@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger } 
 import { Button } from "@/components/ui/button"
 
 export default function AdminAccount() {
-  const { user, signOut, t, uiLanguage, catalog, saving, loading } = useAdmin()
+  const { signOut, t, uiLanguage, catalog, saving, loading } = useAdmin()
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -27,7 +27,7 @@ export default function AdminAccount() {
         aria-label={t.shell.account}
       >
         <CircleUserRound aria-hidden size={21} />
-        <bdi className="hidden lg:block max-w-44 truncate">{user?.name}</bdi>
+        <bdi className="hidden lg:block max-w-44 truncate">{t.ownerLabel}</bdi>
       </DialogTrigger>
       <DialogContent
         lang={uiLanguage}
@@ -37,7 +37,7 @@ export default function AdminAccount() {
       >
         <DialogTitle className="font-sans pe-10">{t.shell.account}</DialogTitle>
         <DialogDescription className="text-admin-muted">
-          <bdi className="block font-semibold text-admin-ink">{user?.name}</bdi>
+          <bdi className="block font-semibold text-admin-ink">{t.ownerLabel}</bdi>
           {t.signedInAsOwner} · <bdi>{catalog.settings.name}</bdi>
         </DialogDescription>
         <a

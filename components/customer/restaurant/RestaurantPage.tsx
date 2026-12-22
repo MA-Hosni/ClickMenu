@@ -35,7 +35,7 @@ export default function RestaurantPage({
   const dineInMode = Boolean(dineInTableToken);
   const storefront = useStorefront(initialCatalog, dineInTableToken);
   const [destination, navigate] = useState<VisitDestination | null>(null);
-  const restaurantName = storefront.catalog.settings.name || "The Hood";
+  const restaurantName = storefront.catalog.settings.name || "ClickMenu";
   const dineInCheckout = useDineInCheckout({
     tableToken: dineInTableToken ?? "",
     menuItems: storefront.catalog.items,

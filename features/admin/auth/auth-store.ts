@@ -83,7 +83,7 @@ export function postgresAuthStore(loginTransaction?: DatabaseTransaction): AuthS
           gt(sessions.createdAt, now - SESSION_TTL_MS), lte(sessions.createdAt, now),
           isNotNull(sessions.deviceId)))
         .limit(1);
-      return row ? { name: "The Hood" } : null;
+      return row ? { name: "Owner" } : null;
     },
     async deleteSession(tokenHash) {
       return withDatabaseTransaction(async tx => {

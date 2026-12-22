@@ -118,7 +118,7 @@ export async function loginAdminWithPassword(
     expiresAt: now + SESSION_TTL_MS,
     createdAt: now,
   });
-  return { user: { name: "The Hood" }, token };
+  return { user: { name: "Owner" }, token };
 }
 
 export async function initializeAdminPassword(

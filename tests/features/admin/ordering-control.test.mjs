@@ -5,15 +5,17 @@ import { createRequire } from "node:module"
 const { preference, approval, createOrderingControl } = createRequire(import.meta.url)(
   "../../../features/admin/ordering-control.ts",
 )
-const active = { savedEnabled: true, deploymentEnabled: true, effectiveEnabled: true, revision: "4" }
+const active = { savedEnabled: true, effectiveEnabled: true, revision: "4" }
 const paused = { ...active, revision: "5", savedEnabled: false, effectiveEnabled: false }
 const prices = { revision: 7, reviewedRevision: 7, reviewedAt: 1000 }
 
 test("ordering requires coherent server flags and an exact decimal revision", () => {
   for (const revision of [null, "", 5, "04", "9007199254740992"])
     assert.throws(() => preference({ ...active, revision }))
-  assert.throws(() => preference({ ...active, deploymentEnabled: false }))
-  assert.equal(preference({ ...paused, revision: null }).revision, null)
+  assert.throws(() => preference({ ...active, effectiveEnabled: false }))
+  assert.throws(() => preference({ ...paused, revision: null }))
+  assert.throws(() => preference({ ...active, revision: "0" }))
+  assert.equal(preference({ ...paused, revision: "0" }).revision, "0")
   assert.equal(approval(prices).approved, true)
   for (const patch of [{ reviewedAt: null }, { reviewedRevision: 6 }, { revision: 0, reviewedRevision: 0 }])
     assert.equal(approval({ ...prices, ...patch }).approved, false)
@@ -278,4 +280,20 @@ test("clear discards a pending write and queued mount read", async (t) => {
   check([0], 1)
   assert.equal(model.snapshot().blocked, false)
   assert.equal(model.snapshot().feedback, undefined)
+})
+
+test("an unconfigured restaurant can enable orders from the dashboard", async t => {
+  let enabled = false
+  const model = fixture(t, ({ method, body }) => {
+    if (method === "POST") {
+      assert.deepEqual(JSON.parse(body), { enabled: true, expectedRevision: "0" })
+      enabled = true
+      return Response.json({ status: 200, resourceId: "1", revision: "1" })
+    }
+    return Response.json(enabled ? { ...active, revision: "1" } : { ...paused, revision: "0" })
+  })
+  await model.refresh()
+  await model.submit(model.intent())
+  assert.equal(model.snapshot().feedback, "confirmed")
+  assert.equal(model.snapshot().preference.effectiveEnabled, true)
 })

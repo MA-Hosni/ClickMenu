@@ -54,7 +54,10 @@ function toCatalog(row: StoredCatalog): Catalog {
     throw new CatalogValidationError("The saved catalog is not valid JSON.");
   }
   const catalog = upgradeStoredCatalog(parsed) as Catalog;
-  return validateCatalog({ ...catalog, revision: row.revision });
+  const validated = validateCatalog({ ...catalog, revision: row.revision });
+  // Revision zero is the immutable migration seed. Never rewrite a saved restaurant name.
+  if (row.revision === 0) validated.settings.name = "ClickMenu";
+  return validated;
 }
 
 function reviewState(row: StoredCatalog | null): CatalogReviewState {

@@ -1,5 +1,11 @@
 # Start here | ClickMenu MVP
 
+## Owner update · 22 December 2026
+
+The saved restaurant mode now controls new orders. This supersedes older deployment flag and manual provisioning instructions. A missing row is paused, and an authorized first toggle creates it. Before rollout check the current saved mode, especially where an old deployment switch had masked an open restaurant. Price approval remains separate. #85 was closed unmerged and its QR export changes are outside this update.
+
+Focused controller and environment tests passed (18). Check CI and rehearse enable, pause and account language changes on the target build. Only the owner merges.
+
 ## Environment configuration
 
 **22 December 2026 · Owner-approved environment simplification.** Based on main c4c24d2 (#84 merged, push CI successful). #85 remains separate. Development now uses the [shared Neon configuration](../ENVIRONMENT.md). Local writes can affect live resources. No deployment, production migration or hosted configuration change was made.
@@ -341,7 +347,7 @@ The [previous handoff](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754
 
 ## Safe rollout and rollback
 
-1. Require the complete migration chain and device-bound login. Keep DINE_IN_ORDER_INTAKE_ENABLED and REALTIME_ENABLED unset or false by default. Verify effective deployment values before cutover.
+1. Require the complete migration chain and device-bound login. Keep orders paused in the dashboard and leave REALTIME_ENABLED off by default. Verify effective deployment values before cutover.
 2. Use the [fresh-install procedure](../DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite) only on a verified new target. Hosted work remains gated by owner-only cutover authorization, OPS-1 and M07. The separately numbered M06 C8 payment UI is accepted. Never apply H4 to the pre-launch ledger.
 3. Only with owner approval and verified 0 TND limits, use separate Ably Free apps/keys for each environment. Scope each key to publish and subscribe on exactly clickmenu:<VERCEL_ENV or NODE_ENV>:<ABLY_CHANNEL_NAMESPACE>:staff. Set the lowercase alphanumeric/hyphen namespace (1–48 characters) and ABLY_API_KEY in server secrets only. Never expose them via NEXT_PUBLIC. The server signs scoped JWTs locally and publishes over the [Ably REST API](https://ably.com/docs/api/rest-api). The browser uses [@ably/pubsub-device](https://github.com/ably/ably-pubsub-js) 3.4.0. Set REALTIME_ENABLED exactly true at build and runtime for the admin-only WebSocket CSP and connection. No Ably account or quota was verified. Missing config degrades to polling. Do not enable on the current hosted checkout.
 4. Roll back delivery by disabling REALTIME_ENABLED and rebuilding. Pause intake before any rollback. Retain the compatible I03 login writer on migrated databases. Do not roll an old writer onto the device check or point QR-only checkout at visit data. Follow the owner-reviewed recovery procedure for a full rollback.

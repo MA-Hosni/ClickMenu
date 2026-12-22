@@ -17,7 +17,7 @@ export default function AdminHeader({ authenticated }: { authenticated: boolean 
     <header className="flex min-h-12 flex-wrap items-center gap-x-2 px-4 text-admin-muted lg:px-6">
       <div className="flex min-w-0 flex-1 items-center gap-2 text-admin-ink font-semibold">
         <Coffee size={19} aria-hidden className="shrink-0 text-admin-accent" />
-        <bdi className="truncate">{authenticated ? catalog.settings.name : "Click Menu."}</bdi>
+        <bdi className="truncate">{authenticated ? catalog.settings.name : "ClickMenu"}</bdi>
       </div>
       <label className="min-w-0 max-w-[46%]">
         <span className="sr-only">{t.dashboardLanguage}</span>

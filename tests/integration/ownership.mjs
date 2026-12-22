@@ -49,14 +49,8 @@ export async function checkOwnership(query, staff, profile, counter, config) {
     assert.equal((await post(checkout, body)).status, 400)
   }
   delete process.env.CLICKMENU_V2_ENABLED
-  delete process.env.DINE_IN_ORDER_INTAKE_ENABLED
-  assert.equal((await send(a)).status, 503)
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true"
   assert.equal((await send({ ...a, cookie: a.cookie.split("=")[0] + "=" + key() })).status, 409)
   assert.equal((await send({ ...a, cookie: "" })).status, 409)
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "false"
-  assert.equal((await send(a)).status, 503)
-  process.env.DINE_IN_ORDER_INTAKE_ENABLED = "true"
   const saved = (await query("SELECT payload FROM restaurant_catalogs WHERE id=1")).rows[0].payload
   for (const field of [{available: false}, {price: -1}]) {
     const catalog = JSON.parse(saved)
