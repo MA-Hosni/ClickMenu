@@ -170,3 +170,18 @@ describe("trusted ingress request decisions", () => {
     });
   });
 });
+
+it("uses loopback throttling and same-origin checks with Vercel settings in dev only", () => {
+  const { clientIp } = requireTs("../../lib/client-ip.ts");
+  const local = new Request("http://localhost:3000/api", {
+    method: "POST", headers: { origin: "http://localhost:3000" },
+  });
+  withEnvironment(valid({ NODE_ENV: "development" }), () => {
+    assertSameOrigin(local);
+    assert.equal(clientIp(local), "development:loopback");
+  });
+  withEnvironment(valid({ NODE_ENV: "production" }), () => {
+    assert.throws(() => assertSameOrigin(local), ApiError);
+    assert.throws(() => clientIp(local), ApiError);
+  });
+});

@@ -306,7 +306,7 @@ async function futureMigration(database, query, scalar) {
   // Nested temporary project resolves the locked tooling without copying credentials.
   const cwd = mkdtempSync(join(process.cwd(), ".schema-rehearsal-"));
   try {
-    for (const path of ["drizzle", "db/schema.ts", "db/driver-config.ts", "drizzle.config.ts", "scripts/check-migration-target.mjs"])
+    for (const path of ["drizzle", "db/schema.ts", "db/driver-config.ts", "drizzle.config.ts", "scripts/load-env.mjs", "scripts/check-migration-target.mjs"])
       cpSync(path, join(cwd, path), { recursive: true });
     const inventory = () => readdirSync(join(cwd, "drizzle")).sort();
     const original = inventory();

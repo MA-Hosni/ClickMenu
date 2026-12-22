@@ -8,7 +8,7 @@ const environmentExample = new URL("../../.env.example", import.meta.url);
 const expectedVariables = [
   "REALTIME_ENABLED", "ABLY_API_KEY", "ABLY_CHANNEL_NAMESPACE",
   "DB_READINESS_SECRET", "DATABASE_DRIVER", "DATABASE_URL", "DATABASE_URL_POOLED",
-  "CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS", "CLICKMENU_DEV_DATABASE_ALLOWED_NAME",
+  "S3_BUCKET", "VERCEL_URL",
   "AWS_ENDPOINT_URL_S3", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION", "CRON_SECRET",
   "TRUSTED_CLIENT_IP_HEADER", "TABLE_QR_RECOVERY_KEY", "ORDER_TRACKING_RECOVERY_KEY",
   "DINE_IN_ORDER_INTAKE_ENABLED", "SITE_URL", "TRUSTED_INGRESS_MODE",
@@ -31,10 +31,10 @@ test("active assignments include digits in names and exclude commented options",
 test(".env.example documents every operator-facing application variable", async () => {
   const source = await readFile(environmentExample, "utf8");
   const assignments = activeAssignments(source);
-  assert.deepEqual(assignments, [
-    "DATABASE_DRIVER=postgres",
-    "DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/clickmenu",
+  assert.deepEqual(assignments.map(line => line.split("=")[0]), [
+    "DATABASE_URL", "DATABASE_URL_POOLED", "SITE_URL", "TRUSTED_INGRESS_MODE", "TRUSTED_CLIENT_IP_HEADER",
   ]);
+  for (const line of assignments.slice(0, 2)) assert.match(line, /sslmode=verify-full$/u);
   const documented = new Set([
     ...[...source.matchAll(/^(?:# )?([A-Za-z_][A-Za-z0-9_]*)=/gmu)].map((match) => match[1]),
     ...[...source.matchAll(/^# Managed: ([A-Za-z_][A-Za-z0-9_]*)$/gmu)].map((match) => match[1]),

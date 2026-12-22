@@ -1,5 +1,11 @@
 # Start here | ClickMenu MVP
 
+## Environment configuration
+
+**22 December 2026 · Owner-approved environment simplification.** Based on main c4c24d2 (#84 merged, push CI successful). #85 remains separate. Development now uses the [shared Neon configuration](../ENVIRONMENT.md). Local writes can affect live resources. No deployment, production migration or hosted configuration change was made.
+
+Windows Node 26.13.1 passed fresh npm ci, dev/start liveness with synthetic Neon URLs, lint, typecheck, production build, 580 unit tests and six disposable PostgreSQL suites. The Linux-only password bootstrap was skipped on Windows. A separate interactive Windows check initialized one administrator on disposable PostgreSQL 17. After a Windows fixture file read failed, a clean install passed all 463 Chrome checkout tests. Smoke passed 5, isolated health passed 1 and the continuous visit passed with public SITE_URL and Vercel ingress settings. Live provider connectivity was not tested. Next action is independent review of this branch and its CI before merge. Existing rollout and owner checks remain separate.
+
 ## Live checkpoint
 
 **Pre-M07 [Batch E1](pre-m07-e1/README.md) · [Draft #85](https://github.com/MA-Hosni/ClickMenu/pull/85) awaits independent acceptance.** Both E1 workflows passed on three engines. Recheck the intermittent customer cart and Scenario 6 results in [validation](pre-m07-e1/README.md#validation-and-limits). Batch D merged via [#84](https://github.com/MA-Hosni/ClickMenu/pull/84) at c4c24d2 with both checks green. The production-mode owner launcher reproduced silent cancellation, temporary SVG storage and two-page A4 output. See the E1 report for evidence, downloads, limitations and outstanding checks. Next, independently verify table lifecycle, dish draft rollback and explicit price approval on the second Windows computer. Preserve the owner’s existing session and use a fresh checkout. Do not begin E2 or M07, merge or deploy.
@@ -28,7 +34,7 @@ H2A started on 9fe9f06 after PR #75 merged at 5aad01a. [PR #74](https://github.c
 - PR #77 correction scopes archive pagination to the current filter. An unresolved older page previously blocked Load more in History and Orders. All three browser reproductions now pass and the controller suite passed three runs. The corrected suite has 573 unit tests and 434 browser cases. See the PR for final results. The earlier local database journey was not repeated for this client-only change.
 - Original H2B evidence includes 569 unit tests, 39 focused browser checks, 30 visual pairs and a disposable 23.200 TND visit. The retired reader returned 404 with and without a staff session. The two supported reads returned 401 then 200. Doubled text at 320px now fits the archive date controls. See the [coverage mapping](../TESTING_STRATEGY.md#h2b-history-coverage) and PR for final suite and CI results.
 
-**H3 accepted.** The development guard now selects Next development files and checks effective driver targets. The [runbook](../DEPLOYMENT_AND_RUNBOOK.md#local-postgresql-development) starts with Docker PostgreSQL 17. The obsolete image reset is retired. The unchanged historical migration still refuses old metadata. No reset is authorized. Leave intake, prices, providers and trusted ingress independently gated.
+**H3 accepted.** The historical startup policy was superseded by shared Neon development. The obsolete image reset is retired. The unchanged historical migration still refuses old metadata. No reset is authorized. Leave intake, prices, providers and trusted ingress independently gated.
 
 Evidence: four new development checks failed before correction, then all 17 passed. Eight isolated synthetic comparisons agreed with the installed Next development loader. All 597 unit tests, type checking, lint, the isolated build and private map guard passed. Disposable PostgreSQL image lifecycle passed 12 checks including migration refusal. Preflight covers startup only. Operators must confirm remote endpoint pairing. Physical verification remains NOT TESTED, including iPhone Notes and cursor visibility.
 

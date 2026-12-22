@@ -1,16 +1,10 @@
 import { spawnSync } from "node:child_process";
 
-import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
-import { resolveDatabaseDriver } from "./db/driver-config";
+import { resolveDatabaseDriver, verifiedConnectionString } from "./db/driver-config";
 
-config({ path: ".env" });
-
-const driver = resolveDatabaseDriver(process.env);
-if (driver === "postgres" && process.env.DATABASE_URL_POOLED)
-  throw new Error("DATABASE_URL_POOLED is ambiguous in local PostgreSQL migration mode.");
-
-const connectionString = process.env.DATABASE_URL;
+resolveDatabaseDriver();
+const connectionString = verifiedConnectionString(process.env.DATABASE_URL ?? "");
 
 if (!connectionString) {
   throw new Error("DATABASE_URL is not configured");
@@ -19,6 +13,7 @@ if (!connectionString) {
 // Cover both npm run db:migrate and the direct Drizzle Kit CLI.
 if (process.argv.slice(2).includes("migrate")) {
   const check = spawnSync(process.execPath, ["scripts/check-migration-target.mjs"], {
+    env: { ...process.env, DATABASE_URL: connectionString },
     stdio: "ignore", timeout: 30000, killSignal: "SIGKILL",
   });
   if (check.status !== 0)

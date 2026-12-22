@@ -1,3 +1,5 @@
+import "./load-env.mjs"
+import { verifiedConnectionString } from "../db/driver-config.ts"
 import { readFileSync } from "node:fs"
 import { readMigrationFiles } from "drizzle-orm/migrator"
 import pg from "pg"
@@ -5,8 +7,9 @@ import pg from "pg"
 // Drizzle RC6 skips by name alone. Never let it adopt an unknown ledger.
 const baseline = "20261218191950_commercial_baseline"
 const migrations = readMigrationFiles({ migrationsFolder: "./drizzle" })
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required for migration checks.")
 const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: verifiedConnectionString(process.env.DATABASE_URL),
   connectionTimeoutMillis: 10000,
   statement_timeout: 10000,
 })

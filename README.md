@@ -18,14 +18,19 @@ The package manifest specifies Next.js 16.4.6, React/React DOM 19.3.1, TypeScrip
 
 ## Local setup
 
-1. Install Node.js 26 and npm, then run `npm ci`.
-2. Use an isolated Docker PostgreSQL 17 instance published only on loopback. In a fresh checkout, copy `.env.example` to `.env` **only if absent** and replace the database placeholders. Follow the [local setup and optional profiles](docs/DEPLOYMENT_AND_RUNBOOK.md#local-postgresql-development). Never use production targets or commit secrets.
-3. Keep `DATABASE_DRIVER=postgres` and `DATABASE_URL` for local tools and runtime. Leave `DATABASE_URL_POOLED` unset. Check for conflicting shell or Next.js overrides first.
-4. For first installation, verify a dedicated empty target and follow the [commercial baseline procedure](docs/DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite) with `npm run db:migrate`. Pre-commercial ledgers are incompatible.
-5. Initialize the singleton administrator password in a trusted interactive terminal with `npm run admin:password`.
-6. Start development with `npm run dev`.
+From a fresh checkout with Node.js 26 and npm, run
 
-Use the [commercial baseline](docs/DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite) on a verified fresh database. No pre-launch upgrade or data transfer is supported. Order intake defaults to disabled; details and recovery-key requirements are in the runbook.
+```sh
+npm ci
+# Configure .env with the Vercel application values from .env.example
+npm run dev
+```
+
+Open http://localhost:3000. Keep the public SITE_URL and ingress settings. Neon uses the pooled URL at runtime and the direct URL for migrations. **Shared credentials mean local edits and orders affect the same restaurant data and images.** See the [variable inventory](docs/ENVIRONMENT.md) for optional services and the PostgreSQL alternative.
+
+### First installation only
+
+For a verified empty target follow the [commercial baseline procedure](docs/DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite). Run `npm run db:migrate` and then `npm run admin:password` in a trusted terminal. Startup never migrates. Never apply the baseline over historical data. Order intake defaults to disabled.
 
 ## Commands
 

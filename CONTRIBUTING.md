@@ -6,24 +6,9 @@ ClickMenu is a multilingual restaurant menu and ordering application. Before cha
 
 - Node.js 26, as pinned in `.nvmrc` and required by `package.json` (`>=26 <27`).
 - npm with Node.js 26. GitHub Actions exercised npm 11.20.0 and local Windows validation exercised npm 12.2.3, both on Node.js 26.13.1. Check the active toolchain with `node --version` and `npm --version`. CI uses the npm bundled with the Node version selected from `.nvmrc`.
-- PostgreSQL/Neon for database-backed features. Use an isolated development database or Neon branch.
+- Follow the [quick start](README.md#local-setup) and [environment inventory](docs/ENVIRONMENT.md). Shared credentials allow real writes. Use disposable resources for automated tests.
 
-Install dependencies and copy the environment template:
-
-```sh
-npm ci
-test -e .env || cp .env.example .env
-```
-
-Use Docker PostgreSQL 17 on loopback. Configure only `DATABASE_DRIVER=postgres` and a private `DATABASE_URL` for that isolated database. Leave `DATABASE_URL_POOLED` unset. Check the [runbook](docs/DEPLOYMENT_AND_RUNBOOK.md#local-postgresql-development) for CLI precedence, optional local QR setup and advanced remote development. Never target production. After migrations, initialize the singleton administrator password using `npm run admin:password`. Intentional resets require `npm run admin:password -- --reset`.
-
-Run the committed migrations against an empty development database before using database-backed features:
-
-```sh
-npm run db:migrate
-```
-
-Start the application with `npm run dev`. The schema and migration workflow is documented in [Database Schema](docs/DATABASE_SCHEMA.md), and environment and deployment details are in [Deployment and Runbook](docs/DEPLOYMENT_AND_RUNBOOK.md).
+Initialize only a new empty database using the [baseline procedure](docs/DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite). Intentional administrator resets require `npm run admin:password -- --reset`.
 
 ## Changes and branches
 
