@@ -1,6 +1,6 @@
 # Deployment and operations
 
-For a fresh workstation start with [local Docker PostgreSQL 17](#local-postgresql-development). Optional deployment profiles follow the local instructions.
+Start with the [quick start](../README.md#local-setup) and [environment inventory](ENVIRONMENT.md).
 
 ## Optional Sentry error monitoring
 
@@ -118,7 +118,7 @@ Before deploying any build, inspect the effective intake setting and restaurant 
 ### Neon migrations and environment separation
 
 - Apply reviewed migrations as an explicit release step from the release commit. Confirm the Neon project, branch, database and migration ledger before running `npm run db:migrate` with the intended direct `DATABASE_URL`. Drizzle records changes in `public.__drizzle_migrations`. The default Neon runtime uses `DATABASE_URL_POOLED`. Verify that both URLs target the same database in each environment. Run compatible additive migrations before new code needs them. Schedule incompatible changes and traffic cutover together.
-- The visible Vercel entries for `DATABASE_URL`, `DATABASE_URL_POOLED` and the S3 endpoint and credentials are scoped to both Preview and Production. This is evidence of shared configuration scope. Verify effective destinations and any overrides privately before running write tests. Give Preview its own Neon database or branch with synthetic data and an independent private storage destination. The adapter uses the bucket name `uploads` in every environment, so isolate it using a separate S3 account or endpoint namespace and credentials restricted to that namespace. Keep direct and pooled URLs, storage credentials and cron credentials scoped to their intended environments.
+- The visible Vercel entries for `DATABASE_URL`, `DATABASE_URL_POOLED` and the S3 endpoint and credentials are scoped to both Preview and Production. This is evidence of shared configuration scope. Verify effective destinations and any overrides privately before running write tests. Give Preview its own Neon database or branch with synthetic data and an independent private storage destination. The default bucket is `uploads`. Isolate Preview using a distinct `S3_BUCKET` or a separate S3 account or endpoint namespace and credentials restricted to that namespace. Keep direct and pooled URLs, storage credentials and cron credentials scoped to their intended environments.
 - Before release, capture the current deployment ID and schema version, confirm the recovery window and rehearse recovery on an isolated copy. If the previous build can read and write the current schema, roll back the Vercel deployment and check its saved environment and schedule configuration. Vercel reassigns traffic to an earlier build. Database schema, rows and stored objects keep their current state. For incompatible changes, prefer a forward repair. If database restore is necessary, restore to a separate Neon branch first, verify the matching build and reconcile writes and image references before any approved cutover. Check the menu, admin sign-in, authorized readiness and image serving afterward. [Vercel Instant Rollback](https://vercel.com/docs/instant-rollback)
 
 ### Preview link metadata
@@ -165,7 +165,7 @@ Scheduled cleanup is metadata-driven. A database reset can erase its records whi
 
 ## Environment variables
 
-Start with [local Docker setup](#local-postgresql-development). The table is a reference across profiles. Use the [template](../.env.example) for variable names and keep secrets server-side.
+Start with [local setup](#local-postgresql-development). The table is a reference across profiles. Use the [template](../.env.example) for variable names and keep secrets server-side.
 
 | Variable | Required | Used by |
 | --- | --- | --- |
@@ -174,20 +174,21 @@ Start with [local Docker setup](#local-postgresql-development). The table is a r
 | DATABASE_URL_POOLED | Required by the app when using Neon | Neon runtime adapter in `db/index.ts` and `db/transaction.ts` |
 | REALTIME_ENABLED | Optional, exact `true` at build and runtime | Requires `ABLY_API_KEY` and `ABLY_CHANNEL_NAMESPACE` |
 | SITE_URL | Required for production security and table/QR URLs; optional for local metadata | One canonical public origin; production requires HTTPS. Root metadata retains a build-safe localhost fallback only when unset. |
-| TRUSTED_CLIENT_IP_HEADER | Required in production | Exact header name set by the trusted ingress to one validated client IP; absent in direct loopback development |
+| TRUSTED_CLIENT_IP_HEADER | Required in production | Exact header name set by the trusted ingress to one validated client IP; ignored for direct loopback development with platform settings |
 | TRUSTED_INGRESS_MODE | Required in production | Explicit ingress preset: `vercel`, `cloudflare`, or `proxy-overwrite` |
 | TRUSTED_ADDITIONAL_ORIGINS | Optional; blank by default | Comma-separated exact HTTPS mutation origins, for example restricted preview origins; wildcards are rejected |
 | TABLE_QR_RECOVERY_KEY | Required for table QR rotations | 32-byte base64 AES-256-GCM recovery key; server-side only |
 | ORDER_TRACKING_RECOVERY_KEY | Required for normalized order creation and retry recovery | Canonical padded Base64 encoding of 32 random bytes; server-side only |
 | DINE_IN_ORDER_INTAKE_ENABLED | Optional; defaults to disabled | Only exact lowercase `true` enables public dine-in order creation; server-side only |
 | AWS_ENDPOINT_URL_S3 | Required for image uploads | Neon S3-compatible endpoint |
+| S3_BUCKET | Optional, defaults to uploads | Private bucket for reads, writes and cleanup |
 | AWS_REGION | Optional; defaults to eu-central-1 | S3 signing region |
 | AWS_ACCESS_KEY_ID | Required for image uploads | Server-side object-storage access key |
 | AWS_SECRET_ACCESS_KEY | Required for image uploads | Server-side object-storage secret |
 
 With intake disabled, the customer checkout shows an unavailable state while menu browsing and cart building remain available. Enabling intake requires setting `DINE_IN_ORDER_INTAKE_ENABLED=true` and redeploying; this is the deliberate OPS-3 launch gate.
 
-The application uses the private bucket `uploads`. Keep it private; the app serves images through `/api/images/[id]` and never returns object keys or storage credentials. Do not configure bucket public access. Only server-side runtime environments need S3 credentials. `CRON_SECRET` is optional for manual administrator cleanup and required for the scheduled cleanup route; Vercel sends it as a Bearer token on scheduled requests.
+The application uses `S3_BUCKET` (default `uploads`). Existing metadata stores object keys only. Changing the bucket does not move existing objects. Keep it private; the app serves images through `/api/images/[id]` and never returns object keys or storage credentials. Do not configure bucket public access. Only server-side runtime environments need S3 credentials. `CRON_SECRET` is optional for manual administrator cleanup and required for the scheduled cleanup route; Vercel sends it as a Bearer token on scheduled requests.
 
 ### Development-only browser harness variables
 
@@ -197,23 +198,11 @@ The harness-only `CLICKMENU_CHECKOUT_BROWSER_TEST` and `CLICKMENU_CHECKOUT_BROWS
 
 ### Local PostgreSQL development
 
-**A. Docker PostgreSQL 17.** Use a dedicated synthetic database on a loopback-only mapping such as `127.0.0.1:5432:5432`. In a fresh checkout copy only the two active assignments from `.env.example` into a private ignored `.env` if absent. Replace placeholders locally. Leave `DATABASE_URL_POOLED` unset. No host or database override is needed for `localhost`, `127.0.0.1` or `[::1]`.
+Use the same application values as Vercel in an ignored root `.env`. See [environment precedence and alternatives](ENVIRONMENT.md). Run `npm run dev`. No database setup is needed for an existing compatible deployment. Shared credentials allow local writes to live data.
 
-Check the intended target before each command. Drizzle and the password CLI read the shell then `.env`. They do **not** run the development guard. Avoid conflicting overrides. For a new empty local target, run `npm run db:migrate`, then `npm run admin:password` in a trusted terminal, then `npm run dev -- --hostname 127.0.0.1`. Never share production credentials with development.
+For isolated PostgreSQL use `DATABASE_DRIVER=postgres`, a direct `DATABASE_URL` and no pooled URL. Docker PostgreSQL 17 on loopback is optional. Follow the [baseline procedure](#application-schema-prerequisite) only on a verified fresh target. Legacy transfer and standalone reset are retired.
 
-The preflight and Next run in separate processes. Leave `NODE_ENV` unset or use `development`. Both resolve shell values first, then `.env.development.local`, `.env.local`, `.env.development`, `.env` in that order. Production files are excluded. Stop before changing any target and restart via npm. Direct Next CLI invocation and hot reload do not run this startup guard.
-
-**B. Local QR service.** Add the exact loopback `SITE_URL` including port, both stable recovery keys below and, only for deliberate local ordering, `DINE_IN_ORDER_INTAKE_ENABLED=true`. Follow the [settings procedure](#m06-c-owner-procedure-for-ordering), initialize closed, publish and approve prices, prepare an active table QR and explicitly open ordering. No provider is required.
-
-**C. Production profile for separate approval.** Replace the local driver and URL. Default Neon runtime needs `DATABASE_URL_POOLED`, HTTPS `SITE_URL`, verified `TRUSTED_INGRESS_MODE` and matching `TRUSTED_CLIENT_IP_HEADER`. Keep direct `DATABASE_URL` separate for Drizzle. For current QR service add the two stable keys and two explicit switches from B only under release authorization. Require `SECURITY_HEADERS_CSP_MODE=enforce` after report-only verification. No automatic driver fallback. Optional `DB_READINESS_SECRET` gates the authenticated probe.
-
-**D–F. Optional profiles.** Private uploads use endpoint, access key and secret from the table. Add region if different and `CRON_SECRET` for scheduled cleanup. Ably needs both server flags from the table, a separate key and lowercase namespace per environment. Keep realtime off for polling alone. For [Sentry](#optional-sentry-error-monitoring) use `SENTRY_ENABLED=true` and a valid `SENTRY_DSN` only in an approved production build with managed production environment and commit metadata.
-
-**G. Advanced remote development and proxy settings.** Set `CLICKMENU_DEV_DATABASE_ALLOWED_HOSTS` to the exact comma-separated hostnames without ports and `CLICKMENU_DEV_DATABASE_ALLOWED_NAME` to the exact database name. Neon development requires direct and pooled URLs. Both must be authorized, both local or both remote, with the same database. Verify manually that the hosts belong to the same project. Specify ports in the URLs. The guard refuses connection overrides such as `host`, `port`, `dbname`, `options` and `service`. Use explicit plain host and database names. Production databases are forbidden. Use the ingress contract below for proxies and only explicit HTTPS origins in `TRUSTED_ADDITIONAL_ORIGINS`.
-
-**H. Build only.** Private map upload also needs `SENTRY_UPLOAD_SOURCEMAPS=true`, `SENTRY_ORG`, `SENTRY_PROJECT` and a protected `SENTRY_AUTH_TOKEN` only during the authorized production build. Never expose the token to previews, clients or runtime.
-
-Legacy transfer and standalone reset are retired. Use synthetic data only. Keep intake disabled outside deliberately authorized environments.
+For QR service retain both recovery keys, the saved ordering switch and the intake gate. Follow the [settings procedure](#m06-c-owner-procedure-for-ordering). QR links use the canonical SITE_URL. For private synthetic testing only, a loopback SITE_URL can target a local scanner. Keep intake disabled outside deliberately authorized environments.
 
 The dish editor previews selected files locally. Done editing keeps the catalog draft. Discard dish edits restores the dish to its state when the editor opened, or removes a new unsaved dish. Save validates the draft, uploads staged photos and saves the catalog with their image IDs. Retrying after an ambiguous response reuses the staged keys and checks whether the catalog write committed. Restaurant admins receive generic upload failure guidance. Operators can inspect capacity in PostgreSQL.
 
@@ -288,7 +277,7 @@ Do not enable order intake as part of initial setup. The feature flag remains ab
 - For Cloudflare, set `TRUSTED_INGRESS_MODE=cloudflare` and `TRUSTED_CLIENT_IP_HEADER=cf-connecting-ip`, and configure an exact HTTPS `SITE_URL`. The origin must only be reachable through the configured Cloudflare path or otherwise be protected; Cloudflare must overwrite the trusted client-IP and scheme values. The application does not download or verify provider IP ranges.
 - For another TLS-terminating proxy, set `TRUSTED_INGRESS_MODE=proxy-overwrite` and explicitly select a valid `TRUSTED_CLIENT_IP_HEADER`. The proxy must strip the corresponding client-supplied header, write exactly one verified client IP, strip and overwrite `X-Forwarded-Proto`, and prevent direct access that bypasses the proxy where infrastructure permits. An `X-Forwarded-For` selected header must contain one address, never an appended chain. Revisit this contract whenever the hosting provider changes.
 - In production, HTTPS request URLs are secure; otherwise `X-Forwarded-Proto` is used only after ingress mode and client-IP header configuration validate, and its value must be one `http` or `https`. Secure cookie decisions use the same scheme result. Mutation `Origin` must exactly match `SITE_URL` or one configured additional origin; `Host` and `X-Forwarded-Host` do not affect production acceptance. The same validated `SITE_URL` is used for production table/QR URLs. Root metadata alone keeps a build-safe localhost fallback so `next build` does not require runtime ingress configuration; this fallback is not used by security checks or production table links.
-- Direct loopback development without a configured identity header uses a dedicated, rate-limited development bucket and ignores forwarding headers. Non-loopback development requests without an explicitly configured trusted header fail closed. This local bucket is for a single developer and must not be used to expose a shared development server.
+- Direct loopback development with a platform ingress mode or without a configured identity header uses a dedicated, rate-limited development bucket and ignores forwarding headers. Non-loopback development requests without an explicitly configured trusted header fail closed. This local bucket is for a single developer and must not be used to expose a shared development server.
 - Administrator login requires HTTPS in production. Scheme and cookie Secure decisions use the shared trusted-ingress result described above.
 - Password initialization/reset audit events are stored without passwords or hashes in `admin_audit_events`.
 
@@ -316,7 +305,7 @@ Another save changed the stored revision. The dashboard requires explicit reload
 
 ### Images fail to load
 
-Uploads accept JPEG, PNG, and WebP signatures, are capped at 700,000 bytes, and are stored in the private `uploads` S3-compatible bucket. PostgreSQL stores only image metadata and object keys. Check database and object-storage availability and upload responses.
+Uploads accept JPEG, PNG, and WebP signatures, are capped at 700,000 bytes, and are stored in the configured private S3-compatible bucket. PostgreSQL stores only image metadata and object keys. Check database and object-storage availability and upload responses.
 
 ## CI
 

@@ -62,7 +62,7 @@ The reference has no foreign keys, functions or triggers linking them to visit o
 
 ## Image object storage
 
-`menu_images` is the lifecycle/ownership record for the private S3-compatible `uploads` bucket. IDs and object keys are 32 lowercase hexadecimal characters; object keys use only the `menu-images/` prefix. Each row belongs to the singleton `restaurant_catalogs` row through `catalog_id` with `ON DELETE CASCADE`. The `(catalog_id, upload_request_hash)` pair is unique. `status` is constrained to `uploading`, `provisional`, `attached`, or `delete_pending`; content types are JPEG, PNG or WebP; byte length is 1–700,000; hashes are lowercase SHA-256 hex.
+`menu_images` is the lifecycle/ownership record for the private S3-compatible bucket (`S3_BUCKET`, default `uploads`). IDs and object keys are 32 lowercase hexadecimal characters; object keys use only the `menu-images/` prefix. Each row belongs to the singleton `restaurant_catalogs` row through `catalog_id` with `ON DELETE CASCADE`. The `(catalog_id, upload_request_hash)` pair is unique. `status` is constrained to `uploading`, `provisional`, `attached`, or `delete_pending`; content types are JPEG, PNG or WebP; byte length is 1–700,000; hashes are lowercase SHA-256 hex.
 
 Partial indexes cover expired `uploading`/`provisional` records and `delete_pending` records. `image_upload_capacity.catalog_id` is a foreign key and primary key. Its count includes every metadata row. A reservation transaction increments the count and inserts the `uploading` row atomically; the 300th reservation succeeds, the 301st is rejected. The count is decremented only in the same transaction that deletes a metadata row after storage deletion succeeds or the object is confirmed absent.
 
