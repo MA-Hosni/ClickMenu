@@ -160,13 +160,10 @@ async function start(url) {
     DINE_IN_ORDER_INTAKE_ENABLED: "true",
     ORDER_TRACKING_RECOVERY_KEY: key(),
     TABLE_QR_RECOVERY_KEY: key(),
-    SITE_URL: pressure ? "https://127.0.0.1" : (ingress?.origin ?? baseURL),
-    ...(capacity
-      ? {
-          TRUSTED_INGRESS_MODE: "proxy-overwrite",
-          TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
-        }
-      : {}),
+    // Exercise local mutations with the same public origin and ingress settings as Vercel.
+    SITE_URL: pressure ? "https://127.0.0.1" : (ingress?.origin ?? "https://menu.example.invalid"),
+    TRUSTED_INGRESS_MODE: capacity ? "proxy-overwrite" : "vercel",
+    TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
     REALTIME_ENABLED: "false",
   }
   for (const k of [
