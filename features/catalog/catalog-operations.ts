@@ -1,5 +1,6 @@
 import "server-only";
 
+import { publicRestaurantName } from "./menu-data";
 import { randomUUID } from "node:crypto";
 import { ApiError } from "../../lib/api-security";
 import {
@@ -55,8 +56,7 @@ function toCatalog(row: StoredCatalog): Catalog {
   }
   const catalog = upgradeStoredCatalog(parsed) as Catalog;
   const validated = validateCatalog({ ...catalog, revision: row.revision });
-  // Revision zero is the immutable migration seed. Never rewrite a saved restaurant name.
-  if (row.revision === 0) validated.settings.name = "ClickMenu";
+  validated.settings.name = publicRestaurantName(row.revision, validated.settings.name);
   return validated;
 }
 

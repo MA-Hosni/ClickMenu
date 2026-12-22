@@ -4,6 +4,8 @@
 
 The saved restaurant mode now controls new orders. This supersedes older deployment flag and manual provisioning instructions. A missing row is paused, and an authorized first toggle creates it. Before rollout check the current saved mode, especially where an old deployment switch had masked an open restaurant. Price approval remains separate. #85 was closed unmerged and its QR export changes are outside this update.
 
+Before opening, check every server sharing the database, including development servers. Follow the [shared database checks](../DEPLOYMENT_AND_RUNBOOK.md#m06-c-owner-procedure-for-ordering). The M07 inventory now exercises dashboard pause and resume. The tracking endpoint delegates name lookup to the catalog feature. The browser regression checks cancellation and late delivery.
+
 Tracking renders independently of optional restaurant branding. Browser cases cover a stalled, failed or successful name read and first enable and pause across reload. Run the browser suite on the final build. Focused controller and environment tests passed (18). Check CI and rehearse enable, pause and account language changes on the target build. Only the owner merges.
 
 ## Environment configuration

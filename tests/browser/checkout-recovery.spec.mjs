@@ -158,9 +158,22 @@ for (const variant of ["stalled", "failed", "saved"]) {
     const page = await isolated.context.newPage();
     const pending = Promise.withResolvers();
     const requested = Promise.withResolvers();
+    const delivered = Promise.withResolvers();
+    const failures = new Map();
+    if (variant === "stalled") {
+      await page.clock.install();
+      page.on("requestfailed", request => {
+        failures.set(request, request.failure()?.errorText);
+      });
+    }
     await page.route("**/api/catalog/name", async route => {
-      requested.resolve();
-      if (variant === "stalled") await pending.promise;
+      requested.resolve(route.request());
+      if (variant === "stalled") {
+        await pending.promise;
+        await route.fulfill({ json: { name: "Café Olive" } });
+        delivered.resolve();
+        return;
+      }
       if (variant === "failed") return route.fulfill({ status: 503 });
       return route.fulfill({ json: { name: "Café Olive" } });
     });
@@ -168,12 +181,21 @@ for (const variant of ["stalled", "failed", "saved"]) {
       route.fulfill({ json: { orderReference: "00000000", status: "completed", updatedAt: 123 } }));
     try {
       await page.goto("/track/" + firstOrderId + "#" + trackingToken);
-      await requested.promise;
+      const request = await requested.promise;
       await expect(page.getByText("Order complete", { exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Refresh status", exact: true })).toBeVisible();
       const name = variant === "saved" ? "Café Olive" : "ClickMenu";
       await expect(page.locator('header a[href="/"]')).toHaveText(name);
       await expect(page).toHaveTitle("Order tracking · " + name);
+      if (variant === "stalled") {
+        await page.clock.fastForward(3001);
+        pending.resolve();
+        await delivered.promise;
+        await expect.poll(() => failures.get(request)).toMatch(/abort|cancel/i);
+        await expect(page.locator('header a[href="/"]')).toHaveText("ClickMenu");
+        await expect(page).toHaveTitle("Order tracking · ClickMenu");
+        await expect(page.getByText("Order complete", { exact: true })).toBeVisible();
+      }
     } finally {
       pending.resolve();
     }

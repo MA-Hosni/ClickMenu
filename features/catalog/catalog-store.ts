@@ -5,11 +5,24 @@ import { getDb } from "../../db";
 import { hasDatabaseRows } from "../../db/result";
 import { restaurantCatalogs } from "../../db/schema";
 import { createCatalogOperations } from "./catalog-operations";
-import { createEmptyCatalog } from "./menu-data";
+import { createEmptyCatalog, publicRestaurantName } from "./menu-data";
 import { saveCatalogWithImages } from "./images/image-store";
 import type { Catalog } from "../../lib/types";
 
 const SINGLETON_ID = 1;
+
+// Tracking only needs a name. Do not transfer the menu or validate unrelated items.
+export async function readPublicRestaurantName(): Promise<string> {
+  const [row] = await getDb()
+    .select({
+      revision: restaurantCatalogs.revision,
+      name: sql<string | null>`${restaurantCatalogs.payload}::jsonb #>> '{settings,name}'`,
+    })
+    .from(restaurantCatalogs)
+    .where(eq(restaurantCatalogs.id, SINGLETON_ID))
+    .limit(1);
+  return publicRestaurantName(row?.revision ?? 0, row?.name);
+}
 
 const catalogOperations = createCatalogOperations({
   async read() {

@@ -39,8 +39,9 @@ To stop delivery immediately disable the client key in Sentry, set SENTRY_ENABLE
 **No hosted action now.** Keep hosted intake and providers disabled. Apply these prerequisites to every local ordering rehearsal below.
 
 1. Install the commercial schema and provision the administrator. Missing restaurant settings mean paused. No separate SQL initialization is needed.
-2. In the dashboard, open restaurant settings. Verify the saved mode and reviewed prices. Enable new orders only when ready. The first change creates settings using Africa/Tunis. Existing settings retain their timezone and other fields.
-3. Pause new orders before maintenance. Finish existing service and reconcile unsettled visits and uncertain commands. Recheck the saved mode before rolling back or replacing a deployment.
+2. Before enabling orders, inventory all deployments, local servers and tunnels sharing the commercial database. Every checkout-capable instance using that database follows the same saved mode. Stop or restrict unintended instances, or use disposable databases for them. Keep production credentials out of Preview and verify the target before restarting any instance. Pausing stops fresh submissions but does not reverse committed tickets.
+3. In the dashboard, open restaurant settings. Verify the saved mode and reviewed prices. Enable new orders only when ready. The first change creates settings using Africa/Tunis. Existing settings retain their timezone and other fields.
+4. Pause new orders before maintenance. Finish existing service and reconcile unsettled visits and uncertain commands. Recheck the saved mode before rolling back or replacing a deployment.
 
 ## Vercel release path
 
