@@ -367,12 +367,15 @@ test("owner continues shopping, retries round two and controls a bill shared wit
     await expect(b.getByRole("navigation", { name:"Orders and bill" })).toBeVisible();
     await expect(b.getByText(/Coffee × 1/)).toBeVisible();
     await expect(b.getByRole("button", { name: "Cancel this order" })).toHaveCount(0);
+    // Return focus to the owner before resuming the two-phone workflow.
+    await a.bringToFront();
     await a.getByRole("button", { name: "Orders", exact:true }).click();
     await a.getByRole("button", { name: "Cancel this order" }).click();
     await a.getByRole("button", { name: "Yes, cancel order" }).click();
     await expect(a.getByText("This order was cancelled.")).toBeVisible();
     await a.getByRole("button", { name: "Receipt", exact:true }).click();
     await a.getByRole("button", { name: "Order something else" }).click();
+    await expect(a.getByRole("dialog")).toBeHidden();
     await openCheckout(a, { addItem: true });
     isolated.setResponder(() => ({ status: 500, body: {} }));
     await a.getByRole("button", { name: "Place dine-in order" }).click();
@@ -6120,6 +6123,7 @@ for (const stage of ["pending", "confirmed", "preparing", "completed"]) {
       await route.fulfill({ status: 201, json: { ...cartReceipt, orderId: posts.length === 1 ? firstOrderId : secondOrderId } })
     })
     await submit.click()
+    await expect(dialog.getByRole("heading", { name: "Order received", exact: true })).toBeVisible()
     await dialog.getByRole("button", { name: "Order something else" }).click()
     await expect(dialog).toBeHidden()
     await page.locator("#menu article").filter({ hasText: "Orange cake" }).getByRole("button").last().click()
