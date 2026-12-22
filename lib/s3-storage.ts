@@ -8,7 +8,7 @@ import {
 } from "@aws-sdk/client-s3";
 
 const REGION = process.env.AWS_REGION || "eu-central-1";
-const BUCKET = "uploads";
+const BUCKET = process.env.S3_BUCKET?.trim() || "uploads";
 
 let client: S3Client | undefined;
 
