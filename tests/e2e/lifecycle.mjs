@@ -72,6 +72,11 @@ export function disposablePostgres(name, signal, run = command) {
 }
 
 export function visitDatabase(connectionString, signal, timeout = 30000) {
+  // Only the disposable Docker mapping may reach fixture migrations and seeds.
+  const target = new URL(connectionString)
+  if (target.protocol !== "postgresql:" || target.hostname !== "127.0.0.1" ||
+      !target.port || target.search || target.hash)
+    throw new Error("Expected a disposable loopback PostgreSQL target.")
   // Own the transport so a stalled server cannot hold an active lease on abort.
   const sockets = new Set()
   const destroy = () => {

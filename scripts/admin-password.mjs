@@ -1,9 +1,9 @@
+import "./load-env.mjs";
 import fs from "node:fs";
-import path from "node:path";
+import { resolveDatabaseRuntimeConfiguration } from "../db/driver-config.ts";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import ts from "typescript";
-import { config } from "dotenv";
 import { neon } from "@neondatabase/serverless";
 import pg from "pg";
 import { withAdminPasswordDatabase } from "./admin-password-database.mjs";
@@ -57,18 +57,7 @@ async function readPassword(prompt) {
 }
 
 async function main() {
-  config({ path: path.resolve(process.cwd(), ".env") });
-  const { resolveDatabaseDriver } = requireTs("../db/driver-config.ts");
-  const driver = resolveDatabaseDriver(process.env);
-  if (driver === "postgres" && process.env.DATABASE_URL_POOLED)
-    throw new Error("DATABASE_URL_POOLED is not allowed with DATABASE_DRIVER=postgres.");
-  const connectionString = driver === "postgres"
-    ? process.env.DATABASE_URL
-    : process.env.DATABASE_URL_POOLED;
-  const variable = driver === "postgres" ? "DATABASE_URL" : "DATABASE_URL_POOLED";
-  if (!connectionString)
-    throw new Error(`${variable} is required for the ${driver} database driver.`);
-  const configuration = { driver, connectionString };
+  const configuration = resolveDatabaseRuntimeConfiguration();
   const reset = process.argv.includes("--reset");
   if (process.argv.some((argument) => argument !== "--reset" && argument !== process.argv[0] && argument !== process.argv[1])) {
     throw new Error("Usage: npm run admin:password [-- --reset]");
@@ -84,7 +73,7 @@ async function main() {
   const passwordHash = await hashAdminPassword(password);
   const now = Date.now();
   const eventId = randomUUID();
-  await withAdminPasswordDatabase(configuration, {
+  const changed = await withAdminPasswordDatabase(configuration, {
     createPostgresPool(connectionString) {
       return new pg.Pool({
         connectionString,
@@ -123,9 +112,7 @@ async function main() {
         ) SELECT id FROM audited
       `;
       const result = await database.pool.query(statement, [passwordHash, now, eventId]);
-      if (!result.rows.length) {
-        throw new Error(reset ? "Initialize the administrator password first." : "The administrator password is already initialized.");
-      }
+      return result.rows.length > 0;
     } else {
       const sql = database.sql;
       const rows = reset
@@ -151,11 +138,14 @@ async function main() {
               SELECT ${eventId}, 'initialized', 'cli', ${now} FROM inserted RETURNING id
             ) SELECT id FROM audited
           `;
-      if (!rows.length) {
-        throw new Error(reset ? "Initialize the administrator password first." : "The administrator password is already initialized.");
-      }
+      return rows.length > 0;
     }
+  }).catch(() => {
+    // Driver errors can contain the database URL or query details.
+    throw new Error("Password operation failed. Check database connectivity and migrations.");
   });
+  if (!changed)
+    throw new Error(reset ? "Initialize the administrator password first." : "The administrator password is already initialized.");
   process.stdout.write(reset ? "Administrator password reset; all sessions revoked.\n" : "Administrator password initialized.\n");
 }
 

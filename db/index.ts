@@ -5,7 +5,7 @@ import { neon } from "@neondatabase/serverless";
 import { Pool as PostgresPool } from "pg";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
-import { resolveDatabaseRuntimeConfiguration } from "./runtime-config";
+import { resolveDatabaseRuntimeConfiguration } from "./driver-config";
 import { closePool, getOrCreatePool } from "./pool";
 import { createNeonHttpDatabase, createPostgresDatabase } from "./database-clients";
 import { relations } from "./relational-schema";

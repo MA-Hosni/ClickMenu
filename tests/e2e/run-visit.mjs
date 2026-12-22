@@ -9,7 +9,6 @@ import { fileURLToPath } from "node:url"
 import { chromium, expect } from "@playwright/test"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
-import { verifyDevelopmentDatabase } from "../../scripts/development-database-guard.mjs"
 import { command, disposablePostgres, visitDatabase } from "./lifecycle.mjs"
 import "../support/register-types.mjs"
 import { createTestCatalog } from "../support/catalog-fixture.mjs"
@@ -185,7 +184,9 @@ async function start(url) {
     "ComSpec",
   ])
     if (process.env[k]) env[k] = process.env[k]
-  assert.ok(verifyDevelopmentDatabase(env).ok)
+  assert.equal(env.DATABASE_DRIVER, "postgres")
+  assert.equal(env.DATABASE_URL, url)
+  assert.equal(env.DATABASE_URL_POOLED, undefined)
   signal.throwIfAborted()
   server = spawn(
     process.execPath,

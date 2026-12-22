@@ -9,7 +9,7 @@
   "scripts": {
     "localtest": "node scripts/localtest.mjs",
     "localtest:android": "node scripts/localtest.mjs --android",
-    "dev": "node scripts/verify-development-database.mjs && next dev",
+    "dev": "next dev",
     "build": "next build && node scripts/check-private-maps.mjs",
     "start": "next start",
     "lint": "eslint",
@@ -26,9 +26,9 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "admin:password": "node scripts/admin-password.mjs",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio",
+    "db:generate": "node --import ./scripts/load-env.mjs ./node_modules/drizzle-kit/bin.js generate",
+    "db:migrate": "node --import ./scripts/load-env.mjs ./node_modules/drizzle-kit/bin.js migrate",
+    "db:studio": "node --import ./scripts/load-env.mjs ./node_modules/drizzle-kit/bin.js studio",
     "test:integration:schema": "node --import ./tests/support/next-server-only.mjs tests/integration/schema-postgres.mjs"
   },
   "dependencies": {
@@ -36,6 +36,7 @@
     "@aws-sdk/client-s3": "^3.1183.0",
     "@base-ui/react": "^1.9.0",
     "@neondatabase/serverless": "^1.2.2",
+    "@next/env": "16.4.6",
     "@sentry/nextjs": "11.27.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
@@ -60,7 +61,6 @@
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "dotenv": "^18.0.10",
     "drizzle-kit": "1.0.0-rc.6",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
