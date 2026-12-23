@@ -1,4 +1,5 @@
 import "../support/disable-realtime.mjs";
+import { stopPostgres } from "../support/stop-postgres.mjs";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
@@ -204,18 +205,8 @@ try {
 } finally {
   const cleanupErrors = [];
   if (containerMayExist) {
-    const stopped = docker(["stop", containerName]);
-    if (stopped.status !== 0) {
-      const removed = docker(["rm", "-f", containerName]);
-      if (removed.status !== 0 && !removed.stderr.includes("No such container"))
-        cleanupErrors.push(`Could not stop/remove test container: ${removed.stderr}`);
-    }
-    const remaining = docker(["ps", "-a", "--filter", `name=^/${containerName}$`, "--format", "{{.Names}}"]);
-    if (remaining.status !== 0) cleanupErrors.push(`Could not verify container cleanup: ${remaining.stderr}`);
-    else if (remaining.stdout === containerName) {
-      const removed = docker(["rm", "-f", containerName]);
-      if (removed.status !== 0) cleanupErrors.push(`Test container remains: ${removed.stderr}`);
-    }
+    try { await stopPostgres(docker, containerName); }
+    catch (error) { cleanupErrors.push(error.message); }
   }
   try { rmSync(tempDirectory, { recursive: true, force: true }); }
   catch (error) { cleanupErrors.push(`Could not remove temporary credentials: ${error.message}`); }

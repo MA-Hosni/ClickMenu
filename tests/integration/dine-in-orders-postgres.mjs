@@ -1,4 +1,5 @@
 import "../support/disable-realtime.mjs";
+import { stopPostgres } from "../support/stop-postgres.mjs";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -1018,21 +1019,8 @@ try {
     catch { failure = failure ? new AggregateError([failure], "Test failed and local pool cleanup failed.") : new Error("Local PostgreSQL pool cleanup failed."); }
   }
   if (containerMayExist) {
-    const stopped = docker(["stop", container]);
-    if (stopped.status !== 0 && !/No such container/i.test(stopped.stderr)) {
-      const removed = docker(["rm", "-f", container]);
-      if (removed.status !== 0 && !/No such container/i.test(removed.stderr))
-        failure = failure ? new AggregateError([failure], "Test failed and disposable PostgreSQL cleanup failed.") : new Error("Disposable PostgreSQL cleanup failed.");
-    }
-    const remaining = docker(["ps", "-a", "--filter", `name=^/${container}$`, "--format", "{{.Names}}"]);
-    if (remaining.status !== 0) {
-      failure = failure ? new AggregateError([failure], "Could not verify disposable PostgreSQL cleanup.") : new Error("Could not verify disposable PostgreSQL cleanup.");
-    } else if (remaining.stdout === container) {
-      const removed = docker(["rm", "-f", container]);
-      const verified = docker(["ps", "-a", "--filter", `name=^/${container}$`, "--format", "{{.Names}}"]);
-      if (removed.status !== 0 || verified.status !== 0 || verified.stdout === container)
-        failure = failure ? new AggregateError([failure], "Disposable PostgreSQL container remained after cleanup.") : new Error("Disposable PostgreSQL container remained after cleanup.");
-    }
+    try { await stopPostgres(docker, container); }
+    catch (error) { failure = failure ? new AggregateError([failure, error], "Test and cleanup failed.") : error; }
   }
   try { rmSync(temporaryDirectory, { recursive: true, force: true }); }
   catch { failure = failure ? new AggregateError([failure], "Test failed and temporary credential cleanup failed.") : new Error("Temporary credential cleanup failed."); }
