@@ -12,7 +12,7 @@ export async function isolatedRealtime(work, pool) {
   const key = "fixture.device:" + secret
   const channel = "clickmenu:restaurant:visit-test:staff"
   const sockets = new Set()
-  let last, rejected = false
+  let hold, reconnect, rejected = false
   function guard(fn) {
     return value => {
       try { fn(value) } catch (err) {
@@ -42,13 +42,19 @@ export async function isolatedRealtime(work, pool) {
       for (const {name, data} of messages) {
         assert.deepEqual(Object.keys(data).sort(), ["aggregateId","id","type","version"])
         const row = await pool.query(`SELECT 1 FROM realtime_outbox WHERE id=$1 AND audience=$2
-          AND event_type=$3 AND version=$4 AND lease_until IS NOT NULL AND delivered_at IS NULL`,
-          [data.id, channel, name, data.version])
+          AND event_type=$3 AND version=$4 AND aggregate_id=$5 AND lease_until IS NOT NULL AND delivered_at IS NULL`,
+          [data.id, channel, name, data.version, data.aggregateId])
         assert.equal(row.rowCount, 1)
-        last = data
+        assert.equal(name, data.type)
+        const deliver = () => {
+          for (const socket of sockets)
+            socket.send(JSON.stringify({action:15, channel, messages:[{name,data}], id:randomUUID(), timestamp:Date.now()}))
+        }
+        if (hold && data.aggregateId === hold.visit && data.type === "operations.changed") {
+          assert.ok(!hold.event)
+          hold.event = {data,deliver}
+        } else deliver()
       }
-      for (const socket of sockets)
-        socket.send(JSON.stringify({action:15, channel, messages, id:randomUUID(), timestamp:Date.now()}))
       res.writeHead(201).end("{}")
     } catch {
       console.error("Publisher fixture rejected")
@@ -65,11 +71,35 @@ export async function isolatedRealtime(work, pool) {
   const close = () => { server.close(); server.closeAllConnections() }
   try {
     await writeFile(file, source.replace(host, "http://127.0.0.1:" + server.address().port))
+    // Observe the real controller in the disposable copy only. Trace accepted
+    // SDK events, read starts and scheduling decisions without replacing its logic.
+    const controller = path.join(work, "features/realtime/reconcile.ts")
+    let code = await readFile(controller, "utf8")
+    for (const [line, mark] of [
+      ["busy = true", '"read"'],
+      ["versions.set(aggregateId, BigInt(next))", '"event:" + id'],
+      ["timer = setTimeout(refresh, delay)", '"scheduled:" + delay'],
+    ]) {
+      assert.equal(code.split(line).length, 2)
+      code = code.replace(line, line + '\n    window.dispatchEvent(new CustomEvent("staff-trace", {detail:"staff:" + ' + mark + '}))')
+    }
+    await writeFile(controller, code)
   } catch (error) { close(); throw error }
   return {
     close,
     env: { REALTIME_ENABLED:"true", ABLY_API_KEY:key, ABLY_CHANNEL_NAMESPACE:"visit-test" },
     async monitor(page) {
+      await page.addInitScript(() => {
+        window.staffTrace = []
+        const fetch = window.fetch
+        window.fetch = function (input, init) {
+          const path = new URL(input instanceof Request ? input.url : input,location.href).pathname
+          if (path === "/api/me" || path === "/api/admin/dine-in/orders")
+            window.staffTrace.push("staff:" + path)
+          return fetch.call(this,input,init)
+        }
+        window.addEventListener("staff-trace", e => window.staffTrace.push(e.detail))
+      })
       await page.routeWebSocket(/^wss:\/\/main\.realtime\.ably\.net\//, guard(socket => {
         const jwt = new URL(socket.url()).searchParams.get("access_token")
         const claims = verify(jwt)
@@ -95,7 +125,8 @@ export async function isolatedRealtime(work, pool) {
             socket.send(JSON.stringify({action:8}))
           }
         }))
-        connected()
+        if (reconnect) reconnect.push(connected)
+        else connected()
       }))
     },
     async expiry(page, peer) {
@@ -116,30 +147,99 @@ export async function isolatedRealtime(work, pool) {
       assert.ok(!rejected && sockets.size === 2)
       console.log("PASS expired grants renewed on both devices with stable distinct identities")
     },
-    async nextTicket(page) {
+    async nextTicket(page, visit) {
       await expect(page.getByText("Session connected")).toBeVisible()
       assert.equal(sockets.size,1)
-      // Freeze only scheduled polling. A matching frame must cause a list read.
+      const [socket] = sockets
+      const trace = () => page.evaluate(() => window.staffTrace)
+      const idle = async delay => expect.poll(async () => (await trace()).at(-1))
+        .toBe("staff:scheduled:" + delay).catch(async error => {
+          console.log("Expected schedule",delay,(await trace()).slice(-6).map(item => item.split("event:")[0]))
+          throw error
+        })
+      // An idle, connected controller has consumed any trailing zero-delay work.
+      await idle(10000)
       await page.clock.install()
       await page.clock.pauseAt(new Date(Date.now()+1000))
-      last = undefined
-      const refreshed = Promise.withResolvers()
-      const observe = r => {
-        if (last && r.url().includes("/api/admin/dine-in/orders?") && r.ok()) refreshed.resolve()
+      await page.clock.runFor(1)
+      await idle(10000)
+      const list = "/api/admin/dine-in/orders"
+      const isList = r => new URL(r.url()).pathname === list
+      // Deliberately hold a real pre-publication reconciliation's list response.
+      // Its completion after publication would have passed the old assertion.
+      let snapshotReady = false
+      const release = Promise.withResolvers()
+      await page.route("**" + list + "?*", async route => {
+        const result = await route.fetch()
+        snapshotReady = result.ok()
+        await release.promise
+        await route.fulfill({response:result})
+      }, {times:1})
+      const before = (await trace()).length
+      await page.evaluate(() => window.dispatchEvent(new Event("online")))
+      const cycle = ["staff:read","staff:/api/me","staff:" + list]
+      try {
+        await expect.poll(() => snapshotReady).toBe(true)
+        assert.deepEqual((await trace()).slice(before),cycle)
+      } catch (error) {
+        release.resolve()
+        throw error
       }
-      page.on("response", observe)
-      return async visit => {
+      hold = {visit}
+      return async () => {
         try {
-          await Promise.race([refreshed.promise, new Promise((_, reject) =>
-            setTimeout(() => reject(Error("No event-driven read")), 10000).unref())])
+          await expect.poll(() => !!hold.event).toBe(true)
+          const {data} = hold.event
+          await expect.poll(async () => (await pool.query(
+            `SELECT 1 FROM realtime_outbox o JOIN table_visits v ON v.id=o.aggregate_id
+             WHERE o.id=$1 AND o.audience=$2 AND o.aggregate_id=$3 AND o.version=v.revision
+               AND o.version=$4 AND o.delivered_at IS NOT NULL`, [data.id,channel,visit,data.version])).rowCount).toBe(1)
         } finally {
-          page.off("response", observe)
+          release.resolve()
         }
-        assert.ok(!rejected && last.aggregateId === visit && last.type === "operations.changed")
-        await expect.poll(async () => (await pool.query(
-          "SELECT 1 FROM realtime_outbox WHERE id=$1 AND delivered_at IS NOT NULL", [last.id])).rowCount).toBe(1)
+        await idle(10000)
+        assert.deepEqual((await trace()).slice(before),[...cycle,"staff:scheduled:10000"])
+        const confirm = page.getByRole("button",{name:"Confirm order",exact:true})
+        assert.equal(await confirm.count(),0)
+        console.log("PASS withheld frame: committed publication acknowledged, earlier list finished without a new read or ticket")
+        const {data,deliver} = hold.event
+        hold = undefined
+        const start = (await trace()).length
+        const request = page.waitForRequest(isList)
+        deliver()
+        const response = await (await request).response()
+        assert.ok(response?.ok())
+        await idle(10000)
+        assert.deepEqual((await trace()).slice(start),["staff:event:" + data.id,...cycle,"staff:scheduled:10000"])
+        await expect(confirm).toBeVisible()
+        const ticket = page.getByRole("listitem").filter({has:confirm})
+        await expect(ticket).toContainText("Mint tea")
+        await expect(ticket).toContainText("4.200")
+        assert.ok(!rejected && sockets.has(socket))
+        console.log("PASS exact outbox event accepted by SDK, new reconciliation, session and list request starts, then new ticket")
+        // Drive the actual disconnected scheduler independently of the positive check.
+        reconnect = []
+        socket.close({code:1001,reason:"fixture disconnect"})
+        await expect(page.getByText("Session polling")).toBeVisible()
+        // A connection transition during a read queues an immediate trailing cycle.
+        const drain = async () => expect.poll(async () => {
+          const last = (await trace()).at(-1)
+          if (last === "staff:scheduled:0") await page.clock.runFor(1)
+          return last
+        }).toBe("staff:scheduled:5000")
+        await drain()
+        const fallback = (await trace()).length
+        await page.clock.runFor(5000)
+        await expect.poll(async () => (await trace()).slice(fallback)).toEqual([...cycle,"staff:scheduled:5000"])
+        console.log("PASS disconnected five-second polling without a frame")
+        const deferred = reconnect
+        reconnect = undefined
+        for (const connect of deferred) connect()
         await page.clock.resume()
-        console.log("PASS authorized socket frame, event-driven list read and committed delivery acknowledgment")
+        await expect(page.getByText("Session connected")).toBeVisible()
+        await expect.poll(() => sockets.size).toBe(1)
+        assert.ok(!sockets.has(socket) && !rejected)
+        console.log("PASS automatic reconnection with one attached replacement socket")
       }
     },
   }

@@ -212,7 +212,7 @@ export async function visit({
   await click(customer, /Cart/)
   await amount(dialog(customer), "4.200")
   await shot(customer, "09-second")
-  const received = await realtime?.nextTicket(staff)
+  const received = await realtime?.nextTicket(staff, first[0].visit_id)
   await click(customer, "Place dine-in order")
   await expect(
     customer.getByRole("heading", { name: "Order received" })
@@ -232,7 +232,7 @@ export async function visit({
       second[0].amount === teaPrice
   )
   step("Second ticket")
-  if (received) await received(first[0].visit_id)
+  if (received) await received()
   else await go(staff, "/admin/orders")
   await amount(
     staff.getByRole("listitem").filter({ hasText: "Mint tea" }).first(),
