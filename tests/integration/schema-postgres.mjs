@@ -6,6 +6,7 @@ import { appendFileSync, cpSync, readFileSync, readdirSync, writeFileSync, mkdte
 import { join } from "node:path";
 import { once } from "node:events";
 import pg from "pg";
+import { reconcileOutbox } from "../../scripts/reconcile-outbox.mjs";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { readMigrationFiles } from "drizzle-orm/migrator";
@@ -197,6 +198,7 @@ async function rehearse(database) {
     await reject(receipt.replace("'cmd'", "'retry'"), "23505");
     await reject("UPDATE command_receipts SET result_revision=2");
     await scenario(database, query, scalar, reject);
+    await checkRetirement(client);
     if (database === "first_run") await futureMigration(database, query, scalar);
     else {
       await query("UPDATE __drizzle_migrations SET hash='mismatch'");
@@ -300,6 +302,40 @@ function cli(database, args = ["migrate"], cwd = process.cwd()) {
     if ((result.stdout + result.stderr).includes("Migration target unverified")) throw Error("target refused");
     throw Error("Drizzle " + args[0] + " failed");
   }
+}
+
+async function checkRetirement(client) {
+  const audience = "clickmenu:production:clickmenu-production:staff";
+  const current = "clickmenu:restaurant:test:staff";
+  const options = { audience, before: new Date(100).toISOString() };
+  const query = (sql, params) => client.query(sql, params);
+  const payments = async () => (await query("SELECT * FROM payments ORDER BY id")).rows;
+  const before = await payments();
+  await query(`INSERT INTO realtime_outbox
+    (id,created_at,event_type,aggregate_id,version,audience,next_attempt_at,lease_until,delivered_at) VALUES
+    ('retire-session',1,'sessions.changed','sessions',2,$1,1,NULL,NULL),
+    ('retire-visit',1,'operations.changed','v',1,$1,1,1,NULL),
+    ('retire-live',1,'operations.changed','catalog',1,$2,1,NULL,NULL),
+    ('retire-lease',1,'operations.changed','ordering',1,$1,1,9000000000000,NULL),
+    ('retire-retry',1,'operations.changed','ordering',1,$1,9000000000000,NULL,NULL),
+    ('retire-unknown',1,'unsupported','sessions',1,$1,1,NULL,NULL),
+    ('retire-invalid',1,'operations.changed','not-a-visit',1,$1,1,NULL,NULL),
+    ('retire-delivered',1,'sessions.changed','sessions',2,$1,1,NULL,2),
+    ('retire-new',100,'sessions.changed','sessions',2,$1,1,NULL,NULL)`,[audience,current]);
+  const ids = async () => (await query("SELECT id FROM realtime_outbox WHERE id LIKE 'retire-%' ORDER BY id")).rows.map(r => r.id);
+  const all = await ids();
+  const plan = await reconcileOutbox(client, options);
+  assert.equal(plan.eligible, 2);
+  assert.equal(plan.retired, 0);
+  await assert.rejects(reconcileOutbox(client, { ...options, audience: current }));
+  await assert.rejects(reconcileOutbox(client, { ...options, retire: "0".repeat(64) }));
+  assert.deepEqual(await ids(), all);
+  const apply = () => reconcileOutbox(client, { ...options, retire: plan.digest });
+  assert.equal((await apply()).retired, 2);
+  assert.equal((await apply()).retired, 0);
+  assert.deepEqual(await ids(), all.filter(id => !["retire-session","retire-visit"].includes(id)));
+  assert.deepEqual(await payments(), before);
+  console.log("PASS outbox dry run, drift refusal, scoped retirement, lease safety and idempotence");
 }
 
 async function futureMigration(database, query, scalar) {
