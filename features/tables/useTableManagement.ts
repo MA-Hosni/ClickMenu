@@ -46,10 +46,15 @@ export function useTableManagement() {
   }
   function applyTables(rows: TableRow[]) {
     const stillActive = (id: string, version: number) =>
-      rows.some(row => row.id === id && row.qrStatus === "active" && row.qrVersion === version);
+      rows.find(row => row.id === id && row.isActive && row.qrStatus === "active" && row.qrVersion === version);
     const recovery = recoveringTable.current;
     if (recovery && !stillActive(recovery.id, recovery.qrVersion)) recoveringTable.current = null;
-    setSelectedQr(qr => qr && stillActive(qr.tableId, qr.version) ? qr : null);
+    setSelectedQr(qr => {
+      if (!qr) return null;
+      const row = stillActive(qr.tableId, qr.version);
+      if (!row) return null;
+      return qr.label === row.label ? qr : { ...qr, label: row.label };
+    });
     setTables(rows);
     setDraftLabels(current => Object.fromEntries(
       rows.filter(row => current[row.id] !== undefined && current[row.id] !== row.label)
@@ -127,20 +132,21 @@ export function useTableManagement() {
     return () => { active = false; };
   }, [loadAttempt]);
 
+  const selectedUrl = selectedQr?.url;
   useEffect(() => {
     let active = true;
-    if (!selectedQr) return;
-    QRCode.toString(selectedQr.url, {
+    if (!selectedUrl) return;
+    QRCode.toString(selectedUrl, {
       type: "svg",
       errorCorrectionLevel: "H",
       margin: 4,
       width: 320,
       color: { dark: "#252b20", light: "#ffffff" },
     })
-      .then((svg) => { if (active) setQrSvg({ url: selectedQr.url, svg }); })
+      .then((svg) => { if (active) setQrSvg({ url: selectedUrl, svg }); })
       .catch(() => { if (active) setError(t.tableRequestError); });
     return () => { active = false; };
-  }, [selectedQr, t.tableRequestError]);
+  }, [selectedUrl, t.tableRequestError]);
 
   // A sibling tab starts a rotation before its request, then removes its
   // marker after confirmation. Never keep the retired URL available to copy.
@@ -222,8 +228,9 @@ export function useTableManagement() {
           setPendingRotation(null);
           try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
         }
-      } else if (selectedQr?.tableId === table.id && changes.label) {
-        setSelectedQr({ ...selectedQr, label: updated.label });
+      } else if (changes.label) {
+        setSelectedQr(qr => qr?.tableId === table.id && qr.version === updated.qrVersion
+          ? { ...qr, label: updated.label } : qr);
       }
       return updated;
     } catch (cause) {
