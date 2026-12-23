@@ -193,7 +193,11 @@ export function useDineInCheckout({
         };
       if (stored.kind === "none" && preserveUnknownEmpty && current.pendingStatus !== "none")
         return { ...current, pendingStatus: "unknown", submitState: { kind: "error", reason: "server" } };
-      return { ...stateForStorage(ownerToken, stored), orderHistory: current.orderHistory };
+      return {
+        ...stateForStorage(ownerToken, stored),
+        orderHistory: current.orderHistory,
+        releasedReceipt: stored.kind === "completed" ? undefined : current.releasedReceipt,
+      };
     });
     if (stored.kind === "retryable" || stored.kind === "terminal-conflict")
       setCart(cartFromDineInPayload(stored.operation.payload));
@@ -385,7 +389,7 @@ export function useDineInCheckout({
             ? { ...current, refusedCleanup: false, pendingStatus: "none", pending: null, orderHistory }
             : current.pendingStatus === "none"
             ? { ...current, orderHistory, submitState: { kind: "idle" } }
-            : { ...stateForStorage(tableToken, stored), orderHistory });
+            : { ...stateForStorage(tableToken, stored), orderHistory, releasedReceipt: current.releasedReceipt });
         } else {
           applyStorageState(tableToken, stored, false);
           updateOwnedState(tableToken, current => ({ ...current, orderHistory }));
@@ -422,6 +426,18 @@ export function useDineInCheckout({
       }
       if (!expectedKey || event.key !== expectedKey) return;
       const ownerToken = tableToken;
+      // A sibling can release its accepted order before our lock is granted.
+      // A completion notice can retire a shortcut, never confer one.
+      if (event.newValue) {
+        try {
+          const marker = JSON.parse(event.newValue);
+          if (marker?.state === "completed" && typeof marker.orderId === "string") {
+            updateOwnedState(ownerToken, current => current.releasedReceipt &&
+              current.releasedReceipt.orderId !== marker.orderId
+              ? { ...current, releasedReceipt: undefined } : current);
+          }
+        } catch { /* Reconcile malformed storage under the lock below. */ }
+      }
       const generation = ++storageReadGeneration.current;
       void withDineInTableLock(ownerToken, async () => {
         const stored = await reconcilePendingDineInSubmission(getDineInStorage(), ownerToken);
@@ -521,7 +537,7 @@ export function useDineInCheckout({
     if (history) updateOwnedState(ownerToken, current => ({ ...current, orderHistory: history }));
   }, [applyStorageState, refreshContext, setCart, submitOperation, updateOwnedState]);
 
-  const transferredReceipt = observed?.state === "other" && observed.session && !activeState.pending
+  const transferredReceipt = observed?.state === "other" && observed.session && activeState.pendingStatus === "none"
     ? activeState.releasedReceipt : undefined;
   const acknowledgeReceipt = useCallback(async () => {
     if (transferredReceipt) {
@@ -742,6 +758,7 @@ export function useDineInCheckout({
         await restoreDraft();
         updateOwnedState(tableToken, (current) => ({
           ...emptyState(tableToken), ready: true, pendingStatus: "none", orderHistory: current.orderHistory,
+          releasedReceipt: keepReceipt && receipt?.orderId === targetOrderId ? receipt : undefined,
         }));
         started = true;
       });
