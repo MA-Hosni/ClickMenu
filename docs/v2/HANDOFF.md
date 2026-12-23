@@ -1,5 +1,9 @@
 # Start here | ClickMenu MVP
 
+## Third review follow-up · PR #88
+
+A verified zero-balance receipt stays visible through background refreshes until dismissal or a new visit. Refused orders keep guest fields and feedback during repeated storage failures. Checkout stays blocked until cleanup succeeds. Table writes invalidate older reads, and sibling QR rotations invalidate pending recoveries. Run the four focused scenarios in the checkout browser suite before release.
+
 ## Second review follow-up · PR #88
 
 Staff order list, archive and detail clients opt into cancellation reasons with the X-ClickMenu-Cancel-Reason header set to 1. Older clients retain their original response shape. A dismissed settlement keeps its encrypted attempt for explicit same-key recovery or verified zero closure. Background table refresh preserves unsaved label edits. Switching to legacy pagination removes obsolete controls. A recovered checkout cleanup keeps the editable guest fields and refusal message.

@@ -40,6 +40,7 @@ export default function Settlement({
     method?: Method;
     reason?: string;
   }>();
+  const recoveredReceipt = useRef("");
   const [receipt, setReceipt] = useState("");
   const [resetMessage, setResetMessage] = useState<"resetDone" | "unowned" | "failed">();
   const money = (value: number) => formatTndPrice(value, uiLanguage);
@@ -85,11 +86,12 @@ export default function Settlement({
         if (version !== sequence.current) return 0;
         const vault = settlementRecovery(response.headers);
         if (recovery.current && recovery.current.scope !== vault.scope) {
+          recoveredReceipt.current = "";
           setReceipt("");
           throw new Error();
         }
         recovery.current = vault;
-        let recoveredVisit: string | undefined;
+        if (next || !background) recoveredReceipt.current = "";
         const pending = recovery.current.read();
         if (pending) {
           const saved = await vault.open(pending);
@@ -98,7 +100,7 @@ export default function Settlement({
           if (version !== sequence.current) return 0;
           if (vault.read() !== pending) return 5000;
           if (resolved) {
-            recoveredVisit = JSON.parse(saved.body).visitId;
+            if (!next) recoveredReceipt.current = JSON.parse(saved.body).visitId;
             vault.clear(pending);
             displayed.current = null;
             setConfirmation(undefined);
@@ -138,8 +140,8 @@ export default function Settlement({
         displayed.current = next;
         setReview(next);
         // Never label a new party's bill as closed.
-        if (recoveredVisit && !next) setReceipt(recoveredVisit);
-        setMessage(recoveredVisit && !next ? "closed" : null);
+        setReceipt(recoveredReceipt.current);
+        setMessage(recoveredReceipt.current ? "closed" : null);
         blocked.current = false;
         return 0;
       } catch {

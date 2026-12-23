@@ -54,6 +54,7 @@ interface CheckoutState {
   ownerToken: string;
   ready: boolean;
   pendingStatus: DineInPendingStatus;
+  refusedCleanup?: boolean;
   pending: PendingDineInSubmission | null;
   completedOrderId: string | null;
   customerName: string;
@@ -170,6 +171,14 @@ export function useDineInCheckout({
 
   const applyStorageState = useCallback((ownerToken: string, stored: PendingDineInStorageState, preserveUnknownEmpty: boolean) => {
     updateOwnedState(ownerToken, (current) => {
+      // A definite refusal can unlock only after its storage slot is clear.
+      // A different operation always takes precedence over the local draft.
+      if (current.refusedCleanup && current.pending) {
+        if (stored.kind === "unknown" ||
+          (stored.kind === "retryable" && sameSubmission(current.pending, stored.operation))) return current;
+        if (stored.kind === "none")
+          return { ...current, refusedCleanup: false, pendingStatus: "none", pending: null };
+      }
       if (stored.kind === "completed" && current.receipt?.orderId === stored.orderId)
         return {
           ...current,
@@ -361,7 +370,9 @@ export function useDineInCheckout({
         // Menu refresh re-enters initialization. Preserve editable fields only
         // for the same table and an empty submission slot on both sides.
         if (stored.kind === "none") {
-          updateOwnedState(tableToken, current => current.pendingStatus === "none"
+          updateOwnedState(tableToken, current => current.refusedCleanup
+            ? { ...current, refusedCleanup: false, pendingStatus: "none", pending: null, orderHistory }
+            : current.pendingStatus === "none"
             ? { ...current, orderHistory, submitState: { kind: "idle" } }
             : { ...stateForStorage(tableToken, stored), orderHistory });
         } else {
@@ -430,6 +441,14 @@ export function useDineInCheckout({
         const removed = await removePendingDineInSubmission(storage, ownerToken, { kind: "pending", operation }, "abandon");
         if (removed !== "removed") {
           const reconciled = await reconcilePendingDineInSubmission(storage, ownerToken);
+          if (reconciled.kind === "unknown" ||
+            (reconciled.kind === "retryable" && sameSubmission(operation, reconciled.operation))) {
+            updateOwnedState(ownerToken, current => current.pending && sameSubmission(current.pending, operation)
+              ? { ...current, refusedCleanup: true, pendingStatus: "unknown",
+                  submitState: { kind: "error", reason: result.error } }
+              : current);
+            return;
+          }
           if (reconciled.kind !== "none") {
             applyStorageState(ownerToken, reconciled, false);
             return;
@@ -601,13 +620,21 @@ export function useDineInCheckout({
   const reloadPending = useCallback(async () => {
     try {
       await withDineInTableLock(tableToken, async () => {
-        const stored = await reconcilePendingDineInSubmission(getDineInStorage(), tableToken);
+        const storage = getDineInStorage();
+        let stored = await reconcilePendingDineInSubmission(storage, tableToken);
+        if (activeState.refusedCleanup && activeState.pending) {
+          if (stored.kind === "retryable" && sameSubmission(activeState.pending, stored.operation)) {
+            await removePendingDineInSubmission(storage, tableToken, { kind: "pending", operation: stored.operation }, "abandon");
+            stored = await reconcilePendingDineInSubmission(storage, tableToken);
+          }
+          if (storage && stored.kind === "none") setCart(await loadDineInCart(storage, tableToken));
+        }
         applyStorageState(tableToken, stored, true);
       });
     } catch {
       updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "coordination" } }));
     }
-  }, [applyStorageState, tableToken, updateOwnedState]);
+  }, [activeState.pending, activeState.refusedCleanup, applyStorageState, setCart, tableToken, updateOwnedState]);
 
   const abandonPending = useCallback(async () => {
     const expected = activeState.pending ? { kind: "pending" as const, operation: activeState.pending } : null;
@@ -618,6 +645,7 @@ export function useDineInCheckout({
         if (result === "changed") {
           const actual = await reconcilePendingDineInSubmission(storage, tableToken);
           applyStorageState(tableToken, actual, false);
+          if (activeState.refusedCleanup && (actual.kind === "none" || actual.kind === "unknown")) return;
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "operation-changed" } }));
           return;
         }
@@ -627,17 +655,18 @@ export function useDineInCheckout({
         }
         updateOwnedState(tableToken, (current) => ({
           ...current,
+          refusedCleanup: false,
           pendingStatus: "none",
           pending: null,
           completedOrderId: null,
           receipt: null,
-          submitState: { kind: "idle" },
+          submitState: current.refusedCleanup ? current.submitState : { kind: "idle" },
         }));
       });
     } catch {
       updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "coordination" } }));
     }
-  }, [activeState.pending, applyStorageState, tableToken, updateOwnedState]);
+  }, [activeState.pending, activeState.refusedCleanup, applyStorageState, tableToken, updateOwnedState]);
 
   const editRejectedOrder = useCallback(() => {
     if (activeState.submitState.kind === "error" && activeState.submitState.reason === "invalid")

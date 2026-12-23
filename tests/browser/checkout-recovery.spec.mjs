@@ -2794,6 +2794,112 @@ test("a late fallback clears stale service cursors before loading legacy page on
   isolated.assertIsolated()
 })
 
+test("a delayed sibling refresh cannot erase a new table", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const added = {...tables[0],id:"00000000-0000-4000-8000-000000000099",label:"Patio"}
+  await page.goto("/staff/tables?manage=1")
+  await page.getByRole("textbox",{name:"Table label"}).fill(added.label)
+  const create = page.getByRole("button",{name:"Add table"})
+  await expect(create).toBeEnabled()
+  let reads = 0
+  await page.route("**/api/admin/tables",async route => {
+    if (route.request().method() === "POST")
+      return route.fulfill({json:{table:added,url:baseURL + "/t/patio"}})
+    if (++reads === 1) {
+      arrived.resolve()
+      await release.promise
+      return route.fulfill({json:{tables}})
+    }
+    return route.fulfill({json:{tables:[...tables,added]}})
+  })
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", {
+    key:"thehood:table-qr-pending-rotation:v1",newValue:null,
+  })))
+  await arrived.promise
+  await create.click()
+  await expect(page.locator("[data-table-qr-code] svg")).toBeVisible()
+  await page.getByRole("tab",{name:"Saved tables"}).click()
+  const patio = page.locator("article input[maxlength='40']")
+  await expect(patio).toHaveCount(tables.length + 1)
+  release.resolve()
+  await expect.poll(() => reads).toBeGreaterThan(1)
+  await expect(page.locator('article input[value="Patio"]')).toHaveCount(1)
+  isolated.assertIsolated()
+})
+
+test("a sibling rotation invalidates an in-flight QR recovery", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  tables[0].qrVersion = 2
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const retired = baseURL + "/t/retired"
+  await page.route("**/api/admin/tables/*/recover",async route => {
+    arrived.resolve()
+    await release.promise
+    return route.fulfill({json:{url:retired,qrVersion:2}})
+  })
+  await page.goto("/staff/tables?manage=1")
+  await page.getByRole("tab",{name:"Saved tables"}).click()
+  const recover = page.getByRole("button",{name:"Recover current QR"})
+  await recover.click()
+  await arrived.promise
+  await page.evaluate(tableId => window.dispatchEvent(new StorageEvent("storage", {
+    key:"thehood:table-qr-pending-rotation:v1",newValue:JSON.stringify({tableId}),
+  })),tables[0].id)
+  release.resolve()
+  await expect(recover).toBeEnabled()
+  await expect(page.getByText(retired,{exact:true})).toHaveCount(0)
+  await expect(page.locator("[data-table-qr-code]")).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
+test("verified zero receipt survives polling until the next party", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  const table = tables[3]
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  await page.route("**/api/admin/settlement",async route => {
+    arrived.resolve()
+    await release.promise
+    return route.fulfill({json:{resourceId:secondOrderId}})
+  })
+  await page.route("**/api/admin/settlement?visitId=*",route => route.fulfill({json:{
+    visitId:secondOrderId,tableId:table.id,outcome:"zero",finalAmount:0,closedAt:Date.now(),
+  }}))
+  await page.goto("/staff/tables")
+  const card = page.locator("[data-service-table]").nth(3)
+  const sheet = page.locator('[data-slot="sheet-content"]')
+  await card.click()
+  await sheet.getByRole("button",{name:"Close zero balance"}).click()
+  await confirmAction(page)
+  await arrived.promise
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+  table.occupied = false
+  const finished = page.waitForResponse(r => r.url().endsWith("/api/admin/settlement"))
+  release.resolve()
+  await (await finished).finished()
+  await card.click()
+  const closed = sheet.getByText("Session closed")
+  await expect(closed).toBeVisible()
+  const poll = async () => {
+    const response = page.waitForResponse(r => r.url().includes("/api/admin/settlement?tableId="))
+    await page.evaluate(() => window.dispatchEvent(new Event("online")))
+    await (await response).finished()
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  }
+  await poll()
+  await expect(closed).toBeVisible()
+  await expect(sheet.getByText(secondOrderId.slice(0,8),{exact:true})).toBeVisible()
+  Object.assign(table,{occupied:true,visitId:firstOrderId,accepted:12500})
+  await poll()
+  await expect(sheet.getByRole("button",{name:"Cash",exact:true})).toBeVisible()
+  await expect(closed).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
 test("cross-tab QR refresh keeps edits but updates clean and new labels", async ({ isolated }) => {
   const { page, tables } = await workspace(isolated)
   await page.goto("/staff/tables?manage=1")
@@ -6502,20 +6608,20 @@ test("F2 removed product, sold out and missing option block checkout without los
   assert.deepEqual(await cart(), [cartDish("toast")])
   isolated.assertIsolated()
 })
-test("a recovered cleanup keeps the refusal, guest name and notes", async ({ isolated }) => {
+for (const failures of [1, 2]) test("refused draft survives cleanup failures x" + failures, async ({ isolated }) => {
   const { page, dialog, submit } = await cartFixture(isolated)
   await page.route("**/api/dine-in/orders", route => route.fulfill({status:400,json:{code:"invalid_selection"}}))
-  await page.evaluate(() => {
+  await page.evaluate(remaining => {
     const remove = Storage.prototype.removeItem
     Storage.prototype.removeItem = function(key) {
       if (key.startsWith("tabletap:dine-in-pending:v2:")) {
-        Storage.prototype.removeItem = remove
+        if (--remaining === 0) Storage.prototype.removeItem = remove
         window.interruptedCleanup = true
         throw new DOMException("Transient removal failure", "UnknownError")
       }
       return remove.call(this,key)
     }
-  })
+  }, failures)
   const name = dialog.getByLabel(/Your name/i)
   const notes = dialog.getByLabel(/Anything we should know/i)
   await name.fill("Guest")
@@ -6523,6 +6629,14 @@ test("a recovered cleanup keeps the refusal, guest name and notes", async ({ iso
   await submit.click()
   await expect(dialog.getByText(/A dish or option may no longer be available/)).toBeVisible()
   assert.equal(await page.evaluate(() => window.interruptedCleanup), true)
+  if (failures === 2) {
+    const check = dialog.getByRole("button", {name:"Check saved attempt again"})
+    await expect(check).toBeVisible()
+    await expect(submit).toHaveCount(0)
+    await check.click()
+    await expect(check).toHaveCount(0)
+    await expect(dialog.getByText(/A dish or option may no longer be available/)).toBeVisible()
+  }
   await expect(name).toHaveValue("Guest")
   await expect(notes).toHaveValue("No onions")
   await expect(submit).toBeEnabled()
