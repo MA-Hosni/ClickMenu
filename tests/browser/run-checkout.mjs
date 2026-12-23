@@ -153,6 +153,10 @@ try {
   safeEnvironment.CLICKMENU_CHECKOUT_BROWSER_BASE_URL = baseURL;
   safeEnvironment.CLICKMENU_CHECKOUT_BROWSER_RESULTS_DIR = resultsDirectory;
   const invocation = createPlaywrightInvocation(workspace, repositoryRoot);
+  // Allow focused repetitions without accepting arbitrary runner or project options.
+  for (const arg of process.argv.slice(2)) {
+    if (/^--(?:grep=.+|repeat-each=[1-9]\d?)$/u.test(arg)) invocation.args.push(arg);
+  }
   if (inherited.CLICKMENU_G5 === "heading") {
     if (inherited.CLICKMENU_G1_AUDIT || inherited.CLICKMENU_G2 || inherited.CLICKMENU_G3 || inherited.CLICKMENU_G4)
       throw new Error("Run G5 separately from earlier audit modes.");
