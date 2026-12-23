@@ -63,7 +63,7 @@ export default function RestaurantPage({
   useEffect(() => {
     if (destination || !completedOrderId || paid || !["owner", "available", "unowned"].includes(ownership)) return;
     if (receipt && !loadTrackingCapability(getDineInStorage(), receipt.orderId) && !dineInCheckout.receiptAcknowledged) return;
-    void startNewOrder();
+    void startNewOrder(true);
   }, [completedOrderId, destination, paid, ownership, receipt, dineInCheckout.receiptAcknowledged, startNewOrder]);
   const orderTable = tableLabel;
   const showFloating = !viewer && !shared && !destination &&

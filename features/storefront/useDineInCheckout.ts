@@ -60,6 +60,8 @@ interface CheckoutState {
   customerName: string;
   notes: string;
   receipt: DineInReceipt | null;
+  // Kept only in the submitting tab after its retry slot has been released.
+  releasedReceipt?: DineInReceipt;
   receiptOperation: PendingDineInSubmission | null;
   receiptAcknowledged: boolean;
   receiptAckError: boolean;
@@ -255,6 +257,15 @@ export function useDineInCheckout({
           applyStorageState(tableToken, latest, false);
           if (latest.kind === "none") setCart(draft);
         }
+        // The owner may miss the vacant interval. A bill beginning after
+        // this tab's receipt cannot contain that receipt. Never use a shared
+        // timestamp to grant access, only to retire an existing shortcut.
+        const first = session?.page === 0 ? session.rounds?.[0]?.time : undefined;
+        if (paid || state === "available" || restarted || Number.isSafeInteger(first)) {
+          updateOwnedState(tableToken, current => current.releasedReceipt &&
+            (paid || state === "available" || restarted || first > current.releasedReceipt.createdAt)
+            ? { ...current, releasedReceipt: undefined } : current);
+        }
         failures.current = 0;
         setContext(current => {
           // Focus/reconnect must not turn a stale cart into a new claim.
@@ -285,7 +296,7 @@ export function useDineInCheckout({
         quietUntil.current = navigator.onLine ? Math.min(Date.now() + 2000, retryAt.current > Date.now() ? retryAt.current : Infinity) : 0;
       }
     }
-  }, [applyStorageState, setCart, tableToken]);
+  }, [applyStorageState, setCart, tableToken, updateOwnedState]);
 
   useEffect(() => {
     if (!isRegisteredTableToken(tableToken)) return;
@@ -497,6 +508,7 @@ export function useDineInCheckout({
       pending: operation,
       completedOrderId: result.receipt.orderId,
       receipt: result.receipt,
+      releasedReceipt: undefined,
       receiptOperation: operation,
       receiptAcknowledged: false,
       receiptAckError: cleanupFailed,
@@ -509,7 +521,16 @@ export function useDineInCheckout({
     if (history) updateOwnedState(ownerToken, current => ({ ...current, orderHistory: history }));
   }, [applyStorageState, refreshContext, setCart, submitOperation, updateOwnedState]);
 
+  const transferredReceipt = observed?.state === "other" && observed.session && !activeState.pending
+    ? activeState.releasedReceipt : undefined;
   const acknowledgeReceipt = useCallback(async () => {
+    if (transferredReceipt) {
+      // The cart has already been released. Never write another completion
+      // marker over a newer round belonging to this or a sibling tab.
+      updateOwnedState(tableToken, current => current.releasedReceipt === transferredReceipt
+        ? { ...current, releasedReceipt: undefined } : current);
+      return;
+    }
     const receipt = activeState.receipt;
     const operation = activeState.receiptOperation;
     if (!receipt || !operation || activeState.ownerToken !== tableToken || activeState.receiptAcknowledged) return;
@@ -542,7 +563,7 @@ export function useDineInCheckout({
     } catch {
       updateOwnedState(tableToken, (current) => ({ ...current, receiptAckError: true }));
     }
-  }, [activeState, setCart, tableToken, updateOwnedState]);
+  }, [activeState, setCart, tableToken, transferredReceipt, updateOwnedState]);
 
   const submitting = useRef(false);
   const submit = useCallback(async (intent: "place" | "retry") => {
@@ -678,7 +699,7 @@ export function useDineInCheckout({
     setCart(storage ? await loadDineInCart(storage, tableToken) : []);
   }, [setCart, tableToken]);
 
-  const startNewOrder = useCallback(async (): Promise<boolean> => {
+  const startNewOrder = useCallback(async (keepReceipt = false): Promise<boolean> => {
     const expectedOrderId = activeState.completedOrderId ??
       (activeState.receiptAcknowledged ? activeState.receipt?.orderId : null);
     const receipt = activeState.receipt;
@@ -700,6 +721,7 @@ export function useDineInCheckout({
           await restoreDraft();
           updateOwnedState(tableToken, (current) => ({
             ...emptyState(tableToken), ready: true, pendingStatus: "none", orderHistory: current.orderHistory,
+            releasedReceipt: keepReceipt ? receipt : undefined,
           }));
           started = true;
           return;
@@ -755,9 +777,9 @@ export function useDineInCheckout({
     setCustomerName,
     notes: activeState.notes,
     setNotes,
-    receipt: activeState.receipt,
+    receipt: activeState.receipt ?? transferredReceipt ?? null,
     // Only this tab's validated checkout response grants the private receipt view.
-    privateReceipt: !!activeState.receipt && !activeState.receiptAcknowledged,
+    privateReceipt: !!transferredReceipt || (!!activeState.receipt && !activeState.receiptAcknowledged),
     receiptAcknowledged: activeState.receiptAcknowledged,
     receiptAckError: activeState.receiptAckError,
     orderHistory: activeState.orderHistory,
