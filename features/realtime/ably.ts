@@ -5,18 +5,16 @@ import { ApiError } from "../../lib/api-error"
 export function realtimeConfig() {
   const key = process.env.ABLY_API_KEY
   const namespace = process.env.ABLY_CHANNEL_NAMESPACE
-  const environment = process.env.VERCEL_ENV || process.env.NODE_ENV
   if (
     process.env.REALTIME_ENABLED !== "true" ||
     !key ||
     !/^[\w-]+\.[\w-]+:[\w+/=-]{24,}$/.test(key) ||
     !namespace ||
-    !/^[a-z0-9-]{1,48}$/.test(namespace) ||
-    !environment ||
-    !/^[a-z0-9-]+$/.test(environment)
+    !/^[a-z0-9-]{1,48}$/.test(namespace)
   )
     return null
-  return { key, channel: `clickmenu:${environment}:${namespace}:staff` }
+  // The namespace follows the restaurant database across trusted runtimes.
+  return { key, channel: `clickmenu:restaurant:${namespace}:staff` }
 }
 
 // Ably JWTs are signed locally. Only the key name is public.

@@ -118,7 +118,12 @@ export async function testAdmin(config, profile) {
     for (const audience of ["guest", "join", "*"])
       assert.equal((await call("grant", a, { audience })).status, 403)
     assert.equal((await call("grant", a, { ...grant, channel: "*" })).status, 403)
-    assert.equal((await call("grant", a, grant)).status, 200)
+    const authorized = await call("grant", a, grant)
+    assert.equal(authorized.status, 200)
+    const issued = await authorized.json()
+    assert.equal(issued.channel, "clickmenu:restaurant:test:staff")
+    const claims = JSON.parse(Buffer.from(issued.token.split(".")[1], "base64url"))
+    assert.deepEqual(JSON.parse(claims["x-ably-capability"]), { [issued.channel]: ["subscribe"] })
     const signout = createAdminSignoutHandler({
       endSession: (cookie) => endSession(store, cookie),
       clearedSessionCookie,
@@ -201,6 +206,9 @@ export async function testAdmin(config, profile) {
     const enqueue = (version) => withDatabaseTransaction((tx) => invalidateSessions(tx, version))
     await enqueue(11)
     await enqueue(12)
+    // A second runtime on this database must claim the same audience.
+    process.env.VERCEL_ENV = "production"
+    assert.equal(realtimeConfig().channel, channel)
     const now = Date.now()
     const batches = await Promise.all([claimSessions(channel, now), claimSessions(channel, now)])
     assert.equal(batches.flat().length, 2)

@@ -20,7 +20,7 @@ beforeEach(() => {
   })
 })
 
-it("issues signed expiring subscribe-only staff grants with isolated environment channels", () => {
+it("issues signed expiring subscribe-only staff grants with a restaurant-scoped channel", () => {
   const { channel, token } = staffGrant(601000, "device-a", 1000)
   const [header, payload, signature] = token.split(".")
   const claims = JSON.parse(Buffer.from(payload, "base64url"))
@@ -39,8 +39,24 @@ it("issues signed expiring subscribe-only staff grants with isolated environment
   assert.ok(!JSON.stringify([claims, token, channel]).includes(secret))
   assert.equal(JSON.parse(Buffer.from(staffGrant(12000, "device-a", 1000).token.split(".")[1], "base64url")).exp, 12)
   assert.throws(() => staffGrant(1000, "device-a", 1000), { status: 401 })
-  process.env.VERCEL_ENV = "production"
-  assert.notEqual(staffGrant(601000, "device-a", 1000).channel, channel)
+  assert.equal(channel, "clickmenu:restaurant:test:staff")
+})
+
+it("routes one restaurant across local and hosted runtimes and isolates independent namespaces", () => {
+  const original = process.env.NODE_ENV
+  try {
+    for (const [mode, hosted] of [["development"], ["production"], ["production","production"], ["production","preview"]]) {
+      process.env.NODE_ENV = mode
+      if (hosted) process.env.VERCEL_ENV = hosted
+      else delete process.env.VERCEL_ENV
+      assert.equal(staffGrant(601000, "device-a", 1000).channel, "clickmenu:restaurant:test:staff")
+    }
+    process.env.ABLY_CHANNEL_NAMESPACE = "independent"
+    assert.equal(realtimeConfig().channel, "clickmenu:restaurant:independent:staff")
+  } finally {
+    if (original === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = original
+  }
 })
 
 it("fails closed on invalid credentials, namespace or missing provider opt-in", () => {
