@@ -249,6 +249,7 @@ export default function ServiceGrid() {
           </div>
           {selected && (
             <Settlement
+              key={selected.tableId}
               tableId={selected.tableId}
               startedAt={selected.startedAt}
               visitId={selected.visitId}

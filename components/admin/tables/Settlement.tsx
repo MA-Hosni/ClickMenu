@@ -46,7 +46,7 @@ export default function Settlement({
   const money = (value: number) => formatTndPrice(value, uiLanguage);
   const [review, setReview] = useState<Review | null>();
   const [reason, setReason] = useState("");
-  const [message, setMessage] = useState<"changed" | "closed" | "uncertain" | "failed" | null>(null);
+  const [message, setMessage] = useState<"changed" | "uncertain" | "failed" | null>(null);
   const [busy, setBusy] = useState(false);
   const recovery = useRef<ReturnType<typeof settlementRecovery> | null>(null);
   const [retry, setRetry] = useState<string | null>(null);
@@ -74,6 +74,17 @@ export default function Settlement({
       try {
         const response = await fetchReview(page);
         if (version !== sequence.current) return 0;
+        const scope = response.headers.get("X-Settlement-Scope");
+        const changedScope = recovery.current && scope && recovery.current.scope !== scope;
+        if (response.status === 401 || response.status === 403 || changedScope || response.redirected ||
+            (response.ok && (!scope || !response.headers.get("X-Settlement-Key")))) {
+          recovery.current = null;
+          recoveredReceipt.current = "";
+          setReceipt("");
+          displayed.current = null;
+          setReason("");
+          throw new Error("Settlement access changed");
+        }
         if (!response.ok) {
           setPrior(undefined);
           setRetry(null);
@@ -85,16 +96,14 @@ export default function Settlement({
         const next: Review | null = await response.json();
         if (version !== sequence.current) return 0;
         const vault = settlementRecovery(response.headers);
-        if (recovery.current && recovery.current.scope !== vault.scope) {
-          recoveredReceipt.current = "";
-          setReceipt("");
-          throw new Error();
-        }
         recovery.current = vault;
         // A closed visit cannot become payable again, even if a lagging
         // review still returns it. A different visit supersedes the receipt.
         if (next && next.visitId === recoveredReceipt.current) return 0;
-        if (next || !background) recoveredReceipt.current = "";
+        if (next || !background) {
+          recoveredReceipt.current = "";
+          setReceipt("");
+        }
         const pending = recovery.current.read();
         if (pending) {
           const saved = await vault.open(pending);
@@ -146,7 +155,7 @@ export default function Settlement({
         setReview(!next && recoveredReceipt.current ? undefined : next);
         // Never label a new party's bill as closed.
         setReceipt(recoveredReceipt.current);
-        setMessage(recoveredReceipt.current ? "closed" : null);
+        setMessage(null);
         blocked.current = false;
         return 0;
       } catch {
@@ -181,7 +190,7 @@ export default function Settlement({
     setPrior(undefined);
     setRetry(null);
     setReceipt(visit);
-    setMessage("closed");
+    setMessage(null);
     void refresh();
   }
 
@@ -383,23 +392,22 @@ export default function Settlement({
         )}
         {review === null && <p role="status">{copy.available}</p>}
         {busy && <p role="status">{c.sending}</p>}
+        {!busy && receipt && (
+          <div role="status" className="rounded-md p-3 font-medium bg-admin-success-bg text-admin-on">
+            <p>{copy.closed}</p>
+            <p>{c.released} · <bdi>{receipt.slice(0, 8)}</bdi></p>
+          </div>
+        )}
         {!busy && message && (
           <div
             role="status"
             className={`rounded-md p-3 font-medium ${
-              message === "closed"
-                ? "bg-admin-success-bg text-admin-on"
-                : message === "failed"
+              message === "failed"
                   ? "bg-admin-error-bg text-admin-error"
                   : "bg-admin-attention-bg text-admin-attention-ink"
             }`}
           >
             <p>{copy[message]}</p>
-            {message === "closed" && (
-              <p>
-                {c.released} · <bdi>{receipt.slice(0, 8)}</bdi>
-              </p>
-            )}
           </div>
         )}
         {resetMessage && <p role="status">{resetMessage === "failed" ? copy.failed : c[resetMessage]}</p>}
@@ -427,7 +435,7 @@ export default function Settlement({
             </Button>
           </div>
         ) : review === undefined ? (
-          message || resetMessage ? (
+          receipt || message || resetMessage ? (
             <Button
               className="mt-4 min-h-11"
               disabled={busy}
