@@ -1,5 +1,23 @@
 # Start here | ClickMenu MVP
 
+## PR #88 commercial remediation · 23 December 2026
+
+The owner authorized implementation on the draft branch only. See [rollout and retirement](../DEPLOYMENT_AND_RUNBOOK.md#staff-realtime-cutover). Keep release pending owner acceptance. No schema or populated environment changes.
+
+| Baseline case | Cause and correction | Regression evidence to retain |
+| --- | --- | --- |
+| Chrome 54 | Navigation destroyed the passive monitor probe. fixture-ably.mjs signals close to Playwright. | Three closes through revocation |
+| 57 | Minimal checkout fixture omitted draft restoration. Use registered table storefront. | Refusal and reload retain items with one POST |
+| 71 | Occupied table offers access check. Remove obsolete disabled retry expectation. | No submit or retry and unchanged proof |
+| 96 | Concurrent initial requests made the legacy request index unstable. | Verify fallback and subsequent legacy refresh |
+| 98 and 105 | Counts included hidden rows. Derive from active QR and occupancy. | Delayed GET, creation, occupied inactive, deleted and management |
+| 226 | Compatibility redirect raced login navigation. | Check redirect and selected tab on a fresh page |
+| 365 | RestaurantPage released the retry slot and receipt together. useDineInCheckout retains the unacknowledged shortcut only in the submitting tab. | Open and closed drawer, acknowledgment, turnover between reads |
+| Open settlement | Settlement.tsx blocked further reads after success. Track the closed visit and allow fresh reviews. | Ten iterations per case across five outcomes, zero verification, reload, late success and conflict, frozen retry |
+| Split routing | features/realtime/ably.ts derived the audience from the runtime. Scope it to the restaurant. | Signed grants, cross-runtime claim, independent namespace and two-device isolated expiry |
+
+Browser cases live in tests/browser/checkout-recovery.spec.mjs. The focused settlement run passed 100/100. The schema rehearsal exercised scripts/reconcile-outbox.mjs against disposable PostgreSQL. The clean Chrome run passed 483/483. WebKit exposed moving targets during receipt acknowledgment and dessert selection. Wait for the owner navigation and center the named Add button. Both this workflow and a separate fixture hydration timeout passed 30/30 focused repetitions each across three engines. The final standalone workflows passed 84/84. Local checks passed 594 unit tests, 99 focused PostgreSQL assertions, schema rehearsal (Linux interactive CLI reserved for CI), smoke, app health, normal visit, two-device expiry with a simulated provider, lint, typecheck, build and production audit. Next, verify CI and perform authorized live device acceptance on trusted origins. The historical backlog needs separate owner review. No automatic cleanup or replay.
+
 ## Third review follow-up · PR #88
 
 A verified zero-balance receipt stays visible through background refreshes until dismissal or a new visit. Refused orders keep guest fields and feedback during repeated storage failures. Checkout stays blocked until cleanup succeeds. Table writes invalidate older reads, and sibling QR rotations invalidate pending recoveries. Run the four focused scenarios in the checkout browser suite before release.
@@ -371,7 +389,7 @@ The [previous handoff](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754
 
 1. Require the complete migration chain and device-bound login. Keep orders paused in the dashboard and leave REALTIME_ENABLED off by default. Verify effective deployment values before cutover.
 2. Use the [fresh-install procedure](../DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite) only on a verified new target. Hosted work remains gated by owner-only cutover authorization, OPS-1 and M07. The separately numbered M06 C8 payment UI is accepted. Never apply H4 to the pre-launch ledger.
-3. Only with owner approval and verified 0 TND limits, use separate Ably Free apps/keys for each environment. Scope each key to publish and subscribe on exactly clickmenu:<VERCEL_ENV or NODE_ENV>:<ABLY_CHANNEL_NAMESPACE>:staff. Set the lowercase alphanumeric/hyphen namespace (1–48 characters) and ABLY_API_KEY in server secrets only. Never expose them via NEXT_PUBLIC. The server signs scoped JWTs locally and publishes over the [Ably REST API](https://ably.com/docs/api/rest-api). The browser uses [@ably/pubsub-device](https://github.com/ably/ably-pubsub-js) 3.4.0. Set REALTIME_ENABLED exactly true at build and runtime for the admin-only WebSocket CSP and connection. No Ably account or quota was verified. Missing config degrades to polling. Do not enable on the current hosted checkout.
+3. The 23 December owner amendment supersedes environment routing. Follow [staff realtime cutover](../DEPLOYMENT_AND_RUNBOOK.md#staff-realtime-cutover) for trusted replicas and keep QA separate.
 4. Roll back delivery by disabling REALTIME_ENABLED and rebuilding. Pause intake before any rollback. Retain the compatible I03 login writer on migrated databases. Do not roll an old writer onto the device check or point QR-only checkout at visit data. Follow the owner-reviewed recovery procedure for a full rollback.
 
 ### Owner cutover at M07
