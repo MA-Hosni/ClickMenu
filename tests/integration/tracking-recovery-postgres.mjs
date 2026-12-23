@@ -1,3 +1,4 @@
+import "../support/disable-realtime.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";

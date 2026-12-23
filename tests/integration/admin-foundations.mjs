@@ -118,6 +118,9 @@ export async function testAdmin(config, profile) {
     for (const audience of ["guest", "join", "*"])
       assert.equal((await call("grant", a, { audience })).status, 403)
     assert.equal((await call("grant", a, { ...grant, channel: "*" })).status, 403)
+    const foreign = "clickmenu:restaurant:independent:staff"
+    assert.equal((await call("grant", a, { ...grant, channel: foreign })).status, 403)
+    assert.equal((await call("grant", a, { ...grant, namespace: "independent" })).status, 403)
     const authorized = await call("grant", a, grant)
     assert.equal(authorized.status, 200)
     const issued = await authorized.json()
@@ -254,6 +257,17 @@ export async function testAdmin(config, profile) {
     assert.equal((await claimSessions("another-channel", Date.now())).length, 0)
     assert.equal((await claimSessions(channel, Date.now())).length, 50)
     assert.equal((await claimSessions(channel, Date.now())).length, 1)
+    await query(`INSERT INTO realtime_outbox(id,created_at,event_type,aggregate_id,version,audience,next_attempt_at)
+      VALUES ('foreign',1,'sessions.changed','sessions',100,$1,1)`, [foreign])
+    await enqueue(101)
+    let dispatch
+    await dispatchSessions(async (config, event) => {
+      dispatch = { channel: config.channel, version: event.version }
+    })
+    assert.deepEqual(dispatch, { channel, version: "101" })
+    assert.equal(await scalar(`SELECT count(*)::int FROM realtime_outbox WHERE id='foreign'
+      AND attempts=0 AND lease_until IS NULL AND delivered_at IS NULL`), 1)
+    console.log("PASS exact audience dispatch leaves independent namespace unclaimed")
     console.log(
       "PASS post-commit delivery, concurrent claims, lease expiry, coalescing, crash, retry delays and bounded cleanup"
     )

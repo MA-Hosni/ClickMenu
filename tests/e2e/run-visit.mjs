@@ -1,3 +1,4 @@
+import "../support/disable-realtime.mjs"
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
 import { randomBytes, randomUUID } from "node:crypto"
@@ -324,7 +325,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:run-)?visit\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|(?:run-)?visit)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {
