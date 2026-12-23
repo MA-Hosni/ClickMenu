@@ -8,6 +8,7 @@ import assert from "node:assert/strict"
 const expect = playwrightExpect.configure({ timeout: 30000 })
 
 export async function visit({
+  realtime,
   browser,
   baseURL,
   pool,
@@ -52,6 +53,7 @@ export async function visit({
   }
   const customer = await open(),
     staff = await open(true)
+  await realtime?.monitor(staff)
   const go = async (page, url) => {
     await page.goto(url, { waitUntil: "domcontentloaded" })
   }
@@ -210,6 +212,7 @@ export async function visit({
   await click(customer, /Cart/)
   await amount(dialog(customer), "4.200")
   await shot(customer, "09-second")
+  const received = await realtime?.nextTicket(staff)
   await click(customer, "Place dine-in order")
   await expect(
     customer.getByRole("heading", { name: "Order received" })
@@ -229,7 +232,8 @@ export async function visit({
       second[0].amount === teaPrice
   )
   step("Second ticket")
-  await go(staff, "/admin/orders")
+  if (received) await received(first[0].visit_id)
+  else await go(staff, "/admin/orders")
   await amount(
     staff.getByRole("listitem").filter({ hasText: "Mint tea" }).first(),
     "4.200"
@@ -370,6 +374,17 @@ export async function visit({
   )
   assert.equal(count("/api/auth/login"), 1)
   assert.equal(count("/api/admin/operations"), 6)
+  if (realtime && process.argv.includes("--expiry")) {
+    step("Staff grant lifetime")
+    const peer = await open(true)
+    await realtime.monitor(peer)
+    await go(peer, "/admin/login")
+    await peer.locator("input[type=password]").fill(password)
+    await responseFor(peer, baseURL + "/api/auth/login", () => click(peer, "Sign in"))
+    await peer.waitForURL("**/admin/tables")
+    await Promise.all([peer,staff].map(p => go(p,"/admin/orders")))
+    await realtime.expiry(staff,peer)
+  }
   console.log(
     "Paid visit: 2 orders, 1 bill request, 1 card payment, 23200 millimes. Fresh visit: 1 pending order."
   )

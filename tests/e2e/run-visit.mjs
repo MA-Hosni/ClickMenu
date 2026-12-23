@@ -28,7 +28,7 @@ const work = await mkdtemp(path.join(root, ".checkout-browser-runtime-"))
 const control = new AbortController()
 const { signal } = control
 const postgres = disposablePostgres(container, signal)
-let server, browser, database, pool, ingress
+let server, browser, database, pool, ingress, realtime
 const pressure = process.argv.includes("--pressure")
 const capacity = pressure || process.argv.includes("--capacity")
 
@@ -152,6 +152,10 @@ async function start(url) {
     const { localIngress } = await import("./restaurant-load.mjs")
     ingress = await localIngress(work, port)
   }
+  if (!capacity && process.argv.includes("--realtime")) {
+    const { isolatedRealtime } = await import("./realtime.mjs")
+    realtime = await isolatedRealtime(work, pool)
+  }
   const env = {
     NODE_ENV: capacity ? "production" : "development",
     NEXT_TELEMETRY_DISABLED: "1",
@@ -164,6 +168,7 @@ async function start(url) {
     TRUSTED_INGRESS_MODE: capacity ? "proxy-overwrite" : "vercel",
     TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
     REALTIME_ENABLED: "false",
+    ...realtime?.env,
   }
   for (const k of [
     "PATH",
@@ -295,6 +300,7 @@ try {
       const output = await mkdtemp(path.join(parent, "g5-visit-"))
       console.log("Audit screenshots:", output)
       await visit({
+        realtime,
         browser,
         baseURL,
         pool,
@@ -348,6 +354,7 @@ try {
       throw error
     }
   })
+  await cleanup("realtime fixture", () => realtime?.close())
   await cleanup("database connections", () => database?.close())
   await cleanup("PostgreSQL container", postgres.remove)
   await cleanup("isolated app", () =>
