@@ -176,7 +176,7 @@ export async function queryDineInOrderDetail<Database extends PgAsyncDatabase<Pg
       status: dineInOrders.status,
       customerName: dineInOrders.customerName,
       cancelReason: sql<string | null>`CASE WHEN ${dineInOrders.status} = 'cancelled' THEN (
-        SELECT reason FROM activity_events WHERE target_kind='order' AND target_id=${dineInOrders.id}
+        SELECT reason FROM activity_events WHERE target_kind='order' AND target_id=dine_in_orders.id
           AND action='staff.ticket' AND actor_kind='staff' AND reason IS NOT NULL
         ORDER BY created_at DESC, id DESC LIMIT 1
       ) END`,

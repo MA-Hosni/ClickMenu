@@ -243,7 +243,7 @@ export async function queryDineInOrderSummaries<Database extends PgAsyncDatabase
         OR EXISTS (SELECT 1 FROM payments p WHERE p.visit_id=dine_in_orders.visit_id))`,
       revision: sql<string>`(CASE WHEN ${dineInOrders.visitId} IS NULL THEN ${dineInOrders.updatedAt} ELSE ${dineInOrders.revision} END)::text`,
       cancelReason: sql<string | null>`CASE WHEN ${dineInOrders.status} = 'cancelled' THEN (
-        SELECT reason FROM activity_events WHERE target_kind='order' AND target_id=${dineInOrders.id}
+        SELECT reason FROM activity_events WHERE target_kind='order' AND target_id=dine_in_orders.id
           AND action='staff.ticket' AND actor_kind='staff' AND reason IS NOT NULL
         ORDER BY created_at DESC, id DESC LIMIT 1
       ) END`,
@@ -290,9 +290,10 @@ export async function queryDineInOrderSummaries<Database extends PgAsyncDatabase
       !/^(?:0|[1-9][0-9]*)$/u.test(row.revision) || BigInt(row.revision) > BigInt(Number.MAX_SAFE_INTEGER) ||
       (row.customerNotes !== null && typeof row.customerNotes !== "string"))
       throw new Error("A persisted order summary contains an invalid numeric value.");
+    const { cancelReason, ...summary } = row;
     return {
-      ...row,
-      cancelReason: row.cancelReason ?? undefined,
+      ...summary,
+      ...(cancelReason ? { cancelReason } : {}),
       status: row.status as DineInOrderListStatus,
       revision: Number(row.revision),
       items: itemsByOrder.get(row.orderId) ?? [],

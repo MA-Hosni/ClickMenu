@@ -4,7 +4,7 @@
 
 On main 6f86ac8 after #87. Service hides retired QR codes except open visits. Manage can include retired codes. Ticket reasons stay staff-only. Use Tunis time across ticket views. A confirmed cart debit with saved tracking can release the retry slot on reload. Explicit checkout refusals leave an editable draft. Network uncertainty retains the original key. Verify a lost zero-close response against closed visit history before retiring its recovery record.
 
-Connected staff reconcile every ten seconds as a fallback for publisher failures. Inspect sanitized HTTP status and Ably code or timeout/transport warnings after deployment. Verify a physical order reaches an open staff screen immediately. CI, browser replay, provider verification and owner launch decision are separate. Only the owner merges.
+The Ably REST publisher declares server traffic and each staff JWT carries a pseudonymous device identity. Connected staff reconcile every ten seconds as a fallback for publisher failures. Inspect sanitized HTTP status and Ably code or timeout/transport warnings after deployment. Verify a physical order reaches an open staff screen immediately. CI, browser replay, provider verification and owner launch decision are separate. Only the owner merges.
 
 ## Owner update · 22 December 2026
 

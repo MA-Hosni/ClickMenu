@@ -21,7 +21,7 @@ beforeEach(() => {
 })
 
 it("issues signed expiring subscribe-only staff grants with isolated environment channels", () => {
-  const { channel, token } = staffGrant(601000, 1000)
+  const { channel, token } = staffGrant(601000, "device-a", 1000)
   const [header, payload, signature] = token.split(".")
   const claims = JSON.parse(Buffer.from(payload, "base64url"))
   assert.equal(
@@ -31,18 +31,22 @@ it("issues signed expiring subscribe-only staff grants with isolated environment
       .digest("base64url")
   )
   assert.equal(claims.exp, 301)
+  const identity = device => JSON.parse(Buffer.from(staffGrant(601000, device, 2000).token.split(".")[1], "base64url"))["x-ably-clientId"]
+  assert.match(claims["x-ably-clientId"], /^[A-Za-z0-9_-]{43}$/)
+  assert.equal(identity("device-a"), claims["x-ably-clientId"])
+  assert.notEqual(identity("device-b"), claims["x-ably-clientId"])
   assert.deepEqual(JSON.parse(claims["x-ably-capability"]), { [channel]: ["subscribe"] })
   assert.ok(!JSON.stringify([claims, token, channel]).includes(secret))
-  assert.equal(JSON.parse(Buffer.from(staffGrant(12000, 1000).token.split(".")[1], "base64url")).exp, 12)
-  assert.throws(() => staffGrant(1000, 1000), { status: 401 })
+  assert.equal(JSON.parse(Buffer.from(staffGrant(12000, "device-a", 1000).token.split(".")[1], "base64url")).exp, 12)
+  assert.throws(() => staffGrant(1000, "device-a", 1000), { status: 401 })
   process.env.VERCEL_ENV = "production"
-  assert.notEqual(staffGrant(601000, 1000).channel, channel)
+  assert.notEqual(staffGrant(601000, "device-a", 1000).channel, channel)
 })
 
 it("fails closed on invalid credentials, namespace or missing provider opt-in", () => {
   const enabled = process.env.REALTIME_ENABLED
   delete process.env.REALTIME_ENABLED
-  assert.throws(() => staffGrant(Date.now() + 60000), { status: 503 })
+  assert.throws(() => staffGrant(Date.now() + 60000, "device-a"), { status: 503 })
   process.env.REALTIME_ENABLED = enabled
   for (const [key, value] of [
     ["ABLY_API_KEY", ""],
@@ -54,7 +58,7 @@ it("fails closed on invalid credentials, namespace or missing provider opt-in", 
   ]) {
     const original = process.env[key]
     process.env[key] = value
-    assert.throws(() => staffGrant(Date.now() + 60000), { status: 503 })
+    assert.throws(() => staffGrant(Date.now() + 60000, "device-a"), { status: 503 })
     process.env[key] = original
   }
 })
@@ -84,6 +88,7 @@ it("treats quota, outage and timeout as failures without propagating provider pa
   for (const status of [429, 503]) {
     const mock = t.mock.method(globalThis, "fetch", async (url, options) => {
       assert.ok(url.startsWith("https://main.realtime.ably.net/channels/"))
+      assert.equal(new URL(url).searchParams.get("clientType"), "server")
       assert.equal(options.redirect, "error")
       assert.deepEqual(JSON.parse(options.body).data, event)
       return new Response(secret, { status })

@@ -297,14 +297,17 @@ export async function consumeSubmittedCart(storage: StringStorage, token: string
 
 // A response was validated and the exact cart debit completed before the tab closed.
 // A missing tracking capability still needs the original, idempotent recovery path.
-export async function recoverAcceptedOrder(storage: StringStorage, token: string, operation: PendingDineInSubmission) {
+export async function recoverAcceptedOrder(
+  storage: StringStorage, token: string, operation: PendingDineInSubmission,
+  fallback: TerminalDineInFallbackStorage | null = getTerminalDineInFallbackStorage(),
+) {
   const { raw } = await readCartSnapshot(storage, token);
   let saved;
   try { saved = JSON.parse(raw || "null"); } catch { return null; }
   const id = saved?.acceptedOrderId;
   if (typeof id !== "string" || saved.consumed !== await deriveTableStorageId(operation.idempotencyKey) ||
       !loadTrackingCapability(storage, id)) return null;
-  return await acknowledgeDineInSubmission(storage, token, operation, id) ? id : null;
+  return await acknowledgeDineInSubmission(storage, token, operation, id, fallback) ? id : null;
 }
 
 function hasOnlyKeys(value: Record<string, unknown>, allowed: string[]): boolean {

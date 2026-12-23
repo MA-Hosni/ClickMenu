@@ -36,7 +36,7 @@ export function staffHandler(action: Action) {
           throw new ApiError("forbidden", 403)
         await enforceLimit(limits, "staffGrantPerIp", "grant:" + clientIp(request))
         const session = await withDatabaseTransaction((tx) => authorizeStaff(tx, cookie))
-        return jsonResponse(staffGrant(session.expiresAt))
+        return jsonResponse(staffGrant(session.expiresAt, session.deviceId))
       }
       const change = action === "change-password"
       if (

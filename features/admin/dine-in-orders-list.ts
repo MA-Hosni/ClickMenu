@@ -137,7 +137,7 @@ export function parseDineInOrderPage(value: unknown, expectedLimit: number): Din
       totalMillimes: candidate.totalMillimes,
       revision: candidate.revision,
       ...(candidate.session === true ? { session: true, locked: candidate.locked === true } : {}),
-      ...(candidate.cancelReason ? { cancelReason: candidate.cancelReason } : {}),
+      ...(typeof candidate.cancelReason === "string" ? { cancelReason: candidate.cancelReason } : {}),
       customerNotes: candidate.customerNotes,
       items,
     };

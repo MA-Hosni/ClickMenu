@@ -20,7 +20,7 @@ export function realtimeConfig() {
 }
 
 // Ably JWTs are signed locally. Only the key name is public.
-export function staffGrant(expiresAt: number, now = Date.now()) {
+export function staffGrant(expiresAt: number, deviceId: string, now = Date.now()) {
   const config = realtimeConfig()
   if (!config) throw new ApiError("unavailable", 503)
   const [kid, secret] = config.key.split(":")
@@ -28,7 +28,9 @@ export function staffGrant(expiresAt: number, now = Date.now()) {
   const exp = Math.min(iat + 300, Math.floor(expiresAt / 1000))
   if (exp <= iat) throw new ApiError("authentication_required", 401)
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
-  const claims = { iat, exp, "x-ably-capability": JSON.stringify({ [config.channel]: ["subscribe"] }) }
+  // Stable across token renewals without sharing an internal device identifier.
+  const clientId = createHmac("sha256", secret).update("clickmenu:staff:" + deviceId).digest("base64url")
+  const claims = { iat, exp, "x-ably-clientId": clientId, "x-ably-capability": JSON.stringify({ [config.channel]: ["subscribe"] }) }
   const data = encode({ alg: "HS256", typ: "JWT", kid }) + "." + encode(claims)
   const signature = createHmac("sha256", secret).update(data).digest("base64url")
   return { channel: config.channel, token: data + "." + signature }
@@ -37,8 +39,12 @@ export function staffGrant(expiresAt: number, now = Date.now()) {
 export type StaffEvent = { id: string; type: "sessions.changed" | "operations.changed"; aggregateId: string; version: string }
 
 class PublishError extends Error {
-  constructor(readonly status: number, readonly code: number | null) {
+  readonly status: number
+  readonly code: number | null
+  constructor(status: number, code: number | null) {
     super("Invalidation unavailable")
+    this.status = status
+    this.code = code
   }
 }
 
@@ -51,7 +57,7 @@ export function deliveryFailure(error: unknown) {
 export async function publish(config: NonNullable<ReturnType<typeof realtimeConfig>>, event: StaffEvent | StaffEvent[]) {
   const message = (data: StaffEvent) => ({ name: data.type, data })
   const response = await fetch(
-    `https://main.realtime.ably.net/channels/${encodeURIComponent(config.channel)}/messages`,
+    `https://main.realtime.ably.net/channels/${encodeURIComponent(config.channel)}/messages?clientType=server`,
     {
       method: "POST",
       redirect: "error",

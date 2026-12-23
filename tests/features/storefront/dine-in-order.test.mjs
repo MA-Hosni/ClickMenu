@@ -106,6 +106,26 @@ it("consumes a confirmed round once without erasing later additions", async () =
   assert.equal((await loadDineInCart(storage, tokenA))[0].quantity, 3);
 });
 
+it("reload recognizes only the exact accepted round with recoverable tracking", async () => {
+  const storage = memoryStorage();
+  const fallback = memoryFallback();
+  const payload = { tableToken: tokenA, items: [{ productId: item.id, quantity: 1, optionIds: [] }] };
+  const op = createPendingDineInSubmission(createDineInIdempotencyKey(), payload);
+  const [line] = cartFromDineInPayload(payload);
+  await saveDineInCart(storage, tokenA, [line], op);
+  await savePendingDineInSubmission(storage, tokenA, op);
+  const recover = current => dine.recoverAcceptedOrder(storage, tokenA, current, fallback);
+  assert.equal(await recover(op), null);
+  await dine.consumeSubmittedCart(storage, tokenA, op, orderId);
+  assert.equal(await recover(op), null);
+  storage.setItem("tabletap:order-tracking:v1:" + orderId, JSON.stringify({orderId,token:tokenB}));
+  await saveDineInCart(storage, tokenA, [line]);
+  assert.equal(await recover({...op,idempotencyKey:createDineInIdempotencyKey()}), null);
+  assert.equal(await recover(op), orderId);
+  assert.deepEqual(await loadPendingDineInSubmission(storage, tokenA, fallback), {kind:"completed",orderId});
+  assert.deepEqual(await loadDineInCart(storage, tokenA), [line]);
+});
+
 function memoryStorage(initial = new Map()) {
   return {
     values: initial,

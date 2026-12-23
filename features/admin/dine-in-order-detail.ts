@@ -118,7 +118,7 @@ export function parseDineInOrderDetail(value: unknown): DineInOrderDetail {
     createdAt: value.createdAt,
     status: value.status as DineInOrderStatus,
     customerName: value.customerName,
-    ...(value.cancelReason ? { cancelReason: value.cancelReason } : {}),
+    ...(typeof value.cancelReason === "string" ? { cancelReason: value.cancelReason } : {}),
     customerNotes: value.customerNotes,
     tableLabel: value.tableLabel,
     subtotalMillimes: value.subtotalMillimes,
