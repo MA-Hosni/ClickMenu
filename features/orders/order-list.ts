@@ -51,6 +51,7 @@ export interface DineInOrderSummary {
   revision: number;
   session?: boolean;
   locked?: boolean;
+  cancelReason?: string;
   customerNotes: string | null;
   items: { productName: string; quantity: number; lineTotalMillimes: number; options: string[] }[];
 }
@@ -241,6 +242,11 @@ export async function queryDineInOrderSummaries<Database extends PgAsyncDatabase
         NOT EXISTS (SELECT 1 FROM table_visits v WHERE v.id=dine_in_orders.visit_id AND v.state='open' AND v.ordering_gate='open')
         OR EXISTS (SELECT 1 FROM payments p WHERE p.visit_id=dine_in_orders.visit_id))`,
       revision: sql<string>`(CASE WHEN ${dineInOrders.visitId} IS NULL THEN ${dineInOrders.updatedAt} ELSE ${dineInOrders.revision} END)::text`,
+      cancelReason: sql<string | null>`CASE WHEN ${dineInOrders.status} = 'cancelled' THEN (
+        SELECT reason FROM activity_events WHERE target_kind='order' AND target_id=${dineInOrders.id}
+          AND action='staff.ticket' AND actor_kind='staff' AND reason IS NOT NULL
+        ORDER BY created_at DESC, id DESC LIMIT 1
+      ) END`,
       customerNotes: dineInOrders.customerNotes,
     })
     .from(dineInOrders)
@@ -286,6 +292,7 @@ export async function queryDineInOrderSummaries<Database extends PgAsyncDatabase
       throw new Error("A persisted order summary contains an invalid numeric value.");
     return {
       ...row,
+      cancelReason: row.cancelReason ?? undefined,
       status: row.status as DineInOrderListStatus,
       revision: Number(row.revision),
       items: itemsByOrder.get(row.orderId) ?? [],

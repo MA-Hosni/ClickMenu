@@ -41,7 +41,7 @@ export default function ServiceGrid() {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
-    const query = new URLSearchParams({ limit: "50" });
+    const query = new URLSearchParams({ limit: "50", service: "1" });
     if (cursor) query.set("cursor", cursor);
     try {
       const response = await fetch("/api/admin/tables/overview?" + query, {
@@ -104,7 +104,7 @@ export default function ServiceGrid() {
           role="alert"
           className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-admin-attention-bg px-3 py-2 text-admin-attention-ink"
         >
-          {data ? c.stale + " " + t.dineInChecked(new Date(data.serverTime).toLocaleTimeString(uiLanguage)) : c.unknown}
+          {data ? c.stale + " " + t.dineInChecked(new Date(data.serverTime).toLocaleTimeString(uiLanguage, { timeZone: "Africa/Tunis" })) : c.unknown}
           <Button
             variant="outline"
             className="min-h-11"

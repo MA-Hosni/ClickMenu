@@ -13,13 +13,17 @@ type Summary = {
 }
 
 export async function tableOverview(tx: DatabaseTransaction, params: URLSearchParams) {
-  const page = pagination(params, "tables")
+  const filters = new URLSearchParams(params)
+  const service = filters.getAll("service").length === 1 && filters.get("service") === "1"
+  if (service) filters.delete("service")
+  const page = pagination(filters, service ? "service" : "tables")
   const { rows } = await tx.execute<Summary>(sql`
     WITH seats AS (
       SELECT t.id, t.label, t.qr_status, t.qr_version, t.occupancy_generation, a.visit_id, a.generation
       FROM restaurant_tables t
       LEFT JOIN visit_tables a ON a.table_id=t.id AND a.released_at IS NULL
-      ${page.id ? sql`WHERE t.id > ${page.id}` : sql``}
+      WHERE ${service ? sql`(t.qr_status = 'active' OR a.visit_id IS NOT NULL)` : sql`TRUE`}
+      ${page.id ? sql`AND t.id > ${page.id}` : sql``}
       ORDER BY t.id LIMIT ${page.limit + 1}
     ), totals AS (${visitLedger(sql`o.visit_id IN (SELECT visit_id FROM seats)`)})
     SELECT s.id AS "tableId", s.label, s.qr_status AS "qrStatus", s.qr_version::text AS "qrVersion",

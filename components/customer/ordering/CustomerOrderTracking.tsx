@@ -143,7 +143,7 @@ function TrackingCard({ orderId, restaurantName, token, forget, forgotten }: {
   const statusLabel = status ? t[STATUS_LABEL[language][status.status]] : "";
   const updatedAt = status ? new Date(status.updatedAt) : null;
   const formattedUpdatedAt = updatedAt && Number.isFinite(updatedAt.getTime())
-    ? new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(updatedAt)
+    ? new Intl.DateTimeFormat(language, { timeZone: "Africa/Tunis", dateStyle: "medium", timeStyle: "short" }).format(updatedAt)
     : null;
 
   async function saveOrShareTrackingLink(share: boolean) {
@@ -188,7 +188,7 @@ function TrackingCard({ orderId, restaurantName, token, forget, forgotten }: {
               {warning === "manual" ? t.trackingManual : warning === "manualWaiting" ? t.trackingManualWaiting :
                 warning === "offline" ? t.trackingOffline : warning === "waiting" ? t.trackingWaiting :
                 warning === "delayed" ? t.trackingDelayed : t.trackingTemporary}
-              {lastSync && <> {t.trackingLastSync} <bdi>{new Intl.DateTimeFormat(language, { timeStyle: "medium" }).format(lastSync)}</bdi></>}
+              {lastSync && <> {t.trackingLastSync} <bdi>{new Intl.DateTimeFormat(language, { timeZone: "Africa/Tunis", timeStyle: "medium" }).format(lastSync)}</bdi></>}
             </p>
           )}
         </div>

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 import { sql } from "drizzle-orm"
 import { realtimeOutbox } from "../../db/schema"
 import { withDatabaseTransaction, type DatabaseTransaction } from "../../db/transaction"
-import { publish, realtimeConfig, type StaffEvent } from "./ably"
+import { deliveryFailure, publish, realtimeConfig, type StaffEvent } from "./ably"
 
 export async function invalidateSessions(tx: DatabaseTransaction, version: number) {
   return invalidateStaff(tx, "sessions", version)
@@ -63,8 +63,9 @@ export async function dispatchSessions(send = publish) {
     try {
       await send(config, events.length === 1 ? events[0] : events)
       delivered = true
-    } catch {
-      if (batch.some((row) => row.attempts >= 4)) console.warn("Repeated staff invalidation failure")
+    } catch (error) {
+      const repeated = batch.some(row => row.attempts >= 4)
+      console.warn(repeated ? "Repeated staff invalidation failure" : "Staff invalidation failure", deliveryFailure(error))
     }
     const now = Date.now()
     await withDatabaseTransaction(async (tx) => {

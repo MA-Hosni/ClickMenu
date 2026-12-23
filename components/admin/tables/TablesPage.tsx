@@ -41,6 +41,9 @@ function Management() {
     deleteQr, submitRotation, rotateQr, activateTable, generateQr, recoverLatestQr,
   } = useTableManagement();
 
+  const [includeInactive, setIncludeInactive] = useState(false);
+  const visibleTables = tables.filter(table => includeInactive || table.qrStatus === "active");
+
   // A pending request disables the opener before the sheet mounts.
   const opener = useRef<HTMLButtonElement>(null);
   const savedTab = useRef<HTMLButtonElement>(null);
@@ -136,13 +139,19 @@ function Management() {
           </div>
         </TabsContent>
         <TabsContent value="tables" className="outline-none focus-visible:ring-2 focus-visible:ring-admin-accent rounded-lg">
+      {tables.some(table => table.qrStatus !== "active") && (
+        <label className="mb-3 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-admin-muted">
+          <input type="checkbox" checked={includeInactive} onChange={event => setIncludeInactive(event.target.checked)} />
+          {t.inactiveStatus} · {t.deletedStatus}
+        </label>
+      )}
       {loading ? (
         <p role="status">{t.tablesLoading}</p>
-      ) : loadFailed ? null : tables.length === 0 ? (
+      ) : loadFailed ? null : visibleTables.length === 0 ? (
         <div className="border border-dashed border-admin-control px-6 py-12 text-center"><h2 className="font-sans text-lg font-semibold tracking-normal">{t.tablesEmpty}</h2><p className="mt-2 text-sm text-admin-muted">{t.tablesEmptyHint}</p></div>
       ) : (
         <div className="grid grid-cols-2 gap-4 [@media(max-width:900px)]:grid-cols-1">
-          {tables.map((table) => (
+          {visibleTables.map((table) => (
             <article
               className="grid min-w-0 grid-cols-1 content-start gap-4 bg-admin-panel p-5 border border-admin-line rounded-lg"
               key={table.id}
@@ -240,6 +249,13 @@ function Management() {
                   </Button>
                 )}
               </div>
+              {table.qrStatus === "active" && selectedQr?.tableId === table.id && (
+                <label className="grid gap-1 text-sm text-admin-muted">
+                  {t.tableQrUrlLabel}
+                  <input dir="ltr" readOnly value={selectedQr.url} onFocus={event => event.target.select()}
+                    className="min-h-11 w-full min-w-0 rounded-md border border-admin-line bg-admin-surface px-3 text-admin-ink" />
+                </label>
+              )}
             </article>
           ))}
         </div>

@@ -1,5 +1,11 @@
 # Start here | ClickMenu MVP
 
+## Owner update · 23 December 2026
+
+On main 6f86ac8 after #87. Service hides retired QR codes except open visits. Manage can include retired codes. Ticket reasons stay staff-only. Use Tunis time across ticket views. A confirmed cart debit with saved tracking can release the retry slot on reload. Explicit checkout refusals leave an editable draft. Network uncertainty retains the original key. Verify a lost zero-close response against closed visit history before retiring its recovery record.
+
+Connected staff reconcile every ten seconds as a fallback for publisher failures. Inspect sanitized HTTP status and Ably code or timeout/transport warnings after deployment. Verify a physical order reaches an open staff screen immediately. CI, browser replay, provider verification and owner launch decision are separate. Only the owner merges.
+
 ## Owner update · 22 December 2026
 
 The saved restaurant mode now controls new orders. This supersedes older deployment flag and manual provisioning instructions. A missing row is paused, and an authorized first toggle creates it. Before rollout check the current saved mode, especially where an old deployment switch had masked an open restaurant. Price approval remains separate. #85 was closed unmerged and its QR export changes are outside this update.

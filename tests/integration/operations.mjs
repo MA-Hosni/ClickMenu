@@ -126,6 +126,10 @@ export async function checkLists({ query, staff, tableId, detail, tables }) {
   assert.equal(large, small)
   console.log("PASS overview SQL statements including BEGIN, staff checks and COMMIT:", small, "for 1 row,", large, "for 50 rows")
   const first = await read(overview, staff, {limit: 50})
+  const service = await read(overview, staff, {limit:50, service:1})
+  assert.deepEqual(service.tables.map(row => row.tableId), (await query(
+    "SELECT id FROM restaurant_tables t WHERE qr_status='active' OR EXISTS (SELECT 1 FROM visit_tables WHERE table_id=t.id AND released_at IS NULL) ORDER BY id LIMIT 50"
+  )).rows.map(row => row.id))
   const more = await read(overview, staff, {limit: 50, cursor: first.nextCursor})
   const all = [...first.tables,...more.tables].map(row=>row.tableId)
   assert.deepEqual(all, (await query("SELECT id FROM restaurant_tables ORDER BY id")).rows.map(row=>row.id))

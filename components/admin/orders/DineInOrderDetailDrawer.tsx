@@ -127,6 +127,7 @@ export default function DineInOrderDetailDrawer({
               <dd className="mt-0.75 mb-0 wrap-break-word font-medium">
                 <time dateTime={createdAt.toISOString()}>
                   {new Intl.DateTimeFormat(locale, {
+                    timeZone: "Africa/Tunis",
                     weekday: "long", year: "numeric", month: "short", day: "numeric",
                     hour: "2-digit", minute: "2-digit",
                   }).format(createdAt)}
@@ -144,6 +145,7 @@ export default function DineInOrderDetailDrawer({
           </dl>
 
           <DineInOrderNote note={detail.customerNotes} label={t.dineInOrderNotesLabel} />
+          {detail.cancelReason && <DineInOrderNote note={detail.cancelReason} label={t.cancelReason} />}
 
           {listStatusChanged && (
             <p className="flex flex-wrap items-center gap-2.5 mt-4.5 mb-0" role="status">

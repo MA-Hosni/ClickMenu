@@ -16,6 +16,7 @@ import {
   getDineInStorage,
   loadDineInCart,
   consumeSubmittedCart,
+  recoverAcceptedOrder,
   isRegisteredTableToken,
   dineInOrderSessionHistoryKey,
   loadDineInOrderSessionHistory,
@@ -350,7 +351,11 @@ export function useDineInCheckout({
     const generation = ++storageReadGeneration.current;
     const storage = getDineInStorage();
     void withDineInTableLock(tableToken, async () => {
-      const stored = await reconcilePendingDineInSubmission(storage, tableToken);
+      let stored = await reconcilePendingDineInSubmission(storage, tableToken);
+      if (storage && stored.kind === "retryable") {
+        const orderId = await recoverAcceptedOrder(storage, tableToken, stored.operation);
+        if (orderId) stored = { kind: "completed", orderId };
+      }
       const orderHistory = await loadDineInOrderSessionHistory(storage, tableToken);
       if (live && generation === storageReadGeneration.current) {
         applyStorageState(tableToken, stored, false);
@@ -410,6 +415,22 @@ export function useDineInCheckout({
       : await submitOperation(operation);
     if (!result.receipt) {
       if (result.error === "ownership-changed" || result.error === "intake-disabled") void refreshContext("update");
+      // These responses refuse a fresh order after the server checks for a replay.
+      // Keep the editable draft. Transport failures must retain the exact request.
+      if (result.error === "invalid" || result.error === "catalog-not-ready" || result.error === "intake-disabled") {
+        const storage = getDineInStorage();
+        const removed = await removePendingDineInSubmission(storage, ownerToken, { kind: "pending", operation }, "abandon");
+        if (removed !== "removed") {
+          applyStorageState(ownerToken, await reconcilePendingDineInSubmission(storage, ownerToken), false);
+          return;
+        }
+        if (storage) setCart(await loadDineInCart(storage, ownerToken));
+        updateOwnedState(ownerToken, current => ({
+          ...current, pendingStatus: "none", pending: null,
+          submitState: { kind: "error", reason: result.error },
+        }));
+        return;
+      }
       if (result.error === "idempotency-conflict") {
         const storage = getDineInStorage();
         const persisted = await markPendingDineInTerminal(storage, ownerToken, operation);
@@ -433,7 +454,7 @@ export function useDineInCheckout({
     persistTrackingCapability(result.receipt.orderId, result.receipt.trackingToken);
     let cleanupFailed = !storage;
     if (storage) {
-      try { await consumeSubmittedCart(storage, ownerToken, operation); }
+      try { await consumeSubmittedCart(storage, ownerToken, operation, result.receipt.orderId); }
       catch { cleanupFailed = true; }
     }
     void refreshContext("review", 0);
@@ -454,7 +475,7 @@ export function useDineInCheckout({
       orderId: result.receipt.orderId, createdAt: result.receipt.createdAt,
     }).catch(() => null);
     if (history) updateOwnedState(ownerToken, current => ({ ...current, orderHistory: history }));
-  }, [refreshContext, submitOperation, updateOwnedState]);
+  }, [applyStorageState, refreshContext, setCart, submitOperation, updateOwnedState]);
 
   const acknowledgeReceipt = useCallback(async () => {
     const receipt = activeState.receipt;

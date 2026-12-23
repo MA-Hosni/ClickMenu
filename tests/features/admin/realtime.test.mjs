@@ -5,7 +5,7 @@ import { beforeEach, it } from "node:test"
 import "../../support/register-types.mjs"
 
 const load = createRequire(import.meta.url)
-const { staffGrant, realtimeConfig, publish } = load("../../../features/realtime/ably.ts")
+const { staffGrant, realtimeConfig, publish, deliveryFailure } = load("../../../features/realtime/ably.ts")
 const { reconcile } = load("../../../features/realtime/reconcile.ts")
 const config = load("../../../next.config.ts").default
 const secret = randomBytes(32).toString("base64")
@@ -70,6 +70,16 @@ it("restricts the WebSocket exception to enabled admin documents", async () => {
   assert.doesNotMatch(await policy("/admin/:path*"), /ably/)
 })
 
+it("reports only numeric Ably failure details even when a response contains credentials", async t => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({error:{code:40160,message:secret}}, {status:403}))
+  await assert.rejects(publish(realtimeConfig(), event), error => {
+    assert.deepEqual(deliveryFailure(error), {kind:"http",status:403,code:40160})
+    return true
+  })
+  assert.deepEqual(deliveryFailure(new DOMException(secret, "TimeoutError")), {kind:"timeout"})
+  assert.deepEqual(deliveryFailure(new Error(secret)), {kind:"transport"})
+})
+
 it("treats quota, outage and timeout as failures without propagating provider payloads", async (t) => {
   for (const status of [429, 503]) {
     const mock = t.mock.method(globalThis, "fetch", async (url, options) => {
@@ -86,7 +96,7 @@ it("treats quota, outage and timeout as failures without propagating provider pa
   })
   const controller = new AbortController()
   t.mock.method(AbortSignal, "timeout", (ms) => {
-    assert.equal(ms, 2500)
+    assert.equal(ms, 5000)
     queueMicrotask(() => controller.abort())
     return controller.signal
   })
@@ -146,7 +156,7 @@ it("bounds active polling, honors Retry-After, and pauses in the background", as
     assert.equal(reads, 3)
     view.connection(true)
     await Promise.resolve()
-    t.mock.timers.tick(59999)
+    t.mock.timers.tick(9999)
     assert.equal(reads, 4)
     t.mock.timers.tick(1)
     await Promise.resolve()

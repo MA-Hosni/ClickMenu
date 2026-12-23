@@ -78,7 +78,7 @@ export default function DineInOrderTicket({
         <span className="col-span-2 flex flex-wrap items-center justify-between gap-x-2 text-[0.8125rem] text-admin-muted">
           <span><bdi dir="ltr">{number}</bdi> {order.customerName && <bdi>{order.customerName}</bdi>}</span>
           {createdAt && <time dateTime={createdAt.toISOString()}>
-            {new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(createdAt)}
+            {new Intl.DateTimeFormat(locale, { timeZone: "Africa/Tunis", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(createdAt)}
           </time>}
         </span>
       </Button>
@@ -100,6 +100,7 @@ export default function DineInOrderTicket({
         ))}
       </ul>
       <DineInOrderNote note={order.customerNotes} label={t.dineInOrderNotesLabel} />
+      {order.cancelReason && <DineInOrderNote note={order.cancelReason} label={t.cancelReason} />}
       <div className="mt-auto flex flex-wrap items-center justify-between gap-1 py-3">
         <span className="text-admin-muted">{t.dineInOrderTotal}</span>
         <strong className="money text-base">{formatDineInTotal(order.totalMillimes, language)}</strong>

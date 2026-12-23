@@ -78,7 +78,7 @@ export default function SessionSync({ realtime, orders, menu, hideRefresh }: { r
       <span className={orders && !status.live ? "text-admin-attention-ink font-medium" : undefined}>{paused ? t.sessionPaused : status.live ? t.sessionLive : t.sessionFallback}</span>
       {status.last > 0 && (
         <span>
-          <span className={menu ? "max-sm:sr-only" : undefined}>{t.sessionSync}</span> {new Date(status.last).toLocaleTimeString(uiLanguage, orders || menu ? { hour:"2-digit", minute:"2-digit" } : undefined)}
+          <span className={menu ? "max-sm:sr-only" : undefined}>{t.sessionSync}</span> {new Date(status.last).toLocaleTimeString(uiLanguage, { timeZone: "Africa/Tunis", ...(orders || menu ? { hour:"2-digit", minute:"2-digit" } : {}) })}
         </span>
       )}
       {!orders && !hideRefresh && <Button variant="unstyled" type="button" className={menu ? "min-h-9 underline" : "underline"} onClick={() => refresh.current()}>

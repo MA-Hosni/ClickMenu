@@ -1109,6 +1109,8 @@ test("keeps the exact request until acknowledgment and recovers the original rec
   assert.match(original.payloadJson, /Synthetic note/u);
   assert.equal(original.payloadJson.includes(trackingToken), false);
 
+  // Simulate losing the saved capability. Recovery must keep the original key.
+  await page.evaluate(id => localStorage.removeItem("tabletap:order-tracking:v1:" + id), firstOrderId);
   await page.reload();
   await expect(page.getByTestId("pending-state")).toHaveText("retryable");
   await openCheckout(page);
@@ -1777,7 +1779,12 @@ test("availability rejection keeps the customer's round and shows actionable fee
   await page.getByRole("button", { name: "Place dine-in order" }).click();
   await expect(page.getByText(/A dish or option may no longer be available/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
-  assert.equal((await readPrimary(page, token)).payloadJson, isolated.requests[0].body);
+  assert.equal(await readPrimary(page, token), null);
+  await page.reload();
+  await expect(page.getByTestId("pending-state")).toHaveText("none");
+  await openCheckout(page);
+  await expect(page.getByRole("button", { name: "Place dine-in order" })).toBeEnabled();
+  assert.equal(isolated.requests.length, 1);
   isolated.assertIsolated();
 });
 
@@ -6160,7 +6167,16 @@ for (const stage of ["pending", "confirmed", "preparing", "completed"]) {
       await route.fulfill({ status: 201, json: { ...cartReceipt, orderId: posts.length === 1 ? firstOrderId : secondOrderId } })
     })
     await submit.click()
-    await dialog.getByRole("button", { name: "Order something else" }).click()
+    if (stage === "confirmed") {
+      await dialog.getByRole("button", { name: "I saved the tracking link" }).click()
+      await expect(dialog.getByText(/Retry details were removed/)).toBeVisible()
+      await page.reload()
+    } else if (stage === "preparing") {
+      await expect(dialog.getByRole("heading", {name:"Order received"})).toBeVisible()
+      await page.reload()
+    } else {
+      await dialog.getByRole("button", { name: "Order something else" }).click()
+    }
     await expect(dialog).toBeHidden()
     await page.locator("#menu article").filter({ hasText: "Orange cake" }).getByRole("button").last().click()
     await expect.poll(cart).toEqual([cartDish("dessert")])
@@ -6346,6 +6362,10 @@ test("F2 lost receipt survives dismissal, reload and paused intake until exact e
   assert.equal((await readPrimary(page, tokenA)).state, "pending")
   assert.equal(receipts.size, 1)
   assert.equal(commands.length, 2)
+  access.orderingEnabled = true
+  await page.reload()
+  await expect.poll(() => readPrimary(page, tokenA)).toBeNull()
+  assert.equal(commands.length, 2)
   isolated.assertIsolated()
 })
 
@@ -6401,8 +6421,9 @@ test("F2 fresh catalog revalues an editable selection but a frozen retry never b
   await expect(dialog.getByText("Olive bread")).toBeVisible()
   await expect(dialog.getByText(/TND/)).toHaveCount(0)
   assert.equal(sent.length, 1)
-  await retry.click()
-  await dialog.getByRole("button", { name: /Edit the rejected/ }).click()
+  await expect(retry).toHaveCount(0)
+  await submit.click()
+  await expect(dialog.getByText(/A dish or option may no longer be available/)).toBeVisible()
   await expect(submit).toBeEnabled()
   assert.ok(sent.length === 2 && sent[0] === sent[1])
   assert.deepEqual(await cart(), [pair[1]])

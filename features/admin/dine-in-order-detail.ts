@@ -20,6 +20,7 @@ export interface DineInOrderDetail {
   createdAt: string;
   status: DineInOrderStatus;
   customerName: string | null;
+  cancelReason?: string;
   customerNotes: string | null;
   tableLabel: string;
   subtotalMillimes: number;
@@ -50,7 +51,8 @@ function nonemptyString(value: unknown): value is string {
 
 export function parseDineInOrderDetail(value: unknown): DineInOrderDetail {
   if (!isRecord(value) ||
-    Object.keys(value).sort().join(",") !==
+    ("cancelReason" in value && (value.status !== "cancelled" || typeof value.cancelReason !== "string")) ||
+    Object.keys(value).filter(key => key !== "cancelReason").sort().join(",") !==
       "createdAt,customerName,customerNotes,items,orderId,status,subtotalMillimes,tableLabel,totalMillimes" ||
     typeof value.orderId !== "string" || !UUID_PATTERN.test(value.orderId) ||
     typeof value.createdAt !== "string" || !parseDineInCreatedAt(value.createdAt) ||
@@ -116,6 +118,7 @@ export function parseDineInOrderDetail(value: unknown): DineInOrderDetail {
     createdAt: value.createdAt,
     status: value.status as DineInOrderStatus,
     customerName: value.customerName,
+    ...(value.cancelReason ? { cancelReason: value.cancelReason } : {}),
     customerNotes: value.customerNotes,
     tableLabel: value.tableLabel,
     subtotalMillimes: value.subtotalMillimes,

@@ -1,4 +1,5 @@
 import type { CartItem, MenuItem, MenuOption } from "../../lib/types";
+import { loadTrackingCapability } from "./order-tracking";
 import { cartKey } from "../../lib/cart";
 
 const MAX_QUANTITY = 99;
@@ -269,7 +270,7 @@ export async function saveDineInCart(
     // receipt from before the cutover must never debit a newly created draft.
     const reserved = reserve ? await deriveTableStorageId(reserve.idempotencyKey) : saved?.reserved;
     const consumed = saved?.consumed;
-    storage.setItem(key, JSON.stringify(reserved || consumed ? { reserved, consumed, items: cart } : cart));
+    storage.setItem(key, JSON.stringify(reserved || consumed ? { reserved, consumed, acceptedOrderId: saved?.acceptedOrderId, items: cart } : cart));
     return true;
   } catch {
     return false;
@@ -278,7 +279,7 @@ export async function saveDineInCart(
 
 // Under the table Web Lock, persist the remaining draft and the operation
 // it consumed atomically. Replaying an unacknowledged receipt cannot subtract twice.
-export async function consumeSubmittedCart(storage: StringStorage, token: string, operation: PendingDineInSubmission) {
+export async function consumeSubmittedCart(storage: StringStorage, token: string, operation: PendingDineInSubmission, acceptedOrderId?: string) {
   const key = await tableCartStorageKey(token);
   const raw = storage.getItem(key);
   let saved;
@@ -291,7 +292,19 @@ export async function consumeSubmittedCart(storage: StringStorage, token: string
   const items = restoreDineInCart(Array.isArray(saved) ? saved : saved?.items).map(line => ({
     ...line, quantity: line.quantity - (submitted.find(s => s.key === line.key)?.quantity ?? 0),
   })).filter(line => line.quantity > 0);
-  storage.setItem(key, JSON.stringify({ consumed, items }));
+  storage.setItem(key, JSON.stringify({ consumed, acceptedOrderId, items }));
+}
+
+// A response was validated and the exact cart debit completed before the tab closed.
+// A missing tracking capability still needs the original, idempotent recovery path.
+export async function recoverAcceptedOrder(storage: StringStorage, token: string, operation: PendingDineInSubmission) {
+  const { raw } = await readCartSnapshot(storage, token);
+  let saved;
+  try { saved = JSON.parse(raw || "null"); } catch { return null; }
+  const id = saved?.acceptedOrderId;
+  if (typeof id !== "string" || saved.consumed !== await deriveTableStorageId(operation.idempotencyKey) ||
+      !loadTrackingCapability(storage, id)) return null;
+  return await acknowledgeDineInSubmission(storage, token, operation, id) ? id : null;
 }
 
 function hasOnlyKeys(value: Record<string, unknown>, allowed: string[]): boolean {

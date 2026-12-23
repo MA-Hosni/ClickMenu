@@ -36,6 +36,18 @@ export function staffGrant(expiresAt: number, now = Date.now()) {
 
 export type StaffEvent = { id: string; type: "sessions.changed" | "operations.changed"; aggregateId: string; version: string }
 
+class PublishError extends Error {
+  constructor(readonly status: number, readonly code: number | null) {
+    super("Invalidation unavailable")
+  }
+}
+
+// Only allow numeric provider metadata across the logging boundary.
+export function deliveryFailure(error: unknown) {
+  if (error instanceof PublishError) return { kind: "http", status: error.status, code: error.code }
+  return { kind: error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name) ? "timeout" : "transport" }
+}
+
 export async function publish(config: NonNullable<ReturnType<typeof realtimeConfig>>, event: StaffEvent | StaffEvent[]) {
   const message = (data: StaffEvent) => ({ name: data.type, data })
   const response = await fetch(
@@ -43,7 +55,7 @@ export async function publish(config: NonNullable<ReturnType<typeof realtimeConf
     {
       method: "POST",
       redirect: "error",
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(5000),
       headers: {
         Authorization: "Basic " + Buffer.from(config.key).toString("base64"),
         "Content-Type": "application/json",
@@ -51,5 +63,9 @@ export async function publish(config: NonNullable<ReturnType<typeof realtimeConf
       body: JSON.stringify(Array.isArray(event) ? event.map(message) : message(event)),
     }
   )
-  if (!response.ok) throw new Error("Invalidation unavailable")
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    const code = body?.error?.code
+    throw new PublishError(response.status, Number.isSafeInteger(code) ? code : null)
+  }
 }

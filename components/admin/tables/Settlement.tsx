@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "../../ui/dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { settlementRecovery, type SettlementAttempt } from "../../../features/admin/settlement-recovery";
+import { verifiedZeroClose, settlementRecovery, type SettlementAttempt } from "../../../features/admin/settlement-recovery";
 import { useAdmin } from "../../../features/admin/AdminProvider";
 import type { reviewSettlement } from "../../../features/orders/settlement";
 import { createDineInIdempotencyKey } from "../../../features/storefront/dine-in-order";
@@ -93,13 +93,22 @@ export default function Settlement({
         if (pending) {
           const saved = await vault.open(pending);
           if (version !== sequence.current) return 0;
-          setPrior({ ...JSON.parse(saved.body), label: saved.label });
-          setConfirmation(undefined);
-          blocked.current = false;
-          setReview(undefined);
-          setMessage("uncertain");
-          setRetry(pending);
-          return 0;
+          const resolved = await verifiedZeroClose(saved, tableId, next?.visitId);
+          if (version !== sequence.current) return 0;
+          if (vault.read() !== pending) return 5000;
+          if (resolved) {
+            vault.clear(pending);
+            displayed.current = null;
+            setConfirmation(undefined);
+          } else {
+            setPrior({ ...JSON.parse(saved.body), label: saved.label });
+            setConfirmation(undefined);
+            blocked.current = false;
+            setReview(undefined);
+            setMessage("uncertain");
+            setRetry(pending);
+            return 0;
+          }
         }
         setPrior(undefined);
         setRetry(null);
@@ -140,7 +149,7 @@ export default function Settlement({
         return 5000;
       }
     },
-    [fetchReview],
+    [fetchReview, tableId],
   );
 
   useEffect(() => {
@@ -202,8 +211,9 @@ export default function Settlement({
       }
       if (!response.ok && response.status !== 409) throw new Error();
       if (response.ok && (await response.json()).resourceId !== JSON.parse(frozen.body).visitId) throw new Error();
-      if (version !== sequence.current) return;
+      // A validated response can arrive after dismissal. Clear only its own ciphertext.
       vault.clear(record);
+      if (version !== sequence.current) return;
       setPrior(undefined);
       if (response.ok) {
         setReceipt(JSON.parse(frozen.body).visitId);
@@ -213,6 +223,16 @@ export default function Settlement({
       setMessage(response.ok ? "closed" : "changed");
       blocked.current = true;
     } catch {
+      if (version !== sequence.current) return;
+      if (record && attempt && await verifiedZeroClose(attempt, tableId)) {
+        if (version !== sequence.current) return;
+        vault.clear(record);
+        setReceipt(JSON.parse(attempt.body).visitId);
+        setMessage("closed");
+        setRetry(null);
+        void refresh();
+        return;
+      }
       if (record && attempt) setPrior({ ...JSON.parse(attempt.body), label: attempt.label });
       blocked.current = !record;
       setMessage(record ? "uncertain" : "failed");
