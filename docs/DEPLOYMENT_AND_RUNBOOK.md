@@ -318,6 +318,14 @@ GitHub Actions runs the `quality` and `postgres-integration` checks on pull requ
 4. Reload every dashboard to obtain a new grant and an authoritative snapshot. Reconnect suspended devices. Allow outstanding grants to expire and inspect for old connections. Check an authorized service event in both directions using attached channel, matching event ID, dashboard read and database acknowledgment. Verify a disconnect still permits polling. Recheck pending counts on every audience before restoring normal service.
 5. For rollback pause writes, drain again and return all replicas to the same compatible previous release. Refresh all clients and preserve database state. Expect split realtime delivery on the old release. Verify polling and inventory stranded canonical rows separately. Never repeat an order or payment to repair a missing refresh.
 
+### Validate the database and channel before onboarding
+
+Maintain a private inventory of restaurant, logical database, trusted writers, Ably application, namespace and permitted resource. Verify the direct and pooled connections refer to the intended data with the database owner. Check the effective credential restriction in the provider console. Compare an authenticated staff grant's channel with the expected resource without copying the JWT. Confirm subscribe-only scope and verify an authorized real invalidation against that database's outbox and the staff dashboard. Never derive a channel from a connection string or hostname.
+
+Only replicas of the same restaurant database may share that mapping. Independent databases need independent namespaces and keys scoped to their resources. A namespace collision within an Ably app can disclose event IDs, aggregate IDs, types and versions across databases. Authentication and polling cannot correct a misconfigured mapping. The application has no persistent database-to-namespace binding. Stop onboarding if the inventory disagrees with the configured destinations.
+
+Withhold commercial credentials from untrusted previews. Use a disposable database and isolated storage, leave realtime disabled or use an independent test resource with its own restricted key. Do not assume Preview or development mode isolates services. Automated visit tests use synthetic credentials and a loopback receiver. The delivery test holds a pre-publication list response, withholds the matching event through acknowledgment, then verifies an accepted SDK event followed by fresh session and list requests. It checks disconnected polling separately. Never send synthetic traffic on a shared restaurant channel.
+
 ### Retiring historical invalidations
 
 Run only against the privately verified direct database target. The following example is read-only. Select a past UTC cutoff exclusive of any uncertain interval.

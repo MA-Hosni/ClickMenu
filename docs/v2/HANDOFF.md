@@ -1,5 +1,11 @@
 # Start here | ClickMenu MVP
 
+## PR #88 fourth review
+
+A table snapshot refreshes the selected QR label only while its active table and version still match. A verified settlement stays visible alongside temporary read errors. Loss of authorization, scope changes and turnover retire the receipt. Sibling refusal cleanup preserves the submitting tab's private shortcut without granting it to another tab. Recheck these paths in tests/browser/checkout-recovery.spec.mjs.
+
+Use the [mapping checklist](../DEPLOYMENT_AND_RUNBOOK.md#validate-the-database-and-channel-before-onboarding) for independent deployments. The isolated realtime visit must reject the completion of an older list request as delivery evidence. Verify the exact SDK invalidation and subsequent request starts with scheduled polling paused. Local validation passed 595 unit tests, 489 Chrome cases plus two subsequent replacement cases, 250 focused repetitions plus 20 for replacement, 84 cross-engine workflows, disposable schema and transaction suites, and a real five-minute grant lifetime against a simulated provider. Keep live device and commercial acceptance pending owner action.
+
 ## PR #88 commercial remediation · 23 December 2026
 
 The owner authorized implementation on the draft branch only. See [rollout and retirement](../DEPLOYMENT_AND_RUNBOOK.md#staff-realtime-cutover). Keep release pending owner acceptance. No schema or populated environment changes.
