@@ -51,6 +51,7 @@ describe("normalized dine-in orders list state", () => {
     assert.equal(requests.length, 2);
     assert.match(requests[0].url, /^\/api\/admin\/dine-in\/orders\?limit=25&status=in_progress$/u);
     assert.match(requests[1].url, /^\/api\/admin\/dine-in\/orders\?limit=25&status=finished$/u);
+    assert.ok(requests.every(({ options }) => options.headers["X-ClickMenu-Cancel-Reason"] === "1"));
     assert.ok(requests.every(({ options }) => options.cache === "no-store"));
     assert.ok(requests.every(({ url }) => !url.includes("/api/admin/orders?")));
   });

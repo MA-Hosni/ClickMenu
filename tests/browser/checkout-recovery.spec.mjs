@@ -2764,6 +2764,89 @@ test("service can still read occupied tables from an older server", async ({ iso
   isolated.assertIsolated()
 })
 
+test("a late fallback clears stale service cursors before loading legacy page one", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  const legacy = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  let rollback = false
+  await page.route("**/api/admin/tables/overview*", async route => {
+    const params = new URL(route.request().url()).searchParams
+    if (rollback && params.has("service")) return route.fulfill({status:400,json:{}})
+    if (!params.has("service")) {
+      legacy.resolve(params.get("cursor"))
+      await release.promise
+    }
+    const table = tables[params.has("cursor") ? 1 : 0]
+    return route.fulfill({json:{tables:[{...table,tableId:table.id}],serverTime:Date.now(),nextCursor:"next"}})
+  })
+  await page.goto("/staff/tables")
+  const next = page.getByRole("button", {name:"Next", exact:true})
+  await next.click()
+  await expect(page.locator("[data-service-table]")).toContainText("Table 6")
+  rollback = true
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  try {
+    assert.equal(await legacy.promise, null)
+    await expect(next).toHaveCount(0)
+    await expect(page.locator("[data-service-table]")).toHaveCount(0)
+  } finally { release.resolve() }
+  await expect(page.locator("[data-service-table]")).toContainText("Table 5")
+  isolated.assertIsolated()
+})
+
+test("cross-tab QR refresh keeps edits but updates clean and new labels", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  await page.goto("/staff/tables?manage=1")
+  await page.getByRole("tab", {name:"Saved tables"}).click()
+  const inputs = page.locator("article input[maxlength='40']")
+  await inputs.first().fill("Patio draft")
+  await page.route("**/api/admin/tables", route => route.fulfill({json:{tables:[
+    tables[0], {...tables[1],label:"Renamed"}, {...tables[2],label:"New table",id:"00000000-0000-4000-8000-000000000099"},
+  ]}}))
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", {
+    key:"thehood:table-qr-pending-rotation:v1",newValue:null,
+  })))
+  await expect(inputs).toHaveCount(3)
+  await expect(inputs.nth(1)).toHaveValue("Renamed")
+  await expect(inputs.nth(2)).toHaveValue("New table")
+  await expect(inputs.first()).toHaveValue("Patio draft")
+  isolated.assertIsolated()
+})
+
+for (const status of [200, 409]) {
+  test("dismissed settlement keeps its attempt after late " + status, async ({ isolated }) => {
+    const { page } = await workspace(isolated)
+    const arrived = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    const posts = []
+    await page.route("**/api/admin/settlement", async route => {
+      const request = route.request()
+      posts.push([request.headers()["idempotency-key"], request.postData()])
+      arrived.resolve()
+      await release.promise
+      return route.fulfill({status,json:{resourceId:secondOrderId}})
+    })
+    await page.goto("/staff/tables")
+    const first = page.locator("[data-service-table]").first()
+    const sheet = page.locator('[data-slot="sheet-content"]')
+    await first.click()
+    await sheet.getByRole("button",{name:"Cash",exact:true}).click()
+    await confirmAction(page)
+    await arrived.promise
+    await page.keyboard.press("Escape")
+    await expect(sheet).toHaveCount(0)
+    const finished = page.waitForResponse(r => r.url().endsWith("/api/admin/settlement") && r.request().method() === "POST")
+    release.resolve()
+    await (await finished).finished()
+    await first.click()
+    await sheet.getByRole("button",{name:"Retry confirmation"}).click()
+    await expect(sheet.getByText(status === 200 ? "Session closed" : /The bill changed/)).toBeVisible()
+    assert.equal(posts.length,2)
+    assert.deepEqual(posts[1],posts[0])
+    isolated.assertIsolated()
+  })
+}
+
 function mockTables(page, ids) {
   return page.route("**/api/admin/tables/overview*", (r) =>
     r.fulfill({
@@ -6419,6 +6502,33 @@ test("F2 removed product, sold out and missing option block checkout without los
   assert.deepEqual(await cart(), [cartDish("toast")])
   isolated.assertIsolated()
 })
+test("a recovered cleanup keeps the refusal, guest name and notes", async ({ isolated }) => {
+  const { page, dialog, submit } = await cartFixture(isolated)
+  await page.route("**/api/dine-in/orders", route => route.fulfill({status:400,json:{code:"invalid_selection"}}))
+  await page.evaluate(() => {
+    const remove = Storage.prototype.removeItem
+    Storage.prototype.removeItem = function(key) {
+      if (key.startsWith("tabletap:dine-in-pending:v2:")) {
+        Storage.prototype.removeItem = remove
+        window.interruptedCleanup = true
+        throw new DOMException("Transient removal failure", "UnknownError")
+      }
+      return remove.call(this,key)
+    }
+  })
+  const name = dialog.getByLabel(/Your name/i)
+  const notes = dialog.getByLabel(/Anything we should know/i)
+  await name.fill("Guest")
+  await notes.fill("No onions")
+  await submit.click()
+  await expect(dialog.getByText(/A dish or option may no longer be available/)).toBeVisible()
+  assert.equal(await page.evaluate(() => window.interruptedCleanup), true)
+  await expect(name).toHaveValue("Guest")
+  await expect(notes).toHaveValue("No onions")
+  await expect(submit).toBeEnabled()
+  isolated.assertIsolated()
+})
+
 test("F2 a refused order stays editable and refresh preserves guest fields", async ({
   isolated,
 }) => {

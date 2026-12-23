@@ -429,8 +429,13 @@ export function useDineInCheckout({
         const storage = getDineInStorage();
         const removed = await removePendingDineInSubmission(storage, ownerToken, { kind: "pending", operation }, "abandon");
         if (removed !== "removed") {
-          applyStorageState(ownerToken, await reconcilePendingDineInSubmission(storage, ownerToken), false);
-          return;
+          const reconciled = await reconcilePendingDineInSubmission(storage, ownerToken);
+          if (reconciled.kind !== "none") {
+            applyStorageState(ownerToken, reconciled, false);
+            return;
+          }
+          // Cleanup resumed successfully. Keep the same fields and refusal
+          // feedback as a successful first cleanup.
         }
         if (storage) setCart(await loadDineInCart(storage, ownerToken));
         updateOwnedState(ownerToken, current => ({

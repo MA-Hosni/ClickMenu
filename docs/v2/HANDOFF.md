@@ -1,5 +1,11 @@
 # Start here | ClickMenu MVP
 
+## Second review follow-up · PR #88
+
+Staff order list, archive and detail clients opt into cancellation reasons with the X-ClickMenu-Cancel-Reason header set to 1. Older clients retain their original response shape. A dismissed settlement keeps its encrypted attempt for explicit same-key recovery or verified zero closure. Background table refresh preserves unsaved label edits. Switching to legacy pagination removes obsolete controls. A recovered checkout cleanup keeps the editable guest fields and refusal message.
+
+Recheck mixed client versions and replay the delayed settlement, cross-tab labels, pagination fallback and interrupted checkout scenarios in the isolated browser suite. Only the owner merges.
+
 ## Review follow-up · PR #88
 
 Restore private tracking from Orders using an owner-only round reference and this browser's saved capability. Check interrupted history writes, draft fields during menu refresh, older overview servers and QR version changes before rollout. Verify the revised traffic estimates in the deployment runbook against provider quotas. Run the browser replay on the current build and confirm real Ably publication before launch.

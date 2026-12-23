@@ -36,7 +36,7 @@ function Management() {
   const { saved } = useAdmin();
   const [copied, setCopied] = useState(false);
   const {
-    tables, labels, setLabels, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
+    tables, draftLabels, editLabel, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
     recoveryMessage, loading, loadFailed, retryLoad, saving, error, currentQrSvg, canCreate, createTable, updateTable,
     deleteQr, submitRotation, rotateQr, activateTable, generateQr, recoverLatestQr,
   } = useTableManagement();
@@ -166,25 +166,23 @@ function Management() {
                 className="flex flex-wrap items-end gap-3"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void updateTable(table, { label: labels[table.id] });
+                  void updateTable(table, { label: draftLabels[table.id] ?? table.label });
                 }}
               >
                 <label className="block flex-[1_1_12rem] text-sm font-medium">
                   {t.tableLabelField}
                   <Input
                     className="block w-full mt-2 min-h-10 border border-admin-control rounded-[6px] bg-admin-surface px-3 py-2.5 text-admin-ink text-[0.875rem] outline-offset-2 [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:text-[1rem]"
-                    value={labels[table.id] ?? table.label}
+                    value={draftLabels[table.id] ?? table.label}
                     maxLength={40}
-                    onChange={(event) =>
-                      setLabels((current) => ({ ...current, [table.id]: event.target.value }))
-                    }
+                    onChange={(event) => editLabel(table, event.target.value)}
                     required
                   />
                 </label>
                 <Button variant="unstyled"
                   className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-sm font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
                   type="submit"
-                  disabled={saving || labels[table.id] === table.label}
+                  disabled={saving || draftLabels[table.id] === undefined}
                 >
                   {t.saveTable}
                 </Button>

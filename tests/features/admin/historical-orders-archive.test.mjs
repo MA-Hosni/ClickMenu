@@ -30,6 +30,18 @@ const page = (orders, nextCursor = null) => ({
 const response = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
 describe("past order archive", () => {
+  it("requests cancellation reasons on both archive pages", async () => {
+    const headers = [];
+    const controller = createHistoricalOrdersArchiveController(async (_, options) => {
+      headers.push(options.headers);
+      return response(headers.length === 1 ? page([row()], "more") : page([]));
+    });
+    await controller.start();
+    await controller.loadMore();
+    assert.equal(headers.length, 2);
+    assert.ok(headers.every(h => h["X-ClickMenu-Cancel-Reason"] === "1"));
+  });
+
   it("knows when the archive has no filter", () => {
     assert.equal(isHistoricalArchiveFilterEmpty({ query: "", fromDate: "", toDate: "" }), true);
     assert.equal(isHistoricalArchiveFilterEmpty({ query: "  ", fromDate: "", toDate: "" }), true);

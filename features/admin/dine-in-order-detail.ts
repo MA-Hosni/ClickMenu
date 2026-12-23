@@ -1,3 +1,4 @@
+import { staffTicketHeaders } from "../orders/staff-ticket-response";
 import { parseDineInCreatedAt } from "./dine-in-orders-list";
 import { DINE_IN_ORDER_STATUSES } from "./dine-in-orders-list";
 import type { DineInOrderStatus } from "./dine-in-orders-list";
@@ -155,6 +156,7 @@ export function createDineInOrderDetailController(fetcher: typeof fetch = fetch)
     const promise = Promise.resolve().then(async () => {
       try {
         const response = await fetcher(`/api/admin/dine-in/orders/${encodeURIComponent(orderId)}`, {
+          headers: staffTicketHeaders,
           cache: "no-store",
         });
         if (!response.ok) throw new Error("Dine-in order details could not be loaded.");

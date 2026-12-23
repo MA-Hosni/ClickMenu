@@ -89,6 +89,7 @@ export default function Settlement({
           throw new Error();
         }
         recovery.current = vault;
+        let recoveredVisit: string | undefined;
         const pending = recovery.current.read();
         if (pending) {
           const saved = await vault.open(pending);
@@ -97,6 +98,7 @@ export default function Settlement({
           if (version !== sequence.current) return 0;
           if (vault.read() !== pending) return 5000;
           if (resolved) {
+            recoveredVisit = JSON.parse(saved.body).visitId;
             vault.clear(pending);
             displayed.current = null;
             setConfirmation(undefined);
@@ -135,7 +137,9 @@ export default function Settlement({
         if (!next || !old) setReason("");
         displayed.current = next;
         setReview(next);
-        setMessage(null);
+        // Never label a new party's bill as closed.
+        if (recoveredVisit && !next) setReceipt(recoveredVisit);
+        setMessage(recoveredVisit && !next ? "closed" : null);
         blocked.current = false;
         return 0;
       } catch {
@@ -211,9 +215,10 @@ export default function Settlement({
       }
       if (!response.ok && response.status !== 409) throw new Error();
       if (response.ok && (await response.json()).resourceId !== JSON.parse(frozen.body).visitId) throw new Error();
-      // A validated response can arrive after dismissal. Clear only its own ciphertext.
-      vault.clear(record);
+      // A dismissed panel cannot display the outcome. Leave its exact attempt
+      // for the next authorized panel to reconcile or retry with the same key.
       if (version !== sequence.current) return;
+      vault.clear(record);
       setPrior(undefined);
       if (response.ok) {
         setReceipt(JSON.parse(frozen.body).visitId);

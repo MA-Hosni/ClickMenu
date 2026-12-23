@@ -1,3 +1,4 @@
+import { staffTicketHeaders } from "../orders/staff-ticket-response";
 import { formatTndPrice } from "../../lib/money";
 import type { Language } from "../../lib/types";
 
@@ -164,6 +165,7 @@ async function requestPage(
   if (cursor) query.set("cursor", cursor);
 
   const response = await fetcher(`/api/admin/dine-in/orders?${query.toString()}`, {
+    headers: staffTicketHeaders,
     cache: "no-store", signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error("Dine-in orders could not be loaded.");

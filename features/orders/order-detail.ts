@@ -1,4 +1,5 @@
 import "server-only";
+import { staffTicketResponse } from "./staff-ticket-response";
 
 import { asc, eq, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
@@ -211,7 +212,7 @@ export function createDineInOrderDetailGetHandler(dependencies: {
   getOrder(orderId: string): Promise<DineInOrderDetail | null>;
 }) {
   return async function GET(
-    _request: Request,
+    request: Request,
     context: { params: Promise<{ id: string }> },
   ): Promise<Response> {
     try {
@@ -220,7 +221,7 @@ export function createDineInOrderDetailGetHandler(dependencies: {
       if (!UUID_PATTERN.test(id)) throw new ApiError("The order ID is invalid.", 400);
       const order = await dependencies.getOrder(id);
       if (!order) throw new ApiError("Order not found.", 404);
-      return jsonResponse(order);
+      return jsonResponse(staffTicketResponse(request, order));
     } catch (error) {
       return routeError(error);
     }

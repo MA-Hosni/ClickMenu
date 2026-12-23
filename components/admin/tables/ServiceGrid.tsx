@@ -57,6 +57,8 @@ export default function ServiceGrid() {
       if (response.status === 400 && query.has("service")) {
         legacyOverview.current = true;
         if (cursor) {
+          setData(undefined);
+          setFailed(false);
           setPages([""]);
           return 0;
         }

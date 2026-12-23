@@ -32,7 +32,23 @@ const PENDING_ROTATION_KEY = "thehood:table-qr-pending-rotation:v1";
 export function useTableManagement() {
   const { t } = useAdminCopy();
   const [tables, setTables] = useState<TableRow[]>([]);
-  const [labels, setLabels] = useState<Record<string, string>>({});
+  // Keep only unsaved input. Background snapshots supply all other labels.
+  const [draftLabels, setDraftLabels] = useState<Record<string, string>>({});
+  function editLabel(table: TableRow, value: string) {
+    setDraftLabels(current => {
+      const next = { ...current };
+      if (value === table.label) delete next[table.id];
+      else next[table.id] = value;
+      return next;
+    });
+  }
+  function applyTables(rows: TableRow[]) {
+    setTables(rows);
+    setDraftLabels(current => Object.fromEntries(
+      rows.filter(row => current[row.id] !== undefined && current[row.id] !== row.label)
+        .map(row => [row.id, current[row.id]]),
+    ));
+  }
   const [newLabel, setNewLabel] = useState("");
   const [selectedQr, setSelectedQr] = useState<SelectedQr | null>(null);
   const [qrDrawerOpen, setQrDrawerOpen] = useState(false);
@@ -69,8 +85,7 @@ export function useTableManagement() {
       .then((data) => {
         if (!active) return;
         setLoadFailed(false);
-        setTables(data);
-        setLabels(Object.fromEntries(data.map((table) => [table.id, table.label])));
+        applyTables(data);
         try {
           const stored = localStorage.getItem(PENDING_ROTATION_KEY);
           const pending = stored ? JSON.parse(stored) as PendingRotation : null;
@@ -155,7 +170,6 @@ export function useTableManagement() {
         body: JSON.stringify({ label: newLabel }),
       }));
       setTables((current) => [...current, data.table].sort((a, b) => a.label.localeCompare(b.label)));
-      setLabels((current) => ({ ...current, [data.table.id]: data.table.label }));
       setSelectedQr({ tableId: data.table.id, label: data.table.label, url: data.url, version: data.table.qrVersion, recovered: false });
       setRecoveryKey("qrGeneratedNotice");
       setNewLabel("");
@@ -182,7 +196,12 @@ export function useTableManagement() {
       };
       setTables((current) => current.map((entry) => entry.id === table.id ? updated : entry)
         .sort((a, b) => a.label.localeCompare(b.label)));
-      setLabels((current) => ({ ...current, [table.id]: updated.label }));
+      if (changes.label !== undefined) setDraftLabels(current => {
+        if (current[table.id] !== changes.label) return current;
+        const next = { ...current };
+        delete next[table.id];
+        return next;
+      });
       if (updated.qrStatus !== "active") {
         setSelectedQr((current) => current?.tableId === table.id ? null : current);
         if (updated.qrStatus === "inactive") {
@@ -233,8 +252,7 @@ export function useTableManagement() {
         const latest = await fetch("/api/admin/tables", { cache: "no-store" });
         if (latest.ok) {
           const refreshed = await latest.json();
-          setTables(refreshed.tables);
-          setLabels(Object.fromEntries(refreshed.tables.map((entry: TableRow) => [entry.id, entry.label])));
+          applyTables(refreshed.tables);
         }
         setPendingRotation(null);
         try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
@@ -306,7 +324,7 @@ export function useTableManagement() {
 
   const currentQrSvg = selectedQr && qrSvg?.url === selectedQr.url ? qrSvg.svg : "";
   return {
-    tables, labels, setLabels, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
+    tables, draftLabels, editLabel, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
     recoveryMessage, loading, loadFailed, retryLoad, saving, error, currentQrSvg, canCreate, createTable, updateTable,
     deleteQr, submitRotation, rotateQr, activateTable, generateQr, recoverLatestQr,
   };

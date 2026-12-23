@@ -1,3 +1,4 @@
+import { staffTicketHeaders } from "../orders/staff-ticket-response";
 import { parseDineInOrderPage } from "./dine-in-orders-list";
 import type { DineInOrderSummary } from "./dine-in-orders-list";
 
@@ -68,6 +69,7 @@ export function createHistoricalOrdersArchiveController(fetcher: typeof fetch = 
     });
     try {
       const response = await fetcher(`/api/admin/dine-in/orders?${requestQuery(filter, null)}`, {
+        headers: staffTicketHeaders,
         cache: "no-store",
       });
       if (!response.ok) throw new Error("Past orders could not be loaded.");
@@ -117,6 +119,7 @@ export function createHistoricalOrdersArchiveController(fetcher: typeof fetch = 
       update({ ...state, loadingMore: true, loadMoreError: false });
       try {
         const response = await fetcher(`/api/admin/dine-in/orders?${requestQuery(filter, cursor)}`, {
+          headers: staffTicketHeaders,
           cache: "no-store",
         });
         if (response.status === 401 || response.status === 403) {

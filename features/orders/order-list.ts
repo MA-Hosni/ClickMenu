@@ -1,4 +1,5 @@
 import "server-only";
+import { staffTicketResponse } from "./staff-ticket-response";
 
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
@@ -316,7 +317,7 @@ export function createDineInOrderListGetHandler(dependencies: {
       const options = parseDineInOrderListOptions(new URL(request.url));
       const result = await dependencies.list(options);
       return jsonResponse({
-        orders: result.orders,
+        orders: result.orders.map(order => staffTicketResponse(request, order)),
         pagination: { limit: options.limit, nextCursor: result.nextCursor },
       });
     } catch (error) {

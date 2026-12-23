@@ -37,6 +37,19 @@ describe("normalized dine-in order listing API", () => {
     assert.equal(listCalls, 0);
   });
 
+  it("keeps cancelled tickets readable for older boards and archives", async () => {
+    const cancelled = { ...sampleOrder, orderId: "00000000-0000-4000-8000-000000000002", status: "cancelled" };
+    const withReason = { ...cancelled, cancelReason: "returned" };
+    const get = createDineInOrderListGetHandler({
+      getCurrentUser: async () => ({ name: "Admin" }),
+      list: async () => ({ orders: [sampleOrder, withReason], nextCursor: null }),
+    });
+    assert.deepEqual((await (await get(request())).json()).orders, [sampleOrder, cancelled]);
+    const modern = request();
+    modern.headers.set("X-ClickMenu-Cancel-Reason", "1");
+    assert.deepEqual((await (await get(modern)).json()).orders, [sampleOrder, withReason]);
+  });
+
   it("returns only normalized order summaries and the pagination contract", async () => {
     let received;
     const get = createDineInOrderListGetHandler({
