@@ -91,6 +91,9 @@ export default function Settlement({
           throw new Error();
         }
         recovery.current = vault;
+        // A closed visit cannot become payable again, even if a lagging
+        // review still returns it. A different visit supersedes the receipt.
+        if (next && next.visitId === recoveredReceipt.current) return 0;
         if (next || !background) recoveredReceipt.current = "";
         const pending = recovery.current.read();
         if (pending) {
@@ -138,7 +141,9 @@ export default function Settlement({
         }
         if (!next || !old) setReason("");
         displayed.current = next;
-        setReview(next);
+        // Keep the explicit Review bill action with a confirmed closure.
+        // A manual read can show the empty table. A new party replaces it automatically.
+        setReview(!next && recoveredReceipt.current ? undefined : next);
         // Never label a new party's bill as closed.
         setReceipt(recoveredReceipt.current);
         setMessage(recoveredReceipt.current ? "closed" : null);
@@ -169,6 +174,16 @@ export default function Settlement({
       requests.current++;
     };
   }, [operationalReads, read]);
+
+  function showClosure(visit: string) {
+    recoveredReceipt.current = visit;
+    blocked.current = false;
+    setPrior(undefined);
+    setRetry(null);
+    setReceipt(visit);
+    setMessage("closed");
+    void refresh();
+  }
 
   async function send(attempt?: SettlementAttempt) {
     const vault = recovery.current;
@@ -223,21 +238,18 @@ export default function Settlement({
       vault.clear(record);
       setPrior(undefined);
       if (response.ok) {
-        setReceipt(JSON.parse(frozen.body).visitId);
-        void refresh();
+        showClosure(JSON.parse(frozen.body).visitId);
+      } else {
+        setRetry(null);
+        setMessage("changed");
+        blocked.current = true;
       }
-      setRetry(null);
-      setMessage(response.ok ? "closed" : "changed");
-      blocked.current = true;
     } catch {
       if (version !== sequence.current) return;
       if (record && attempt && await verifiedZeroClose(attempt, tableId)) {
         if (version !== sequence.current) return;
         vault.clear(record);
-        setReceipt(JSON.parse(attempt.body).visitId);
-        setMessage("closed");
-        setRetry(null);
-        void refresh();
+        showClosure(JSON.parse(attempt.body).visitId);
         return;
       }
       if (record && attempt) setPrior({ ...JSON.parse(attempt.body), label: attempt.label });
