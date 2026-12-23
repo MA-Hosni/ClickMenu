@@ -88,7 +88,7 @@ export default function RestaurantPage({
   }, [shared, showFloating]);
 
   function addToCart(item: MenuItem, options: string[], quantity: number) {
-    if (!orderingAvailable) return;
+    if (!dineInMode || !orderingAvailable) return;
     storefront.addItem(item, options, quantity);
   }
 

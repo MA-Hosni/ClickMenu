@@ -940,6 +940,14 @@ describe("registered-table dine-in cart and submission", () => {
     assert.equal(recovered.operation.payloadJson, operation.payloadJson);
   });
 
+  it("only treats an explicit checkout rejection as an editable refusal", async () => {
+    const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload());
+    for (const [code, expected] of [["invalid_selection","invalid"], ["invalid_request","invalid"], ["unknown","server"]]) {
+      const result = await postDineInSubmission(operation, async () => Response.json({code}, {status:400}));
+      assert.equal(result.error, expected);
+    }
+  });
+
   it("maps terminal idempotency and recoverable catalog conflicts separately", async () => {
     const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload());
     const terminal = await postDineInSubmission(operation, async () => ({ status: 409, json: async () => ({ code: "idempotency_conflict" }) }));

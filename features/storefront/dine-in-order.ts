@@ -823,7 +823,7 @@ export async function postDineInSubmission(
         return { receipt: null, error: "intake-disabled" };
       const error = response.status === 503 ? "unavailable"
         : response.status === 429 ? "rate-limit"
-          : response.status === 400 ? "invalid" : "server";
+          : response.status === 400 && (code === "invalid_selection" || code === "invalid_request") ? "invalid" : "server";
       return { receipt: null, error };
     }
     let parsed: unknown;
