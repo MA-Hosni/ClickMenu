@@ -2980,9 +2980,12 @@ for (const method of ["Cash", "Card", "Other", "Close unpaid", "Close zero balan
 test("verified zero receipt survives polling until the next party", async ({ isolated }) => {
   const { page, tables } = await workspace(isolated)
   const table = tables[3]
+  await page.clock.install()
+  let submissions = 0
   const arrived = Promise.withResolvers()
   const release = Promise.withResolvers()
   await page.route("**/api/admin/settlement",async route => {
+    submissions++
     arrived.resolve()
     await release.promise
     return route.fulfill({json:{resourceId:secondOrderId}})
@@ -3015,10 +3018,98 @@ test("verified zero receipt survives polling until the next party", async ({ iso
   await poll()
   await expect(closed).toBeVisible()
   await expect(sheet.getByText(secondOrderId.slice(0,8),{exact:true})).toBeVisible()
+  const receipt = sheet.getByText(secondOrderId.slice(0,8),{exact:true})
+  const pattern = "**/api/admin/settlement?tableId=*"
+  for (const failure of [500,503,"failed","timedout","internetdisconnected"]) {
+    const failed = typeof failure === "string"
+    await page.route(pattern, r => failed ? r.abort(failure) : r.fulfill({status:failure,json:{}}), {times:1})
+    if (failed) {
+      const aborted = page.waitForEvent("requestfailed", r => r.url().includes("/api/admin/settlement?tableId="))
+      await page.evaluate(() => window.dispatchEvent(new Event("online")))
+      await aborted
+    } else await poll()
+    await expect(sheet.locator('[role="status"].bg-admin-error-bg')).toBeVisible()
+    assert.equal(await closed.isVisible(),true)
+    assert.equal(await receipt.isVisible(),true)
+    const resumed = page.waitForResponse(r => r.url().includes("/api/admin/settlement?tableId="))
+    await page.clock.fastForward(6001)
+    await resumed
+    await expect(sheet.locator('[role="status"].bg-admin-error-bg')).toHaveCount(0)
+    await expect(receipt).toBeVisible()
+  }
   Object.assign(table,{occupied:true,visitId:firstOrderId,accepted:12500})
   await poll()
+  await expect(receipt).toHaveCount(0)
+  for (const method of ["Cash","Card","Other"])
+    await expect(sheet.getByRole("button",{name:method,exact:true})).toBeEnabled()
+  assert.equal(submissions,1)
   await expect(sheet.getByRole("button",{name:"Cash",exact:true})).toBeVisible()
   await expect(closed).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
+for (const failure of [401,403,"scope"]) test("settlement receipt clears on access change " + failure, async ({isolated}) => {
+  const {page,tables,state} = await workspace(isolated)
+  await page.goto("/staff/tables")
+  await page.locator("[data-service-table]").first().click()
+  const sheet = page.locator('[data-slot="sheet-content"]')
+  await sheet.getByRole("button",{name:"Cash",exact:true}).click()
+  await confirmAction(page)
+  const closed = sheet.getByText("Session closed")
+  await expect(closed).toBeVisible()
+  tables[0].occupied = false
+  await page.route("**/api/admin/settlement?tableId=*", r => r.fulfill(failure === "scope"
+    ? {headers:recoveryHeaders(8),json:null} : {status:failure,json:{}}))
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  await expect(sheet.locator('[role="status"].bg-admin-error-bg')).toBeVisible()
+  await expect(closed).toHaveCount(0)
+  await expect(sheet.getByText(secondOrderId.slice(0,8),{exact:true})).toHaveCount(0)
+  assert.equal(state.posts.length,1)
+  isolated.assertIsolated()
+})
+
+test("retained QR follows authoritative rename until deactivation", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  const row = tables[0]
+  row.qrVersion = 2
+  const url = baseURL + "/t/" + tokenA
+  let recoveries = 0
+  await page.route("**/api/admin/tables/*/recover", route => {
+    recoveries++
+    return route.fulfill({json:{url,qrVersion:2}})
+  })
+  await page.goto("/staff/tables?manage=1")
+  const saved = page.getByRole("tab",{name:"Saved tables"})
+  await saved.click()
+  const labels = page.locator("article input[maxlength='40']")
+  await labels.nth(1).fill("My draft")
+  await page.getByRole("button",{name:"Recover current QR"}).click()
+  const drawer = page.getByRole("dialog")
+  await expect(drawer.locator("#table-qr-url")).toHaveValue(url)
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", {
+    key:"thehood:table-qr-pending-rotation:v1",newValue:null,
+  })))
+  row.label = "West Patio"
+  await refresh()
+  await expect(labels.first()).toHaveValue(row.label)
+  await expect(drawer.locator("h2").last()).toHaveText(row.label)
+  await expect(drawer.locator("#table-qr-url")).toHaveValue(url)
+  const download = page.waitForEvent("download")
+  await drawer.getByRole("button",{name:"Download QR"}).click()
+  assert.equal((await download).suggestedFilename(),"west-patio-qr.svg")
+  await page.keyboard.press("Escape")
+  await expect(drawer).toBeHidden()
+  await expect(labels.nth(1)).toHaveValue("My draft")
+  const card = page.locator("article").first()
+  await expect(card.locator("input[readonly]")).toHaveValue(url)
+  await expect(card.locator("bdi")).toHaveText("2")
+  await page.getByRole("tab").first().click()
+  await expect(page.locator("[data-table-qr-card] h3")).toHaveText(row.label)
+  Object.assign(row,{qrStatus:"inactive",isActive:false})
+  await refresh()
+  await expect(page.locator("[data-table-qr-code]")).toHaveCount(0)
+  await expect(page.getByText(url,{exact:true})).toHaveCount(0)
+  assert.equal(recoveries,1)
   isolated.assertIsolated()
 })
 
@@ -8174,7 +8265,7 @@ test("F3 overlap external bill request leaves shared cooldown understandable", a
   counts(1, 2)
 })
 
-async function receiptTransfer(isolated, close, lang = "en", width = 375) {
+async function receiptTransfer(isolated, close, lang = "en", width = 375, sibling) {
   const v = visitFixture(1)
   const { page, dialog, items } = await visitPage(isolated, v, lang, width, 820)
   await freezeVisit(page)
@@ -8192,11 +8283,16 @@ async function receiptTransfer(isolated, close, lang = "en", width = 375) {
   const link = dialog.locator("a[href^='/track/']").first()
   await expect(link).toBeVisible()
   await expect(dialog.locator("nav button")).toHaveCount(3)
+  if (sibling?.ack) {
+    await visitButton(dialog,"I saved the tracking link").click()
+    await expect(dialog.getByText(/Retry details were removed/)).toBeVisible()
+  }
   if (close) {
     await page.keyboard.press("Escape")
     await page.clock.runFor(300)
     await expect(dialog).toBeHidden()
   }
+  if (sibling) await sibling.run(page)
   v.state = "other"
   const reads = v.reads.length
   await page.evaluate(() => {
@@ -8204,6 +8300,13 @@ async function receiptTransfer(isolated, close, lang = "en", width = 375) {
     window.dispatchEvent(new Event("online"))
   })
   await expect.poll(() => v.reads.length).toBe(reads + 1)
+  if (sibling?.expectHidden) {
+    await expect(nav).toHaveCount(2)
+    await nav.first().press("Enter")
+    await expect(dialog.locator("nav button")).toHaveCount(2)
+    await expect(dialog.locator("a[href*='/track/']")).toHaveCount(0)
+    return { v, page, dialog, link, posts, nav }
+  }
   await expect(nav).toHaveCount(3, { timeout: 2000 })
   await page.clock.fastForward(3100)
   if (close) {
@@ -8213,6 +8316,84 @@ async function receiptTransfer(isolated, close, lang = "en", width = 375) {
   await expect(link).toBeVisible()
   return { v, page, dialog, link, posts, nav }
 }
+
+for (const ack of [false,true]) test("sibling refusal preserves private receipt, acknowledged " + ack, async ({ isolated }) => {
+  let peer
+  let refusals = 0
+  const {dialog,link,posts,v,nav} = await receiptTransfer(isolated,true,"en",375,{
+    ack,
+    async run(page) {
+      await expect.poll(() => readPrimary(page,tokenA)).toBeNull()
+      await page.evaluate(() => {
+        window.slotChanges = []
+        window.addEventListener("storage", e => {
+          if (e.key?.startsWith("tabletap:dine-in-pending:v2:")) window.slotChanges.push(e.newValue ? JSON.parse(e.newValue).state : null)
+        })
+      })
+      peer = await discovery(isolated,"en",375,820,"normal","/browser-test/discovery")
+      await peer.page.route("**/api/dine-in/orders", route => {
+        refusals++
+        return route.fulfill({status:400,json:{code:"invalid_selection"}})
+      })
+      const cart = peer.page.locator("nav.fixed button").first()
+      await expect(cart).toBeVisible()
+      await peer.items.nth(1).getByRole("button").last().click()
+      await expect(cart).toContainText("(1)")
+      await cart.click()
+      await peer.dialog.locator("[data-cart-footer] button").last().click()
+      await expect(peer.dialog.getByText(/A dish or option may no longer be available/)).toBeVisible()
+      await expect.poll(() => page.evaluate(() => window.slotChanges)).toEqual(["pending","cleanup",null])
+      assert.equal(await readPrimary(page,tokenA),null)
+      await expect(peer.dialog.locator("a[href*='/track/']")).toHaveCount(0)
+    }
+  })
+  await expect(link).toBeVisible()
+  await peer.page.reload()
+  await expect(peer.page.locator("nav.fixed button")).toHaveCount(2)
+  await expect(peer.page.locator("a[href*='/track/']")).toHaveCount(0)
+  v.rounds[0].time = cartReceipt.createdAt + 10000
+  await visitButton(dialog,"Orders").click()
+  await visitButton(dialog,"Refresh status").click()
+  await expect(nav).toHaveCount(2)
+  assert.equal(refusals,1)
+  assert.deepEqual(posts,["POST"])
+  isolated.assertIsolated()
+})
+
+for (const accepted of [false,true]) test("sibling replacement protects receipt and retry state, accepted " + accepted, async ({isolated}) => {
+  let attempts = 0
+  const {page,posts} = await receiptTransfer(isolated,true,"en",375,{
+    ack:true,
+    expectHidden:true,
+    async run(owner) {
+      await expect.poll(() => readPrimary(owner,tokenA)).toBeNull()
+      const peer = await discovery(isolated,"en",375,820,"normal","/browser-test/discovery")
+      await peer.page.route("**/api/dine-in/orders", route => {
+        attempts++
+        return accepted ? route.fulfill({status:201,json:{...cartReceipt,orderId:secondOrderId}}) : route.abort()
+      })
+      const cart = peer.page.locator("nav.fixed button").first()
+      await expect(cart).toBeVisible()
+      await peer.items.nth(1).getByRole("button").last().click()
+      await expect(cart).toContainText("(1)")
+      await cart.click()
+      await peer.dialog.locator("[data-cart-footer] button").last().click()
+      if (accepted) {
+        await expect(peer.dialog.getByRole("heading",{name:"Order received"})).toBeVisible()
+        await peer.page.keyboard.press("Escape")
+        await expect.poll(() => readPrimary(owner,tokenA)).toBeNull()
+      } else {
+        await expect(visitButton(peer.dialog,"Retry the same order")).toBeVisible()
+        await expect(visitButton(peer.dialog,"Place dine-in order")).toHaveCount(0)
+      }
+      await peer.page.close()
+    }
+  })
+  if (!accepted) assert.ok(await readPrimary(page,tokenA))
+  assert.equal(attempts,1)
+  assert.deepEqual(posts,["POST"])
+  isolated.assertIsolated()
+})
 
 test("a released private receipt expires when the next party replaces the bill", async ({ isolated }) => {
   const {v,dialog,nav,posts} = await receiptTransfer(isolated,true)
