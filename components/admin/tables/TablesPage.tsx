@@ -249,9 +249,9 @@ function Management() {
                   </Button>
                 )}
               </div>
-              {table.qrStatus === "active" && selectedQr?.tableId === table.id && (
+              {table.qrStatus === "active" && selectedQr?.tableId === table.id && selectedQr.version === table.qrVersion && (
                 <label className="grid gap-1 text-sm text-admin-muted">
-                  {t.tableQrUrlLabel}
+                  <span>{t.lastQrLink} <bdi>{selectedQr.version}</bdi></span>
                   <input dir="ltr" readOnly value={selectedQr.url} onFocus={event => event.target.select()}
                     className="min-h-11 w-full min-w-0 rounded-md border border-admin-line bg-admin-surface px-3 text-admin-ink" />
                 </label>

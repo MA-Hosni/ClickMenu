@@ -79,6 +79,8 @@ export async function readBill(tx: DatabaseTransaction, visit: Visit, owner: boo
       return {
         number: offset + index + 1, time: order.time, status: order.status, items,
         total: checkedMillimes(String(items.reduce((sum, line) => sum + BigInt(line.total), BigInt(0)))),
+        // The ID locates a browser-local capability. It grants no tracking access.
+        ...(owner ? { trackingOrderId: order.id } : {}),
         ...(owner && order.status === "pending" ? { cancel: { ticket: order.id, revision: String(order.revision) } } : {}),
       }
     }),

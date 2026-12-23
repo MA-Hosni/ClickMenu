@@ -116,12 +116,13 @@ it("reload recognizes only the exact accepted round with recoverable tracking", 
   await savePendingDineInSubmission(storage, tokenA, op);
   const recover = current => dine.recoverAcceptedOrder(storage, tokenA, current, fallback);
   assert.equal(await recover(op), null);
-  await dine.consumeSubmittedCart(storage, tokenA, op, orderId);
+  await dine.consumeSubmittedCart(storage, tokenA, op, orderId, 123);
   assert.equal(await recover(op), null);
   storage.setItem("tabletap:order-tracking:v1:" + orderId, JSON.stringify({orderId,token:tokenB}));
   await saveDineInCart(storage, tokenA, [line]);
   assert.equal(await recover({...op,idempotencyKey:createDineInIdempotencyKey()}), null);
   assert.equal(await recover(op), orderId);
+  assert.deepEqual(await loadDineInOrderSessionHistory(storage, tokenA), [{orderId,createdAt:123}]);
   assert.deepEqual(await loadPendingDineInSubmission(storage, tokenA, fallback), {kind:"completed",orderId});
   assert.deepEqual(await loadDineInCart(storage, tokenA), [line]);
 });

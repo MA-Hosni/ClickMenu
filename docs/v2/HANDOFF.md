@@ -1,5 +1,9 @@
 # Start here | ClickMenu MVP
 
+## Review follow-up · PR #88
+
+Restore private tracking from Orders using an owner-only round reference and this browser's saved capability. Check interrupted history writes, draft fields during menu refresh, older overview servers and QR version changes before rollout. Verify the revised traffic estimates in the deployment runbook against provider quotas. Run the browser replay on the current build and confirm real Ably publication before launch.
+
 ## Owner update · 23 December 2026
 
 On main 6f86ac8 after #87. Service hides retired QR codes except open visits. Manage can include retired codes. Ticket reasons stay staff-only. Use Tunis time across ticket views. A confirmed cart debit with saved tracking can release the retry slot on reload. Explicit checkout refusals leave an editable draft. Network uncertainty retains the original key. Verify a lost zero-close response against closed visit history before retiring its recovery record.

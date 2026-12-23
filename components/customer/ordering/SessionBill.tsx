@@ -7,9 +7,11 @@ import type { Language } from "../../../lib/types"
 import { copy } from "../../../features/storefront/i18n/copy"
 import {
   createDineInIdempotencyKey,
+  getDineInStorage,
   visitDestinations,
   type VisitDestination,
 } from "../../../features/storefront/dine-in-order"
+import { loadTrackingCapability } from "../../../features/storefront/order-tracking"
 import type { useDineInCheckout } from "../../../features/storefront/useDineInCheckout"
 
 type Checkout = ReturnType<typeof useDineInCheckout>
@@ -595,6 +597,12 @@ export default function SessionBill({
                 )}
               </div>
             ))}
+            {!bill && claim && round.trackingOrderId && loadTrackingCapability(getDineInStorage(), round.trackingOrderId) && (
+              <a className="inline-flex min-h-11 items-center justify-self-start font-medium underline underline-offset-4"
+                href={`/track/${round.trackingOrderId}`} target="_blank" rel="noopener noreferrer">
+                {t.dineOpenTracking}
+              </a>
+            )}
             {!bill && claim && round.status === "pending" && round.cancel && (
               <Cancellation
                 key={[claim, round.cancel.ticket, round.cancel.revision].join(

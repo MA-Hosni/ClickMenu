@@ -14,6 +14,7 @@ export type TableRow = {
 };
 
 type SelectedQr = {
+  version: number;
   tableId: string;
   label: string;
   url: string;
@@ -113,6 +114,26 @@ export function useTableManagement() {
     return () => { active = false; };
   }, [selectedQr, t.tableRequestError]);
 
+  // A sibling tab starts a rotation before its request, then removes its
+  // marker after confirmation. Never keep the retired URL available to copy.
+  useEffect(() => {
+    function changed(event: StorageEvent) {
+      if (event.key !== PENDING_ROTATION_KEY) return;
+      if (!event.newValue) {
+        setLoadAttempt(value => value + 1);
+        return;
+      }
+      let pending;
+      try { pending = JSON.parse(event.newValue); } catch { return; }
+      if (!selectedQr || pending?.tableId !== selectedQr.tableId) return;
+      setQrDrawerOpen(false);
+      setSelectedQr(null);
+      setRecoveryKey("qrRotationOutdated");
+    }
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, [selectedQr]);
+
   async function parseResponse(response: Response) {
     const data = await response.json();
     if (!response.ok) {
@@ -135,7 +156,7 @@ export function useTableManagement() {
       }));
       setTables((current) => [...current, data.table].sort((a, b) => a.label.localeCompare(b.label)));
       setLabels((current) => ({ ...current, [data.table.id]: data.table.label }));
-      setSelectedQr({ tableId: data.table.id, label: data.table.label, url: data.url, recovered: false });
+      setSelectedQr({ tableId: data.table.id, label: data.table.label, url: data.url, version: data.table.qrVersion, recovered: false });
       setRecoveryKey("qrGeneratedNotice");
       setNewLabel("");
     } catch (cause) {
@@ -224,7 +245,7 @@ export function useTableManagement() {
       setTables((current) => current.map((entry) => entry.id === table.id
         ? { ...entry, qrStatus: "active", isActive: true, qrVersion: data.qrVersion }
         : entry));
-      setSelectedQr({ tableId: table.id, label: table.label, url: data.url, recovered: data.recovered });
+      setSelectedQr({ tableId: table.id, label: table.label, url: data.url, version: data.qrVersion, recovered: data.recovered });
       setQrDrawerOpen(true);
       setRecoveryKey(data.recovered ? "qrRecoveredNotice" : "qrGeneratedNotice");
       setPendingRotation(null);
@@ -275,7 +296,7 @@ export function useTableManagement() {
     try {
       const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}/recover`, { cache: "no-store" }));
       if (data.qrVersion !== table.qrVersion) throw new Error(t.qrRotationOutdated);
-      setSelectedQr({ tableId: table.id, label: table.label, url: data.url, recovered: true });
+      setSelectedQr({ tableId: table.id, label: table.label, url: data.url, version: data.qrVersion, recovered: true });
       setQrDrawerOpen(true);
       setRecoveryKey("qrRecoveredNotice");
     } catch (cause) {

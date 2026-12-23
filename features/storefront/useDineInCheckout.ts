@@ -358,8 +358,16 @@ export function useDineInCheckout({
       }
       const orderHistory = await loadDineInOrderSessionHistory(storage, tableToken);
       if (live && generation === storageReadGeneration.current) {
-        applyStorageState(tableToken, stored, false);
-        updateOwnedState(tableToken, (current) => ({ ...current, orderHistory }));
+        // Menu refresh re-enters initialization. Preserve editable fields only
+        // for the same table and an empty submission slot on both sides.
+        if (stored.kind === "none") {
+          updateOwnedState(tableToken, current => current.pendingStatus === "none"
+            ? { ...current, orderHistory, submitState: { kind: "idle" } }
+            : { ...stateForStorage(tableToken, stored), orderHistory });
+        } else {
+          applyStorageState(tableToken, stored, false);
+          updateOwnedState(tableToken, current => ({ ...current, orderHistory }));
+        }
       }
     }).catch(() => {
       if (live && generation === storageReadGeneration.current)
@@ -454,7 +462,7 @@ export function useDineInCheckout({
     persistTrackingCapability(result.receipt.orderId, result.receipt.trackingToken);
     let cleanupFailed = !storage;
     if (storage) {
-      try { await consumeSubmittedCart(storage, ownerToken, operation, result.receipt.orderId); }
+      try { await consumeSubmittedCart(storage, ownerToken, operation, result.receipt.orderId, result.receipt.createdAt); }
       catch { cleanupFailed = true; }
     }
     void refreshContext("review", 0);

@@ -24,6 +24,7 @@ export default function ServiceGrid() {
   const opener = useRef<HTMLButtonElement>(null);
   const pending = useRef<AbortController | null>(null);
   const retryAt = useRef(0);
+  const legacyOverview = useRef(false);
   const retrying = useRef(false);
   const restoreFocus = useRef(false);
   const firstTable = useRef<HTMLButtonElement>(null);
@@ -41,14 +42,28 @@ export default function ServiceGrid() {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
-    const query = new URLSearchParams({ limit: "50", service: "1" });
+    const query = new URLSearchParams({ limit: "50" });
+    if (!legacyOverview.current) query.set("service", "1");
     if (cursor) query.set("cursor", cursor);
     try {
-      const response = await fetch("/api/admin/tables/overview?" + query, {
+      const request = () => fetch("/api/admin/tables/overview?" + query, {
         cache: "no-store",
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
       });
+      let response = await request();
       if (controller.signal.aborted) return 0;
+      // A pre-rollout server rejects service and cannot read a service cursor.
+      // Restart at page one and keep this tab on the compatible contract.
+      if (response.status === 400 && query.has("service")) {
+        legacyOverview.current = true;
+        if (cursor) {
+          setPages([""]);
+          return 0;
+        }
+        query.delete("service");
+        response = await request();
+        if (controller.signal.aborted) return 0;
+      }
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
           setData(undefined);

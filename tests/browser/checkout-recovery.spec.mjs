@@ -2558,6 +2558,12 @@ test("generated and rotated QR values survive narrow layouts, copy, print and do
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
+  const lastLink = page.getByRole("textbox", {name: /Last link shown here/});
+  await expect(lastLink).toHaveValue(rotated);
+  await page.evaluate(tableId => window.dispatchEvent(new StorageEvent("storage", {
+    key:"thehood:table-qr-pending-rotation:v1", newValue:JSON.stringify({tableId}),
+  })), table.id);
+  await expect(lastLink).toHaveCount(0);
   isolated.assertIsolated();
 });
 
@@ -2742,6 +2748,21 @@ async function workspace(isolated, language = "en") {
   });
   return { page, state, tables };
 }
+
+test("service can still read occupied tables from an older server", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  const queries = []
+  await page.route("**/api/admin/tables/overview*", route => {
+    const params = new URL(route.request().url()).searchParams
+    queries.push(params.has("service"))
+    return params.has("service") ? route.fulfill({status:400,json:{}}) :
+      route.fulfill({json:{tables:[{...tables[0],tableId:tables[0].id}],serverTime:Date.now(),nextCursor:null}})
+  })
+  await page.goto("/staff/tables")
+  await expect(page.locator("[data-service-table]")).toHaveCount(1)
+  assert.deepEqual(queries.slice(0,2),[true,false])
+  isolated.assertIsolated()
+})
 
 function mockTables(page, ids) {
   return page.route("**/api/admin/tables/overview*", (r) =>
@@ -6159,7 +6180,7 @@ for (const stage of ["pending", "confirmed", "preparing", "completed"]) {
           page: 0, count: 1, requested: false,
           accepted: stage === "pending" ? 0 : 6500, pending: stage === "pending" ? 6500 : 0,
           rounds: [{
-            number: 1, time: cartReceipt.createdAt, status: stage, total: 6500,
+            number: 1, time: cartReceipt.createdAt, status: stage, total: 6500, trackingOrderId: firstOrderId,
             items: [{ name: "Iced latte", quantity: 1, total: 6500, unit: 6500, options: [] }],
           }],
         }
@@ -6177,6 +6198,10 @@ for (const stage of ["pending", "confirmed", "preparing", "completed"]) {
     } else {
       await dialog.getByRole("button", { name: "Order something else" }).click()
     }
+    await expect(dialog).toBeHidden()
+    await page.locator("nav.fixed").getByRole("button", { name: "Orders", exact: true }).click()
+    await expect(dialog.getByRole("link", { name: "Track this order" })).toHaveAttribute("href", "/track/" + firstOrderId)
+    await page.keyboard.press("Escape")
     await expect(dialog).toBeHidden()
     await page.locator("#menu article").filter({ hasText: "Orange cake" }).getByRole("button").last().click()
     await expect.poll(cart).toEqual([cartDish("dessert")])
@@ -6394,7 +6419,7 @@ test("F2 removed product, sold out and missing option block checkout without los
   assert.deepEqual(await cart(), [cartDish("toast")])
   isolated.assertIsolated()
 })
-test("F2 fresh catalog revalues an editable selection but a frozen retry never borrows new prices", async ({
+test("F2 a refused order stays editable and refresh preserves guest fields", async ({
   isolated,
 }) => {
   const { dialog, page, submit, trigger, retry, cart } = await cartFixture(isolated, [pair[1]])
@@ -6415,11 +6440,18 @@ test("F2 fresh catalog revalues an editable selection but a frozen retry never b
       json: { code: sent.length === 1 ? "catalog_not_reviewed" : "invalid_request" },
     })
   })
+  const name = dialog.getByLabel(/Your name/i)
+  const notes = dialog.getByLabel(/Anything we should know/i)
+  await name.fill("Guest")
+  await notes.fill("No onions")
   await submit.click()
   await expect(dialog.getByText(/menu is not ready/)).toBeVisible()
-  await menu("normal")
+  await page.route("**/api/catalog", route => route.fulfill({json: discoveryCatalog("normal")}))
+  await dialog.getByRole("button", { name: /Refresh menu/ }).click()
   await expect(dialog.getByText("Olive bread")).toBeVisible()
-  await expect(dialog.getByText(/TND/)).toHaveCount(0)
+  await expect(dialog.locator("[data-cart-total]")).toContainText("25.500")
+  await expect(name).toHaveValue("Guest")
+  await expect(notes).toHaveValue("No onions")
   assert.equal(sent.length, 1)
   await expect(retry).toHaveCount(0)
   await submit.click()
