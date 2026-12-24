@@ -10,6 +10,29 @@ Use the same Neon branch and database for both URLs. The direct host omits the p
 
 pg 8.23.1 uses pg-connection-string 2.14.1, which warns that prefer, require and verify-ca currently alias verify-full and will change semantics. db/driver-config.ts makes that verification explicit on those URL options, including before Drizzle Kit 1.0.0-rc.6 hands the URL to pg. This keeps CA and hostname verification without a warning filter. Drizzle ORM 1.0.0-rc.6 uses the configured clients. Neon serverless 1.2.2 uses HTTPS for queries and secure WebSockets for transactions with its own connection parser. Use sslmode=verify-full on both Neon URLs. Do not opt into weaker TLS modes.
 
+## Club authentication
+
+Use [the isolated Windows setup](DEPLOYMENT_AND_RUNBOOK.md#club-local-capture) for development and [the controlled smoke procedure](DEPLOYMENT_AND_RUNBOOK.md#owner-gmail-smoke) for one real test. Membership does not require a new database increment beyond M01-A.
+
+| Server variable | When required | Meaning |
+|---|---|---|
+| MEMBER_OTP_KEY | Challenge and verification | Independent 32 random bytes in canonical padded Base64. Keep stable across replicas. |
+| GMAIL_USER | Gmail mode | Full sender mailbox, also used as the From address. |
+| GMAIL_APP_PASSWORD | Gmail mode | Dedicated 16-character app password. Spaces between groups are stripped. Never use the account password. |
+| EMAIL_FROM_NAME | Gmail mode | Sender display name, 1–100 characters without controls. The saved restaurant name supplies the email branding. |
+| CLUB_SMTP_CAPTURE_PORT | Local capture only | Explicit port 1024–65535. Only development or test outside Vercel. Fixed loopback, no TLS or credentials. Remove entirely for Gmail. |
+| CRON_SECRET | Existing protected maintenance | Scheduled bearer authentication. See [maintenance](DEPLOYMENT_AND_RUNBOOK.md#club-maintenance). |
+
+To generate a new key privately in PowerShell, assign it directly. This command produces no terminal output.
+
+```powershell
+$env:MEMBER_OTP_KEY = node -p "require('node:crypto').randomBytes(32).toString('base64')"
+```
+
+Provision the production value once through the owner's secure secret manager. Do not print it, commit it or use a NEXT_PUBLIC prefix. Rotation invalidates outstanding codes and changes rate-limit keys. Existing membership sessions remain independent. Use separate keys, databases and mailboxes for separate environments.
+
+Production requires the three Gmail variables and MEMBER_OTP_KEY. Leave CLUB_SMTP_CAPTURE_PORT absent. Replace the account, app password and display name together, then restart affected processes. Missing or invalid mail settings fail challenge creation with a generic 503. Missing OTP key also disables verification. Invalid capture configuration fails closed. Valid-looking but rejected SMTP credentials are detected at delivery, after the generic accepted response. Existing V2 workflows require none of these mail settings.
+
 ## Active application inputs
 
 All rows work locally and on Vercel with the same spelling. A dash means unset with no fallback. B means build, R server runtime and C operator command. Build also imports database modules, so provide the runtime URL there. Conditional values are needed only for the named operation. File names below are repository relative.

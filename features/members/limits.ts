@@ -12,6 +12,7 @@ const limits = {
   sends: [5, 60 * minute],
   checks: [15, 60 * minute],
   delivery: [400, 24 * 60 * minute],
+  welcome: [50, 24 * 60 * minute],
 } as const
 
 export function subject(secret: Buffer, value: string) {

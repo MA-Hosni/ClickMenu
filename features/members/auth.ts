@@ -17,6 +17,7 @@ type Options = {
   now?: () => number
   secret?: string
   generateCode?: () => string
+  defer?: (work: () => Promise<void>) => void
 }
 
 // Finish asynchronous preparation first. The returned function must submit
@@ -132,6 +133,16 @@ export function createMemberAuth(options: Options = {}) {
     if (delivery instanceof MemberInputError) throw delivery
     // Opaque handles have identical shape for a missing login and throttled send.
     if (!delivery) return id
+    const work = () => dispatch(delivery, deliver)
+    if (options.defer) options.defer(work)
+    else await work()
+    return id
+  }
+
+  async function dispatch(delivery: {
+    jobId: string; code: string; message: Parameters<DeliverOtp>[0]
+  }, deliver: DeliverOtp) {
+    const { challengeId: id, purpose } = delivery.message
     const sending = and(eq(mailJobs.id, delivery.jobId), eq(mailJobs.challengeId, id),
       eq(mailJobs.purpose, purpose), eq(mailJobs.attempts, 1), eq(mailJobs.status, "sending"))
     let submit: Awaited<ReturnType<DeliverOtp>> | undefined
@@ -173,7 +184,6 @@ export function createMemberAuth(options: Options = {}) {
           .where(eq(challenges.id, id))
       }
     })
-    return id
   }
 
   async function verify(purpose: Purpose, id: unknown, digits: unknown, trustedIp: string): Promise<MemberSession | null> {

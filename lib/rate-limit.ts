@@ -39,6 +39,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
 export const LIMITS = {
+  clubIngress: { limit: 1800, windowMs: 10 * MINUTE, message: "rate_limited" },
   /** Orders one visitor can send to any restaurant. */
   orderPerIp: {
     limit: 200,
