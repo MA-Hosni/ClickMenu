@@ -16,7 +16,6 @@ export type TableRow = {
 type SelectedQr = {
   version: number;
   tableId: string;
-  label: string;
   url: string;
   recovered: boolean;
 };
@@ -33,6 +32,7 @@ export function useTableManagement() {
   const { t } = useAdminCopy();
   const tableRevision = useRef(0);
   const recoveringTable = useRef<TableRow | null>(null);
+  const rotating = useRef<PendingRotation | null>(null);
   const [tables, setTables] = useState<TableRow[]>([]);
   // Keep only unsaved input. Background snapshots supply all other labels.
   const [draftLabels, setDraftLabels] = useState<Record<string, string>>({});
@@ -49,12 +49,14 @@ export function useTableManagement() {
       rows.find(row => row.id === id && row.isActive && row.qrStatus === "active" && row.qrVersion === version);
     const recovery = recoveringTable.current;
     if (recovery && !stillActive(recovery.id, recovery.qrVersion)) recoveringTable.current = null;
-    setSelectedQr(qr => {
-      if (!qr) return null;
-      const row = stillActive(qr.tableId, qr.version);
-      if (!row) return null;
-      return qr.label === row.label ? qr : { ...qr, label: row.label };
-    });
+    const rotation = rotating.current;
+    if (rotation) {
+      const row = rows.find(entry => entry.id === rotation.tableId);
+      const source = row?.qrVersion === rotation.expectedVersion &&
+        (row.qrStatus === "deleted" || (row.qrStatus === "active" && row.isActive));
+      if (!source && !stillActive(rotation.tableId, rotation.expectedVersion + 1)) rotating.current = null;
+    }
+    setSelectedQr(qr => qr && stillActive(qr.tableId, qr.version) ? qr : null);
     setTables(rows);
     setDraftLabels(current => Object.fromEntries(
       rows.filter(row => current[row.id] !== undefined && current[row.id] !== row.label)
@@ -62,7 +64,12 @@ export function useTableManagement() {
     ));
   }
   const [newLabel, setNewLabel] = useState("");
-  const [selectedQr, setSelectedQr] = useState<SelectedQr | null>(null);
+  const [selection, setSelectedQr] = useState<SelectedQr | null>(null);
+  // Keep only the credential in state. Even a request that finishes after a
+  // rename must render the committed label, never a draft or captured value.
+  const selectedRow = selection && tables.find(row => row.id === selection.tableId &&
+    row.isActive && row.qrStatus === "active" && row.qrVersion === selection.version);
+  const selectedQr = selectedRow && selection ? { ...selection, label: selectedRow.label } : null;
   const [qrDrawerOpen, setQrDrawerOpen] = useState(false);
   const [pendingRotation, setPendingRotation] = useState<PendingRotation | null>(null);
   const [qrSvg, setQrSvg] = useState<{ url: string; svg: string } | null>(null);
@@ -158,14 +165,16 @@ export function useTableManagement() {
       let pending;
       try { pending = marker && JSON.parse(marker); } catch { return; }
       if (!pending || pending.tableId === recoveringTable.current?.id) recoveringTable.current = null;
-      if (!selectedQr || pending?.tableId !== selectedQr.tableId) return;
+      if (rotating.current && pending?.tableId === rotating.current.tableId &&
+          pending.rotationId !== rotating.current.rotationId) rotating.current = null;
+      if (!selection || pending?.tableId !== selection.tableId) return;
       setQrDrawerOpen(false);
       setSelectedQr(null);
       setRecoveryKey("qrRotationOutdated");
     }
     window.addEventListener("storage", changed);
     return () => window.removeEventListener("storage", changed);
-  }, [selectedQr]);
+  }, [selection]);
 
   async function parseResponse(response: Response) {
     const data = await response.json();
@@ -188,8 +197,8 @@ export function useTableManagement() {
         body: JSON.stringify({ label: newLabel }),
       }));
       tableRevision.current++;
-      setTables((current) => [...current.filter(row => row.id !== data.table.id), data.table].sort((a, b) => a.label.localeCompare(b.label)));
-      setSelectedQr({ tableId: data.table.id, label: data.table.label, url: data.url, version: data.table.qrVersion, recovered: false });
+      setTables((current) => current.some(row => row.id === data.table.id) ? current : [...current, data.table].sort((a, b) => a.label.localeCompare(b.label)));
+      setSelectedQr({ tableId: data.table.id, url: data.url, version: data.table.qrVersion, recovered: false });
       setRecoveryKey("qrGeneratedNotice");
       setNewLabel("");
     } catch (cause) {
@@ -228,9 +237,6 @@ export function useTableManagement() {
           setPendingRotation(null);
           try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
         }
-      } else if (changes.label) {
-        setSelectedQr(qr => qr?.tableId === table.id && qr.version === updated.qrVersion
-          ? { ...qr, label: updated.label } : qr);
       }
       return updated;
     } catch (cause) {
@@ -264,38 +270,58 @@ export function useTableManagement() {
     setSaving(true);
     setError("");
     setSelectedQr(null);
+    rotating.current = pending;
+    function finishRotation() {
+      setPendingRotation(current => current?.rotationId === pending.rotationId ? null : current);
+      try {
+        const saved = localStorage.getItem(PENDING_ROTATION_KEY);
+        if (saved && JSON.parse(saved).rotationId === pending.rotationId) localStorage.removeItem(PENDING_ROTATION_KEY);
+      } catch { /* A subsequent reload revalidates any retained marker. */ }
+    }
     try {
       const response = await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}/rotate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rotationId: pending.rotationId, expectedVersion: pending.expectedVersion }),
       });
+      if (rotating.current !== pending) return;
       if (response.status === 409) {
         const latest = await fetch("/api/admin/tables", { cache: "no-store" });
         if (latest.ok) {
           const refreshed = await latest.json();
+          if (rotating.current !== pending) return;
           tableRevision.current++;
           applyTables(refreshed.tables);
         }
-        setPendingRotation(null);
-        try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
+        finishRotation();
         setRecoveryKey("qrRotationOutdated");
         return;
       }
       const data = await parseResponse(response);
+      if (rotating.current !== pending || data.qrVersion !== pending.expectedVersion + 1) {
+        setRecoveryKey("qrRotationOutdated");
+        return;
+      }
       tableRevision.current++;
       setTables((current) => current.map((entry) => entry.id === table.id
         ? { ...entry, qrStatus: "active", isActive: true, qrVersion: data.qrVersion }
         : entry));
-      setSelectedQr({ tableId: table.id, label: table.label, url: data.url, version: data.qrVersion, recovered: data.recovered });
+      setSelectedQr({ tableId: table.id, url: data.url, version: data.qrVersion, recovered: data.recovered });
       setQrDrawerOpen(true);
       setRecoveryKey(data.recovered ? "qrRecoveredNotice" : "qrGeneratedNotice");
-      setPendingRotation(null);
-      try { localStorage.removeItem(PENDING_ROTATION_KEY); } catch {}
+      finishRotation();
     } catch (cause) {
+      if (rotating.current !== pending) return;
       setError(cause instanceof Error ? cause.message : t.tableRequestError);
       setRecoveryKey("qrRetryRecovery");
-    } finally { setSaving(false); }
+    } finally {
+      if (rotating.current !== pending) {
+        finishRotation();
+        setRecoveryKey("qrRotationOutdated");
+      }
+      rotating.current = null;
+      setSaving(false);
+    }
   }
 
   async function rotateQr(table: TableRow) {
@@ -340,7 +366,7 @@ export function useTableManagement() {
       const data = await parseResponse(await fetch(`/api/admin/tables/${encodeURIComponent(table.id)}/recover`, { cache: "no-store" }));
       if (recoveringTable.current !== table) return;
       if (data.qrVersion !== table.qrVersion) throw new Error(t.qrRotationOutdated);
-      setSelectedQr({ tableId: table.id, label: table.label, url: data.url, version: data.qrVersion, recovered: true });
+      setSelectedQr({ tableId: table.id, url: data.url, version: data.qrVersion, recovered: true });
       setQrDrawerOpen(true);
       setRecoveryKey("qrRecoveredNotice");
     } catch (cause) {
