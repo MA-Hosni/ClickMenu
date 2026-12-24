@@ -1,10 +1,18 @@
-# Start here | ClickMenu V3-M00
+# Start here | ClickMenu V3-M00 final amendments
 
-**24 December 2026 · Documentation only · Awaiting owner architecture review.** No implementation, deployment, hosted database inspection, credential changes, live mail or production reconciliation. No permission to start M01, merge a PR or enable auto-merge.
+**D1–D9 are settled.** Architecture approved in principle subject to these binding amendments. [Draft #89](https://github.com/MA-Hosni/ClickMenu/pull/89) remains the only review. Wait for owner review and merge before M01. No implementation, rollout, hosted database inspection, Gmail send or configuration change in M00.
 
-1. Read [owner scope](REQUIREMENTS.md) and [decision gates](DECISIONS.md).
-2. Review the [code map and flows](ARCHITECTURE.md) and [database proof](DATABASE.md) together. The high-risk change is partial discount reconciliation under the existing receipt triggers.
-3. Use the [roadmap](ROADMAP.md) and [acceptance matrix](TEST_MATRIX.md) to plan delivery. Estimates total 26–40 engineer-days. Seven calendar days alone do not establish readiness.
+1. Read [owner scope](REQUIREMENTS.md) and [final decisions](DECISIONS.md). Only the handling of percentage changes for existing tier holders needs review before that specific edit feature. It does not block M01.
+2. Follow [architecture](ARCHITECTURE.md) and [financial invariants](DATABASE.md). Staff redeem directly under authorization. Honor frozen stamp terms, earned tier protection and submitted selections across expiry.
+3. Treat [design](DESIGN.md) as an M02 acceptance gate. Follow [roadmap](ROADMAP.md) and [test matrix](TEST_MATRIX.md). The seven-day target is high risk at 25–40 engineer-days. No staffing or launch authorization is assumed.
+
+## Exact next action after owner merge
+
+Verify #89 merged, fetch main, check status, CI and branch divergence. Preserve existing work. Start M01 from the verified merged base on a fresh branch or reuse the inspected foundation branch only if safely aligned. Begin with disposable registration uniqueness, OTP expiry/replay, independent session and migration refusal tests. Add reviewed members, challenges, sessions and mail job foundation through db/schema.ts, relations and a new guarded Drizzle increment. Implement real server-only Nodemailer Gmail in M01 with isolated automated capture and a separate owner-triggered smoke. Never touch hosted data for tests. Record results and the next action in this handoff.
+
+## Amendment evidence
+
+The amendment starts at e592b46 on docs/v3-m00-audit. The public reference was inspected with Playwright at four widths, including intermediate motion and keyboard/touch samples. See DESIGN for limits. This is documentation-only. Check relative links, Markdown tables, decisions, coverage, diff scope and whitespace. Use [PR checks](https://github.com/MA-Hosni/ClickMenu/pull/89/checks) for the actual amendment SHA. The following original baseline results belong only to e8a50c3.
 
 ## Verified checkpoint before opening this draft
 
@@ -38,7 +46,3 @@ Windows, Node 26.13.1, Docker Engine 29.10.2. Tracked-only temporary git archive
 First parallel lint invocation failed with 128 errors and 2603 warnings while scanning the generated .checkout-browser-runtime directory. Repeated typecheck, lint, unit and build serially in a separate clean archive, all passed. Run lint apart from browser fixtures. App health initially refused the archive without .git. Rerunning the supported command from the Git checkout passed. No application edits.
 
 M00 did not verify live SMTP, live Ably, hosted ledger, provider eligibility, physical scan/print, visual or accessibility sign-off, full cross-engine commercial acceptance, capacity or disaster recovery. No V3 executable checks exist at M00. The M00 review covers the complete staged documentation diff, local Markdown targets, table structure and whitespace.
-
-## Exact next action
-
-Owner reviews D1–D9, especially shared-bill disclosure, redemption authority, financial proof, reversal policy, delivery limits and staffing. Record decisions and obtain explicit approval before M01. Then re-fetch main, inspect open PRs and CI, check this handoff against the approved revision, and start only M01 PR A on a fresh branch with disposable migration and identity tests. Update this handoff per V3 PR with tested SHA, remaining blockers and next action.
