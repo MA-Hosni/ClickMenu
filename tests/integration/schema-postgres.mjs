@@ -316,6 +316,7 @@ async function checkRetirement(client) {
     (id,created_at,event_type,aggregate_id,version,audience,next_attempt_at,lease_until,delivered_at) VALUES
     ('retire-session',1,'sessions.changed','sessions',2,$1,1,NULL,NULL),
     ('retire-visit',1,'operations.changed','v',1,$1,1,1,NULL),
+    ('retire-independent',1,'operations.changed','catalog',1,'clickmenu:restaurant:independent:staff',1,NULL,NULL),
     ('retire-live',1,'operations.changed','catalog',1,$2,1,NULL,NULL),
     ('retire-lease',1,'operations.changed','ordering',1,$1,1,9000000000000,NULL),
     ('retire-retry',1,'operations.changed','ordering',1,$1,9000000000000,NULL,NULL),
@@ -323,18 +324,55 @@ async function checkRetirement(client) {
     ('retire-invalid',1,'operations.changed','not-a-visit',1,$1,1,NULL,NULL),
     ('retire-delivered',1,'sessions.changed','sessions',2,$1,1,NULL,2),
     ('retire-new',100,'sessions.changed','sessions',2,$1,1,NULL,NULL)`,[audience,current]);
-  const ids = async () => (await query("SELECT id FROM realtime_outbox WHERE id LIKE 'retire-%' ORDER BY id")).rows.map(r => r.id);
-  const all = await ids();
+  const snapshot = async () => (await query("SELECT * FROM realtime_outbox ORDER BY id")).rows;
+  const initial = await snapshot();
+  const reviewed = ["retire-session", "retire-visit"];
   const plan = await reconcileOutbox(client, options);
-  assert.equal(plan.eligible, 2);
+  assert.equal(plan.eligible, reviewed.length);
   assert.equal(plan.retired, 0);
-  await assert.rejects(reconcileOutbox(client, { ...options, audience: current }));
-  await assert.rejects(reconcileOutbox(client, { ...options, retire: "0".repeat(64) }));
-  assert.deepEqual(await ids(), all);
-  const apply = () => reconcileOutbox(client, { ...options, retire: plan.digest });
+  assert.deepEqual(await snapshot(), initial);
+  const refuse = async (changes, reason) => {
+    const rows = await snapshot();
+    await assert.rejects(reconcileOutbox(client, { ...options, ...changes }), reason);
+    assert.deepEqual(await snapshot(), rows);
+    assert.deepEqual(await payments(), before);
+  };
+  await refuse({ audience: current, retire: plan.digest }, /reviewed legacy audience/);
+  await refuse({ before: "invalid", retire: plan.digest }, /past UTC ISO cutoff/);
+  await refuse({ before: new Date(Date.now() + 86400000).toISOString(), retire: plan.digest }, /past UTC ISO cutoff/);
+  await refuse({ retire: "" }, /Invalid batch digest/);
+  await refuse({ retire: "0".repeat(64) }, /Batch changed/);
+
+  const drift = async eligible => {
+    const changed = await reconcileOutbox(client, options);
+    assert.equal(changed.eligible, eligible);
+    assert.notEqual(changed.digest, plan.digest);
+    await refuse({ retire: plan.digest }, /Batch changed/);
+  };
+  await query(`INSERT INTO realtime_outbox
+    (id,created_at,event_type,aggregate_id,version,audience,next_attempt_at)
+    VALUES ('retire-added',99,'operations.changed','catalog',1,$1,1)`, [audience]);
+  await drift(3);
+  await query("DELETE FROM realtime_outbox WHERE id='retire-added'");
+  // Same population and count, different reviewed retry metadata.
+  await query("UPDATE realtime_outbox SET next_attempt_at=2 WHERE id='retire-session'");
+  await drift(2);
+  await query("UPDATE realtime_outbox SET next_attempt_at=1, lease_until=9000000000000 WHERE id='retire-session'");
+  await drift(1);
+  await query("UPDATE realtime_outbox SET lease_until=NULL WHERE id='retire-session'");
+  assert.deepEqual(await snapshot(), initial);
+
+  const fresh = await reconcileOutbox(client, options);
+  assert.equal(fresh.digest, plan.digest);
+  await query(`UPDATE realtime_outbox SET attempts=attempts+1 WHERE id IN
+    ('retire-independent','retire-live','retire-new','retire-lease','retire-delivered','retire-retry')`);
+  const protectedRows = (await snapshot()).filter(row => !reviewed.includes(row.id));
+  assert.equal((await reconcileOutbox(client, options)).digest, fresh.digest);
+  const apply = () => reconcileOutbox(client, { ...options, retire: fresh.digest });
   assert.equal((await apply()).retired, 2);
+  assert.deepEqual(await snapshot(), protectedRows);
   assert.equal((await apply()).retired, 0);
-  assert.deepEqual(await ids(), all.filter(id => !["retire-session","retire-visit"].includes(id)));
+  assert.deepEqual(await snapshot(), protectedRows);
   assert.deepEqual(await payments(), before);
   console.log("PASS outbox dry run, drift refusal, scoped retirement, lease safety and idempotence");
 }
