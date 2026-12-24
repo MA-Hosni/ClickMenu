@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Clock3, Search, Utensils } from "lucide-react";
+import { Clock3, IdCard, Search, Utensils } from "lucide-react";
 import { cn } from "cn";
 import type { Catalog, Category, Language, MenuItem } from "../../../lib/types";
 import { pickText } from "../../../lib/text";
@@ -169,6 +169,11 @@ export default function MenuSection({
             {t.fresh}
           </h2>
         )}
+        <a href={dineInMode ? "/club#table" : "/club"} target={dineInMode ? "_blank" : undefined}
+          rel="noreferrer" className="ms-auto inline-flex items-center gap-2 min-h-11 text-sm font-medium text-primary hover:underline">
+          <IdCard size={18} aria-hidden />{t.club}
+          {dineInMode && <span className="sr-only">{t.newTab}</span>}
+        </a>
         {catalog.settings.hours && (
           <a href="#visit" className="inline-flex items-center min-h-11 gap-2 text-sm hover:underline">
             <Clock3 size={16} />

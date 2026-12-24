@@ -1,4 +1,22 @@
-# Start here | ClickMenu V3-M01-B
+# Start here | ClickMenu V3-M02-A
+
+[PR #91](https://github.com/MA-Hosni/ClickMenu/pull/91) merged into main at 29fd4e44c6dedef313ca77a2dde6557dbb5992b0, identical tree to 093b378. [Main CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51685792892) passed. The owner reported receiving the three localized Gmail smoke messages before this milestone. M02-A used isolated SMTP only.
+
+## M02-A handoff
+
+[The dynamic Club page](../../app/club/page.tsx) reads the saved restaurant identity and timezone at request time. Only cookie presence reaches the client as a hint. [The portal](../../components/customer/club/Club.tsx) fetches the private profile from the M01-B session endpoint. [Authentication](../../components/customer/club/Auth.tsx) keeps input in memory, respects resend and ingress delays and checks the session after an uncertain verification. Recheck on browser restoration and cross-tab changes. Never put credentials in navigation or browser storage. The menu opens Club separately from an active table using a fixed fragment and no referrer. The original tab retains its cart.
+
+See [visual implementation and deferred sections](DESIGN.md#m02-a-browser-implementation), [coverage](TEST_MATRIX.md#m02-a-coverage) and [local setup](../DEPLOYMENT_AND_RUNBOOK.md#club-local-capture). No schema, infrastructure, dependency or financial changes. Roll back the new route and entry link together. M01-B remains independently usable.
+
+Windows and Node 26.13.1. TypeScript, lint, 626 unit tests, production build and audit passed. Disposable PostgreSQL 17 passed 43 schema groups including membership, HTTP, Chrome and SMTP, transactions 5, tracking recovery 34, catalog review 10, dine-in orders 36 and image lifecycle 14. Next Club E2E, smoke 5, app health 1 and continuous visit passed. The latter settled 23200 millimes and checked 11 successor tickets. The initial unit check caught direct action buttons, now using shared Button. A failed browser rehearsal left generated files in a disposable copy. Run lint in a separate clean copy. Waiting for request cookies before querying fixed a build-time branding lookup.
+
+The separate checkout run passed 504/504 in 15 minutes. Verified the menu, storefront dictionary, proxy and route privacy files against the tested snapshot. The real Next Club run exercised final Club sources independently. Chrome covered four views across all eight widths and three languages. Inspected screenshots, intermediate frames and two recordings. The local review archive stays outside Git. Live devices, screen readers and commercial data remain separate gates.
+
+## Next action after owner approval and merge
+
+Verify M02-A merged and main CI green. Begin M02-B with the permanent public membership URL and shared QR generation, admin display, download and print. Test that the QR grants no ordering authority. M02-C connects private projections after the commercial dependencies are available. No merge automation.
+
+## Historical M01-B starting point
 
 [PR #90](https://github.com/MA-Hosni/ClickMenu/pull/90) merged at 1b95da925da844f8fa752766a87c4757fd2334ae. Its tree matches 2acc5b7531fc948e6fc4cd207210e48ad235cfc0. Main CI passed. M01-B started from that clean merge on feat/v3-m01b-auth-gmail. Owner merge only.
 
@@ -24,7 +42,7 @@ Disposable PostgreSQL 17 passed schema rehearsal (40 PASS lines including Club H
 
 Real Next.js Club E2E passed registration, after-response mail capture, cookie, session, logout and protected 100-of-101 cleanup. Smoke 5 and app health 1 passed. Continuous visit passed the 23200 millime card payment and eleven successor tickets. The separate unchanged checkout fixture with the new dependency lock passed 504/504 in 16.4 minutes. See the test matrix for outstanding device, portal and provider checks.
 
-## Exact next action after owner merge
+## Historical M01-B next action
 
 Verify M01-B merged and CI green, preserve pending work and branch from the updated main. Start M02 with [design acceptance](DESIGN.md) and EN/FR/AR browser tests for /club, inherited storefront language, verified join and return, session restoration and logout. Connect the first real portal and card to the typed Club API. Prevent cached private state on history restoration. Keep membership QR entry independent of table authorization. Defer financial data to its approved dependencies.
 

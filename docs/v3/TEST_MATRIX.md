@@ -2,6 +2,14 @@
 
 See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless specifically covered below. U = node:test deterministic domain tests, P = disposable PostgreSQL 17 real constraints and independent connections, B = isolated Playwright, S = local transport and clock simulation, O = owner/device gate. Apply [approved decisions](DECISIONS.md). Only the existing-tier percentage edit policy awaits review. Test both linked paths and an unlinked V2 control for each applicable financial row.
 
+## M02-A coverage
+
+Run `npm run test:e2e:club` from a clean install with Chrome and Docker. [Club UI tests](../../tests/e2e/club-ui.mjs) extend the [real Next fixture](../../tests/e2e/club.mjs) after the original HTTP and maintenance assertions. [Recording instructions](../DEPLOYMENT_AND_RUNBOOK.md#club-local-capture).
+
+- **A1–A3, A5 partial.** Real registration, validation, email OTP, returning login, wrong and database-expired codes, paste, backspace, cooldown, resend, 429 delay, lost verification response, session recovery, reload, sign-out failure, repeated navigation, separate staff cookie, cross-tab clearing and invalid session. Check French menu inheritance and isolated Arabic digit entry. No profile editing.
+- **L1 partial.** Enter Club from a valid table with a draft cart. Assert no referrer, original menu still available and same item retained. Club never calls table initialization. QR management and actual visit association are later gates.
+- **U1 and U1b partial.** Check landing, registration, verification and portal at 320, 360, 375, 390, 430, 768, 1024 and 1440 in EN/FR/AR. Exercise RTL, keyboard FAQ, code copy, cashier, long name, landscape, themes and reduced motion. [Fixture only](../../tests/e2e/club-preview.jsx) covers four tier rows and stamp completion. Real mobile keyboards, assistive technology, zoom, Safari and earned benefits still require release review.
+
 ## M01-B coverage
 
 - **A2–A3 and partial E3, PR #91 corrections.** [PostgreSQL races](../../tests/integration/members.mjs) cover login-first windows, competing final allocations at 300 and 400, uncharged denials, legacy counters and exact rollover. HTTP tests cover private 429 delays on all four routes, fallback, opaque 202, cheap anonymous reads, shared-IP saturation and independent revocation.

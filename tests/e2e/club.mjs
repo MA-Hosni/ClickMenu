@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { expect } from "@playwright/test"
 import { capture, digits, content } from "../support/smtp.mjs"
+import { verifyClubUI } from "./club-ui.mjs"
 
 export async function clubFixture(key) {
   const sink = await capture()
@@ -8,7 +9,7 @@ export async function clubFixture(key) {
   return {
     env: { CLUB_SMTP_CAPTURE_PORT: sink.port, MEMBER_OTP_KEY: key(), CRON_SECRET: cron },
     close: sink.close,
-    async verify(browser, baseURL, pool) {
+    async verify(browser, baseURL, pool, table) {
       const page = await browser.newPage()
       await page.goto(baseURL + "/api/health/live")
       const call = (route, body) => page.evaluate(async ([route, body]) => {
@@ -48,6 +49,7 @@ export async function clubFixture(key) {
       assert.equal((await fetch(url, { headers: { authorization: "Bearer " + cron } })).status, 200)
       await expect.poll(count, { timeout: 10000 }).toBe(1)
       console.log("PASS protected daily maintenance removes at most 100 expired sessions")
+      await verifyClubUI(browser, baseURL, pool, table, sink)
     },
   }
 }

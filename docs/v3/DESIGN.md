@@ -2,6 +2,16 @@
 
 R16 is a commercial release gate beginning in M02. The owner requires a premium restaurant card, a coherent public and personal experience, accessibility and visual verification. The following reference evidence informs original implementation choices. Exact dimensions, motion timings and composition are engineering recommendations to validate in-browser.
 
+## M02-A browser implementation
+
+[Club](../../components/customer/club/Club.tsx) serves the invitation, three steps, native FAQ disclosures and final invitation in EN, FR and AR. The first viewport stays stacked through tablet widths. At 1024px the heading, actions and artwork occupy separate grid tracks. Club uses the storefront fonts, theme, olive branch and locale. The two rear materials are anonymous samples with no implied entitlements.
+
+[Card](../../components/customer/club/Card.tsx) renders live text over a brushed finish, engraved plate contours and the restaurant seal. The [local styles](../../components/customer/club/club.module.css) combine a one-shot fan and highlight with a bounded four-degree tilt. Pointer updates share one pending frame. Touch preserves native scroll. Reduced motion shows a static front card. A separate stationary code and modal remain available without interacting with the artwork. Very long names wrap in the greeting and cashier view. The physical face uses at most two lines for the member name.
+
+[Commercial presentations](../../components/customer/club/Benefits.tsx) accept localized, published terms and read-only member sections. They are exercised only by the isolated test app until authoritative sources exist. The demo uses local state and explains next-visit redemption. No production tier thresholds, stamps, benefit comparison, birthday terms or financial summaries ship with M02-A.
+
+Review used real Chrome with a synthetic Café Olive catalog and disposable accounts. The second pass removed truncated rear lettering, increased Arabic text size, moved the seal clear of long names and corrected the six-digit field at 320px. Check the [test matrix](TEST_MATRIX.md#m02-a-coverage) for remaining device gates.
+
 ## Reference evidence
 
 Inspected [Heaven Club](https://chaseheavenstudio.com/pages/heaven-club) in isolated headless Chrome via Playwright. All four public navigations returned HTTP 200. Inspected temporary early, intermediate and settled screenshots, moved the pointer over the cards, hovered the join action, advanced focus with Tab, scrolled the levels, tapped the preview and a disclosure with emulated touch, and operated a disclosure with Enter. Screenshots stay outside the repository. No source, brand artwork, fonts or copy are reused.
