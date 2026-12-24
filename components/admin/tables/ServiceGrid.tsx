@@ -24,6 +24,8 @@ export default function ServiceGrid() {
   const opener = useRef<HTMLButtonElement>(null);
   const pending = useRef<AbortController | null>(null);
   const retryAt = useRef(0);
+  const legacyPage = useRef(false);
+  const restartLegacy = useRef(false);
   const retrying = useRef(false);
   const restoreFocus = useRef(false);
   const firstTable = useRef<HTMLButtonElement>(null);
@@ -42,13 +44,31 @@ export default function ServiceGrid() {
     const controller = new AbortController();
     pending.current = controller;
     const query = new URLSearchParams({ limit: "50" });
+    // A cursor belongs to the contract that returned it. Only the immediate
+    // restart after a rejected cursor skips the first-page capability probe.
+    if (!(cursor ? legacyPage.current : restartLegacy.current)) query.set("service", "1");
+    restartLegacy.current = false;
     if (cursor) query.set("cursor", cursor);
     try {
-      const response = await fetch("/api/admin/tables/overview?" + query, {
+      const request = () => fetch("/api/admin/tables/overview?" + query, {
         cache: "no-store",
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
       });
+      let response = await request();
       if (controller.signal.aborted) return 0;
+      // A pre-rollout server rejects service and cannot read a service cursor.
+      if (response.status === 400 && (cursor || query.has("service"))) {
+        if (cursor) {
+          restartLegacy.current = query.has("service");
+          setData(undefined);
+          setFailed(false);
+          setPages([""]);
+          return 0;
+        }
+        query.delete("service");
+        response = await request();
+        if (controller.signal.aborted) return 0;
+      }
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
           setData(undefined);
@@ -66,6 +86,7 @@ export default function ServiceGrid() {
         throw new Error();
       if (!controller.signal.aborted) {
         restoreFocus.current = document.activeElement === retry;
+        legacyPage.current = !query.has("service");
         setData(next);
         setSelected((current) =>
           current && (next.tables.find((table) => table.tableId === current.tableId) ?? current),
@@ -92,6 +113,7 @@ export default function ServiceGrid() {
   }, [refresh, operationalReads]);
 
   function navigate(next: string[]) {
+    pending.current?.abort();
     setData(undefined);
     setFailed(false);
     setPages(next);
@@ -104,7 +126,7 @@ export default function ServiceGrid() {
           role="alert"
           className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-admin-attention-bg px-3 py-2 text-admin-attention-ink"
         >
-          {data ? c.stale + " " + t.dineInChecked(new Date(data.serverTime).toLocaleTimeString(uiLanguage)) : c.unknown}
+          {data ? c.stale + " " + t.dineInChecked(new Date(data.serverTime).toLocaleTimeString(uiLanguage, { timeZone: "Africa/Tunis" })) : c.unknown}
           <Button
             variant="outline"
             className="min-h-11"
@@ -232,6 +254,7 @@ export default function ServiceGrid() {
           </div>
           {selected && (
             <Settlement
+              key={selected.tableId}
               tableId={selected.tableId}
               startedAt={selected.startedAt}
               visitId={selected.visitId}

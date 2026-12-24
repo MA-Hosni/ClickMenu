@@ -48,12 +48,12 @@ All are optional for ordinary local development. Sentry settings are read by nex
 | SENTRY_UPLOAD_SOURCEMAPS | optional, off, exact true | private source maps |
 | SENTRY_ORG, SENTRY_PROJECT | upload only, unset | respective Sentry slugs |
 | SENTRY_AUTH_TOKEN | upload only, unset | protected build secret, never in runtime or previews |
-| VERCEL_ENV | Vercel, unset locally | production or preview etc. B next.config.ts, lib/metadata-origin.ts, R features/realtime/ably.ts (fallback NODE_ENV), features/catalog/images/image-cleanup-handler.ts |
+| VERCEL_ENV | Vercel, unset locally | production or preview etc. B next.config.ts, lib/metadata-origin.ts, R features/catalog/images/image-cleanup-handler.ts |
 | VERCEL_URL | Vercel, unset locally | generated preview hostname without scheme, B lib/metadata-origin.ts |
 | VERCEL_GIT_COMMIT_SHA | Vercel, unset locally | 40 lowercase hex release ID, B next.config.ts |
 | GITHUB_ACTIONS | GitHub CI, unset elsewhere | presence disables monitoring, B next.config.ts |
 | CLICKMENU_ERROR_DSN, CLICKMENU_ERROR_RELEASE | generated, empty when off | validated public DSN and commit only, B next.config.ts to instrumentation.ts and instrumentation-client.ts |
-| NODE_ENV | framework, development/test/production | B R C next.config.ts, scripts/load-env.mjs, lib/api-security.ts, lib/trusted-ingress.ts, lib/client-ip.ts, features/realtime/ably.ts |
+| NODE_ENV | framework, development/test/production | B R C next.config.ts, scripts/load-env.mjs, lib/api-security.ts, lib/trusted-ingress.ts, lib/client-ip.ts |
 | NEXT_RUNTIME | Next, nodejs or edge | R instrumentation.ts and db/transaction.ts runtime selection |
 
 ## Local tooling only
@@ -67,4 +67,4 @@ These are not Vercel inputs. OS values are inherited when present. Runner values
 
 ## Unused inputs
 
-No startup authorization variables remain. NEXT_PUBLIC_SENTRY_DSN is unused. The build publishes only the validated public DSN and release. Neon Realtime variables have no consumer. Ably is the optional transport and polling remains available.
+No startup authorization variables remain. NEXT_PUBLIC_SENTRY_DSN is unused. The build publishes only the validated public DSN and release. Neon Realtime variables have no consumer. Ably is the optional transport and polling remains available. Staff use `clickmenu:restaurant:<namespace>:staff` across trusted runtimes with the same Ably app and database. Assign independent namespaces and scoped credentials to independent databases. Never expose commercial credentials to untrusted previews or QA. See [the cutover procedure](DEPLOYMENT_AND_RUNBOOK.md#staff-realtime-cutover).

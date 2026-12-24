@@ -460,6 +460,11 @@ export default function DineInCheckout({
               data-cart-footer=""
               className="bottom-0 grid gap-2 border-t border-border bg-background px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] @min-[21rem]:px-5 [@media(min-height:660px)]:@min-[19rem]:sticky"
             >
+              {(reason === "catalog-not-ready" || reason === "invalid") && (
+                <Button variant="outline" className="min-h-11 rounded-full" onClick={onRefreshCatalog}>
+                  {t.dineRefreshMenu}
+                </Button>
+              )}
               {totals.valid && totals.subtotalMillimes !== null ? (
                 <p className="flex flex-wrap items-baseline justify-between gap-1 text-lg font-semibold">
                   {t.dineThisOrder}

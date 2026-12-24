@@ -41,6 +41,7 @@ export async function checkRounds({ query, post, tables, race, staff, key, conte
     assert.deepEqual(await (await order(id)).json(), receipt)
     const observed = await read()
     claim = observed.claim
+    assert.ok(observed.session.rounds.some(r => r.trackingOrderId === receipt.orderId))
     const target = observed.session.rounds.find(r => r.cancel?.ticket === receipt.orderId).cancel
     if (status === "pending") break
     if (status === "cancelled") {
@@ -70,6 +71,7 @@ export async function checkRounds({ query, post, tables, race, staff, key, conte
   assert.equal((await post(context, {tableToken})).status,503)
   await query("UPDATE dine_in_orders SET status='pending' WHERE id=$1", [drift.ticket])
   assert.equal(viewer.state, "other")
+  assert.ok(viewer.session.rounds.every(r => !("trackingOrderId" in r)))
   assert.equal(viewer.session.accepted, 50000)
   assert.equal(viewer.session.pending, 4000)
   assert.deepEqual(viewer.session.rounds.map(r => r.status), statuses.map(([s]) => s))

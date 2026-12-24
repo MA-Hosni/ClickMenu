@@ -2,13 +2,14 @@
 
 import { Button } from "@/components/ui/button";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { cn } from "cn";
 import type { Catalog, Language, MenuItem } from "../../../lib/types";
 import { useStorefront } from "../../../features/storefront/useStorefront";
 import { useDineInCheckout } from "../../../features/storefront/useDineInCheckout";
-import { reconcileDineInCart } from "../../../features/storefront/dine-in-order";
+import { loadTrackingCapability } from "../../../features/storefront/order-tracking";
+import { getDineInStorage, reconcileDineInCart } from "../../../features/storefront/dine-in-order";
 import { formatTndPrice } from "../../../lib/money";
 import { VisitNavigation } from "../ordering/SessionBill";
 import type { VisitDestination } from "../../../features/storefront/dine-in-order";
@@ -55,7 +56,15 @@ export default function RestaurantPage({
   }
   const viewer = dineInCheckout.ownership === "other";
   const shared = !!dineInCheckout.session;
-  const orderingAvailable = !viewer && dineInMode && !dineInCheckout.paid && dineInCheckout.ready && !dineInCheckout.pending && !dineInCheckout.receipt;
+  const orderingAvailable = !viewer && dineInMode && !dineInCheckout.paid && dineInCheckout.ready && !dineInCheckout.pending && !dineInCheckout.receipt && !dineInCheckout.completedOrderId;
+  const { completedOrderId, startNewOrder, receipt, paid, ownership } = dineInCheckout;
+  // Keep the receipt while the drawer is open. Once back at the menu,
+  // restore only the unsubmitted remainder under the same cross-tab lock.
+  useEffect(() => {
+    if (destination || !completedOrderId || paid || !["owner", "available", "unowned"].includes(ownership)) return;
+    if (receipt && !loadTrackingCapability(getDineInStorage(), receipt.orderId) && !dineInCheckout.receiptAcknowledged) return;
+    void startNewOrder(true);
+  }, [completedOrderId, destination, paid, ownership, receipt, dineInCheckout.receiptAcknowledged, startNewOrder]);
   const orderTable = tableLabel;
   const showFloating = !viewer && !shared && !destination &&
     dineInMode && (storefront.cart.length > 0 || dineInCheckout.paid ||
@@ -79,7 +88,7 @@ export default function RestaurantPage({
   }, [shared, showFloating]);
 
   function addToCart(item: MenuItem, options: string[], quantity: number) {
-    if (!dineInMode || viewer || dineInCheckout.paid || dineInCheckout.pending || dineInCheckout.receipt) return;
+    if (!dineInMode || !orderingAvailable) return;
     storefront.addItem(item, options, quantity);
   }
 

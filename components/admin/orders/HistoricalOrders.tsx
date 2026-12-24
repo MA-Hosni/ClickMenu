@@ -25,7 +25,6 @@ const STATUS_TEXT: Record<DineInOrderSummary["status"], string> = {
 
 export default function HistoricalOrders({
   fetcher,
-  standalone = false,
 }: {
   fetcher?: typeof fetch;
   standalone?: boolean;
@@ -57,7 +56,7 @@ export default function HistoricalOrders({
   }, [controller, query, fromDate, toDate]);
 
   const locale = language === "ar" ? "ar-TN" : language === "fr" ? "fr-TN" : "en-TN";
-  const time = new Intl.DateTimeFormat(locale, { ...(!standalone ? {} : {timeZone:"Africa/Tunis"}), dateStyle: "medium", timeStyle: "short" });
+  const time = new Intl.DateTimeFormat(locale, { timeZone: "Africa/Tunis", dateStyle: "medium", timeStyle: "short" });
   const filtering = !isHistoricalArchiveFilterEmpty({ query, fromDate, toDate });
 
   if (!user) return <p className="my-4.5 text-admin-muted text-[0.8125rem] leading-[1.65]">{t.ordersSignIn}</p>;

@@ -72,7 +72,7 @@ function fixture() {
     async insertOrder(tx, order) {
       if (tx.orders.has(order.idempotencyKeyHash)) return null;
       tx.orders.set(order.idempotencyKeyHash, {
-        ...order, status: order.status, createdAt: order.createdAt,
+        ...order, visitId: order.links.visitId, status: order.status, createdAt: order.createdAt,
       });
       return {
         id: order.id, tableLabelSnapshot: order.tableLabelSnapshot,
@@ -139,6 +139,8 @@ describe("dine-in order persistence service", () => {
     assert.equal(replay.orderId, original.orderId);
     assert.equal(replay.trackingToken, original.trackingToken);
     assert.equal(replay.createdAt, original.createdAt);
+    assert.match(original.visitTag, /^[a-f0-9]{64}$/);
+    assert.equal(replay.visitTag, original.visitTag);
     assert.equal(store.orders.size, 1);
   });
 

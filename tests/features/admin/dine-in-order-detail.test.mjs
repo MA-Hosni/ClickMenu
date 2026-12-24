@@ -71,7 +71,7 @@ describe("normalized dine-in order detail", () => {
     await controller.open(orderId);
     assert.deepEqual(requests, [{
       url: `/api/admin/dine-in/orders/${orderId}`,
-      options: { cache: "no-store" },
+      options: { cache: "no-store", headers: { "X-ClickMenu-Cancel-Reason": "1" } },
     }]);
     assert.equal(controller.getSnapshot().detail.orderId, orderId);
   });

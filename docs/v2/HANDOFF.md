@@ -1,5 +1,57 @@
 # Start here | ClickMenu MVP
 
+## PR #88 fifth review
+
+Reviewed 701bcc9. Fresh first-page reads probe the service contract again. Keep cursors tied to their originating contract. QR drawers derive labels from the matching active committed row, including after delayed recovery and rotation. See the [rollback checklist](../DEPLOYMENT_AND_RUNBOOK.md#roll-back-staff-realtime) before changing releases. Preserve the 157 historical invalidations pending separate approval.
+
+The [visit marker](../API_REFERENCE.md#post-apidine-incontext) binds a released receipt to its bill across pagination without granting tracking or ownership. Ten disposable restaurant visits passed turnover from a paid bill to eleven successor orders, including a page-two reconnect without seeing vacancy. Forty focused browser repetitions passed. Disposable schema tests now check exact outbox refusals after real population and retry changes. Unit tests passed 598/598. Chrome passed 504/504 in one run. A WebKit click overlapped insertion of the Orders navigation. Waiting for that navigation before targeting either receipt action passed 9/9 focused repeats and 84/84 cross-engine workflows. The simulated provider passed withheld-event, delivery, fallback, reconnection and five-minute grant renewal checks.
+
+Next, the owner requests the next review and verifies real device delivery and commercial workflows before deciding on merge. No live reconciliation or deployment is authorized here.
+
+## PR #88 fourth review
+
+A table snapshot refreshes the selected QR label only while its active table and version still match. A verified settlement stays visible alongside temporary read errors. Loss of authorization, scope changes and turnover retire the receipt. Sibling refusal cleanup preserves the submitting tab's private shortcut without granting it to another tab. Recheck these paths in tests/browser/checkout-recovery.spec.mjs.
+
+Use the [mapping checklist](../DEPLOYMENT_AND_RUNBOOK.md#validate-the-database-and-channel-before-onboarding) for independent deployments. The isolated realtime visit must reject the completion of an older list request as delivery evidence. Verify the exact SDK invalidation and subsequent request starts with scheduled polling paused. CI run 51446899440 passed tracking assertions but raced Docker auto-removal. Four disposable launchers now verify exact container absence with bounded retries. Local validation passed 597 unit tests, 489 Chrome cases plus two subsequent replacement cases, 250 focused repetitions plus 20 for replacement, 84 cross-engine workflows, disposable schema and transaction suites, and a real five-minute grant lifetime against a simulated provider. Keep live device and commercial acceptance pending owner action.
+
+## PR #88 commercial remediation · 23 December 2026
+
+The owner authorized implementation on the draft branch only. See [rollout and retirement](../DEPLOYMENT_AND_RUNBOOK.md#staff-realtime-cutover). Keep release pending owner acceptance. No schema or populated environment changes.
+
+| Baseline case | Cause and correction | Regression evidence to retain |
+| --- | --- | --- |
+| Chrome 54 | Navigation destroyed the passive monitor probe. fixture-ably.mjs signals close to Playwright. | Three closes through revocation |
+| 57 | Minimal checkout fixture omitted draft restoration. Use registered table storefront. | Refusal and reload retain items with one POST |
+| 71 | Occupied table offers access check. Remove obsolete disabled retry expectation. | No submit or retry and unchanged proof |
+| 96 | Concurrent initial requests made the legacy request index unstable. | Verify fallback and subsequent legacy refresh |
+| 98 and 105 | Counts included hidden rows. Derive from active QR and occupancy. | Delayed GET, creation, occupied inactive, deleted and management |
+| 226 | Compatibility redirect raced login navigation. | Check redirect and selected tab on a fresh page |
+| 365 | RestaurantPage released the retry slot and receipt together. useDineInCheckout retains the unacknowledged shortcut only in the submitting tab. | Open and closed drawer, acknowledgment, turnover between reads |
+| Open settlement | Settlement.tsx blocked further reads after success. Track the closed visit and allow fresh reviews. | Ten iterations per case across five outcomes, zero verification, reload, late success and conflict, frozen retry |
+| Split routing | features/realtime/ably.ts derived the audience from the runtime. Scope it to the restaurant. | Signed grants, cross-runtime claim, independent namespace and two-device isolated expiry |
+
+Browser cases live in tests/browser/checkout-recovery.spec.mjs. The focused settlement run passed 100/100. The schema rehearsal exercised scripts/reconcile-outbox.mjs against disposable PostgreSQL. The clean Chrome run passed 483/483. WebKit exposed moving targets during receipt acknowledgment and dessert selection. Wait for the owner navigation and center the named Add button. Both this workflow and a separate fixture hydration timeout passed 30/30 focused repetitions each across three engines. The final standalone workflows passed 84/84. Local checks passed 594 unit tests, 99 focused PostgreSQL assertions, schema rehearsal (Linux interactive CLI reserved for CI), smoke, app health, normal visit, two-device expiry with a simulated provider, lint, typecheck, build and production audit. Next, verify CI and perform authorized live device acceptance on trusted origins. The historical backlog needs separate owner review. No automatic cleanup or replay.
+
+## Third review follow-up · PR #88
+
+A verified zero-balance receipt stays visible through background refreshes until dismissal or a new visit. Refused orders keep guest fields and feedback during repeated storage failures. Checkout stays blocked until cleanup succeeds. Table writes invalidate older reads, and sibling QR rotations invalidate pending recoveries. Run the four focused scenarios in the checkout browser suite before release.
+
+## Second review follow-up · PR #88
+
+Staff order list, archive and detail clients opt into cancellation reasons with the X-ClickMenu-Cancel-Reason header set to 1. Older clients retain their original response shape. A dismissed settlement keeps its encrypted attempt for explicit same-key recovery or verified zero closure. Background table refresh preserves unsaved label edits. Switching to legacy pagination removes obsolete controls. A recovered checkout cleanup keeps the editable guest fields and refusal message.
+
+Recheck mixed client versions and replay the delayed settlement, cross-tab labels, pagination fallback and interrupted checkout scenarios in the isolated browser suite. Only the owner merges.
+
+## Review follow-up · PR #88
+
+Restore private tracking from Orders using an owner-only round reference and this browser's saved capability. Check interrupted history writes, draft fields during menu refresh, older overview servers and QR version changes before rollout. Verify the revised traffic estimates in the deployment runbook against provider quotas. Run the browser replay on the current build and confirm real Ably publication before launch.
+
+## Owner update · 23 December 2026
+
+On main 6f86ac8 after #87. Service hides retired QR codes except open visits. Manage can include retired codes. Ticket reasons stay staff-only. Use Tunis time across ticket views. A confirmed cart debit with saved tracking can release the retry slot on reload. Explicit checkout refusals leave an editable draft. Network uncertainty retains the original key. Verify a lost zero-close response against closed visit history before retiring its recovery record.
+
+The Ably REST publisher declares server traffic and each staff JWT carries a pseudonymous device identity. Connected staff reconcile every ten seconds as a fallback for publisher failures. Inspect sanitized HTTP status and Ably code or timeout/transport warnings after deployment. Verify a physical order reaches an open staff screen immediately. CI, browser replay, provider verification and owner launch decision are separate. Only the owner merges.
+
 ## Owner update · 22 December 2026
 
 The saved restaurant mode now controls new orders. This supersedes older deployment flag and manual provisioning instructions. A missing row is paused, and an authorized first toggle creates it. Before rollout check the current saved mode, especially where an old deployment switch had masked an open restaurant. Price approval remains separate. #85 was closed unmerged and its QR export changes are outside this update.
@@ -351,7 +403,7 @@ The [previous handoff](https://github.com/MA-Hosni/ClickMenu/blob/487b193545e754
 
 1. Require the complete migration chain and device-bound login. Keep orders paused in the dashboard and leave REALTIME_ENABLED off by default. Verify effective deployment values before cutover.
 2. Use the [fresh-install procedure](../DEPLOYMENT_AND_RUNBOOK.md#application-schema-prerequisite) only on a verified new target. Hosted work remains gated by owner-only cutover authorization, OPS-1 and M07. The separately numbered M06 C8 payment UI is accepted. Never apply H4 to the pre-launch ledger.
-3. Only with owner approval and verified 0 TND limits, use separate Ably Free apps/keys for each environment. Scope each key to publish and subscribe on exactly clickmenu:<VERCEL_ENV or NODE_ENV>:<ABLY_CHANNEL_NAMESPACE>:staff. Set the lowercase alphanumeric/hyphen namespace (1–48 characters) and ABLY_API_KEY in server secrets only. Never expose them via NEXT_PUBLIC. The server signs scoped JWTs locally and publishes over the [Ably REST API](https://ably.com/docs/api/rest-api). The browser uses [@ably/pubsub-device](https://github.com/ably/ably-pubsub-js) 3.4.0. Set REALTIME_ENABLED exactly true at build and runtime for the admin-only WebSocket CSP and connection. No Ably account or quota was verified. Missing config degrades to polling. Do not enable on the current hosted checkout.
+3. The 23 December owner amendment supersedes environment routing. Follow [staff realtime cutover](../DEPLOYMENT_AND_RUNBOOK.md#staff-realtime-cutover) for trusted replicas and keep QA separate.
 4. Roll back delivery by disabling REALTIME_ENABLED and rebuilding. Pause intake before any rollback. Retain the compatible I03 login writer on migrated databases. Do not roll an old writer onto the device check or point QR-only checkout at visit data. Follow the owner-reviewed recovery procedure for a full rollback.
 
 ### Owner cutover at M07

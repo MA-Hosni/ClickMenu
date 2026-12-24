@@ -36,10 +36,13 @@ function Management() {
   const { saved } = useAdmin();
   const [copied, setCopied] = useState(false);
   const {
-    tables, labels, setLabels, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
+    tables, draftLabels, editLabel, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
     recoveryMessage, loading, loadFailed, retryLoad, saving, error, currentQrSvg, canCreate, createTable, updateTable,
     deleteQr, submitRotation, rotateQr, activateTable, generateQr, recoverLatestQr,
   } = useTableManagement();
+
+  const [includeInactive, setIncludeInactive] = useState(false);
+  const visibleTables = tables.filter(table => includeInactive || table.qrStatus === "active");
 
   // A pending request disables the opener before the sheet mounts.
   const opener = useRef<HTMLButtonElement>(null);
@@ -136,13 +139,19 @@ function Management() {
           </div>
         </TabsContent>
         <TabsContent value="tables" className="outline-none focus-visible:ring-2 focus-visible:ring-admin-accent rounded-lg">
+      {tables.some(table => table.qrStatus !== "active") && (
+        <label className="mb-3 inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-admin-muted">
+          <input type="checkbox" checked={includeInactive} onChange={event => setIncludeInactive(event.target.checked)} />
+          {t.inactiveStatus} · {t.deletedStatus}
+        </label>
+      )}
       {loading ? (
         <p role="status">{t.tablesLoading}</p>
-      ) : loadFailed ? null : tables.length === 0 ? (
+      ) : loadFailed ? null : visibleTables.length === 0 ? (
         <div className="border border-dashed border-admin-control px-6 py-12 text-center"><h2 className="font-sans text-lg font-semibold tracking-normal">{t.tablesEmpty}</h2><p className="mt-2 text-sm text-admin-muted">{t.tablesEmptyHint}</p></div>
       ) : (
         <div className="grid grid-cols-2 gap-4 [@media(max-width:900px)]:grid-cols-1">
-          {tables.map((table) => (
+          {visibleTables.map((table) => (
             <article
               className="grid min-w-0 grid-cols-1 content-start gap-4 bg-admin-panel p-5 border border-admin-line rounded-lg"
               key={table.id}
@@ -157,25 +166,23 @@ function Management() {
                 className="flex flex-wrap items-end gap-3"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  void updateTable(table, { label: labels[table.id] });
+                  void updateTable(table, { label: draftLabels[table.id] ?? table.label });
                 }}
               >
                 <label className="block flex-[1_1_12rem] text-sm font-medium">
                   {t.tableLabelField}
                   <Input
                     className="block w-full mt-2 min-h-10 border border-admin-control rounded-[6px] bg-admin-surface px-3 py-2.5 text-admin-ink text-[0.875rem] outline-offset-2 [@media(max-width:640px)]:min-h-11 [@media(max-width:640px)]:text-[1rem]"
-                    value={labels[table.id] ?? table.label}
+                    value={draftLabels[table.id] ?? table.label}
                     maxLength={40}
-                    onChange={(event) =>
-                      setLabels((current) => ({ ...current, [table.id]: event.target.value }))
-                    }
+                    onChange={(event) => editLabel(table, event.target.value)}
                     required
                   />
                 </label>
                 <Button variant="unstyled"
                   className="inline-flex items-center justify-center gap-2 rounded-[6px] border border-admin-control bg-admin-surface text-admin-ink min-h-11 px-3.5 py-2 text-sm font-medium whitespace-nowrap [transition:background-color_0.15s,color_0.15s] hover:bg-admin-paper disabled:bg-admin-quiet-bg disabled:text-admin-quiet-ink"
                   type="submit"
-                  disabled={saving || labels[table.id] === table.label}
+                  disabled={saving || draftLabels[table.id] === undefined}
                 >
                   {t.saveTable}
                 </Button>
@@ -240,6 +247,13 @@ function Management() {
                   </Button>
                 )}
               </div>
+              {table.qrStatus === "active" && selectedQr?.tableId === table.id && selectedQr.version === table.qrVersion && (
+                <label className="grid gap-1 text-sm text-admin-muted">
+                  <span>{t.lastQrLink} <bdi>{selectedQr.version}</bdi></span>
+                  <input dir="ltr" readOnly value={selectedQr.url} onFocus={event => event.target.select()}
+                    className="min-h-11 w-full min-w-0 rounded-md border border-admin-line bg-admin-surface px-3 text-admin-ink" />
+                </label>
+              )}
             </article>
           ))}
         </div>

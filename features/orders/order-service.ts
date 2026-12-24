@@ -4,7 +4,7 @@ import { invalidateStaff } from "../realtime/outbox";
 import { orderingState } from "../admin/operations/ordering";
 import { ApiError } from "../../lib/api-error";
 import type { DatabaseTransaction } from "../../db/transaction";
-import { authorizeReplay, claimSeat, lockSeat, orderIntent, recordOrder, stale, type CheckoutProof } from "./ownership";
+import { authorizeReplay, claimSeat, lockSeat, orderIntent, recordOrder, stale, visitTag, type CheckoutProof } from "./ownership";
 import { randomUUID } from "node:crypto";
 import { upgradeStoredCatalog } from "../catalog/catalog-validation";
 import {
@@ -45,6 +45,7 @@ export interface DineInOrderReceipt {
   status: DineInOrderStatus;
   createdAt: number;
   replayed: boolean;
+  visitTag: string;
 }
 
 export interface DineInOrderServiceOptions {
@@ -112,6 +113,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
 
     return {
       orderId: existing.id,
+      visitTag: visitTag(existing.visitId!),
       trackingToken: token,
       status: verifiedStatus(existing.status),
       createdAt: existing.createdAt,
@@ -296,6 +298,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           status: "pending",
           createdAt,
           replayed: false,
+          visitTag: visitTag(binding.links.visitId),
         };
       });
     },

@@ -1109,6 +1109,8 @@ test("keeps the exact request until acknowledgment and recovers the original rec
   assert.match(original.payloadJson, /Synthetic note/u);
   assert.equal(original.payloadJson.includes(trackingToken), false);
 
+  // Simulate losing the saved capability. Recovery must keep the original key.
+  await page.evaluate(id => localStorage.removeItem("tabletap:order-tracking:v1:" + id), firstOrderId);
   await page.reload();
   await expect(page.getByTestId("pending-state")).toHaveText("retryable");
   await openCheckout(page);
@@ -1659,9 +1661,11 @@ for (const live of [false, true]) test(`passive Orders monitors 30 minutes, paus
     await expect(page.getByText("Monitoring paused")).toBeVisible();
     await page.getByText("Return to board").click();
     await expect(status).toBeVisible();
+    const closed = Promise.withResolvers()
+    await page.exposeFunction("staffClosed", closed.resolve)
     authorized = false;
     await page.clock.fastForward(61000);
-    await expect.poll(() => page.evaluate(() => window.staffStats.closed)).toBe(3);
+    assert.equal(await closed.promise, 3);
   }
   isolated.assertIsolated();
 });
@@ -1767,17 +1771,30 @@ test("staff quick availability sends only one dish and the saved revision", asyn
 });
 
 test("availability rejection keeps the customer's round and shows actionable feedback", async ({ isolated }) => {
-  const token = "D".repeat(43);
-  await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
+  const page = await isolated.context.newPage();
+  let posts = 0;
+  await page.route("**/api/dine-in/context", route => route.fulfill({
     json: { state: "owner", orderingEnabled: true, claim: "b".repeat(64) },
   }));
-  isolated.setResponder(() => ({ status: 400, body: { code: "invalid_selection" } }));
-  const page = await newPage(isolated, token);
-  await openCheckout(page, { addItem: true });
-  await page.getByRole("button", { name: "Place dine-in order" }).click();
+  await page.route("**/api/dine-in/orders", route => {
+    posts++;
+    return route.fulfill({status:400,json:{code:"invalid_selection"}});
+  });
+  await page.goto("/t/" + tokenA);
+  await page.getByRole("button",{name:"Add Synthetic sandwich",exact:true}).click();
+  const open = page.getByRole("button",{name:/View order/i}).last();
+  await open.click();
+  const submit = page.getByRole("button", {name:"Place dine-in order"});
+  await submit.click();
   await expect(page.getByText(/A dish or option may no longer be available/)).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
-  assert.equal((await readPrimary(page, token)).payloadJson, isolated.requests[0].body);
+  await expect(page.getByRole("dialog")).toContainText("Synthetic sandwich");
+  assert.equal(await readPrimary(page,tokenA),null);
+  await page.reload();
+  await open.click();
+  await expect(page.getByRole("dialog")).toContainText("Synthetic sandwich");
+  await expect(submit).toBeEnabled();
+  assert.equal(await readPrimary(page,tokenA),null);
+  assert.equal(posts,1);
   isolated.assertIsolated();
 });
 
@@ -2148,7 +2165,8 @@ test("an occupied replacement table stays read-only on Order Again", async ({iso
   await expect(b.getByRole("dialog")).toHaveCount(0);
   await openCheckout(b);
   await expect(b.getByText(/Another device is managing/)).toBeVisible();
-  await expect(b.getByRole("button",{name:/Retry/})).toBeDisabled();
+  await expect(b.getByRole("button",{name:"Check ordering access"})).toBeEnabled();
+  await expect(b.getByRole("button",{name:/Retry|Place dine-in order/})).toHaveCount(0);
   assert.deepEqual(await readPrimary(a,token),saved);
   assert.equal(isolated.requests.length,1);
   isolated.assertIsolated();
@@ -2551,6 +2569,12 @@ test("generated and rotated QR values survive narrow layouts, copy, print and do
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
+  const lastLink = page.getByRole("textbox", {name: /Last link shown here/});
+  await expect(lastLink).toHaveValue(rotated);
+  await page.evaluate(tableId => window.dispatchEvent(new StorageEvent("storage", {
+    key:"thehood:table-qr-pending-rotation:v1", newValue:JSON.stringify({tableId}),
+  })), table.id);
+  await expect(lastLink).toHaveCount(0);
   isolated.assertIsolated();
 });
 
@@ -2679,7 +2703,7 @@ async function workspace(isolated, language = "en") {
           json: {
             serverTime: start + 2700000,
             nextCursor: null,
-            tables: tables.map((t) => ({ ...t, tableId: t.id })),
+            tables: tables.filter(t => t.isActive || t.occupied).map((t) => ({ ...t, tableId: t.id })),
           },
         }),
   );
@@ -2734,6 +2758,532 @@ async function workspace(isolated, language = "en") {
     });
   });
   return { page, state, tables };
+}
+
+test("service can still read occupied tables from an older server", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  const queries = []
+  await page.route("**/api/admin/tables/overview*", route => {
+    const params = new URL(route.request().url()).searchParams
+    queries.push(params.has("service"))
+    return params.has("service") ? route.fulfill({status:400,json:{}}) :
+      route.fulfill({json:{tables:[{...tables[0],tableId:tables[0].id}],serverTime:Date.now(),nextCursor:null}})
+  })
+  await page.goto("/staff/tables")
+  await expect(page.locator("[data-service-table]")).toHaveCount(1)
+  // Strict Mode may cancel an initial read before handling its 400.
+  assert.equal(queries[0], true)
+  assert.equal(queries.at(-1), false)
+  const before = queries.length
+  tables[0].label = "Legacy refreshed"
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  await expect(page.locator("[data-service-table]")).toContainText("Legacy refreshed")
+  assert.deepEqual(queries.slice(before), [true, false])
+  isolated.assertIsolated()
+})
+
+test("service upgrade replaces legacy pagination and rejects delayed fallback", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  Object.assign(tables[5],{occupied:false,visitId:null})
+  const queries = []
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  let upgraded = false, hold = false
+  await page.route("**/api/admin/tables/overview*", async route => {
+    const params = new URL(route.request().url()).searchParams
+    const modern = params.has("service")
+    const cursor = params.get("cursor")
+    queries.push([modern,cursor])
+    if (modern && !upgraded) return route.fulfill({status:400,json:{}})
+    if (!modern && hold) {
+      arrived.resolve()
+      await release.promise
+    }
+    const row = tables[modern ? 0 : cursor ? 1 : 5]
+    return route.fulfill({json:{serverTime:Date.now(),tables:[{...row,tableId:row.id}],
+      nextCursor: modern || cursor ? null : "legacy"}})
+  })
+  await page.goto("/staff/tables")
+  const rows = page.locator("[data-service-table]")
+  const next = page.getByRole("button",{name:"Next",exact:true})
+  await expect(rows).toContainText("Table 10")
+  await next.click()
+  await expect(rows).toContainText("Table 6")
+  assert.deepEqual(queries.at(-1),[false,"legacy"])
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("online")))
+  hold = true
+  await refresh()
+  await arrived.promise
+  upgraded = true
+  try {
+    await page.getByRole("button",{name:"Previous",exact:true}).click()
+    await expect(rows).toContainText("Table 5")
+    assert.deepEqual(queries.at(-1),[true,null])
+  } finally { release.resolve() }
+  await expect(next).toHaveCount(0)
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText("Table 5")
+  isolated.assertIsolated()
+})
+
+for (const status of [401,403,429,500,"offline"]) test("service errors never downgrade " + status, async ({ isolated }) => {
+  const {page} = await workspace(isolated)
+  const queries = []
+  await page.route("**/api/admin/tables/overview*", route => {
+    queries.push(new URL(route.request().url()).searchParams.get("service"))
+    return status === "offline" ? route.abort() : route.fulfill({status,json:{}})
+  })
+  await page.goto("/staff/tables")
+  await expect(page.getByRole("alert").filter({has:page.getByRole("button")} ).first()).toBeVisible()
+  assert.ok(queries.length && queries.every(value => value === "1"))
+  isolated.assertIsolated()
+})
+
+test("a late fallback clears stale service cursors before loading legacy page one", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  const legacy = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  let rollback = false
+  await page.route("**/api/admin/tables/overview*", async route => {
+    const params = new URL(route.request().url()).searchParams
+    if (rollback && params.has("service")) return route.fulfill({status:400,json:{}})
+    if (!params.has("service")) {
+      legacy.resolve(params.get("cursor"))
+      await release.promise
+    }
+    const table = tables[params.has("cursor") ? 1 : 0]
+    return route.fulfill({json:{tables:[{...table,tableId:table.id}],serverTime:Date.now(),nextCursor:"next"}})
+  })
+  await page.goto("/staff/tables")
+  const next = page.getByRole("button", {name:"Next", exact:true})
+  await next.click()
+  await expect(page.locator("[data-service-table]")).toContainText("Table 6")
+  rollback = true
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  try {
+    assert.equal(await legacy.promise, null)
+    await expect(next).toHaveCount(0)
+    await expect(page.locator("[data-service-table]")).toHaveCount(0)
+  } finally { release.resolve() }
+  await expect(page.locator("[data-service-table]")).toContainText("Table 5")
+  isolated.assertIsolated()
+})
+
+test("a delayed sibling refresh cannot erase a new table", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const added = {...tables[0],id:"00000000-0000-4000-8000-000000000099",label:"Patio"}
+  await page.goto("/staff/tables?manage=1")
+  await page.getByRole("textbox",{name:"Table label"}).fill(added.label)
+  const create = page.getByRole("button",{name:"Add table"})
+  await expect(create).toBeEnabled()
+  let reads = 0
+  await page.route("**/api/admin/tables",async route => {
+    if (route.request().method() === "POST")
+      return route.fulfill({json:{table:added,url:baseURL + "/t/patio"}})
+    if (++reads === 1) {
+      arrived.resolve()
+      await release.promise
+      return route.fulfill({json:{tables}})
+    }
+    return route.fulfill({json:{tables:[...tables,added]}})
+  })
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", {
+    key:"thehood:table-qr-pending-rotation:v1",newValue:null,
+  })))
+  await arrived.promise
+  await create.click()
+  await expect(page.locator("[data-table-qr-code] svg")).toBeVisible()
+  await page.getByRole("tab",{name:"Saved tables"}).click()
+  const patio = page.locator("article input[maxlength='40']")
+  const active = tables.filter(row => row.qrStatus === "active")
+  await expect(patio).toHaveCount(active.length + 1)
+  await expect(page.locator('article input[value="Patio"]')).toHaveCount(1)
+  release.resolve()
+  await expect.poll(() => reads).toBeGreaterThan(1)
+  await expect(page.locator('article input[value="Patio"]')).toHaveCount(1)
+  isolated.assertIsolated()
+})
+
+test("a sibling rotation invalidates an in-flight QR recovery", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  tables[0].qrVersion = 2
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const retired = baseURL + "/t/retired"
+  await page.route("**/api/admin/tables/*/recover",async route => {
+    arrived.resolve()
+    await release.promise
+    return route.fulfill({json:{url:retired,qrVersion:2}})
+  })
+  await page.goto("/staff/tables?manage=1")
+  await page.getByRole("tab",{name:"Saved tables"}).click()
+  const recover = page.getByRole("button",{name:"Recover current QR"})
+  await recover.click()
+  await arrived.promise
+  await page.evaluate(tableId => window.dispatchEvent(new StorageEvent("storage", {
+    key:"thehood:table-qr-pending-rotation:v1",newValue:JSON.stringify({tableId}),
+  })),tables[0].id)
+  release.resolve()
+  await expect(recover).toBeEnabled()
+  await expect(page.getByText(retired,{exact:true})).toHaveCount(0)
+  await expect(page.locator("[data-table-qr-code]")).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
+test("settlement reload while confirming keeps the same attempt across staff turnover", async ({isolated,browser}) => {
+  const peer = await createBrowserSession(browser)
+  try {
+    const a = await workspace(isolated)
+    const b = await workspace(peer)
+    const posts = []
+    const entered = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    const sheet = page => page.locator('[data-slot="sheet-content"]')
+    const open = async page => {
+      await page.goto("/staff/tables")
+      await page.locator("[data-service-table]").first().click()
+    }
+    await a.page.route("**/api/admin/settlement", async route => {
+      const request = route.request()
+      posts.push([request.headers()["idempotency-key"],request.postData()])
+      if (posts.length === 1) {
+        entered.resolve()
+        await release.promise
+      }
+      return route.fulfill({json:{resourceId:secondOrderId}})
+    })
+    await Promise.all([open(a.page),open(b.page)])
+    await sheet(a.page).getByRole("button",{name:"Card", exact:true}).click()
+    await confirmAction(a.page)
+    await entered.promise
+    await a.page.reload()
+    release.resolve()
+    await a.page.locator("[data-service-table]").first().click()
+    await sheet(a.page).getByRole("button",{name:"Retry confirmation"}).click()
+    await expect(sheet(a.page).getByText("Session closed")).toBeVisible()
+    assert.equal(posts.length,2)
+    assert.ok(posts[0][0])
+    assert.deepEqual(posts[0],posts[1])
+    b.tables[0].occupied = false
+    await b.page.evaluate(() => window.dispatchEvent(new Event("online")))
+    await expect(sheet(b.page).getByText(/The bill changed/)).toBeVisible()
+    await expect(sheet(b.page).getByRole("button",{name:"Card",exact:true})).toHaveCount(0)
+    assert.equal(b.state.posts.length,0)
+    peer.assertIsolated()
+    isolated.assertIsolated()
+  } finally { await peer.context.close() }
+})
+
+for (const method of ["Cash", "Card", "Other", "Close unpaid", "Close zero balance"]) {
+  test("open settlement turns over after " + method, async ({ isolated }) => {
+    const { page, tables, state } = await workspace(isolated)
+    const zero = method === "Close zero balance"
+    const index = zero ? 3 : 0
+    const table = tables[index]
+    const sheet = page.locator('[data-slot="sheet-content"]')
+    const button = name => sheet.getByRole("button", {name, exact:true})
+    const closed = sheet.getByText("Session closed")
+    const arrived = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    await page.route("**/api/admin/settlement", async route => {
+      state.posts.push(route.request().postDataJSON())
+      arrived.resolve()
+      await release.promise
+      table.occupied = false
+      return zero ? route.abort() : route.fulfill({json:{resourceId:secondOrderId}})
+    })
+    await page.route("**/api/admin/settlement?visitId=*", route => route.fulfill({json:{
+      visitId:secondOrderId,tableId:table.id,outcome:"zero",finalAmount:0,closedAt:Date.now(),
+    }}))
+    await page.goto("/staff/tables")
+    await page.locator("[data-service-table]").nth(index).click()
+    if (method === "Close unpaid") {
+      await sheet.locator("summary").filter({hasText:method}).click()
+      await expect(button(method)).toBeDisabled()
+      await sheet.getByLabel("Reason for unpaid departure").fill("Guest left")
+    }
+    await button(method).click()
+    await confirmAction(page)
+    await arrived.promise
+    const online = () => page.evaluate(() => window.dispatchEvent(new Event("online")))
+    const overview = page.waitForResponse(r => r.url().includes("/api/admin/tables/overview"))
+    await online()
+    await overview
+    release.resolve()
+    await expect(closed).toBeVisible()
+    for (let turn = 0; turn < 3; turn++) {
+      if (turn === 2) Object.assign(table,{occupied:true,visitId:firstOrderId,generation:"3",accepted:18750})
+      const polled = page.waitForResponse(r => r.url().includes("/api/admin/settlement?tableId="))
+      await online()
+      const response = await polled
+      assert.equal((await response.json())?.visitId ?? null, turn === 2 ? firstOrderId : null)
+      if (turn < 2) {
+        await expect(closed).toBeVisible()
+        await expect(sheet.getByText(secondOrderId.slice(0,8),{exact:true})).toBeVisible()
+      }
+    }
+    await expect(closed).toHaveCount(0)
+    await expect(sheet.locator("strong .money")).toContainText("18.750")
+    for (const name of ["Cash","Card","Other"]) await expect(button(name)).toBeEnabled()
+    assert.equal(state.posts.length,1)
+    assert.equal(state.posts[0].visitId,secondOrderId)
+    assert.equal(state.posts[0].amount,zero ? 0 : 12500)
+    isolated.assertIsolated()
+  })
+}
+
+test("verified zero receipt survives polling until the next party", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  const table = tables[3]
+  await page.clock.install()
+  let submissions = 0
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  await page.route("**/api/admin/settlement",async route => {
+    submissions++
+    arrived.resolve()
+    await release.promise
+    return route.fulfill({json:{resourceId:secondOrderId}})
+  })
+  await page.route("**/api/admin/settlement?visitId=*",route => route.fulfill({json:{
+    visitId:secondOrderId,tableId:table.id,outcome:"zero",finalAmount:0,closedAt:Date.now(),
+  }}))
+  await page.goto("/staff/tables")
+  const card = page.locator("[data-service-table]").nth(3)
+  const sheet = page.locator('[data-slot="sheet-content"]')
+  await card.click()
+  await sheet.getByRole("button",{name:"Close zero balance"}).click()
+  await confirmAction(page)
+  await arrived.promise
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+  table.occupied = false
+  const finished = page.waitForResponse(r => r.url().endsWith("/api/admin/settlement"))
+  release.resolve()
+  await (await finished).finished()
+  await card.click()
+  const closed = sheet.getByText("Session closed")
+  await expect(closed).toBeVisible()
+  const poll = async () => {
+    const response = page.waitForResponse(r => r.url().includes("/api/admin/settlement?tableId="))
+    await page.evaluate(() => window.dispatchEvent(new Event("online")))
+    await (await response).finished()
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  }
+  await poll()
+  await expect(closed).toBeVisible()
+  await expect(sheet.getByText(secondOrderId.slice(0,8),{exact:true})).toBeVisible()
+  const receipt = sheet.getByText(secondOrderId.slice(0,8),{exact:true})
+  const pattern = "**/api/admin/settlement?tableId=*"
+  for (const failure of [500,503,"failed","timedout","internetdisconnected"]) {
+    const failed = typeof failure === "string"
+    await page.route(pattern, r => failed ? r.abort(failure) : r.fulfill({status:failure,json:{}}), {times:1})
+    if (failed) {
+      const aborted = page.waitForEvent("requestfailed", r => r.url().includes("/api/admin/settlement?tableId="))
+      await page.evaluate(() => window.dispatchEvent(new Event("online")))
+      await aborted
+    } else await poll()
+    await expect(sheet.locator('[role="status"].bg-admin-error-bg')).toBeVisible()
+    assert.equal(await closed.isVisible(),true)
+    assert.equal(await receipt.isVisible(),true)
+    const resumed = page.waitForResponse(r => r.url().includes("/api/admin/settlement?tableId="))
+    await page.clock.fastForward(6001)
+    await resumed
+    await expect(sheet.locator('[role="status"].bg-admin-error-bg')).toHaveCount(0)
+    await expect(receipt).toBeVisible()
+  }
+  Object.assign(table,{occupied:true,visitId:firstOrderId,accepted:12500})
+  await poll()
+  await expect(receipt).toHaveCount(0)
+  for (const method of ["Cash","Card","Other"])
+    await expect(sheet.getByRole("button",{name:method,exact:true})).toBeEnabled()
+  assert.equal(submissions,1)
+  await expect(sheet.getByRole("button",{name:"Cash",exact:true})).toBeVisible()
+  await expect(closed).toHaveCount(0)
+  isolated.assertIsolated()
+})
+
+for (const failure of [401,403,"scope"]) test("settlement receipt clears on access change " + failure, async ({isolated}) => {
+  const {page,tables,state} = await workspace(isolated)
+  await page.goto("/staff/tables")
+  await page.locator("[data-service-table]").first().click()
+  const sheet = page.locator('[data-slot="sheet-content"]')
+  await sheet.getByRole("button",{name:"Cash",exact:true}).click()
+  await confirmAction(page)
+  const closed = sheet.getByText("Session closed")
+  await expect(closed).toBeVisible()
+  tables[0].occupied = false
+  await page.route("**/api/admin/settlement?tableId=*", r => r.fulfill(failure === "scope"
+    ? {headers:recoveryHeaders(8),json:null} : {status:failure,json:{}}))
+  await page.evaluate(() => window.dispatchEvent(new Event("online")))
+  await expect(sheet.locator('[role="status"].bg-admin-error-bg')).toBeVisible()
+  await expect(closed).toHaveCount(0)
+  await expect(sheet.getByText(secondOrderId.slice(0,8),{exact:true})).toHaveCount(0)
+  assert.equal(state.posts.length,1)
+  isolated.assertIsolated()
+})
+
+for (const outcome of ["rename","rotation rename","rotate","inactive","deleted","missing"]) test("pending QR snapshot " + outcome, async ({ isolated }) => {
+  const {page,tables} = await workspace(isolated)
+  const row = tables[0]
+  row.qrVersion = 2
+  const url = baseURL + "/t/" + tokenA
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const rotating = outcome === "rotation rename"
+  const version = rotating ? 3 : 2
+  await page.route("**/api/admin/tables/*/" + (rotating ? "rotate" : "recover"), async route => {
+    arrived.resolve()
+    await release.promise
+    return route.fulfill({json:{url,qrVersion:version,recovered:!rotating}})
+  })
+  await page.goto("/staff/tables?manage=1")
+  await page.getByRole("tab",{name:"Saved tables"}).click()
+  const labels = page.locator("article input[maxlength='40']")
+  await labels.nth(1).fill("Unrelated draft")
+  if (rotating) page.once("dialog", dialog => dialog.accept())
+  await page.getByRole("button",{name:rotating ? "Rotate QR code" : "Recover current QR"}).first().click()
+  await arrived.promise
+  const peer = await isolated.context.newPage()
+  await peer.route("**/storage-peer", route => route.fulfill({contentType:"text/html",body:"<title>Peer</title>"}))
+  await peer.goto("/storage-peer")
+  const sync = () => peer.evaluate(tableId => {
+    const key = "thehood:table-qr-pending-rotation:v1"
+    localStorage.setItem(key, JSON.stringify({tableId}))
+    localStorage.removeItem(key)
+  },tables.at(-1).id)
+  if (rotating) row.qrVersion = version
+  row.label = "Patio"
+  await sync()
+  await expect(labels.first()).toHaveValue("Patio")
+  row.label = "West Patio"
+  if (outcome === "rotate") row.qrVersion++
+  if (outcome === "inactive" || outcome === "deleted") Object.assign(row,{isActive:false,qrStatus:outcome})
+  if (outcome === "missing") tables.shift()
+  await sync()
+  const visible = ["rename","rotate","rotation rename"].includes(outcome)
+  await expect(labels.first()).toHaveValue(visible ? "West Patio" : "Unrelated draft")
+  release.resolve()
+  if (!outcome.endsWith("rename")) await expect(page.getByRole("button",{name:"Deactivate",exact:true}).first()).toBeEnabled()
+  const drawer = page.getByRole("dialog")
+  if (outcome.endsWith("rename")) {
+    await expect(drawer.locator("#table-qr-url")).toHaveValue(url)
+    await expect(drawer.locator("h2").last()).toHaveText(row.label)
+    const download = page.waitForEvent("download")
+    await drawer.getByRole("button",{name:"Download QR"}).click()
+    assert.equal((await download).suggestedFilename(),"west-patio-qr.svg")
+    await page.keyboard.press("Escape")
+    await expect(labels.nth(1)).toHaveValue("Unrelated draft")
+    await expect(page.locator("article").first().locator("bdi")).toHaveText(String(version))
+    await page.getByRole("tab").first().click()
+    await expect(page.locator("[data-table-qr-card] h3")).toHaveText(row.label)
+  } else {
+    await expect(drawer).toHaveCount(0)
+    await expect(page.locator("article input[readonly]")).toHaveCount(0)
+    await page.getByRole("tab").first().click()
+    await expect(page.locator("[data-table-qr-code]")).toHaveCount(0)
+  }
+  isolated.assertIsolated()
+})
+
+test("retained QR follows authoritative rename until deactivation", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  const row = tables[0]
+  row.qrVersion = 2
+  const url = baseURL + "/t/" + tokenA
+  let recoveries = 0
+  await page.route("**/api/admin/tables/*/recover", route => {
+    recoveries++
+    return route.fulfill({json:{url,qrVersion:2}})
+  })
+  await page.goto("/staff/tables?manage=1")
+  const saved = page.getByRole("tab",{name:"Saved tables"})
+  await saved.click()
+  const labels = page.locator("article input[maxlength='40']")
+  await labels.nth(1).fill("My draft")
+  await page.getByRole("button",{name:"Recover current QR"}).click()
+  const drawer = page.getByRole("dialog")
+  await expect(drawer.locator("#table-qr-url")).toHaveValue(url)
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", {
+    key:"thehood:table-qr-pending-rotation:v1",newValue:null,
+  })))
+  row.label = "West Patio"
+  await refresh()
+  await expect(labels.first()).toHaveValue(row.label)
+  await expect(drawer.locator("h2").last()).toHaveText(row.label)
+  await expect(drawer.locator("#table-qr-url")).toHaveValue(url)
+  const download = page.waitForEvent("download")
+  await drawer.getByRole("button",{name:"Download QR"}).click()
+  assert.equal((await download).suggestedFilename(),"west-patio-qr.svg")
+  await page.keyboard.press("Escape")
+  await expect(drawer).toBeHidden()
+  await expect(labels.nth(1)).toHaveValue("My draft")
+  const card = page.locator("article").first()
+  await expect(card.locator("input[readonly]")).toHaveValue(url)
+  await expect(card.locator("bdi")).toHaveText("2")
+  await page.getByRole("tab").first().click()
+  await expect(page.locator("[data-table-qr-card] h3")).toHaveText(row.label)
+  Object.assign(row,{qrStatus:"inactive",isActive:false})
+  await refresh()
+  await expect(page.locator("[data-table-qr-code]")).toHaveCount(0)
+  await expect(page.getByText(url,{exact:true})).toHaveCount(0)
+  assert.equal(recoveries,1)
+  isolated.assertIsolated()
+})
+
+test("cross-tab QR refresh keeps edits but updates clean and new labels", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  await page.goto("/staff/tables?manage=1")
+  await page.getByRole("tab", {name:"Saved tables"}).click()
+  const inputs = page.locator("article input[maxlength='40']")
+  await inputs.first().fill("Patio draft")
+  await page.route("**/api/admin/tables", route => route.fulfill({json:{tables:[
+    tables[0], {...tables[1],label:"Renamed"}, {...tables[2],label:"New table",id:"00000000-0000-4000-8000-000000000099"},
+  ]}}))
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", {
+    key:"thehood:table-qr-pending-rotation:v1",newValue:null,
+  })))
+  await expect(inputs).toHaveCount(3)
+  await expect(inputs.nth(1)).toHaveValue("Renamed")
+  await expect(inputs.nth(2)).toHaveValue("New table")
+  await expect(inputs.first()).toHaveValue("Patio draft")
+  isolated.assertIsolated()
+})
+
+for (const status of [200, 409]) {
+  test("dismissed settlement keeps its attempt after late " + status, async ({ isolated }) => {
+    const { page } = await workspace(isolated)
+    const arrived = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    const posts = []
+    await page.route("**/api/admin/settlement", async route => {
+      const request = route.request()
+      posts.push([request.headers()["idempotency-key"], request.postData()])
+      arrived.resolve()
+      await release.promise
+      return route.fulfill({status,json:{resourceId:secondOrderId}})
+    })
+    await page.goto("/staff/tables")
+    const first = page.locator("[data-service-table]").first()
+    const sheet = page.locator('[data-slot="sheet-content"]')
+    await first.click()
+    await sheet.getByRole("button",{name:"Cash",exact:true}).click()
+    await confirmAction(page)
+    await arrived.promise
+    await page.keyboard.press("Escape")
+    await expect(sheet).toHaveCount(0)
+    const finished = page.waitForResponse(r => r.url().endsWith("/api/admin/settlement") && r.request().method() === "POST")
+    release.resolve()
+    await (await finished).finished()
+    await first.click()
+    await sheet.getByRole("button",{name:"Retry confirmation"}).click()
+    await expect(sheet.getByText(status === 200 ? "Session closed" : /The bill changed/)).toBeVisible()
+    assert.equal(posts.length,2)
+    assert.deepEqual(posts[1],posts[0])
+    isolated.assertIsolated()
+  })
 }
 
 function mockTables(page, ids) {
@@ -2815,7 +3365,12 @@ test("Workspace responsive service, bill and safe keyboard confirmation", async 
 });
 
 test("Workspace recovery, blocking work, reset and overview interruption", async ({ isolated }) => {
-  const { page, state } = await workspace(isolated);
+  const { page, state, tables } = await workspace(isolated);
+  const occupied = tables.find(t => t.qrStatus === "inactive");
+  Object.assign(occupied, { occupied: true, visitId: secondOrderId });
+  const deleted = tables.find(t => !t.occupied && t.label === "12");
+  Object.assign(deleted, { qrStatus: "deleted", isActive: false });
+  const service = tables.filter(t => t.isActive || t.occupied);
   await page.setViewportSize({ width: 375, height: 820 });
   await page.goto("/staff/tables");
   const cards = page.locator("[data-service-table]");
@@ -2824,6 +3379,9 @@ test("Workspace recovery, blocking work, reset and overview interruption", async
     await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
   };
   const button = (name) => page.getByRole("button", { name, exact: true });
+  await expect(cards).toHaveCount(service.length);
+  await expect(cards.filter({hasText:"Table " + occupied.label})).toContainText("Occupied");
+  await expect(cards.filter({hasText:"Table " + deleted.label})).toHaveCount(0);
   await cards.nth(1).click();
   await expect(page.getByText("Table available")).toBeVisible();
   await close();
@@ -2857,16 +3415,23 @@ test("Workspace recovery, blocking work, reset and overview interruption", async
   state.fail = true;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByText(/may be out of date/)).toBeVisible();
-  await expect(cards).toHaveCount(9);
+  await expect(cards).toHaveCount(service.length);
   await page.reload();
   await expect(page.getByText("Table status unavailable")).toBeVisible();
   await expect(cards).toHaveCount(0);
   state.fail = false;
   await button("Retry loading").click();
-  await expect(cards).toHaveCount(9);
+  await expect(cards).toHaveCount(service.length);
   await page.getByRole("link", { name: "Manage", exact: true }).click();
   await page.getByRole("tab", { name: "Saved tables" }).click();
-  await expect(page.locator("article")).toHaveCount(9);
+  const rows = page.locator("article");
+  await expect(rows).toHaveCount(tables.filter(t => t.qrStatus === "active").length);
+  for (const table of tables)
+    await expect(rows.locator(`input[value="${table.label}"]`)).toHaveCount(table.isActive ? 1 : 0);
+  await page.getByRole("checkbox").check();
+  await expect(rows).toHaveCount(tables.length);
+  await expect(page.getByRole("button", {name:"Activate", exact:true})).toBeVisible();
+  await expect(page.getByRole("button", {name:"Generate new QR", exact:true})).toBeVisible();
   isolated.assertIsolated();
 });
 
@@ -5187,10 +5752,14 @@ test("E5 Arabic menu and categories", async ({ isolated }) => {
     await expect(page).toHaveURL(destination)
     await expect(shellLinks(page)).toHaveCount(5)
     {
-      await page.route("**/api/admin/tables", (r) => r.fulfill({ json: { tables: [] } }))
-      await page.goto("/admin/qr")
-      await expect(page).toHaveURL("/admin/tables?manage=1")
-      await expect(shellLinks(page).first()).toHaveAttribute("aria-current", "page")
+      // Start the compatibility redirect on a fresh page after login.
+      const qr = await page.context().newPage()
+      await qr.route("**/api/me", r => r.fulfill({json:{user:{name:"Staff"}}}))
+      await qr.route("**/api/admin/catalog", r => r.fulfill({json:{revision:0}}))
+      await qr.route("**/api/admin/tables", r => r.fulfill({json:{tables:[]}}))
+      await qr.goto("/admin/qr")
+      await expect(qr).toHaveURL("/admin/tables?manage=1")
+      await expect(shellLinks(qr).first()).toHaveAttribute("aria-current", "page")
     }
     isolated.assertIsolated()
   })
@@ -6152,7 +6721,7 @@ for (const stage of ["pending", "confirmed", "preparing", "completed"]) {
           page: 0, count: 1, requested: false,
           accepted: stage === "pending" ? 0 : 6500, pending: stage === "pending" ? 6500 : 0,
           rounds: [{
-            number: 1, time: cartReceipt.createdAt, status: stage, total: 6500,
+            number: 1, time: cartReceipt.createdAt, status: stage, total: 6500, trackingOrderId: firstOrderId,
             items: [{ name: "Iced latte", quantity: 1, total: 6500, unit: 6500, options: [] }],
           }],
         }
@@ -6160,9 +6729,30 @@ for (const stage of ["pending", "confirmed", "preparing", "completed"]) {
       await route.fulfill({ status: 201, json: { ...cartReceipt, orderId: posts.length === 1 ? firstOrderId : secondOrderId } })
     })
     await submit.click()
-    await dialog.getByRole("button", { name: "Order something else" }).click()
+    // The owner context inserts navigation above both receipt actions.
+    // Let it arrive before clicking either target. Preparing tests early reload.
+    if (stage !== "preparing")
+      await expect(dialog.getByRole("button", { name: "Orders", exact: true })).toBeVisible()
+    if (stage === "confirmed") {
+      await dialog.getByRole("button", { name: "I saved the tracking link" }).click()
+      await expect(dialog.getByText(/Retry details were removed/)).toBeVisible()
+      await page.reload()
+    } else if (stage === "preparing") {
+      await expect(dialog.getByRole("heading", {name:"Order received"})).toBeVisible()
+      await page.reload()
+    } else {
+      await dialog.getByRole("button", { name: "Order something else" }).click()
+    }
     await expect(dialog).toBeHidden()
-    await page.locator("#menu article").filter({ hasText: "Orange cake" }).getByRole("button").last().click()
+    await page.locator("nav.fixed").getByRole("button", { name: "Orders", exact: true }).click()
+    await expect(dialog.getByRole("link", { name: "Track this order" })).toHaveAttribute("href", "/track/" + firstOrderId)
+    await page.keyboard.press("Escape")
+    await expect(dialog).toBeHidden()
+    const addCake = page.locator("#menu article").filter({ hasText: "Orange cake" })
+      .getByRole("button", { name: "Add Orange cake", exact: true })
+    // Avoid a moving pointer target while WebKit restores scroll after the drawer closes.
+    await addCake.evaluate(button => button.scrollIntoView({ behavior: "instant", block: "center" }))
+    await addCake.click()
     await expect.poll(cart).toEqual([cartDish("dessert")])
     await page.reload()
     const draft = page.locator("nav.fixed button").first()
@@ -6346,6 +6936,10 @@ test("F2 lost receipt survives dismissal, reload and paused intake until exact e
   assert.equal((await readPrimary(page, tokenA)).state, "pending")
   assert.equal(receipts.size, 1)
   assert.equal(commands.length, 2)
+  access.orderingEnabled = true
+  await page.reload()
+  await expect.poll(() => readPrimary(page, tokenA)).toBeNull()
+  assert.equal(commands.length, 2)
   isolated.assertIsolated()
 })
 
@@ -6374,7 +6968,42 @@ test("F2 removed product, sold out and missing option block checkout without los
   assert.deepEqual(await cart(), [cartDish("toast")])
   isolated.assertIsolated()
 })
-test("F2 fresh catalog revalues an editable selection but a frozen retry never borrows new prices", async ({
+for (const failures of [1, 2]) test("refused draft survives cleanup failures x" + failures, async ({ isolated }) => {
+  const { page, dialog, submit } = await cartFixture(isolated)
+  await page.route("**/api/dine-in/orders", route => route.fulfill({status:400,json:{code:"invalid_selection"}}))
+  await page.evaluate(remaining => {
+    const remove = Storage.prototype.removeItem
+    Storage.prototype.removeItem = function(key) {
+      if (key.startsWith("tabletap:dine-in-pending:v2:")) {
+        if (--remaining === 0) Storage.prototype.removeItem = remove
+        window.interruptedCleanup = true
+        throw new DOMException("Transient removal failure", "UnknownError")
+      }
+      return remove.call(this,key)
+    }
+  }, failures)
+  const name = dialog.getByLabel(/Your name/i)
+  const notes = dialog.getByLabel(/Anything we should know/i)
+  await name.fill("Guest")
+  await notes.fill("No onions")
+  await submit.click()
+  await expect(dialog.getByText(/A dish or option may no longer be available/)).toBeVisible()
+  assert.equal(await page.evaluate(() => window.interruptedCleanup), true)
+  if (failures === 2) {
+    const check = dialog.getByRole("button", {name:"Check saved attempt again"})
+    await expect(check).toBeVisible()
+    await expect(submit).toHaveCount(0)
+    await check.click()
+    await expect(check).toHaveCount(0)
+    await expect(dialog.getByText(/A dish or option may no longer be available/)).toBeVisible()
+  }
+  await expect(name).toHaveValue("Guest")
+  await expect(notes).toHaveValue("No onions")
+  await expect(submit).toBeEnabled()
+  isolated.assertIsolated()
+})
+
+test("F2 a refused order stays editable and refresh preserves guest fields", async ({
   isolated,
 }) => {
   const { dialog, page, submit, trigger, retry, cart } = await cartFixture(isolated, [pair[1]])
@@ -6395,14 +7024,22 @@ test("F2 fresh catalog revalues an editable selection but a frozen retry never b
       json: { code: sent.length === 1 ? "catalog_not_reviewed" : "invalid_request" },
     })
   })
+  const name = dialog.getByLabel(/Your name/i)
+  const notes = dialog.getByLabel(/Anything we should know/i)
+  await name.fill("Guest")
+  await notes.fill("No onions")
   await submit.click()
   await expect(dialog.getByText(/menu is not ready/)).toBeVisible()
-  await menu("normal")
+  await page.route("**/api/catalog", route => route.fulfill({json: discoveryCatalog("normal")}))
+  await dialog.getByRole("button", { name: /Refresh menu/ }).click()
   await expect(dialog.getByText("Olive bread")).toBeVisible()
-  await expect(dialog.getByText(/TND/)).toHaveCount(0)
+  await expect(dialog.locator("[data-cart-total]")).toContainText("25.500")
+  await expect(name).toHaveValue("Guest")
+  await expect(notes).toHaveValue("No onions")
   assert.equal(sent.length, 1)
-  await retry.click()
-  await dialog.getByRole("button", { name: /Edit the rejected/ }).click()
+  await expect(retry).toHaveCount(0)
+  await submit.click()
+  await expect(dialog.getByText(/A dish or option may no longer be available/)).toBeVisible()
   await expect(submit).toBeEnabled()
   assert.ok(sent.length === 2 && sent[0] === sent[1])
   assert.deepEqual(await cart(), [pair[1]])
@@ -6857,6 +7494,8 @@ test("F2 review navigation while a cart edit waits for another tab", async ({ is
 
 
 
+const visitHeader = "x-clickmenu-visit"
+const initialVisit = "1".repeat(64)
 function visitFixture(count = 12) {
   const rounds = Array.from({ length: count }, (_, i) => {
     const status = ["pending", "confirmed", "preparing", "completed", "rejected", "cancelled"][i % 6]
@@ -6893,6 +7532,7 @@ async function visitPage(isolated, v, lang = "en", width = 375, height = 820) {
     if (v.fail) return r.fulfill({ status: 503, json: {} })
     const { state, claim, orderingEnabled, accepted, pending, requested, rounds } = v
     return r.fulfill({
+      headers: { [visitHeader]: v.visitTag ?? initialVisit },
       json: {
         state,
         orderingEnabled,
@@ -7749,14 +8389,14 @@ test("F3 overlap external bill request leaves shared cooldown understandable", a
   counts(1, 2)
 })
 
-async function receiptTransfer(isolated, close, lang = "en", width = 375) {
+async function receiptTransfer(isolated, close, lang = "en", width = 375, sibling) {
   const v = visitFixture(1)
   const { page, dialog, items } = await visitPage(isolated, v, lang, width, 820)
   await freezeVisit(page)
   const posts = []
   await page.route("**/api/dine-in/orders", (r) => {
     posts.push(r.request().method())
-    return r.fulfill({ status: 201, json: cartReceipt })
+    return r.fulfill({ status: 201, headers: { [visitHeader]: initialVisit }, json: cartReceipt })
   })
   const nav = page.locator("nav.fixed button")
   await expect(nav).toHaveCount(3)
@@ -7767,11 +8407,16 @@ async function receiptTransfer(isolated, close, lang = "en", width = 375) {
   const link = dialog.locator("a[href^='/track/']").first()
   await expect(link).toBeVisible()
   await expect(dialog.locator("nav button")).toHaveCount(3)
+  if (sibling?.ack) {
+    await visitButton(dialog,"I saved the tracking link").click()
+    await expect(dialog.getByText(/Retry details were removed/)).toBeVisible()
+  }
   if (close) {
     await page.keyboard.press("Escape")
     await page.clock.runFor(300)
     await expect(dialog).toBeHidden()
   }
+  if (sibling) await sibling.run(page)
   v.state = "other"
   const reads = v.reads.length
   await page.evaluate(() => {
@@ -7779,6 +8424,13 @@ async function receiptTransfer(isolated, close, lang = "en", width = 375) {
     window.dispatchEvent(new Event("online"))
   })
   await expect.poll(() => v.reads.length).toBe(reads + 1)
+  if (sibling?.expectHidden) {
+    await expect(nav).toHaveCount(2)
+    await nav.first().press("Enter")
+    await expect(dialog.locator("nav button")).toHaveCount(2)
+    await expect(dialog.locator("a[href*='/track/']")).toHaveCount(0)
+    return { v, page, dialog, link, posts, nav }
+  }
   await expect(nav).toHaveCount(3, { timeout: 2000 })
   await page.clock.fastForward(3100)
   if (close) {
@@ -7788,6 +8440,128 @@ async function receiptTransfer(isolated, close, lang = "en", width = 375) {
   await expect(link).toBeVisible()
   return { v, page, dialog, link, posts, nav }
 }
+
+for (const ack of [false,true]) test("sibling refusal preserves private receipt, acknowledged " + ack, async ({ isolated }) => {
+  let peer
+  let refusals = 0
+  const {dialog,link,posts,v,nav} = await receiptTransfer(isolated,true,"en",375,{
+    ack,
+    async run(page) {
+      await expect.poll(() => readPrimary(page,tokenA)).toBeNull()
+      await page.evaluate(() => {
+        window.slotChanges = []
+        window.addEventListener("storage", e => {
+          if (e.key?.startsWith("tabletap:dine-in-pending:v2:")) window.slotChanges.push(e.newValue ? JSON.parse(e.newValue).state : null)
+        })
+      })
+      peer = await discovery(isolated,"en",375,820,"normal","/browser-test/discovery")
+      await peer.page.route("**/api/dine-in/orders", route => {
+        refusals++
+        return route.fulfill({status:400,json:{code:"invalid_selection"}})
+      })
+      const cart = peer.page.locator("nav.fixed button").first()
+      await expect(cart).toBeVisible()
+      await peer.items.nth(1).getByRole("button").last().click()
+      await expect(cart).toContainText("(1)")
+      await cart.click()
+      await peer.dialog.locator("[data-cart-footer] button").last().click()
+      await expect(peer.dialog.getByText(/A dish or option may no longer be available/)).toBeVisible()
+      await expect.poll(() => page.evaluate(() => window.slotChanges)).toEqual(["pending","cleanup",null])
+      assert.equal(await readPrimary(page,tokenA),null)
+      await expect(peer.dialog.locator("a[href*='/track/']")).toHaveCount(0)
+    }
+  })
+  await expect(link).toBeVisible()
+  await peer.page.reload()
+  await expect(peer.page.locator("nav.fixed button")).toHaveCount(2)
+  await expect(peer.page.locator("a[href*='/track/']")).toHaveCount(0)
+  v.visitTag = "2".repeat(64)
+  v.rounds[0].time = cartReceipt.createdAt + 10000
+  await visitButton(dialog,"Orders").click()
+  await visitButton(dialog,"Refresh status").click()
+  await expect(nav).toHaveCount(2)
+  assert.equal(refusals,1)
+  assert.deepEqual(posts,["POST"])
+  isolated.assertIsolated()
+})
+
+for (const accepted of [false,true]) test("sibling replacement protects receipt and retry state, accepted " + accepted, async ({isolated}) => {
+  let attempts = 0
+  const {page,posts} = await receiptTransfer(isolated,true,"en",375,{
+    ack:true,
+    expectHidden:true,
+    async run(owner) {
+      await expect.poll(() => readPrimary(owner,tokenA)).toBeNull()
+      const peer = await discovery(isolated,"en",375,820,"normal","/browser-test/discovery")
+      await peer.page.route("**/api/dine-in/orders", route => {
+        attempts++
+        return accepted ? route.fulfill({status:201,json:{...cartReceipt,orderId:secondOrderId}}) : route.abort()
+      })
+      const cart = peer.page.locator("nav.fixed button").first()
+      await expect(cart).toBeVisible()
+      await peer.items.nth(1).getByRole("button").last().click()
+      await expect(cart).toContainText("(1)")
+      await cart.click()
+      await peer.dialog.locator("[data-cart-footer] button").last().click()
+      if (accepted) {
+        await expect(peer.dialog.getByRole("heading",{name:"Order received"})).toBeVisible()
+        await peer.page.keyboard.press("Escape")
+        await expect.poll(() => readPrimary(owner,tokenA)).toBeNull()
+      } else {
+        await expect(visitButton(peer.dialog,"Retry the same order")).toBeVisible()
+        await expect(visitButton(peer.dialog,"Place dine-in order")).toHaveCount(0)
+      }
+      await peer.page.close()
+    }
+  })
+  if (!accepted) assert.ok(await readPrimary(page,tokenA))
+  assert.equal(attempts,1)
+  assert.deepEqual(posts,["POST"])
+  isolated.assertIsolated()
+})
+
+test("successor visit retires private receipt on page two", async ({ isolated }) => {
+  const {v,dialog,nav,posts} = await receiptTransfer(isolated,true,"en",375,{ack:true,run:async () => {}})
+  await visitButton(dialog,"Orders").click()
+  v.rounds = visitFixture(12).rounds
+  await visitButton(dialog,"Refresh status").click()
+  await visitButton(dialog,"Later").click()
+  await expect(dialog.locator("article")).toHaveCount(2)
+  await expect(nav).toHaveCount(3)
+  v.visitTag = ""
+  await visitButton(dialog,"Refresh status").click()
+  await expect(nav).toHaveCount(2)
+  v.visitTag = initialVisit
+  await visitButton(dialog,"Refresh status").click()
+  await expect(nav).toHaveCount(3)
+  v.visitTag = "2".repeat(64)
+  v.rounds[10].items[0].name = "Successor"
+  await visitButton(dialog,"Refresh status").click()
+  await expect(dialog.locator("article").first()).toContainText("Successor")
+  assert.equal(v.reads.at(-1),1)
+  await expect(nav).toHaveCount(2)
+  await expect(dialog.locator("a,article button")).toHaveCount(0)
+  // Even an older snapshot cannot restore a retired shortcut.
+  v.visitTag = initialVisit
+  await visitButton(dialog,"Earlier").click()
+  await expect(dialog.locator("article")).toHaveCount(10)
+  await expect(nav).toHaveCount(2)
+  await expect(dialog.locator("a,article button")).toHaveCount(0)
+  assert.deepEqual(posts,["POST"])
+  isolated.assertIsolated()
+})
+
+test("a released private receipt expires when the next party replaces the bill", async ({ isolated }) => {
+  const {v,dialog,nav,posts} = await receiptTransfer(isolated,true)
+  v.visitTag = "2".repeat(64)
+  v.rounds[0].time = cartReceipt.createdAt + 10000
+  await visitButton(dialog,"Orders").click()
+  await visitButton(dialog,"Refresh status").click()
+  await expect(nav).toHaveCount(2)
+  await expect(dialog.locator("a[href*='/track/']")).toHaveCount(0)
+  assert.deepEqual(posts,["POST"])
+  isolated.assertIsolated()
+})
 
 for (const close of [true, false]) {
   test("F3 private transfer drawer closed " + close, async ({ isolated }) => {
@@ -7822,21 +8596,26 @@ for (const close of [true, false]) {
     await expect(visitButton(dialog, "Request bill")).toHaveCount(0)
     await expect(dialog).not.toContainText("Your unsent items")
     await visitButton(dialog, "Receipt").click()
-    await page.evaluate(() => {
-      const write = Storage.prototype.setItem
-      Storage.prototype.setItem = function (key, value) {
-        if (key.startsWith("tabletap:dine-in-pending:") && JSON.parse(value).state === "completed") {
-          Storage.prototype.setItem = write
-          throw new DOMException("blocked", "QuotaExceededError")
-        }
-        return write.call(this, key, value)
-      }
-    })
     const ack = visitButton(dialog, "I saved the tracking link")
+    if (!close) {
+      await page.evaluate(() => {
+        const write = Storage.prototype.setItem
+        Storage.prototype.setItem = function (key, value) {
+          if (key.startsWith("tabletap:dine-in-pending:") && JSON.parse(value).state === "completed") {
+            Storage.prototype.setItem = write
+            throw new DOMException("blocked", "QuotaExceededError")
+          }
+          return write.call(this, key, value)
+        }
+      })
+      await ack.click()
+      await expect(dialog.getByRole("alert")).toContainText("couldn’t record")
+      await expect(link).toBeVisible()
+    } else {
+      assert.equal(await readPrimary(page,tokenA),null)
+    }
     await ack.click()
-    await expect(dialog.getByRole("alert")).toContainText("couldn’t record")
-    await expect(link).toBeVisible()
-    await ack.click()
+    if (close) assert.equal(await readPrimary(page,tokenA),null)
     await expect(dialog.locator("nav button")).toHaveCount(2)
     await expect(link).toHaveCount(0)
     await expect(visitButton(dialog, "Bill")).toHaveAttribute("aria-current", "page")

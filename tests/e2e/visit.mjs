@@ -1,5 +1,5 @@
 import { expect as playwrightExpect } from "@playwright/test"
-import { createHash } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import { responseFor } from "./lifecycle.mjs"
 import path from "node:path"
 import assert from "node:assert/strict"
@@ -8,6 +8,7 @@ import assert from "node:assert/strict"
 const expect = playwrightExpect.configure({ timeout: 30000 })
 
 export async function visit({
+  realtime,
   browser,
   baseURL,
   pool,
@@ -50,8 +51,9 @@ export async function visit({
     })
     return page
   }
-  const customer = await open(),
-    staff = await open(true)
+  let customer = await open()
+  const staff = await open(true)
+  await realtime?.monitor(staff)
   const go = async (page, url) => {
     await page.goto(url, { waitUntil: "domcontentloaded" })
   }
@@ -210,7 +212,11 @@ export async function visit({
   await click(customer, /Cart/)
   await amount(dialog(customer), "4.200")
   await shot(customer, "09-second")
-  await click(customer, "Place dine-in order")
+  const received = await realtime?.nextTicket(staff, first[0].visit_id)
+  const order = await responseFor(customer, baseURL + "/api/dine-in/orders", () =>
+    click(customer, "Place dine-in order"))
+  const originalTag = await order.headerValue("x-clickmenu-visit")
+  assert.ok(/^[a-f0-9]{64}$/.test(originalTag))
   await expect(
     customer.getByRole("heading", { name: "Order received" })
   ).toBeVisible()
@@ -229,7 +235,8 @@ export async function visit({
       second[0].amount === teaPrice
   )
   step("Second ticket")
-  await go(staff, "/admin/orders")
+  if (received) await received()
+  else await go(staff, "/admin/orders")
   await amount(
     staff.getByRole("listitem").filter({ hasText: "Mint tea" }).first(),
     "4.200"
@@ -238,8 +245,20 @@ export async function visit({
   await click(staff, "Start preparing")
   await click(staff, "Mark as done")
   await expect(button(staff, "Mark as done")).toHaveCount(0)
+  // Park the submitting tab across settlement. A second tab on the same
+  // device observes payment, while the original misses the entire vacancy.
+  const parked = customer
+  await parked.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false })
+    dispatchEvent(new Event("offline"))
+  })
+  customer = await parked.context().newPage()
+  customer.on("request", req => {
+    if (req.method() === "POST") posts.push(new URL(req.url()).pathname)
+  })
   step("Request bill")
-  await go(customer, entry)
+  const bill = await responseFor(customer,baseURL + "/api/dine-in/context", () => go(customer, entry))
+  assert.ok(await bill.headerValue("x-clickmenu-visit") === originalTag)
   await click(customer, "Bill")
   await amount(dialog(customer), "23.200")
   await click(customer, "Request bill")
@@ -370,8 +389,62 @@ export async function visit({
   )
   assert.equal(count("/api/auth/login"), 1)
   assert.equal(count("/api/admin/operations"), 6)
+  step("Successor pagination")
+  const tag = await read.headerValue("x-clickmenu-visit")
+  assert.ok(/^[a-f0-9]{64}$/.test(tag) && tag !== originalTag)
+  // Retain the successor's browser cookies. All ten extra rounds use the
+  // isolated application endpoints, subject to normal ownership checks.
+  for (let i = 0; i < 10; i++) {
+    const context = await next.request.post("/api/dine-in/context", {
+      headers: { origin: baseURL }, data: { tableToken: table },
+    })
+    const { state, claim } = await context.json()
+    assert.ok(state === "owner" && claim)
+    const placed = await next.request.post("/api/dine-in/orders", {
+      headers: { origin: baseURL, "idempotency-key": randomBytes(32).toString("base64url") },
+      data: { tableToken: table, claim, notes: "Synthetic private marker",
+        items: [{ productId: "second-test-dish", quantity: 1, optionIds: [] }] },
+    })
+    assert.equal(placed.status(),201)
+    assert.ok(placed.headers()["x-clickmenu-visit"] === tag)
+  }
+  // Choose a non-first page for the first reconnect read. Do not intercept
+  // the response, alter the browser credentials or supply any ownership proof.
+  await parked.route("**/api/dine-in/context", route => route.continue({
+    postData: JSON.stringify({ ...route.request().postDataJSON(), page: 1 }),
+  }), { times: 1 })
+  const resumed = await responseFor(parked,baseURL + "/api/dine-in/context", () =>
+    parked.evaluate(() => {
+      delete navigator.onLine
+      dispatchEvent(new Event("online"))
+    }))
+  const successor = await resumed.json()
+  assert.ok(await resumed.headerValue("x-clickmenu-visit") === tag)
+  assert.ok(successor.state === "other" && !successor.claim && successor.session.page === 1 &&
+    successor.session.count === 11 && successor.session.rounds.length === 1 &&
+    !successor.session.rounds[0].cancel && !successor.session.rounds[0].trackingOrderId)
+  assert.ok(!JSON.stringify(successor).includes("Synthetic private marker"))
+  await expect(parked.locator("nav.fixed button")).toHaveCount(2)
+  await click(parked,"Orders")
+  await expect(dialog(parked).locator("article")).toHaveCount(1)
+  await expect(button(parked,/Cancel this order|Request bill|Cart|Receipt/)).toHaveCount(0)
+  await click(parked,"Earlier")
+  await expect(dialog(parked).locator("article")).toHaveCount(10)
+  await expect(dialog(parked).locator("a[href*='/track/'],article button")).toHaveCount(0)
+  await expect(parked.locator("nav.fixed button")).toHaveCount(2)
+  if (realtime && process.argv.includes("--expiry")) {
+    step("Staff grant lifetime")
+    const peer = await open(true)
+    await realtime.monitor(peer)
+    await go(peer, "/admin/login")
+    await peer.locator("input[type=password]").fill(password)
+    await responseFor(peer, baseURL + "/api/auth/login", () => click(peer, "Sign in"))
+    await peer.waitForURL("**/admin/tables")
+    await Promise.all([peer,staff].map(p => go(p,"/admin/orders")))
+    await realtime.expiry(staff,peer)
+  }
   console.log(
-    "Paid visit: 2 orders, 1 bill request, 1 card payment, 23200 millimes. Fresh visit: 1 pending order."
+    "Paid visit: 2 orders, 1 bill request, 1 card payment, 23200 millimes. Fresh visit: 11 pending orders across two pages."
   )
 }
 

@@ -21,6 +21,11 @@ function hash(...parts: string[]) {
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex")
 }
 
+// Equality marker only. Never accept it as an ordering or tracking proof.
+export function visitTag(visitId: string) {
+  return hash("clickmenu:receipt-visit:v1", visitId)
+}
+
 export function orderIntent(contentHash: string, qrHash: string, claim: string, digest: string) {
   return hash("claim", contentHash, qrHash, claim, digest)
 }

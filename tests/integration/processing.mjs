@@ -168,6 +168,8 @@ export async function checkProcessing({query, post: send, tables, race, staff, c
     assert.equal((await move(ticket,"cancelled",4,"  returned  ")).status, 200)
     assert.equal(await bill(),pendingBill+4)
     assert.equal((await read()).session.accepted, 0)
+    const cancelled = await listDineInOrderSummaries({limit:25,scope:"all",status:"cancelled",query:null,fromDate:null,toDate:null,cursor:null})
+    assert.equal(cancelled.orders.find(row => row.orderId === ticket).cancelReason, "returned")
     assert.equal(await count("activity_events WHERE reason='returned'"),1)
     assert.equal(await count("order_item_events WHERE reason='returned'"),2)
     await deferred(() => send(owner,{tableToken,claim,action:"request"},cookie),true)

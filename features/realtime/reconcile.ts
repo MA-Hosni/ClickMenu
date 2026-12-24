@@ -43,8 +43,9 @@ export function reconcile(read: () => Promise<number>, update: (live: boolean, l
     update(connected && !failures, last)
     const delay = failures
       ? Math.min(60000, 5000 * 2 ** Math.min(failures - 1, 4)) + Math.random() * 1000
+      // A subscribed socket does not prove that the server can publish.
       : connected
-        ? 60000
+        ? 10000
         : 5000
     // Invalidation bursts must not bypass failure backoff or a longer Retry-After.
     if (failures) retryAt = Math.max(retryAt, Date.now() + delay)

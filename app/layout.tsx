@@ -10,6 +10,11 @@ import { metadataOrigin } from "@/lib/metadata-origin"
 
 export const metadata: Metadata = {
   metadataBase: metadataOrigin(process.env),
+  verification: {
+    other: {
+      "strix-verification": "strix-verify-bfc595c3ee930d6ff6a8ad9ead2483cd",
+    },
+  },
 }
 
 export default async function RootLayout({

@@ -27,8 +27,8 @@ export default function RestaurantFooter({
   };
 
   return (
-    <footer className="bg-footer text-footer-foreground pt-10 pb-6.5 [@media(max-width:760px)]:pt-7.5 print:hidden">
-      <div className="flex justify-between items-center gap-7.5 w-[min(1320px,88%)] mx-auto [@media(max-width:1100px)]:w-[90%] [@media(max-width:760px)]:block">
+    <footer className="bg-footer text-footer-foreground py-6 print:hidden">
+      <div className="flex justify-between items-center gap-x-6 gap-y-2 w-[min(1320px,88%)] mx-auto [@media(max-width:1100px)]:w-[90%] flex-wrap">
         <Link
           className="inline-flex items-center min-h-11 gap-2.25 font-serif text-[1.875rem] min-w-0 max-w-full font-semibold tracking-[-0.04em] [@media(max-width:1100px)]:text-[1.625rem] [@media(max-width:760px)]:text-[1.375rem] [@media(max-width:760px)]:gap-0.5 [@media(min-width:0px)_and_(max-width:350px)]:text-[1.25rem] arabic:tracking-[normal] arabic:leading-[1.35]"
           href="/"
@@ -36,30 +36,27 @@ export default function RestaurantFooter({
           <RestaurantBrand />
           <span className="[overflow-wrap:anywhere]">{restaurantName}</span>
         </Link>
-        <div className="flex flex-wrap items-center gap-1 text-[0.8125rem] [@media(max-width:760px)]:mt-6.25 [@media(max-width:760px)]:gap-1">
+        <div className="flex flex-wrap items-center empty:hidden">
           {contactKeys.map(key => {
             const href = contactHref(key, settings[key] ?? "");
             if (!href) return null;
             return (
               <a key={key} href={href} aria-label={names[key]} title={names[key]}
                 target={key === "phone" ? undefined : "_blank"} rel="noopener noreferrer"
-                className="grid size-11 shrink-0 scroll-mb-28 place-items-center rounded-full hover:text-link-hover focus-visible:outline-2">
-                {key === "phone" ? <Phone size={20} aria-hidden="true" /> :
-                  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">{icons[key]}</svg>}
+                className="grid size-11 shrink-0 scroll-mb-28 place-items-center rounded-full hover:bg-footer-foreground/10 hover:text-link-hover focus-visible:outline-2">
+                {key === "phone" ? <Phone size={16} aria-hidden="true" /> :
+                  <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24">{icons[key]}</svg>}
               </a>
             );
           })}
-          <a
-            className="flex gap-1.25 items-center min-h-11 hover:text-link-hover"
-            href="/admin"
-          >
+        </div>
+        <div className="mt-2 flex basis-full flex-wrap items-center justify-between gap-x-4 border-t border-footer-foreground/20 pt-2 text-[0.8125rem]">
+          <span className="opacity-80">{t.powered}</span>
+          <a href="/admin" className="inline-flex min-h-11 items-center gap-1 font-medium hover:underline underline-offset-4 focus-visible:outline-2">
             {t.owner}
-            <ArrowUpRight size={14} />
+            <ArrowUpRight size={14} aria-hidden="true" className="rtl:-scale-x-100" />
           </a>
         </div>
-      </div>
-      <div className="flex justify-between gap-3.75 text-[0.8125rem] mt-9.5 opacity-75 w-[min(1320px,88%)] mx-auto [@media(max-width:1100px)]:w-[90%] [@media(max-width:760px)]:flex-col [@media(max-width:760px)]:gap-1.75 [@media(max-width:760px)]:mt-7">
-        <span>{t.powered} ↗</span>
       </div>
     </footer>
   );

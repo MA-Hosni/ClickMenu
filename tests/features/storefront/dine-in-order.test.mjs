@@ -106,6 +106,27 @@ it("consumes a confirmed round once without erasing later additions", async () =
   assert.equal((await loadDineInCart(storage, tokenA))[0].quantity, 3);
 });
 
+it("reload recognizes only the exact accepted round with recoverable tracking", async () => {
+  const storage = memoryStorage();
+  const fallback = memoryFallback();
+  const payload = { tableToken: tokenA, items: [{ productId: item.id, quantity: 1, optionIds: [] }] };
+  const op = createPendingDineInSubmission(createDineInIdempotencyKey(), payload);
+  const [line] = cartFromDineInPayload(payload);
+  await saveDineInCart(storage, tokenA, [line], op);
+  await savePendingDineInSubmission(storage, tokenA, op);
+  const recover = current => dine.recoverAcceptedOrder(storage, tokenA, current, fallback);
+  assert.equal(await recover(op), null);
+  await dine.consumeSubmittedCart(storage, tokenA, op, orderId, 123);
+  assert.equal(await recover(op), null);
+  storage.setItem("tabletap:order-tracking:v1:" + orderId, JSON.stringify({orderId,token:tokenB}));
+  await saveDineInCart(storage, tokenA, [line]);
+  assert.equal(await recover({...op,idempotencyKey:createDineInIdempotencyKey()}), null);
+  assert.equal(await recover(op), orderId);
+  assert.deepEqual(await loadDineInOrderSessionHistory(storage, tokenA), [{orderId,createdAt:123}]);
+  assert.deepEqual(await loadPendingDineInSubmission(storage, tokenA, fallback), {kind:"completed",orderId});
+  assert.deepEqual(await loadDineInCart(storage, tokenA), [line]);
+});
+
 function memoryStorage(initial = new Map()) {
   return {
     values: initial,
@@ -920,6 +941,14 @@ describe("registered-table dine-in cart and submission", () => {
     assert.equal(recovered.operation.payloadJson, operation.payloadJson);
   });
 
+  it("only treats an explicit checkout rejection as an editable refusal", async () => {
+    const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload());
+    for (const [code, expected] of [["invalid_selection","invalid"], ["invalid_request","invalid"], ["unknown","server"]]) {
+      const result = await postDineInSubmission(operation, async () => Response.json({code}, {status:400}));
+      assert.equal(result.error, expected);
+    }
+  });
+
   it("maps terminal idempotency and recoverable catalog conflicts separately", async () => {
     const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload());
     const terminal = await postDineInSubmission(operation, async () => ({ status: 409, json: async () => ({ code: "idempotency_conflict" }) }));
@@ -944,6 +973,19 @@ describe("registered-table dine-in cart and submission", () => {
     }));
     assert.deepEqual(invalidTable, { receipt: null, error: "table-unavailable" });
     assert.deepEqual(unrelated, { receipt: null, error: "server" });
+  });
+
+  it("treats the visit marker as optional metadata, never as a condition of order acceptance", async () => {
+    const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload());
+    const valid = { orderId, trackingToken: tokenA, status: "pending", createdAt: 123 };
+    const marker = "b".repeat(64);
+    for (const tag of [null, "invalid", marker]) {
+      const result = await postDineInSubmission(operation, async () => Response.json(valid, {
+        status: 201, headers: tag ? { "X-ClickMenu-Visit": tag } : {},
+      }));
+      assert.deepEqual(result.receipt, tag === marker ? { ...valid, visitTag: marker } : valid);
+      assert.equal(result.error, null);
+    }
   });
 
   it("accepts only valid 200/201 receipts and rejects unexpected or malformed success responses", async () => {

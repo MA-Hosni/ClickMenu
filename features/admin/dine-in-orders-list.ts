@@ -1,3 +1,4 @@
+import { staffTicketHeaders } from "../orders/staff-ticket-response";
 import { formatTndPrice } from "../../lib/money";
 import type { Language } from "../../lib/types";
 
@@ -25,6 +26,7 @@ export interface DineInOrderSummary {
   revision: number;
   session?: boolean;
   locked?: boolean;
+  cancelReason?: string;
   customerNotes: string | null;
   items: { productName: string; quantity: number; lineTotalMillimes: number; options: string[] }[];
 }
@@ -97,13 +99,14 @@ export function parseDineInOrderPage(value: unknown, expectedLimit: number): Din
     if (!isRecord(candidate) ||
       ("session" in candidate && (typeof candidate.session !== "boolean" || typeof candidate.locked !== "boolean")) ||
       ("locked" in candidate && !("session" in candidate)) ||
-      Object.keys(candidate).filter(key => key !== "session" && key !== "locked").sort().join(",") !==
+      Object.keys(candidate).filter(key => key !== "session" && key !== "locked" && key !== "cancelReason").sort().join(",") !==
         "createdAt,customerName,customerNotes,items,orderId,revision,status,tableLabel,totalMillimes" ||
       typeof candidate.orderId !== "string" || !UUID_PATTERN.test(candidate.orderId) ||
       typeof candidate.createdAt !== "string" || !parseDineInCreatedAt(candidate.createdAt) ||
       !isStatus(candidate.status) ||
       !(candidate.customerName === null || typeof candidate.customerName === "string") ||
       typeof candidate.tableLabel !== "string" || !candidate.tableLabel.trim() ||
+      ("cancelReason" in candidate && (candidate.status !== "cancelled" || typeof candidate.cancelReason !== "string")) ||
       !(candidate.customerNotes === null || typeof candidate.customerNotes === "string") ||
       typeof candidate.totalMillimes !== "number" ||
       !Number.isSafeInteger(candidate.totalMillimes) || candidate.totalMillimes < 0 ||
@@ -135,6 +138,7 @@ export function parseDineInOrderPage(value: unknown, expectedLimit: number): Din
       totalMillimes: candidate.totalMillimes,
       revision: candidate.revision,
       ...(candidate.session === true ? { session: true, locked: candidate.locked === true } : {}),
+      ...(typeof candidate.cancelReason === "string" ? { cancelReason: candidate.cancelReason } : {}),
       customerNotes: candidate.customerNotes,
       items,
     };
@@ -161,6 +165,7 @@ async function requestPage(
   if (cursor) query.set("cursor", cursor);
 
   const response = await fetcher(`/api/admin/dine-in/orders?${query.toString()}`, {
+    headers: staffTicketHeaders,
     cache: "no-store", signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) throw new Error("Dine-in orders could not be loaded.");

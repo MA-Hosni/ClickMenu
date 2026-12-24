@@ -1,4 +1,5 @@
 import "server-only";
+import { staffTicketResponse } from "./staff-ticket-response";
 
 import { asc, eq, sql } from "drizzle-orm";
 import type { PgAsyncDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
@@ -28,6 +29,7 @@ export interface DineInOrderDetail {
   createdAt: string;
   status: (typeof DINE_IN_ORDER_STATUSES)[number];
   customerName: string | null;
+  cancelReason?: string | null;
   customerNotes: string | null;
   tableLabel: string;
   subtotalMillimes: number;
@@ -40,6 +42,7 @@ interface OrderHeaderRow {
   createdAt: string;
   status: string;
   customerName: string | null;
+  cancelReason?: string | null;
   customerNotes: string | null;
   tableLabel: string;
   subtotalMillimes: string;
@@ -154,6 +157,7 @@ export function buildDineInOrderDetail(
     createdAt: header.createdAt,
     status: header.status as DineInOrderDetail["status"],
     customerName: header.customerName,
+    ...(header.cancelReason ? { cancelReason: header.cancelReason } : {}),
     customerNotes: header.customerNotes,
     tableLabel: header.tableLabel,
     subtotalMillimes,
@@ -172,6 +176,11 @@ export async function queryDineInOrderDetail<Database extends PgAsyncDatabase<Pg
       createdAt: sql<string>`${dineInOrders.createdAt}::text`,
       status: dineInOrders.status,
       customerName: dineInOrders.customerName,
+      cancelReason: sql<string | null>`CASE WHEN ${dineInOrders.status} = 'cancelled' THEN (
+        SELECT reason FROM activity_events WHERE target_kind='order' AND target_id=dine_in_orders.id
+          AND action='staff.ticket' AND actor_kind='staff' AND reason IS NOT NULL
+        ORDER BY created_at DESC, id DESC LIMIT 1
+      ) END`,
       customerNotes: dineInOrders.customerNotes,
       tableLabel: dineInOrders.tableLabelSnapshot,
       subtotalMillimes: sql<string>`${dineInOrders.subtotalMillimes}::text`,
@@ -203,7 +212,7 @@ export function createDineInOrderDetailGetHandler(dependencies: {
   getOrder(orderId: string): Promise<DineInOrderDetail | null>;
 }) {
   return async function GET(
-    _request: Request,
+    request: Request,
     context: { params: Promise<{ id: string }> },
   ): Promise<Response> {
     try {
@@ -212,7 +221,7 @@ export function createDineInOrderDetailGetHandler(dependencies: {
       if (!UUID_PATTERN.test(id)) throw new ApiError("The order ID is invalid.", 400);
       const order = await dependencies.getOrder(id);
       if (!order) throw new ApiError("Order not found.", 404);
-      return jsonResponse(order);
+      return jsonResponse(staffTicketResponse(request, order));
     } catch (error) {
       return routeError(error);
     }

@@ -144,6 +144,19 @@ describe("normalized dine-in order detail", () => {
       assert.throws(() => buildDineInOrderDetail(storedHeader, storedRows));
   });
 
+  it("includes the cancellation reason only for clients that support it", async () => {
+    const detail = buildDineInOrderDetail(header({ status: "cancelled", cancelReason: "returned" }), rows());
+    const get = createDineInOrderDetailGetHandler({
+      getCurrentUser: async () => ({ name: "Admin" }),
+      getOrder: async () => detail,
+    });
+    const context = { params: Promise.resolve({ id }) };
+    assert.equal("cancelReason" in await (await get(request(), context)).json(), false);
+    const modern = request();
+    modern.headers.set("X-ClickMenu-Cancel-Reason", "1");
+    assert.equal((await (await get(modern, context)).json()).cancelReason, "returned");
+  });
+
   it("returns the normal no-store response and never adds security fields", async () => {
     const detail = buildDineInOrderDetail(header(), rows());
     const get = createDineInOrderDetailGetHandler({

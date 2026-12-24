@@ -6,7 +6,7 @@ import { hashTableToken } from "../../../../features/tables/table-operations"
 import { hashIdempotencyKey } from "../../../../features/orders/crypto"
 import { readBill } from "../../../../features/orders/session"
 import { orderingState } from "../../../../features/admin/operations/ordering"
-import { lockSeat, observeSeat } from "../../../../features/orders/ownership"
+import { lockSeat, observeSeat, visitTag } from "../../../../features/orders/ownership"
 
 export async function POST(request: Request) {
   try {
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       const seat = await lockSeat(tx, { qrHash })
       const access = await observeSeat(tx, seat, request.headers.get("cookie") ?? "", requestIsSecure(request), restart)
       const session = seat.active ? await readBill(tx, seat.active.visit, access.state === "owner", page) : null
-      return { ...access, session, orderingEnabled: effectiveEnabled }
+      return { ...access, session, orderingEnabled: effectiveEnabled, tag: seat.active && visitTag(seat.active.visit.id) }
     }).catch(async error => {
       if (error instanceof ApiError && error.status === 404)
         await enforceLimit(store, "contextInvalidPerIp", ip)
@@ -48,6 +48,7 @@ export async function POST(request: Request) {
     })
     const response = jsonResponse({ state: result.state, claim: result.claim, session: result.session, paid: result.paid,
       orderingEnabled: result.orderingEnabled, restart: result.restart, restarted: result.restarted, submitted: result.submitted })
+    if (result.tag) response.headers.set("X-ClickMenu-Visit", result.tag)
     response.headers.set("Cache-Control", "private, no-store")
     for (const cookie of result.cookies ?? []) response.headers.append("Set-Cookie", cookie)
     return response

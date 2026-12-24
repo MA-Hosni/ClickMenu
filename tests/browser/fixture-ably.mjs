@@ -18,5 +18,5 @@ export function createClient() {
     on() {},
     async subscribe(name, handler) { handlers.set(name, handler); stats.subscriptions++; },
   };
-  return { connection, channels: { get: () => channel }, close() { handlers.clear(); stats.closed++; } };
+  return { connection, channels: { get: () => channel }, close() { handlers.clear(); stats.closed++; window.staffClosed?.(stats.closed); } };
 }

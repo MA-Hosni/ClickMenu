@@ -5,7 +5,7 @@ import { beforeEach, it } from "node:test"
 import "../../support/register-types.mjs"
 
 const load = createRequire(import.meta.url)
-const { staffGrant, realtimeConfig, publish } = load("../../../features/realtime/ably.ts")
+const { staffGrant, realtimeConfig, publish, deliveryFailure } = load("../../../features/realtime/ably.ts")
 const { reconcile } = load("../../../features/realtime/reconcile.ts")
 const config = load("../../../next.config.ts").default
 const secret = randomBytes(32).toString("base64")
@@ -20,8 +20,8 @@ beforeEach(() => {
   })
 })
 
-it("issues signed expiring subscribe-only staff grants with isolated environment channels", () => {
-  const { channel, token } = staffGrant(601000, 1000)
+it("issues signed expiring subscribe-only staff grants with a restaurant-scoped channel", () => {
+  const { channel, token } = staffGrant(601000, "device-a", 1000)
   const [header, payload, signature] = token.split(".")
   const claims = JSON.parse(Buffer.from(payload, "base64url"))
   assert.equal(
@@ -31,18 +31,38 @@ it("issues signed expiring subscribe-only staff grants with isolated environment
       .digest("base64url")
   )
   assert.equal(claims.exp, 301)
+  const identity = device => JSON.parse(Buffer.from(staffGrant(601000, device, 2000).token.split(".")[1], "base64url"))["x-ably-clientId"]
+  assert.match(claims["x-ably-clientId"], /^[A-Za-z0-9_-]{43}$/)
+  assert.equal(identity("device-a"), claims["x-ably-clientId"])
+  assert.notEqual(identity("device-b"), claims["x-ably-clientId"])
   assert.deepEqual(JSON.parse(claims["x-ably-capability"]), { [channel]: ["subscribe"] })
   assert.ok(!JSON.stringify([claims, token, channel]).includes(secret))
-  assert.equal(JSON.parse(Buffer.from(staffGrant(12000, 1000).token.split(".")[1], "base64url")).exp, 12)
-  assert.throws(() => staffGrant(1000, 1000), { status: 401 })
-  process.env.VERCEL_ENV = "production"
-  assert.notEqual(staffGrant(601000, 1000).channel, channel)
+  assert.equal(JSON.parse(Buffer.from(staffGrant(12000, "device-a", 1000).token.split(".")[1], "base64url")).exp, 12)
+  assert.throws(() => staffGrant(1000, "device-a", 1000), { status: 401 })
+  assert.equal(channel, "clickmenu:restaurant:test:staff")
+})
+
+it("routes one restaurant across local and hosted runtimes and isolates independent namespaces", () => {
+  const original = process.env.NODE_ENV
+  try {
+    for (const [mode, hosted] of [["development"], ["production"], ["production","production"], ["production","preview"]]) {
+      process.env.NODE_ENV = mode
+      if (hosted) process.env.VERCEL_ENV = hosted
+      else delete process.env.VERCEL_ENV
+      assert.equal(staffGrant(601000, "device-a", 1000).channel, "clickmenu:restaurant:test:staff")
+    }
+    process.env.ABLY_CHANNEL_NAMESPACE = "independent"
+    assert.equal(realtimeConfig().channel, "clickmenu:restaurant:independent:staff")
+  } finally {
+    if (original === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = original
+  }
 })
 
 it("fails closed on invalid credentials, namespace or missing provider opt-in", () => {
   const enabled = process.env.REALTIME_ENABLED
   delete process.env.REALTIME_ENABLED
-  assert.throws(() => staffGrant(Date.now() + 60000), { status: 503 })
+  assert.throws(() => staffGrant(Date.now() + 60000, "device-a"), { status: 503 })
   process.env.REALTIME_ENABLED = enabled
   for (const [key, value] of [
     ["ABLY_API_KEY", ""],
@@ -54,7 +74,7 @@ it("fails closed on invalid credentials, namespace or missing provider opt-in", 
   ]) {
     const original = process.env[key]
     process.env[key] = value
-    assert.throws(() => staffGrant(Date.now() + 60000), { status: 503 })
+    assert.throws(() => staffGrant(Date.now() + 60000, "device-a"), { status: 503 })
     process.env[key] = original
   }
 })
@@ -70,10 +90,21 @@ it("restricts the WebSocket exception to enabled admin documents", async () => {
   assert.doesNotMatch(await policy("/admin/:path*"), /ably/)
 })
 
+it("reports only numeric Ably failure details even when a response contains credentials", async t => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({error:{code:40160,message:secret}}, {status:403}))
+  await assert.rejects(publish(realtimeConfig(), event), error => {
+    assert.deepEqual(deliveryFailure(error), {kind:"http",status:403,code:40160})
+    return true
+  })
+  assert.deepEqual(deliveryFailure(new DOMException(secret, "TimeoutError")), {kind:"timeout"})
+  assert.deepEqual(deliveryFailure(new Error(secret)), {kind:"transport"})
+})
+
 it("treats quota, outage and timeout as failures without propagating provider payloads", async (t) => {
   for (const status of [429, 503]) {
     const mock = t.mock.method(globalThis, "fetch", async (url, options) => {
       assert.ok(url.startsWith("https://main.realtime.ably.net/channels/"))
+      assert.equal(new URL(url).searchParams.get("clientType"), "server")
       assert.equal(options.redirect, "error")
       assert.deepEqual(JSON.parse(options.body).data, event)
       return new Response(secret, { status })
@@ -86,7 +117,7 @@ it("treats quota, outage and timeout as failures without propagating provider pa
   })
   const controller = new AbortController()
   t.mock.method(AbortSignal, "timeout", (ms) => {
-    assert.equal(ms, 2500)
+    assert.equal(ms, 5000)
     queueMicrotask(() => controller.abort())
     return controller.signal
   })
@@ -146,7 +177,7 @@ it("bounds active polling, honors Retry-After, and pauses in the background", as
     assert.equal(reads, 3)
     view.connection(true)
     await Promise.resolve()
-    t.mock.timers.tick(59999)
+    t.mock.timers.tick(9999)
     assert.equal(reads, 4)
     t.mock.timers.tick(1)
     await Promise.resolve()
