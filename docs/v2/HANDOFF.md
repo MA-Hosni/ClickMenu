@@ -1,5 +1,13 @@
 # Start here | ClickMenu MVP
 
+## PR #88 fifth review
+
+Reviewed 701bcc9. Fresh first-page reads probe the service contract again. Keep cursors tied to their originating contract. QR drawers derive labels from the matching active committed row, including after delayed recovery and rotation. See the [rollback checklist](../DEPLOYMENT_AND_RUNBOOK.md#roll-back-staff-realtime) before changing releases. Preserve the 157 historical invalidations pending separate approval.
+
+The [visit marker](../API_REFERENCE.md#post-apidine-incontext) binds a released receipt to its bill across pagination without granting tracking or ownership. Ten disposable restaurant visits passed turnover from a paid bill to eleven successor orders, including a page-two reconnect without seeing vacancy. Forty focused browser repetitions passed. Disposable schema tests now check exact outbox refusals after real population and retry changes. Unit tests passed 598/598. Chrome passed 504/504 in one run. A WebKit click overlapped insertion of the Orders navigation. Waiting for that navigation before targeting either receipt action passed 9/9 focused repeats and 84/84 cross-engine workflows. The simulated provider passed withheld-event, delivery, fallback, reconnection and five-minute grant renewal checks.
+
+Next, the owner requests the next review and verifies real device delivery and commercial workflows before deciding on merge. No live reconciliation or deployment is authorized here.
+
 ## PR #88 fourth review
 
 A table snapshot refreshes the selected QR label only while its active table and version still match. A verified settlement stays visible alongside temporary read errors. Loss of authorization, scope changes and turnover retire the receipt. Sibling refusal cleanup preserves the submitting tab's private shortcut without granting it to another tab. Recheck these paths in tests/browser/checkout-recovery.spec.mjs.

@@ -2778,7 +2778,64 @@ test("service can still read occupied tables from an older server", async ({ iso
   tables[0].label = "Legacy refreshed"
   await page.evaluate(() => window.dispatchEvent(new Event("online")))
   await expect(page.locator("[data-service-table]")).toContainText("Legacy refreshed")
-  assert.deepEqual(queries.slice(before), [false])
+  assert.deepEqual(queries.slice(before), [true, false])
+  isolated.assertIsolated()
+})
+
+test("service upgrade replaces legacy pagination and rejects delayed fallback", async ({ isolated }) => {
+  const { page, tables } = await workspace(isolated)
+  Object.assign(tables[5],{occupied:false,visitId:null})
+  const queries = []
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  let upgraded = false, hold = false
+  await page.route("**/api/admin/tables/overview*", async route => {
+    const params = new URL(route.request().url()).searchParams
+    const modern = params.has("service")
+    const cursor = params.get("cursor")
+    queries.push([modern,cursor])
+    if (modern && !upgraded) return route.fulfill({status:400,json:{}})
+    if (!modern && hold) {
+      arrived.resolve()
+      await release.promise
+    }
+    const row = tables[modern ? 0 : cursor ? 1 : 5]
+    return route.fulfill({json:{serverTime:Date.now(),tables:[{...row,tableId:row.id}],
+      nextCursor: modern || cursor ? null : "legacy"}})
+  })
+  await page.goto("/staff/tables")
+  const rows = page.locator("[data-service-table]")
+  const next = page.getByRole("button",{name:"Next",exact:true})
+  await expect(rows).toContainText("Table 10")
+  await next.click()
+  await expect(rows).toContainText("Table 6")
+  assert.deepEqual(queries.at(-1),[false,"legacy"])
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("online")))
+  hold = true
+  await refresh()
+  await arrived.promise
+  upgraded = true
+  try {
+    await page.getByRole("button",{name:"Previous",exact:true}).click()
+    await expect(rows).toContainText("Table 5")
+    assert.deepEqual(queries.at(-1),[true,null])
+  } finally { release.resolve() }
+  await expect(next).toHaveCount(0)
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText("Table 5")
+  isolated.assertIsolated()
+})
+
+for (const status of [401,403,429,500,"offline"]) test("service errors never downgrade " + status, async ({ isolated }) => {
+  const {page} = await workspace(isolated)
+  const queries = []
+  await page.route("**/api/admin/tables/overview*", route => {
+    queries.push(new URL(route.request().url()).searchParams.get("service"))
+    return status === "offline" ? route.abort() : route.fulfill({status,json:{}})
+  })
+  await page.goto("/staff/tables")
+  await expect(page.getByRole("alert").filter({has:page.getByRole("button")} ).first()).toBeVisible()
+  assert.ok(queries.length && queries.every(value => value === "1"))
   isolated.assertIsolated()
 })
 
@@ -3065,6 +3122,69 @@ for (const failure of [401,403,"scope"]) test("settlement receipt clears on acce
   await expect(closed).toHaveCount(0)
   await expect(sheet.getByText(secondOrderId.slice(0,8),{exact:true})).toHaveCount(0)
   assert.equal(state.posts.length,1)
+  isolated.assertIsolated()
+})
+
+for (const outcome of ["rename","rotation rename","rotate","inactive","deleted","missing"]) test("pending QR snapshot " + outcome, async ({ isolated }) => {
+  const {page,tables} = await workspace(isolated)
+  const row = tables[0]
+  row.qrVersion = 2
+  const url = baseURL + "/t/" + tokenA
+  const arrived = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  const rotating = outcome === "rotation rename"
+  const version = rotating ? 3 : 2
+  await page.route("**/api/admin/tables/*/" + (rotating ? "rotate" : "recover"), async route => {
+    arrived.resolve()
+    await release.promise
+    return route.fulfill({json:{url,qrVersion:version,recovered:!rotating}})
+  })
+  await page.goto("/staff/tables?manage=1")
+  await page.getByRole("tab",{name:"Saved tables"}).click()
+  const labels = page.locator("article input[maxlength='40']")
+  await labels.nth(1).fill("Unrelated draft")
+  if (rotating) page.once("dialog", dialog => dialog.accept())
+  await page.getByRole("button",{name:rotating ? "Rotate QR code" : "Recover current QR"}).first().click()
+  await arrived.promise
+  const peer = await isolated.context.newPage()
+  await peer.route("**/storage-peer", route => route.fulfill({contentType:"text/html",body:"<title>Peer</title>"}))
+  await peer.goto("/storage-peer")
+  const sync = () => peer.evaluate(tableId => {
+    const key = "thehood:table-qr-pending-rotation:v1"
+    localStorage.setItem(key, JSON.stringify({tableId}))
+    localStorage.removeItem(key)
+  },tables.at(-1).id)
+  if (rotating) row.qrVersion = version
+  row.label = "Patio"
+  await sync()
+  await expect(labels.first()).toHaveValue("Patio")
+  row.label = "West Patio"
+  if (outcome === "rotate") row.qrVersion++
+  if (outcome === "inactive" || outcome === "deleted") Object.assign(row,{isActive:false,qrStatus:outcome})
+  if (outcome === "missing") tables.shift()
+  await sync()
+  const visible = ["rename","rotate","rotation rename"].includes(outcome)
+  await expect(labels.first()).toHaveValue(visible ? "West Patio" : "Unrelated draft")
+  release.resolve()
+  if (!outcome.endsWith("rename")) await expect(page.getByRole("button",{name:"Deactivate",exact:true}).first()).toBeEnabled()
+  const drawer = page.getByRole("dialog")
+  if (outcome.endsWith("rename")) {
+    await expect(drawer.locator("#table-qr-url")).toHaveValue(url)
+    await expect(drawer.locator("h2").last()).toHaveText(row.label)
+    const download = page.waitForEvent("download")
+    await drawer.getByRole("button",{name:"Download QR"}).click()
+    assert.equal((await download).suggestedFilename(),"west-patio-qr.svg")
+    await page.keyboard.press("Escape")
+    await expect(labels.nth(1)).toHaveValue("Unrelated draft")
+    await expect(page.locator("article").first().locator("bdi")).toHaveText(String(version))
+    await page.getByRole("tab").first().click()
+    await expect(page.locator("[data-table-qr-card] h3")).toHaveText(row.label)
+  } else {
+    await expect(drawer).toHaveCount(0)
+    await expect(page.locator("article input[readonly]")).toHaveCount(0)
+    await page.getByRole("tab").first().click()
+    await expect(page.locator("[data-table-qr-code]")).toHaveCount(0)
+  }
   isolated.assertIsolated()
 })
 
@@ -6609,10 +6729,11 @@ for (const stage of ["pending", "confirmed", "preparing", "completed"]) {
       await route.fulfill({ status: 201, json: { ...cartReceipt, orderId: posts.length === 1 ? firstOrderId : secondOrderId } })
     })
     await submit.click()
-    if (stage === "confirmed") {
-      // The first owner context inserts navigation above the receipt.
-      // Wait for that layout change before targeting the acknowledgment.
+    // The owner context inserts navigation above both receipt actions.
+    // Let it arrive before clicking either target. Preparing tests early reload.
+    if (stage !== "preparing")
       await expect(dialog.getByRole("button", { name: "Orders", exact: true })).toBeVisible()
+    if (stage === "confirmed") {
       await dialog.getByRole("button", { name: "I saved the tracking link" }).click()
       await expect(dialog.getByText(/Retry details were removed/)).toBeVisible()
       await page.reload()
@@ -7373,6 +7494,8 @@ test("F2 review navigation while a cart edit waits for another tab", async ({ is
 
 
 
+const visitHeader = "x-clickmenu-visit"
+const initialVisit = "1".repeat(64)
 function visitFixture(count = 12) {
   const rounds = Array.from({ length: count }, (_, i) => {
     const status = ["pending", "confirmed", "preparing", "completed", "rejected", "cancelled"][i % 6]
@@ -7409,6 +7532,7 @@ async function visitPage(isolated, v, lang = "en", width = 375, height = 820) {
     if (v.fail) return r.fulfill({ status: 503, json: {} })
     const { state, claim, orderingEnabled, accepted, pending, requested, rounds } = v
     return r.fulfill({
+      headers: { [visitHeader]: v.visitTag ?? initialVisit },
       json: {
         state,
         orderingEnabled,
@@ -8272,7 +8396,7 @@ async function receiptTransfer(isolated, close, lang = "en", width = 375, siblin
   const posts = []
   await page.route("**/api/dine-in/orders", (r) => {
     posts.push(r.request().method())
-    return r.fulfill({ status: 201, json: cartReceipt })
+    return r.fulfill({ status: 201, headers: { [visitHeader]: initialVisit }, json: cartReceipt })
   })
   const nav = page.locator("nav.fixed button")
   await expect(nav).toHaveCount(3)
@@ -8351,6 +8475,7 @@ for (const ack of [false,true]) test("sibling refusal preserves private receipt,
   await peer.page.reload()
   await expect(peer.page.locator("nav.fixed button")).toHaveCount(2)
   await expect(peer.page.locator("a[href*='/track/']")).toHaveCount(0)
+  v.visitTag = "2".repeat(64)
   v.rounds[0].time = cartReceipt.createdAt + 10000
   await visitButton(dialog,"Orders").click()
   await visitButton(dialog,"Refresh status").click()
@@ -8395,8 +8520,40 @@ for (const accepted of [false,true]) test("sibling replacement protects receipt 
   isolated.assertIsolated()
 })
 
+test("successor visit retires private receipt on page two", async ({ isolated }) => {
+  const {v,dialog,nav,posts} = await receiptTransfer(isolated,true,"en",375,{ack:true,run:async () => {}})
+  await visitButton(dialog,"Orders").click()
+  v.rounds = visitFixture(12).rounds
+  await visitButton(dialog,"Refresh status").click()
+  await visitButton(dialog,"Later").click()
+  await expect(dialog.locator("article")).toHaveCount(2)
+  await expect(nav).toHaveCount(3)
+  v.visitTag = ""
+  await visitButton(dialog,"Refresh status").click()
+  await expect(nav).toHaveCount(2)
+  v.visitTag = initialVisit
+  await visitButton(dialog,"Refresh status").click()
+  await expect(nav).toHaveCount(3)
+  v.visitTag = "2".repeat(64)
+  v.rounds[10].items[0].name = "Successor"
+  await visitButton(dialog,"Refresh status").click()
+  await expect(dialog.locator("article").first()).toContainText("Successor")
+  assert.equal(v.reads.at(-1),1)
+  await expect(nav).toHaveCount(2)
+  await expect(dialog.locator("a,article button")).toHaveCount(0)
+  // Even an older snapshot cannot restore a retired shortcut.
+  v.visitTag = initialVisit
+  await visitButton(dialog,"Earlier").click()
+  await expect(dialog.locator("article")).toHaveCount(10)
+  await expect(nav).toHaveCount(2)
+  await expect(dialog.locator("a,article button")).toHaveCount(0)
+  assert.deepEqual(posts,["POST"])
+  isolated.assertIsolated()
+})
+
 test("a released private receipt expires when the next party replaces the bill", async ({ isolated }) => {
   const {v,dialog,nav,posts} = await receiptTransfer(isolated,true)
+  v.visitTag = "2".repeat(64)
   v.rounds[0].time = cartReceipt.createdAt + 10000
   await visitButton(dialog,"Orders").click()
   await visitButton(dialog,"Refresh status").click()
