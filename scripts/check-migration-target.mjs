@@ -33,9 +33,16 @@ async function compatible() {
     Number(row.created_at) !== migrations[i]?.folderMillis
   )) return false
 
-  // Verify the baseline footprint even on repeat. Future intentional removals
-  // must revise this check alongside the migration that replaces the object.
+  // RC6 stores a full baseline and incremental deltas. Only installed
+  // additions must already exist. A non-additive change needs explicit review.
   const { ddl } = JSON.parse(readFileSync(`drizzle/${baseline}/snapshot.json`, "utf8"))
+  for (const { name } of installed.slice(1)) {
+    const { deltas } = JSON.parse(readFileSync(`drizzle/${name}/snapshot.json`, "utf8"))
+    for (const { op, row } of deltas) {
+      if (op !== "create") return false
+      ddl.push(row)
+    }
+  }
   const objects = await rows(`
     SELECT 'tables' AS kind, relname::text AS name FROM pg_class
       WHERE relnamespace='public'::regnamespace AND relkind='r'

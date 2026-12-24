@@ -108,10 +108,16 @@ describe("normalized dine-in order schema", () => {
     assert.deepEqual(historyIndex.config.columns.map((entry) => entry.name), ["created_at", "id"]);
   });
 
-  it("has one generated initial migration and metadata matching every Drizzle table", () => {
-    const migration = readFileSync(migrationFiles.migrationPath, "utf8");
+  it("matches every Drizzle table to the initial migration and reviewed increment", () => {
+    const increment = new URL("../../../drizzle/20261224204816_member_foundation/", import.meta.url);
+    const baseSql = readFileSync(migrationFiles.migrationPath, "utf8");
+    const migration = baseSql + "\n" + readFileSync(new URL("migration.sql", increment), "utf8");
     const snapshot = JSON.parse(readFileSync(migrationFiles.snapshotPath, "utf8"));
-    const expectedTableNames = [
+    const diff = JSON.parse(readFileSync(new URL("snapshot.json", increment), "utf8"));
+    assert.equal(diff.type, "diff");
+    assert.equal(diff.dialect, "postgres");
+    assert.deepEqual(diff.prevIds, [snapshot.id]);
+    const baselineNames = [
       "activity_events",
       "admin_audit_events",
       "admin_credentials",
@@ -144,6 +150,13 @@ describe("normalized dine-in order schema", () => {
     assert.equal(snapshot.type, "base");
     assert.equal(snapshot.dialect, "postgres");
     assert.deepEqual(snapshot.prevIds, ["00000000-0000-0000-0000-000000000000"]);
+    assert.deepEqual(snapshot.ddl.filter(row => row.entityType === "tables").map(row => row.name).sort(), baselineNames);
+    assert.equal((baseSql.match(/CREATE TABLE /g) ?? []).length, baselineNames.length);
+    for (const { op, row } of diff.deltas) {
+      assert.equal(op, "create");
+      snapshot.ddl.push(row);
+    }
+    const expectedTableNames = [...baselineNames, "mail_jobs", "member_challenges", "member_sessions", "members"].sort();
     const snapshotTables = snapshot.ddl.filter(({ entityType }) => entityType === "tables");
     assert.deepEqual(snapshotTables.map(({ name }) => name).sort(), expectedTableNames);
     assert.equal((migration.match(/CREATE TABLE /g) ?? []).length, expectedTableNames.length);

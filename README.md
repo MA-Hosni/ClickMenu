@@ -49,7 +49,9 @@ For a verified empty target follow the [commercial baseline procedure](docs/DEPL
 | Drizzle Studio | `npm run db:studio` |
 | Set/reset admin password | `npm run admin:password` / `npm run admin:password -- --reset` |
 
-Integration tests use disposable PostgreSQL 17 containers and require Docker. `npm test` does not connect to an application database. The Playwright checkout workflow is currently unavailable; see [testing strategy](docs/TESTING_STRATEGY.md).
+Integration tests use disposable PostgreSQL 17 containers and require Docker. `npm test` includes membership unit tests and does not connect to an application database. Run `npm run test:integration:schema` for the populated V2 upgrade and concurrent member authentication tests. They generate isolated keys and capture delivery in memory. No SMTP account is needed. See the [membership contract](docs/v3/DATABASE.md#m01-a-implementation).
+
+Run `npm run test:browser:checkout` with local Chrome separately from lint so ESLint does not scan generated fixtures. See [testing strategy](docs/TESTING_STRATEGY.md).
 
 ## Routes
 
