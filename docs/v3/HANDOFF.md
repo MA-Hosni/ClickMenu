@@ -1,20 +1,26 @@
-# Start here | ClickMenu V3-M00 final amendments
+# Start here | ClickMenu V3-M01-A
 
-**D1–D9 are settled.** Architecture approved in principle subject to these binding amendments. [Draft #89](https://github.com/MA-Hosni/ClickMenu/pull/89) remains the only review. Wait for owner review and merge before M01. No implementation, rollout, hosted database inspection, Gmail send or configuration change in M00.
+**D1–D9 are settled.** [#89](https://github.com/MA-Hosni/ClickMenu/pull/89) merged at 074f4af3cac5bfeb0d4c57f99b4c53c3820ea145. All eight approved documents were present. M01-A started on feat/v3-m01a-member-foundation from that clean main. The old foundation branch was left untouched. Owner merge only.
 
 1. Read [owner scope](REQUIREMENTS.md) and [final decisions](DECISIONS.md). Only the handling of percentage changes for existing tier holders needs review before that specific edit feature. It does not block M01.
 2. Follow [architecture](ARCHITECTURE.md) and [financial invariants](DATABASE.md). Staff redeem directly under authorization. Honor frozen stamp terms, earned tier protection and submitted selections across expiry.
 3. Treat [design](DESIGN.md) as an M02 acceptance gate. Follow [roadmap](ROADMAP.md) and [test matrix](TEST_MATRIX.md). The seven-day target is high risk at 25–40 engineer-days. No staffing or launch authorization is assumed.
 
+## M01-A verification
+
+[Database and server contract](DATABASE.md#m01-a-implementation) covers the additive 20261224204816_member_foundation increment and features/members. See [test mapping](TEST_MATRIX.md#m01-a-coverage). No public route, cookie, UI, live email, scheduler, hosted migration or deployment change. Pending personal information requires cleanup invocation. Welcome jobs stay queued until B.
+
+Node 26.13.1 on Windows. Disposable PostgreSQL 17 and isolated Chrome. Typecheck, lint, 606 unit tests including eight new, production build and production dependency audit passed. Updated exact schema and environment inventories after the first unit failures. Schema rehearsal passed with 33 PASS lines including seven member groups. The interactive admin password CLI is Linux-only. Other PostgreSQL suites passed tracking recovery 34, transactions 5, dine-in orders 36, catalog review 10 and image lifecycle 14. Smoke passed five, app health one after staging the migration required by its isolation guard, continuous visit passed payment of 23200 millimes and turnover. Isolated checkout passed 504/504 on main and 504/504 on the M01-A browser snapshot (14.8 minutes). The subsequent IP-counter fix affects only the unconnected member domain and passed separate PostgreSQL, unit, type, lint and build checks. Run lint separately from checkout fixtures.
+
 ## Exact next action after owner merge
 
-Verify #89 merged, fetch main, check status, CI and branch divergence. Preserve existing work. Start M01 from the verified merged base on a fresh branch or reuse the inspected foundation branch only if safely aligned. Begin with disposable registration uniqueness, OTP expiry/replay, independent session and migration refusal tests. Add reviewed members, challenges, sessions and mail job foundation through db/schema.ts, relations and a new guarded Drizzle increment. Implement real server-only Nodemailer Gmail in M01 with isolated automated capture and a separate owner-triggered smoke. Never touch hosted data for tests. Record results and the next action in this handoff.
+Verify M01-A merged and CI green, fetch main and branch from the resulting clean base. Start M01-B with isolated HTTP and captured transport tests for uniform challenge responses, same-origin and trusted IP enforcement, cookie issuance only on committed verification, expiry and secure logout. Connect the server contract to localized Gmail via Nodemailer, add bounded welcome delivery and cleanup, then exercise failure and resend. Keep any live smoke a separate explicit owner action.
 
-## Amendment evidence
+## Historical M00 amendment evidence
 
 The amendment starts at e592b46 on docs/v3-m00-audit. The public reference was inspected with Playwright at four widths, including intermediate motion and keyboard/touch samples. See DESIGN for limits. This is documentation-only. Check relative links, Markdown tables, decisions, coverage, diff scope and whitespace. Use [PR checks](https://github.com/MA-Hosni/ClickMenu/pull/89/checks) for the actual amendment SHA. The following original baseline results belong only to e8a50c3.
 
-## Verified checkpoint before opening this draft
+## Historical M00 checkpoint before opening #89
 
 - Clean local main and fetched origin/main at [e8a50c3aec34e41cd0b0a5512fcf275a4f97f059](https://github.com/MA-Hosni/ClickMenu/commit/e8a50c3aec34e41cd0b0a5512fcf275a4f97f059). No open pull requests returned. [Push CI 51537186457](https://github.com/MA-Hosni/ClickMenu/actions/runs/51537186457) succeeded. GitHub reported Vercel success. Neither status proves live acceptance.
 - Git first-parent history and GitHub agree. [#88](https://github.com/MA-Hosni/ClickMenu/pull/88) merged at b8cca6e including repeat ordering, zero-close recovery and staff refresh. The following commit removed domain verification metadata. Earlier merges include [#87](https://github.com/MA-Hosni/ClickMenu/pull/87) saved ordering and branding, [#86](https://github.com/MA-Hosni/ClickMenu/pull/86) environment simplification, [#84](https://github.com/MA-Hosni/ClickMenu/pull/84) storefront and local test and [#83](https://github.com/MA-Hosni/ClickMenu/pull/83) acceptance reconciliation. Main contains the latest merged V2 service work.
@@ -22,7 +28,7 @@ The amendment starts at e592b46 on docs/v3-m00-audit. The public reference was i
 - Remote feat/v3-club-foundation had the exact main SHA. Left untouched. Created docs/v3-m00-audit from origin/main. Two non-ancestor remote tips were found. fix/pre-m07-owner-interactions-and-qr-export at 50c5a12 belongs to closed unmerged [#85](https://github.com/MA-Hosni/ClickMenu/pull/85). Its PDF and confirmation changes are excluded. playwright/testing at dd609dd contains later test work beyond the merged [#2](https://github.com/MA-Hosni/ClickMenu/pull/2) head. Local codex/postgres-18-compatibility at 6b13bea is outside main too. None was adopted.
 - [Remediation register](../REMEDIATION_REGISTER.md) summary reports 67 findings and no outstanding P0. Recheck individual rows because the counts and older code paths have drifted. Seven explicit confirmed rows cover UX-4/5, ARCH-3/7 and OPS-1/2/3. DEAD-3 still needs external verification. The old OPS-3 environment switch was superseded by #87. Verify saved mode, target separation, monitoring, backups, provider limits and owner rollout before any launch. No status changed here.
 
-## Baseline evidence
+## Historical M00 baseline evidence
 
 Windows, Node 26.13.1, Docker Engine 29.10.2. Tracked-only temporary git archives of the SHA above, no project .env, locked npm ci, loopback CI build placeholders, disposable PostgreSQL 17 and simulated services. npm warned about ESLint deprecation and a blocked esbuild postinstall. No install policy change. The health runner required a real Git worktree and created its own isolated fixture.
 

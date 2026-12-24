@@ -2,6 +2,10 @@
 
 The current schema is defined in `db/schema.ts`. Checked-in migrations and their snapshots are under `drizzle/` in timestamped directories. Apply the committed sequence with `npm run db:migrate`. PostgreSQL is accessed through Drizzle ORM using Neon by default, or the explicit local PostgreSQL driver.
 
+## V3 member identity
+
+The [first additive increment](v3/DATABASE.md#m01-a-implementation) introduces members, member_challenges, member_sessions and mail_jobs. Member authentication uses the existing rate_limits store and has no relationship to administrator sessions or visit ownership.
+
 ## M06-C operational data
 
 The commercial baseline seeds only the unreviewed revision-zero catalog. Image capacity starts without a row. The optional singleton restaurant_settings is read by V2 session checkout. Only the [explicit operator script](../scripts/initialize-restaurant-settings.sql) provisions an absent row, closed at revision 1 in Africa/Tunis with empty thresholds, assistance_policy and limits. It never changes an existing row. Staff changes touch only mode and revision. See [rollout](DEPLOYMENT_AND_RUNBOOK.md#m06-c-owner-procedure-for-ordering).

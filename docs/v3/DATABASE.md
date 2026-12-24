@@ -1,8 +1,8 @@
-# PostgreSQL design | Review before generating SQL
+# PostgreSQL design and migration history
 
 ## Audited baseline
 
-[db/schema.ts](../../db/schema.ts) and [migration.sql](../../drizzle/20261218191950_commercial_baseline/migration.sql) must be reviewed together. The single installed-generation candidate, introduced in 4eba1b1 (#78), replaces earlier pre-launch chains. This is repository history only. Hosted ledger and contents are unknown.
+[db/schema.ts](../../db/schema.ts) and [migration.sql](../../drizzle/20261218191950_commercial_baseline/migration.sql) must be reviewed together. The commercial baseline, introduced in 4eba1b1 (#78), replaces earlier pre-launch chains. This is repository history only. Hosted ledger and contents are unknown.
 
 | Existing relations | Enforcement and implication |
 | --- | --- |
@@ -15,6 +15,29 @@
 | activity_events, command_receipts, realtime_outbox | Append-only staff activity and replay results, unique actor/operation/key and leased invalidations. Keep mail separate from staff delivery. |
 
 **Critical trap.** In migration SQL lines 449–549, preserve_history blocks edits, verify_line checks fulfillment and non-reversed allocation quantities, and deferred verify_receipt compares item count, gross sum and submitted unit prices. In [settle](../../features/orders/settlement.ts), ensureUnpaid and the locked terminal transition enforce one payment even across revisions. A unique visit/revision pair alone cannot do that. A zero price item in a paid receipt is legal. A zero payment is illegal. Current closedSessions infers zero from missing payment, and subtracts reversals for collected only. No operational reversal writer was found in app or features. tests/integration/settlement.mjs and tests/e2e/owner.mjs insert reversals directly. Keep those V2 fixtures and add V3 compensation cases.
+
+## M01-A implementation
+
+[20261224204816_member_foundation](../../drizzle/20261224204816_member_foundation/migration.sql) adds four tables, eight explicit indexes and three foreign keys. The Drizzle diff snapshot has 69 create operations. There is no backfill. The guard checks objects for the installed prefix only, including the new indexes after upgrade. It checks names and ledger hashes, not the semantics of arbitrary out-of-band DDL.
+
+- **members** holds verified profiles only. [Validation](../../features/members/identity.ts) trims inputs, accepts Unicode names containing a letter up to 120 code points, shared phone numbers with 5–15 decimal digits in up to 32 characters and en/fr/ar. Use ASCII dot-atom mailboxes up to 254 characters with DNS labels and a 64-character local part. Retain delivery case and aliases. PostgreSQL enforces a unique lowercase key matching the original under C collation. Birthdays are YYYY-MM-DD date strings through today in the saved zone (Africa/Tunis fallback). UUID identity is distinct from the eight-character random cashier code. Up to five insert attempts handle collisions. Revision starts at one.
+- **member_challenges** holds the pending registration until verification. One open row per email and purpose. A new send supersedes its predecessor. The 256-bit handle, purpose, normalized email and six digits bind the HMAC-SHA256 digest. Expiry is ten minutes. Wrong codes increment under row lock and commit even on denial. Five failures terminate the challenge. Terminal states clear the digest and personal fields.
+- **member_sessions** holds only a domain-separated SHA-256 digest of each independent 256-bit token, member reference and lifecycle timestamps. Revocation is immediate. Absolute lifetime is 30 days. Member codes are identifiers only.
+- **mail_jobs** uses a unique challenge reference for immediate OTP attempts and a partial unique member index for queued welcomes. Persist purpose, language, timestamps, status, attempts and only delivery/interrupted failure classes. No message payload or OTP retry worker. Campaigns, general leases and sender capacity management remain future work.
+
+### Server contract for M01-B
+
+Use [createMemberAuth()](../../features/members/auth.ts) with the default transaction runner. Set server-only `MEMBER_OTP_KEY` to 32 independently random bytes encoded as canonical padded Base64. No fallback. Missing or malformed configuration fails OTP operations only. Coordinate rotation across replicas because it invalidates pending codes and changes hashed rate keys. Sessions use a separate digest.
+
+1. Resolve the trusted IP via [clientIp](../../lib/client-ip.ts). Pass `request(purpose, input, trustedIp, deliver)` a register profile or login email object. DeliverOtp receives transient data only after commit. Return sent or failed. Failures invalidate the challenge. Never serialize transport inputs, diagnostics or codes. Unknown logins and throttling return opaque handles too. M01-B must bound requests, guard origins, normalize public responses and equalize timing. Map MemberInputError by field and member_auth_unavailable generically.
+2. Call `verify(purpose, id, digits, trustedIp)`. Denial returns null. Success commits member creation or unchanged existing identity, welcome on creation only, consumption and session together. Set the private cookie only after success. Never expose the token in JSON. Use `session(token)` for member ID or null and `revoke(token)` before clearing the cookie.
+3. Wire `cleanup()` to recurring maintenance in B. Each invocation scrubs up to 100 expired challenges, deletes up to 100 expired sessions and marks up to 100 ten-minute stale sends interrupted using skip-locked batches. Expiry checks work independently of cleanup. Until invoked, abandoned pending fields remain stored. Never retry old OTPs. Request a fresh code after cooldown.
+
+[Limits](../../features/members/limits.ts) use existing rate_limits with keyed IP and email identifiers, first-hit windows and atomic updates. Per address across purposes, allow one send per minute, five requests per hour and 15 verification checks per hour. An advisory transaction lock serializes resends. Per trusted IP allow 240 requests and 1,000 verification submissions per ten minutes. The application allows 400 immediate OTP attempts per 24-hour window. This is neither a rolling Gmail quota nor a budget for welcome or bulk mail. Apply ingress limits to malformed requests too.
+
+### Rollback
+
+Stop membership writers and revert the application while leaving the additive schema and ledger intact. The earlier migrator will refuse an unknown increment. Use the matching reviewed checkout for migration checks. After failure verify the last complete ledger prefix, schema and V2 history, investigate any collision or partial installation, then retry the guarded command only on a verified compatible target. Never delete ledger rows or drop customer data.
 
 ## Proposed model
 

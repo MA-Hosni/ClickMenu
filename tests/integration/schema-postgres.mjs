@@ -96,7 +96,7 @@ async function rehearse(database) {
     const directories = readdirSync(config.migrationsFolder, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name).sort();
-    assert.deepEqual(directories, ["20261218191950_commercial_baseline"]);
+    assert.deepEqual(directories, ["20261218191950_commercial_baseline", "20261224204816_member_foundation"]);
     if (database === "incompatible") {
       await query("CREATE TABLE unrelated(id integer); INSERT INTO unrelated VALUES (7)");
       assert.throws(() => cli(database), /target refused/);
@@ -109,24 +109,29 @@ async function rehearse(database) {
       console.log("PASS unrelated schema and incompatible ledger refused without changes");
       return;
     }
-    if (database === "first_run") {
+    if (database === "upgrade") {
+      // Install only the original bytes, then populate real V2 fixtures below.
+      const folder = join(root, "v2");
+      cpSync(join("drizzle", directories[0]), join(folder, directories[0]), { recursive: true });
+      await migrate(db, { ...config, migrationsFolder: folder });
+    } else if (database === "first_run") {
       cli(database);
       cli(database);
     } else {
       await migrate(db, config);
     }
-    await migrate(db, config);
+    if (database !== "upgrade") await migrate(db, config);
     assert.equal(
       await scalar(
         "SELECT count(*)::int AS value FROM __drizzle_migrations"
       ),
-      directories.length
+      database === "upgrade" ? 1 : directories.length
     );
     assert.equal(
       await scalar(
         "SELECT count(*)::int AS value FROM pg_tables WHERE schemaname='public'"
       ),
-      28
+      database === "upgrade" ? 28 : 32
     );
     const bindings = (await query(`SELECT proname, count(*)::int AS n, bool_and(tgenabled='O') enabled,
       bool_and(tgdeferrable AND tginitdeferred) deferred FROM pg_trigger JOIN pg_proc ON pg_proc.oid=tgfoid
@@ -200,11 +205,38 @@ async function rehearse(database) {
     await reject("UPDATE command_receipts SET result_revision=2");
     await scenario(database, query, scalar, reject);
     await checkRetirement(client);
-    if (database === "first_run") await futureMigration(database, query, scalar);
-    else {
-      await query("UPDATE __drizzle_migrations SET hash='mismatch'");
+    if (database === "upgrade") {
+      const snapshot = async () => (await query(`SELECT
+        (SELECT jsonb_agg(v ORDER BY id) FROM table_visits v) visits,
+        (SELECT jsonb_agg(o ORDER BY id) FROM dine_in_orders o) orders,
+        (SELECT jsonb_agg(l ORDER BY id) FROM dine_in_order_items l) lines,
+        (SELECT jsonb_agg(p ORDER BY id) FROM payments p) payments,
+        (SELECT jsonb_agg(i ORDER BY id) FROM payment_items i) items,
+        (SELECT jsonb_agg(r ORDER BY id) FROM payment_reversals r) reversals`)).rows[0];
+      const before = await snapshot();
+      assert.equal(before.payments.length, 2);
+      await query("CREATE TABLE members(id integer)");
+      assert.throws(() => cli(database), /migrate failed/);
+      assert.equal(await scalar("SELECT to_regclass('mail_jobs') AS value"), null);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"), 1);
+      await query("ALTER TABLE members RENAME TO collision_fixture");
+      cli(database);
+      cli(database);
+      assert.deepEqual(await snapshot(), before);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM members"), 0);
+      console.log("PASS populated V2 upgrade, failure rollback, repeat and financial preservation");
+    } else if (database === "first_run") {
+      const { testMembers } = await import("./members.mjs");
+      await testMembers(connection(database));
+      await futureMigration(database, query, scalar);
+    } else {
+      await query("UPDATE __drizzle_migrations SET hash='mismatch' WHERE id=1");
       assert.throws(() => cli(database), /target refused/);
-      await query("UPDATE __drizzle_migrations SET hash=$1", [readMigrationFiles(config)[0].hash]);
+      await query("UPDATE __drizzle_migrations SET hash=$1 WHERE id=1", [readMigrationFiles(config)[0].hash]);
+      cli(database);
+      await query("ALTER INDEX member_challenge_current RENAME TO missing_index");
+      assert.throws(() => cli(database), /target refused/);
+      await query("ALTER INDEX missing_index RENAME TO member_challenge_current");
       await query("ALTER TABLE restaurant_tables RENAME COLUMN label TO missing_label");
       assert.throws(() => cli(database), /target refused/);
     }
@@ -273,7 +305,7 @@ try {
   const admin = new pg.Client(connection("postgres"));
   await admin.connect();
   try {
-    for (const database of ["first_run", "second_run", "incompatible"]) {
+    for (const database of ["first_run", "second_run", "incompatible", "upgrade"]) {
       await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");
       await rehearse(database);
     }

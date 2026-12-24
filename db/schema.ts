@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  date,
   check,
   foreignKey,
   index,
@@ -776,3 +777,86 @@ export const commandReceipts = pgTable(
     ),
   ]
 );
+
+type MemberLanguage = "en" | "fr" | "ar";
+type ChallengePurpose = "register" | "login";
+const memberEmail = "length(email) BETWEEN 3 AND 254 AND email !~ '[[:space:]]' AND email_key = lower(email COLLATE \"C\")";
+const memberProfile = "length(btrim(full_name)) BETWEEN 1 AND 120 AND length(btrim(phone)) BETWEEN 1 AND 32 AND birthday BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'";
+
+export const members = pgTable("members", {
+  ...record(),
+  email: required("email"),
+  emailKey: required("email_key").unique(),
+  fullName: required("full_name"),
+  phone: required("phone"),
+  birthday: date("birthday", { mode: "string" }).notNull(),
+  language: required("language").$type<MemberLanguage>(),
+  code: required("code").unique(),
+  updatedAt: amount("updated_at"),
+  revision: revision(),
+}, (t) => [
+  index("members_joined").on(t.createdAt, t.id),
+  rule("member_identity", memberEmail + " AND " + memberProfile),
+  rule("member_valid", "language IN ('en','fr','ar') AND code ~ '^[A-HJKMNP-Z2-9]{8}$' AND revision > 0 AND created_at >= 0 AND updated_at >= created_at"),
+]);
+
+// Terminal rows retain only challenge metadata. No recoverable OTP is stored.
+export const memberChallenges = pgTable("member_challenges", {
+  ...record(),
+  purpose: required("purpose").$type<ChallengePurpose>(),
+  language: required("language").$type<MemberLanguage>(),
+  state: required("state").$type<"open" | "consumed" | "superseded" | "expired" | "failed">().default("open"),
+  attempts: integer("attempts").notNull().default(0),
+  expiresAt: amount("expires_at"),
+  closedAt: ms("closed_at"),
+  codeDigest: text("code_digest"),
+  email: text("email"),
+  emailKey: text("email_key"),
+  fullName: text("full_name"),
+  phone: text("phone"),
+  birthday: date("birthday", { mode: "string" }),
+}, (t) => [
+  uniqueIndex("member_challenge_current").on(t.emailKey, t.purpose).where(sql`${t.state} = 'open'`),
+  index("member_challenge_expiry").on(t.expiresAt).where(sql`${t.state} = 'open'`),
+  rule("member_challenge_valid", "purpose IN ('register','login') AND language IN ('en','fr','ar') AND attempts BETWEEN 0 AND 5 AND expires_at > created_at"),
+  rule("member_challenge_payload",
+    "(state = 'open' AND closed_at IS NULL AND attempts < 5 AND code_digest IS NOT NULL AND code_digest ~ '^[0-9a-f]{64}$' AND " +
+    "email IS NOT NULL AND email_key IS NOT NULL AND " + memberEmail +
+    " AND ((purpose = 'register' AND num_nonnulls(full_name,phone,birthday) = 3 AND " + memberProfile +
+    ") OR (purpose = 'login' AND num_nonnulls(full_name,phone,birthday) = 0))) OR " +
+    "(state IN ('consumed','superseded','expired','failed') AND closed_at IS NOT NULL AND closed_at >= created_at AND " +
+    "num_nonnulls(code_digest,email,email_key,full_name,phone,birthday) = 0)"),
+]);
+
+export const memberSessions = pgTable("member_sessions", {
+  tokenDigest: text("token_digest").primaryKey(),
+  memberId: required("member_id").references(() => members.id),
+  createdAt: amount("created_at"),
+  expiresAt: amount("expires_at"),
+  revokedAt: ms("revoked_at"),
+}, (t) => [
+  index("member_sessions_member").on(t.memberId),
+  index("member_sessions_expiry").on(t.expiresAt),
+  rule("member_session_valid", "token_digest ~ '^[0-9a-f]{64}$' AND expires_at > created_at AND (revoked_at IS NULL OR revoked_at >= created_at)"),
+]);
+
+export const mailJobs = pgTable("mail_jobs", {
+  ...record(),
+  memberId: text("member_id").references(() => members.id),
+  challengeId: text("challenge_id").references(() => memberChallenges.id).unique(),
+  purpose: required("purpose").$type<ChallengePurpose | "welcome">(),
+  language: required("language").$type<MemberLanguage>(),
+  status: required("status").$type<"queued" | "sending" | "sent" | "failed">(),
+  attempts: integer("attempts").notNull(),
+  updatedAt: amount("updated_at"),
+  failure: text("failure").$type<"delivery" | "interrupted">(),
+}, (t) => [
+  uniqueIndex("mail_welcome_once").on(t.memberId).where(sql`${t.purpose} = 'welcome'`),
+  index("mail_member_history").on(t.memberId, t.createdAt),
+  index("mail_sending").on(t.updatedAt).where(sql`${t.status} = 'sending'`),
+  rule("mail_recipient", "(purpose = 'welcome' AND member_id IS NOT NULL AND challenge_id IS NULL) OR " +
+    "(purpose IN ('register','login') AND challenge_id IS NOT NULL AND status <> 'queued')"),
+  rule("mail_delivery", "language IN ('en','fr','ar') AND updated_at >= created_at AND " +
+    "((status = 'queued' AND attempts = 0) OR (status IN ('sending','sent','failed') AND attempts > 0)) AND " +
+    "(status = 'failed') = (failure IS NOT NULL) AND (failure IS NULL OR failure IN ('delivery','interrupted'))"),
+]);

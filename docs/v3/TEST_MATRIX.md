@@ -1,6 +1,13 @@
 # Acceptance and regression matrix
 
-Future gates, **not executed for V3**. See [handoff](HANDOFF.md) for V2 baseline evidence. U = node:test deterministic domain tests, P = disposable PostgreSQL 17 real constraints and independent connections, B = isolated Playwright, S = local transport and clock simulation, O = owner/device gate. Apply [approved decisions](DECISIONS.md). Only the existing-tier percentage edit policy awaits review. Test both linked paths and an unlinked V2 control for each applicable financial row.
+See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless specifically covered below. U = node:test deterministic domain tests, P = disposable PostgreSQL 17 real constraints and independent connections, B = isolated Playwright, S = local transport and clock simulation, O = owner/device gate. Apply [approved decisions](DECISIONS.md). Only the existing-tier percentage edit policy awaits review. Test both linked paths and an unlinked V2 control for each applicable financial row.
+
+## M01-A coverage
+
+- **A1, A2, A3 and A5, domain only.** [Unit tests](../../tests/features/members/identity.test.mjs) cover inputs, aliases, shared phone, language, civil dates, code formats, digest binding, limits and lifetimes. [PostgreSQL tests](../../tests/integration/members.mjs) race creation and consumption from different IPs, inject rollback and code collisions, check database constraints, committed denials, replay, cooldown, aggregate limits, existing profile preservation, session lookup/revocation and unchanged V2 credential and visit counts.
+- **E1, E2 and E3, partial.** Capture callback only. Check failed and interrupted delivery, fresh resend, one welcome per member and sender ceiling. M01-B still needs E5 transport coverage, localized mail, delivery timeouts, controlled capture and the separate owner-triggered smoke. Worker fencing, provider quota and bulk isolation remain open.
+- **V1, M01-A increment.** [Schema rehearsal](../../tests/integration/schema-postgres.mjs) checks clean and repeat installation, refusal of unknown ledger, hash or object drift, forced DDL failure, retry and populated upgrade with identical visits, orders, lines, payments, allocations and reversals. Repeat for every increment.
+- **Remaining gates.** M01-B owns HTTP non-enumeration, trusted IP and origin enforcement, cookies, restart/logout and credential substitution. A4 staff lookup, profile editing, QR locale, linked visits and financial cases require later milestones. V2 regression runs do not establish V3 device, capacity or release acceptance.
 
 ## Identity and ordering
 
