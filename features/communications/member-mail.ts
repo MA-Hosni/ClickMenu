@@ -5,7 +5,9 @@ import { mailJobs, members } from "../../db/schema"
 import { withDatabaseTransaction } from "../../db/transaction"
 import { readPublicRestaurantName } from "../catalog/catalog-store"
 import { createMemberAuth, type DeliverOtp } from "../members/auth"
+import { emailIdentity } from "../members/identity"
 import { charge } from "../members/limits"
+import { OTP_LIFETIME } from "../members/security"
 import { sender } from "./smtp"
 import { template } from "./templates"
 
@@ -19,6 +21,7 @@ export const deliverOtp: DeliverOtp = async ({ email, language, purpose }) => {
 // Cleanup quarantines abandoned attempts instead of resending uncertain mail.
 export async function welcome(memberId?: string) {
   const send = sender()
+  const brand = await readPublicRestaurantName()
   const job = await withDatabaseTransaction(async tx => {
     const [row] = await tx.select({
       id: mailJobs.id, email: members.email, name: members.fullName, language: mailJobs.language,
@@ -26,19 +29,26 @@ export async function welcome(memberId?: string) {
       .where(and(eq(mailJobs.purpose, "welcome"), eq(mailJobs.status, "queued"),
         memberId ? eq(mailJobs.memberId, memberId) : undefined))
       .orderBy(mailJobs.createdAt, mailJobs.id).limit(1).for("update", { of: mailJobs, skipLocked: true })
-    if (!row || !await charge(tx, "welcome", "smtp", Date.now())) return
-    await tx.update(mailJobs).set({ status: "sending", attempts: 1, updatedAt: Date.now() })
+    if (!row) return
+    const email = emailIdentity(row.email).email
+    const letter = template("welcome", row.language, brand, row.name)()
+    const claimedAt = Date.now()
+    if (!await charge(tx, "welcome", "smtp", claimedAt)) return
+    await tx.update(mailJobs).set({ status: "sending", attempts: 1, updatedAt: claimedAt })
       .where(eq(mailJobs.id, row.id))
-    return row
+    return { id: row.id, email, letter, claimedAt }
   })
   if (!job) return false
-  const letter = template("welcome", job.language, await readPublicRestaurantName(), job.name)()
+  // The same abandonment deadline as cleanup, including a stalled commit.
+  let claimedAt = job.claimedAt
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const result = await send(job.email, letter)
+    if (Date.now() >= claimedAt + OTP_LIFETIME) break
+    const result = await send(job.email, job.letter)
     const retry = result === "transient" && attempt === 1
     if (retry) await delay(1000)
+    claimedAt = Date.now()
     const [updated] = await withDatabaseTransaction(tx => tx.update(mailJobs).set({
-      updatedAt: Date.now(), attempts: retry ? attempt + 1 : attempt,
+      updatedAt: claimedAt, attempts: retry ? attempt + 1 : attempt,
       status: retry ? "sending" : result === "sent" ? "sent" : "failed",
       failure: retry || result === "sent" ? null : result === "uncertain" ? "interrupted" : "delivery",
     }).where(and(eq(mailJobs.id, job.id), eq(mailJobs.status, "sending"), eq(mailJobs.attempts, attempt)))

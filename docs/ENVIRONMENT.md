@@ -33,6 +33,15 @@ Provision the production value once through the owner's secure secret manager. D
 
 Production requires the three Gmail variables and MEMBER_OTP_KEY. Leave CLUB_SMTP_CAPTURE_PORT absent. Replace the account, app password and display name together, then restart affected processes. Missing or invalid mail settings fail challenge creation with a generic 503. Missing OTP key also disables verification. Invalid capture configuration fails closed. Valid-looking but rejected SMTP credentials are detected at delivery, after the generic accepted response. Existing V2 workflows require none of these mail settings.
 
+The server checks the same policy before creating any Club SMTP client, including maintenance and the manual smoke. Keep Vercel system variables enabled and live credentials out of Preview.
+
+| Runtime | Permitted transport |
+| --- | --- |
+| Local development | Explicit loopback capture, or Gmail with full configuration and capture absent. |
+| Automated tests | Loopback in development or test, or injected adapters. Test mode, Node test context and CI block live Gmail even with credentials. |
+| Preview, custom target or incomplete Vercel configuration | Neither transport. Any VERCEL or VERCEL_* marker signals hosting. Production builds using Vercel ingress also require hosted metadata. |
+| Production | Gmail only. Require NODE_ENV=production. On Vercel require VERCEL=1 and VERCEL_ENV=production, with VERCEL_TARGET_ENV absent or production. |
+
 ## Active application inputs
 
 All rows work locally and on Vercel with the same spelling. A dash means unset with no fallback. B means build, R server runtime and C operator command. Build also imports database modules, so provide the runtime URL there. Conditional values are needed only for the named operation. File names below are repository relative.

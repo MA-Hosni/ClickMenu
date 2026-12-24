@@ -4,7 +4,7 @@ import { and, eq, isNull, sql } from "drizzle-orm"
 import { mailJobs, memberChallenges as challenges, members, memberSessions as sessions, restaurantSettings } from "../../db/schema"
 import { withDatabaseTransaction, type DatabaseTransaction } from "../../db/transaction"
 import { loginIdentity, MemberInputError, registration, type Profile } from "./identity"
-import { charge, reserveSend, subject } from "./limits"
+import { allocateOtp, charge, reserveSend, subject } from "./limits"
 import {
   bearer, challengeActive, matchesOtp, MAX_ATTEMPTS, memberCode, otp, otpDigest, otpKey,
   OTP_LIFETIME, sessionActive, sessionDigest, SESSION_LIFETIME,
@@ -31,7 +31,7 @@ export type DeliverOtp = (message: {
 
 export type MemberSession = { memberId: string; token: string; expiresAt: number }
 
-const validHandle = (value: unknown): value is string =>
+export const validHandle = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value)
 
 function cleared(state: Exclude<Challenge["state"], "open">, closedAt: number) {
@@ -111,7 +111,7 @@ export function createMemberAuth(options: Options = {}) {
       if (!await reserveSend(tx, subject(secret, emailKey), clock)) return null
       const member = await findMember(tx, emailKey)
       const language = member?.language ?? pending?.language
-      if (!language || !await charge(tx, "delivery", "otp", clock())) return null
+      if (!language || !await allocateOtp(tx, purpose, clock)) return null
       const now = clock()
       await tx.update(challenges).set(cleared("superseded", now)).where(and(
         eq(challenges.emailKey, emailKey), eq(challenges.purpose, purpose), eq(challenges.state, "open"),

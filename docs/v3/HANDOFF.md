@@ -8,7 +8,15 @@ Read the [API contract](ARCHITECTURE.md#m01-b-api-contract), [delivery contract]
 
 Use [isolated capture](../DEPLOYMENT_AND_RUNBOOK.md#club-local-capture) for development. No Gmail credentials were inspected or live mail sent. The [real Gmail smoke](../DEPLOYMENT_AND_RUNBOOK.md#owner-gmail-smoke) remains an explicit owner action. Check sender identity, delivery, spam placement and rendering in real clients. Provider acceptance is not inbox receipt. Never replay an uncertain message.
 
-### Local verification
+### PR #91 corrective pass
+
+Reviewed c477eb9. [OTP allocation](DATABASE.md#immediate-otp-dispatch) now reserves returning-member capacity. Separate [HTTP limits](ARCHITECTURE.md#m01-b-api-contract) protect credential work and return retry timing. [Mail policy](../ENVIRONMENT.md#club-authentication) blocks Preview and automated live delivery. Reproduced an unsent welcome stuck in sending after a failed catalog query. Preparation now leaves it queued and uncharged. The [regressions](TEST_MATRIX.md#m01-b-coverage) use synthetic credentials and loopback only.
+
+Windows corrective checks passed on Node 26.13.1 with TypeScript, lint, 626 unit cases, production build and zero production audit findings. Disposable PostgreSQL 17 passed transactions 5, tracking recovery 34, catalog review 10, dine-in orders 36 and image lifecycle 14. Smoke 5, app health 1 and continuous visit including settlement and turnover passed.
+
+The final schema rehearsal passed 43 groups including Club HTTP, SMTP loopback and Chrome. Windows skips the Linux bootstrap harness. Actual Next.js Club E2E passed post-response delivery, logout and protected cleanup. The separate V2 checkout rerun uses the unchanged browser fixture exported from c477eb9. See PR #91 for CI and the delivery report for that fixture result. Live Gmail and inbox rendering remain owner checks.
+
+### Original M01-B local verification
 
 Node 26.13.1 on Windows. TypeScript, lint, 619 unit tests (606 baseline plus 13), production build and dependency audit passed. The first unit run flagged missing telemetry route templates. Added the four static paths and reran the full suite. Checked patch whitespace, relative links and PowerShell syntax. The smoke utility refused invocation without explicit intent. The live Gmail and manual Mailpit procedures were not run.
 

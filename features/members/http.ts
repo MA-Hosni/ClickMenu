@@ -8,7 +8,7 @@ import { enforceLimit } from "../../lib/rate-limit"
 import { clientIp, postgresRateLimitStore } from "../../lib/rate-limit-store"
 import { background, deliverOtp, welcome } from "../communications/member-mail"
 import { mailConfig } from "../communications/smtp"
-import { createMemberAuth, type MemberSession } from "./auth"
+import { createMemberAuth, type MemberSession, validHandle } from "./auth"
 import type { ClubError, ClubResponses } from "./contracts"
 import { MemberInputError } from "./identity"
 
@@ -45,7 +45,11 @@ export function clubHandler(action: Action, schedule: Schedule) {
       requireSecureTransport(request)
       const secure = requestIsSecure(request)
       if (action === "session") {
-        const id = await auth.session(token(request, secure))
+        const bearer = token(request, secure)
+        if (!validHandle(bearer)) return reply({ member: null })
+        const ip = clientIp(request)
+        await enforceLimit(postgresRateLimitStore(), "clubSession", ip)
+        const id = await auth.session(bearer)
         if (!id) return reply({ member: null })
         const [member] = await getDb().select({
           fullName: members.fullName, email: members.email, phone: members.phone,
@@ -63,7 +67,11 @@ export function clubHandler(action: Action, schedule: Schedule) {
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new MemberInputError("request")
       if (action === "logout") {
         if (Object.keys(body).length) throw new MemberInputError("request")
-        await auth.revoke(token(request, secure))
+        const bearer = token(request, secure)
+        if (validHandle(bearer)) {
+          await enforceLimit(postgresRateLimitStore(), "clubLogout", ip)
+          await auth.revoke(bearer)
+        }
         return reply({ authenticated: false }, 200, { "Set-Cookie": memberCookie(secure) })
       }
       const { purpose, ...input } = body as Record<string, unknown>
@@ -89,7 +97,11 @@ export function clubHandler(action: Action, schedule: Schedule) {
       return reply({ authenticated: true }, 200, { "Set-Cookie": memberCookie(secure, session) })
     } catch (error) {
       if (error instanceof MemberInputError) return reply({ error: "invalid_input", field: error.field }, 400)
-      if (error instanceof ApiError && errors[error.status]) return reply({ error: errors[error.status] }, error.status)
+      if (error instanceof ApiError && errors[error.status]) {
+        const headers: Record<string, string> = {}
+        if (error.status === 429) headers["Retry-After"] = String(Math.max(1, error.retryAfterSeconds ?? 1))
+        return reply({ error: errors[error.status] }, error.status, headers)
+      }
       return reply({ error: "unavailable" }, 503)
     }
   }

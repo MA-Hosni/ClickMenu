@@ -43,7 +43,11 @@ Suppression records an interrupted attempt if still sending. A preparation or su
 
 State can change between the final read and provider acceptance. An accepted message cannot be recalled and a lost acknowledgement leaves acceptance uncertain. There is no exactly-once SMTP guarantee. Verification under lock remains authoritative. Recovery requires a fresh request after cooldown.
 
+The OTP allocator takes one transaction advisory lock across both purposes. The first allocation starts a 24-hour window for both `club:delivery:otp` and `club:delivery:register`. Registration, including repeat registration, can use 300 of 400 allocations. Login can use all remaining capacity. Denial increments neither delivery counter. IP, identity and cooldown checks still apply. A legacy active window with no matching registration row counts previous usage toward registration up to 300. Drain old workers before switching versions. Provider limits and other mailbox traffic can still prevent delivery.
+
 ### Welcome delivery
+
+Validate the transport and fetch saved branding before claiming work. Validate the recipient and render under the row lock before charging the claim. Preparation errors leave the event queued with no attempt or sender charge. After commit, suppress a submission delayed to the ten-minute abandonment threshold and leave reconciliation to cleanup. A crash after claim can still leave an uncertain event even if the process never reached SMTP.
 
 M01-B uses the existing one-per-member welcome event. A worker selects one queued row under FOR UPDATE SKIP LOCKED and commits sending with attempt 1 before contacting SMTP. After an explicit 4xx rejection only, wait one second outside the transaction and advance to attempt 2 if the same job is still sending at attempt 1. Each completion checks job ID, status and attempt. Confirmed acceptance records sent. Definite rejection records failed/delivery. Unknown acknowledgement and abandoned claims record failed/interrupted and require investigation. There is no automatic replay of uncertain sends. OTPs never enter this worker.
 

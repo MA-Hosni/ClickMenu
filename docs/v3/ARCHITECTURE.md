@@ -55,6 +55,10 @@ Production uses __Host-cm-member with Secure, HttpOnly, SameSite=Lax, Path=/, no
 
 The shared ingress guard allows 1,800 challenge or verification requests per trusted IP per ten minutes before the stricter [domain limits](DATABASE.md#server-contract-for-m01-b). Challenge acceptance has a 250 ms response floor and uses Next after to keep SMTP latency out of the response. Database latency can still exceed that floor. A lost callback cannot recover an OTP. Use the same challenge endpoint after cooldown for a fresh attempt.
 
+Session reads and logout use independent fixed-minute windows per trusted IP. A shared restaurant connection with 80 clients can accommodate ten reads and three logout attempts per client within the respective 900 and 240 limits. Refresh on demand. Absent, duplicate or malformed membership cookies skip both counters and session storage. Logout still validates the mutation and clears the cookie. A throttled valid-shaped logout leaves the cookie intact until a successful retry revokes the session. All Club 429 responses are private, no-store and include Retry-After in seconds, minimum one. Domain send denials keep the opaque 202 response.
+
+Registration can allocate at most 300 of the [400 daily OTP slots](DATABASE.md#server-contract-for-m01-b). The [transport policy](../ENVIRONMENT.md#club-authentication) applies equally to immediate OTP, welcome and maintenance. Prepare branding before claiming a [welcome](DATABASE.md#welcome-delivery) so failure leaves it available for maintenance.
+
 ### Interface contract
 
 [DESIGN](DESIGN.md) governs the M02 public and personal experience. Enforce browser visual acceptance throughout integration.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { createRequire } from "node:module"
 import { randomBytes } from "node:crypto"
+import { mock } from "node:test"
 import { capture, content, digits } from "../support/smtp.mjs"
 import "../support/register-types.mjs"
 
@@ -17,7 +18,9 @@ export async function testClub(query, config) {
   const { messages, replies } = sink
   const env = { ...process.env }
   Object.assign(process.env, { CLUB_SMTP_CAPTURE_PORT: sink.port, MEMBER_OTP_KEY: randomBytes(32).toString("base64"),
-    GMAIL_USER: "", GMAIL_APP_PASSWORD: "", EMAIL_FROM_NAME: "Test Club", VERCEL: "", TRUSTED_INGRESS_MODE: "" })
+    GMAIL_USER: "", GMAIL_APP_PASSWORD: "", EMAIL_FROM_NAME: "Test Club", TRUSTED_INGRESS_MODE: "" })
+  // The preceding admin rehearsal simulates a hosted deployment.
+  for (const key of Object.keys(process.env)) if (key === "VERCEL" || key.startsWith("VERCEL_")) delete process.env[key]
   const { clubHandler } = load("../../features/members/http.ts")
   const { maintainMembership, welcome } = load("../../features/communications/member-mail.ts")
   const work = []
@@ -30,11 +33,13 @@ export async function testClub(query, config) {
       body: body && JSON.stringify(body),
     }))
     assert.equal(response.headers.get("cache-control"), "private, no-store")
-    return { status: response.status, cookie: response.headers.get("set-cookie")?.split(";")[0], body: await response.json() }
+    return { status: response.status, retry: response.headers.get("retry-after"),
+      cookie: response.headers.get("set-cookie")?.split(";")[0], body: await response.json() }
   }
   async function challenge(data) {
     const res = await call("challenge", data)
     assert.equal(res.status, 202)
+    assert.equal(res.retry, null)
     assert.deepEqual(Object.keys(res.body), ["challengeId"])
     assert.match(res.body.challengeId, /^[A-Za-z0-9_-]{43}$/)
     return res.body.challengeId
@@ -72,7 +77,23 @@ export async function testClub(query, config) {
     assert.ok(ok.cookie.startsWith("__Host-cm-member="))
     assert.equal((await call("verify", verify)).status, 401)
     assert.equal(messages.length, 1)
-    await Promise.all([drain(), welcome()])
+    // Break only the saved-branding read in this disposable database.
+    const saved = await scalar("SELECT payload FROM restaurant_catalogs WHERE id=1")
+    try {
+      await query("UPDATE restaurant_catalogs SET payload='invalid' WHERE id=1")
+      await drain()
+      assert.equal(await scalar("SELECT status FROM mail_jobs WHERE purpose='welcome'"), "queued")
+      assert.equal(await scalar("SELECT attempts FROM mail_jobs WHERE purpose='welcome'"), 0)
+      assert.equal(await scalar("SELECT count(*)::int FROM rate_limits WHERE key='club:welcome:smtp'"), 0)
+      assert.equal((await call("session", undefined, ok.cookie)).body.member.email, register.email)
+      assert.equal(messages.length, 1)
+    } finally {
+      await query("UPDATE restaurant_catalogs SET payload=$1 WHERE id=1", [saved])
+    }
+    await Promise.all([maintainMembership(), maintainMembership()])
+    await welcome()
+    assert.equal(await scalar("SELECT count FROM rate_limits WHERE key='club:welcome:smtp'"), 1)
+    console.log("PASS branding failure leaves an uncharged queued welcome and valid session, concurrent maintenance recovers once")
     assert.equal(messages.length, 2)
     assert.ok(content(messages[1], "html").includes("&lt;نور&gt;"))
     assert.equal(await scalar("SELECT count(*)::int FROM mail_jobs WHERE purpose='welcome' AND status='sent'"), 1)
@@ -81,6 +102,33 @@ export async function testClub(query, config) {
     assert.deepEqual(Object.keys(session.body.member).sort(), ["birthday","code","createdAt","email","fullName","language","phone"])
     assert.equal((await call("session", undefined, "tabletap_session=" + ok.cookie.split("=")[1])).body.member, null)
     assert.equal((await call("session", undefined, "__Host-cm-member=" + session.body.member.code)).body.member, null)
+    const fixed = Date.now()
+    const clock = mock.method(Date, "now", () => fixed)
+    try {
+      await query("UPDATE rate_limits SET window_start=$1, count=899 WHERE key LIKE 'clubSession:%'", [fixed - fixed % 60000])
+      assert.equal((await call("session", undefined, ok.cookie)).body.member.email, register.email)
+      const blocked = await call("session", undefined, "__Host-cm-member=" + "a".repeat(43))
+      assert.equal(blocked.status, 429)
+      assert.equal(blocked.retry, String(Math.ceil((60000 - fixed % 60000) / 1000)))
+      assert.equal((await call("session")).body.member, null)
+      await challenge({ ...login, email: "unknown@example.org" })
+      await query("UPDATE rate_limits SET count=1800 WHERE key LIKE 'clubIngress:%'")
+      for (const [action, body] of [["challenge", register], ["verify", verify]]) {
+        const denied = await call(action, body)
+        assert.equal(denied.status, 429)
+        assert.equal(denied.retry, String(Math.ceil((600000 - fixed % 600000) / 1000)))
+        assert.deepEqual(denied.body, { error: "rate_limited" })
+      }
+      const loggedOut = await call("logout", {}, ok.cookie + "; tabletap_session=staff; cm-order-test=table")
+      assert.equal(loggedOut.cookie, "__Host-cm-member=")
+      assert.equal(loggedOut.status, 200)
+      await query("UPDATE rate_limits SET count=240 WHERE key LIKE 'clubLogout:%'")
+      assert.equal((await call("logout", {}, ok.cookie)).status, 429)
+    } finally {
+      clock.mock.restore()
+      await query("DELETE FROM rate_limits WHERE key LIKE 'clubSession:%' OR key LIKE 'clubLogout:%' OR key LIKE 'clubIngress:%'")
+    }
+    console.log("PASS shared-IP session saturation leaves anonymous reads, challenges and logout independent")
     for (let i = 0; i < 2; i++) {
       const loggedOut = await call("logout", {}, ok.cookie + "; tabletap_session=staff; cm-order-test=table")
       assert.equal(loggedOut.cookie, "__Host-cm-member=")

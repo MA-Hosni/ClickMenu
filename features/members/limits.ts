@@ -1,6 +1,6 @@
 import "server-only"
 import { createHmac } from "node:crypto"
-import { eq, sql } from "drizzle-orm"
+import { eq, inArray, sql } from "drizzle-orm"
 import { rateLimits } from "../../db/schema"
 import type { DatabaseTransaction } from "../../db/transaction"
 import { canResend } from "./security"
@@ -11,9 +11,41 @@ const limits = {
   verifyIp: [1000, 10 * minute],
   sends: [5, 60 * minute],
   checks: [15, 60 * minute],
-  delivery: [400, 24 * 60 * minute],
   welcome: [50, 24 * 60 * minute],
 } as const
+
+const totalKey = "club:delivery:otp"
+const registrationKey = "club:delivery:register"
+const day = 24 * 60 * minute
+
+// Serialize both purposes, including first use and the window rollover. Read
+// the clock after acquiring the lock. Only successful allocations write counts.
+export async function allocateOtp(tx: DatabaseTransaction, purpose: "register" | "login", clock: () => number) {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${totalKey}, 0))`)
+  const now = clock()
+  const rows = await tx.select().from(rateLimits).where(inArray(rateLimits.key, [totalKey, registrationKey]))
+  const total = rows.find(row => row.key === totalKey && row.windowStart > now - day)
+  const start = total?.windowStart ?? now
+  const used = total?.count ?? 0
+  if (used >= 400) return false
+
+  const registrations = rows.find(row => row.key === registrationKey && row.windowStart === start)
+  // On upgrade an existing global window has no purpose breakdown. Treat its
+  // prior allocations conservatively, without ever reserving against logins.
+  const joined = registrations?.count ?? Math.min(used, 300)
+  const registering = purpose === "register"
+  if (registering && joined >= 300) return false
+
+  const allocations = [{ key: totalKey, windowStart: start, count: used + 1 }]
+  if (registering || !registrations) allocations.push({
+    key: registrationKey, windowStart: start, count: joined + Number(registering),
+  })
+  await tx.insert(rateLimits).values(allocations).onConflictDoUpdate({
+    target: rateLimits.key,
+    set: { windowStart: sql`excluded.window_start`, count: sql`excluded.count` },
+  })
+  return true
+}
 
 export function subject(secret: Buffer, value: string) {
   return createHmac("sha256", secret).update("member-limit:").update(value).digest("hex")

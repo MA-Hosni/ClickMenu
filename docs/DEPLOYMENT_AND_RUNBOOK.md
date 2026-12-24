@@ -201,7 +201,8 @@ tar -xf "$work\source.tar" -C $work
 Set-Location -LiteralPath $work
 npm ci
 if ($LASTEXITCODE) { throw "Install failed" }
-foreach ($key in "DATABASE_URL_POOLED","GMAIL_USER","GMAIL_APP_PASSWORD","NODE_ENV","VERCEL","VERCEL_ENV","DOCKER_HOST") {
+if ((Test-Path Env:VERCEL) -or (Test-Path Env:VERCEL_*)) { throw "Use a clean local terminal" }
+foreach ($key in "DATABASE_URL_POOLED","GMAIL_USER","GMAIL_APP_PASSWORD","NODE_ENV","DOCKER_HOST") {
   Remove-Item -LiteralPath "Env:$key" -ErrorAction SilentlyContinue
 }
 $env:POSTGRES_PASSWORD = node -p "require('node:crypto').randomBytes(32).toString('hex')"
@@ -244,6 +245,8 @@ Confirm the welcome arrived once. After 60 seconds repeat from the challenge ste
 
 ### Owner Gmail smoke
 
+Run locally outside CI and test runners with no Vercel markers. The CLI defaults an unset NODE_ENV to development after explicit opt-in. [Transport safeguards](ENVIRONMENT.md#club-authentication) apply even when credentials are present.
+
 This is an explicit **real send** to one owner-controlled inbox. Use a separate clean terminal and a tracked-only checkout with dependencies installed, without any .env files. Do not use a shared customer address or list. Follow [Google's app password requirements](https://support.google.com/accounts/answer/185833) for an eligible account with two-step verification. Supply a dedicated app password privately. The command uses no database or real login challenge.
 
 ```powershell
@@ -264,6 +267,8 @@ try {
 Use fr or ar in place of en for a separate deliberate send. Check the TEST subject, sender, text, rendering and inbox receipt. The synthetic zero code has no verification power. The utility reports only acceptance or unconfirmed delivery. On uncertainty inspect the inbox before another attempt. Never share terminal secrets or message captures.
 
 ### Club maintenance
+
+Check the [delivery counters and welcome lifecycle](v3/DATABASE.md#immediate-otp-dispatch) before diagnosing quota failures. A branding outage leaves welcomes queued without spending a claim. Restore the catalog read and let maintenance drain the backlog. Treat interrupted claims as uncertain.
 
 Use the existing daily 00:00 UTC GET /api/admin/images/cleanup with the existing CRON_SECRET bearer on the authorized deployment. Preview and unauthenticated requests are refused. Admin POST still only processes images. On authorized GET the route registers independent Next after-response work before starting image cleanup. Image counts do not confirm completion of the background work. No deployment schedule changes.
 

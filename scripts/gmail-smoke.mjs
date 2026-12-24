@@ -8,6 +8,8 @@ if (intent !== "--send-real" || !recipient || !["en", "fr", "ar"].includes(langu
   process.exitCode = 1
 } else {
   try {
+    // A standalone owner invocation has no Next runtime to set this default.
+    process.env.NODE_ENV ??= "development"
     const { sender } = load("../features/communications/smtp.ts")
     const { template } = load("../features/communications/templates.ts")
     const { emailIdentity } = load("../features/members/identity.ts")
