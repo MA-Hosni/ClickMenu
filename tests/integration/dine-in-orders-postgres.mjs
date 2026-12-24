@@ -415,6 +415,8 @@ try {
   const replay = await service.submit(request, replayKey);
   assert.equal(replay.replayed, true);
   assert.equal(replay.trackingToken, initial.trackingToken);
+  assert.match(initial.visitTag, /^[a-f0-9]{64}$/);
+  assert.equal(replay.visitTag, initial.visitTag);
   assert.notEqual(originalHash, hashTableToken(rotatedToken));
   assert.equal((await queryCustomerDineInTrackingStatus(listingDb, replay.orderId, replay.trackingToken)).status, "pending");
   pass("revoked QR blocks replay while a valid owner can recover despite a catalog revision change");

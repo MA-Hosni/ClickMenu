@@ -37,6 +37,7 @@ import {
 } from "./dine-in-order";
 
 export interface DineInReceipt {
+  visitTag?: string;
   orderId: string;
   trackingToken: string;
   status: string;
@@ -152,7 +153,7 @@ export function useDineInCheckout({
 }) {
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
   const [context, setContext] = useState<{
-    token: string; state: string; claim?: string; session?: Awaited<ReturnType<typeof readBill>>;
+    token: string; state: string; claim?: string; visitTag?: string; session?: Awaited<ReturnType<typeof readBill>>;
     previousClaim?: string; restart?: string; orderingEnabled?: boolean;
   } | null>(null);
   const sequence = useRef(0);
@@ -261,13 +262,13 @@ export function useDineInCheckout({
           applyStorageState(tableToken, latest, false);
           if (latest.kind === "none") setCart(draft);
         }
-        // The owner may miss the vacant interval. A bill beginning after
-        // this tab's receipt cannot contain that receipt. Never use a shared
-        // timestamp to grant access, only to retire an existing shortcut.
-        const first = session?.page === 0 ? session.rounds?.[0]?.time : undefined;
-        if (paid || state === "available" || restarted || Number.isSafeInteger(first)) {
+        // Every bill page carries the same opaque visit marker across owner
+        // transfers. Missing evidence hides the shortcut without retiring it.
+        const tag = session && response.headers.get("X-ClickMenu-Visit");
+        const visitTag = tag && /^[a-f0-9]{64}$/.test(tag) ? tag : undefined;
+        if (paid || state === "available" || restarted || visitTag) {
           updateOwnedState(tableToken, current => current.releasedReceipt &&
-            (paid || state === "available" || restarted || first > current.releasedReceipt.createdAt)
+            (paid || state === "available" || restarted || visitTag !== current.releasedReceipt.visitTag)
             ? { ...current, releasedReceipt: undefined } : current);
         }
         failures.current = 0;
@@ -276,8 +277,8 @@ export function useDineInCheckout({
           const previousClaim = current?.claim ?? current?.previousClaim;
           if (paid === true) return { token: tableToken, state: "paid", restart: marker, previousClaim };
           if (reason !== "review" && !restart && current?.token === tableToken && previousClaim && previousClaim !== claim)
-            return { token: tableToken, state: claim ? "changed" : state, session, previousClaim };
-          return { token: tableToken, state, claim, session, orderingEnabled };
+            return { token: tableToken, state: claim ? "changed" : state, session, visitTag, previousClaim };
+          return { token: tableToken, state, claim, session, visitTag, orderingEnabled };
         });
         return !paid;
       });
@@ -537,7 +538,8 @@ export function useDineInCheckout({
     if (history) updateOwnedState(ownerToken, current => ({ ...current, orderHistory: history }));
   }, [applyStorageState, refreshContext, setCart, submitOperation, updateOwnedState]);
 
-  const transferredReceipt = observed?.state === "other" && observed.session && activeState.pendingStatus === "none"
+  const transferredReceipt = observed?.state === "other" && observed.session && observed.visitTag &&
+    observed.visitTag === activeState.releasedReceipt?.visitTag && activeState.pendingStatus === "none"
     ? activeState.releasedReceipt : undefined;
   const acknowledgeReceipt = useCallback(async () => {
     if (transferredReceipt) {

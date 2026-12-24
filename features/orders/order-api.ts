@@ -65,12 +65,15 @@ export function createDineInOrderPostHandler(dependencies: DineInOrderApiDepende
       const receipt = await dependencies.submit(body, key, async (stableTableId) => {
         await enforceLimit(limits, "orderPerTable", `order:table:${stableTableId}`);
       }, request);
-      return jsonResponse({
+      const response = jsonResponse({
         orderId: receipt.orderId,
         trackingToken: receipt.trackingToken,
         status: receipt.status,
         createdAt: receipt.createdAt,
       }, receipt.replayed ? 200 : 201);
+      // Older clients strictly validate the receipt JSON keys.
+      response.headers.set("X-ClickMenu-Visit", receipt.visitTag);
+      return response;
     } catch (error) {
       if (error instanceof ApiError && error.message === "unavailable") report(error, "checkout");
       const response = handledError(error);

@@ -79,9 +79,14 @@ describe("dine-in order API", () => {
       status: "pending",
       createdAt: 123,
       replayed: calls++ > 0,
+      visitTag: "a".repeat(64),
     }), async () => 1);
-    assert.equal((await post(request({}))).status, 201);
-    assert.equal((await post(request({}))).status, 200);
+    for (const status of [201, 200]) {
+      const response = await post(request({}));
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get("X-ClickMenu-Visit"), "a".repeat(64));
+      assert.deepEqual(Object.keys(await response.json()).sort(), ["createdAt", "orderId", "status", "trackingToken"]);
+    }
   });
 
   it("maps typed domain and idempotency errors without exposing internals", async () => {

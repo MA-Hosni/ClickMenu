@@ -55,7 +55,7 @@ export interface DineInLockManager {
 }
 
 export type DineInSubmissionResult =
-  | { receipt: { orderId: string; trackingToken: string; status: string; createdAt: number }; error: null }
+  | { receipt: { orderId: string; trackingToken: string; status: string; createdAt: number; visitTag?: string }; error: null }
   | { receipt: null; error: "ownership-changed" | "intake-disabled" | "unavailable" | "idempotency-conflict" | "catalog-not-ready" | "invalid" | "rate-limit" | "table-unavailable" | "network" | "server" | "storage" };
 
 export function isTerminalDineInSubmissionError(
@@ -848,8 +848,12 @@ export async function postDineInSubmission(
       Object.keys(data).some((field) => !["orderId", "trackingToken", "status", "createdAt"].includes(field))
     )
       return { receipt: null, error: "server" };
+    const visitTag = response.headers?.get("X-ClickMenu-Visit");
     return {
-      receipt: { orderId: data.orderId, trackingToken: data.trackingToken, status: data.status, createdAt: data.createdAt },
+      receipt: {
+        orderId: data.orderId, trackingToken: data.trackingToken, status: data.status, createdAt: data.createdAt,
+        ...(visitTag && /^[a-f0-9]{64}$/.test(visitTag) ? { visitTag } : {}),
+      },
       error: null,
     };
   } catch {

@@ -975,6 +975,19 @@ describe("registered-table dine-in cart and submission", () => {
     assert.deepEqual(unrelated, { receipt: null, error: "server" });
   });
 
+  it("treats the visit marker as optional metadata, never as a condition of order acceptance", async () => {
+    const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload());
+    const valid = { orderId, trackingToken: tokenA, status: "pending", createdAt: 123 };
+    const marker = "b".repeat(64);
+    for (const tag of [null, "invalid", marker]) {
+      const result = await postDineInSubmission(operation, async () => Response.json(valid, {
+        status: 201, headers: tag ? { "X-ClickMenu-Visit": tag } : {},
+      }));
+      assert.deepEqual(result.receipt, tag === marker ? { ...valid, visitTag: marker } : valid);
+      assert.equal(result.error, null);
+    }
+  });
+
   it("accepts only valid 200/201 receipts and rejects unexpected or malformed success responses", async () => {
     const operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload());
     const valid = { orderId, trackingToken: tokenA, status: "pending", createdAt: 123 };
