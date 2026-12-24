@@ -19,15 +19,14 @@ type Options = {
   generateCode?: () => string
 }
 
-// Server-only, transient input to the immediate transport. Never serialize
-// this object in an HTTP response, job payload or error.
+// Finish asynchronous preparation first. The returned function must submit
+// immediately, without another queue, delay or retry. Never log the message.
 export type DeliverOtp = (message: {
   challengeId: string
   purpose: Purpose
   email: string
   language: Profile["language"]
-  code: string
-}) => Promise<"sent" | "failed">
+}) => Promise<(code: string) => Promise<"sent" | "failed">>
 
 export type MemberSession = { memberId: string; token: string; expiresAt: number }
 
@@ -117,6 +116,7 @@ export function createMemberAuth(options: Options = {}) {
         eq(challenges.emailKey, emailKey), eq(challenges.purpose, purpose), eq(challenges.state, "open"),
       ))
       const code = otp()
+      const jobId = randomUUID()
       const email = member?.email ?? identity.email
       await tx.insert(challenges).values({
         id, purpose, email, emailKey, language, createdAt: now, expiresAt: now + OTP_LIFETIME,
@@ -124,27 +124,54 @@ export function createMemberAuth(options: Options = {}) {
         fullName: pending?.fullName, phone: pending?.phone, birthday: pending?.birthday,
       })
       await tx.insert(mailJobs).values({
-        id: randomUUID(), challengeId: id, memberId: member?.id, purpose, language,
+        id: jobId, challengeId: id, memberId: member?.id, purpose, language,
         createdAt: now, updatedAt: now, status: "sending", attempts: 1,
       })
-      return { challengeId: id, email, code, language, purpose }
+      return { jobId, code, message: { challengeId: id, email, language, purpose } }
     })
     if (delivery instanceof MemberInputError) throw delivery
     // Opaque handles have identical shape for a missing login and throttled send.
     if (!delivery) return id
-    let sent = false
+    const sending = and(eq(mailJobs.id, delivery.jobId), eq(mailJobs.challengeId, id),
+      eq(mailJobs.purpose, purpose), eq(mailJobs.attempts, 1), eq(mailJobs.status, "sending"))
+    let submit: Awaited<ReturnType<DeliverOtp>> | undefined
     try {
-      sent = await deliver(delivery) === "sent"
+      submit = await deliver(delivery.message)
     } catch {
-      // Do not propagate transport diagnostics or the message.
+      // Record preparation failure without transport diagnostics.
+    }
+
+    const current = await run(async tx => {
+      const [row] = await tx.select({
+        state: challenges.state, attempts: challenges.attempts,
+        createdAt: challenges.createdAt, expiresAt: challenges.expiresAt,
+      }).from(challenges).innerJoin(mailJobs, eq(mailJobs.challengeId, challenges.id))
+        .where(and(eq(challenges.id, id), eq(challenges.purpose, purpose), sending))
+      return row
+    })
+    // The read transaction has released its connection. Check time again here.
+    const eligible = current && challengeActive(current, clock())
+    let sent = false
+    if (eligible && submit) {
+      try {
+        sent = await submit(delivery.code) === "sent"
+      } catch {
+        // Never propagate provider errors or retry a possibly accepted code.
+      }
     }
     await run(async tx => {
+      // Keep the challenge-before-mail lock order used by verify and cleanup.
+      const [row] = await tx.select({ state: challenges.state, expiresAt: challenges.expiresAt })
+        .from(challenges).where(eq(challenges.id, id)).for("update")
       const now = clock()
-      if (!sent) await tx.update(challenges).set(cleared("failed", now))
-        .where(and(eq(challenges.id, id), eq(challenges.state, "open")))
-      await tx.update(mailJobs).set({
-        updatedAt: now, status: sent ? "sent" : "failed", failure: sent ? null : "delivery",
-      }).where(and(eq(mailJobs.challengeId, id), eq(mailJobs.status, "sending")))
+      const [finished] = await tx.update(mailJobs).set({
+        updatedAt: now, status: sent ? "sent" : "failed",
+        failure: sent ? null : eligible ? "delivery" : "interrupted",
+      }).where(sending).returning({ id: mailJobs.id })
+      if (finished && !sent && row.state === "open") {
+        await tx.update(challenges).set(cleared(now >= row.expiresAt ? "expired" : "failed", now))
+          .where(eq(challenges.id, id))
+      }
     })
     return id
   }

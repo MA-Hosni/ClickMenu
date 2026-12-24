@@ -29,11 +29,19 @@
 
 Use [createMemberAuth()](../../features/members/auth.ts) with the default transaction runner. Set server-only `MEMBER_OTP_KEY` to 32 independently random bytes encoded as canonical padded Base64. No fallback. Missing or malformed configuration fails OTP operations only. Coordinate rotation across replicas because it invalidates pending codes and changes hashed rate keys. Sessions use a separate digest.
 
-1. Resolve the trusted IP via [clientIp](../../lib/client-ip.ts). Pass `request(purpose, input, trustedIp, deliver)` a register profile or login email object. DeliverOtp receives transient data only after commit. Return sent or failed. Failures invalidate the challenge. Never serialize transport inputs, diagnostics or codes. Unknown logins and throttling return opaque handles too. M01-B must bound requests, guard origins, normalize public responses and equalize timing. Map MemberInputError by field and member_auth_unavailable generically.
+1. Resolve the trusted IP via [clientIp](../../lib/client-ip.ts). Pass `request(purpose, input, trustedIp, deliver)` a register profile or login email object. Follow the dispatch contract below. Never serialize transport inputs, diagnostics or codes. Unknown logins and throttling return opaque handles too. M01-B must bound requests, guard origins, normalize public responses and equalize timing. Map MemberInputError by field and member_auth_unavailable generically.
 2. Call `verify(purpose, id, digits, trustedIp)`. Denial returns null. Success commits member creation or unchanged existing identity, welcome on creation only, consumption and session together. Set the private cookie only after success. Never expose the token in JSON. Use `session(token)` for member ID or null and `revoke(token)` before clearing the cookie.
 3. Wire `cleanup()` to recurring maintenance in B. Each invocation scrubs up to 100 expired challenges, deletes up to 100 expired sessions and marks up to 100 ten-minute stale sends interrupted using skip-locked batches. Expiry checks work independently of cleanup. Until invoked, abandoned pending fields remain stored. Never retry old OTPs. Request a fresh code after cooldown.
 
 [Limits](../../features/members/limits.ts) use existing rate_limits with keyed IP and email identifiers, first-hit windows and atomic updates. Per address across purposes, allow one send per minute, five requests per hour and 15 verification checks per hour. An advisory transaction lock serializes resends. Per trusted IP allow 240 requests and 1,000 verification submissions per ten minutes. The application allows 400 immediate OTP attempts per 24-hour window. This is neither a rolling Gmail quota nor a budget for welcome or bulk mail. Apply ingress limits to malformed requests too.
+
+### Immediate OTP dispatch
+
+After commit, [DeliverOtp](../../features/members/auth.ts) receives the handle, purpose, email and language without the code. Finish asynchronous setup here and return an immediate submission function. The domain rereads the exact challenge and matching sending job, including purpose and attempt number. After releasing the connection it checks the open state, attempts and current time. Only then does it pass the code to the returned function. Submit immediately and return `sent` or `failed`. Never queue, delay, log or retry the code.
+
+Suppression records an interrupted attempt if still sending. A preparation or submission failure closes only its own still-open challenge after winning the conditional job update. Cleanup and late responses cannot overwrite a terminal result. No transaction spans transport work.
+
+State can change between the final read and provider acceptance. An accepted message cannot be recalled and a lost acknowledgement leaves acceptance uncertain. There is no exactly-once SMTP guarantee. Verification under lock remains authoritative. Recovery requires a fresh request after cooldown.
 
 ### Rollback
 

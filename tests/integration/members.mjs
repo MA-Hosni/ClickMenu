@@ -2,6 +2,7 @@ import "../support/register-types.mjs"
 import assert from "node:assert/strict"
 import { createRequire } from "node:module"
 import { randomBytes } from "node:crypto"
+import { mock } from "node:test"
 import pg from "pg"
 
 const load = createRequire(import.meta.url)
@@ -16,7 +17,10 @@ export async function testMembers(config) {
   const count = table => scalar("SELECT count(*)::int FROM " + table)
   let now = Date.parse("2026-12-24T12:00Z")
   const sent = new Map()
-  const send = async message => { sent.set(message.challengeId, message); return "sent" }
+  const send = async message => async code => {
+    sent.set(message.challengeId, { ...message, code })
+    return "sent"
+  }
   const codes = ["ABCDEFGH", "ABCDEFGH", "BCDEFGHJ"]
   const options = {
     transaction: createPostgresTransactionRunner(pool), now: () => now,
@@ -140,12 +144,13 @@ export async function testMembers(config) {
     console.log("PASS exhausted challenges and aggregate verification limit across resends")
 
     now += 3600000
-    const failure = await register({ ...profile, email: "failed@example.org" }, async () => { throw Error("sensitive") })
+    const failure = await register({ ...profile, email: "failed@example.org" }, async () => async () => { throw Error("sensitive") })
     assert.equal(await scalar("SELECT status FROM mail_jobs WHERE challenge_id=$1", [failure]), "failed")
     assert.equal(await scalar("SELECT failure FROM mail_jobs WHERE challenge_id=$1", [failure]), "delivery")
     assert.equal(await scalar("SELECT code_digest FROM member_challenges WHERE id=$1", [failure]), null)
     now += 60000
     const expired = await register({ ...profile, email: "failed@example.org" })
+    assert.ok(sent.has(expired))
     const abandoned = await register({ ...profile, email: "abandoned@example.org" })
     // Simulate process loss between the immediate send and the status write.
     await query("UPDATE mail_jobs SET status='sending' WHERE challenge_id=$1", [abandoned])
@@ -161,6 +166,109 @@ export async function testMembers(config) {
     assert.deepEqual(await v2Credentials(), before)
     console.log("PASS failed delivery, fresh resend, expiry and bounded cleanup")
 
+    let pause = true
+    const delayed = createMemberAuth({ ...options, transaction: async work => {
+      const result = await options.transaction(work)
+      if (pause) {
+        pause = false
+        now += 600000
+      }
+      return result
+    } })
+    const stale = await delayed.request("register", { ...profile, email: "timer@example.org" }, ip, send)
+    assert.equal(sent.has(stale), false, "expired after commit must not be submitted")
+    const state = id => scalar("SELECT state FROM member_challenges WHERE id=$1", [id])
+    const failureOf = id => scalar("SELECT failure FROM mail_jobs WHERE challenge_id=$1", [id])
+    assert.equal(await state(stale), "expired")
+    assert.equal(await failureOf(stale), "interrupted")
+
+    // Delay preparation while another request commits on a separate transaction.
+    const replacing = { ...profile, email: "replace@example.org" }
+    let replacement
+    const superseded = await register(replacing, async message => {
+      now += 60000
+      replacement = await register(replacing)
+      return send(message)
+    })
+    assert.equal(await state(superseded), "superseded")
+    assert.equal(sent.has(superseded), false)
+    assert.equal(await failureOf(superseded), "interrupted")
+    assert.equal(await state(replacement), "open")
+    assert.ok(await verify(replacement))
+
+    const invalid = await register({ ...profile, email: "invalid@example.org" }, async message => {
+      // Model a terminal challenge independently of the still-sending mail row.
+      await query(`UPDATE member_challenges SET state='failed', closed_at=$2, code_digest=NULL,
+        email=NULL,email_key=NULL,full_name=NULL,phone=NULL,birthday=NULL WHERE id=$1`, [message.challengeId, now])
+      return send(message)
+    })
+    assert.equal(sent.has(invalid), false)
+    assert.equal(await state(invalid), "failed")
+    assert.equal(await failureOf(invalid), "interrupted")
+    console.log("PASS expiry after commit, supersession, replacement verification and invalidation before dispatch")
+
+    const cleaned = await register({ ...profile, email: "cleaned@example.org" }, async message => {
+      now += 600000
+      await auth.cleanup()
+      return send(message)
+    })
+    assert.equal(sent.has(cleaned), false)
+    assert.equal(await failureOf(cleaned), "interrupted")
+    assert.equal(await state(cleaned), "expired")
+    const terminal = await register({ ...profile, email: "terminal@example.org" }, async message => {
+      await query("UPDATE mail_jobs SET status='failed', failure='interrupted' WHERE challenge_id=$1", [message.challengeId])
+      return send(message)
+    })
+    assert.equal(sent.has(terminal), false)
+    assert.equal(await state(terminal), "open")
+    assert.equal(await failureOf(terminal), "interrupted")
+    const late = await register({ ...profile, email: "late@example.org" }, async () => async () => {
+      now += 600000
+      await auth.cleanup()
+      return "sent"
+    })
+    assert.equal(await state(late), "expired")
+    assert.equal(await failureOf(late), "interrupted")
+    let nextLogin
+    const rejected = await auth.request("login", { email: profile.email }, ip, async () => async () => {
+      now += 60000
+      nextLogin = await login()
+      return "failed"
+    })
+    assert.equal(await state(rejected), "superseded")
+    assert.equal(await failureOf(rejected), "delivery")
+    assert.equal((await verify(nextLogin, "login")).memberId, session.memberId)
+    console.log("PASS cleanup before submission, terminal job suppression and late provider result fencing")
+
+    let checkedOut, plaintext, leaked = false
+    const auditCounts = () => Promise.all(["admin_audit_events", "activity_events"].map(count))
+    const auditBefore = await auditCounts()
+    const logs = ["log", "info", "warn", "error", "debug"].map(name => mock.method(console, name, () => {}))
+    try {
+      const normal = await register({ ...profile, email: "normal@example.org" }, async message => {
+        leaked = Object.hasOwn(message, "code")
+        return async code => {
+          checkedOut = pool.totalCount - pool.idleCount
+          plaintext = code
+          return "sent"
+        }
+      })
+      assert.equal(checkedOut, 0)
+      assert.ok(typeof plaintext === "string" && /^\d{6}$/.test(plaintext))
+      assert.equal(leaked, false)
+      assert.equal(await scalar("SELECT status FROM mail_jobs WHERE challenge_id=$1", [normal]), "sent")
+      const rows = await query(`SELECT to_jsonb(c) challenge, to_jsonb(j) job FROM member_challenges c
+        JOIN mail_jobs j ON j.challenge_id=c.id WHERE c.id=$1`, [normal])
+      assert.equal(rows.rowCount, 1)
+      assert.equal(JSON.stringify(rows.rows).includes(JSON.stringify(plaintext)), false)
+      assert.deepEqual(await auditCounts(), auditBefore)
+      assert.ok(logs.every(log => log.mock.callCount() === 0))
+    } finally {
+      for (const log of logs) log.mock.restore()
+    }
+    console.log("PASS immediate submission releases the connection and keeps the code out of persisted metadata and logs")
+
+    now += 3600000
     for (let i = 0; i < 5; i++) {
       assert.ok(sent.has(await login()))
       now += 60000
