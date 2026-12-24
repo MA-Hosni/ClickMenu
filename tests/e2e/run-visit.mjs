@@ -30,6 +30,7 @@ const control = new AbortController()
 const { signal } = control
 const postgres = disposablePostgres(container, signal)
 let server, browser, database, pool, ingress, realtime
+let club
 const pressure = process.argv.includes("--pressure")
 const capacity = pressure || process.argv.includes("--capacity")
 
@@ -169,6 +170,7 @@ async function start(url) {
     TRUSTED_INGRESS_MODE: capacity ? "proxy-overwrite" : "vercel",
     TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
     REALTIME_ENABLED: "false",
+    ...club?.env,
     ...realtime?.env,
   }
   for (const k of [
@@ -230,7 +232,7 @@ async function start(url) {
       { timeout: 90000 }
     )
     .toBe(true)
-  if (pressure) return baseURL
+  if (pressure || club) return baseURL
   if (capacity) return ingress.origin
   // Compile the local routes before interactive navigation. GET on mutation-only routes returns 405.
   for (const route of [
@@ -268,6 +270,11 @@ process.on("SIGTERM", interrupt)
 let stage = "Docker provisioning"
 try {
   const url = await seed()
+  if (process.argv.includes("--club")) {
+    assert.ok(!capacity)
+    const { clubFixture } = await import("./club.mjs")
+    club = await clubFixture(key)
+  }
   stage = "application readiness"
   const baseURL = await start(url)
   signal.throwIfAborted()
@@ -284,7 +291,10 @@ try {
   } else {
     browser = await chromium.launch({ channel: "chrome" })
     signal.throwIfAborted()
-    if (capacity) {
+    if (club) {
+      stage = "Club authentication"
+      await club.verify(browser, baseURL, pool)
+    } else if (capacity) {
       const { restaurantLoad } = await import("./restaurant-load.mjs")
       await restaurantLoad({
         browser,
@@ -356,11 +366,12 @@ try {
     }
   })
   await cleanup("realtime fixture", () => realtime?.close())
+  await cleanup("Club capture", () => club?.close())
   await cleanup("database connections", () => database?.close())
   await cleanup("PostgreSQL container", postgres.remove)
   await cleanup("isolated app", () =>
     rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
   )
   if (signal.aborted) process.exitCode = 1
-  if (!process.exitCode) console.log("PASS continuous visit")
+  if (!process.exitCode) console.log(club ? "PASS Club E2E" : "PASS continuous visit")
 }

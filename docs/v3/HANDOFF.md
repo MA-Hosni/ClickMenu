@@ -1,4 +1,34 @@
-# Start here | ClickMenu V3-M01-A
+# Start here | ClickMenu V3-M01-B
+
+[PR #90](https://github.com/MA-Hosni/ClickMenu/pull/90) merged at 1b95da925da844f8fa752766a87c4757fd2334ae. Its tree matches 2acc5b7531fc948e6fc4cd207210e48ad235cfc0. Main CI passed. M01-B started from that clean merge on feat/v3-m01b-auth-gmail. Owner merge only.
+
+## M01-B handoff
+
+Read the [API contract](ARCHITECTURE.md#m01-b-api-contract), [delivery contract](DATABASE.md#immediate-otp-dispatch), [test matrix](TEST_MATRIX.md#m01-b-coverage) and [environment requirements](../ENVIRONMENT.md#club-authentication). Four Club endpoints use independent sessions and the corrected two-stage delivery contract. The [daily maintenance hook](../DEPLOYMENT_AND_RUNBOOK.md#club-maintenance) reuses protected cron authentication. No schema, deployment configuration or visible UI changes.
+
+Use [isolated capture](../DEPLOYMENT_AND_RUNBOOK.md#club-local-capture) for development. No Gmail credentials were inspected or live mail sent. The [real Gmail smoke](../DEPLOYMENT_AND_RUNBOOK.md#owner-gmail-smoke) remains an explicit owner action. Check sender identity, delivery, spam placement and rendering in real clients. Provider acceptance is not inbox receipt. Never replay an uncertain message.
+
+### PR #91 corrective pass
+
+Reviewed c477eb9. [OTP allocation](DATABASE.md#immediate-otp-dispatch) now reserves returning-member capacity. Separate [HTTP limits](ARCHITECTURE.md#m01-b-api-contract) protect credential work and return retry timing. [Mail policy](../ENVIRONMENT.md#club-authentication) blocks Preview and automated live delivery. Reproduced an unsent welcome stuck in sending after a failed catalog query. Preparation now leaves it queued and uncharged. The [regressions](TEST_MATRIX.md#m01-b-coverage) use synthetic credentials and loopback only.
+
+Windows corrective checks passed on Node 26.13.1 with TypeScript, lint, 626 unit cases, production build and zero production audit findings. Disposable PostgreSQL 17 passed transactions 5, tracking recovery 34, catalog review 10, dine-in orders 36 and image lifecycle 14. Smoke 5, app health 1 and continuous visit including settlement and turnover passed.
+
+The final schema rehearsal passed 43 groups including Club HTTP, SMTP loopback and Chrome. Windows skips the Linux bootstrap harness. Actual Next.js Club E2E passed post-response delivery, logout and protected cleanup. The separate V2 checkout rerun uses the unchanged browser fixture exported from c477eb9. See PR #91 for CI and the delivery report for that fixture result. Live Gmail and inbox rendering remain owner checks.
+
+### Original M01-B local verification
+
+Node 26.13.1 on Windows. TypeScript, lint, 619 unit tests (606 baseline plus 13), production build and dependency audit passed. The first unit run flagged missing telemetry route templates. Added the four static paths and reran the full suite. Checked patch whitespace, relative links and PowerShell syntax. The smoke utility refused invocation without explicit intent. The live Gmail and manual Mailpit procedures were not run.
+
+Disposable PostgreSQL 17 passed schema rehearsal (40 PASS lines including Club HTTP, loopback SMTP and Chrome), transactions 5, tracking recovery 34, dine-in orders 36, catalog review 10 and image lifecycle 14. The Windows rehearsal skips the Linux-only interactive bootstrap harness. Use the draft PR checks for Linux evidence.
+
+Real Next.js Club E2E passed registration, after-response mail capture, cookie, session, logout and protected 100-of-101 cleanup. Smoke 5 and app health 1 passed. Continuous visit passed the 23200 millime card payment and eleven successor tickets. The separate unchanged checkout fixture with the new dependency lock passed 504/504 in 16.4 minutes. See the test matrix for outstanding device, portal and provider checks.
+
+## Exact next action after owner merge
+
+Verify M01-B merged and CI green, preserve pending work and branch from the updated main. Start M02 with [design acceptance](DESIGN.md) and EN/FR/AR browser tests for /club, inherited storefront language, verified join and return, session restoration and logout. Connect the first real portal and card to the typed Club API. Prevent cached private state on history restoration. Keep membership QR entry independent of table authorization. Defer financial data to its approved dependencies.
+
+## Historical M01-A starting point
 
 **D1–D9 are settled.** [#89](https://github.com/MA-Hosni/ClickMenu/pull/89) merged at 074f4af3cac5bfeb0d4c57f99b4c53c3820ea145. All eight approved documents were present. M01-A started on feat/v3-m01a-member-foundation from that clean main. The old foundation branch was left untouched. Owner merge only.
 
@@ -17,10 +47,6 @@ Node 26.13.1 on Windows. Disposable PostgreSQL 17 and isolated Chrome. Typecheck
 The expiry-after-commit regression reproduced on the reviewed code. The [dispatch contract](DATABASE.md#immediate-otp-dispatch) now separates preparation from submission, rechecks the challenge and sending attempt, then releases the code outside the transaction. M01-B must submit immediately. Verification remains authoritative if state changes before SMTP acceptance. See [V1 coverage](TEST_MATRIX.md#m01-a-coverage) for the limits of migration inventory checks.
 
 Local rerun on Windows with isolated PostgreSQL 17 passed typecheck, lint, 606 unit tests, production build, five transaction assertions and the schema rehearsal including ten member groups. Checkout and E2E numbers above belong to the earlier baseline. No SMTP submission or hosted migration.
-
-## Exact next action after owner merge
-
-Verify M01-A merged and CI green, fetch main and branch from the resulting clean base. Start M01-B with isolated HTTP and captured transport tests for uniform challenge responses, same-origin and trusted IP enforcement, cookie issuance only on committed verification, expiry and secure logout. Connect the server contract to localized Gmail via Nodemailer, add bounded welcome delivery and cleanup, then exercise failure and resend. Keep any live smoke a separate explicit owner action.
 
 ## Historical M00 amendment evidence
 

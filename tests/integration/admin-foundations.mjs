@@ -339,6 +339,8 @@ export async function testAdmin(config, profile) {
     console.log(
       "PASS credential race, revoke-all, password change, audit redaction, expired and revoked access"
     )
+    const { testClub } = await import("./club.mjs")
+    await testClub(query, config)
   } finally {
     globalThis.fetch = original
     await closePostgresDatabasePool()

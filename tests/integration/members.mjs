@@ -284,6 +284,52 @@ export async function testMembers(config) {
     assert.equal(sent.has(capped), false)
     assert.equal(await scalar("SELECT count(*)::int FROM rate_limits WHERE key LIKE '%192.0.2.%'"), 0)
     console.log("PASS shared IP, identity resend and sender budgets")
+
+    const hour = 3600000
+    now += 24 * hour
+    const start = now
+    const total = "club:delivery:otp"
+    const registrations = "club:delivery:register"
+    const counter = key => scalar("SELECT count FROM rate_limits WHERE key=$1", [key])
+    const join = n => auth.request("register", { ...profile, email: "budget" + n + "@example.org" },
+      "192.0.2." + n, send)
+    assert.ok(sent.has(await login()))
+    now += hour
+    assert.ok(sent.has(await join(10)))
+    assert.equal(await scalar("SELECT max(window_start)::text FROM rate_limits WHERE key=$1", [registrations]), String(start))
+    await query("UPDATE rate_limits SET count=299 WHERE key=$1", [registrations])
+    await query("UPDATE rate_limits SET count=300 WHERE key=$1", [total])
+    const race = await Promise.all([join(11), join(12)])
+    assert.equal(race.filter(id => sent.has(id)).length, 1)
+    assert.equal(await counter(registrations), 300)
+    assert.equal(sent.has(await join(13)), false)
+    assert.equal(await counter(total), 301)
+    assert.ok(sent.has(await login()))
+    assert.equal(await counter(total), 302)
+    assert.equal(await counter(registrations), 300)
+
+    now += hour
+    await query("UPDATE rate_limits SET count=399 WHERE key=$1", [total])
+    await query("UPDATE rate_limits SET count=290 WHERE key=$1", [registrations])
+    const last = await Promise.all([login(), join(14)])
+    assert.equal(last.filter(id => sent.has(id)).length, 1)
+    assert.equal(sent.has(await join(15)), false)
+    assert.equal(await counter(total), 400)
+    assert.equal(await counter(registrations), sent.has(last[1]) ? 291 : 290)
+    now = start + 24 * hour - 1
+    assert.equal(sent.has(await join(16)), false)
+    now++
+    assert.ok(sent.has(await join(17)))
+    assert.equal(await counter(total), 1)
+    assert.equal(await counter(registrations), 1)
+    // A deployment during an old window has only the aggregate count.
+    await query("DELETE FROM rate_limits WHERE key=$1", [registrations])
+    await query("UPDATE rate_limits SET count=300 WHERE key=$1", [total])
+    assert.equal(sent.has(await join(18)), false)
+    assert.equal(await counter(total), 300)
+    assert.ok(sent.has(await login()))
+    assert.equal(await counter(registrations), 300)
+    console.log("PASS synchronized OTP windows, registration reservation and concurrent final allocations")
   } finally {
     await pool.end()
   }

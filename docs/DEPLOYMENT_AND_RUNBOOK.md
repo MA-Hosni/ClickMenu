@@ -189,6 +189,93 @@ With intake disabled, the customer checkout shows an unavailable state while men
 
 The application uses `S3_BUCKET` (default `uploads`). Existing metadata stores object keys only. Changing the bucket does not move existing objects. Keep it private; the app serves images through `/api/images/[id]` and never returns object keys or storage credentials. Do not configure bucket public access. Only server-side runtime environments need S3 credentials. `CRON_SECRET` is optional for manual administrator cleanup and required for the scheduled cleanup route; Vercel sends it as a Bearer token on scheduled requests.
 
+### Club local capture
+
+Use Node 26, Docker Desktop in Linux container mode, a local Docker context and a fresh PowerShell terminal. Run from the reviewed checkout after fetching the PR commit. Use only synthetic identities. The commands export tracked files without personal .env files and bind both services to loopback. Stop if a command fails or a port or container name is already in use. Do not substitute an existing application database.
+
+```powershell
+$work = Join-Path $env:TEMP ("clickmenu-club-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $work | Out-Null
+git archive HEAD --format=tar -o "$work\source.tar"
+tar -xf "$work\source.tar" -C $work
+Set-Location -LiteralPath $work
+npm ci
+if ($LASTEXITCODE) { throw "Install failed" }
+if ((Test-Path Env:VERCEL) -or (Test-Path Env:VERCEL_*)) { throw "Use a clean local terminal" }
+foreach ($key in "DATABASE_URL_POOLED","GMAIL_USER","GMAIL_APP_PASSWORD","NODE_ENV","DOCKER_HOST") {
+  Remove-Item -LiteralPath "Env:$key" -ErrorAction SilentlyContinue
+}
+$env:POSTGRES_PASSWORD = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+docker run --rm -d --name clickmenu-club-db -e POSTGRES_PASSWORD -p 127.0.0.1:55432:5432 postgres:17
+if ($LASTEXITCODE) { throw "Database did not start" }
+docker run --rm -d --name clickmenu-club-mail -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit
+if ($LASTEXITCODE) { throw "Mail capture did not start" }
+$env:DATABASE_DRIVER = "postgres"
+$env:DATABASE_URL = "postgresql://postgres:$($env:POSTGRES_PASSWORD)@127.0.0.1:55432/postgres"
+$env:MEMBER_OTP_KEY = node -p "require('node:crypto').randomBytes(32).toString('base64')"
+$env:CLUB_SMTP_CAPTURE_PORT = "1025"
+$env:EMAIL_FROM_NAME = "Local Club"
+$env:SITE_URL = "http://localhost:3000"
+$env:TRUSTED_INGRESS_MODE = "vercel"
+$env:TRUSTED_CLIENT_IP_HEADER = "x-real-ip"
+$env:REALTIME_ENABLED = "false"
+docker exec clickmenu-club-db pg_isready -h 127.0.0.1 -U postgres
+if ($LASTEXITCODE) { throw "Wait for PostgreSQL and repeat the readiness check" }
+npm run db:migrate
+if ($LASTEXITCODE) { throw "Migration failed" }
+npm run dev -- --hostname 127.0.0.1
+```
+
+Use [Mailpit](http://127.0.0.1:8025) on this computer only. The [official image](https://mailpit.axllent.org/docs/install/docker/) receives mail on port 1025. This local viewer can reveal synthetic codes. Never expose it publicly. In a second PowerShell terminal run the following against the displayed loopback port. M01-B has no portal UI.
+
+```powershell
+$origin = "http://127.0.0.1:3000"
+$club = "$origin/api/club"
+$jar = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$post = @{ Method="Post"; Headers=@{Origin=$origin}; ContentType="application/json"; WebSession=$jar }
+$inputData = @{purpose="register";fullName="Local Test";phone="+21612345678";birthday="2000-02-29";language="en";email="test@example.org"}
+$pending = Invoke-RestMethod @post -Uri "$club/challenges" -Body ($inputData | ConvertTo-Json)
+$proof = @{purpose=$inputData.purpose;challengeId=$pending.challengeId;code=(Read-Host "Code from local Mailpit")}
+Invoke-RestMethod @post -Uri "$club/challenges/verify" -Body ($proof | ConvertTo-Json)
+Invoke-RestMethod -Uri "$club/session" -WebSession $jar
+Invoke-RestMethod @post -Uri "$club/logout" -Body "{}"
+```
+
+Confirm the welcome arrived once. After 60 seconds repeat from the challenge step with `$inputData = @{purpose="login";email="test@example.org"}`. For automated verification use `npm run test:e2e:club` with local Chrome and Docker. It provides its own isolated SMTP sink and database. After manual testing stop dev with Ctrl+C and stop only the two containers you created with `docker stop clickmenu-club-db clickmenu-club-mail`. Close the terminals to discard local keys.
+
+### Owner Gmail smoke
+
+Run locally outside CI and test runners with no Vercel markers. The CLI defaults an unset NODE_ENV to development after explicit opt-in. [Transport safeguards](ENVIRONMENT.md#club-authentication) apply even when credentials are present.
+
+This is an explicit **real send** to one owner-controlled inbox. Use a separate clean terminal and a tracked-only checkout with dependencies installed, without any .env files. Do not use a shared customer address or list. Follow [Google's app password requirements](https://support.google.com/accounts/answer/185833) for an eligible account with two-step verification. Supply a dedicated app password privately. The command uses no database or real login challenge.
+
+```powershell
+Remove-Item Env:CLUB_SMTP_CAPTURE_PORT -ErrorAction SilentlyContinue
+$env:GMAIL_USER = Read-Host "Sender mailbox"
+$env:EMAIL_FROM_NAME = Read-Host "Sender display name"
+$recipient = Read-Host "One inbox you control"
+$secret = Read-Host "Gmail app password" -AsSecureString
+try {
+  $env:GMAIL_APP_PASSWORD = [System.Net.NetworkCredential]::new("", $secret).Password
+  npm --silent run test:email:gmail -- --send-real $recipient en
+} finally {
+  Remove-Item Env:GMAIL_APP_PASSWORD -ErrorAction SilentlyContinue
+  $secret.Dispose()
+}
+```
+
+Use fr or ar in place of en for a separate deliberate send. Check the TEST subject, sender, text, rendering and inbox receipt. The synthetic zero code has no verification power. The utility reports only acceptance or unconfirmed delivery. On uncertainty inspect the inbox before another attempt. Never share terminal secrets or message captures.
+
+### Club maintenance
+
+Check the [delivery counters and welcome lifecycle](v3/DATABASE.md#immediate-otp-dispatch) before diagnosing quota failures. A branding outage leaves welcomes queued without spending a claim. Restore the catalog read and let maintenance drain the backlog. Treat interrupted claims as uncertain.
+
+Use the existing daily 00:00 UTC GET /api/admin/images/cleanup with the existing CRON_SECRET bearer on the authorized deployment. Preview and unauthenticated requests are refused. Admin POST still only processes images. On authorized GET the route registers independent Next after-response work before starting image cleanup. Image counts do not confirm completion of the background work. No deployment schedule changes.
+
+Each invocation clears up to 100 expired pending profiles, removes up to 100 expired sessions and quarantines up to 100 stale sending rows after ten minutes. It also attempts at most five queued welcomes. Missed runs, time limits or high volume can delay erasure and delivery beyond one day. Monitor counts and oldest timestamps by status, investigate generic background failures and invoke the same authorized GET again for backlog only with operational approval. It also runs image cleanup. Authentication checks expiry independently. Do not replay interrupted sends.
+
+Before activation verify the M01-A ledger, trusted ingress, HTTPS, private configuration and the owner smoke. For rollback disable access to Club routes, drain in-flight work, revert the application and retain the additive schema and ledger. Review affected session revocation and pending-data cleanup with the owner. A rollback to M01-A removes the scheduled Club hook.
+
 ### Development-only browser harness variables
 
 Run `npm run test:browser:checkout` locally with Chrome. The runner generates a loopback fixture app, mounts the checkout diagnostics there and uses synthetic in-memory data. See `docs/TESTING_STRATEGY.md` for the isolation boundary.

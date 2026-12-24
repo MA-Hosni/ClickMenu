@@ -31,7 +31,7 @@ Use [createMemberAuth()](../../features/members/auth.ts) with the default transa
 
 1. Resolve the trusted IP via [clientIp](../../lib/client-ip.ts). Pass `request(purpose, input, trustedIp, deliver)` a register profile or login email object. Follow the dispatch contract below. Never serialize transport inputs, diagnostics or codes. Unknown logins and throttling return opaque handles too. M01-B must bound requests, guard origins, normalize public responses and equalize timing. Map MemberInputError by field and member_auth_unavailable generically.
 2. Call `verify(purpose, id, digits, trustedIp)`. Denial returns null. Success commits member creation or unchanged existing identity, welcome on creation only, consumption and session together. Set the private cookie only after success. Never expose the token in JSON. Use `session(token)` for member ID or null and `revoke(token)` before clearing the cookie.
-3. Wire `cleanup()` to recurring maintenance in B. Each invocation scrubs up to 100 expired challenges, deletes up to 100 expired sessions and marks up to 100 ten-minute stale sends interrupted using skip-locked batches. Expiry checks work independently of cleanup. Until invoked, abandoned pending fields remain stored. Never retry old OTPs. Request a fresh code after cooldown.
+3. [Protected daily maintenance](../DEPLOYMENT_AND_RUNBOOK.md#club-maintenance) invokes `cleanup()`. Each invocation scrubs up to 100 expired challenges, deletes up to 100 expired sessions and marks up to 100 ten-minute stale sends interrupted using skip-locked batches. Expiry checks work independently of cleanup. Until invoked, abandoned pending fields remain stored. Never retry old OTPs. Request a fresh code after cooldown.
 
 [Limits](../../features/members/limits.ts) use existing rate_limits with keyed IP and email identifiers, first-hit windows and atomic updates. Per address across purposes, allow one send per minute, five requests per hour and 15 verification checks per hour. An advisory transaction lock serializes resends. Per trusted IP allow 240 requests and 1,000 verification submissions per ten minutes. The application allows 400 immediate OTP attempts per 24-hour window. This is neither a rolling Gmail quota nor a budget for welcome or bulk mail. Apply ingress limits to malformed requests too.
 
@@ -42,6 +42,16 @@ After commit, [DeliverOtp](../../features/members/auth.ts) receives the handle, 
 Suppression records an interrupted attempt if still sending. A preparation or submission failure closes only its own still-open challenge after winning the conditional job update. Cleanup and late responses cannot overwrite a terminal result. No transaction spans transport work.
 
 State can change between the final read and provider acceptance. An accepted message cannot be recalled and a lost acknowledgement leaves acceptance uncertain. There is no exactly-once SMTP guarantee. Verification under lock remains authoritative. Recovery requires a fresh request after cooldown.
+
+The OTP allocator takes one transaction advisory lock across both purposes. The first allocation starts a 24-hour window for both `club:delivery:otp` and `club:delivery:register`. Registration, including repeat registration, can use 300 of 400 allocations. Login can use all remaining capacity. Denial increments neither delivery counter. IP, identity and cooldown checks still apply. A legacy active window with no matching registration row counts previous usage toward registration up to 300. Drain old workers before switching versions. Provider limits and other mailbox traffic can still prevent delivery.
+
+### Welcome delivery
+
+Validate the transport and fetch saved branding before claiming work. Validate the recipient and render under the row lock before charging the claim. Preparation errors leave the event queued with no attempt or sender charge. After commit, suppress a submission delayed to the ten-minute abandonment threshold and leave reconciliation to cleanup. A crash after claim can still leave an uncertain event even if the process never reached SMTP.
+
+M01-B uses the existing one-per-member welcome event. A worker selects one queued row under FOR UPDATE SKIP LOCKED and commits sending with attempt 1 before contacting SMTP. After an explicit 4xx rejection only, wait one second outside the transaction and advance to attempt 2 if the same job is still sending at attempt 1. Each completion checks job ID, status and attempt. Confirmed acceptance records sent. Definite rejection records failed/delivery. Unknown acknowledgement and abandoned claims record failed/interrupted and require investigation. There is no automatic replay of uncertain sends. OTPs never enter this worker.
+
+The welcome budget allows 50 claims per first-hit 24-hour window, at most two submissions each, separately from 400 OTP attempts. These are application controls, not a guarantee of Gmail capacity. A missed wake-up leaves a queued event for maintenance. Delivery failure cannot unwind the committed member or session. No M01-B schema changes.
 
 ### Rollback
 
