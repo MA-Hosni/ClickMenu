@@ -1,0 +1,45 @@
+# ClickMenu V3 | Commercial scope
+
+Owner contract for one restaurant. [Final decisions](DECISIONS.md) supersede earlier proposals. Preserve [V2 service](../v2/CONTRACTS.md) except for the explicit membership and benefit additions below. Membership is optional for ordering. The historical [backlog](../v2/V3_BACKLOG.md) grants no further scope. Deliver working, accessible, localized flows with real persistence, empty and failure states, recovery and tests. No production fixtures or unfinished screens.
+
+## Member journey
+
+- **R1 Join and return.** Require full name, email, phone and birthday. Inherit current menu language automatically, using existing storefront language resolution for direct QR and URL entry. Enforce unique trimmed case-insensitive email without provider alias folding. Phones may be shared and remain unverified. Store birthday as a civil date. Members edit name and phone, only administrators correct birthday. Verify email by OTP at registration and use email OTP for passwordless return. Persistent, expiring member session with secure logout, independent of administrator and table credentials. Support English, French and Arabic throughout, including RTL and all mail.
+- **R2 Entry.** Permanent membership QR, menu link and direct portal URL converge. Admin can display, download and print the QR. It carries no ordering authority.
+- **R3 Portal.** [Premium visual acceptance](DESIGN.md) is mandatory from M02. Mobile-first digital card with name, unique staff identification code, current tier, permanent benefits, lifetime eligible spend and next threshold progress. Show visual stamps, available, redeemed and expired rewards, visit and purchase history, profile and logout. Code alone authenticates nobody and discloses nothing.
+- **R4 Exactly two association paths.** An authenticated member places a valid table QR order and links automatically. Alternatively, a guest with an existing ClickMenu order joins and verifies via membership QR at payment or opens their existing card. Staff enter the code in the current Tables payment flow, confirm enough identity and link before settlement. One member per visit across rounds, logout and credential reset. Both paths share a single successful settlement operation. No transfers of ownership, multiple recipients, splits, external receipts or standalone loyalty sales.
+
+## Commercial rules
+
+- **R5 Stamps.** Admin configurable, initially ten qualifying visits, one stamp per restaurant-local date, no extra minimum, 30 local dates of reward validity. Use the configured restaurant timezone, default Africa/Tunis. Freeze started card goal and reward terms. Apply edits to the next card. Only successful positive eligible payment qualifies, including one millime after a reward. Free bills earn none. Additional payments on other visits that day still increase spend. Visit 9 shows 9/10, paid visit 10 completes the card and issues a reward, visit 11 or later can redeem. Begin a new cycle immediately and retain completion history. Never redeem on the generating visit. Carry multiple unused awards. Retries and reversals must conserve credit.
+- **R6 Shared rewards.** Stamp, birthday, campaign and manual gifts use one engine. Offer percentage, fixed TND voucher, one admin-selected dish, one customer choice in a configured category, or one customer choice anywhere at any price. Support localized name and description, active state, optional minimum, optional maximum discount, expiry, target and premium extras inclusion. No mandatory value cap. Preserve issued terms. Server validates eligibility and computes all monetary effects in integer millimes.
+- **R7 Dish selection.** Member explicitly activates a reward. Mark eligible choices free, then mark exactly one selected unit free. All other choices and extra quantities show regular prices. Show any payable extras. Remove or replace without losing the award. Saved catalog prices never change.
+- **R8 Birthday.** Global admin policy supports every reward kind, day only, configurable days either side or custom dates in restaurant time. Per member inherit, personalize, disable or restore default. Issue at most once per member and birthday year. Map February 29 to February 28 in common years. Default to seven days before, one day before and birthday-day messages. Retry missed sends only while relevant and within validity.
+- **R9 Lifetime tiers.** Start with Member at 0 TND and 0%, Silver at 150 TND and 5%, Gold at 500 TND and 10%. Admin edits names, thresholds, discounts, card colors, appearance and benefit descriptions and can add tiers. Count actual eligible payments after discount. Keep earned status through inactivity and threshold increases. New benefits start on subsequent visits. Only financial correction may invalidate earned eligibility. See D5 for the separate rate-edit question. Maintain historical facts through changes and reversals.
+- **R10 Exclusivity.** Authenticated staff may use the code to find, link, inspect and directly apply a single eligible benefit for the entire bill, including a permanent tier discount. No stacking or silent consumption. Other benefits remain until expiry. Earning is independent of redemption. No customer confirmation step. A valid submitted selection stays protected through service across expiry. Expired unused rewards are ineligible.
+
+## Operations
+
+- **R11 CRM.** Protected searchable, filterable directory. Show identity and contacts, joined date, tier, lifetime spend, average bill, last visit, visits, purchases, frequent dishes, stamps, current and historical rewards, birthday override and simple email history by date, purpose or subject and sent/failed. Never show codes from authentication mail. Support manual gifts and audited loyalty corrections.
+- **R12 Delivery.** From M01 use one environment-configurable server-only Gmail SMTP sender via Nodemailer for registration and login OTP, welcome, tier upgrades, stamp completion, awards, birthday notices and invitations, holiday offers and custom campaigns. Localized, deduplicated, bounded retries, authentication capacity protected, local capture without external delivery. Payment remains committed through mail failures.
+- **R13 Campaigns.** Name, audience, subject, message, optional image and optional reward. Preview, test send, send now or schedule and see basic results. Target all, new, tier, inactive, upcoming birthday, close to stamp completion or spending thresholds.
+- **R14 Analytics.** Registered, new, returning, active and inactive members, lifetime spend, average bill, visit frequency, tier distribution, stamp issuance, issued/redeemed/expired rewards, birthday redemptions, discounts, member-linked revenue and campaign award results. Reconcile to History. Association does not establish incremental revenue.
+
+## Club administration
+
+**R15** adds Club to existing administration, preserving Tables, Orders, Menu, History and restaurant Settings. Use shared permissions and responsive navigation in EN/FR/AR. Each setting has one editor. Deep-link from other views.
+
+| Club area | Owns |
+| --- | --- |
+| Overview | R14 analytics, growth, returning customers, loyalty performance and commercial indicators |
+| Customers | R11 directory, profiles, membership management, birthday correction and override, visits, purchases, manual gifts and communication history |
+| Loyalty | Stamp goals and qualification, progression, permanent tier names, thresholds, colors, appearance, rates and benefits |
+| Rewards | Reusable definitions, stamp completion award, stamp compensation, global birthday policy, personalized gift definitions and issue/redemption history. Select individual overrides in Customers. |
+| Campaigns | R13 composition, audiences, scheduling, tests, delivery history and basic results |
+| Settings | Club identity, branding, shared card appearance, permanent membership QR display/download/print and general configuration |
+
+**R16** requires the [public landing, personal portal and motion contract](DESIGN.md) with browser-reviewed responsive and localized presentation.
+
+## Exclusions
+
+Defer email changes. No deletion UI, age management or verification, additional identity verification, reassignment, disputes, secondary redemption OTP, approval requests, queues, handshakes, redemption confirmation notifications or dedicated anti-sharing. No consent checkbox, subscription, unsubscribe or preference interface in this release. No post-payment popup, retroactive claim window or other late link. No manual cashier orders, POS, non-ClickMenu transactions, notes on customer profiles, chat, read receipts, engagement tracking, reviews, feedback, reservations, referrals, AI, wallet integrations, WhatsApp, SMS, Resend or paid messaging. No tenants, organizations, SaaS billing, microservices or separate paid infrastructure. See the [release constraints](DECISIONS.md) before enabling bulk mail.

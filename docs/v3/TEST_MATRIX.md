@@ -1,0 +1,66 @@
+# Acceptance and regression matrix
+
+Future gates, **not executed for V3**. See [handoff](HANDOFF.md) for V2 baseline evidence. U = node:test deterministic domain tests, P = disposable PostgreSQL 17 real constraints and independent connections, B = isolated Playwright, S = local transport and clock simulation, O = owner/device gate. Apply [approved decisions](DECISIONS.md). Only the existing-tier percentage edit policy awaits review. Test both linked paths and an unlinked V2 control for each applicable financial row.
+
+## Identity and ordering
+
+| ID | Exercise | Required evidence |
+| --- | --- | --- |
+| A1 U/P/B | Missing fields, invalid date/language, duplicate email with case/spacing, concurrent join and existing email | Validate before sending, identical public responses, one verified member/code/welcome, existing profile unchanged. No member until verification. |
+| A2 U/P/S | Wrong, expired, superseded and replayed OTP, two correct simultaneous attempts, brute attempts and resend flood | Failed counts persist across denial. One successful consumption and session only. Cooldown and aggregate limits hold. No OTP in logs or CRM. |
+| A3 P/B | Restart, logout, expired/revoked cookie, back navigation, cross-origin requests, attempted member/admin cookie substitution | Persistent until revoked/expired. No cached private data after logout. Staff, member and order credentials stay independent. |
+| A4 P/B | Probe another profile ID, code without staff session, bulk lookup and expired staff during wait | No private disclosure. Throttling and reauthorization. No unauthorized action or audit secret. |
+| A5 U/P/B | Shared phones, email aliases, direct QR locale, profile edits and birthday correction | Shared phones allowed. Aliases distinct. Members change own name and phone only. Reject email edits and member birthday writes. Staff correction audited without duplicate yearly award. |
+| L1 P/B | Public menu with forged parameters, /club QR, inactive/rotated table, valid table scan without order | No assignment or link. Only active /t token admits table context. |
+| L2 P/B | Verified first order, guest first then verified round, duplicate or lost POST response, malformed or paused submission | Same visit, single link and independent tickets. No retroactive replay association, no rejected-write side effects. Preserve cart, proof and tracking. |
+| L3 P/B | Existing guest order, new verified registration or returning member at cashier, invalid code and stale confirmation | Masked review, explicit confirmation before payment, refreshed revision. Invalid/closed attempts write nothing. Same paid result as automatic path. |
+| L4 P/B | Competing different members, repeat same link, owner reset, login swap, second QR viewer, Order Again | First valid recipient remains unique. No membership takeover or sensitive shared reads. Fresh party inherits no prior visit state. |
+
+## Finance and loyalty
+
+| ID | Exercise | Required evidence |
+| --- | --- | --- |
+| F1 P/B | Double confirmation, lost response after commit, different key race, changed payload with same key, new round while paying | One receipt, close, release, earning set, invalidation and grant per origin. Replay resolves after turnover. Conflicting digest fails. Stale bill requires review. |
+| F2 P | Direct malformed SQL, missing lines, extra lines, wrong unit, cross-visit allocation, net mismatch, zero tender, injected failure at each write and deferred commit | Constraint failure rolls back payment, close, redemption, credit, activity, command and jobs. Existing receipt checks still reject invalid V2 data. |
+| F3 P/B | Ordinary zero, rejected-only and fully discounted positive gross including lost close response | Distinct recovery and History. No payment or stamp. Exactly one redemption for valid wallet choice. Both release table immediately. |
+| F4 P/B | Unfinished work, unpaid with blank then valid reason, selected reward on walkout | Block unfinished close for every outcome. Record unresolved gross and reason, release hold, no tender, award or spend. |
+| F5 P/B | Partial discount, fixed voucher above total, 100%, fractional percentage, one millime due, overflow and zero-priced lines | Reproduce [worked example](DATABASE.md). Exact allocation sum and safe bounds. Positive one earns stamp by default. Gross unaffected. No tender at zero. |
+| F6 P | Full reversal twice, partial reversal, reversal after upgrade or earned reward use, original redeemed gift now expired | One exact compensation, partial refused. History retains facts and net collection zero. Journal, tier, wallet, day count and any deficit match D6. No reopening. |
+| S1 U/P | Two qualifying visits on different tables concurrently same local date, 23:59:59 vs 00:00:00 Tunis, additional minimum configured | Both paid amounts counted. Default one stamp per local date. New date permits another. Below minimum earns no stamp. |
+| S1b U/P | Change configured zone away from Tunis, vary stamp minimum and edit goal/reward mid-cycle | Local midnight drives stamps and History. Below-minimum spend still counts. Started card retains goal and award, subsequent card uses edits. |
+| S2 U/P/B | Visits 9, 10 and 11, concurrent settlement and redemption, old unused grants through two cycles | Single completion, no same-visit use, subsequent eligible visit can redeem. Multiple distinct grants remain. A positive reward bill can earn. |
+| S3 U/P | 149999 + 1 then 500000 total, threshold change, dormant member, new tier and reversal | Silver then Gold after qualifying close. Original quote unchanged. Benefit starts on subsequent visits. Raising Silver to 200 TND leaves a 150 TND Silver member at Silver through inactivity. Reverse the qualifying millime and verify eligibility using original threshold. Add percentage-edit expectations only after owner review. |
+
+## Rewards and automation
+
+| ID | Exercise | Required evidence |
+| --- | --- | --- |
+| R1 U/P | All five reward kinds from each of four origins. Change rules, disable future grants, change locale, remove cap | Frozen terms for existing grants, correct translated display and amounts, no implicit monetary ceiling or new disabled grant. |
+| R2 U/P/B | Explicit activation, quantity 3, merged identical units, options included/excluded, swap/remove, attempted second choice | Only one unit discounted. Payable extras visible. Regular prices elsewhere. Failed change preserves valid selection. Catalog unmodified. |
+| R3 P/B | Price changes before and after submission, deleted/unavailable target or category, category move or ID reuse | Revalidate and review changed quote. Missing target blocks new use without consumption. Preserve submitted evidence and prevent substitution. |
+| R4 P/B | Two simultaneous holds, duplicated redemption, abandoned cart, rejection, staff cancellation with reason, pending customer cancel, expiry during service | At most one active hold and spend. Release exactly once on cancel, honor D7, no automatic restoration past expiry. |
+| R4b P/B | Valid submitted dish crosses expiry during service, unused copy expires | Honor submitted selection on original bill, refuse new use. Cancellation after expiry cannot restore a usable grant. |
+| R5 P/B | Tier plus birthday plus stamp plus voucher, malicious combined body, changed staff selection, copied code | Exactly one selected benefit. Others available through expiry. Staff can redeem directly after code lookup without member interaction, including after logout. Anonymous code-only attempts fail. No approval message or second OTP. Zero-effect selection does not waste an award. |
+| B1 U/P/S | Default, individual, disabled and restored birthday policies, all reward types and window types, edits after issuance | Correct precedence. One issue per birthday year including concurrent schedulers and repeated restore. Same original terms. |
+| B2 U/P/S | Leap date in leap/common years, December–January windows, midnight, missed run and retries | D7 dates and exclusive end enforced. One each at −7, −1 and 0 local dates. February 29 maps to February 28 only in common years. Retry only relevant missed work during validity. No expired catch-up gift. |
+| E1 S/P | Gmail timeout, authentication failure, explicit transient rejection, permanent rejection and payment during outage | Payment and history intact. Bounded retries and redacted status. No external test mail. |
+| E2 S/P | Duplicate event, two workers, expired lease, lost SMTP acknowledgement and late completion | Single job/grant per logical event. Fence stale workers. Quarantine uncertain acceptances, no blind duplicate. |
+| E3 S/P | Flood bulk queue, exhaust simulated quota, request OTP during backlog then hard block | Reserved OTP capacity before exhaustion, bulk pauses, observable outage and controlled resend on account block. |
+| E4 S/P/B | Every segment at boundaries, preview and test, optional image and gift, immediate/scheduled, canceled send, malicious content | Correct frozen recipients, escaped localized content, no live side effects in test, safe attachment, correct due time and status totals. |
+
+## Operations and release
+
+| ID | Exercise | Required evidence |
+| --- | --- | --- |
+| E5 S/O | Swap sender by environment, simulated auth failure and controlled owner-triggered M01 Gmail smoke | Same adapter, no source edits, isolated automated capture. Separate explicit owner action sends only to controlled inbox. Record redacted result. No OTP in history. |
+| C1 P/B | CRM paging/search, other member access, profile and history, double manual gift or stale adjustment | Accurate R11 fields, no notes or authentication content, one authorized audited change with reason, financial totals unchanged. |
+| C2 U/P/B | Multiple rounds and lines, reversal, unpaid, free, inactive, boundary dates, no visits and campaign gift | Every R14 metric reconciles to independent fixtures. No duplicated tender or divide by zero. Label associated revenue explicitly. |
+| U1 B/O | EN/FR/AR activation, SSR/hydration, email rendering, narrow phone, desktop, keyboard, zoom, screen reader, dark/light, long names and colors | Correct inherited language, RTL, focus, contrast, price and bidi isolation. No clipping, mixed identity or unreachable actions. |
+| U1b B/O | [Design gate](DESIGN.md#visual-acceptance) across all required widths and languages | Inspect hero, activation, card/code, stamp, gift, FAQ and tier transition frames. No tablet collision, clipped action, hidden essential information or blocked payment. |
+| U1c B | Club and all six subareas on desktop and mobile, dirty V2 catalog and revoked staff | All original sections still accessible, correct active states, one editor per setting, no lost draft or privilege crossover. |
+| U2 B/O | Saved URL changes, QR preview, SVG download, print preview and native phone scan | Same permanent /club destination on all outputs. No draft origin, table token or authority. Keep table rotation and turnover functional. |
+| V1 P | Fresh/repeat/incremental install, incompatible target, drift and historical rows | [Migration gates](DATABASE.md) pass. No existing row rewritten, guard refuses mismatches. |
+| V2 P/B/S | Replay all [22 V2 scenarios](../v2/CONTRACTS.md#acceptance-scenarios), QR recovery, paused ordering, quick availability vs full save, passive Orders, mocked Ably loss/reconnect | Preserve table isolation, owner rights, staff revocation, full service and polling. No PII in invalidations. Verify zero recovery and page-two successor. |
+| V3 U/P/B/O | Run package gates, dependency audit, cross-engine/device, shared IP and rollback exercise | Follow [V2 targets](../v2/ENGINEERING.md#budget-and-verification-targets) including 30 tables, 80 browsers, five staff, 15 min, 20 submissions, ten payment races, warm p95 reads <500 ms and writes <1 s. No duplicate or lost writes, leakage or unreconciled balances. Record cold and hosted evidence separately. |
+
+For race cases synchronize two connections at the contested lock. Assert committed row counts and financial sums from a third connection after both finish. For recovery drop the response after commit and retry the identical key, then change one field. Check storage, receipt, audit and event effects as well as visible UI. Record SHA, command, environment, failures and reruns. A focused retry does not erase a suite failure.
