@@ -827,7 +827,7 @@ export async function postDineInSubmission(
         return { receipt: null, error: "intake-disabled" };
       // Pre-M03 servers reject the account field before consulting the key.
       // Only a replay-aware refusal may retire a frozen membership attempt.
-      if (operation.payload.account && response.status === 400 && code === "invalid_request")
+      if (response.status === 400 && code === "invalid_request" && operation.payload?.account)
         return { receipt: null, error: "server" };
       const error = response.status === 503 ? "unavailable"
         : response.status === 429 ? "rate-limit"
