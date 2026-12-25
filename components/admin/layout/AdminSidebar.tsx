@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useLayoutEffect, useRef } from "react"
 import {
   Coffee,
+  Contact,
   History,
   LayoutList,
   PanelLeftClose,
@@ -33,6 +34,7 @@ export default function AdminSidebar({
     { id: "orders", icon: ReceiptText, label: t.navOrders },
     { id: "menu", icon: LayoutList, label: t.navMenu },
     { id: "history", icon: History, label: t.history.title },
+    { id: "club", icon: Contact, label: t.club.title },
     { id: "restaurant", icon: Settings, label: t.settings.title },
   ]
   useLayoutEffect(() => {

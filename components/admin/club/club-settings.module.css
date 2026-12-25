@@ -1,0 +1,106 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 44%);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 4rem);
+  padding-block: 2rem;
+}
+.preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: 24rem;
+  padding: clamp(1rem, 2vw, 2rem);
+  background: var(--admin-paper);
+  border-radius: 1rem;
+}
+.sign {
+  width: min(100%, 23rem);
+  min-width: 0;
+  padding: 8% 6%;
+  text-align: center;
+  color: #193c30;
+  background: #fcf9f0;
+  border: 1px solid #ab986a;
+  outline: 1px solid #c8b992;
+  outline-offset: -7px;
+  box-shadow: 0 6px 20px #17241a14;
+  overflow-wrap: anywhere;
+  font: 500 0.925rem/1.5 var(--font-body);
+}
+.sign > bdi:first-child {
+  display: block;
+  font: 600 1.2rem/1.3 var(--font-display);
+}
+.sign > bdi:first-child::after {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  border-bottom: 1px solid #ab986a;
+  margin: 0.875rem auto;
+}
+.sign h3 {
+  font: 600 clamp(1.75rem, 3vw, 2.5rem)/1.1 var(--font-display);
+  text-wrap: balance;
+}
+.sign svg {
+  display: block;
+  margin: 1.2rem auto;
+  width: min(85%, 14rem);
+  height: auto;
+}
+.sign p {
+  text-wrap: balance;
+}
+.sign > bdi:last-child {
+  display: block;
+  margin-top: 0.75rem;
+  font-size: 0.8em;
+}
+@media screen and (max-width: 719px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 1.5rem;
+  }
+  .preview {
+    grid-row: 1;
+  }
+}
+@media print {
+  :global(body):has(.workspace) *:not(:has(.sign), .sign, .sign *) {
+    display: none !important;
+  }
+  :global(body):has(.sign) *:has(.sign) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    border: none !important;
+    background: white !important;
+  }
+  .sign,
+  .sign * {
+    visibility: visible !important;
+  }
+  .sign {
+    width: min(145mm, 100%);
+    margin: 15mm auto 0;
+    padding: 12mm;
+    box-shadow: none;
+    break-inside: avoid;
+    font-size: 14pt;
+  }
+  .sign > bdi:first-child {
+    font-size: 17pt;
+  }
+  .sign h3 {
+    font-size: 30pt;
+  }
+  .sign svg {
+    width: min(76mm, 100%);
+    margin: 6mm auto;
+  }
+  .sign > bdi:last-child {
+    font-size: 10pt;
+  }
+}

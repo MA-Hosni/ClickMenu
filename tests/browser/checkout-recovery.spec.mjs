@@ -5596,10 +5596,153 @@ for (const scenario of ["pending 400", "pending 429", "cooldown 429"]) {
   })
 }
 
+test("Club QR blocks stale actions through delayed generation, failure and retry", async ({ isolated }) => {
+  const { page, publish } = await settingsFixture(isolated)
+  await page.addInitScript(() => {
+    window.controlQr = render => new Promise((resolve, reject) => {
+      window.qrJobs.push({ finish: () => resolve(render()), fail: () => reject(new Error("fixture")) })
+    })
+    window.qrJobs = []
+  })
+  const buttons = page.locator("main button")
+  const image = page.locator("[data-club-qr] svg")
+  await page.goto("/staff/club")
+  await page.waitForFunction(() => window.qrJobs.length > 0)
+  await expect(buttons).toHaveCount(3)
+  for (const b of await buttons.all()) await expect(b).toBeDisabled()
+  await page.locator('#admin-nav a[href$="/restaurant"]').click()
+  await page.locator("#profile-publicUrl").fill("https://next.example")
+  const save = page.waitForResponse(r => r.url().endsWith("/api/admin/catalog") && r.request().method() === "PUT")
+  await publish.click()
+  await save
+  await page.evaluate(() => { window.oldJobs = window.qrJobs.splice(0) })
+  await page.locator('#admin-nav a[href$="/club"]').click()
+  await page.waitForFunction(() => window.qrJobs.length > 0)
+  await page.evaluate(() => window.qrJobs.at(-1).fail())
+  await expect(page.locator("main").getByRole("alert")).toContainText("Couldn’t prepare")
+  await page.evaluate(() => { window.qrJobs.length = 0 })
+  await page.getByRole("button", { name: "Try again" }).click()
+  await page.waitForFunction(() => window.qrJobs.length > 0)
+  await page.evaluate(() => window.qrJobs.at(-1).finish())
+  await expect(image).toBeVisible()
+  const before = await image.innerHTML()
+  await page.evaluate(async () => {
+    for (const job of window.oldJobs) job.finish()
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+  })
+  await expect(page.locator("#membership-url")).toHaveText("https://next.example/club")
+  assert.equal(await image.innerHTML(), before)
+  isolated.assertIsolated()
+})
+
+for (const action of ["Download SVG", "Print invitation"]) {
+  test("Club QR clears failed attempts on retry of " + action, async ({ isolated }) => {
+    const { page } = await settingsFixture(isolated)
+    await page.goto("/staff/club")
+    await expect(page.locator("[data-club-qr] svg")).toBeVisible()
+    const status = page.locator("main p[role=status]")
+    const button = page.getByRole("button", { name: action })
+    await page.evaluate(() => {
+      const create = URL.createObjectURL
+      window.attempts = 0
+      function attempt() {
+        if (++window.attempts <= 2) throw new Error("fixture")
+      }
+      window.print = attempt
+      URL.createObjectURL = blob => {
+        attempt()
+        return create.call(URL, blob)
+      }
+    })
+    for (const count of [1, 2]) {
+      await button.click()
+      await expect.poll(() => page.evaluate(() => window.attempts)).toBe(count)
+      await expect(status).toContainText("Couldn’t complete this action")
+    }
+    const download = action === "Download SVG" && page.waitForEvent("download")
+    await button.click()
+    if (download) assert.equal((await download).suggestedFilename(), "membership-qr.svg")
+    await expect.poll(() => page.evaluate(() => window.attempts)).toBe(3)
+    await expect(status).toBeEmpty()
+    isolated.assertIsolated()
+  })
+}
+
+test("Club QR reports only the latest action while clipboard writes are pending", async ({ isolated }) => {
+  const { page } = await settingsFixture(isolated)
+  await page.goto("/staff/club")
+  const copy = page.getByRole("button", { name: "Copy link" })
+  const status = page.locator("main p[role=status]")
+  await page.evaluate(() => {
+    const delayed = Promise.withResolvers()
+    window.finishCopy = delayed.resolve
+    const writes = [() => Promise.reject(), () => Promise.resolve(), () => delayed.promise]
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => writes.shift()() } })
+    window.print = () => { throw new Error("fixture") }
+  })
+  await copy.click()
+  await expect(status).toContainText("copy it manually")
+  await copy.click()
+  await expect(status).toHaveText("Link copied.")
+  await copy.click()
+  await expect(status).toBeEmpty()
+  await page.getByRole("button", { name: "Print invitation" }).click()
+  await expect(status).toContainText("Couldn’t complete this action")
+  await page.evaluate(async () => {
+    window.finishCopy()
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+  })
+  await expect(status).toContainText("Couldn’t complete this action")
+  isolated.assertIsolated()
+})
+
+test("Club QR uses only published settings while preserving restaurant drafts", async ({ isolated }) => {
+  const { page, publish, server } = await settingsFixture(isolated)
+  const club = page.locator('#admin-nav a[href$="/club"]')
+  const settings = page.locator('#admin-nav a[href$="/restaurant"]')
+  const url = page.locator("#membership-url")
+  const editor = page.locator("#profile-publicUrl")
+  await page.goto("/staff/restaurant")
+  const updated = "https://new.example.org/location?table=2"
+  await editor.fill(updated)
+  await club.click()
+  await expect(url).toHaveText("https://cafe.example.org/club")
+  await expect(page.locator("[data-club-qr] svg")).toBeVisible()
+  await settings.click()
+  await expect(editor).toHaveValue(updated)
+  await editor.fill(server.catalog.settings.publicUrl)
+  await club.click()
+  await expect(url).toHaveText("https://cafe.example.org/club")
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: text => new Promise(resolve => {
+        window.finishCopy = () => { window.copied = text; resolve() }
+      }),
+    } })
+  })
+  await page.getByRole("button", { name: "Copy link" }).click()
+  await page.waitForFunction(() => !!window.finishCopy)
+  await settings.click()
+  await editor.fill(updated)
+  await publish.click()
+  await expect.poll(() => server.catalog.settings.publicUrl).toBe(updated)
+  await club.click()
+  await expect(url).toHaveText("https://new.example.org/club")
+  await expect(page.locator("[data-club-qr] svg")).toBeVisible()
+  await page.evaluate(async () => {
+    window.finishCopy()
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+  })
+  assert.equal(await page.evaluate(() => window.copied), "https://cafe.example.org/club")
+  await expect(page.locator("main p[role=status]")).toBeEmpty()
+  await expect(url).toHaveText("https://new.example.org/club")
+  isolated.assertIsolated()
+})
+
 const shellLinks = (page) => page.locator("#admin-nav a")
 async function verifyShell(page, selector) {
   await expect(selector).toBeVisible()
-  await expect(shellLinks(page)).toHaveCount(5)
+  await expect(shellLinks(page)).toHaveCount(6)
   await expect(page.locator("#admin-nav [aria-current=page]")).toHaveCount(1)
   await page.evaluate(() => document.fonts.ready)
   const metrics = await page.evaluate(
@@ -5637,7 +5780,7 @@ for (const [lang, w, h] of [
     const links = shellLinks(page)
     assert.deepEqual(
       await links.evaluateAll((nodes) => nodes.map((n) => new URL(n.href).pathname.split("/").pop())),
-      ["tables", "orders", "menu", "history", "restaurant"],
+      ["tables", "orders", "menu", "history", "club", "restaurant"],
     )
     await expect(links.last()).toHaveAttribute("aria-current", "page")
     if (w < 1024) {
@@ -5734,7 +5877,7 @@ test("E5 Arabic menu and categories", async ({ isolated }) => {
     const destination = "/admin/tables"
     await page.goto("/admin")
     await expect(page).toHaveURL(destination)
-    await expect(shellLinks(page)).toHaveCount(5)
+    await expect(shellLinks(page)).toHaveCount(6)
     await page.goto("/admin/login")
     await expect(page).toHaveURL(destination)
     await shellLinks(page).last().click()
@@ -5750,7 +5893,7 @@ test("E5 Arabic menu and categories", async ({ isolated }) => {
     await password.fill("fixture")
     await password.press("Enter")
     await expect(page).toHaveURL(destination)
-    await expect(shellLinks(page)).toHaveCount(5)
+    await expect(shellLinks(page)).toHaveCount(6)
     {
       // Start the compatibility redirect on a fresh page after login.
       const qr = await page.context().newPage()

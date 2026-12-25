@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import QRCode from "qrcode";
+import { qrSvg as renderQr } from "../../lib/qr-svg";
 import { useAdminCopy } from "../admin/i18n/admin-copy";
 
 export type TableRow = {
@@ -143,13 +143,7 @@ export function useTableManagement() {
   useEffect(() => {
     let active = true;
     if (!selectedUrl) return;
-    QRCode.toString(selectedUrl, {
-      type: "svg",
-      errorCorrectionLevel: "H",
-      margin: 4,
-      width: 320,
-      color: { dark: "#252b20", light: "#ffffff" },
-    })
+    renderQr(selectedUrl)
       .then((svg) => { if (active) setQrSvg({ url: selectedUrl, svg }); })
       .catch(() => { if (active) setError(t.tableRequestError); });
     return () => { active = false; };

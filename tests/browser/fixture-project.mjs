@@ -37,6 +37,15 @@ export async function generateCheckoutFixture(directory, root) {
         const content = <>{children}{(await cookies()).has("fixture-probe") && <DraftProbe/>}{(await cookies()).has("fixture-alias") && <Link prefetch={false} href="/admin/categories">Alias</Link>}</>
         return <Layout>{content}</Layout>
       }`,
+    "app/staff/club/page.jsx": `"use client"
+      import QRCode from "qrcode"
+      import ClubSettings from "@/components/admin/club/ClubSettings"
+      if (typeof window !== "undefined" && window.controlQr) {
+        const render = QRCode.toString
+        QRCode.toString = (...args) => window.controlQr(() => render(...args))
+      }
+      export default ClubSettings`,
+    "app/admin/club/page.jsx": 'export { default } from "@/app/admin/club/page";',
     "app/admin/restaurant/page.jsx": 'export { default } from "@/app/admin/restaurant/page";',
     "app/admin/tables/page.jsx": 'export { default } from "@/app/admin/tables/page";',
     "app/admin/qr/page.jsx": 'export { default } from "@/app/admin/qr/page";',

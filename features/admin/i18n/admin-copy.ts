@@ -3,11 +3,13 @@
 import { createContext, useContext } from "react";
 import type { Language } from "../../../lib/types";
 import { DINE_IN_ORDERS_COPY } from "./dine-in-orders-copy";
+import { clubSettings } from "./club-settings";
 import { formatDineInTableLabel } from "./dine-in-table-label";
 
 /** Owner dashboard wording. Customer wording lives in features/storefront/i18n. */
 const en = {
   languageName: "English",
+  club: clubSettings.en,
   dashboardLanguage: "Dashboard language",
   // Navigation and frame
   workspace: "Restaurant workspace",
@@ -587,6 +589,7 @@ const fr: AdminCopy = {
   tndReviewInvalidCatalog: "Corrigez les champs et les prix invalides, enregistrez la carte puis vérifiez la nouvelle version.",
   tndReviewFailed: "Impossible de valider cette version. Rechargez la carte et réessayez.",
   languageName: "Français",
+  club: clubSettings.fr,
   ownerLabel: "Propriétaire",
   introOrders: "Gérez les commandes sur place et suivez leur avancement.",
   orderSystemsLabel: "Vues des commandes",
@@ -1046,6 +1049,7 @@ const fr: AdminCopy = {
 const ar: AdminCopy = {
   tablesLoadError: "تعذّر تحميل قائمة الطاولات.",
   languageName: "العربية",
+  club: clubSettings.ar,
   dashboardLanguage: "لغة لوحة التحكم",
   workspace: "مساحة المطعم",
   backToCafe: "العودة إلى المقهى",

@@ -2,6 +2,12 @@
 
 See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless specifically covered below. U = node:test deterministic domain tests, P = disposable PostgreSQL 17 real constraints and independent connections, B = isolated Playwright, S = local transport and clock simulation, O = owner/device gate. Apply [approved decisions](DECISIONS.md). Only the existing-tier percentage edit policy awaits review. Test both linked paths and an unlinked V2 control for each applicable financial row.
 
+## M02-B coverage
+
+- **R2, R15, U2.** [Unit cases](../../tests/features/admin/navigation.test.mjs) cover route selection and URL policy. The checkout suite exercises shared drafts, reversion, publication, delayed and failed generation, retry, navigation, table rotation, recovery and printing.
+- **A5, L1, U2.** [Club QR E2E](../../tests/e2e/club-qr.mjs) runs with disposable PostgreSQL and real admin authentication. It checks unauthenticated redirect, repeat downloads, clipboard success and rejection, print isolation, long branding, RTL and direct entry. The reserved example URL redirects only inside Playwright to the isolated Next server. The forged query and restored member create no table visit, participant, order or payment. The existing Club suite exercises registration, sign-in, logout and cart return.
+- **Optical check.** Set `CLUB_QR_REVIEW_DIR` to a new external folder before `npm run test:e2e:club`. In an isolated Python environment with Pillow, PyMuPDF and zxing-cpp, run `python tests/e2e/decode-club-qr.py "$env:CLUB_QR_REVIEW_DIR"`. Verify rendered screen images, standalone SVG and grayscale rasterizations of the one-page A4 exports. [Physical scan and print](../DEPLOYMENT_AND_RUNBOOK.md#permanent-club-invitation) remain owner checks.
+
 ## M02-A coverage
 
 **Visual pass (R1, R3, R16).** [Presentation checks](../../tests/e2e/club-presentation.mjs) verify opaque modal and backdrop, viewport coverage, locked background at two scroll positions, exact LTR code, keyboard dismissal and restored focus. Invalidate an open cashier via sibling changes, logout and expiry. Exercise short, mixed, hyphenated, long Arabic and French names plus 120 unbroken letters. Verify inline validation and focus in 320 × 310 constrained forms. Inspect rendered digit positions in all locales for 0–3 of 3, 7 and 10 of 10 and 12 of 24 alongside RTL stamp direction. All stamp values are isolated preview fixtures. Physical keyboards on phones, Safari and assistive technology remain manual checks.

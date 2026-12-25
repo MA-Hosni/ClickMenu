@@ -31,6 +31,14 @@ Paths are repository relative. Braced names denote adjacent files. Last column l
 
 **features/members** owns registration, profiles, sessions and member-only read projections. **features/loyalty** owns one pure eligibility/quote function, reward state transitions, journal, birthday and tier evaluation. **features/orders** remains the only service writing orders and settling visits. **features/admin** orchestrates authorized commands, directory and business reports. **features/communications** owns campaigns, templates, job claims and one Nodemailer adapter. Pass the existing transaction handle into domain helpers. No nested transactions, provider calls or rendering under financial locks.
 
+### Permanent membership QR
+
+The authenticated [Club workspace](../../components/admin/club/ClubSettings.tsx) uses the shared admin shell and the AdminProvider saved snapshot. Restaurant Settings owns the public web address. [membershipUrl](../../features/admin/membership-url.ts) checks the catalog URL policy, then resolves /club against the parsed origin. Paths, queries and fragments are discarded. No ingress, environment, preview or current-window fallback. Only explicitly saved loopback addresses support local HTTP testing.
+
+Key the preview by destination. New actions use the current saved URL. Disable actions during preparation, ignore stale SVG results and use the same rendered SVG in browser print. Only the latest action can update feedback. Replacing the destination resets feedback, but a clipboard write already submitted to the browser may still complete with the old URL. Opening print does not confirm physical output.
+
+[Shared SVG utilities](../../lib/qr-svg.ts) own only rendering and temporary download URLs. Table credentials, rotation and recovery stay with Tables. The /admin/qr redirect still opens Tables. Public /club uses normal storefront locale and session restoration. Only /t/[token] can establish ordering authority.
+
 ### Join and session
 
 1. /club and app/api/club routes use the current storefront language, never the administrator cookie. Require all four registration fields. Preserve provider aliases, accept shared unverified phones, validate civil birthday and resolve the storefront locale including direct QR entry. POST challenge returns a uniform accepted response and opaque attempt handle. Rate-limit by trusted IP, normalized email digest, challenge and overall sender budget. Proposed six random digits, ten minutes, five attempts and 60-second resend cooldown. Bound aggregate retries across resends. Use equalized response timing and a generic failure path for unknown accounts. No account existence disclosure or plaintext OTP in storage, analytics, errors or URLs.
