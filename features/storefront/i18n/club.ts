@@ -11,7 +11,7 @@ const en = {
   steps: [
     "Tell us your name, email, phone and birthday.",
     "Enter the six digits we email you.",
-    "Open your card and show your member code at the till.",
+    "Open your digital card to find your member code.",
   ],
   faq: "Good to know",
   questions: [
@@ -23,7 +23,7 @@ const en = {
     ],
     [
       "Is my member code a password?",
-      "No. It identifies you to restaurant staff. Never share the temporary code sent by email.",
+      "No. You can show your member code to staff. Never share the temporary code sent by email.",
     ],
   ],
   invitation: "Join us at the table",
@@ -31,6 +31,8 @@ const en = {
   since: "Member since",
   id: "Member code",
   welcome: "Welcome,",
+  shortWelcome: "Welcome",
+  progress: (count: number, goal: number) => `Stamps collected: ${count} out of ${goal}`,
   profile: "Your details",
   copy: "Copy code",
   copied: "Code copied",
@@ -86,7 +88,7 @@ export const club = {
     steps: [
       "Indiquez votre nom, votre e-mail, votre téléphone et votre date de naissance.",
       "Saisissez les six chiffres reçus par e-mail.",
-      "Ouvrez votre carte et présentez votre code de membre en caisse.",
+      "Retrouvez votre code de membre sur votre carte numérique.",
     ],
     faq: "Bon à savoir",
     questions: [
@@ -104,7 +106,7 @@ export const club = {
       ],
       [
         "Mon code de membre est-il secret ?",
-        "Il sert à vous identifier en caisse. Ne partagez jamais le code temporaire reçu par e-mail.",
+        "Vous pouvez le montrer au personnel. Ne partagez jamais le code temporaire reçu par e-mail.",
       ],
     ],
     invitation: "À table avec nous",
@@ -112,6 +114,8 @@ export const club = {
     since: "Membre depuis",
     id: "Code de membre",
     welcome: "Bienvenue,",
+    shortWelcome: "Bienvenue",
+    progress: (count, goal) => `Tampons obtenus : ${count} sur ${goal}`,
     profile: "Vos coordonnées",
     copy: "Copier le code",
     copied: "Code copié",
@@ -164,7 +168,7 @@ export const club = {
     steps: [
       "أدخل اسمك وبريدك الإلكتروني ورقم هاتفك وتاريخ ميلادك.",
       "أدخل الأرقام الستة التي تصلك عبر البريد الإلكتروني.",
-      "افتح بطاقتك وأبرز رمز العضوية عند الدفع.",
+      "افتح بطاقتك الرقمية للاطّلاع على رمز عضويتك.",
     ],
     faq: "أسئلة شائعة",
     questions: [
@@ -176,7 +180,7 @@ export const club = {
       ],
       [
         "هل رمز العضوية كلمة مرور؟",
-        "لا، يساعد موظفي المطعم على التعرّف عليك. لا تشارك رمز التحقق المؤقت مع أي شخص.",
+        "لا، يمكنك إظهاره لموظفي المطعم. لا تشارك رمز التحقق المؤقت مع أي شخص.",
       ],
     ],
     invitation: "نرحّب بك على مائدتنا",
@@ -184,6 +188,8 @@ export const club = {
     since: "عضو منذ",
     id: "رمز العضوية",
     welcome: "أهلًا بك،",
+    shortWelcome: "أهلًا بك",
+    progress: (count, goal) => `الأختام المجمّعة: ${count} من ${goal}`,
     profile: "بياناتك",
     copy: "نسخ الرمز",
     copied: "تم نسخ الرمز",

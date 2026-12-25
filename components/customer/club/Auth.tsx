@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button"
+import { X } from "lucide-react"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Input } from "@/components/ui/input"
 import { club } from "@/features/storefront/i18n/club"
@@ -74,6 +75,10 @@ export default function Auth({
     dialog.current?.querySelector("input")?.focus()
   }, [challenge, purpose])
   useEffect(() => {
+    // The error can extend below a short viewport after focus has moved.
+    if (error) dialog.current?.querySelector("#club-error")?.scrollIntoView({ block: "nearest" })
+  }, [error])
+  useEffect(() => {
     if (!challenge) return
     return () => setCode("")
   }, [challenge])
@@ -145,94 +150,100 @@ export default function Auth({
       }}
     >
       <Button variant="unstyled" className={s.close} aria-label={t.close} disabled={busy} onClick={close}>
-        ×
+        <X size={20} aria-hidden />
       </Button>
       <h2 id="auth-title">{title}</h2>
-      <form noValidate onSubmit={submit} aria-busy={busy}>
-        {challenge ? (
-          <>
-            <p>
-              {t.sent}{" "}
-              <bdi dir="ltr">
-                {local[0]}•••@{domain}
-              </bdi>
-            </p>
-            <label>
-              {t.digits}
-              <Input
-                name="code"
-                required
-                dir="ltr"
-                className={s.otp}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={code}
-                aria-invalid={!!error}
-                aria-describedby="club-error"
-                readOnly={busy}
-                onPaste={(e) => {
-                  e.preventDefault()
-                  if (!busy) enterCode(e.clipboardData.getData("text"))
-                }}
-                onChange={(e) => enterCode(e.target.value)}
-              />
-            </label>
-          </>
-        ) : (
-          names
-            .filter((key) => join || key === "email")
-            .map((key) => (
-              <label key={key}>
-                {t[key]}
+      <div className={s.dialogBody}>
+        <form noValidate onSubmit={submit} aria-busy={busy}>
+          {challenge ? (
+            <>
+              <p>
+                {t.sent}{" "}
+                <bdi dir="ltr">
+                  {local[0]}•••@{domain}
+                </bdi>
+              </p>
+              <label>
+                {t.digits}
                 <Input
-                  name={key}
+                  name="code"
                   required
-                  type={fields[key][0]}
-                  autoComplete={fields[key][1]}
-                  dir={key === "fullName" ? "auto" : "ltr"}
-                  value={details[key]}
+                  dir="ltr"
+                  className={s.otp}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  aria-invalid={!!error}
+                  aria-describedby="club-error"
                   readOnly={busy}
-                  aria-invalid={error === key}
-                  aria-describedby={error === key ? "club-error" : undefined}
-                  onChange={(e) => {
-                    setDetails({ ...details, [key]: e.target.value })
-                    setError(null)
+                  onPaste={(e) => {
+                    e.preventDefault()
+                    if (!busy) enterCode(e.clipboardData.getData("text"))
                   }}
+                  onChange={(e) => enterCode(e.target.value)}
                 />
               </label>
-            ))
-        )}
-        <div id="club-error" role="alert">
-          {error && (error === "invalid" || error === "unavailable" ? t[error] : t.errors[error])}
-        </div>
-        <Button variant="unstyled" type="submit" className={s.primary} disabled={busy || !!blocked}>
-          {busy || blocked ? t.wait : challenge ? t.verify : t.send}
-          {blocked > 0 && " · " + blocked}
-        </Button>
-      </form>
-      <div className={s.actions}>
-        {challenge && (
-          <Button variant="unstyled" disabled={busy || !!cooldown} onClick={() => submit()}>
-            {t.resend}
-            {cooldown > 0 && " · " + cooldown}
+            </>
+          ) : (
+            names
+              .filter((key) => join || key === "email")
+              .map((key) => (
+                <div key={key}>
+                  <label htmlFor={"club-" + key}>{t[key]}</label>
+                  <Input
+                    id={"club-" + key}
+                    name={key}
+                    required
+                    type={fields[key][0]}
+                    autoComplete={fields[key][1]}
+                    dir={key === "fullName" ? "auto" : "ltr"}
+                    value={details[key]}
+                    readOnly={busy}
+                    aria-invalid={error === key}
+                    aria-describedby={error === key ? "club-error" : undefined}
+                    onChange={(e) => {
+                      setDetails({ ...details, [key]: e.target.value })
+                      setError(null)
+                    }}
+                  />
+                  {error === key && <div id="club-error" role="alert">{t.errors[key]}</div>}
+                </div>
+              ))
+          )}
+          {(challenge || error === "unavailable") && (
+            <div id="club-error" role="alert">
+              {error && (error === "invalid" || error === "unavailable" ? t[error] : t.errors[error])}
+            </div>
+          )}
+          <Button variant="unstyled" type="submit" className={s.primary} disabled={busy || !!blocked}>
+            {busy || blocked ? t.wait : challenge ? t.verify : t.send}
+            {blocked > 0 && " · " + blocked}
           </Button>
-        )}
-        <Button
-          variant="unstyled"
-          disabled={busy}
-          onClick={() => {
-            if (challenge) {
-              setCode("")
-              save({ ...draft, current: undefined })
-            } else {
-              if (draft.current) setDetails(draft.current.details)
-              setPurpose(join ? "login" : "register")
-            }
-            setError(null)
-          }}
-        >
-          {challenge ? t.change : join ? t.login : t.join}
-        </Button>
+        </form>
+        <div className={s.actions}>
+          {challenge && (
+            <Button variant="unstyled" disabled={busy || !!cooldown} onClick={() => submit()}>
+              {t.resend}
+              {cooldown > 0 && " · " + cooldown}
+            </Button>
+          )}
+          <Button
+            variant="unstyled"
+            disabled={busy}
+            onClick={() => {
+              if (challenge) {
+                setCode("")
+                save({ ...draft, current: undefined })
+              } else {
+                if (draft.current) setDetails(draft.current.details)
+                setPurpose(join ? "login" : "register")
+              }
+              setError(null)
+            }}
+          >
+            {challenge ? t.change : join ? t.login : t.join}
+          </Button>
+        </div>
       </div>
     </dialog>
   )

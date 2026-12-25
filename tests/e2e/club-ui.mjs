@@ -3,6 +3,7 @@ import { expect } from "@playwright/test"
 import { mkdir } from "node:fs/promises"
 import { digits } from "../support/smtp.mjs"
 import { races } from "./club-races.mjs"
+import { privateView, progress, shortForm } from "./club-presentation.mjs"
 
 const widths = [320, 360, 375, 390, 430, 768, 1024, 1440]
 const languages = ["en", "fr", "ar"]
@@ -40,6 +41,10 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
     await page.screenshot({ path: dir + "/" + label + ".png", animations: motion ? "allow" : "disabled" })
     // Viewing time for the optional recording only. Never used for test readiness.
     if (page.video()) await page.waitForTimeout(1100)
+  }
+  async function mask(otp) {
+    await otp.evaluate(el => el.style.setProperty("-webkit-text-security", "disc"))
+    await expect(otp).toHaveCSS("-webkit-text-security", "disc")
   }
   async function layout(page) {
     await page.evaluate(() => document.fonts.ready)
@@ -95,7 +100,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
         card.style.animationDelay = "-80ms"
       }
     })
-    await shot(desktop, "entrance", true)
+    await desktop.screenshot({ path: dir + "/entrance.png" })
     await desktop.locator("[data-material]").evaluateAll((cards) => {
       for (const card of cards) {
         card.style.removeProperty("animation-play-state")
@@ -117,6 +122,33 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await expect(desktop.locator("details[open]")).toHaveCount(1)
   await shot(desktop, "faq", true)
   if (dir) await desktop.screenshot({ path: dir + "/invitation.png", fullPage: true, animations: "disabled" })
+  if (dir) {
+    await desktop.evaluate(() => scrollTo({ top: 0, behavior: "instant" }))
+    await desktop.locator('a[href="#join"]').first().click()
+    await shot(desktop, "desktop-register")
+    const fixture = { fullName: "Nour Ben Ali", email: "desktop@example.org", phone: "+216 12 345 678", birthday: "1995-03-18" }
+    for (const [key, value] of Object.entries(fixture)) await desktop.locator('[name="' + key + '"]').fill(value)
+    const start = sink.messages.length
+    await desktop.locator("form button").click()
+    const otp = desktop.locator('[name="code"]')
+    await expect(otp).toBeFocused()
+    await shot(desktop, "desktop-otp")
+    await expect.poll(() => sink.messages.length).toBeGreaterThan(start)
+    await mask(otp)
+    await otp.fill(digits(sink.messages[start]))
+    await shot(desktop, "desktop-masked")
+    await desktop.locator("form button").click()
+    await expect(desktop.locator("h1")).toContainText(fixture.fullName)
+    await shot(desktop, "desktop-activation", true)
+    await desktop.getByText("Show at the till").click()
+    await shot(desktop, "desktop-cashier")
+    await desktop.keyboard.press("Escape")
+    await shot(desktop, "desktop-restored")
+    await desktop.getByText("Sign out").click()
+    await expect(desktop.locator('a[href="#join"]').first()).toBeVisible()
+    await expect.poll(() => sink.messages.length).toBeGreaterThan(start + 1)
+    await shot(desktop, "desktop-logout")
+  }
   await close(desktop, "desk")
 
   const landing = await open(390)
@@ -132,9 +164,12 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
       await layout(landing)
       if (width === 360 || width === 768) await shot(landing, "form-" + lang + "-" + width)
     }
+    await shortForm(landing, modal, "fullName", shot, "short-form-" + lang)
     await landing.keyboard.press("Escape")
     await expect(modal).toHaveCount(0)
     await landing.locator('a[href="#login"]').first().click()
+    await landing.setViewportSize({ width: 375, height: 650 })
+    await shot(landing, "login-" + lang)
     await modal.locator("input").fill("unknown-" + lang + "@example.org")
     await modal.locator("form button").click()
     await expect(modal.locator('[name="code"]')).toBeFocused()
@@ -154,6 +189,8 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
       assert.equal(await modal.locator('[name="code"]').evaluate((el) => el.scrollLeft), 0)
       if (width === 320) await shot(landing, "verify-" + lang)
     }
+    await modal.locator('[name="code"]').fill("")
+    await shortForm(landing, modal, "code", shot, "short-otp-" + lang)
     await landing.keyboard.press("Escape")
     await expect(modal).toHaveCount(0)
   }
@@ -161,8 +198,21 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await landing.reload()
   await expect(landing.locator("html")).toHaveClass(/dark/)
   await landing.setViewportSize({ width: 390, height: 844 })
+  await landing.evaluate(() => scrollTo({ top: 0, behavior: "instant" }))
+  await expect(landing.locator('[data-material="ivory"]')).toBeInViewport()
   await shot(landing, "dark-reduced")
   assert.equal(await landing.locator("main").evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
+  await landing.locator('a[href="#join"]').first().tap()
+  await landing.locator("form button").tap()
+  await expect(landing.locator('[name="fullName"]')).toBeFocused()
+  await shot(landing, "dark-validation")
+  await landing.keyboard.press("Escape")
+  await landing.locator('a[href="#login"]').first().tap()
+  await landing.locator('[name="email"]').fill("dark@example.org")
+  await landing.locator("form button").tap()
+  await expect(landing.locator('[name="code"]')).toBeVisible()
+  await shot(landing, "dark-otp")
+  await landing.keyboard.press("Escape")
   await landing.goto(baseURL + "/club-preview")
   await expect(landing.locator("tbody tr")).toHaveCount(4)
   if (dir)
@@ -172,7 +222,12 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
       animations: "disabled",
     })
   await landing.setViewportSize({ width: 320, height: 700 })
-  for (let i = 0; i < 3; i++) await landing.locator("main button").click()
+  for (const lang of languages) {
+    await landing.context().addCookies([{ name: "clickmenu-language", value: lang, url: baseURL }])
+    await landing.reload()
+    await expect(landing.locator("html")).toHaveAttribute("lang", lang)
+    await progress(landing, lang, shot)
+  }
   await expect(landing.locator('main [role="status"]')).toContainText("3 / 3")
   await layout(landing)
   await shot(landing, "samples")
@@ -202,6 +257,12 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
     birthday: "1992-05-20",
   }
   for (const [name, value] of Object.entries(details)) await form.locator('[name="' + name + '"]').fill(value)
+  await form.locator('[name="phone"]').fill("invalid")
+  await submit()
+  await expect(form.getByRole("alert")).toContainText("phone")
+  await expect(form.locator('[name="phone"]')).toBeFocused()
+  await expect(form.locator('[name="phone"]')).toHaveAccessibleDescription("Enter a valid phone number.")
+  await form.locator('[name="phone"]').fill(details.phone)
   const start = sink.messages.length
   await submit()
   const otp = form.locator('[name="code"]')
@@ -209,6 +270,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await expect.poll(() => sink.messages.length).toBeGreaterThan(start)
   await expect(p.getByText(/Send another code/)).toBeDisabled()
   await shot(p, "otp")
+  await mask(otp)
   await otp.fill("123")
   await p.keyboard.press("Escape")
   await join.click()
@@ -219,15 +281,16 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await expect(otp).toBeFocused()
   assert.equal(sink.messages.length, start + 1)
   const code = digits(sink.messages[start])
+  await mask(otp)
   await otp.fill(code === "123456" ? "654321" : "123456")
   await submit()
   await expect(form.getByRole("alert")).toContainText("Incorrect")
   await shot(p, "otp-error")
   // Never capture the real temporary code, including intermediate recording frames.
-  await otp.evaluate((el) => el.style.setProperty("-webkit-text-security", "disc"))
-  assert.equal(await otp.evaluate((el) => getComputedStyle(el).webkitTextSecurity), "disc")
+  await mask(otp)
   await otp.focus()
   await p.keyboard.insertText(code)
+  await shot(p, "mobile-masked")
   await submit()
   await expect(p.locator("h1")).toContainText(details.fullName)
   await shot(p, "activation", true)
@@ -235,11 +298,14 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
     await p
       .locator("main")
       .evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished)))
-  await p.getByText("Show at the till").click()
+  await shot(p, "activation-ready")
+  await p.getByText("Show at the till").tap()
   await shot(p, "cashier")
   await p.keyboard.press("Escape")
+  await shot(p, "mobile-restored")
   await p.getByText("Sign out").click()
   await expect(join).toBeVisible()
+  await shot(p, "mobile-logout")
   await close(p, "mobile")
 
   const page = await open(390)
@@ -309,17 +375,58 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await page.reload()
   await expect(page.locator("h1")).toContainText(details.fullName)
   await matrix(page, "portal")
+  for (const language of languages) {
+    await page.locator("header select").selectOption(language)
+    await page.locator("main > div button").first().click()
+    const modal = page.getByRole("dialog")
+    await expect(modal).toBeVisible()
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: width >= 768 ? 390 : 568 })
+      await expect(modal.getByRole("button")).toBeInViewport({ ratio: 1 })
+      const value = modal.locator('[dir="ltr"]')
+      await expect(value).toHaveText(memberCode)
+      await expect(value).toBeInViewport({ ratio: 1 })
+      assert.ok(await value.evaluate(el => el.scrollWidth <= el.clientWidth))
+    }
+    await page.keyboard.press("Escape")
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await privateView(page, memberCode, shot, "cashier-ar")
   await page.emulateMedia({ colorScheme: "dark" })
   await expect(page.locator("html")).toHaveClass(/dark/)
   await shot(page, "portal-dark")
+  await page.locator("header select").selectOption("fr")
+  await privateView(page, memberCode, shot, "cashier-dark", true)
   await page.emulateMedia({ colorScheme: "light" })
+  await page.locator("header select").selectOption("en")
+  await page.setViewportSize({ width: 568, height: 320 })
+  const first = await privateView(page, memberCode, shot, "cashier-short")
+  const last = await privateView(page, memberCode, shot, "cashier-scrolled", true)
+  assert.notEqual(first, last)
+  await page.setViewportSize({ width: 320, height: 600 })
+  for (const value of ["Ali", "Nour Ben-Ali", "نور Ben Salem", "M".repeat(120), "Anne-Sophie Delacroix de La Roche-sur-Yon"]) {
+    await pool.query("UPDATE members SET full_name=$1 WHERE email=$2", [value, details.email])
+    await page.reload()
+    await expect(page.locator("dd").first()).toHaveText(value)
+    await layout(page)
+    await expect(page.getByText("Show at the till")).toBeInViewport()
+    if (value.length > 26) {
+      if (value.startsWith("Anne")) await page.locator("header select").selectOption("fr")
+      assert.ok((await page.locator("h1").boundingBox()).height < 60)
+      await shot(page, value.startsWith("M") ? "unbroken" : "long-latin")
+    }
+  }
+  await page.locator("header select").selectOption("ar")
   const longName = "آمنة بن سالم نور الهدى الياسمين آمنة بن سالم نور الهدى الياسمين"
   await pool.query("UPDATE members SET full_name=$1 WHERE email=$2", [longName, details.email])
   await page.setViewportSize({ width: 320, height: 800 })
   await page.reload()
   await expect(page.locator("h1")).toContainText(longName)
+  await expect(page.locator("dd").first()).toHaveText(longName)
+  assert.ok((await page.locator("h1").boundingBox()).height < 60)
   await layout(page)
   await shot(page, "long-name")
+  await privateView(page, memberCode, shot, "cashier-long-ar")
   await page.setViewportSize({ width: 768, height: 390 })
   await layout(page)
   await pool.query("UPDATE members SET full_name=$1 WHERE email=$2", [details.fullName, details.email])
@@ -331,6 +438,8 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await page.route("**/api/club/logout", (route) => route.abort(), { times: 1 })
   await page.getByText("Sign out").click()
   await expect(page.locator("main > [role=alert]")).toBeVisible()
+  await tab.locator("main > div button").first().click()
+  await expect(tab.getByRole("dialog")).toBeVisible()
   await page.route(
     "**/api/club/logout",
     async (route) => {
@@ -343,6 +452,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await expect(page.getByText("Join the club").first()).toBeVisible()
   await tab.bringToFront()
   await expect(tab.locator('a[href="#join"]').first()).toBeVisible()
+  await expect(tab.locator("dialog")).toHaveCount(0)
   assert.ok((await page.context().cookies()).some((c) => c.name === "tabletap_session"))
   await tab.close()
   await page.goto(baseURL + "/menu")

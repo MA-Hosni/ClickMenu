@@ -33,6 +33,15 @@ function Impressions({ goal, count }: { goal: number; count: number }) {
   )
 }
 
+function Progress({ count, goal, language }: { count: number; goal: number; language: Language }) {
+  return (
+    <>
+      <bdi dir="ltr" aria-hidden>{count} / {goal}</bdi>
+      <span className="sr-only">{club[language].progress(count, goal)}</span>
+    </>
+  )
+}
+
 function Sample({ policy, language }: { policy: NonNullable<Program["stamps"]>; language: Language }) {
   const [count, setCount] = useState(0)
   const t = club[language]
@@ -44,7 +53,7 @@ function Sample({ policy, language }: { policy: NonNullable<Program["stamps"]>; 
         <p>{policy.terms}</p>
         <Impressions count={count} goal={policy.goal} />
         <p role="status">
-          {count} / {policy.goal} {full && t.next}
+          <Progress count={count} goal={policy.goal} language={language} /> {full && t.next}
         </p>
         <Button variant="unstyled" className={s.primary} onClick={() => setCount(full ? 0 : count + 1)}>
           {full ? t.reset : t.stamp}
@@ -127,7 +136,7 @@ export type MemberSection = {
   stamps?: { goal: number; count: number }
 }
 
-export function MemberSections({ sections }: { sections: MemberSection[] }) {
+export function MemberSections({ sections, language }: { sections: MemberSection[]; language: Language }) {
   return sections.map(({ kind, title, rows, stamps }) =>
     rows.length || stamps ? (
       <section className={s.section} key={kind}>
@@ -137,7 +146,7 @@ export function MemberSections({ sections }: { sections: MemberSection[] }) {
             <>
               <Impressions {...stamps} />
               <p>
-                {stamps.count} / {stamps.goal}
+                <Progress {...stamps} language={language} />
               </p>
             </>
           )}

@@ -33,6 +33,9 @@ function Portal({
   const t = club[language]
   const [feedback, setFeedback] = useState<"copied" | "manual" | null>(null)
   const cashier = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  // Switch the entire greeting rather than guessing where a given name ends.
+  const concise = Array.from(profile.fullName).length > 26
   const code = (
     <div className={s.code}>
       <span>{t.id}</span>
@@ -43,13 +46,14 @@ function Portal({
     <>
       <div className={s.hero}>
         <h1>
-          {t.welcome} <bdi>{profile.fullName}</bdi>
+          {concise ? t.shortWelcome : t.welcome}{" "}
+          <bdi className={concise ? "sr-only" : undefined}>{profile.fullName}</bdi>
         </h1>
         <Deck name={name} timeZone={timeZone} language={language} profile={profile} />
         <div className={s.tools}>
           {code}
           <div className={s.actions}>
-            <Button variant="unstyled" className={s.primary} onClick={() => cashier.current?.showModal()}>
+            <Button ref={trigger} variant="unstyled" className={s.primary} onClick={() => cashier.current?.showModal()}>
               {t.show}
             </Button>
             <Button
@@ -70,14 +74,17 @@ function Portal({
           <p role="status">{feedback && t[feedback]}</p>
         </div>
       </div>
-      <dialog className={s.dialog} ref={cashier} aria-label={t.show}>
-        <h2>
-          <bdi>{name}</bdi>
-        </h2>
-        {code}
-        <p>
+      <dialog
+        className={s.cashier}
+        ref={cashier}
+        aria-label={t.show}
+        onClose={() => trigger.current?.focus({ preventScroll: true })}
+      >
+        <div>
+          <h2><bdi>{name}</bdi></h2>
+          {code}
           <bdi>{profile.fullName}</bdi>
-        </p>
+        </div>
         <Button variant="unstyled" className={s.primary} onClick={() => cashier.current?.close()}>
           {t.close}
         </Button>
@@ -86,11 +93,11 @@ function Portal({
         <h2>{t.profile}</h2>
         <div>
           <dl>
-            {(["email", "phone", "birthday", "since"] as const).map((key) => (
+            {(["fullName", "email", "phone", "birthday", "since"] as const).map((key) => (
               <div key={key}>
                 <dt>{t[key]}</dt>
                 <dd>
-                  <bdi dir="ltr">
+                  <bdi dir={key === "fullName" ? "auto" : "ltr"}>
                     {key === "since" || key === "birthday"
                       ? new Date(key === "since" ? profile.createdAt : profile.birthday).toLocaleDateString(
                           language,
