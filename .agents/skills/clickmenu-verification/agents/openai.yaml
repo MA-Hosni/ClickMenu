@@ -1,0 +1,7 @@
+interface:
+  display_name: "ClickMenu Verification"
+  short_description: "Check final delivery against observed evidence"
+  default_prompt: "Use $clickmenu-verification to verify the authorized delivery and report any gaps."
+
+policy:
+  allow_implicit_invocation: false
