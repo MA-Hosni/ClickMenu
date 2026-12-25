@@ -387,6 +387,10 @@ export async function visit({
     next.getByRole("heading", { name: "Order received" })
   ).toBeVisible()
   const bound = (await pool.query("SELECT visit_id,source FROM visit_members")).rows
+  const {rows:credits} = await pool.query("SELECT spend::int,stamps FROM loyalty_entries WHERE visit_id=$1",[first[0].visit_id])
+  assert.deepEqual(credits,bound.length?[{spend:23200,stamps:1}]:[])
+  assert.deepEqual((await pool.query("SELECT gross::int,discount::int,tender::int FROM visit_settlements WHERE visit_id=$1",[first[0].visit_id])).rows,
+    [{gross:23200,discount:0,tender:23200}])
   assert.deepEqual(bound,association && !lookupPayment?[{visit_id:first[0].visit_id,source:association.mode}]:[])
   step("Retired proof")
   // Stop the old document's context polling before observing the navigation.

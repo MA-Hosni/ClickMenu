@@ -20,7 +20,7 @@ export async function closedHistory(tx: DatabaseTransaction, params: URLSearchPa
   const period = params.get("period") ?? "today"
   if ((custom && params.has("period")) || !["today", "yesterday"].includes(period)) invalid()
   const { rows: [clock] } = await tx.execute<{ today: string }>(sql`
-    SELECT (now() AT TIME ZONE coalesce((SELECT timezone FROM restaurant_settings WHERE id=1),'Africa/Tunis'))::date::text AS today`)
+    SELECT (to_timestamp(${Date.now()}::numeric/1000) AT TIME ZONE coalesce((SELECT timezone FROM restaurant_settings WHERE id=1),'Africa/Tunis'))::date::text AS today`)
   const today = clock.today
   // Subtract a calendar day from the local date, not 24 hours from the instant.
   const day = period === "today" ? today : new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)

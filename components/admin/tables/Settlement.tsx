@@ -16,7 +16,7 @@ import { Input } from "../../ui/input";
 type Review = NonNullable<Awaited<ReturnType<typeof reviewSettlement>>>;
 
 type Method = "cash" | "card" | "other";
-type Confirmation = { attempt: SettlementAttempt; outcome: "paid" | "unpaid" | "zero" | "reset"; detail: string };
+type Confirmation = { attempt: SettlementAttempt; outcome: "paid" | "unpaid" | "zero" | "discounted" | "reset"; detail: string };
 
 export default function Settlement({
   tableId,
@@ -38,7 +38,7 @@ export default function Settlement({
     label?: string;
     visitId: string;
     amount: number;
-    outcome: "paid" | "unpaid" | "zero";
+    outcome: "paid" | "unpaid" | "zero" | "discounted";
     method?: Method;
     reason?: string;
   }>();
@@ -47,6 +47,8 @@ export default function Settlement({
   const [resetMessage, setResetMessage] = useState<"resetDone" | "unowned" | "failed">();
   const money = (value: number) => formatTndPrice(value, uiLanguage);
   const [review, setReview] = useState<Review | null>();
+  const [applyTier, setApplyTier] = useState(false);
+  const benefit = applyTier ? review?.offer : null;
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<"changed" | "uncertain" | "failed" | "linkUnknown" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -140,6 +142,7 @@ export default function Settlement({
             old.visitId !== next.visitId ||
             old.expectedRevision !== next.expectedRevision ||
             old.generation !== next.generation ||
+            JSON.stringify(old.offer) !== JSON.stringify(next.offer) ||
             old.outstanding !== next.outstanding ||
             old.billRevision !== next.billRevision;
           if (changedBill || old.label !== next.label) {
@@ -154,7 +157,7 @@ export default function Settlement({
             return 0;
           }
         }
-        if (!next || !old) setReason("");
+        if (!next || !old) { setReason(""); setApplyTier(false); }
         displayed.current = next;
         // Keep the explicit Review bill action with a confirmed closure.
         // A manual read can show the empty table. A new party replaces it automatically.
@@ -318,9 +321,11 @@ export default function Settlement({
     }
   }
 
-  function confirm(outcome: "paid" | "unpaid" | "zero", method?: Method) {
+  function confirm(outcome: "paid" | "unpaid" | "zero" | "discounted", method?: Method) {
     if (!review?.eligible || busy || blocked.current || review !== displayed.current) return;
-    const { visitId, generation, expectedRevision, billRevision, outstanding: amount } = review;
+    const { visitId, generation, expectedRevision, billRevision } = review;
+    const selection = outcome === "unpaid" ? null : benefit;
+    const amount = selection?.net ?? review.outstanding;
     setConfirmation({
       outcome,
       detail: method ? copy[method] : outcome === "unpaid" ? reason.trim() : "",
@@ -334,6 +339,7 @@ export default function Settlement({
           expectedRevision,
           billRevision,
           amount,
+          ...(selection ? {tier:selection.tier, gross:selection.gross, discount:selection.discount} : {}),
           confirmed: true,
           outcome,
           ...(method ? { method } : outcome === "unpaid" ? { reason: reason.trim() } : {}),
@@ -401,6 +407,7 @@ export default function Settlement({
     }
   }
 
+  const confirmedAmount = confirmation?.outcome === "unpaid" ? review?.outstanding : benefit?.net ?? review?.outstanding;
   const action =
     confirmation &&
     (confirmation.outcome === "reset"
@@ -603,9 +610,17 @@ export default function Settlement({
             {copy.accepted}
             <bdi className="money">{money(review.accepted)}</bdi>
           </div>
-          <strong className="flex flex-wrap justify-between gap-x-2 text-lg">
+          {review.offer && (
+            <label className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 text-admin-accent">
+              <input type="checkbox" checked={applyTier} disabled={busy}
+                onChange={event => setApplyTier(event.target.checked)} />
+              {copy.tier}
+              <bdi className="money ms-auto">−{money(review.offer.discount)}</bdi>
+            </label>
+          )}
+          <strong aria-live="polite" className="flex flex-wrap justify-between gap-x-2 text-lg">
             {copy.outstanding}
-            <bdi className="money text-[min(1em,9vw)]">{money(review.outstanding)}</bdi>
+            <bdi className="money text-[min(1em,9vw)]">{money(benefit?.net ?? review.outstanding)}</bdi>
           </strong>
           {!review.eligible ? (
             <p
@@ -617,6 +632,10 @@ export default function Settlement({
                 {t.navOrders}
               </Link>
             </p>
+          ) : benefit?.net === 0 ? (
+            <Button className="min-h-11" disabled={busy} onClick={() => confirm("discounted")}>
+              {copy.discounted}
+            </Button>
           ) : review.outstanding === 0 ? (
             <Button className="min-h-11" disabled={busy} onClick={() => confirm("zero")}>
               {copy.zero}
@@ -664,7 +683,10 @@ export default function Settlement({
               <p>{c.resetHelp}</p>
             ) : (
               <div>
-                <bdi className="money text-[min(1.25rem,8vw)] font-semibold">{money(review.outstanding)}</bdi>
+                <bdi className="money text-[min(1.25rem,8vw)] font-semibold">{money(confirmedAmount ?? 0)}</bdi>
+                {benefit && confirmation.outcome !== "unpaid" && (
+                  <p>{copy.gross} <bdi>{money(benefit.gross)}</bdi> · {copy.discount} <bdi>{money(benefit.discount)}</bdi></p>
+                )}
                 <p dir="auto">{confirmation.detail}</p>
               </div>
             )}
@@ -683,7 +705,7 @@ export default function Settlement({
                 {confirmation.outcome !== "reset" && (
                   <>
                     {" "}
-                    · <bdi className="money text-[min(1em,7vw)]">{money(review.outstanding)}</bdi>
+                    · <bdi className="money text-[min(1em,7vw)]">{money(confirmedAmount ?? 0)}</bdi>
                     {confirmation.outcome === "paid" && <> · {confirmation.detail}</>}
                   </>
                 )}

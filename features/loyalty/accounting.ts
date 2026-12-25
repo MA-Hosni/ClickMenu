@@ -64,11 +64,11 @@ export function reversePayment(cookie: string | null, key: string, payment: stri
     cookie, key, operation:"staff.reverse", targetKind:"payment", reason:reason.trim(), canonical:[payment,amount],
     async authorize() {},
     async execute(tx,commandId,deviceId) {
-      const { rows } = await tx.execute(sql`SELECT id FROM payments WHERE id=${payment} AND amount_millimes=${amount} FOR UPDATE`)
+      const { rows } = await tx.execute<{id:string}>(sql`SELECT id FROM payments WHERE id=${payment} AND amount_millimes=${amount} FOR UPDATE`)
       if (!rows.length) throw new ApiError("bill_changed",409)
       await tx.execute(sql`SELECT m.id FROM members m JOIN visit_settlements s ON s.member_id=m.id
         WHERE s.payment_id=${payment} FOR UPDATE OF m`)
-      if ((await tx.execute(sql`SELECT id FROM payment_reversals WHERE payment_id=${payment}`)).rows.length)
+      if ((await tx.execute<{id:string}>(sql`SELECT id FROM payment_reversals WHERE payment_id=${payment}`)).rows.length)
         throw new ApiError("bill_changed",409)
       await authorizeStaff(tx,cookie)
       await tx.insert(paymentReversals).values({id:randomUUID(),commandId,deviceId,createdAt:Date.now(),

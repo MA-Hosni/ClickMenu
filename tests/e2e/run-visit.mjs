@@ -276,7 +276,7 @@ async function launch(env, port, baseURL) {
   if (capacity) return ingress.origin
   // Compile the local routes before interactive navigation. GET on mutation-only routes returns 405.
   for (const route of [
-    ...(association?.disable ? [
+    ...(association ? [
       "/club",
       "/api/club/challenges",
       "/api/club/challenges/verify",

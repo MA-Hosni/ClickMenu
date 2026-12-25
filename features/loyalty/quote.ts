@@ -25,11 +25,11 @@ export function quote(items: Line[], benefit?: Benefit) {
   const gross = lines.reduce((n, l) => integer(n + l.gross), 0)
   const eligible = lines.reduce((n, l) => n + l.eligible, 0)
   let discount = 0
-  if (benefit && gross >= integer(benefit.min ?? 0) && eligible) {
+  if (benefit && eligible >= integer(benefit.min ?? 0) && eligible) {
     let value = eligible
     if (benefit.kind === "percent") {
       if (integer(benefit.bps) > 10000) throw new RangeError("Invalid percentage")
-      value = Number(BigInt(eligible) * BigInt(benefit.bps) / 10000n)
+      value = Number(BigInt(eligible) * BigInt(benefit.bps) / BigInt(10000))
     } else if (benefit.kind === "fixed") value = integer(benefit.value, 1)
     discount = Math.min(value, eligible, integer(benefit.max ?? eligible))
     let residual = discount

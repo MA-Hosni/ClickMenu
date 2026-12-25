@@ -1,6 +1,6 @@
 import "server-only"
 import { setTimeout as delay } from "node:timers/promises"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { getDb } from "../../db"
 import { members } from "../../db/schema"
 import { ApiError, assertSameOrigin, jsonResponse, readBoundedJson, requestIsSecure, requireSecureTransport } from "../../lib/api-security"
@@ -60,9 +60,18 @@ export function clubHandler(action: Action, schedule: Schedule) {
           fullName: members.fullName, email: members.email, phone: members.phone,
           birthday: members.birthday, language: members.language, code: members.code, createdAt: members.createdAt,
         }).from(members).where(eq(members.id, active.memberId))
+        const [progress] = await getDb().select({ data: sql<{
+          rank:number; bps:number; spend:string; next:string|null; stamps:number; goal:number; deficit:boolean
+        } >`(SELECT to_jsonb(progression) FROM (SELECT t.rank,t.bps,c.credits AS stamps,p.goal,c.deficit,
+          (SELECT coalesce(sum(spend),0)::text FROM loyalty_entries WHERE member_id=${active.memberId}) AS spend,
+          (SELECT min(threshold)::text FROM tier_versions WHERE policy=t.policy AND rank>t.rank) AS next
+          FROM club_settings a JOIN tier_versions t ON t.policy=a.policy AND t.rank=member_rank(${active.memberId})
+          CROSS JOIN LATERAL open_card(${active.memberId},a.policy) c
+          JOIN loyalty_policies p ON p.id=c.terms WHERE a.id=1) progression)` }).from(members).where(eq(members.id,active.memberId))
         const serverTime = Date.now()
         if (!member || serverTime >= active.expiresAt) return anonymous(sessionGeneration(bearer))
-        return reply({ member, generation: sessionGeneration(bearer), expiresAt: active.expiresAt, serverTime })
+        return reply({ member: { ...member, progress: { ...progress.data, spend:Number(progress.data.spend),
+          next:progress.data.next === null ? null : Number(progress.data.next) } }, generation: sessionGeneration(bearer), expiresAt: active.expiresAt, serverTime })
       }
 
       assertSameOrigin(request)

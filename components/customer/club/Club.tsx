@@ -12,6 +12,8 @@ import RestaurantBrand from "../restaurant/RestaurantBrand"
 import { useDeadline } from "./useDeadline"
 import Auth, { type Draft } from "./Auth"
 import Deck from "./Card"
+import { MemberSections } from "./Benefits"
+import { formatTndPrice } from "@/lib/money"
 import { request } from "./api"
 import s from "./club.module.css"
 
@@ -62,6 +64,8 @@ function Portal({
   const cashier = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   // Switch the entire greeting rather than guessing where a given name ends.
+  const progress = profile.progress
+  const tier = progress && [t.member,t.silver,t.gold][progress.rank]
   const concise = Array.from(profile.fullName).length > 26
   const code = (
     <div className={s.code}>
@@ -76,7 +80,8 @@ function Portal({
           {concise ? t.shortWelcome : t.welcome}{" "}
           <bdi className={concise ? "sr-only" : undefined}>{profile.fullName}</bdi>
         </h1>
-        <Deck name={name} timeZone={timeZone} language={language} profile={profile} />
+        <Deck name={name} timeZone={timeZone} language={language} profile={profile} tier={tier}
+          finish={{ material: progress?.rank === 2 ? "obsidian" : progress?.rank === 1 ? "silver" : "ivory" }} />
         <div className={s.tools}>
           {code}
           <div className={s.actions}>
@@ -116,6 +121,16 @@ function Portal({
           {t.close}
         </Button>
       </dialog>
+      {progress && <MemberSections language={language} sections={[
+        { kind:"lifetime", title:t.tiers, rows:[
+          {id:"rank", label:t.member, value:tier},
+          {id:"discount", label:t.rate, value:<bdi>{progress.bps/100}%</bdi>},
+          {id:"earned", label:t.earned, value:<bdi>{formatTndPrice(progress.spend,language)}</bdi>},
+          ...(progress.next === null ? [] : [{id:"next", label:t.nextTier, value:<bdi>{formatTndPrice(progress.next,language)}</bdi>}]),
+        ]},
+        { kind:"stamps", title:t.stamps, stamps:{goal:progress.goal,count:progress.stamps},
+          rows:progress.deficit ? [{id:"deficit",label:t.deficit,value:null}] : [] },
+      ]} />}
       <section className={s.section}>
         <h2>{t.profile}</h2>
         <div>

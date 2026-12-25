@@ -15,7 +15,7 @@ export function Outcome({ record }: { record: Session }) {
             : "block font-semibold text-admin-accent"
         }
       >
-        {t.history[record.outcome]}
+        {record.reversed ? t.settlement.reversed : record.kind === "discounted" || record.kind === "rejected" ? t.settlement[record.kind] : t.history[record.outcome]}
       </span>
       {payment && <span className="text-sm text-admin-muted">{t.settlement[payment]}</span>}
     </span>
@@ -25,10 +25,12 @@ export function Outcome({ record }: { record: Session }) {
 export function Financials({ record, detail = false }: { record: Session; detail?: boolean }) {
   const { t, language } = useAdminCopy()
   const h = t.history
-  const figures = [
+  const figures: [string,number][] = [
+    ...(record.discount ? [[t.settlement.gross,record.gross],[t.settlement.discount,record.discount]] as [string,number][] : []),
+    ...(record.reversed ? [[t.settlement.reversed,record.reversed]] as [string,number][] : []),
     [h.final, record.finalAmount],
     [h.collected, record.collected],
-  ] as const
+  ]
   return (
     <span
       className={
