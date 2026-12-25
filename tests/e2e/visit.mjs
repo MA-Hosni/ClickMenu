@@ -2,6 +2,7 @@ import { expect as playwrightExpect } from "@playwright/test"
 import { createHash, randomBytes } from "node:crypto"
 import { responseFor } from "./lifecycle.mjs"
 import path from "node:path"
+import { stat } from "node:fs/promises"
 import assert from "node:assert/strict"
 
 // Cold Next development routes may compile during the first protected read.
@@ -296,20 +297,24 @@ export async function visit({
     dialog(staff).getByText("Mint tea", { exact: true })
   ).toHaveCount(2)
   assert.equal((await pool.query("SELECT id FROM payments")).rowCount, 0)
-  if(association) await association.review({staff,shot,click,button,baseURL})
+  const lookupPayment = association?.mode === "lookup"
+  if (lookupPayment) await expect(button(staff,"Add a member")).toBeVisible()
+  else if(association) await association.review({staff,shot,click,button,baseURL})
   else await expect(staff.locator("[data-visit-member]")).toHaveCount(0)
   await shot(staff, "11-settle")
+  const finishLookup = lookupPayment && await association.delayLookup(staff,pool,shot)
   await click(staff, "Card")
   await expect(
     button(staff, /Record payment and close.*Table 5.*23\.200 TND.*Card/)
   ).toBeVisible()
   await click(staff, /Record payment and close.*Table 5.*23\.200 TND.*Card/)
+  if (finishLookup) await finishLookup()
   step("Payment")
   if (association) {
     await expect.poll(async () => (await pool.query("SELECT id FROM payments")).rowCount).toBe(1)
     // During a longer cashier review the bill sheet can close. Open the
     // authoritative paid notification if the customer is back at the menu.
-    if (association.mode === "cashier") {
+    if (association.mode !== "automatic") {
       const notice = button(customer,/Payment received/)
       const heading = customer.getByRole("heading",{name:"Payment received."})
       await expect(heading.or(notice).first()).toBeVisible({timeout:35000})
@@ -370,7 +375,7 @@ export async function visit({
     next.getByRole("heading", { name: "Order received" })
   ).toBeVisible()
   const bound = (await pool.query("SELECT visit_id,source FROM visit_members")).rows
-  assert.deepEqual(bound,association?[{visit_id:first[0].visit_id,source:association.mode}]:[])
+  assert.deepEqual(bound,association && !lookupPayment?[{visit_id:first[0].visit_id,source:association.mode}]:[])
   step("Retired proof")
   // Stop the old document's context polling before observing the navigation.
   await customer.goto("about:blank")
@@ -467,7 +472,7 @@ export async function visit({
   await expect(parked.locator("nav.fixed button")).toHaveCount(2)
   if (realtime && process.argv.includes("--expiry")) {
     step("Staff grant lifetime")
-    const peer = await open(true)
+    const peer = await open(true,"staff-expiry")
     await realtime.monitor(peer)
     await go(peer, "/admin/login")
     await peer.locator("input[type=password]").fill(password)
@@ -478,10 +483,15 @@ export async function visit({
   }
   if(capture) {
     await Promise.all(browser.contexts().map(context=>context.close()))
+    const names = recordings.map(([,name]) => name)
+    assert.equal(new Set(names).size,names.length,"unique recording names")
     for(const [video,name] of recordings) {
-      await video.saveAs(path.join(output,name+".webm"))
+      const destination = path.join(output,name+".webm")
+      await video.saveAs(destination)
+      assert.ok((await stat(destination)).size > 0)
       await video.delete()
     }
+    console.log("Exported recordings",names.join(", "))
   }
   console.log(
     "Paid visit: 2 orders, 1 bill request, 1 card payment, 23200 millimes. Fresh visit: 11 pending orders across two pages."

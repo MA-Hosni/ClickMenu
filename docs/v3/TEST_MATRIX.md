@@ -14,6 +14,10 @@ See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless speci
 | A4 | Anonymous, arbitrary member input, unknown code, persistent budget and post-wait expiry checks in the two PostgreSQL suites. |
 | F1 | [Settlement](../../tests/integration/settlement.mjs) and [browser recovery](../../tests/browser/checkout-recovery.spec.mjs) retain double confirmation, changed key input, lost receipt and turnover coverage. Link races assert stale payment rejection and one payment. Earning and grants are deferred. |
 
+The [focused browser suite](../../tests/browser/checkout-recovery.spec.mjs) varies lookup conflict, authorization failure, preview success, acknowledgement order, dismissal and response loss. The lookup visit holds a committed payment acknowledgement and checks the database and browser recovery record. Context tests vary repeated failures, page restoration, account replacement, logout, changed claim and guest mode. Frozen retries span a simulated legacy format refusal and reload. The PostgreSQL order suite verifies strict pre-M03 parsing, activation transitions, the original tracking token and ticket count.
+
+All seven races compare visit and bill revisions, link origin, activity, command references, durable invalidations, tickets, payment, release and occupancy generation. Count a winning round separately. Reset advances only the visit revision. Compare snapshots after rollback, stale commands and exact replay. Exercise early lock assertion failure and failed SMTP setup. Combined recording mode checks distinct names and nonempty exports before deleting each source.
+
 See [local reproduction](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership). Dedicated browser permutations and owner-device checks are tracked in the handoff.
 
 ## M02-B coverage

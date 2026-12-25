@@ -365,6 +365,27 @@ try {
   const { checkoutAccount } = requireTs("../../features/orders/visit-member.ts");
   signed.account = await persistence.withTransaction(tx => checkoutAccount(tx,signed));
   assert.ok(signed.account);
+  const { identifyDineInOrderRequest } = requireTs("../../features/orders/order-domain.ts");
+  const { postDineInSubmission } = requireTs("../../features/storefront/dine-in-order.ts");
+  const payload = {...request, claim: signed.claim, account: signed.account};
+  const frozen = {payload, payloadJson: JSON.stringify(payload), idempotencyKey: key};
+  async function legacyRefusal() {
+    // c37cf5c removed only the claim before strict validation, ahead of replay.
+    const {claim, ...legacy} = JSON.parse(frozen.payloadJson);
+    assert.equal(claim, signed.claim);
+    assert.throws(() => identifyDineInOrderRequest(legacy, key), e => e.code === "invalid_request");
+    const result = await postDineInSubmission(frozen, async () =>
+      Response.json({code:"invalid_request"}, {status:400}));
+    assert.equal(result.error, "server");
+  }
+  await legacyRefusal();
+  assert.equal(await countOrders(),0);
+  delete process.env.CLICKMENU_TEST_ASSOCIATION;
+  await assert.rejects(submit(signed), e=>e.message==="stale_revision");
+  assert.equal(await countOrders(),0);
+  assert.deepEqual(await links(),[]);
+  assert.equal((await pool.query("SELECT id FROM table_visits")).rowCount,0);
+  process.env.CLICKMENU_TEST_ASSOCIATION="1";
   await pool.query(`CREATE FUNCTION fail_link() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN RAISE EXCEPTION 'rollback association'; END $$;
     CREATE CONSTRAINT TRIGGER reject_link AFTER INSERT ON visit_members DEFERRABLE INITIALLY DEFERRED
@@ -375,11 +396,27 @@ try {
   await pool.query("DROP TRIGGER reject_link ON visit_members");
   const linked = await submit(signed);
   assert.deepEqual(await links(),[{member_id:"member",order_id:linked.orderId}]);
-  assert.ok((await submit({...signed,cookie})).replayed);
+  delete process.env.CLICKMENU_TEST_ASSOCIATION;
+  await legacyRefusal();
+  let recovered;
+  const retry = await postDineInSubmission(frozen, async (_, init) => {
+    const {claim, account, ...body} = JSON.parse(init.body);
+    recovered = await raw.submit(body, init.headers["idempotency-key"], async () => {}, {cookie, claim, account, secure:true});
+    const {orderId, trackingToken, status, createdAt} = recovered;
+    return Response.json({orderId, trackingToken, status, createdAt});
+  });
+  assert.equal(retry.receipt?.orderId,linked.orderId);
+  assert.equal(retry.receipt.trackingToken,linked.trackingToken);
+  assert.ok(recovered.replayed);
+  assert.equal(recovered.orderId,linked.orderId);
+  assert.equal(recovered.trackingToken,linked.trackingToken);
+  assert.equal(await countOrders(),1);
   await assert.rejects(pool.query("DELETE FROM visit_members"));
   await assert.rejects(pool.query("UPDATE visit_members SET linked_at=2"));
   proof.claim = (await observe(cookie)).claim;
   await submit(proof,bearer());
+  assert.deepEqual(await links(),[{member_id:"member",order_id:linked.orderId}]);
+  process.env.CLICKMENU_TEST_ASSOCIATION="1";
   const secondToken = bearer();
   await pool.query(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
     VALUES ('other',1,'b@example.test','b@example.test','Other Member','456789','2000-01-01','en','ABCDEFGJ',1)`);
@@ -420,24 +457,40 @@ try {
   async function expireDuringWait(attempt, expected) {
     const blocker = await pool.connect();
     const clock = Date.now;
+    let pending, assertionFailure, finished = false;
     try {
       await blocker.query("BEGIN");
       await blocker.query("SELECT id FROM members WHERE id='member' FOR UPDATE");
-      const pending = assert.rejects(attempt(), error => error.status === expected);
-      await waitUntil(async () => (await pool.query(
-        "SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
-        [blocker.processID])).rowCount > 0,"member row wait");
+      pending = assert.rejects(attempt(), error => error.status === expected).then(
+        () => { finished = true; },
+        error => { assertionFailure = error; finished = true; },
+      );
+      await waitUntil(async () => {
+        if (assertionFailure) throw assertionFailure;
+        assert.ok(!finished, "command must reach the member lock before expiry");
+        return (await pool.query(
+          "SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+          [blocker.processID])).rowCount > 0;
+      }, "member row wait");
       Date.now = () => clock() + 700000;
       await blocker.query("COMMIT");
       await pending;
+      if (assertionFailure) throw assertionFailure;
     } finally {
       Date.now = clock;
-      await blocker.query("ROLLBACK");
-      blocker.release();
+      try { await blocker.query("ROLLBACK"); }
+      finally {
+        blocker.release();
+        await pending;
+      }
     }
     assert.deepEqual(await links(),[]);
     assert.equal(await countOrders(),1);
   }
+  // An unexpected rejection before any lock must surface the assertion itself.
+  await assert.rejects(expireDuringWait(async () => {
+    throw Object.assign(Error("early command failure"), {status: 503});
+  }, 401), error => error.code === "ERR_ASSERTION" && error.message.includes("early command failure"));
   await expireDuringWait(() => cashierMember(staff,bearer(),confirm),401);
   await expireDuringWait(() => submit(signed,bearer()),409);
   const confirmKey = bearer();

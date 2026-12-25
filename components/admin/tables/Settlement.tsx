@@ -496,6 +496,10 @@ export default function Settlement({
             <>
               {review.membership !== undefined && (
                 <VisitMember key={review.visitId + ":" + review.expectedRevision} review={review} busy={busy}
+                  ownsReview={() => !sending.current && displayed.current?.visitId === review.visitId &&
+                    displayed.current.expectedRevision === review.expectedRevision &&
+                    displayed.current.generation === review.generation &&
+                    displayed.current.billRevision === review.billRevision}
                   link={linkMember} stale={() => stopReview("changed")} />
               )}
               {review.rounds.map((round) => (

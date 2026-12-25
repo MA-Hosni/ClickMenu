@@ -20,10 +20,12 @@ export function VisitMember({
   review,
   busy,
   link,
+  ownsReview,
   stale,
 }: {
   review: Review
   busy: boolean
+  ownsReview(): boolean
   link(body: string): void
   stale(): void
 }) {
@@ -63,6 +65,7 @@ export function VisitMember({
   }
   async function lookup() {
     const id = ++request.current
+    const current = () => request.current === id && ownsReview()
     setState("loading")
     try {
       const response = await fetch("/api/admin/settlement/member", {
@@ -72,18 +75,18 @@ export function VisitMember({
         signal: AbortSignal.timeout(8000),
         redirect: "error",
       })
-      if (request.current !== id) return
+      if (!current()) return
       if ([401, 403, 409].includes(response.status)) return stale()
       if (!response.ok)
         return setState(
           [400, 404].includes(response.status) ? "invalid" : "failed"
         )
       const result = await response.json()
-      if (request.current !== id) return
+      if (!current()) return
       setState(undefined)
       setPreview(result)
     } catch {
-      if (request.current === id) setState("failed")
+      if (current()) setState("failed")
     }
   }
   return (

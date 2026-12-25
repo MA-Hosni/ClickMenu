@@ -94,7 +94,10 @@ export async function associateOrder(
   visitId: string,
   orderId: string
 ) {
-  if (!associationEnabled()) return
+  if (!associationEnabled()) {
+    if (proof.account) stale()
+    return
+  }
   const current = await currentAccount(tx, proof, true)
   if (proof.account !== current?.account) stale()
   if (current)

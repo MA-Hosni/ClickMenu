@@ -292,8 +292,10 @@ export function useDineInCheckout({
         // A suppressed poll has no new evidence about the retired proof.
         if (current?.token === tableToken && current.restart && throttled) return current;
         if (current?.token === tableToken && current.state === "unavailable") return current;
-        const previousClaim = current?.token === tableToken ? current.claim ?? current.previousClaim : undefined;
-        return { token: tableToken, state: "unavailable", previousClaim };
+        if (current?.token !== tableToken) return { token: tableToken, state: "unavailable" };
+        // A failed read cannot satisfy an outstanding ownership review.
+        return { token: tableToken, state: current.state === "changed" ? "changed" : "unavailable",
+          previousClaim: current.claim ?? current.previousClaim, account: current.account };
       });
     } finally {
       if (version === sequence.current) {
@@ -339,8 +341,8 @@ export function useDineInCheckout({
       sequence.current++;
       reading.current = false;
       quietUntil.current = 0;
-      setContext(current => current && (event?.type === "offline" ? { ...current, session: undefined } : { token: current.token, state: "unavailable",
-        previousClaim: current.claim ?? current.previousClaim }));
+      setContext(current => current && (event?.type === "offline" || current.state === "changed" ? { ...current, session: undefined } : { token: current.token, state: "unavailable",
+        previousClaim: current.claim ?? current.previousClaim, account: current.account }));
     };
     const restored = (event: PageTransitionEvent) => {
       if (event.persisted) { invalidate(); refresh(); }

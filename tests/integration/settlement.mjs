@@ -400,7 +400,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
     console.log("PASS scenario 6 coffee then cake at", stage)
   }
   const { checkMemberRaces } = await import("./visit-member.mjs")
-  await checkMemberRaces({query,post,staff,counter,key,checkout,reset,info:()=>get({tableId:roundsTable.table.id},staff,resetInfo),
+  await checkMemberRaces({query,post,failAt,staff,counter,key,checkout,reset,info:()=>get({tableId:roundsTable.table.id},staff,resetInfo),
     tableId:roundsTable.table.id,token,coffee,current,observe,sendRound,complete,close,intent,race})
   const { postgresAuthStore } = load("../../features/admin/auth/auth-store.ts")
   await endSession(postgresAuthStore(),counter)

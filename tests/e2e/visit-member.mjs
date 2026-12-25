@@ -4,15 +4,17 @@ import { capture, digits } from "../support/smtp.mjs"
 const expect = base.configure({ timeout: 25000 })
 
 export async function associationFixture(pool, mode, key) {
-  const sink = await capture()
   await pool.query(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
     VALUES ('fixture',1,'guest@example.org','guest@example.org','Sam Olive','12345678','2000-01-01','en','ABCDEFGH',1)`)
+  const secret = key()
+  const sink = await capture()
   return {
     mode,
     close: sink.close,
+    delayLookup,
     env: {
       CLICKMENU_TEST_ASSOCIATION: "1",
-      MEMBER_OTP_KEY: key(),
+      MEMBER_OTP_KEY: secret,
       CLUB_SMTP_CAPTURE_PORT: sink.port,
     },
     async login(page, shot) {
@@ -152,6 +154,86 @@ async function delayedReviews(staff, baseURL) {
     )
   } finally {
     await tab.close()
+  }
+}
+
+async function delayLookup(staff, pool, shot) {
+  // Hold the successful HTTP response inside the page, after the real commit.
+  await staff.evaluate(() => {
+    const send = window.fetch
+    const release = Promise.withResolvers()
+    window.allowPayment = release.resolve
+    window.fetch = async (url, init) => {
+      const response = await send(url, init)
+      if (url === "/api/admin/settlement" && init?.method === "POST") {
+        window.paymentStatus = response.status
+        await release.promise
+      }
+      return response
+    }
+  })
+  const endpoint = "**/api/admin/settlement/member"
+  const held = Promise.withResolvers(),
+    release = Promise.withResolvers()
+  await staff.route(
+    endpoint,
+    async (route) => {
+      held.resolve()
+      await release.promise
+      await route.fulfill({ status: 409, json: { code: "stale_revision" } })
+    },
+    { times: 1 }
+  )
+  await staff.getByRole("button", { name: "Add a member" }).click()
+  const input = staff.locator("[data-visit-member] input")
+  await input.fill("ABCDEFGH")
+  await input.press("Enter")
+  await held.promise
+  return async () => {
+    await expect
+      .poll(() => staff.evaluate(() => window.paymentStatus))
+      .toBe(200)
+    const { visit_id: visitId } = (
+      await pool.query("SELECT visit_id FROM payments")
+    ).rows[0]
+    const { rows } = await pool.query(
+      `SELECT
+      (SELECT count(*)::int FROM payments WHERE visit_id=$1) payments,
+      (SELECT count(*)::int FROM command_receipts WHERE operation='staff.settle' AND resource_id=$1) receipts,
+      (SELECT count(*)::int FROM table_visits WHERE id=$1 AND closed_at IS NOT NULL) closed,
+      (SELECT count(*)::int FROM visit_tables WHERE visit_id=$1 AND released_at IS NOT NULL) released`,
+      [visitId]
+    )
+    assert.deepEqual(rows, [
+      { payments: 1, receipts: 1, closed: 1, released: 1 },
+    ])
+    console.log("Verified one payment, receipt, close and release")
+    const arrived = staff.waitForResponse(endpoint)
+    release.resolve()
+    await arrived
+    await staff.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => resolve(true))
+          )
+        )
+    )
+    await staff.evaluate(() => window.allowPayment())
+    await shot(staff, "payment-outcome")
+    await expect(
+      staff.getByText("Session closed", { exact: true })
+    ).toBeVisible({ timeout: 5000 })
+    assert.equal(
+      await staff.evaluate(
+        () =>
+          Object.keys(sessionStorage).filter((k) =>
+            k.startsWith("clickmenu:settlement:")
+          ).length
+      ),
+      0
+    )
+    await shot(staff, "payment-acknowledged")
   }
 }
 

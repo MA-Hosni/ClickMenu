@@ -825,6 +825,10 @@ export async function postDineInSubmission(
         return { receipt: null, error: "table-unavailable" };
       if (response.status === 503 && code === "ordering_disabled")
         return { receipt: null, error: "intake-disabled" };
+      // Pre-M03 servers reject the account field before consulting the key.
+      // Only a replay-aware refusal may retire a frozen membership attempt.
+      if (operation.payload.account && response.status === 400 && code === "invalid_request")
+        return { receipt: null, error: "server" };
       const error = response.status === 503 ? "unavailable"
         : response.status === 429 ? "rate-limit"
           : response.status === 400 && (code === "invalid_selection" || code === "invalid_request") ? "invalid" : "server";

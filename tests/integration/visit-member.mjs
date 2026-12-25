@@ -2,8 +2,46 @@ import assert from "node:assert/strict"
 import { createRequire } from "node:module"
 const load = createRequire(import.meta.url)
 
+async function effects(query, visitId) {
+  const rows = async (sql) => (await query(sql, [visitId])).rows
+  const [visit] =
+    await rows(`SELECT v.revision::int, v.bill_revision::int bill, v.closed_at IS NOT NULL closed,
+    a.released_at IS NOT NULL released,t.occupancy_generation::int generation
+    FROM table_visits v JOIN visit_tables a ON a.visit_id=v.id JOIN restaurant_tables t ON t.id=a.table_id WHERE v.id=$1`)
+  const result = {
+    ...visit,
+    orders: (
+      await rows("SELECT id FROM dine_in_orders WHERE visit_id=$1 ORDER BY id")
+    ).map((r) => r.id),
+    rounds: (
+      await rows(
+        "SELECT e.target_id FROM activity_events e JOIN dine_in_orders o ON e.target_id=o.id WHERE o.visit_id=$1 AND e.action='ordering.round'"
+      )
+    ).map((r) => r.target_id),
+    links: await rows(
+      "SELECT member_id,source,command_id,order_id FROM visit_members WHERE visit_id=$1"
+    ),
+    commands: await rows(
+      "SELECT id,operation,result_revision::int revision FROM command_receipts WHERE resource_id=$1 AND operation IN ('staff.link_member','staff.settle','ordering.reset') ORDER BY operation"
+    ),
+    activity: await rows(
+      "SELECT action,command_id FROM activity_events WHERE target_id=$1 AND action IN ('staff.link_member','staff.settle','ordering.reset') ORDER BY action"
+    ),
+    events: (
+      await rows(
+        "SELECT version::int FROM realtime_outbox WHERE aggregate_id=$1 AND event_type='operations.changed' ORDER BY version"
+      )
+    ).map((r) => r.version),
+    payments: (
+      await rows("SELECT command_id FROM payments WHERE visit_id=$1")
+    ).map((r) => r.command_id),
+  }
+  return result
+}
+
 export async function checkMemberRaces({
   query,
+  failAt,
   post,
   staff,
   counter,
@@ -32,12 +70,18 @@ export async function checkMemberRaces({
     "INSERT INTO member_sessions(token_digest,member_id,created_at,expires_at) VALUES ($1,'a',$2,$3)",
     [sessionDigest(bearer), Date.now(), Date.now() + 600000]
   )
+  const next = load("next/server")
+  const originalAfter = next.after
+  const realtime = process.env.REALTIME_ENABLED
   const old = process.env.MEMBER_OTP_KEY
   process.env.MEMBER_OTP_KEY = Buffer.from(key(), "base64url").toString(
     "base64"
   )
   process.env.CLICKMENU_TEST_ASSOCIATION = "1"
   try {
+    // Exercise durable invalidation without dispatching to an external provider.
+    next.after = () => {}
+    process.env.REALTIME_ENABLED = "true"
     for (const rival of [
       "same",
       "other",
@@ -85,7 +129,8 @@ export async function checkMemberRaces({
         assert.equal(response.status, 200)
         assert.match(response.headers.get("cache-control"), /private, no-store/)
         const { match } = await response.json()
-        return (id = key()) =>
+        const commandKey = key()
+        return (id = commandKey) =>
           post(POST, { ...body, match, confirmed: true }, cookie, id)
       }
       const first = await prepare(
@@ -123,12 +168,20 @@ export async function checkMemberRaces({
                   rival === "same" ? "ABCDEFGH" : "ABCDEFGJ"
                 )
               : round
+      const snapshot = () => effects(query, visitId)
+      const before = await snapshot()
+      assert.deepEqual(before.links, [])
+      if (rival === "same") {
+        await failAt("activity_events", first, 503)
+        assert.deepEqual(await snapshot(), before)
+      }
       const [a, b] = await race(first, other, tableId)
+      const after = await snapshot()
       const isRound = other === round
       if (isRound) {
         assert.ok([200, 409].includes(a.status))
         assert.equal(b.status, 201)
-        await complete((await b.json()).orderId)
+        assert.equal(after.orders.length, before.orders.length + 1)
       } else assert.deepEqual([a.status, b.status].sort(), [200, 409])
       const recipient = async () =>
         (
@@ -149,11 +202,91 @@ export async function checkMemberRaces({
         await recipient(),
         expected ? [{ member_id: expected }] : []
       )
-      if (a.ok) assert.equal((await close(payment)).status, 409)
+      const cashier = a.ok || rival === "same" || rival === "other"
+      const resetWon = rival === "reset" && b.ok
+      const paid = rival === "payment" && b.ok
+      const delta =
+        Number(cashier) + Number(isRound) + Number(resetWon) + Number(paid)
+      assert.equal(after.revision, before.revision + delta)
+      assert.equal(after.bill, before.bill + delta - Number(resetWon))
+      assert.equal(after.released, paid)
+      assert.equal(after.closed, paid)
+      assert.equal(after.generation, before.generation + Number(paid))
+      assert.equal(after.payments.length, Number(paid))
+      const actions = [
+        cashier && "staff.link_member",
+        resetWon && "ordering.reset",
+        paid && "staff.settle",
+      ].filter(Boolean)
+      assert.deepEqual(
+        after.commands.map((c) => c.operation),
+        actions
+      )
+      assert.deepEqual(
+        after.activity.map((c) => c.action),
+        actions
+      )
+      assert.deepEqual(
+        after.commands.map((c) => c.id),
+        after.activity.map((c) => c.command_id)
+      )
+      for (const cmd of after.commands)
+        assert.equal(cmd.revision, before.revision + 1)
+      assert.deepEqual(after.events, [
+        ...before.events,
+        ...Array.from(
+          { length: delta - Number(resetWon) },
+          (_, i) => before.revision + i + 1
+        ),
+      ])
+      const roundId = isRound ? (await b.json()).orderId : null
+      assert.deepEqual(
+        after.orders,
+        [...before.orders, ...(isRound ? [roundId] : [])].sort()
+      )
+      assert.deepEqual(after.rounds, isRound ? [roundId] : [])
+      assert.deepEqual(
+        after.links,
+        !expected
+          ? []
+          : [
+              {
+                member_id: expected,
+                source: cashier ? "cashier" : "automatic",
+                order_id: cashier ? null : roundId,
+                command_id: cashier ? after.commands[0].id : null,
+              },
+            ]
+      )
+      if (rival === "same") {
+        assert.equal((await (a.ok ? first : other)()).status, 200)
+        assert.deepEqual(await snapshot(), after)
+      }
+      if (a.ok) {
+        assert.equal((await close(payment)).status, 409)
+        assert.deepEqual(await snapshot(), after)
+      }
+      if (isRound) await complete(roundId)
       const bill = await current()
       if (bill)
         assert.equal((await close({ ...intent(bill), tableId })).status, 200)
-      assert.equal((await first()).status, 409)
+      const closed = await snapshot()
+      assert.ok(closed.closed && closed.released)
+      assert.equal(closed.generation, before.generation + 1)
+      const receipts = closed.commands.filter(
+        (c) => c.operation === "staff.settle"
+      )
+      assert.equal(receipts.length, 1)
+      assert.deepEqual(closed.payments, [receipts[0].id])
+      assert.deepEqual(
+        closed.activity
+          .filter((e) => e.action === "staff.settle")
+          .map((e) => e.command_id),
+        closed.payments
+      )
+      assert.equal(closed.events.at(-1), closed.revision)
+      assert.equal((await first(key())).status, 409)
+      assert.deepEqual(await snapshot(), closed)
       assert.deepEqual(
         await recipient(),
         expected ? [{ member_id: expected }] : []
@@ -178,6 +311,8 @@ export async function checkMemberRaces({
     }
     assert.ok(limited)
   } finally {
+    next.after = originalAfter
+    process.env.REALTIME_ENABLED = realtime
     delete process.env.CLICKMENU_TEST_ASSOCIATION
     if (old === undefined) delete process.env.MEMBER_OTP_KEY
     else process.env.MEMBER_OTP_KEY = old

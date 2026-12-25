@@ -1,5 +1,11 @@
 # Start here | ClickMenu V3-M03
 
+## PR #95 corrective review
+
+Starting at 4e91c13, delayed lookup responses interfered with settlement, failed context reads lost the account comparison, a disabled writer accepted fresh member intent and a simulated pre-M03 refusal removed uncertain recovery. Regression tests also exposed the SMTP listener leak, duplicate recording label and unobserved lock assertion. The seven association races needed stronger side-effect checks. See the [matrix](TEST_MATRIX.md#m03-coverage) and [rollback procedure](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership).
+
+Keep the original review archive. Corrected captures are separate. The draft PR records execution results against its final head separately from the earlier evidence below. Next action is owner review of the corrections and visual evidence. Production association remains disabled. No M04 work or hosted migration.
+
 ## M03 review
 
 Owner-authorized M03 follows [PR #94](https://github.com/MA-Hosni/ClickMenu/pull/94) at c37cf5c857e42e213c1248d2a63f75f787a3533b. [Main CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51761954432) passed. Branch feat/v3-m03-visit-membership contains 9ac6be6 for the schema and automatic order association, c4dc432 for cashier, races and Chrome journeys, followed by delayed-response coverage and this handoff.

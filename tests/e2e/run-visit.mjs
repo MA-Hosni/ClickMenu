@@ -34,7 +34,7 @@ let club, association
 const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9)
 const pressure = process.argv.includes("--pressure")
 const capacity = pressure || process.argv.includes("--capacity")
-if(mode) assert.ok(["automatic","cashier"].includes(mode) && !capacity)
+if(mode) assert.ok(["automatic","cashier","lookup"].includes(mode) && !capacity)
 
 async function seed() {
   const dbPassword = key()

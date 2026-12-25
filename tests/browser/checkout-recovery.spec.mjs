@@ -314,6 +314,144 @@ test("private tracking pauses, recovers and retires obsolete observations", { ta
   await expect(page.locator("strong")).toHaveCount(0);
 });
 
+for (const scenario of ["same", "twice", "restore", "replacement", "logout", "claim", "guest"]) {
+  test("M03 recovery after context loss " + scenario, async ({ isolated }) => {
+    const page = await isolated.context.newPage();
+    await page.clock.install();
+    const original = {
+      state: "available",
+      orderingEnabled: true,
+      claim: "a".repeat(64),
+      ...(scenario !== "guest" && { account: "b".repeat(64) }),
+    };
+    let context = original;
+    await page.route("**/api/dine-in/context", (route) =>
+      route.fulfill(context ? { json: context } : { status: 503, json: {} }),
+    );
+    await page.goto("/browser-test/checkout/" + "D".repeat(43));
+    await openCheckout(page, { addItem: true });
+    const place = page.getByRole("button", { name: "Place dine-in order" });
+    await expect(place).toBeEnabled();
+    const refresh = async () => {
+      const read = page.waitForResponse("**/api/dine-in/context");
+      await page.clock.fastForward(65000);
+      await (await read).finished();
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+    };
+    if (scenario === "restore") {
+      await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    } else {
+      context = null;
+      await refresh();
+      if (scenario === "twice") await refresh();
+    }
+    await expect(place).toBeDisabled();
+    context = { ...original };
+    if (scenario === "logout") delete context.account;
+    if (scenario === "replacement") context.account = "c".repeat(64);
+    if (scenario === "claim") context.claim = "d".repeat(64);
+    await refresh();
+    await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
+    if (["logout", "replacement", "claim"].includes(scenario)) {
+      await expect(page.getByText(/Ordering access changed/)).toBeVisible();
+      if (scenario === "logout") {
+        const loggedOut = context;
+        context = null;
+        await refresh();
+        context = loggedOut;
+        await refresh();
+        await expect(page.getByText(/Ordering access changed/)).toBeVisible({ timeout: 2000 });
+      }
+      await expect(place).toBeDisabled();
+    } else {
+      await expect(place).toBeEnabled({ timeout: 2000 });
+    }
+    if (process.env.CLICKMENU_M03 && ["same", "replacement"].includes(scenario))
+      await page.screenshot({ path: capturePath("context-" + scenario) });
+    assert.equal(isolated.requests.length, 0);
+  });
+}
+
+test("M03 recovery requires review when association stops", async ({ isolated }) => {
+  const token = "D".repeat(43);
+  const context = {
+    state: "available",
+    claim: "a".repeat(64),
+    account: "b".repeat(64),
+    orderingEnabled: true,
+  };
+  await isolated.context.route("**/api/dine-in/context", (route) => route.fulfill({ json: context }));
+  const page = await newPage(isolated, token);
+  await openCheckout(page, { addItem: true });
+  isolated.setResponder(() => {
+    delete context.account;
+    return { status: 409, body: { code: "stale_revision" } };
+  });
+  await page.getByRole("button", { name: "Place dine-in order" }).click();
+  const abandon = page.getByRole("button", { name: /Abandon this attempt/ });
+  await expect(abandon).toBeVisible();
+  const pending = await readPrimary(page, token);
+  assert.ok(JSON.parse(pending.payloadJson).account);
+  await abandon.click();
+  await expect(page.getByTestId("pending-state")).toHaveText("none");
+  await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
+  assert.deepEqual(isolated.requests, [{ key: pending.idempotencyKey, body: pending.payloadJson }]);
+});
+
+for (const committed of [true, false]) {
+  test("M03 recovery across legacy rejection committed=" + committed, async ({ isolated }) => {
+    const token = "D".repeat(43);
+    await isolated.context.route("**/api/dine-in/context", (route) =>
+      route.fulfill({
+        json: {
+          state: "available",
+          claim: "a".repeat(64),
+          account: "b".repeat(64),
+          orderingEnabled: true,
+        },
+      }),
+    );
+    const page = await newPage(isolated, token);
+    await openCheckout(page, { addItem: true });
+    isolated.setResponder((_, index) =>
+      index === 0
+        ? { status: 503, body: {} }
+        : index === 1
+          ? { status: 400, body: { code: "invalid_request" } }
+          : committed
+            ? {
+                status: 200,
+                body: { orderId: firstOrderId, trackingToken, status: "pending", createdAt: 1800000000000 },
+              }
+            : { status: 400, body: { code: "invalid_selection" } },
+    );
+    await page.getByRole("button", { name: "Place dine-in order" }).click();
+    const retry = page.getByRole("button", { name: "Retry the same order" });
+    await expect(retry).toBeEnabled();
+    const frozen = await readPrimary(page, token);
+    assert.ok(JSON.parse(frozen.payloadJson).account);
+    await retry.click();
+    await expect.poll(() => isolated.requests.length).toBe(2);
+    await expect(retry).toBeEnabled({ timeout: 2000 });
+    assert.deepEqual(await readPrimary(page, token), frozen);
+    if (process.env.CLICKMENU_M03 && committed) await page.screenshot({ path: capturePath("legacy-retry") });
+    await page.reload();
+    await openCheckout(page);
+    await retry.click();
+    if (committed) await expect(page.getByRole("heading", { name: "Order received" })).toBeVisible();
+    else {
+      await expect(page.getByTestId("pending-state")).toHaveText("none");
+      await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
+    }
+    assert.deepEqual(
+      isolated.requests,
+      Array(3).fill({ key: frozen.idempotencyKey, body: frozen.payloadJson }),
+    );
+  });
+}
+
 test("shared Wi-Fi coalesces lifecycle bursts and honors Retry-After without rebinding the cart", async ({ isolated }) => {
   const page = await isolated.context.newPage();
   await page.clock.install();
@@ -2206,6 +2344,97 @@ for (const interrupt of ["reload","network","429"]) {
     assert.deepEqual(await draft(),cart);
     assert.deepEqual(await readPrimary(a,token),saved);
     assert.equal(isolated.requests.length,1);
+    isolated.assertIsolated();
+  });
+}
+
+for (const scenario of ["conflict", "unauthorized", "success", "paid-first", "lost", "dismiss"]) {
+  test("M03 recovery payment owns lookup " + scenario, async ({ isolated }) => {
+    const page = await isolated.context.newPage();
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const toggle = () => page.locator("[data-service-table]").first().click();
+    const pending = () =>
+      page.evaluate(
+        () => Object.keys(sessionStorage).filter((k) => k.startsWith("clickmenu:settlement:")).length,
+      );
+    const visitId = secondOrderId;
+    await page.route("**/api/me", (route) => route.fulfill({ json: { user: { name: "Staff" } } }));
+    await page.route("**/api/admin/catalog", (route) => route.fulfill({ json: { revision: 0 } }));
+    await mockTables(page, [firstOrderId]);
+    const requests = [];
+    await page.route("**/api/admin/settlement?*", (route) =>
+      route.fulfill({
+        headers: recoveryHeaders(1),
+        json: requests.length
+          ? null
+          : {
+              tableId: firstOrderId,
+              visitId,
+              generation: "2",
+              expectedRevision: "3",
+              billRevision: "4",
+              label: "5",
+              membership: null,
+              pending: 0,
+              outstanding: 10000,
+              accepted: 10000,
+              eligible: true,
+              rounds: [],
+              page: 0,
+              count: 1,
+            },
+      }),
+    );
+    const lookup = Promise.withResolvers(),
+      ack = Promise.withResolvers();
+    const endpoint = "**/api/admin/settlement/member";
+    await page.route(endpoint, async (route) => {
+      await lookup.promise;
+      await route.fulfill(
+        scenario === "success"
+          ? { json: { initials: "X…", suffix: "789", match: "opaque" } }
+          : { status: scenario === "unauthorized" ? 401 : 409, json: {} },
+      );
+    });
+    await page.route("**/api/admin/settlement", async (route) => {
+      requests.push({ key: route.request().headers()["idempotency-key"], body: route.request().postData() });
+      await ack.promise;
+      if (scenario === "lost" && requests.length === 1) return route.abort();
+      await route.fulfill({ json: { resourceId: visitId, revision: "4", status: 200 } });
+    });
+    await page.goto("/staff/tables");
+    await toggle();
+    await button("Add a member").click();
+    await page.locator("[data-visit-member] input").fill("ABCDEFGH");
+    await Promise.all([page.waitForRequest(endpoint), button("Find member").click()]);
+    await button("Cash").click();
+    await confirmAction(page);
+    await expect.poll(() => requests.length).toBe(1);
+    assert.equal(await pending(), 1);
+    const closed = page.getByText("Session closed", { exact: true });
+    if (scenario === "paid-first") {
+      ack.resolve();
+      await expect(closed).toBeVisible();
+    }
+    if (scenario === "dismiss") await page.keyboard.press("Escape");
+    const arrived = page.waitForResponse(endpoint);
+    lookup.resolve();
+    await arrived;
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))),
+    );
+    await expect(page.getByText(/The bill changed|X…/)).toHaveCount(0);
+    ack.resolve();
+    if (scenario === "lost" || scenario === "dismiss") {
+      if (scenario === "dismiss") await toggle();
+      await expect(button("Retry confirmation")).toBeVisible();
+      assert.equal(await pending(), 1);
+      await button("Retry confirmation").click();
+      await expect.poll(() => requests.length).toBe(2);
+      assert.deepEqual(requests[0], requests[1]);
+    } else assert.equal(requests.length, 1);
+    await expect(closed).toBeVisible();
+    assert.equal(await pending(), 0);
     isolated.assertIsolated();
   });
 }
