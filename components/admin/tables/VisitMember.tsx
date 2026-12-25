@@ -1,0 +1,185 @@
+import { useEffect, useRef, useState } from "react"
+import { visitMemberCopy } from "../../../features/admin/i18n/visit-member"
+import { useAdmin } from "../../../features/admin/AdminProvider"
+import type { reviewSettlement } from "../../../features/orders/settlement"
+import { Input } from "../../ui/input"
+import { Button } from "../../ui/button"
+
+type Review = NonNullable<Awaited<ReturnType<typeof reviewSettlement>>>
+type Identity = NonNullable<Review["membership"]>
+function Mask({ member }: { member: Identity }) {
+  return (
+    <strong>
+      <bdi>{member.initials}</bdi>{" "}
+      {member.suffix && <bdi dir="ltr">••• {member.suffix}</bdi>}
+    </strong>
+  )
+}
+
+export function VisitMember({
+  review,
+  busy,
+  link,
+  stale,
+}: {
+  review: Review
+  busy: boolean
+  link(body: string): void
+  stale(): void
+}) {
+  const { uiLanguage } = useAdmin()
+  const t = visitMemberCopy[uiLanguage]
+  const [code, setCode] = useState<string>()
+  const [preview, setPreview] = useState<Identity & { match: string }>()
+  const [state, setState] = useState<"loading" | "invalid" | "failed">()
+  const request = useRef(0)
+  useEffect(
+    () => () => {
+      request.current++
+    },
+    []
+  )
+  const {
+    tableId,
+    visitId,
+    generation,
+    expectedRevision,
+    billRevision,
+    membership,
+  } = review
+  const body = {
+    tableId,
+    visitId,
+    generation,
+    expectedRevision,
+    billRevision,
+    code,
+  }
+  function edit(value?: string) {
+    request.current++
+    setCode(value)
+    setState(undefined)
+    setPreview(undefined)
+  }
+  async function lookup() {
+    const id = ++request.current
+    setState("loading")
+    try {
+      const response = await fetch("/api/admin/settlement/member", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(8000),
+        redirect: "error",
+      })
+      if (request.current !== id) return
+      if ([401, 403, 409].includes(response.status)) return stale()
+      if (!response.ok)
+        return setState(
+          [400, 404].includes(response.status) ? "invalid" : "failed"
+        )
+      const result = await response.json()
+      if (request.current !== id) return
+      setState(undefined)
+      setPreview(result)
+    } catch {
+      if (request.current === id) setState("failed")
+    }
+  }
+  return (
+    <div
+      className="my-2 grid min-w-0 gap-2 border-y border-admin-muted/30 py-3"
+      data-visit-member=""
+    >
+      {membership ? (
+        <p role="status">
+          {t.linked} · <Mask member={membership} />
+        </p>
+      ) : code === undefined ? (
+        <Button
+          variant="outline"
+          className="min-h-11"
+          disabled={busy}
+          onClick={() => edit("")}
+        >
+          {t.add}
+        </Button>
+      ) : (
+        <>
+          {preview ? (
+            <>
+              <p role="status">
+                <Mask member={preview} />
+              </p>
+              <p>{t.check}</p>
+              <Button
+                className="min-h-11"
+                autoFocus
+                disabled={busy}
+                onClick={() =>
+                  link(
+                    JSON.stringify({
+                      ...body,
+                      confirmed: true,
+                      match: preview.match,
+                    })
+                  )
+                }
+              >
+                {t.confirm}
+              </Button>
+              <Button
+                className="min-h-11"
+                variant="outline"
+                disabled={busy}
+                onClick={() => edit(code)}
+              >
+                {t.edit}
+              </Button>
+            </>
+          ) : (
+            <>
+              <label className="grid gap-1 font-medium">
+                {t.code}
+                <Input
+                  autoFocus
+                  dir="ltr"
+                  className="min-h-11 text-base tracking-widest uppercase"
+                  name="membership-code"
+                  autoComplete="off"
+                  maxLength={24}
+                  spellCheck={false}
+                  value={code}
+                  disabled={busy}
+                  onChange={(event) => edit(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault()
+                      if (code && state !== "loading") void lookup()
+                    }
+                  }}
+                />
+              </label>
+              {state && <p role="status">{t[state]}</p>}
+              <Button
+                className="min-h-11"
+                disabled={busy || !code || state === "loading"}
+                onClick={() => void lookup()}
+              >
+                {t.lookup}
+              </Button>
+            </>
+          )}
+          <Button
+            className="min-h-11"
+            disabled={busy}
+            variant="ghost"
+            onClick={() => edit()}
+          >
+            {t.cancel}
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}

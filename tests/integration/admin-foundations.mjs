@@ -331,6 +331,9 @@ export async function testAdmin(config, profile) {
       new Set([...page.events, ...more.events].map((row) => row.id)).size,
       await count("activity_events")
     )
+    // Exercise empty membership registration before association races seed members.
+    const { testClub } = await import("./club.mjs")
+    await testClub(query, config)
     const { checkOwnership } = await import("./ownership.mjs")
     const checkExpiredReset = await checkOwnership(query, d, profile, await signIn("Counter", next), config)
     await query("UPDATE sessions SET created_at=created_at-43200000")
@@ -339,8 +342,6 @@ export async function testAdmin(config, profile) {
     console.log(
       "PASS credential race, revoke-all, password change, audit redaction, expired and revoked access"
     )
-    const { testClub } = await import("./club.mjs")
-    await testClub(query, config)
   } finally {
     globalThis.fetch = original
     await closePostgresDatabasePool()

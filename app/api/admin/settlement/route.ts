@@ -35,7 +35,11 @@ export async function GET(request: Request) {
     const cookie = request.headers.get("cookie")
     const result = await withDatabaseTransaction(async tx => {
       await authorizeStaff(tx, cookie)
-      if (table) return reviewSettlement(tx, id, page)
+      if (table) {
+        const review = await reviewSettlement(tx, id, page)
+        if (review?.membership !== undefined) await authorizeStaff(tx, cookie)
+        return review
+      }
       return settlementHistory(tx, id, page)
     })
     return jsonResponse(result, 200, { "Cache-Control": "private, no-store", ...(table ? recovery(cookie, table) : {}) })

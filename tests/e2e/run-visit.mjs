@@ -30,9 +30,11 @@ const control = new AbortController()
 const { signal } = control
 const postgres = disposablePostgres(container, signal)
 let server, browser, database, pool, ingress, realtime
-let club
+let club, association
+const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9)
 const pressure = process.argv.includes("--pressure")
 const capacity = pressure || process.argv.includes("--capacity")
+if(mode) assert.ok(["automatic","cashier"].includes(mode) && !capacity)
 
 async function seed() {
   const dbPassword = key()
@@ -176,6 +178,7 @@ async function start(url) {
     TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
     REALTIME_ENABLED: "false",
     ...club?.env,
+    ...association?.env,
     ...realtime?.env,
   }
   for (const k of [
@@ -280,6 +283,10 @@ try {
     const { clubFixture } = await import("./club.mjs")
     club = await clubFixture(key)
   }
+  if (mode) {
+    const { associationFixture } = await import("./visit-member.mjs")
+    association = await associationFixture(pool,mode,key)
+  }
   stage = "application readiness"
   const baseURL = await start(url)
   signal.throwIfAborted()
@@ -316,6 +323,7 @@ try {
       const output = await mkdtemp(path.join(parent, "g5-visit-"))
       console.log("Audit screenshots:", output)
       await visit({
+        association,
         realtime,
         browser,
         baseURL,
@@ -340,7 +348,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {
@@ -371,6 +379,7 @@ try {
     }
   })
   await cleanup("realtime fixture", () => realtime?.close())
+  await cleanup("membership capture", () => association?.close())
   await cleanup("Club capture", () => club?.close())
   await cleanup("database connections", () => database?.close())
   await cleanup("PostgreSQL container", postgres.remove)

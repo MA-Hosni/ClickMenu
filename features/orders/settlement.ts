@@ -8,6 +8,7 @@ import { authorizeStaff } from "../admin/auth/staff"
 import { runStaffCommand } from "../admin/operations/commands"
 import { invalidateStaff } from "../realtime/outbox"
 import { isRestaurantTableId } from "../tables/table-operations"
+import { reviewMember } from "./cashier-member"
 import { lockSeat, stale } from "./ownership"
 import { checkedMillimes, ledger, readBill } from "./session"
 
@@ -23,6 +24,7 @@ export async function reviewSettlement(tx: DatabaseTransaction, tableId: string,
   await ensureUnpaid(tx, visit.id)
   const summary = await ledger(tx, visit)
   return {
+    membership: await reviewMember(tx, visit.id),
     tableId, label: table.label, generation: String(table.generation), expectedRevision: String(visit.revision), visitId: visit.id,
     outstanding: summary.accepted, unfinished: summary.unfinished, eligible: summary.unfinished === 0,
     ...await readBill(tx, visit, false, page, summary),

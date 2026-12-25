@@ -276,7 +276,7 @@ export function useDineInCheckout({
           // Focus/reconnect must not turn a stale cart into a new claim.
           const previousClaim = current?.claim ?? current?.previousClaim;
           if (paid === true) return { token: tableToken, state: "paid", restart: marker, previousClaim };
-          if (reason !== "review" && !restart && current?.token === tableToken && previousClaim && (previousClaim !== claim || current.account !== account))
+          if (reason !== "review" && !restart && current?.token === tableToken && previousClaim && (previousClaim !== claim || current.account !== account || current.state === "changed"))
             return { token: tableToken, state: claim ? "changed" : state, session, visitTag, previousClaim };
           return { token: tableToken, state, claim, account, session, visitTag, orderingEnabled };
         });
