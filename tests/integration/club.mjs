@@ -111,7 +111,7 @@ export async function testClub(query, config) {
     assert.equal((await call("session", undefined, "__Host-cm-member=" + target.generation)).body.member, null)
     assert.equal(session.body.member.fullName, register.fullName)
     assert.deepEqual(Object.keys(session.body.member).sort(), ["birthday","code","createdAt","email","fullName","language","phone","progress"])
-    assert.deepEqual(session.body.member.progress,{rank:0,bps:0,spend:0,next:150000,stamps:0,goal:10,deficit:false})
+    assert.deepEqual(session.body.member.progress,{rank:0,bps:0,spend:0,next:150000,stamps:null})
     assert.equal((await call("session", undefined, "tabletap_session=" + ok.cookie.split("=")[1])).body.member, null)
     assert.equal((await call("session", undefined, "__Host-cm-member=" + session.body.member.code)).body.member, null)
     const fixed = Date.now()

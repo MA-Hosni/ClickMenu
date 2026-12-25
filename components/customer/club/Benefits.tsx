@@ -24,6 +24,8 @@ export type Program = {
 }
 
 function Impressions({ goal, count }: { goal: number; count: number }) {
+  // Beyond six narrow rows keep the exact text count and use a single visual meter.
+  if (goal > 24) return <progress aria-hidden className="my-5 block w-full accent-primary" max={goal} value={count} />
   return (
     <div className={s.impressions} aria-hidden>
       {Array.from({ length: goal }, (_, i) => (

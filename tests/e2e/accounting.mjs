@@ -4,10 +4,59 @@ import { expect as base } from "@playwright/test"
 
 const expect = base.configure({timeout:25000})
 
+export async function publishStamps(pool,goal) {
+  const id = "synthetic-"+goal
+  await pool.query("INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ($1,'voucher',$2,'fixed',5000,7)",[id,goal])
+  await pool.query("INSERT INTO loyalty_policies(id,reward,goal) VALUES ($1,$1,$2)",[id,goal])
+  await pool.query(`INSERT INTO tier_versions(id,policy,rank,threshold,bps)
+    SELECT id||$1,$1,rank,threshold,bps FROM tier_versions WHERE policy='initial'`,[id])
+  await pool.query("UPDATE club_settings SET policy=$1,revision=revision+1",[id])
+}
+
+async function portalMatrix(page,pool,shot,go,baseURL) {
+  const name = "Sam Olive ".repeat(10).trim()
+  await pool.query("UPDATE members SET full_name=$1 WHERE id='fixture'",[name])
+  const headings = {en:"Stamp card",fr:"Carte à tampons",ar:"بطاقة الأختام"}
+  for (const [goal,locale,width,dark] of [
+    [null,"en",1280,false],[null,"ar",320,true],[null,"fr",390,false],
+    [3,"en",390,false],[5,"fr",1280,true],[8,"ar",320,true],
+    [10,"en",320,false],[12,"fr",390,false],[100,"ar",320,true],
+  ]) {
+    if (goal) await publishStamps(pool,goal)
+    await page.setViewportSize({width,height:844})
+    await page.emulateMedia({colorScheme:dark?"dark":"light"})
+    await page.context().addCookies([{name:"clickmenu-language",value:locale,url:baseURL}])
+    await go(page,"/club")
+    await expect(page.locator("[data-club-profile] dd").first()).toHaveText(name)
+    await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr")
+    await expect(page.locator("html")).toHaveClass(dark?/dark/:/light/)
+    const heading=page.getByRole("heading",{name:headings[locale],exact:true})
+    await expect(page.locator("main")).toContainText(/150[.,]000/)
+    await expect(heading).toHaveCount(goal?1:0)
+    if (goal) {
+      const value=page.getByText("0 / "+goal,{exact:true})
+      await expect(value).toHaveCSS("direction","ltr")
+      await expect(page.locator("main progress")).toHaveCount(goal===100?1:0)
+      await value.evaluate(el=>el.closest("section").scrollIntoView({block:"center",behavior:"instant"}))
+    } else {
+      await expect(page.locator("main progress,main section p bdi[aria-hidden]")).toHaveCount(0)
+      await page.locator("main section").filter({hasText:/150[.,]000/}).first().scrollIntoViewIfNeeded()
+    }
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await shot(page,"policy-"+(goal??"off")+"-"+locale+"-"+width)
+  }
+  await page.context().addCookies([{name:"clickmenu-language",value:"en",url:baseURL}])
+  await page.emulateMedia({colorScheme:"light"})
+  await page.setViewportSize({width:390,height:844})
+  await pool.query("UPDATE members SET full_name='Sam Olive' WHERE id='fixture'")
+  console.log("PASS restored portal without stamps and configured goals 3, 5, 8, 10, 12, 100")
+}
+
 // Synthetic schedules exercise Silver and a zero-net Gold close without a wallet.
 export async function accounting({staff,customer,pool,shot,go,click,baseURL,step}) {
-  await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value) VALUES ('fixture','test',1,'fixed',5000);
-    INSERT INTO loyalty_policies(id,reward) VALUES ('fixture','fixture');
+  await portalMatrix(customer,pool,shot,go,baseURL)
+  await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('fixture','test',1,'fixed',5000,30);
+    INSERT INTO loyalty_policies(id,reward,goal) VALUES ('fixture','fixture',10);
     INSERT INTO tier_versions(id,policy,rank,threshold,bps) VALUES
       ('regular','fixture',0,0,0),('silver-test','fixture',1,150000,500),('gold-test','fixture',2,169000,10000);
     UPDATE club_settings SET policy='fixture',revision=revision+1`)
@@ -59,7 +108,14 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
   await go(customer,"/club")
   await expect(customer.getByText("Silver",{exact:true}).first()).toBeVisible()
   await customer.getByText("Stamp card",{exact:true}).scrollIntoViewIfNeeded()
+  await expect(customer.getByText("1 / 10",{exact:true})).toBeVisible()
   await shot(customer,"m04-silver-stamps")
+  await pool.query("UPDATE club_settings SET policy='initial',revision=revision+1")
+  await go(customer,"/club")
+  await expect(customer.getByText("1 / 10",{exact:true})).toBeVisible()
+  await customer.getByText("1 / 10",{exact:true}).scrollIntoViewIfNeeded()
+  await shot(customer,"frozen-after-disable")
+  await pool.query("UPDATE club_settings SET policy='fixture',revision=revision+1")
   const second=await open("Courtyard",20000)
   await staff.setViewportSize({width:390,height:844})
   await sheet.getByRole("checkbox").check()

@@ -223,7 +223,7 @@ async function start(url) {
       const stopped = new Promise(resolve => server.once("exit", resolve))
       await stopServer()
       await stopped
-      delete env.CLICKMENU_TEST_ASSOCIATION
+      delete env.CLICKMENU_ASSOCIATION_ENABLED
       await launch(env, port, baseURL)
     }
   }
@@ -321,6 +321,10 @@ try {
     const { clubFixture } = await import("./club.mjs")
     club = await clubFixture(key)
   }
+  if (process.argv.includes("--stamps")) {
+    const { publishStamps } = await import("./accounting.mjs")
+    await publishStamps(pool,5)
+  }
   if (mode) {
     const { associationFixture } = await import("./visit-member.mjs")
     association = await associationFixture(pool,mode,key)
@@ -386,7 +390,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

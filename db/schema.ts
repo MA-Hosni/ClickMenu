@@ -885,7 +885,7 @@ export const rewardVersions = pgTable("reward_versions", {
   extras: boolean("extras").notNull().default(false),
   minimum: amount("minimum").default(0),
   maximum: ms("maximum"),
-  days: integer("days").notNull().default(30),
+  days: integer("days").notNull(),
 }, t => [
   unique().on(t.definition, t.version),
   rule("reward_terms", "version>0 AND days>0 AND minimum>=0 AND (maximum IS NULL OR maximum>0) AND (" +
@@ -895,11 +895,11 @@ export const rewardVersions = pgTable("reward_versions", {
 
 export const loyaltyPolicies = pgTable("loyalty_policies", {
   id: required("id").primaryKey(),
-  goal: integer("goal").notNull().default(10),
+  goal: integer("goal"),
   daily: integer("daily").notNull().default(1),
   minimum: amount("minimum").default(1),
   reward: text("reward").references(() => rewardVersions.id),
-}, () => [rule("stamp_terms", "goal>0 AND daily>0 AND minimum>=0")]);
+}, () => [rule("stamp_terms", "daily>0 AND minimum>=0 AND (goal IS NULL)=(reward IS NULL) AND (goal IS NULL OR goal>0)")]);
 
 const policy = () => required("policy").references(() => loyaltyPolicies.id);
 export const tierVersions = pgTable("tier_versions", {

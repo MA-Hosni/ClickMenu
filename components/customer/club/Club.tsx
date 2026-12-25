@@ -128,8 +128,8 @@ function Portal({
           {id:"earned", label:t.earned, value:<bdi>{formatTndPrice(progress.spend,language)}</bdi>},
           ...(progress.next === null ? [] : [{id:"next", label:t.nextTier, value:<bdi>{formatTndPrice(progress.next,language)}</bdi>}]),
         ]},
-        { kind:"stamps", title:t.stamps, stamps:{goal:progress.goal,count:progress.stamps},
-          rows:progress.deficit ? [{id:"deficit",label:t.deficit,value:null}] : [] },
+        { kind:"stamps", title:t.stamps, stamps:progress.stamps ?? undefined,
+          rows:progress.stamps?.deficit ? [{id:"deficit",label:t.deficit,value:null}] : [] },
       ]} />}
       <section className={s.section}>
         <h2>{t.profile}</h2>

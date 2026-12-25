@@ -393,7 +393,10 @@ export async function visit({
   ).toBeVisible()
   const bound = (await pool.query("SELECT visit_id,source FROM visit_members")).rows
   const {rows:credits} = await pool.query("SELECT spend::int,stamps FROM loyalty_entries WHERE visit_id=$1",[first[0].visit_id])
-  assert.deepEqual(credits,bound.length?[{spend:23200,stamps:1}]:[])
+  const stamps = process.argv.includes("--stamps") ? 1 : 0
+  assert.deepEqual(credits,bound.length?[{spend:23200,stamps}]:[])
+  assert.equal((await pool.query("SELECT FROM issued_rewards")).rowCount,0)
+  assert.equal((await pool.query("SELECT FROM loyalty_entries WHERE card IS NOT NULL")).rowCount,bound.length*stamps)
   assert.deepEqual((await pool.query("SELECT gross::int,discount::int,tender::int FROM visit_settlements WHERE visit_id=$1",[first[0].visit_id])).rows,
     [{gross:23200,discount:0,tender:23200}])
   assert.deepEqual(bound,association && !lookupPayment?[{visit_id:first[0].visit_id,source:association.mode}]:[])
@@ -491,6 +494,15 @@ export async function visit({
   await expect(dialog(parked).locator("article")).toHaveCount(10)
   await expect(dialog(parked).locator("a[href*='/track/'],article button")).toHaveCount(0)
   await expect(parked.locator("nav.fixed button")).toHaveCount(2)
+  if (association?.mode==="automatic") {
+    await go(customer,"/club")
+    await expect(customer.getByText("Lifetime qualifying spend")).toBeVisible()
+    await expect(customer.locator("main")).toContainText("23.200")
+    await expect(customer.getByText("Stamp card",{exact:true})).toHaveCount(stamps)
+    if(stamps) await expect(customer.getByText("1 / 5",{exact:true})).toBeVisible()
+    await customer.getByText("Lifetime qualifying spend").scrollIntoViewIfNeeded()
+    await shot(customer,stamps?"member-five":"member-no-stamps")
+  }
   if (realtime && process.argv.includes("--expiry")) {
     step("Staff grant lifetime")
     const peer = await open(true,"staff-expiry")

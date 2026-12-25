@@ -82,19 +82,31 @@ export async function checkMemberRaces({
     // Exercise durable invalidation without dispatching to an external provider.
     next.after = () => {}
     process.env.REALTIME_ENABLED = "true"
-    // The release switch alone must not publish an unspecified offer.
+    // Both stamp configurations use the same release switch.
+    delete process.env.CLICKMENU_TEST_ASSOCIATION
     process.env.CLICKMENU_ASSOCIATION_ENABLED = "1"
     const { associationEnabled } = load("../../features/orders/visit-member.ts")
     const { withDatabaseTransaction } = load("../../db/transaction.ts")
     try {
+      assert.equal(await withDatabaseTransaction(associationEnabled),true)
+      delete process.env.CLICKMENU_ASSOCIATION_ENABLED
       assert.equal(await withDatabaseTransaction(associationEnabled),false)
-      await query(`INSERT INTO reward_versions(id,definition,version,kind,value) VALUES ('test','test',1,'fixed',1000);
-        INSERT INTO loyalty_policies(id,reward) VALUES ('published','test');
+      process.env.CLICKMENU_ASSOCIATION_ENABLED = "1"
+      const { sql } = load("drizzle-orm")
+      await assert.rejects(withDatabaseTransaction(async tx => {
+        await tx.execute(sql`DELETE FROM club_settings`)
+        assert.equal(await associationEnabled(tx),false)
+        throw new Error("restore settings fixture")
+      }),/restore settings fixture/)
+      await query(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('test','test',1,'fixed',1000,30);
+        INSERT INTO loyalty_policies(id,reward,goal) VALUES ('published','test',10);
         INSERT INTO tier_versions(id,policy,rank,threshold,bps)
           SELECT id||'-published','published',rank,threshold,bps FROM tier_versions WHERE policy='initial';
         UPDATE club_settings SET policy='published',revision=revision+1`)
       assert.equal(await withDatabaseTransaction(associationEnabled),true)
     } finally { delete process.env.CLICKMENU_ASSOCIATION_ENABLED }
+    assert.equal(await withDatabaseTransaction(associationEnabled),false)
+    process.env.CLICKMENU_TEST_ASSOCIATION = "1"
     for (const rival of [
       "same",
       "other",

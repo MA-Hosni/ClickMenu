@@ -35,6 +35,101 @@ function sale(id, gross, instant, { zone="Africa/Tunis", member="m", discount=0,
     VALUES ('${id}',${at},'staff','staff.settle',repeat(md5('${id}'),2),repeat('a',64),'${id}',2,200);`
 }
 
+async function raceCredits(pool,q,row,member,sales) {
+   const blocker = await pool.connect()
+   await blocker.query("BEGIN")
+   await blocker.query("SELECT id FROM members WHERE id=$1 FOR UPDATE",[member])
+   const pending = Promise.allSettled(sales.map(q))
+   try {
+     const end=Date.now()+5000
+     while ((await row("SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'")).n < 2)
+       assert.ok(Date.now()<end,"both credits blocked on member")
+   } finally {
+     await blocker.query("COMMIT")
+     blocker.release()
+     for(const result of await pending) if(result.status==="rejected") throw result.reason
+   }
+
+}
+
+async function optionalStamps(pool, q, row, reverse) {
+  await q(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+    VALUES ('off',1,'off@test','off@test','Fixture','123','2000-01-01','en','ZZZZZZZZ',1)`)
+  const pay = (id,n,at,options={}) => sale(id,n,at,{member:"off",...options})
+  const totals = () => row(`SELECT sum(spend)::int spend,sum(stamps)::int stamps,count(card)::int cards,
+    member_rank('off') rank FROM loyalty_entries WHERE member_id='off'`)
+  assert.deepEqual(await row("SELECT goal,reward FROM loyalty_policies WHERE id='initial'"),{goal:null,reward:null})
+  for (const column of ["goal","days"]) {
+    assert.equal((await row(`SELECT column_default FROM information_schema.columns WHERE table_schema='public'
+      AND table_name IN ('loyalty_policies','reward_versions') AND column_name='${column}'`)).column_default,null)
+  }
+  await q(pay("p1",1,"2027-01-01"))
+  assert.deepEqual(await totals(),{spend:1,stamps:0,cards:0,rank:0})
+  await q(pay("p2",149999,"2027-01-02"))
+  assert.deepEqual(await totals(),{spend:150000,stamps:0,cards:0,rank:1})
+  await q(pay("p3",1000,"2027-01-03",{tier:"silver",discount:50}))
+  await q(pay("p4",349050,"2027-01-04"))
+  assert.deepEqual(await totals(),{spend:500000,stamps:0,cards:0,rank:2})
+  for (let i=5;i<=12;i++) await q(pay("p"+i,1,"2027-01-"+String(i).padStart(2,"0")))
+  assert.deepEqual(await totals(),{spend:500008,stamps:0,cards:0,rank:2})
+  assert.equal((await row(`SELECT count(*)::int n FROM visit_settlements s JOIN visit_tables a USING(visit_id)
+    JOIN payments p ON p.id=s.payment_id WHERE s.member_id='off' AND s.tender=p.amount_millimes AND a.released_at=s.created_at`)).n,12)
+  await raceCredits(pool,q,row,"off",["offA","offB"].map(id=>pay(id,1,"2027-01-13")))
+  await reverse("p4","2027-01-14")
+  assert.deepEqual(await totals(),{spend:150960,stamps:0,cards:0,rank:1})
+  for (const name of ["issued_rewards","reward_events","mail_jobs WHERE purpose='stamp'"])
+    assert.equal((await row("SELECT count(*)::int n FROM "+name)).n,0)
+
+  const version = async (goal,days) => {
+    const id = "goal"+goal
+    await q(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('${id}','card',${goal},'fixed',1000,${days});
+      INSERT INTO loyalty_policies(id,reward,goal) VALUES ('${id}','${id}',${goal});
+      INSERT INTO tier_versions(id,policy,rank,threshold,bps)
+        SELECT id||'${id}','${id}',rank,threshold,bps FROM tier_versions WHERE policy='initial'`)
+  }
+  const publish = goal => q(`UPDATE club_settings SET policy='${goal?"goal"+goal:"initial"}',revision=revision+1`)
+  for (const [goal,days] of [[3,1],[5,7],[8,14],[10,30],[12,45]]) await version(goal,days)
+  for (const values of ["NULL,'goal3'","0,'goal3'","-1,'goal3'","3,NULL","3,'missing'"])
+    await assert.rejects(q("INSERT INTO loyalty_policies(id,goal,reward) VALUES ('bad',"+values+")"),e=>["23514","23503"].includes(e.code))
+  await assert.rejects(q("INSERT INTO reward_versions(id,definition,version,kind,value) VALUES ('bad','bad',1,'fixed',5)"),{code:"23502"})
+  await assert.rejects(q("INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('bad','bad',1,'fixed',5,0)"),{code:"23514"})
+
+  // Open under the initial schedule. Publish before the bill is paid.
+  const old = pay("old",1,"2027-01-15").split("  INSERT INTO visit_tables")
+  await q(old[0])
+  await publish(3)
+  await q("INSERT INTO visit_tables"+old[1].replace("FROM club_settings","FROM visit_policies WHERE visit_id='old'"))
+  assert.deepEqual(await totals(),{spend:150961,stamps:0,cards:0,rank:1})
+  let date=Date.parse("2027-01-15T23:00:00Z"), cycle=0
+  const awards = async () => (await row("SELECT count(*)::int n FROM issued_rewards WHERE member_id='off'")).n
+  for (const [goal,days] of [[3,1],[8,14],[5,7],[10,30],[12,45]]) {
+    if (goal!==3 && goal!==8) await publish(goal)
+    for(let i=1;i<=goal;i++) {
+      if(goal===3 && i===3) await publish(8)
+      if(goal===12 && i===12) await publish(null)
+      await q(pay("card"+goal+"x"+i,1,new Date(date).toISOString()))
+      if(goal===3 && i===1) assert.deepEqual(await totals(),{spend:150962,stamps:1,cards:1,rank:1})
+      assert.equal(await awards(),cycle+Number(i===goal))
+      if(i===goal) {
+        cycle++
+        const grant=await row("SELECT id,reward,expires_at,visit_id FROM issued_rewards WHERE member_id='off' AND card="+cycle)
+        assert.equal(grant.reward,"goal"+goal)
+        assert.equal(grant.visit_id,"card"+goal+"x"+goal)
+        assert.equal(Number(grant.expires_at),date+days*86400000)
+        await assert.rejects(q(pay("early",2000,new Date(date).toISOString(),{award:grant.id,discount:1000})),/award unavailable/)
+        await assert.rejects(q(pay("late",2000,new Date(Number(grant.expires_at)).toISOString(),{award:grant.id,discount:1000})),/award unavailable/)
+      }
+      date+=86400000
+    }
+  }
+  const before = await totals()
+  await q(pay("disabled",1,new Date(date).toISOString()))
+  assert.deepEqual(await totals(),{...before,spend:before.spend+1})
+  assert.equal(await awards(),5)
+  assert.equal((await row("SELECT count(*)::int n FROM issued_rewards WHERE member_id='off' AND reward='goal3' AND generation=1")).n,1)
+  console.log("PASS optional stamps, 12 dates, concurrent spend, reversal, opening policy, frozen cycles and validity")
+}
+
 export async function checkLoyalty(config) {
   const pool = new pg.Pool(config)
   const q = sql => pool.query(sql)
@@ -44,10 +139,11 @@ export async function checkLoyalty(config) {
     SELECT id,id,${Date.parse(at)},device_id,'reverse-'||id,amount_millimes,'fixture' FROM payments WHERE id='${id}'`)
   try {
     await migrate(drizzle({client:pool}), { migrationsFolder:"./drizzle", migrationsSchema:"public" })
+    if (config.database==="optional_test") return await optionalStamps(pool,q,row,reverse)
     await q(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
       VALUES ('m',1,'m@test','m@test','Fixture','123','2000-01-01','en','ABCDEFGH',1),
       ('n',1,'n@test','n@test','Other','123','2000-01-01','en','BCDEFGHJ',1);
-      INSERT INTO reward_versions(id,definition,version,kind,value) VALUES ('test','test',1,'fixed',15000);
+      INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('test','test',1,'fixed',15000,30);
       INSERT INTO loyalty_policies(id,reward,goal,minimum) VALUES ('a','test',10,1),('b','test',2,1000);
       INSERT INTO tier_versions(id,policy,rank,threshold,bps)
         SELECT id||'a','a',rank,threshold,bps FROM tier_versions WHERE policy='initial';
@@ -107,19 +203,7 @@ export async function checkLoyalty(config) {
     const other = {member:"n",zone:"America/New_York"}
     await q(sale("new",150000,"2027-01-20T04:59:59Z",other))
     assert.equal((await row("SELECT member_rank('n') rank")).rank,0)
-    const blocker = await pool.connect()
-    await blocker.query("BEGIN")
-    await blocker.query("SELECT id FROM members WHERE id='n' FOR UPDATE")
-    const pending = Promise.allSettled(["east","west"].map(id=>q(sale(id,25000,"2027-01-20T05:00:00Z",other))))
-    try {
-      const end=Date.now()+5000
-      while ((await row("SELECT count(*)::int n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'")).n < 2)
-        assert.ok(Date.now()<end,"both credits blocked on member")
-    } finally {
-      await blocker.query("COMMIT")
-      blocker.release()
-      for(const result of await pending) if(result.status==="rejected") throw result.reason
-    }
+    await raceCredits(pool,q,row,"n",["east","west"].map(id=>sale(id,25000,"2027-01-20T05:00:00Z",other)))
     assert.deepEqual(await row(`SELECT count(*)::int visits,sum(spend)::int spend,sum(stamps)::int stamps,member_rank('n') rank,
       (SELECT count(*)::int FROM issued_rewards WHERE member_id='n') awards,
       (SELECT count(*)::int FROM tier_events WHERE member_id='n') upgrades FROM loyalty_entries WHERE member_id='n'`),

@@ -11,7 +11,7 @@ import {
 } from "../members/security"
 import { stale, type CheckoutProof } from "./ownership"
 
-// Environment opt-in alone cannot publish unconfigured commercial terms.
+// Both opt-in paths require an installed membership and tier foundation.
 export function associationRequested() {
   if (process.env.CLICKMENU_ASSOCIATION_ENABLED === "1") return true
   return (
@@ -24,9 +24,9 @@ export function associationRequested() {
 
 export async function associationEnabled(tx: DatabaseTransaction) {
   if (!associationRequested()) return false
-  if (process.env.CLICKMENU_ASSOCIATION_ENABLED !== "1") return true
   const { rows } = await tx.execute<{id:string}>(sql`SELECT p.id FROM club_settings c
-    JOIN loyalty_policies p ON p.id=c.policy WHERE c.id=1 AND p.reward IS NOT NULL`)
+    JOIN loyalty_policies p ON p.id=c.policy JOIN tier_versions t ON t.policy=p.id
+    WHERE c.id=1 AND t.rank IN (0,1,2) GROUP BY p.id HAVING count(*)=3`)
   return rows.length === 1
 }
 

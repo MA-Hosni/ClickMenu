@@ -10,7 +10,7 @@ import { background, deliverOtp, welcome } from "../communications/member-mail"
 import { mailConfig } from "../communications/smtp"
 import { createMemberAuth, type MemberSession } from "./auth"
 import { generation, OTP_LIFETIME, RESEND_DELAY, sessionGeneration, validSessionToken } from "./security"
-import type { ClubError, ClubResponses } from "./contracts"
+import type { ClubError, ClubResponses, Progress } from "./contracts"
 import { MemberInputError } from "./identity"
 
 type Action = keyof ClubResponses
@@ -60,8 +60,10 @@ export function clubHandler(action: Action, schedule: Schedule) {
           fullName: members.fullName, email: members.email, phone: members.phone,
           birthday: members.birthday, language: members.language, code: members.code, createdAt: members.createdAt,
           progress: sql<{
-          rank:number; bps:number; spend:string; next:string|null; stamps:number; goal:number; deficit:boolean
-          }>`(SELECT to_jsonb(progression) FROM (SELECT t.rank,t.bps,c.credits AS stamps,p.goal,c.deficit,
+            rank:number; bps:number; spend:string; next:string|null; stamps:Progress["stamps"]
+          }>`(SELECT to_jsonb(progression) FROM (SELECT t.rank,t.bps,
+          CASE WHEN p.goal IS NOT NULL THEN jsonb_build_object(
+            'count',c.credits,'goal',p.goal,'deficit',c.deficit) END AS stamps,
           (SELECT coalesce(sum(spend),0)::text FROM loyalty_entries WHERE member_id=${active.memberId}) AS spend,
           (SELECT min(threshold)::text FROM tier_versions WHERE policy=t.policy AND rank>t.rank) AS next
           FROM club_settings a JOIN tier_versions t ON t.policy=a.policy AND t.rank=member_rank(${active.memberId})

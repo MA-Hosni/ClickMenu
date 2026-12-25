@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "10",
   "dialect": "postgres",
-  "id": "eddee836-5570-404a-8ae2-b3709d120ed4",
+  "id": "98d4e506-e610-45f5-9656-0314df8f7c32",
   "prevIds": [
     "81e5e32c-5650-4725-ad57-ce2592db1ae9"
   ],
@@ -1449,9 +1449,9 @@
         "name": "goal",
         "type": "integer",
         "typeSchema": null,
-        "notNull": true,
+        "notNull": false,
         "dimensions": 0,
-        "default": "10",
+        "default": null,
         "generated": null,
         "identity": null,
         "entityType": "columns"
@@ -1739,7 +1739,7 @@
         "typeSchema": null,
         "notNull": true,
         "dimensions": 0,
-        "default": "30",
+        "default": null,
         "generated": null,
         "identity": null,
         "entityType": "columns"
@@ -3429,7 +3429,7 @@
         "schema": "public",
         "table": "loyalty_policies",
         "name": "stamp_terms",
-        "value": "goal>0 AND daily>0 AND minimum>=0",
+        "value": "daily>0 AND minimum>=0 AND (goal IS NULL)=(reward IS NULL) AND (goal IS NULL OR goal>0)",
         "entityType": "checks"
       }
     },

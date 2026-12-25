@@ -37,11 +37,11 @@ CREATE TABLE "loyalty_entries" (
 --> statement-breakpoint
 CREATE TABLE "loyalty_policies" (
 	"id" text PRIMARY KEY,
-	"goal" integer DEFAULT 10 NOT NULL,
+	"goal" integer,
 	"daily" integer DEFAULT 1 NOT NULL,
 	"minimum" bigint DEFAULT 1 NOT NULL,
 	"reward" text,
-	CONSTRAINT "stamp_terms" CHECK (goal>0 AND daily>0 AND minimum>=0)
+	CONSTRAINT "stamp_terms" CHECK (daily>0 AND minimum>=0 AND (goal IS NULL)=(reward IS NULL) AND (goal IS NULL OR goal>0))
 );
 --> statement-breakpoint
 CREATE TABLE "reward_events" (
@@ -64,7 +64,7 @@ CREATE TABLE "reward_versions" (
 	"extras" boolean DEFAULT false NOT NULL,
 	"minimum" bigint DEFAULT 0 NOT NULL,
 	"maximum" bigint,
-	"days" integer DEFAULT 30 NOT NULL,
+	"days" integer NOT NULL,
 	CONSTRAINT "reward_versions_definition_version_unique" UNIQUE("definition","version"),
 	CONSTRAINT "reward_terms" CHECK (version>0 AND days>0 AND minimum>=0 AND (maximum IS NULL OR maximum>0) AND ((kind IN ('fixed','percent') AND target IS NULL AND value IS NOT NULL AND value>0 AND (kind='fixed' OR value<=10000)) OR (kind IN ('dish','category','choice') AND value IS NULL AND (kind='choice')=(target IS NULL))))
 );
@@ -183,7 +183,7 @@ BEGIN
   END LOOP;
 END $$;
 --> statement-breakpoint
--- No commercial completion offer is assumed. Publish reward terms before activation.
+-- Membership and tiers operate without a stamp program.
 INSERT INTO loyalty_policies(id) VALUES ('initial');
 --> statement-breakpoint
 INSERT INTO tier_versions(id,policy,rank,threshold,bps) VALUES
@@ -206,7 +206,6 @@ BEGIN
   IF (SELECT count(*) FROM tier_versions WHERE policy=NEW.policy AND rank IN (0,1,2))<>3
     OR EXISTS (SELECT FROM tier_versions a JOIN tier_versions b ON b.policy=a.policy
       WHERE a.policy=NEW.policy AND a.rank<b.rank AND a.threshold>=b.threshold)
-    OR NOT EXISTS (SELECT FROM loyalty_policies WHERE id=NEW.policy AND reward IS NOT NULL)
     OR NEW.revision<>OLD.revision+1 THEN RAISE EXCEPTION 'invalid schedule' USING ERRCODE='23514'; END IF;
   RETURN NEW;
 END $$;
@@ -382,10 +381,11 @@ BEGIN
  SELECT * INTO STRICT p FROM loyalty_policies WHERE id=c.terms;
  SELECT coalesce(sum(spend),0)+s.tender,coalesce(sum(stamps) FILTER(WHERE local_date=s.local_date),0)
    INTO balance,n FROM loyalty_entries WHERE member_id=s.member_id;
- stamp:=(n<p.daily AND s.tender>=p.minimum)::int;
+ -- open_card prefers frozen terms over the opening policy for a new cycle.
+ stamp:=(p.goal IS NOT NULL AND n<p.daily AND s.tender>=p.minimum)::int;
  INSERT INTO loyalty_entries(id,created_at,visit_id,member_id,policy,local_date,spend,stamps,card,day_count)
    VALUES (credit,s.created_at,s.visit_id,s.member_id,p.id,s.local_date,s.tender,stamp,CASE WHEN stamp=1 THEN c.seq END,n+stamp);
- IF c.credits+stamp=p.goal AND NOT c.deficit THEN
+ IF stamp=1 AND c.credits+stamp=p.goal AND NOT c.deficit THEN
    issued:=gen_random_uuid();
    INSERT INTO issued_rewards(id,created_at,member_id,visit_id,reward,card,generation,expires_at)
      SELECT issued,s.created_at,s.member_id,s.visit_id,p.reward,c.seq,

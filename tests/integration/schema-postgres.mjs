@@ -240,6 +240,7 @@ async function rehearse(database) {
       await query("ALTER TABLE visit_member_history RENAME TO failed_increment");
       cpSync(join("drizzle", directories[2]), join(root, "v2", directories[2]), { recursive: true });
       await migrate(db, { ...config, migrationsFolder: join(root, "v2") });
+      await query("INSERT INTO visit_members(visit_id,member_id,source,linked_at,order_id) VALUES ('v','prior','automatic',3,'ticket')");
       await query("CREATE TABLE settlement_lines(id integer)");
       assert.throws(() => cli(database), /migrate failed/);
       assert.equal(await scalar("SELECT to_regclass('visit_settlements') AS value"), null);
@@ -249,7 +250,8 @@ async function rehearse(database) {
       cli(database);
       assert.deepEqual(await snapshot(), before);
       assert.equal(await scalar("SELECT count(*)::int AS value FROM members WHERE id='prior'"), 1);
-      assert.equal(await scalar("SELECT count(*)::int AS value FROM visit_members"), 0);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM visit_members"), 1);
+      assert.equal(await scalar("SELECT member_id AS value FROM visit_members WHERE visit_id='v' AND order_id='ticket'"),"prior");
       await query("ALTER TABLE visit_members DISABLE TRIGGER immutable_visit_member");
       assert.throws(() => cli(database), /target refused/);
       await query("ALTER TABLE visit_members ENABLE TRIGGER immutable_visit_member");
@@ -339,6 +341,8 @@ try {
   try {
     await admin.query("CREATE DATABASE loyalty_test TEMPLATE template0");
     const { checkLoyalty } = await import("./loyalty.mjs");
+    await admin.query("CREATE DATABASE optional_test TEMPLATE template0");
+    await checkLoyalty(connection("optional_test"));
     await checkLoyalty(connection("loyalty_test"));
     for (const database of ["first_run", "second_run", "incompatible", "upgrade"]) {
       await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");
