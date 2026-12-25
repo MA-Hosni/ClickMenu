@@ -6,7 +6,9 @@
 
 Windows verification used Node 26, local Chrome, disposable PostgreSQL 17 and loopback SMTP. Type checking, lint, 628 unit tests, production build and audit, complete Club E2E, app health and 13 independent optical checks passed. The full checkout run passed 505 cases on the earlier M02-B snapshot. The 28-case focused rerun included the additional generation race test. PostgreSQL suites, smoke and continuous visit passed before final UI polish. No hosted access or physical scan.
 
-Before distributing signs, complete the [phone and printer checks](../DEPLOYMENT_AND_RUNBOOK.md#permanent-club-invitation). After owner review, merge and separate authorization, verify main and begin M03 visit association. No commercial projections, cashier lookup, visit credits or loyalty operations ship in M02-B.
+Before distributing signs, complete the [phone and printer checks](../DEPLOYMENT_AND_RUNBOOK.md#permanent-club-invitation). No commercial projections, cashier lookup, visit credits or loyalty operations ship in M02-B.
+
+[PR #93](https://github.com/MA-Hosni/ClickMenu/pull/93) merged. [Phase A engineering skills](ENGINEERING_SKILLS.md) add local TDD, debugging and explicit delivery verification. M03 visit association remains unstarted. Verify main after separate owner authorization.
 
 ## Historical M02-A starting point
 
