@@ -35,7 +35,9 @@ Paths are repository relative. Braced names denote adjacent files. Last column l
 
 The authenticated [Club workspace](../../components/admin/club/ClubSettings.tsx) uses the shared admin shell and the AdminProvider saved snapshot. Restaurant Settings owns the public web address. [membershipUrl](../../features/admin/membership-url.ts) checks the catalog URL policy, then resolves /club against the parsed origin. Paths, queries and fragments are discarded. No ingress, environment, preview or current-window fallback. Only explicitly saved loopback addresses support local HTTP testing.
 
-Key the preview by destination. Disable actions during preparation, suppress stale completions and use the same rendered SVG in browser print. [Shared SVG utilities](../../lib/qr-svg.ts) own only rendering and temporary download URLs. Table credentials, rotation and recovery stay with Tables. The /admin/qr redirect still opens Tables. Public /club uses normal storefront locale and session restoration. Only /t/[token] can establish ordering authority.
+Key the preview by destination. New actions use the current saved URL. Disable actions during preparation, ignore stale SVG results and use the same rendered SVG in browser print. Only the latest action can update feedback. Replacing the destination resets feedback, but a clipboard write already submitted to the browser may still complete with the old URL. Opening print does not confirm physical output.
+
+[Shared SVG utilities](../../lib/qr-svg.ts) own only rendering and temporary download URLs. Table credentials, rotation and recovery stay with Tables. The /admin/qr redirect still opens Tables. Public /club uses normal storefront locale and session restoration. Only /t/[token] can establish ordering authority.
 
 ### Join and session
 

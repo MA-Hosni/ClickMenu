@@ -44,7 +44,7 @@ export default function ClubSettings() {
   )
 }
 
-// Keyed by the saved destination. Replacement immediately drops all old actions and feedback.
+// A new destination resets feedback. A submitted clipboard write can still finish.
 function MembershipQr({ url, name }: { url: string; name: string }) {
   const { t } = useAdmin()
   const copy = t.club
@@ -52,6 +52,12 @@ function MembershipQr({ url, name }: { url: string; name: string }) {
   const [svg, setSvg] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<"copied" | "manual" | "actionError" | null>(null)
   const invitation = useRef<HTMLElement>(null)
+  const latestAction = useRef(0)
+
+  function beginAction() {
+    setFeedback(null)
+    return ++latestAction.current
+  }
 
   useEffect(() => {
     let active = true
@@ -69,12 +75,13 @@ function MembershipQr({ url, name }: { url: string; name: string }) {
   }, [url, attempt])
 
   async function print() {
+    const action = beginAction()
     const card = invitation.current
     try {
       await document.fonts.ready
       if (card?.isConnected) window.print()
     } catch {
-      setFeedback("actionError")
+      if (action === latestAction.current) setFeedback("actionError")
     }
   }
 
@@ -97,11 +104,12 @@ function MembershipQr({ url, name }: { url: string; name: string }) {
             className="min-h-11"
             disabled={!svg}
             onClick={async () => {
+              const action = beginAction()
               try {
                 await navigator.clipboard.writeText(url)
-                setFeedback("copied")
+                if (action === latestAction.current) setFeedback("copied")
               } catch {
-                setFeedback("manual")
+                if (action === latestAction.current) setFeedback("manual")
               }
             }}
           >
@@ -128,6 +136,7 @@ function MembershipQr({ url, name }: { url: string; name: string }) {
             disabled={!svg}
             onClick={() => {
               if (!svg) return
+              beginAction()
               try {
                 downloadQrSvg(svg, "membership-qr.svg")
               } catch {

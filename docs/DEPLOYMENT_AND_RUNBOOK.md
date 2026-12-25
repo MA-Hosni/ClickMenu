@@ -195,7 +195,8 @@ The application uses `S3_BUCKET` (default `uploads`). Existing metadata stores o
 2. Copy the link or download membership-qr.svg. Print the invitation on A4 portrait at 100%, with browser headers and footers disabled. Confirm a single page, legible name, intact border and clear white space on all sides of the square. Try grayscale with backgrounds off. Trim outside the border.
 3. Scan the screen, SVG and paper in normal counter lighting using the native camera on a physical phone. Check the displayed origin and exact /club path before opening. Test over cellular data. A loopback or .example fixture cannot serve a phone.
 4. Open signed out and check the invitation and language. Scan again in a browser with an active membership session and confirm your own card. Verify no table is assigned, no order or visit appears and an existing table tab retains its original cart. Repeat for all three printed languages.
-5. Table codes are separate ordering credentials. Keep control of the printed domain and its HTTPS certificate. On domain change replace printed signs and distributed SVGs. Existing copies continue pointing at the old domain. Rollback to M02-A removes management and leaves the existing public /club route intact.
+5. After changing domains, reload other admin browsers after preserving drafts. Copy the new link, paste it and verify its exact destination before sharing. An earlier clipboard write can still finish with the old URL. Replace printed signs and distributed SVGs. Existing copies continue pointing at the old domain, so retain control of it and its HTTPS certificate.
+6. Table codes are separate ordering credentials. Rollback to M02-A removes management and leaves the existing public /club route intact.
 
 ### Club local capture
 

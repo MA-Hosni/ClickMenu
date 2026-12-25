@@ -5635,6 +5635,67 @@ test("Club QR blocks stale actions through delayed generation, failure and retry
   isolated.assertIsolated()
 })
 
+for (const action of ["Download SVG", "Print invitation"]) {
+  test("Club QR clears failed attempts on retry of " + action, async ({ isolated }) => {
+    const { page } = await settingsFixture(isolated)
+    await page.goto("/staff/club")
+    await expect(page.locator("[data-club-qr] svg")).toBeVisible()
+    const status = page.locator("main p[role=status]")
+    const button = page.getByRole("button", { name: action })
+    await page.evaluate(() => {
+      const create = URL.createObjectURL
+      window.attempts = 0
+      function attempt() {
+        if (++window.attempts <= 2) throw new Error("fixture")
+      }
+      window.print = attempt
+      URL.createObjectURL = blob => {
+        attempt()
+        return create.call(URL, blob)
+      }
+    })
+    for (const count of [1, 2]) {
+      await button.click()
+      await expect.poll(() => page.evaluate(() => window.attempts)).toBe(count)
+      await expect(status).toContainText("Couldn’t complete this action")
+    }
+    const download = action === "Download SVG" && page.waitForEvent("download")
+    await button.click()
+    if (download) assert.equal((await download).suggestedFilename(), "membership-qr.svg")
+    await expect.poll(() => page.evaluate(() => window.attempts)).toBe(3)
+    await expect(status).toBeEmpty()
+    isolated.assertIsolated()
+  })
+}
+
+test("Club QR reports only the latest action while clipboard writes are pending", async ({ isolated }) => {
+  const { page } = await settingsFixture(isolated)
+  await page.goto("/staff/club")
+  const copy = page.getByRole("button", { name: "Copy link" })
+  const status = page.locator("main p[role=status]")
+  await page.evaluate(() => {
+    const delayed = Promise.withResolvers()
+    window.finishCopy = delayed.resolve
+    const writes = [() => Promise.reject(), () => Promise.resolve(), () => delayed.promise]
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: () => writes.shift()() } })
+    window.print = () => { throw new Error("fixture") }
+  })
+  await copy.click()
+  await expect(status).toContainText("copy it manually")
+  await copy.click()
+  await expect(status).toHaveText("Link copied.")
+  await copy.click()
+  await expect(status).toBeEmpty()
+  await page.getByRole("button", { name: "Print invitation" }).click()
+  await expect(status).toContainText("Couldn’t complete this action")
+  await page.evaluate(async () => {
+    window.finishCopy()
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+  })
+  await expect(status).toContainText("Couldn’t complete this action")
+  isolated.assertIsolated()
+})
+
 test("Club QR uses only published settings while preserving restaurant drafts", async ({ isolated }) => {
   const { page, publish, server } = await settingsFixture(isolated)
   const club = page.locator('#admin-nav a[href$="/club"]')
@@ -5652,6 +5713,15 @@ test("Club QR uses only published settings while preserving restaurant drafts", 
   await editor.fill(server.catalog.settings.publicUrl)
   await club.click()
   await expect(url).toHaveText("https://cafe.example.org/club")
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: text => new Promise(resolve => {
+        window.finishCopy = () => { window.copied = text; resolve() }
+      }),
+    } })
+  })
+  await page.getByRole("button", { name: "Copy link" }).click()
+  await page.waitForFunction(() => !!window.finishCopy)
   await settings.click()
   await editor.fill(updated)
   await publish.click()
@@ -5659,6 +5729,13 @@ test("Club QR uses only published settings while preserving restaurant drafts", 
   await club.click()
   await expect(url).toHaveText("https://new.example.org/club")
   await expect(page.locator("[data-club-qr] svg")).toBeVisible()
+  await page.evaluate(async () => {
+    window.finishCopy()
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+  })
+  assert.equal(await page.evaluate(() => window.copied), "https://cafe.example.org/club")
+  await expect(page.locator("main p[role=status]")).toBeEmpty()
+  await expect(url).toHaveText("https://new.example.org/club")
   isolated.assertIsolated()
 })
 
