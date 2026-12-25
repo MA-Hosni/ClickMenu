@@ -2,6 +2,10 @@
 
 Use Node 26. Set the Vercel application values in a private root `.env` and run `npm run dev`. Shared credentials give local writes access to the same records, credentials and objects. Generated QR links still use SITE_URL. Local development checks the browser request origin and uses a shared loopback throttle when platform ingress is configured. Production builds served by `npm run start` enforce production HTTPS, exact origins and trusted ingress even on a laptop.
 
+## Membership association
+
+Leave `CLICKMENU_ASSOCIATION_ENABLED` unset by default. Only the exact server value `1` and published completion terms enable the release path. See [M04 migration, activation and rollback](DEPLOYMENT_AND_RUNBOOK.md#m04-settlement-and-loyalty). The independent CLICKMENU_TEST_ASSOCIATION fixture requires non-production loopback PostgreSQL and must never be deployed.
+
 ## Loading and database targets
 
 Next reads the shell first, then .env.MODE.local, .env.local (except test), .env.MODE and .env. It expands dollar references. Escape literal dollars as `\$` or percent-encode URL credentials. MODE is development for dev and production for build/start. Repository db commands, the password CLI and the standalone migration check use @next/env in scripts/load-env.mjs with development by default, test for NODE_ENV=test and production for NODE_ENV=production. With just .env there is no switching. Use the npm commands because bare Drizzle Kit preloads its own dotenv before evaluating drizzle.config.ts. The migration compatibility check still runs for direct Kit migrations.

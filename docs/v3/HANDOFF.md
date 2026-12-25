@@ -1,10 +1,18 @@
-# Start here | ClickMenu V3-M03
+# Start here | ClickMenu V3-M04
 
-## Final M03 corrections on draft PR #95
+## Settlement accounting, loyalty earning and permanent tiers
+
+The owner merged #95. [Draft #96](https://github.com/MA-Hosni/ClickMenu/pull/96) starts at 6bc6b4f on feat/v3-m04-settlement-loyalty. M04-A introduces the fourth migration, deterministic quotes, immutable gross and net evidence and protected History. M04-B adds the member journal, versioned card cycles, grant origins, rank and compensation. M04-C connects the existing staff command and encrypted retry, optional tier choice and private Club progress.
+
+Read the [deployment prerequisites](../DEPLOYMENT_AND_RUNBOOK.md#m04-settlement-and-loyalty), [database proof](DATABASE.md#m04-implementation) and [coverage](TEST_MATRIX.md#m04-coverage). The PR carries revision-specific test and CI evidence. Synthetic Chrome evidence is outside Git in ClickMenu-M04-review.zip. The initial completion offer is intentionally unset. Creation remains off. Neither hosted migration nor provider delivery has been performed.
+
+Next action is owner review of #96 and the outstanding verification gates. Only the owner merges. M05 is the next planned milestone after acceptance and authorization. Wallet selection, holds, redemption UI, birthdays, tier rate editing, CRM and analytics are outside this implementation.
+
+## Historical M03 corrections on PR #95
 
 The owner approved the visual design. At 5926fa7 a suppressed lookup could leave Find member disabled after reset cancellation. A lost confirmation followed by disabling creation also hid a committed recipient. The [review contract](ARCHITECTURE.md#m03-implementation) now separates lookup interruption from applying a result and staff visibility from creation. The [deployment order](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership) requires the existing M03 schema before readers, even with creation off.
 
-See the [matrix](TEST_MATRIX.md#m03-coverage) and [PR #95](https://github.com/MA-Hosni/ClickMenu/pull/95) for revision-specific verification. Next action is owner review of these two corrections. Production creation stays disabled. M04 remains unstarted.
+See the [matrix](TEST_MATRIX.md#m03-coverage) and [PR #95](https://github.com/MA-Hosni/ClickMenu/pull/95) for revision-specific verification. These two corrections were merged before M04.
 
 ## PR #95 corrective review
 

@@ -1,5 +1,15 @@
 # PostgreSQL design and migration history
 
+## M04 implementation
+
+[20261225184611_settlement_loyalty](../../drizzle/20261225184611_settlement_loyalty/migration.sql) follows M03. The three earlier SQL files remain unchanged. New visits pin the opening schedule. Existing open visits get the initial schedule. Closed V2 rows have no settlement backfill. club_settings selects a policy independently of restaurant_settings. Publication checks ordered thresholds, a completion version and a one-step revision advance. The initial offer is unconfigured by owner decision.
+
+The immutable visit_settlements header references the command, linked member, policy and optional tender. settlement_lines retains submitted unit, quantity, gross, eligible share, discount and net. Payment items stay gross. Deferred proof checks the exact completed line set, zero-price rows, totals, deterministic tier allocation, revision, release and command. For a matched payment D02 checks tender plus discount against gross. Legacy receipts retain the original equality. Positive net paid, ordinary zero, rejected-only, fully discounted and reasoned unpaid are distinct kinds. Full reversal preserves the original close. Wallet cost is discount where award is present, zero for tier. An unpaid net is unresolved, never earned.
+
+loyalty_entries carries the source visit, original credit or full reversal, frozen card policy and sequence, civil date, daily count and signed deltas. Lock the member before computing balances. A non-key update lock in the database trigger avoids a lock upgrade cycle with concurrent FK checks. No stamp backfill. tier_events references the qualifying tier version and any later revocation. Threshold increases alone never revoke rank. issued_rewards identifies one generation per card. reward_events records use, restoration, expiry, void or deficit. A spent deficit takes priority over a new card. Replacing a missing stamp in that cycle cannot grant a second award. An unused voided cycle can complete with a fresh generation. Exclusively expire at local midnight after the last valid date.
+
+The bill-wide fixture contract verifies fixed or percentage amounts and later-visit ownership. Dish arithmetic is covered in the pure quote. Product and category eligibility, protected holds, wallet actions, other origin types and their workers are downstream. The broader design tables below describe the target across milestones.
+
 ## M03 visit membership
 
 [20261225092600_visit_members](../../drizzle/20261225092600_visit_members/migration.sql) follows the unchanged commercial and member migrations. There is no backfill. The visit primary key excludes a second recipient. The member FK points to a verified M01 identity. The unique visit/member pair supports dependent references and the history index orders by member, link time and visit. Only one origin is legal. Automatic rows reference the actual visit/order pair. Cashier rows reference the command receipt, deferred until commit because the staff command records its receipt after domain execution.

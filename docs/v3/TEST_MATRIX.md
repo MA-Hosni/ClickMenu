@@ -80,6 +80,15 @@ Run `npm run test:e2e:club` from a clean install with Chrome and Docker. [Club U
 | L3 P/B | Existing guest order, new verified registration or returning member at cashier, invalid code and stale confirmation | Masked review, explicit confirmation before payment, refreshed revision. Invalid/closed attempts write nothing. Same paid result as automatic path. |
 | L4 P/B | Competing different members, repeat same link, owner reset, login swap, second QR viewer, Order Again | First valid recipient remains unique. No membership takeover or sensitive shared reads. Fresh party inherits no prior visit state. |
 
+## M04 coverage
+
+- F1 and V2. tests/integration/settlement.mjs and visit-member.mjs cover command replays, seven link races, failed credit writes and retained release. tests/e2e/visit.mjs checks 23,200 gross and tender for both ordinary guest and member. Only the member earns spend and one stamp. The existing checkout suite covers delayed lookup, reset cancellation and retry across turnover.
+- F2–F5. tests/loyalty/quote.test.mjs exercises the worked example, zero weights, ordinal, gross caps, one millime, rounding and overflow. tests/integration/loyalty.mjs injects malformed proof and grant/job failure. The synthetic accounting Chrome journey loses an acknowledgement, retries the command, demonstrates Silver, the 100% fixture, ordinary zero and unpaid, then checks reversal History. Rejected-only is covered by the settlement database path.
+- F6 and S1–S3. PostgreSQL locks two pending sales for one member, verifies one final stamp and rank, checks Tunis and New York dates, a frozen 10-stamp cycle, a two-stamp successor, below-minimum spend, old qualifications, unused and spent compensation, valid restoration and expired gift handling. A separate staff reversal race checks partial refusal, one winner, replay and net-zero correction.
+- C2. Compare original, collected and reversed amounts with History, gross payment items with net tender, and credited spend with actual linked payments. Campaigns, wallet expenditure slices, dashboards and full R14 metrics remain downstream.
+- V1. The schema command exercises four migrations, a populated prefix, collision and retry, repeated application, drift, trigger checks and preserved V2 evidence. Record execution results per SHA on [PR #96](https://github.com/MA-Hosni/ClickMenu/pull/96).
+- Still required downstream are real holds and concurrent redemption, dish and category binding, wallet expiry UI, provider delivery, hosted rollout and physical-device acceptance. No tier percentage editing is assumed.
+
 ## Finance and loyalty
 
 | ID | Exercise | Required evidence |

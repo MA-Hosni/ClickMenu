@@ -2,6 +2,10 @@
 
 D1–D9 supersede the first M00 proposals. [Requirements](REQUIREMENTS.md) define the product. The owner approves the modular application, feature boundaries, existing order authority, additive migrations, immutable snapshots, discounted settlement, append-only loyalty accounting and transaction/replay design in principle. Tables, routes, motion parameters and tuning in the engineering documents remain implementation choices subject to repository constraints.
 
+## Initial completion offer
+
+For M04 the owner chose to keep the offer unconfigured until explicit activation. Ten stamps and 30 local dates of validity do not establish a monetary value. Synthetic completion terms and a 100% fixture rate are for isolated tests only. D5 percentage editing remains undecided.
+
 ## Binding decisions
 
 | Decision | Approved scope |

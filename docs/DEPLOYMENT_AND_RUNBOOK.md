@@ -2,9 +2,33 @@
 
 Start with the [quick start](../README.md#local-setup) and [environment inventory](ENVIRONMENT.md).
 
+## M04 settlement and loyalty
+
+Default creation stays disabled. The owner coordinates any hosted migration separately. Confirm the environment, backup and existing ledger through 20261225092600_visit_members. Drain settlement writes during cutover. Apply the reviewed fourth increment 20261225184611_settlement_loyalty with `npm run db:migrate` from the matching release. Repeat the guarded command and verify the ledger, opening policy, settlement_proof, earn and compensate triggers. Deploy compatible Club, History and staff handlers together after migration, including when creation stays off. The deferred command proof requires a matching settlement. An old writer cannot be used on the upgraded schema.
+
+For an isolated Windows rehearsal use Node 26, Docker Desktop with PostgreSQL 17 and Chrome in a clean checkout without hosted credentials. Start with `npm ci`, then run the following in PowerShell. The test runners provision their own resources and capture mail locally.
+
+```powershell
+$env:CLICKMENU_TEST_CHROME = '1'
+npm run test:integration:schema
+npm run test:e2e:visit
+npm run test:e2e:visit -- --member=automatic
+npm run test:e2e:visit -- --member=automatic --accounting
+npm run test:e2e:visit -- --member=cashier --disable-after-link
+npm run test:e2e:visit -- --member=lookup
+```
+
+The accounting fixture uses Silver at 150 TND and synthetic Gold at 169 TND with a 100% discount. These are disposable acceptance terms. No test switch belongs on Vercel.
+
+Before explicit owner activation, settle open visits on the initial schedule and check for any outstanding test cards. The initial unconfigured policy has no redeemable offer. Publishing a new policy cannot change an old card. Never carry an unconfigured test cycle into commercial service. A missing completion version aborts a completing transaction. In one reviewed transaction insert an owner-approved reward_versions row, then a new loyalty_policies row referencing it, then the three tier_versions for that policy. Keep ranks 0/1/2 at 0/150000/500000 millimes and 0/500/1000 basis points. Update club_settings where id=1 and revision equals the reviewed value, setting policy and incrementing revision. Require one updated row and verify the restaurant timezone. Retain all prior versions. The completion offer is intentionally unspecified. Confirm mail and membership configuration and reconcile History before enabling writes.
+
+Only after acceptance set the server-only `CLICKMENU_ASSOCIATION_ENABLED=1` for the intended environment and restart the local server or redeploy. Omit it everywhere else. The flag alone cannot enable an unconfigured offer. Verify guest and linked test sales, masked reconciliation, net collection and journal deltas. Tier and stamp mail intents stay queued for a later worker.
+
+Rollback by removing the flag, draining in-flight requests and keeping all four migrations and compatible handlers. Existing links remain visible to authorized staff and earn on settlement. Reconcile open visits and uncertain payments through their original keys. Preserve frozen account-bearing orders and replay endpoints. Pause affected writes and roll forward if amounts disagree. Never downgrade to an incompatible checkout or settlement writer, drop journal data, or reopen a table to correct a payment.
+
 ## M03 visit membership
 
-Production association writes remain off. The server requires a non-production process, the explicit PostgreSQL driver, a 127.0.0.1 database and the test runner's CLICKMENU_TEST_ASSOCIATION=1. Do not configure this flag in application environments. Registration, Club cards, QR, guest ordering and payment remain available. No new production setting is needed.
+The historical M03 build kept production writes off. Its test path requires a non-production process, the explicit PostgreSQL driver, a 127.0.0.1 database and the test runner's CLICKMENU_TEST_ASSOCIATION=1. Do not configure this flag in application environments. Registration, Club cards, QR, guest ordering and payment remain available. No new production setting is needed.
 
 For an authorized deployment, first verify the target and migration ledger, then use the guarded `npm run db:migrate` from the matching release. Verify the existing `20261225092600_visit_members` increment and immutable trigger before routing any staff reads to this build, even with creation disabled. A missing relation must fail review. Restore the compatible schema and reader before retrying. Never interpret a failed or omitted membership read as an unlinked guest.
 
@@ -23,7 +47,7 @@ npm run test:e2e:visit -- --member=cashier --record
 
 Review the printed audit-captures directories locally. The last command drops the successful confirmation response and reloads for reconciliation. Keep recordings out of Git.
 
-For a future authorized release, integrate and verify M04 earning, replay and reversal first. Review the migration ledger and retain the guarded migration workflow. Replace the test-only gate only in that release after acceptance. To roll back, stop both new writers, keep the additive schema, identify open table_visits joined to visit_members and reconcile those visits and pending payments through the compatible settlement writer before downgrade. Preserve historical rows, receipt keys and revisions. Never drop links, reconstruct them from contact details or replay a payment against another assignment.
+For the M04 release follow the activation procedure above. To roll back, stop both new writers, keep the additive schema, identify open table_visits joined to visit_members and reconcile those visits and pending payments through the compatible settlement writer before downgrade. Preserve historical rows, receipt keys and revisions. Never drop links, reconstruct them from contact details or replay a payment against another assignment.
 
 Keep M03-compatible context, storage readers, order validation and replay handlers available while disabling new associations. Drain in-flight writes. Do not downgrade those readers while any unresolved attempt depends on them, even if all linked visits have closed. Preserve the frozen request, account digest, ordering proof, key, receipt and private tracking records. Do not clear browser data or resubmit as a guest.
 
