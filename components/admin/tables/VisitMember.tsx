@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { visitMemberCopy } from "../../../features/admin/i18n/visit-member"
 import { useAdmin } from "../../../features/admin/AdminProvider"
 import type { reviewSettlement } from "../../../features/orders/settlement"
@@ -6,7 +6,7 @@ import { Input } from "../../ui/input"
 import { Button } from "../../ui/button"
 
 type Review = NonNullable<Awaited<ReturnType<typeof reviewSettlement>>>
-type Identity = NonNullable<Review["membership"]>
+type Identity = Exclude<Review["membership"], false | null>
 function Mask({ member }: { member: Identity }) {
   return (
     <strong>
@@ -35,11 +35,14 @@ export function VisitMember({
   const [preview, setPreview] = useState<Identity & { match: string }>()
   const [state, setState] = useState<"loading" | "invalid" | "failed">()
   const request = useRef(0)
-  useEffect(
+  // Reset can leave this form mounted. Keep its code, but retire the lookup
+  // whenever a settlement operation takes ownership or the panel unmounts.
+  if (busy && state === "loading") setState(undefined)
+  useLayoutEffect(
     () => () => {
       request.current++
     },
-    []
+    [busy]
   )
   const {
     tableId,
@@ -83,10 +86,13 @@ export function VisitMember({
         )
       const result = await response.json()
       if (!current()) return
-      setState(undefined)
       setPreview(result)
     } catch {
       if (current()) setState("failed")
+    } finally {
+      // Releasing local loading does not grant permission to apply the result.
+      if (request.current === id)
+        setState((state) => (state === "loading" ? undefined : state))
     }
   }
   return (

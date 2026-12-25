@@ -97,6 +97,10 @@ export default function Settlement({
         }
         const next: Review | null = await response.json();
         if (version !== sequence.current) return 0;
+        // An older reader can omit membership even after a committed link.
+        if (next && next.membership !== null && next.membership !== false &&
+            (typeof next.membership?.initials !== "string" || typeof next.membership.suffix !== "string"))
+          throw new Error("Incompatible settlement review");
         const vault = settlementRecovery(response.headers);
         recovery.current = vault;
         // A closed visit cannot become payable again, even if a lagging
@@ -494,7 +498,7 @@ export default function Settlement({
         ) : (
           review && (
             <>
-              {review.membership !== undefined && (
+              {review.membership !== false && (
                 <VisitMember key={review.visitId + ":" + review.expectedRevision} review={review} busy={busy}
                   ownsReview={() => !sending.current && displayed.current?.visitId === review.visitId &&
                     displayed.current.expectedRevision === review.expectedRevision &&

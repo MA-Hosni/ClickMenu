@@ -16,6 +16,10 @@ See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless speci
 
 The [focused browser suite](../../tests/browser/checkout-recovery.spec.mjs) varies lookup conflict, authorization failure, preview success, acknowledgement order, dismissal and response loss. The lookup visit holds a committed payment acknowledgement and checks the database and browser recovery record. Context tests vary repeated failures, page restoration, account replacement, logout, changed claim and guest mode. Frozen retries span a simulated legacy format refusal and reload. The PostgreSQL order suite verifies strict pre-M03 parsing, activation transitions, the original tracking token and ticket count.
 
+Reset tests hold lookup and reset responses independently. Exercise success, conflict, network failure, cancellation, failed reset, confirmation, superseding lookup, dismissal, table switch and payment. After cancellation the same code is immediately retryable. No stale result can replace a newer lookup.
+
+The disabled rehearsal drops a committed response, restarts the isolated server without creation, reloads the protected bill and settles it. Browser variants cover a different winner, authoritative guest, omitted field and failed review. PostgreSQL tests exercise absent schema, expired authorization during a lock wait, disabled mutation denial, automatic and cashier masks, rollback, private projections and clean turnover.
+
 All seven races compare visit and bill revisions, link origin, activity, command references, durable invalidations, tickets, payment, release and occupancy generation. Count a winning round separately. Reset advances only the visit revision. Compare snapshots after rollback, stale commands and exact replay. Exercise early lock assertion failure and failed SMTP setup. Combined recording mode checks distinct names and nonempty exports before deleting each source.
 
 See [local reproduction](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership). Dedicated browser permutations and owner-device checks are tracked in the handoff.

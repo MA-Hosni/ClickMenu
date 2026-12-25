@@ -2111,7 +2111,7 @@ test("Tables blocks unfinished work and confirms only a freshly reviewed bill, w
   let revision = 1, closed = false;
   const submitted = [];
   await page.route("**/api/admin/settlement?*", route => route.fulfill({headers:recoveryHeaders(1),json:closed ? null : {
-    tableId, visitId, generation:"2", label:"5", expectedRevision:String(revision), billRevision:String(revision), requested:true,
+    tableId, visitId, generation:"2", label:"5", expectedRevision:String(revision), billRevision:String(revision), membership:false, requested:true,
     outstanding:10000, accepted:10000, pending:0, count:1, page:0, eligible:revision>1, unfinished:Number(revision===1),
     rounds:[{number:1,status:revision===1?"preparing":"completed",items:[
       {name:"Tea",quantity:2,unit:5000,total:10000,options:[{name:"Mint",price:200}]}]}],
@@ -2348,6 +2348,173 @@ for (const interrupt of ["reload","network","429"]) {
   });
 }
 
+async function memberPanel(isolated) {
+  const page = await isolated.context.newPage();
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const panel = page.locator("[data-visit-member]");
+  const toggle = () => page.locator("[data-service-table]").first().click();
+  const bill = {
+    tableId: firstOrderId,
+    visitId: secondOrderId,
+    generation: "2",
+    expectedRevision: "3",
+    billRevision: "4",
+    label: "5",
+    membership: null,
+    pending: 0,
+    outstanding: 10000,
+    accepted: 10000,
+    eligible: true,
+    rounds: [],
+    page: 0,
+    count: 1,
+  };
+  await page.route("**/api/me", (route) => route.fulfill({ json: { user: { name: "Staff" } } }));
+  await page.route("**/api/admin/catalog", (route) => route.fulfill({ json: { revision: 0 } }));
+  await mockTables(page, [firstOrderId]);
+  await page.route("**/api/admin/settlement?*", (route) =>
+    route.fulfill({ headers: recoveryHeaders(1), json: bill }),
+  );
+  await page.goto("/staff/tables");
+  await toggle();
+  await button("Add a member").click();
+  await panel.locator("input").fill("ABCDEFGH");
+  return { page, button, panel, bill, toggle };
+}
+
+for (const scenario of [
+  "success",
+  "conflict",
+  "network",
+  "dialog",
+  "after-cancel",
+  "failed-reset",
+  "confirmed",
+  "newer",
+  "close",
+]) {
+  test("M03 recovery interrupted lookup " + scenario, async ({ isolated }) => {
+    const { page, button, panel, bill, toggle } = await memberPanel(isolated);
+    const find = button("Find member");
+    const reset = "Reset ordering device";
+    const endpoint = "**/api/admin/settlement/member";
+    const lookups = [];
+    await page.route(endpoint, (route) => {
+      lookups.push(route);
+    });
+    const start = async () => {
+      const count = lookups.length;
+      await find.click();
+      await expect.poll(() => lookups.length).toBe(count + 1);
+    };
+    const complete = async (route, outcome) => {
+      if (outcome === "network") await route.abort();
+      else if (outcome === "conflict") await route.fulfill({ status: 409, json: {} });
+      else await route.fulfill({ json: { initials: outcome, suffix: "789", match: "opaque" } });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+    };
+    await start();
+    if (scenario === "newer") {
+      await panel.locator("input").fill("ABCDEFGJ");
+      await start();
+      await complete(lookups[0], "conflict");
+      await expect(find).toBeDisabled();
+      await complete(lookups[1], "New");
+      await expect(panel).toContainText("New");
+      return;
+    }
+    if (scenario === "close") {
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      await complete(lookups[0], "conflict");
+      await toggle();
+      await expect(button("Add a member")).toBeVisible();
+      return;
+    }
+    const read = Promise.withResolvers();
+    await page.route("**/api/admin/ownership/reset?*", (route) => {
+      read.resolve(route);
+    });
+    await page.route("**/api/admin/ownership/reset", (route) => route.fulfill({ json: {} }));
+    await page.locator("summary").filter({ hasText: reset }).click();
+    await button(reset).click();
+    const pending = await read.promise;
+    const dialog = page.locator('[data-slot="dialog-content"]');
+    if (scenario === "success" && process.env.CLICKMENU_M03)
+      await page.screenshot({ path: capturePath("lookup-interrupted"), mask: [panel.locator("input")] });
+    if (scenario !== "dialog" && scenario !== "after-cancel") await complete(lookups[0], scenario);
+    await pending.fulfill({ status: scenario === "failed-reset" ? 503 : 200, json: bill });
+    if (scenario === "failed-reset") {
+      await expect(page.getByText(/Unable to verify/)).toBeVisible();
+    } else {
+      await expect(page.getByRole("heading", { name: /Reset ordering device/ })).toBeVisible();
+      if (scenario === "dialog") await complete(lookups[0], "conflict");
+      if (scenario === "confirmed") {
+        await confirmAction(page);
+        await expect(page.getByText(/Ordering device reset/)).toBeVisible();
+        return;
+      }
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click({ timeout: 3000 });
+    }
+    await expect(find).toBeEnabled({ timeout: 2000 });
+    await expect(panel.locator("input")).toHaveValue("ABCDEFGH");
+    assert.equal(lookups.length, 1);
+    if (scenario === "success" && process.env.CLICKMENU_M03)
+      await page.screenshot({ path: capturePath("lookup-retry"), mask: [panel.locator("input")] });
+    await start();
+    if (scenario === "after-cancel") {
+      await complete(lookups[0], "conflict");
+      await expect(find).toBeDisabled();
+    }
+    await complete(lookups[1], "Retry");
+    await expect(panel).toContainText("Retry");
+  });
+}
+
+for (const scenario of ["linked", "guest", "other", "missing", "unavailable"]) {
+  test("M03 recovery disabled reconciliation " + scenario, async ({ isolated }) => {
+    const { page, button, bill, panel, toggle } = await memberPanel(isolated);
+    await page.route("**/api/admin/settlement/member", (route) => {
+      if (!route.request().postDataJSON().confirmed)
+        return route.fulfill({ json: { initials: "A…", suffix: "123", match: "opaque" } });
+      bill.expectedRevision = "4";
+      bill.billRevision = "5";
+      bill.membership =
+        scenario === "guest"
+          ? false
+          : scenario === "other"
+            ? { initials: "B…", suffix: "456" }
+            : { initials: "A…", suffix: "123" };
+      if (scenario === "missing") delete bill.membership;
+      return route.abort();
+    });
+    await button("Find member").click();
+    await button("Link member").click();
+    await expect(page.getByText(/Link not confirmed/)).toBeVisible();
+    if (scenario === "unavailable")
+      await page.route("**/api/admin/settlement?*", (route) => route.fulfill({ status: 503, json: {} }));
+    if (scenario === "linked" || scenario === "missing") {
+      await page.reload();
+      await toggle();
+    } else await button("Review bill").click();
+    if (scenario === "missing" || scenario === "unavailable") {
+      await expect(page.getByText(/Unable to verify/)).toBeVisible({ timeout: 2000 });
+      await expect(button("Cash")).toHaveCount(0);
+    } else {
+      await expect(button("Cash")).toBeEnabled();
+      if (scenario === "guest") await expect(panel).toHaveCount(0);
+      else {
+        await expect(panel).toContainText(scenario === "other" ? "456" : "123");
+        if (scenario === "other") await expect(panel).not.toContainText("123");
+      }
+    }
+    await expect(button("Add a member")).toHaveCount(0);
+    await expect(button("Link member")).toHaveCount(0);
+  });
+}
+
 for (const scenario of ["conflict", "unauthorized", "success", "paid-first", "lost", "dismiss"]) {
   test("M03 recovery payment owns lookup " + scenario, async ({ isolated }) => {
     const page = await isolated.context.newPage();
@@ -2457,7 +2624,7 @@ for (const outcome of ["paid","zero","unpaid"]) {
       const scope = tableId===firstOrderId ? session : 9;
       return route.fulfill({headers:recoveryHeaders(scope),json:tableId===secondOrderId ? null : {
         tableId, visitId:calls.length ? secondOrderId : visitId, generation:calls.length?"4":"2", label:"5",
-        expectedRevision:"7",billRevision:"5",pending:0,outstanding:amount,accepted:amount,eligible:true,rounds:[],page:0,count:1,
+        expectedRevision:"7",billRevision:"5",membership:false,pending:0,outstanding:amount,accepted:amount,eligible:true,rounds:[],page:0,count:1,
       }});
     });
     await page.route("**/api/admin/settlement",route=>{
@@ -2946,6 +3113,7 @@ async function workspace(isolated, language = "en") {
         ? {
             ...t,
             tableId: id,
+            membership: false,
             expectedRevision: state.revision,
             outstanding: t.accepted,
             page: 0,
@@ -3691,6 +3859,7 @@ test("Workspace pages retain whole totals and stale confirmations cannot target 
         visitId: secondOrderId,
         generation: "2",
         expectedRevision: "7",
+        membership: false,
         billRevision: state.revision,
         label,
         accepted: 123456789,

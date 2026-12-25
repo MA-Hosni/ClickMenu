@@ -114,6 +114,23 @@ async function seed() {
   return url
 }
 
+async function stopServer() {
+  if (!server?.pid || server.exitCode !== null || server.signalCode !== null)
+    return
+  try {
+    if (process.platform === "win32")
+      await command(
+        "taskkill.exe",
+        ["/PID", String(server.pid), "/T", "/F"],
+        15000
+      )
+    else process.kill(-server.pid, "SIGTERM")
+  } catch (error) {
+    server.kill("SIGKILL")
+    throw error
+  }
+}
+
 async function start(url) {
   if (capacity) {
     assert.ok(
@@ -199,6 +216,21 @@ async function start(url) {
   assert.equal(env.DATABASE_DRIVER, "postgres")
   assert.equal(env.DATABASE_URL, url)
   assert.equal(env.DATABASE_URL_POOLED, undefined)
+  if (process.argv.includes("--disable-after-link")) {
+    assert.ok(mode === "cashier" && !realtime && !process.argv.includes("--acknowledged"))
+    association.disable = async () => {
+      assert.ok(server.pid && server.exitCode === null && server.signalCode === null)
+      const stopped = new Promise(resolve => server.once("exit", resolve))
+      await stopServer()
+      await stopped
+      delete env.CLICKMENU_TEST_ASSOCIATION
+      await launch(env, port, baseURL)
+    }
+  }
+  return launch(env, port, baseURL)
+}
+
+async function launch(env, port, baseURL) {
   signal.throwIfAborted()
   server = spawn(
     process.execPath,
@@ -362,22 +394,7 @@ try {
   }
   await cleanup("browser", () => browser?.close())
   await cleanup("ingress", () => ingress?.close())
-  await cleanup("application server", async () => {
-    if (!server?.pid || server.exitCode !== null || server.signalCode !== null)
-      return
-    try {
-      if (process.platform === "win32")
-        await command(
-          "taskkill.exe",
-          ["/PID", String(server.pid), "/T", "/F"],
-          15000
-        )
-      else process.kill(-server.pid, "SIGTERM")
-    } catch (error) {
-      server.kill("SIGKILL")
-      throw error
-    }
-  })
+  await cleanup("application server", stopServer)
   await cleanup("realtime fixture", () => realtime?.close())
   await cleanup("membership capture", () => association?.close())
   await cleanup("Club capture", () => club?.close())

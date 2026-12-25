@@ -38,7 +38,16 @@ export async function associationFixture(pool, mode, key) {
     async review({ staff, shot, click, button, baseURL }) {
       const panel = staff.locator("[data-visit-member]")
       if (mode === "cashier")
-        await cashier({ staff, shot, click, button, baseURL, panel, pool })
+        await cashier({
+          staff,
+          shot,
+          click,
+          button,
+          baseURL,
+          panel,
+          pool,
+          disable: this.disable,
+        })
       await expect(panel).toContainText("Member linked")
       await expect(panel).toContainText("678")
       await expect(panel.locator("button")).toHaveCount(0)
@@ -237,7 +246,16 @@ async function delayLookup(staff, pool, shot) {
   }
 }
 
-async function cashier({ staff, shot, click, button, baseURL, panel, pool }) {
+async function cashier({
+  staff,
+  shot,
+  click,
+  button,
+  baseURL,
+  panel,
+  pool,
+  disable,
+}) {
   await shot(staff, "guest")
   const open = async (locale, width, height, dark = false) => {
     await staff
@@ -324,6 +342,25 @@ async function cashier({ staff, shot, click, button, baseURL, panel, pool }) {
   await click(staff, "Link member")
   await expect(staff.getByText(/Link not confirmed/)).toBeVisible()
   await shot(staff, "uncertain")
+  if (disable) {
+    assert.equal(
+      (await pool.query("SELECT visit_id FROM visit_members")).rowCount,
+      1
+    )
+    await disable()
+  }
   await staff.reload()
+  if (disable) {
+    const status = await staff.evaluate(async () => {
+      const response = await fetch("/api/admin/settlement/member", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      })
+      return response.status
+    })
+    assert.equal(status, 404)
+    console.log("Restarted with creation disabled after lost acknowledgement")
+  }
   await staff.locator("[data-service-table]").press("Enter")
 }

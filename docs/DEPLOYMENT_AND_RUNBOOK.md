@@ -6,6 +6,10 @@ Start with the [quick start](../README.md#local-setup) and [environment inventor
 
 Production association writes remain off. The server requires a non-production process, the explicit PostgreSQL driver, a 127.0.0.1 database and the test runner's CLICKMENU_TEST_ASSOCIATION=1. Do not configure this flag in application environments. Registration, Club cards, QR, guest ordering and payment remain available. No new production setting is needed.
 
+For an authorized deployment, first verify the target and migration ledger, then use the guarded `npm run db:migrate` from the matching release. Verify the existing `20261225092600_visit_members` increment and immutable trigger before routing any staff reads to this build, even with creation disabled. A missing relation must fail review. Restore the compatible schema and reader before retrying. Never interpret a failed or omitted membership read as an unlinked guest.
+
+Keep the compatible settlement reader during rollback. Refresh staff clients together with the reader since older clients may misinterpret the disabled guest value. After a lost response, reopen the bill and verify the current visit and masked recipient. The mask describes the current recipient. It cannot prove which cashier command won or uniquely identify a person. A verified unlinked visit with creation disabled retains guest payment. Do not retry a link through the disabled endpoint. Reconcile payment attempts separately.
+
 On Windows with Docker Desktop, Node 26, installed lockfile dependencies and local Chrome, use PowerShell in the repository. Each command provisions disposable PostgreSQL. The enabled browser commands supply synthetic accounts and capture mail locally. Do not run migrations against the application's configured URL for testing.
 
 ```powershell
@@ -24,6 +28,8 @@ For a future authorized release, integrate and verify M04 earning, replay and re
 Keep M03-compatible context, storage readers, order validation and replay handlers available while disabling new associations. Drain in-flight writes. Do not downgrade those readers while any unresolved attempt depends on them, even if all linked visits have closed. Preserve the frozen request, account digest, ordering proof, key, receipt and private tracking records. Do not clear browser data or resubmit as a guest.
 
 If an incompatible server rejected an account-bearing attempt with invalid_request, restore compatible handling first. From the original browser retry the same order. A committed order returns its original ticket and private tracking access. A fresh member attempt with linking off requires explicit review of the retained cart. Reconcile uncertain payments using their original attempts. Older browsers may discard an unfamiliar stored format or retire an attempt on that rejection. This correction cannot recover deleted proof. Have staff reconcile existing tickets before any new submission.
+
+Use `npm run test:e2e:visit -- --member=cashier --disable-after-link` to drop a committed acknowledgement and restart the same disposable application without creation. After an interrupted lookup, cancel reset and retry Find member with the retained code.
 
 For targeted checks run `npm run test:browser:checkout -- --membership` (isolated synthetic responses) and `npm run test:e2e:visit -- --member=lookup` (disposable payment with a delayed lookup). The combined recording rehearsal is `npm run test:e2e:visit -- --record --realtime --expiry`. Use the new capture directories printed by each run.
 

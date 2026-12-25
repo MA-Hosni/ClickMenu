@@ -437,6 +437,9 @@ try {
   signed.account = await persistence.withTransaction(tx => checkoutAccount(tx,signed));
   await submit(signed,bearer());
   assert.equal((await links()).length,1);
+  delete process.env.CLICKMENU_TEST_ASSOCIATION;
+  assert.deepEqual((await review()).membership,{initials:"T… M…",suffix:"456"});
+  process.env.CLICKMENU_TEST_ASSOCIATION="1";
   await pool.query("TRUNCATE dine_in_orders CASCADE");
   await submit(proof,bearer());
   const { cashierMember } = requireTs("../../features/orders/cashier-member.ts");
@@ -454,24 +457,27 @@ try {
   assert.deepEqual(await links(),[]);
   const confirm = {...target,match:preview.match,confirmed:true};
   // Hold a real row until pg_stat_activity proves that the command has reached it.
-  async function expireDuringWait(attempt, expected) {
+  async function expireDuringWait(attempt, expected, reading = false) {
+    const expectedLinks = reading ? [{member_id:"member",order_id:null}] : [];
     const blocker = await pool.connect();
     const clock = Date.now;
     let pending, assertionFailure, finished = false;
     try {
       await blocker.query("BEGIN");
-      await blocker.query("SELECT id FROM members WHERE id='member' FOR UPDATE");
+      await blocker.query(reading
+        ? "SELECT id FROM restaurant_tables FOR UPDATE"
+        : "SELECT id FROM members WHERE id='member' FOR UPDATE");
       pending = assert.rejects(attempt(), error => error.status === expected).then(
         () => { finished = true; },
         error => { assertionFailure = error; finished = true; },
       );
       await waitUntil(async () => {
         if (assertionFailure) throw assertionFailure;
-        assert.ok(!finished, "command must reach the member lock before expiry");
+        assert.ok(!finished, "operation must reach the row lock before expiry");
         return (await pool.query(
           "SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
           [blocker.processID])).rowCount > 0;
-      }, "member row wait");
+      }, "protected row wait");
       Date.now = () => clock() + 700000;
       await blocker.query("COMMIT");
       await pending;
@@ -484,7 +490,7 @@ try {
         await pending;
       }
     }
-    assert.deepEqual(await links(),[]);
+    assert.deepEqual(await links(),expectedLinks);
     assert.equal(await countOrders(),1);
   }
   // An unexpected rejection before any lock must surface the assertion itself.
@@ -500,8 +506,34 @@ try {
   await assert.rejects(cashierMember(staff,bearer(),confirm),e => e.status === 409);
   assert.equal((await review()).membership.suffix,"456");
   assert.deepEqual(await links(),[{member_id:"member",order_id:null}]);
-  await pool.query("TRUNCATE dine_in_orders CASCADE");
   delete process.env.CLICKMENU_TEST_ASSOCIATION;
+  assert.deepEqual((await review()).membership,{initials:"T… M…",suffix:"456"});
+  await assert.rejects(cashierMember(staff,null,target),e => e.status === 404);
+  await assert.rejects(cashierMember(staff,confirmKey,confirm),e => e.status === 404);
+  const { GET: settlement } = requireTs("../../app/api/admin/settlement/route.ts");
+  const readStaff = cookie => settlement(new Request("https://localhost/?tableId="+tableId,{headers:{cookie}}));
+  assert.equal((await readStaff("")).status,401);
+  // Rehearse a reader ahead of the required migration on this disposable database.
+  await pool.query("ALTER TABLE visit_members RENAME TO not_yet_available");
+  try {
+    const unavailable = await readStaff(staff);
+    assert.equal(unavailable.status,503);
+    assert.equal(unavailable.headers.has("x-settlement-key"),false);
+    assert.equal((await unavailable.json()).membership,undefined);
+  } finally {
+    await pool.query("ALTER TABLE not_yet_available RENAME TO visit_members");
+  }
+  const authorized = await readStaff(staff);
+  assert.equal(authorized.status,200);
+  assert.match(authorized.headers.get("cache-control"),/private, no-store/);
+  assert.deepEqual((await authorized.json()).membership,{initials:"T… M…",suffix:"456"});
+  await expireDuringWait(async () => {
+    const response = await readStaff(staff);
+    assert.equal(response.headers.has("x-settlement-key"),false);
+    assert.equal((await response.json()).membership,undefined);
+    if (!response.ok) throw Object.assign(Error("expired during read"),{status:response.status});
+  },401,true);
+  await pool.query("TRUNCATE dine_in_orders CASCADE");
   pass("account changes require review, rollback and replay preserve immutable first and later round links");
   for (let attempt = 0; attempt < 20; attempt += 1) {
     await service.submit(request, randomBytes(32).toString("base64url"), (stableTableId) =>

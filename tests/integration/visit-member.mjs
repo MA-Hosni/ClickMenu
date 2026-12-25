@@ -173,6 +173,9 @@ export async function checkMemberRaces({
       assert.deepEqual(before.links, [])
       if (rival === "same") {
         await failAt("activity_events", first, 503)
+        delete process.env.CLICKMENU_TEST_ASSOCIATION
+        assert.equal((await current()).membership, false)
+        process.env.CLICKMENU_TEST_ASSOCIATION = "1"
         assert.deepEqual(await snapshot(), before)
       }
       const [a, b] = await race(first, other, tableId)
@@ -266,10 +269,24 @@ export async function checkMemberRaces({
         assert.equal((await close(payment)).status, 409)
         assert.deepEqual(await snapshot(), after)
       }
+      // Reconcile without replaying a mutation, then settle with creation off.
+      delete process.env.CLICKMENU_TEST_ASSOCIATION
+      if (expected) {
+        const mask =
+          expected === "a"
+            ? { initials: "A… G…", suffix: "456" }
+            : { initials: "B… G…", suffix: "789" }
+        assert.deepEqual((await current()).membership, mask)
+        const publicBill = await observe(auth)
+        assert.equal(publicBill.session.membership, undefined)
+        assert.deepEqual(await snapshot(), after)
+      }
       if (isRound) await complete(roundId)
       const bill = await current()
       if (bill)
         assert.equal((await close({ ...intent(bill), tableId })).status, 200)
+      assert.equal(await current(), null)
+      process.env.CLICKMENU_TEST_ASSOCIATION = "1"
       const closed = await snapshot()
       assert.ok(closed.closed && closed.released)
       assert.equal(closed.generation, before.generation + 1)

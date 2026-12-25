@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       await authorizeStaff(tx, cookie)
       if (table) {
         const review = await reviewSettlement(tx, id, page)
-        if (review?.membership !== undefined) await authorizeStaff(tx, cookie)
+        if (review) await authorizeStaff(tx, cookie)
         return review
       }
       return settlementHistory(tx, id, page)

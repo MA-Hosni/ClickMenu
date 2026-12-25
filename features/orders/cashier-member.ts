@@ -37,13 +37,14 @@ function masked(row: { fullName: string; phone: string }) {
 }
 
 export async function reviewMember(tx: DatabaseTransaction, visitId: string) {
-  if (!associationEnabled()) return undefined
   const [row] = await tx
     .select(identity)
     .from(visitMembers)
     .innerJoin(members, eq(members.id, visitMembers.memberId))
     .where(eq(visitMembers.visitId, visitId))
-  return row ? masked(row) : null
+  // Only an unlinked visit needs to distinguish lookup availability.
+  if (row) return masked(row)
+  return associationEnabled() ? null : false as const
 }
 
 function invalid(): never {

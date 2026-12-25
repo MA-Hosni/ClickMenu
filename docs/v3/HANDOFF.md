@@ -1,5 +1,11 @@
 # Start here | ClickMenu V3-M03
 
+## Final M03 corrections on draft PR #95
+
+The owner approved the visual design. At 5926fa7 a suppressed lookup could leave Find member disabled after reset cancellation. A lost confirmation followed by disabling creation also hid a committed recipient. The [review contract](ARCHITECTURE.md#m03-implementation) now separates lookup interruption from applying a result and staff visibility from creation. The [deployment order](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership) requires the existing M03 schema before readers, even with creation off.
+
+See the [matrix](TEST_MATRIX.md#m03-coverage) and [PR #95](https://github.com/MA-Hosni/ClickMenu/pull/95) for revision-specific verification. Next action is owner review of these two corrections. Production creation stays disabled. M04 remains unstarted.
+
 ## PR #95 corrective review
 
 Starting at 4e91c13, delayed lookup responses interfered with settlement, failed context reads lost the account comparison, a disabled writer accepted fresh member intent and a simulated pre-M03 refusal removed uncertain recovery. Regression tests also exposed the SMTP listener leak, duplicate recording label and unobserved lock assertion. The seven association races needed stronger side-effect checks. See the [matrix](TEST_MATRIX.md#m03-coverage) and [rollback procedure](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership).
