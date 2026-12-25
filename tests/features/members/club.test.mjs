@@ -26,13 +26,26 @@ test("club mutations reject foreign origins, bad media types and unsupported met
   }
 })
 
+test("Club generation is stable for legacy cookies and bound into the new session digest", () => {
+  const { bearer, generation, validSessionToken, sessionGeneration, sessionDigest } = load("../../../features/members/security.ts")
+  const secret = bearer()
+  const tag = generation(bearer())
+  const token = secret + "." + tag
+  assert.ok(validSessionToken(secret) && validSessionToken(token))
+  assert.equal(sessionGeneration(secret), generation(secret))
+  assert.notEqual(sessionGeneration(secret), secret)
+  assert.equal(sessionGeneration(token), tag)
+  assert.notEqual(sessionDigest(token), sessionDigest(secret + "." + generation(secret)))
+  assert.equal(validSessionToken(token + "." + tag), false)
+})
+
 test("secure member cookies are host-only and expire with the session", () => {
   const cookie = memberCookie(true, { token: "sample", expiresAt: 2000000000000 })
   assert.match(cookie, /^__Host-cm-member=sample;/)
   for (const part of ["HttpOnly", "Secure", "SameSite=Lax", "Path=/", new Date(2000000000000).toUTCString()])
     assert.ok(cookie.includes(part))
   assert.doesNotMatch(cookie, /Domain=/i)
-  assert.match(memberCookie(true), /Max-Age=0/)
+  assert.doesNotMatch(cookie, /Max-Age=0/)
 })
 
 test("production rejects insecure transport even for session reads", async () => {

@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Input } from "@/components/ui/input"
 import { club } from "@/features/storefront/i18n/club"
 import type { Language } from "@/lib/types"
-import type { ChallengeRequest } from "@/features/members/contracts"
+import { useDeadline } from "./useDeadline"
+import type { ChallengeRequest, ClubResponses } from "@/features/members/contracts"
 import { request } from "./api"
 import s from "./club.module.css"
 
@@ -17,32 +18,40 @@ const fields = {
 type Field = keyof typeof fields
 const names = Object.keys(fields) as Field[]
 
+export type Draft = {
+  current?: ClubResponses["challenge"] & { purpose: Purpose; expires: number; details: Record<Field, string> }
+  resend?: number
+  sentTo?: string
+  retry?: number
+}
+
 export default function Auth({
   language,
   initial,
   close,
   restore,
+  draft,
+  save,
 }: {
   language: Language
   initial: Purpose
   close: () => void
+  draft: Draft
+  save: (draft: Draft) => void
   restore: () => Promise<boolean | undefined>
 }) {
   const t = club[language]
   const [purpose, setPurpose] = useState(initial)
-  const [details, setDetails] = useState({ fullName: "", email: "", birthday: "", phone: "" })
-  const [challenge, setChallenge] = useState("")
+  const challenge = draft.current?.purpose === purpose ? draft.current : undefined
+  const [details, setDetails] = useState(challenge?.details ?? { fullName: "", email: "", birthday: "", phone: "" })
   const [code, setCode] = useState("")
   const [error, setError] = useState<Field | "code" | "invalid" | "unavailable" | null>(null)
   const [busy, setBusy] = useState(false)
-  const [resend, setResend] = useState(0)
-  const [sentTo, setSentTo] = useState("")
-  const [retry, setRetry] = useState(0)
-  const [now, setNow] = useState(0)
+  const { retry = 0, resend = 0, sentTo } = draft
   const dialog = useRef<HTMLDialogElement>(null)
   const lock = useRef(false)
-  const pending = Math.max(0, Math.ceil((retry - now) / 1000))
-  const cooldown = Math.max(pending, Math.ceil((resend - now) / 1000))
+  const pending = useDeadline(retry)
+  const cooldown = Math.max(pending, useDeadline(resend))
   const email = details.email.trim().toLowerCase()
   const blocked = !challenge && sentTo === email ? cooldown : pending
   const join = purpose === "register"
@@ -65,10 +74,9 @@ export default function Auth({
     dialog.current?.querySelector("input")?.focus()
   }, [challenge, purpose])
   useEffect(() => {
-    if (!cooldown) return
-    const timer = setTimeout(() => setNow(Date.now()), 1000)
-    return () => clearTimeout(timer)
-  }, [cooldown, now])
+    if (!challenge) return
+    return () => setCode("")
+  }, [challenge])
 
   function fail(field: NonNullable<typeof error>) {
     setError(field)
@@ -85,7 +93,7 @@ export default function Auth({
     try {
       if (challenge && event) {
         if (code.length !== 6) return fail("code")
-        const result = await request("verify", { purpose, challengeId: challenge, code })
+        const result = await request("verify", { purpose, challengeId: challenge.challengeId, code })
         if (result.ok) {
           if (!(await restore())) {
             setCode("")
@@ -93,7 +101,7 @@ export default function Auth({
           }
           return
         }
-        if (result.retry) setRetry(Date.now() + result.retry * 1000)
+        if (result.retry) save({ ...draft, retry: Date.now() + result.retry * 1000 })
         else {
           setCode("")
           if (result.invalid) {
@@ -103,21 +111,23 @@ export default function Auth({
         }
       } else {
         for (const key of names) if ((join || key === "email") && !details[key].trim()) return fail(key)
+        const started = Date.now()
         const result = await request(
           "challenge",
           join ? { purpose: "register", ...details, language } : { purpose: "login", email: details.email }
         )
         if (result.ok) {
           setCode("")
-          setChallenge(result.data.challengeId)
-          setSentTo(email)
-          setResend(Date.now() + 60000)
-        } else if (result.retry) setRetry(Date.now() + result.retry * 1000)
+          save({
+            current: { ...result.data, purpose, details, expires: started + result.data.lifetimeMs },
+            sentTo: email,
+            resend: Date.now() + result.data.resendMs,
+          })
+        } else if (result.retry) save({ ...draft, retry: Date.now() + result.retry * 1000 })
         else if (result.field && result.field in fields) fail(result.field as Field)
         else fail("unavailable")
       }
     } finally {
-      setNow(Date.now())
       lock.current = false
       setBusy(false)
     }
@@ -213,8 +223,11 @@ export default function Auth({
           onClick={() => {
             if (challenge) {
               setCode("")
-              setChallenge("")
-            } else setPurpose(join ? "login" : "register")
+              save({ ...draft, current: undefined })
+            } else {
+              if (draft.current) setDetails(draft.current.details)
+              setPurpose(join ? "login" : "register")
+            }
             setError(null)
           }}
         >

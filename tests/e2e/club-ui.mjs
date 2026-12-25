@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { expect } from "@playwright/test"
 import { mkdir } from "node:fs/promises"
 import { digits } from "../support/smtp.mjs"
+import { races } from "./club-races.mjs"
 
 const widths = [320, 360, 375, 390, 430, 768, 1024, 1440]
 const languages = ["en", "fr", "ar"]
@@ -208,6 +209,15 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await expect.poll(() => sink.messages.length).toBeGreaterThan(start)
   await expect(p.getByText(/Send another code/)).toBeDisabled()
   await shot(p, "otp")
+  await otp.fill("123")
+  await p.keyboard.press("Escape")
+  await join.click()
+  await expect(otp).toHaveValue("")
+  await expect(p.getByText(/Send another code/)).toBeDisabled()
+  await p.getByRole("button", { name: "Close" }).click()
+  await join.click()
+  await expect(otp).toBeFocused()
+  assert.equal(sink.messages.length, start + 1)
   const code = digits(sink.messages[start])
   await otp.fill(code === "123456" ? "654321" : "123456")
   await submit()
@@ -361,6 +371,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await tablePage.getByRole("button", { name: /View order/ }).click()
   await expect(tablePage.getByRole("dialog").last()).toContainText("Mint tea")
   await tablePage.context().close()
+  await races(open, baseURL, pool, sink, details)
   const french = await open(360)
   await french.context().addCookies([{ name: "clickmenu-language", value: "fr", url: baseURL }])
   await french.goto(baseURL + "/menu")

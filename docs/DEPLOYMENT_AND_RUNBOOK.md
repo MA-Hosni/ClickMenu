@@ -241,8 +241,9 @@ $inputData = @{purpose="register";fullName="Local Test";phone="+21612345678";bir
 $pending = Invoke-RestMethod @post -Uri "$club/challenges" -Body ($inputData | ConvertTo-Json)
 $proof = @{purpose=$inputData.purpose;challengeId=$pending.challengeId;code=(Read-Host "Code from local Mailpit")}
 Invoke-RestMethod @post -Uri "$club/challenges/verify" -Body ($proof | ConvertTo-Json)
-Invoke-RestMethod -Uri "$club/session" -WebSession $jar
-Invoke-RestMethod @post -Uri "$club/logout" -Body "{}"
+$current = Invoke-RestMethod -Uri "$club/session" -WebSession $jar
+if ($current.generation -cne $pending.generation) { throw "Club session changed" }
+Invoke-RestMethod @post -Uri "$club/logout" -Body (@{generation=$current.generation} | ConvertTo-Json)
 ```
 
 Confirm the welcome arrived once. After 60 seconds repeat from the challenge step with `$inputData = @{purpose="login";email="test@example.org"}`. For automated verification use `npm run test:e2e:club` with local Chrome and Docker. It provides its own isolated SMTP sink and database. After manual testing stop dev with Ctrl+C and stop only the two containers you created with `docker stop clickmenu-club-db clickmenu-club-mail`. Close the terminals to discard local keys.

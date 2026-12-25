@@ -6,10 +6,11 @@ import { ArrowLeft, Copy } from "lucide-react"
 import { useLocale } from "@/lib/use-locale"
 import { copy } from "@/features/storefront/i18n/copy"
 import { club } from "@/features/storefront/i18n/club"
-import type { ClubProfile } from "@/features/members/contracts"
+import type { ClubProfile, ClubSession } from "@/features/members/contracts"
 import type { Language } from "@/lib/types"
 import RestaurantBrand from "../restaurant/RestaurantBrand"
-import Auth from "./Auth"
+import { useDeadline } from "./useDeadline"
+import Auth, { type Draft } from "./Auth"
 import Deck from "./Card"
 import { request } from "./api"
 import s from "./club.module.css"
@@ -124,9 +125,17 @@ export default function Club({
 }) {
   const [language, choose] = useLocale("storefront")
   const t = club[language]
-  const [member, setMember] = useState<ClubProfile | null | undefined>(checkSession ? undefined : null)
-  const [failure, setFailure] = useState(false)
-  const [retry, setRetry] = useState(0)
+  const [session, setSession] = useState<ClubSession | null | undefined>(checkSession ? undefined : null)
+  const member = session && session.member
+  const [failure, setFailure] = useState<"unavailable" | "changed" | "uncertain" | null>(null)
+  const [retryUntil, setRetryUntil] = useState(0)
+  const retry = useDeadline(retryUntil)
+  const [draft, setDraft] = useState<Draft>({})
+  const expected = useRef<string | null>(null)
+  const expireDraft = useCallback(() => {
+    setDraft((previous) => ({ ...previous, current: undefined }))
+  }, [])
+  useDeadline(draft.current?.expires ?? 0, expireDraft)
   const [busy, setBusy] = useState(false)
   const [mode, setMode] = useState<"register" | "login" | null>(null)
   const channel = useRef<BroadcastChannel | null>(null)
@@ -142,44 +151,54 @@ export default function Club({
     setMode(null)
   }, [])
   const refresh = useCallback(
-    async (announce = false) => {
+    async (reason: "sync" | "verify" | "logout" | "uncertain" = "sync") => {
       const id = ++version.current
+      const started = Date.now()
       const result = await request("session", undefined)
       if (id !== version.current) return
-      setFailure(!result.ok)
+      if (!result.ok && result.retry) setRetryUntil(Date.now() + result.retry * 1000)
       if (!result.ok) {
-        setRetry(result.retry ?? 0)
-        setMember(undefined)
+        setFailure(reason === "uncertain" ? "uncertain" : "unavailable")
+        setSession(undefined)
         closeAuth()
         return
       }
-      setMember(result.data.member)
-      if (result.data.member) {
-        closeAuth()
-        if (announce) {
-          channel.current?.postMessage("refresh")
-          main.current?.focus()
-          window.scrollTo(0, 0)
-        }
+      const data = result.data
+      if (!data.member) {
+        setFailure(null)
+        setSession(null)
+        if (reason === "logout" || reason === "uncertain") expected.current = null
+        return false
       }
-      return !!result.data.member
+      if (expected.current && data.generation !== expected.current) {
+        setSession(undefined)
+        setFailure("changed")
+        closeAuth()
+        return
+      }
+      expected.current = data.generation
+      setFailure(reason === "uncertain" ? "unavailable" : null)
+      setDraft({})
+      setSession({ ...data, expiresAt: started + (data.expiresAt - data.serverTime) })
+      closeAuth()
+      if (reason === "verify") {
+        main.current?.focus()
+        window.scrollTo(0, 0)
+      }
+      return true
     },
     [closeAuth]
   )
+  const sync = useCallback(() => {
+    setSession((current) => (current === null ? null : undefined))
+    void refresh()
+  }, [refresh])
+  useDeadline(session?.expiresAt ?? 0, sync)
   useEffect(() => {
-    if (!retry) return
-    const timer = setTimeout(() => setRetry(retry - 1), 1000)
-    return () => clearTimeout(timer)
-  }, [retry])
-  useEffect(() => {
-    function sync() {
-      setMember((current) => (current === null ? null : undefined))
-      void refresh()
-    }
     function hide() {
       invalidate()
       if (main.current) main.current.hidden = true
-      setMember((current) => (current === null ? null : undefined))
+      setSession((current) => (current === null ? null : undefined))
     }
     function visible() {
       if (document.hidden) hide()
@@ -218,22 +237,20 @@ export default function Club({
       window.removeEventListener("pagehide", hide)
       window.removeEventListener("pageshow", resume)
     }
-  }, [checkSession, invalidate, refresh])
+  }, [checkSession, invalidate, refresh, sync])
 
   async function logout() {
+    if (!session || busy) return
     setBusy(true)
-    version.current++
-    const result = await request("logout", {})
-    // A lost response may follow a committed revocation. Check before
-    // presenting the profile again, without replaying the mutation.
-    const signedOut = result.ok || (!result.retry && (await refresh()) === false)
+    invalidate()
+    setSession(undefined)
+    setFailure(null)
+    const result = await request("logout", { generation: session.generation })
+    // Invalidate peers before attempting a read that may itself fail.
+    channel.current?.postMessage("refresh")
+    await refresh(result.ok ? "logout" : "uncertain")
+    if (!result.ok && result.retry) setRetryUntil(Date.now() + result.retry * 1000)
     setBusy(false)
-    setFailure(!signedOut)
-    if (signedOut) {
-      invalidate()
-      setMember(null)
-      channel.current?.postMessage("refresh")
-    } else if (!result.ok && result.retry) setRetry(result.retry)
     main.current?.focus()
     window.scrollTo(0, 0)
   }
@@ -298,9 +315,12 @@ export default function Club({
       <main ref={main} tabIndex={-1}>
         {failure && (
           <div role="alert">
-            {t.unavailable} {retry > 0 && retry}
+            {t[failure]} {retry > 0 && retry}
             {!member && (
-              <Button variant="unstyled" disabled={!!retry} onClick={() => refresh()}>
+              <Button variant="unstyled" disabled={!!retry} onClick={() => {
+                if (failure === "changed") expected.current = null
+                void refresh()
+              }}>
                 {t.retry}
               </Button>
             )}
@@ -355,7 +375,22 @@ export default function Club({
           </>
         )}
         {mode && member === null && (
-          <Auth language={language} initial={mode} close={closeAuth} restore={() => refresh(true)} />
+          <Auth
+            key={mode}
+            language={language}
+            initial={mode}
+            close={closeAuth}
+            draft={draft}
+            save={(next) => {
+              invalidate()
+              expected.current = next.current?.generation ?? null
+              setDraft(next)
+            }}
+            restore={() => {
+              channel.current?.postMessage("refresh")
+              return refresh("verify")
+            }}
+          />
         )}
       </main>
     </div>

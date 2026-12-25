@@ -8,7 +8,8 @@ import { enforceLimit } from "../../lib/rate-limit"
 import { clientIp, postgresRateLimitStore } from "../../lib/rate-limit-store"
 import { background, deliverOtp, welcome } from "../communications/member-mail"
 import { mailConfig } from "../communications/smtp"
-import { createMemberAuth, type MemberSession, validHandle } from "./auth"
+import { createMemberAuth, type MemberSession } from "./auth"
+import { generation, OTP_LIFETIME, RESEND_DELAY, sessionGeneration, validSessionToken } from "./security"
 import type { ClubError, ClubResponses } from "./contracts"
 import { MemberInputError } from "./identity"
 
@@ -16,9 +17,9 @@ type Action = keyof ClubResponses
 type Schedule = (work: () => Promise<void>) => void
 const cookieName = (secure: boolean) => secure ? "__Host-cm-member" : "cm-member"
 
-export function memberCookie(secure: boolean, session?: MemberSession) {
-  const lifetime = session ? "Expires=" + new Date(session.expiresAt).toUTCString() : "Max-Age=0"
-  return cookieName(secure) + "=" + (session?.token ?? "") +
+export function memberCookie(secure: boolean, session: MemberSession) {
+  const lifetime = "Expires=" + new Date(session.expiresAt).toUTCString()
+  return cookieName(secure) + "=" + session.token +
     "; Path=/; HttpOnly; SameSite=Lax; " + lifetime + (secure ? "; Secure" : "")
 }
 
@@ -46,16 +47,18 @@ export function clubHandler(action: Action, schedule: Schedule) {
       const secure = requestIsSecure(request)
       if (action === "session") {
         const bearer = token(request, secure)
-        if (!validHandle(bearer)) return reply({ member: null })
+        if (!validSessionToken(bearer)) return reply({ member: null })
         const ip = clientIp(request)
         await enforceLimit(postgresRateLimitStore(), "clubSession", ip)
-        const id = await auth.session(bearer)
-        if (!id) return reply({ member: null })
+        const active = await auth.activeSession(bearer)
+        if (!active) return reply({ member: null })
         const [member] = await getDb().select({
           fullName: members.fullName, email: members.email, phone: members.phone,
           birthday: members.birthday, language: members.language, code: members.code, createdAt: members.createdAt,
-        }).from(members).where(eq(members.id, id))
-        return reply({ member: member ?? null })
+        }).from(members).where(eq(members.id, active.memberId))
+        const serverTime = Date.now()
+        if (!member || serverTime >= active.expiresAt) return reply({ member: null })
+        return reply({ member, generation: sessionGeneration(bearer), expiresAt: active.expiresAt, serverTime })
       }
 
       assertSameOrigin(request)
@@ -66,13 +69,16 @@ export function clubHandler(action: Action, schedule: Schedule) {
       const body = await readBoundedJson(request, 4096)
       if (!body || typeof body !== "object" || Array.isArray(body)) throw new MemberInputError("request")
       if (action === "logout") {
-        if (Object.keys(body).length) throw new MemberInputError("request")
+        if (Object.keys(body).some(key => key !== "generation")) throw new MemberInputError("request")
         const bearer = token(request, secure)
-        if (validHandle(bearer)) {
+        if (validSessionToken(bearer)) {
           await enforceLimit(postgresRateLimitStore(), "clubLogout", ip)
+          if (("generation" in body ? body.generation : undefined) !== sessionGeneration(bearer))
+            return reply({ error: "session_changed" }, 409)
           await auth.revoke(bearer)
         }
-        return reply({ authenticated: false }, 200, { "Set-Cookie": memberCookie(secure) })
+        // A delayed deletion would erase a successor cookie. Revocation is final.
+        return reply({ authenticated: false })
       }
       const { purpose, ...input } = body as Record<string, unknown>
       if (purpose !== "register" && purpose !== "login") throw new MemberInputError("request")
@@ -82,9 +88,10 @@ export function clubHandler(action: Action, schedule: Schedule) {
         const start = performance.now()
         const challengeId = await auth.request(purpose, input, ip, deliverOtp)
         await delay(Math.max(0, 250 - (performance.now() - start)))
-        return reply({ challengeId }, 202)
+        return reply({ challengeId, generation: generation(challengeId), lifetimeMs: OTP_LIFETIME, resendMs: RESEND_DELAY }, 202)
       }
       if (Object.keys(input).some(k => k !== "code" && k !== "challengeId")) throw new MemberInputError("request")
+      if (await auth.session(token(request, secure))) return reply({ error: "session_changed" }, 409)
       const session = await auth.verify(purpose, input.challengeId, input.code, ip)
       if (!session) return reply({ error: "invalid_code" }, 401)
       if (purpose === "register") {

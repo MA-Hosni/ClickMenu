@@ -5,7 +5,7 @@ type Bodies = {
   session: undefined
   challenge: ChallengeRequest
   verify: VerifyRequest
-  logout: Record<string, never>
+  logout: { generation: string }
 }
 
 export async function request<K extends keyof Bodies>(
@@ -16,7 +16,7 @@ export async function request<K extends keyof Bodies>(
   | { ok: false; field?: ClubError["field"]; invalid?: boolean; retry?: number }
 > {
   try {
-    const response = await fetch("/api/club/" + routes[action], {
+    const submit = () => fetch("/api/club/" + routes[action], {
       cache: "no-store",
       signal: AbortSignal.timeout(20000),
       ...(body && {
@@ -25,6 +25,11 @@ export async function request<K extends keyof Bodies>(
         body: JSON.stringify(body),
       }),
     })
+    // Serialize cookie installation across cooperating tabs. The server
+    // rejects verification when a previous submission already signed in.
+    const response = action === "verify" && navigator.locks
+      ? await navigator.locks.request("cm-club-verify", submit)
+      : await submit()
     if (response.status === 429) return { ok: false, retry: Number(response.headers.get("Retry-After")) || 1 }
     const data = await response.json()
     if (response.ok) return { ok: true, data }

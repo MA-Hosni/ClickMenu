@@ -4,6 +4,10 @@ See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless speci
 
 ## M02-A coverage
 
+**PR #92 functional corrections (A1–A3).** [HTTP and PostgreSQL](../../tests/integration/club.mjs) check opaque challenge metadata, generation without bearer authority, conflict before OTP consumption, stale or absent logout targets, repeated revocation and no logout cookie writes. [Club races](../../tests/e2e/club-races.mjs) run against Next.js with local Chrome and loopback SMTP. They cover switching purpose, change email, challenge expiration, replacement Retry-After, suspended time and restoration, session substitution between verify and read, stale logout, late logout after successor login, failed reconciliation in both tabs, delayed private read and visible expiry. The fixture controls the clock, shortens a returned lifetime and replaces or removes test cookies to simulate independent changes. The ordinary join flow dismisses twice including Escape, reopens with empty digits and the same cooldown, then verifies with one delivery.
+
+Set `CLUB_CORRECTION_DIR` to a new external directory for localized session-change and uncertain logout captures. Leave `CLUB_REVIEW_DIR` unset to preserve earlier recordings.
+
 Run `npm run test:e2e:club` from a clean install with Chrome and Docker. [Club UI tests](../../tests/e2e/club-ui.mjs) extend the [real Next fixture](../../tests/e2e/club.mjs) after the original HTTP and maintenance assertions. [Recording instructions](../DEPLOYMENT_AND_RUNBOOK.md#club-local-capture).
 
 - **A1–A3, A5 partial.** Real registration, validation, email OTP, returning login, wrong and database-expired codes, paste, backspace, cooldown, resend, 429 delay, lost verification response, session recovery, reload, sign-out failure, repeated navigation, separate staff cookie, cross-tab clearing and invalid session. Check French menu inheritance and isolated Arabic digit entry. No profile editing.

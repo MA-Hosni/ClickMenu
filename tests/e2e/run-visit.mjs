@@ -339,7 +339,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|club(?:-ui)?|(?:run-)?visit)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|club(?:-ui|-races)?|(?:run-)?visit)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {
