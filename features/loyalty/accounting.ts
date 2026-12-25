@@ -1,0 +1,79 @@
+import "server-only"
+import { randomUUID } from "node:crypto"
+import { sql } from "drizzle-orm"
+import { paymentReversals, settlementLines } from "../../db/schema"
+import type { DatabaseTransaction } from "../../db/transaction"
+import { ApiError } from "../../lib/api-error"
+import { authorizeStaff } from "../admin/auth/staff"
+import { runStaffCommand } from "../admin/operations/commands"
+import { quote } from "./quote"
+
+type Tx = DatabaseTransaction
+
+export async function lockCalendar(tx: Tx) {
+  const { rows } = await tx.execute<{ timezone: string }>(sql`SELECT timezone FROM restaurant_settings WHERE id=1 FOR SHARE`)
+  await tx.execute(sql`SELECT id FROM club_settings WHERE id=1 FOR SHARE`)
+  return rows[0]?.timezone ?? "Africa/Tunis"
+}
+
+export async function priceVisit(tx: Tx, visitId: string) {
+  const { rows } = await tx.execute<{ id: string; unit: string; quantity: number }>(sql`
+    SELECT i.id,i.unit_price_millimes::text AS unit,i.quantity FROM dine_in_order_items i
+    JOIN dine_in_orders o ON i.order_id=o.id WHERE o.visit_id=${visitId} AND o.status='completed' ORDER BY i.id`)
+  const items = rows.map(r => ({ ...r, unit: Number(r.unit) }))
+  // Lock before reading rank in a new READ COMMITTED snapshot.
+  await tx.execute(sql`SELECT m.id FROM members m JOIN visit_members vm ON vm.member_id=m.id
+    WHERE vm.visit_id=${visitId} FOR UPDATE OF m`)
+  const { rows: [terms] } = await tx.execute<{ member: string | null; policy: string; tier: string; bps: number }>(sql`
+    SELECT vm.member_id AS member,p.policy,t.id AS tier,t.bps FROM table_visits v
+    JOIN visit_policies p ON p.visit_id=v.id LEFT JOIN visit_members vm ON vm.visit_id=v.id
+    JOIN tier_versions t ON t.policy=p.policy AND t.rank=member_rank(vm.member_id,v.created_at)
+    WHERE v.id=${visitId}`)
+  if (!terms) throw new ApiError("unavailable",503)
+  const discounted = quote(items,{kind:"percent",bps:terms.bps})
+  const offer = terms.member && discounted.discount ? {
+    tier: terms.tier, gross: discounted.gross, discount: discounted.discount, net: discounted.net,
+    lines: discounted.lines.map(({id, discount, net}) => ({id, discount, net})),
+  } : null
+  return { terms, items, discounted, offer }
+}
+
+export async function recordClose(tx: Tx, priced: Awaited<ReturnType<typeof priceVisit>>, close: {
+  visitId: string; commandId: string; revision: number; billRevision: number; now: number; zone: string
+  paymentId: string | null; tier: string | null; unpaid: boolean
+}) {
+  const { visitId, commandId, revision, billRevision, now, zone, paymentId, tier, unpaid } = close
+  const { terms, items, discounted } = priced
+  const bill = tier ? discounted : quote(items)
+  const kind = paymentId ? "paid" : unpaid ? "unpaid" : tier ? "discounted" : "zero"
+  await tx.execute(sql`INSERT INTO visit_settlements(visit_id,command_id,revision,bill_revision,member_id,
+    payment_id,kind,created_at,zone,local_date,policy,tier,tender,unresolved,gross,eligible,discount,net)
+    VALUES (${visitId},${commandId},${revision},${billRevision},${terms.member},${paymentId},
+    CASE WHEN (SELECT bool_and(status='rejected') FROM dine_in_orders WHERE visit_id=${visitId}) THEN 'rejected' ELSE ${kind} END,
+    ${now},${zone},(to_timestamp(${now}::numeric/1000) AT TIME ZONE ${zone})::date,${terms.policy},${tier},
+    ${paymentId ? bill.net : 0},${unpaid ? bill.gross : 0},${bill.gross},${bill.eligible},${bill.discount},${bill.net})`)
+  if (items.length) await tx.insert(settlementLines).values(bill.lines.map(({id,...line},i) => ({
+    ...line, visitId, lineId:id, quantity:items[i].quantity, unit:items[i].unit,
+  })))
+}
+
+// Internal full correction only. The database also compensates authorized imports.
+export function reversePayment(cookie: string | null, key: string, payment: string, amount: number, reason: string) {
+  if (!reason.trim() || !Number.isSafeInteger(amount) || amount <= 0) throw new ApiError("invalid_request",400)
+  return runStaffCommand({
+    cookie, key, operation:"staff.reverse", targetKind:"payment", reason:reason.trim(), canonical:[payment,amount],
+    async authorize() {},
+    async execute(tx,commandId,deviceId) {
+      const { rows } = await tx.execute(sql`SELECT id FROM payments WHERE id=${payment} AND amount_millimes=${amount} FOR UPDATE`)
+      if (!rows.length) throw new ApiError("bill_changed",409)
+      await tx.execute(sql`SELECT m.id FROM members m JOIN visit_settlements s ON s.member_id=m.id
+        WHERE s.payment_id=${payment} FOR UPDATE OF m`)
+      if ((await tx.execute(sql`SELECT id FROM payment_reversals WHERE payment_id=${payment}`)).rows.length)
+        throw new ApiError("bill_changed",409)
+      await authorizeStaff(tx,cookie)
+      await tx.insert(paymentReversals).values({id:randomUUID(),commandId,deviceId,createdAt:Date.now(),
+        paymentId:payment,amountMillimes:amount,reason:reason.trim()})
+      return {resourceId:payment,revision:1,status:200}
+    },
+  })
+}

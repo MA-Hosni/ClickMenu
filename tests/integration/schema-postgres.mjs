@@ -139,9 +139,11 @@ async function rehearse(database) {
       WHERE NOT tgisinternal AND pronamespace='public'::regnamespace GROUP BY proname ORDER BY proname`)).rows;
     assert.deepEqual(bindings, [
       ...(database === "upgrade" ? [{ proname:"preserve_history", n:10, enabled:true, deferred:false }] : [
+        { proname:"compensate_payment", n:1, enabled:true, deferred:false },
+        { proname:"earn_visit", n:1, enabled:true, deferred:false },
         { proname:"guard_close", n:7, enabled:true, deferred:false },
         { proname:"pin_visit_policy", n:1, enabled:true, deferred:false },
-        { proname:"preserve_history", n:21, enabled:true, deferred:false },
+        { proname:"preserve_history", n:25, enabled:true, deferred:false },
         { proname:"prove_settlement", n:1, enabled:true, deferred:true },
         { proname:"validate_schedule", n:1, enabled:true, deferred:false },
       ]),
@@ -251,6 +253,9 @@ async function rehearse(database) {
       await query("ALTER TABLE visit_members DISABLE TRIGGER immutable_visit_member");
       assert.throws(() => cli(database), /target refused/);
       await query("ALTER TABLE visit_members ENABLE TRIGGER immutable_visit_member");
+      await query("ALTER TABLE payment_reversals DISABLE TRIGGER compensate");
+      assert.throws(() => cli(database), /target refused/);
+      await query("ALTER TABLE payment_reversals ENABLE TRIGGER compensate");
       console.log("PASS populated V2 upgrade, failure rollback, repeat and financial preservation");
     } else if (database === "first_run") {
       const { testMembers } = await import("./members.mjs");
@@ -332,6 +337,9 @@ try {
   const admin = new pg.Client(connection("postgres"));
   await admin.connect();
   try {
+    await admin.query("CREATE DATABASE loyalty_test TEMPLATE template0");
+    const { checkLoyalty } = await import("./loyalty.mjs");
+    await checkLoyalty(connection("loyalty_test"));
     for (const database of ["first_run", "second_run", "incompatible", "upgrade"]) {
       await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");
       await rehearse(database);

@@ -76,6 +76,14 @@ async function compatible() {
       AND confrelid='public.command_receipts'::regclass AND condeferred) AS intact`)
     if (!link.intact) return false
   }
+  if (installed.some(row => row.name === "20261225184611_settlement_loyalty")) {
+    const [proof] = await rows(`SELECT count(*)=3 AS intact FROM pg_trigger
+      WHERE tgenabled='O' AND (
+        (tgrelid='visit_settlements'::regclass AND tgname='settlement_proof' AND tginitdeferred AND tgfoid='prove_settlement()'::regprocedure)
+        OR (tgrelid='visit_settlements'::regclass AND tgname='earn' AND tgfoid='earn_visit()'::regprocedure)
+        OR (tgrelid='payment_reversals'::regclass AND tgname='compensate' AND tgfoid='compensate_payment()'::regprocedure))`)
+    if (!proof.intact) return false
+  }
   return Object.values(state).every(value => value === true)
 }
 

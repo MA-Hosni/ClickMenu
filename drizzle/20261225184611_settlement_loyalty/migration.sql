@@ -293,3 +293,135 @@ END $$;
 --> statement-breakpoint
 CREATE CONSTRAINT TRIGGER settlement_proof AFTER INSERT ON visit_settlements
  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION prove_settlement();
+
+--> statement-breakpoint
+-- Serialize both spending and compensation on the same member, including SQL imports.
+CREATE FUNCTION member_rank(who text, before_ms bigint DEFAULT NULL) RETURNS integer LANGUAGE sql STABLE AS $$
+ SELECT coalesce(max(t.rank),0) FROM tier_events e JOIN tier_versions t ON t.id=e.tier
+ WHERE e.member_id=who AND e.revoked IS NULL AND (before_ms IS NULL OR e.created_at<before_ms)
+ AND NOT EXISTS (SELECT FROM tier_events r WHERE r.revoked=e.id)
+$$;
+--> statement-breakpoint
+CREATE FUNCTION live_award(grant_id text) RETURNS text LANGUAGE sql STABLE AS $$
+ SELECT CASE
+   WHEN bool_or(action='void') THEN 'void'
+   WHEN count(*) FILTER(WHERE action='redeem')>count(*) FILTER(WHERE action='restore') THEN 'spent'
+   ELSE 'available' END FROM reward_events WHERE award=grant_id
+$$;
+--> statement-breakpoint
+-- A reversed spent cycle takes priority over any new card. Filling its
+-- deficit never issues another award. Reopened unused cards can complete again.
+CREATE FUNCTION open_card(who text, fallback text)
+RETURNS TABLE(seq integer, terms text, credits integer, deficit boolean) LANGUAGE sql STABLE AS $$
+ WITH cards AS (
+   SELECT card,policy,sum(stamps)::integer AS n FROM loyalty_entries
+   WHERE member_id=who AND card IS NOT NULL GROUP BY card,policy
+ ), pending AS (
+   SELECT card,policy,n,EXISTS (SELECT FROM issued_rewards r WHERE r.member_id=who AND r.card=c.card
+     AND live_award(r.id)='spent') AS debt
+   FROM cards c JOIN loyalty_policies p ON p.id=c.policy WHERE n<p.goal
+ )
+ SELECT * FROM (
+   SELECT * FROM pending UNION ALL
+   SELECT coalesce(max(card),0)+1,fallback,0,false FROM cards
+ ) options ORDER BY debt DESC,card LIMIT 1
+$$;
+--> statement-breakpoint
+CREATE FUNCTION earn_visit() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+ s visit_settlements%ROWTYPE := NEW;
+ c record; p loyalty_policies%ROWTYPE; n int; stamp int; balance numeric;
+ credit text:=gen_random_uuid(); issued text; upgraded text; previous int;
+BEGIN
+ IF s.member_id IS NULL THEN RETURN NULL; END IF;
+ PERFORM id FROM members WHERE id=s.member_id FOR NO KEY UPDATE;
+ IF s.tier IS NOT NULL AND NOT EXISTS (SELECT FROM tier_versions t JOIN table_visits v ON v.id=s.visit_id
+     WHERE t.id=s.tier AND t.rank=member_rank(s.member_id,v.created_at) AND t.policy=s.policy)
+ THEN RAISE EXCEPTION 'tier not earned' USING ERRCODE='23514'; END IF;
+ IF s.award IS NOT NULL THEN
+   IF NOT EXISTS (SELECT FROM issued_rewards r JOIN table_visits v ON v.id=s.visit_id
+      WHERE r.id=s.award AND r.member_id=s.member_id AND r.visit_id<>s.visit_id AND r.created_at<v.created_at
+      AND s.created_at<r.expires_at AND live_award(r.id)='available' FOR UPDATE OF r)
+   THEN RAISE EXCEPTION 'award unavailable' USING ERRCODE='23514'; END IF;
+   INSERT INTO reward_events VALUES (gen_random_uuid(),s.created_at,s.award,s.visit_id,'redeem');
+ END IF;
+ IF s.tender=0 THEN RETURN NULL; END IF;
+ SELECT * INTO STRICT c FROM open_card(s.member_id,s.policy);
+ SELECT * INTO STRICT p FROM loyalty_policies WHERE id=c.terms;
+ SELECT coalesce(sum(spend),0)+s.tender,coalesce(sum(stamps) FILTER(WHERE local_date=s.local_date),0)
+   INTO balance,n FROM loyalty_entries WHERE member_id=s.member_id;
+ stamp:=(n<p.daily AND s.tender>=p.minimum)::int;
+ INSERT INTO loyalty_entries(id,created_at,visit_id,member_id,policy,local_date,spend,stamps,card,day_count)
+   VALUES (credit,s.created_at,s.visit_id,s.member_id,p.id,s.local_date,s.tender,stamp,CASE WHEN stamp=1 THEN c.seq END,n+stamp);
+ IF c.credits+stamp=p.goal AND NOT c.deficit THEN
+   issued:=gen_random_uuid();
+   INSERT INTO issued_rewards(id,created_at,member_id,visit_id,reward,card,generation,expires_at)
+     SELECT issued,s.created_at,s.member_id,s.visit_id,p.reward,c.seq,
+       (SELECT count(*)+1 FROM issued_rewards WHERE member_id=s.member_id AND card=c.seq),
+       extract(epoch FROM ((s.local_date+days)::timestamp AT TIME ZONE s.zone))*1000
+     FROM reward_versions WHERE id=p.reward;
+   IF NOT FOUND THEN RAISE EXCEPTION 'completion terms not configured'; END IF;
+ END IF;
+ previous:=member_rank(s.member_id);
+ INSERT INTO tier_events(id,created_at,member_id,entry,tier)
+   SELECT gen_random_uuid(),s.created_at,s.member_id,credit,id FROM tier_versions
+   WHERE policy=s.policy AND rank>previous AND threshold<=balance;
+ IF FOUND THEN upgraded:=credit; END IF;
+ INSERT INTO mail_jobs(id,created_at,member_id,purpose,language,status,attempts,updated_at)
+   SELECT job, s.created_at,m.id,kind,m.language,'queued',0,s.created_at
+   FROM members m CROSS JOIN (VALUES ('tier',upgraded),('stamp',issued)) j(kind,job)
+   WHERE m.id=s.member_id AND job IS NOT NULL;
+ RETURN NULL;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER earn AFTER INSERT ON visit_settlements FOR EACH ROW EXECUTE FUNCTION earn_visit();
+--> statement-breakpoint
+CREATE FUNCTION compensate_payment() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+ s visit_settlements%ROWTYPE; e loyalty_entries%ROWTYPE; r issued_rewards%ROWTYPE;
+ correction text:=gen_random_uuid(); balance numeric; adjustment text;
+BEGIN
+ SELECT * INTO s FROM visit_settlements WHERE payment_id=NEW.payment_id;
+ IF s.member_id IS NULL THEN RETURN NULL; END IF;
+ PERFORM id FROM members WHERE id=s.member_id FOR NO KEY UPDATE;
+ SELECT * INTO STRICT e FROM loyalty_entries WHERE visit_id=s.visit_id AND original IS NULL;
+ IF NEW.created_at<s.created_at THEN RAISE EXCEPTION 'invalid reversal date' USING ERRCODE='23514'; END IF;
+ INSERT INTO loyalty_entries(id,created_at,visit_id,member_id,policy,local_date,spend,stamps,card,reversal,original,day_count)
+   VALUES (correction,NEW.created_at,e.visit_id,e.member_id,e.policy,e.local_date,-e.spend,-e.stamps,e.card,NEW.id,e.id,
+     (SELECT sum(stamps)-e.stamps FROM loyalty_entries WHERE member_id=e.member_id AND local_date=e.local_date));
+ SELECT sum(spend) INTO balance FROM loyalty_entries WHERE member_id=e.member_id;
+ INSERT INTO tier_events(id,created_at,member_id,entry,tier,revoked)
+   SELECT gen_random_uuid(),NEW.created_at,e.member_id,correction,q.tier,q.id
+   FROM tier_events q JOIN tier_versions t ON q.tier=t.id
+   WHERE q.member_id=e.member_id AND q.revoked IS NULL AND t.threshold>balance
+     AND NOT EXISTS (SELECT FROM tier_events x WHERE x.revoked=q.id);
+ UPDATE mail_jobs SET status='failed',failure='interrupted',attempts=1,updated_at=NEW.created_at
+   WHERE status='queued' AND purpose='tier' AND id IN
+   (SELECT q.entry FROM tier_events x JOIN tier_events q ON q.id=x.revoked WHERE x.entry=correction);
+ SELECT * INTO r FROM issued_rewards WHERE member_id=e.member_id AND card=e.card AND live_award(id)<>'void'
+   ORDER BY generation DESC LIMIT 1 FOR UPDATE;
+ IF FOUND THEN
+   adjustment:=CASE WHEN live_award(r.id)='spent' THEN 'deficit' ELSE 'void' END;
+   INSERT INTO reward_events VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
+   UPDATE mail_jobs SET status='failed',failure='interrupted',attempts=1,updated_at=NEW.created_at
+     WHERE id=r.id AND status='queued' AND purpose='stamp';
+ END IF;
+ IF s.award IS NOT NULL THEN
+   SELECT * INTO STRICT r FROM issued_rewards WHERE id=s.award FOR UPDATE;
+   adjustment:=CASE WHEN EXISTS (SELECT FROM reward_events WHERE award=r.id AND action='deficit') THEN 'void'
+     WHEN NEW.created_at<r.expires_at THEN 'restore' ELSE 'expired' END;
+   INSERT INTO reward_events VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
+ END IF;
+ RETURN NULL;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER compensate AFTER INSERT ON payment_reversals FOR EACH ROW EXECUTE FUNCTION compensate_payment();
+--> statement-breakpoint
+-- Only the corresponding close and full reversal triggers write these journals.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['loyalty_entries','tier_events','issued_rewards','reward_events'] LOOP
+    EXECUTE format('CREATE TRIGGER derived BEFORE INSERT ON %I FOR EACH ROW WHEN (pg_trigger_depth()=0) EXECUTE FUNCTION preserve_history()',t);
+  END LOOP;
+END $$;
