@@ -14,7 +14,7 @@ test("a verified zero close retires only the prior visit, without another write"
   assert.equal(await verifiedZeroClose(attempt,"table","old"),false)
   assert.equal(request.mock.callCount(),0)
   assert.equal(await verifiedZeroClose(attempt,"table","new"),true)
-  for (const change of [{visitId:"new"},{tableId:"other"},{outcome:"paid"},{finalAmount:1},{closedAt:null}]) {
+  for (const change of [{kind:"discounted"},{gross:100},{visitId:"new"},{tableId:"other"},{outcome:"paid"},{finalAmount:1},{closedAt:null}]) {
     result = {...saved,closedAt:123,finalAmount:0,...change}
     assert.equal(await verifiedZeroClose(attempt,"table","new"),false)
   }

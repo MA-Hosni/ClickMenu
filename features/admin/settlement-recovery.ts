@@ -11,7 +11,8 @@ export async function verifiedZeroClose(attempt: SettlementAttempt, tableId: str
     if (!response.ok) return false;
     const closed = await response.json();
     return closed.visitId === saved.visitId && closed.tableId === tableId && closed.outcome === "zero" &&
-      closed.finalAmount === 0 && Number.isSafeInteger(closed.closedAt);
+      (closed.kind === undefined || closed.kind === "zero" || closed.kind === "rejected") &&
+      (closed.gross ?? 0) === 0 && closed.finalAmount === 0 && Number.isSafeInteger(closed.closedAt);
   } catch {
     return false;
   }

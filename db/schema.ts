@@ -858,7 +858,7 @@ export const mailJobs = pgTable("mail_jobs", {
   ...record(),
   memberId: text("member_id").references(() => members.id),
   challengeId: text("challenge_id").references(() => memberChallenges.id).unique(),
-  purpose: required("purpose").$type<ChallengePurpose | "welcome">(),
+  purpose: required("purpose").$type<ChallengePurpose | "welcome" | "tier" | "stamp">(),
   language: required("language").$type<MemberLanguage>(),
   status: required("status").$type<"queued" | "sending" | "sent" | "failed">(),
   attempts: integer("attempts").notNull(),
@@ -868,9 +868,121 @@ export const mailJobs = pgTable("mail_jobs", {
   uniqueIndex("mail_welcome_once").on(t.memberId).where(sql`${t.purpose} = 'welcome'`),
   index("mail_member_history").on(t.memberId, t.createdAt),
   index("mail_sending").on(t.updatedAt).where(sql`${t.status} = 'sending'`),
-  rule("mail_recipient", "(purpose = 'welcome' AND member_id IS NOT NULL AND challenge_id IS NULL) OR " +
+  rule("mail_recipient", "(purpose IN ('welcome','tier','stamp') AND member_id IS NOT NULL AND challenge_id IS NULL) OR " +
     "(purpose IN ('register','login') AND challenge_id IS NOT NULL AND status <> 'queued')"),
   rule("mail_delivery", "language IN ('en','fr','ar') AND updated_at >= created_at AND " +
     "((status = 'queued' AND attempts = 0) OR (status IN ('sending','sent','failed') AND attempts > 0)) AND " +
     "(status = 'failed') = (failure IS NOT NULL) AND (failure IS NULL OR failure IN ('delivery','interrupted'))"),
 ]);
+
+export const rewardVersions = pgTable("reward_versions", {
+  id: required("id").primaryKey(),
+  definition: required("definition"),
+  version: integer("version").notNull(),
+  kind: required("kind"),
+  value: ms("value"),
+  target: text("target"),
+  extras: boolean("extras").notNull().default(false),
+  minimum: amount("minimum").default(0),
+  maximum: ms("maximum"),
+  days: integer("days").notNull().default(30),
+}, t => [
+  unique().on(t.definition, t.version),
+  rule("reward_terms", "version>0 AND days>0 AND minimum>=0 AND (maximum IS NULL OR maximum>0) AND (" +
+    "(kind IN ('fixed','percent') AND target IS NULL AND value IS NOT NULL AND value>0 AND (kind='fixed' OR value<=10000)) OR " +
+    "(kind IN ('dish','category','choice') AND value IS NULL AND (kind='choice')=(target IS NULL)))"),
+]);
+
+export const loyaltyPolicies = pgTable("loyalty_policies", {
+  id: required("id").primaryKey(),
+  goal: integer("goal").notNull().default(10),
+  daily: integer("daily").notNull().default(1),
+  minimum: amount("minimum").default(1),
+  reward: text("reward").references(() => rewardVersions.id),
+}, () => [rule("stamp_terms", "goal>0 AND daily>0 AND minimum>=0")]);
+
+const policy = () => required("policy").references(() => loyaltyPolicies.id);
+export const tierVersions = pgTable("tier_versions", {
+  id: required("id").primaryKey(), policy: policy(),
+  rank: integer("rank").notNull(), threshold: amount("threshold"), bps: integer("bps").notNull(),
+}, t => [
+  unique().on(t.policy, t.rank), unique().on(t.policy, t.threshold),
+  rule("tier_terms", "threshold>=0 AND rank>=0 AND (rank=0)=(threshold=0) AND bps BETWEEN 0 AND 10000"),
+]);
+
+export const clubSettings = pgTable("club_settings", {
+  id: integer("id").primaryKey(), revision: revision(), policy: policy(),
+}, () => [rule("single_club", "id=1 AND revision>0")]);
+
+export const visitPolicies = pgTable("visit_policies", {
+  visitId: visit().primaryKey(), policy: policy(),
+});
+
+const totals = () => ({
+  gross: amount("gross"), eligible: amount("eligible"), discount: amount("discount"), net: amount("net"),
+});
+const balanced = "gross BETWEEN 0 AND 9007199254740991 AND eligible BETWEEN 0 AND gross AND discount BETWEEN 0 AND eligible AND net=gross-discount";
+export const visitSettlements = pgTable("visit_settlements", {
+  visitId: visit().primaryKey(),
+  commandId: required("command_id").unique().references(() => commandReceipts.id),
+  revision: amount("revision"), billRevision: amount("bill_revision"),
+  memberId: text("member_id"), paymentId: text("payment_id").unique(),
+  kind: required("kind"), createdAt: amount("created_at"),
+  zone: required("zone"), localDate: date("local_date").notNull(),
+  policy: policy(), tier: text("tier").references(() => tierVersions.id),
+  award: text("award"), tender: amount("tender"), unresolved: amount("unresolved"), ...totals(),
+}, t => [
+  foreignKey({ columns: [t.visitId,t.memberId], foreignColumns: [visitMembers.visitId,visitMembers.memberId] }),
+  foreignKey({ columns: [t.visitId,t.paymentId], foreignColumns: [payments.visitId,payments.id] }),
+  rule("bill_balance", balanced + " AND num_nonnulls(tier,award)=CASE WHEN discount>0 THEN 1 ELSE 0 END AND (discount=0 OR member_id IS NOT NULL)"),
+  rule("bill_outcome", "(payment_id IS NOT NULL)=(kind='paid') AND tender=CASE WHEN kind='paid' THEN net ELSE 0 END " +
+    "AND unresolved=CASE WHEN kind='unpaid' THEN gross ELSE 0 END AND (" +
+    "(kind='paid' AND net>0) OR (kind IN ('zero','rejected') AND gross=0) OR " +
+    "(kind='discounted' AND net=0 AND gross>0) OR (kind='unpaid' AND gross>0 AND discount=0))"),
+]);
+
+export const settlementLines = pgTable("settlement_lines", {
+  visitId: required("visit_id").references(() => visitSettlements.visitId),
+  lineId: required("line_id").primaryKey(),
+  quantity: integer("quantity").notNull(), unit: amount("unit"),
+  selectedUnit: integer("selected_unit"), ...totals(),
+}, t => [
+  foreignKey({ columns:[t.visitId,t.lineId], foreignColumns:[dineInOrderItems.visitId,dineInOrderItems.id] }),
+  index("close_lines").on(t.visitId),
+  uniqueIndex("one_selected_unit").on(t.visitId).where(sql`${t.selectedUnit} IS NOT NULL`),
+  rule("line_balance", balanced + " AND quantity>0 AND gross=unit::numeric*quantity AND (selected_unit IS NULL OR selected_unit BETWEEN 1 AND quantity)"),
+]);
+
+const recipient = () => required("member_id").references(() => members.id);
+const origin = () => required("visit_id").references(() => visitSettlements.visitId);
+export const loyaltyEntries = pgTable("loyalty_entries", {
+  ...record(), visitId: origin(), memberId: recipient(), policy: policy(),
+  localDate: date("local_date").notNull(), spend: amount("spend"),
+  stamps: integer("stamps").notNull(), card: integer("card"),
+  reversal: text("reversal").unique().references(() => paymentReversals.id),
+  original: text("original").unique(), dayCount: integer("day_count").notNull(),
+}, t => [
+  uniqueIndex("one_credit").on(t.visitId).where(sql`${t.original} IS NULL`),
+  index("stamp_days").on(t.memberId,t.localDate), index("card_entries").on(t.memberId,t.card),
+  rule("credit_sign", "(original IS NULL)=(reversal IS NULL) AND (card IS NULL)=(stamps=0) AND " +
+    "((original IS NULL AND spend>0 AND stamps IN (0,1)) OR (original IS NOT NULL AND spend<0 AND stamps IN (-1,0)))"),
+]);
+
+export const tierEvents = pgTable("tier_events", {
+  ...record(), memberId: recipient(), entry: required("entry").references(() => loyaltyEntries.id),
+  tier: required("tier").references(() => tierVersions.id), revoked: text("revoked").unique(),
+}, t => [unique().on(t.entry,t.tier), index("member_rank").on(t.memberId)]);
+
+export const issuedRewards = pgTable("issued_rewards", {
+  ...record(), memberId: recipient(), visitId: origin().unique(),
+  reward: required("reward").references(() => rewardVersions.id),
+  card: integer("card").notNull(), generation: integer("generation").notNull(),
+  expiresAt: amount("expires_at"),
+}, t => [unique().on(t.memberId,t.card,t.generation), unique().on(t.memberId,t.id),
+  rule("grant_valid", "generation>0 AND card>0 AND expires_at>created_at")]);
+
+export const rewardEvents = pgTable("reward_events", {
+  ...record(), award: required("award").references(() => issuedRewards.id),
+  visitId: origin(), action: required("action"),
+}, t => [unique().on(t.award,t.visitId,t.action),
+  rule("award_action", "action IN ('redeem','restore','void','expired','deficit')")]);

@@ -38,7 +38,10 @@ async function compatible() {
   const { ddl } = JSON.parse(readFileSync(`drizzle/${baseline}/snapshot.json`, "utf8"))
   for (const { name } of installed.slice(1)) {
     const { deltas } = JSON.parse(readFileSync(`drizzle/${name}/snapshot.json`, "utf8"))
-    for (const { op, row } of deltas) {
+    for (const { op, row, key } of deltas) {
+      // M04 extends the existing named recipient check with two member-only intents.
+      if (name === "20261225184611_settlement_loyalty" && op === "alter" &&
+          key === 'checks\u0000["public","mail_jobs","mail_recipient"]') continue
       if (op !== "create") return false
       ddl.push(row)
     }

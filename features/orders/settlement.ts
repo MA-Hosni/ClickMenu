@@ -35,6 +35,8 @@ export async function reviewSettlement(tx: DatabaseTransaction, tableId: string,
 // Never join payment amounts to ticket lines or follow today's table label.
 export type ClosedRow = {
   visitId: string; closedAt: string; tableId: string; label: string; outcome: "paid" | "zero" | "unpaid"
+  kind: "paid" | "unpaid" | "zero" | "rejected" | "discounted"
+  gross: string; discount: string; tender: string; reversed: string; zone: string
   method: string | null; paidAt: string | null; outstanding: string; collected: string; finalAmount: string
 }
 
@@ -42,11 +44,15 @@ export function closedSessions(filter: SQL) {
   return sql`
     SELECT v.id AS "visitId", v.closed_at AS "closedAt", o.table_id AS "tableId",
       o.table_label_snapshot AS label,
+      coalesce(s.kind,CASE WHEN v.state='exceptional' THEN 'unpaid' WHEN p.amount IS NULL THEN 'zero' ELSE 'paid' END) AS kind,
+      coalesce(s.zone,'Africa/Tunis') AS zone,
+      coalesce(s.gross,p.amount,v.unresolved_millimes,0)::text AS gross, coalesce(s.discount,0)::text AS discount,
+      coalesce(p.amount,0)::text AS tender, coalesce(p.amount-p.collected,0)::text AS reversed,
       CASE WHEN v.state='exceptional' THEN 'unpaid' WHEN p.amount IS NULL THEN 'zero' ELSE 'paid' END AS outcome,
       p.method, p.paid_at AS "paidAt", coalesce(v.unresolved_millimes,0)::text AS outstanding,
       CASE WHEN v.state='exceptional' THEN '0' ELSE coalesce(p.collected,0)::text END AS collected,
       coalesce(p.amount,v.unresolved_millimes,0)::text AS "finalAmount"
-    FROM table_visits v
+    FROM table_visits v LEFT JOIN visit_settlements s ON s.visit_id=v.id
     CROSS JOIN LATERAL (
       SELECT table_id, table_label_snapshot FROM dine_in_orders
       WHERE visit_id=v.id ORDER BY created_at,id LIMIT 1
@@ -63,6 +69,8 @@ export function closedSessions(filter: SQL) {
 export function closedSummary(row: ClosedRow) {
   return {
     ...row, closedAt: Number(row.closedAt), paidAt: row.paidAt === null ? null : Number(row.paidAt),
+    gross: checkedMillimes(row.gross), discount: checkedMillimes(row.discount),
+    tender: checkedMillimes(row.tender), reversed: checkedMillimes(row.reversed),
     outstanding: checkedMillimes(row.outstanding), collected: checkedMillimes(row.collected),
     finalAmount: checkedMillimes(row.finalAmount),
   }
