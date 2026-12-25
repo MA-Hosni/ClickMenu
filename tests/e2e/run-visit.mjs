@@ -78,6 +78,7 @@ async function seed() {
   catalog.revision = 1
   Object.assign(catalog.settings, {
     name: "Café Olive",
+    ...(process.argv.includes("--club") && { publicUrl: "https://olive.example/menu?table=5#menu" }),
     tagline: "",
     hours: "08:00 – 22:00",
     address: "Tunis",
@@ -297,7 +298,7 @@ try {
     signal.throwIfAborted()
     if (club) {
       stage = "Club authentication"
-      await club.verify(browser, baseURL, pool, table)
+      await club.verify(browser, baseURL, pool, table, password)
     } else if (capacity) {
       const { restaurantLoad } = await import("./restaurant-load.mjs")
       await restaurantLoad({
@@ -339,7 +340,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout)?|(?:run-)?visit)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

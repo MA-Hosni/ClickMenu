@@ -3,6 +3,7 @@ import { expect } from "@playwright/test"
 import { capture, digits, content } from "../support/smtp.mjs"
 import { verifyClubUI } from "./club-ui.mjs"
 import { logoutRaces } from "./club-logout.mjs"
+import { membershipQr } from "./club-qr.mjs"
 
 export async function clubFixture(key) {
   const sink = await capture()
@@ -10,7 +11,7 @@ export async function clubFixture(key) {
   return {
     env: { CLUB_SMTP_CAPTURE_PORT: sink.port, MEMBER_OTP_KEY: key(), CRON_SECRET: cron },
     close: sink.close,
-    async verify(browser, baseURL, pool, table) {
+    async verify(browser, baseURL, pool, table, password) {
       const page = await browser.newPage()
       await page.goto(baseURL + "/api/health/live")
       const call = (route, body) => page.evaluate(async ([route, body]) => {
@@ -38,6 +39,7 @@ export async function clubFixture(key) {
       assert.match(current.cache, /no-store/)
       assert.equal(current.data.member.email, profile.email)
       assert.equal(current.data.generation, challenge.data.generation)
+      await membershipQr(browser, baseURL, pool, password, cookie)
       await logoutRaces(browser, baseURL, pool, cookie, current.data)
       await call("logout", { generation: current.data.generation })
       assert.equal((await call("session")).data.member, null)

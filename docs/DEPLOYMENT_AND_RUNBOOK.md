@@ -189,6 +189,14 @@ With intake disabled, the customer checkout shows an unavailable state while men
 
 The application uses `S3_BUCKET` (default `uploads`). Existing metadata stores object keys only. Changing the bucket does not move existing objects. Keep it private; the app serves images through `/api/images/[id]` and never returns object keys or storage credentials. Do not configure bucket public access. Only server-side runtime environments need S3 credentials. `CRON_SECRET` is optional for manual administrator cleanup and required for the scheduled cleanup route; Vercel sends it as a Bearer token on scheduled requests.
 
+### Permanent Club invitation
+
+1. Sign in to administration, open restaurant Settings, save the public HTTPS address and confirm the saved restaurant name. Publish only intended changes since the catalog draft is shared. Open Club → Settings and check the link ends in /club on that public origin. Reload after edits made in another browser, preserving outstanding drafts first.
+2. Copy the link or download membership-qr.svg. Print the invitation on A4 portrait at 100%, with browser headers and footers disabled. Confirm a single page, legible name, intact border and clear white space on all sides of the square. Try grayscale with backgrounds off. Trim outside the border.
+3. Scan the screen, SVG and paper in normal counter lighting using the native camera on a physical phone. Check the displayed origin and exact /club path before opening. Test over cellular data. A loopback or .example fixture cannot serve a phone.
+4. Open signed out and check the invitation and language. Scan again in a browser with an active membership session and confirm your own card. Verify no table is assigned, no order or visit appears and an existing table tab retains its original cart. Repeat for all three printed languages.
+5. Table codes are separate ordering credentials. Keep control of the printed domain and its HTTPS certificate. On domain change replace printed signs and distributed SVGs. Existing copies continue pointing at the old domain. Rollback to M02-A removes management and leaves the existing public /club route intact.
+
 ### Club local capture
 
 Use Node 26, Docker Desktop in Linux container mode, a local Docker context and a fresh PowerShell terminal. Run from the reviewed checkout after fetching the PR commit. Use only synthetic identities. The commands export tracked files without personal .env files and bind both services to loopback. Stop if a command fails or a port or container name is already in use. Do not substitute an existing application database.

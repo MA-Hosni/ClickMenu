@@ -1,4 +1,14 @@
-# Start here | ClickMenu V3-M02-A
+# Start here | ClickMenu V3-M02-B
+
+## M02-B handoff
+
+[PR #92](https://github.com/MA-Hosni/ClickMenu/pull/92) merged at a374f65135f3a923f5f372038892e2b15d342446. [Main CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51749787321) passed. Club → Settings at /admin/club now displays the saved restaurant invitation, copies the public link, downloads SVG and prints the sign. [QR contract](ARCHITECTURE.md#permanent-membership-qr) and [acceptance evidence](TEST_MATRIX.md#m02-b-coverage) cover R2, R15 and U2. The frozen M02-A storefront and authentication are unchanged.
+
+Windows verification used Node 26, local Chrome, disposable PostgreSQL 17 and loopback SMTP. Type checking, lint, 628 unit tests, production build and audit, complete Club E2E, app health and 13 independent optical checks passed. The full checkout run passed 505 cases on the earlier M02-B snapshot. The 28-case focused rerun included the additional generation race test. PostgreSQL suites, smoke and continuous visit passed before final UI polish. No hosted access or physical scan.
+
+Before distributing signs, complete the [phone and printer checks](../DEPLOYMENT_AND_RUNBOOK.md#permanent-club-invitation). After owner review, merge and separate authorization, verify main and begin M03 visit association. No commercial projections, cashier lookup, visit credits or loyalty operations ship in M02-B.
+
+## Historical M02-A starting point
 
 [PR #91](https://github.com/MA-Hosni/ClickMenu/pull/91) merged into main at 29fd4e44c6dedef313ca77a2dde6557dbb5992b0, identical tree to 093b378. [Main CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51685792892) passed. The owner reported receiving the three localized Gmail smoke messages before this milestone. M02-A used isolated SMTP only.
 
@@ -28,7 +38,7 @@ Windows and Node 26.13.1. TypeScript, lint, 626 unit tests, production build and
 
 The separate checkout run passed 504/504 in 15 minutes. Verified the menu, storefront dictionary, proxy and route privacy files against the tested snapshot. The real Next Club run exercised final Club sources independently. Chrome covered four views across all eight widths and three languages. Inspected screenshots, intermediate frames and two recordings. The local review archive stays outside Git. Live devices, screen readers and commercial data remain separate gates.
 
-## Next action after owner approval and merge
+## Historical M02-A next action
 
 Verify M02-A merged and main CI green. Begin M02-B with the permanent public membership URL and shared QR generation, admin display, download and print. Test that the QR grants no ordering authority. M02-C connects private projections after the commercial dependencies are available. No merge automation.
 

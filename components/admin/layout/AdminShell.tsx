@@ -9,7 +9,7 @@ import AdminHeader from "./AdminHeader"
 import AdminPageContent from "./AdminPageContent"
 import "./admin-shell.css"
 import AdminSidebar from "./AdminSidebar"
-const sections = ["menu", "categories", "orders", "restaurant", "tables", "history"] as const
+const sections = ["menu", "categories", "orders", "restaurant", "tables", "history", "club"] as const
 type AdminSection = (typeof sections)[number]
 
 export default function AdminShell({
@@ -49,9 +49,10 @@ export default function AdminShell({
           <SessionSync
             realtime={realtime}
             orders={section === "orders"}
-            hideRefresh={section === "history" || section === "restaurant"}
+            hideRefresh={section === "history" || section === "restaurant" || section === "club"}
             menu={
               section === "restaurant" ||
+              section === "club" ||
               section === "history" ||
               section === "menu" ||
               section === "categories"

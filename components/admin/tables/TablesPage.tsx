@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Check, Copy, X } from "lucide-react";
+import { downloadQrSvg } from "@/lib/qr-svg";
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/tabs";
@@ -50,12 +51,7 @@ function Management() {
 
   function downloadQr() {
     if (!currentQrSvg || !selectedQr) return;
-    const objectUrl = URL.createObjectURL(new Blob([currentQrSvg], { type: "image/svg+xml;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = objectUrl;
-    link.download = `${selectedQr.label.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "table"}-qr.svg`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    downloadQrSvg(currentQrSvg, `${selectedQr.label.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "table"}-qr.svg`);
   }
   async function copyQrUrl() {
     if (!selectedQr) return;

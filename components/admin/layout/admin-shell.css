@@ -40,6 +40,9 @@ html:has(.admin-shell[data-sidebar]) {
   text-align: center;
 }
 @media (max-width: 1023px) {
+  .admin-sidebar nav:lang(en) a[href$="/restaurant"] {
+    flex-grow: 3;
+  }
   .admin-sidebar nav:lang(fr) a:is([href$="/orders"], [href$="/restaurant"]) {
     flex-grow: 4;
   }

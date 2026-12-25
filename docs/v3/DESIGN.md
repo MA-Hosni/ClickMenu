@@ -2,6 +2,10 @@
 
 R16 is a commercial release gate beginning in M02. The owner requires a premium restaurant card, a coherent public and personal experience, accessibility and visual verification. The following reference evidence informs original implementation choices. Exact dimensions, motion timings and composition are engineering recommendations to validate in-browser.
 
+## M02-B counter invitation
+
+Use the administrator language for the sign and keep the destination identical in every language. The saved name, display typography, fine cut border and centered invitation frame a white QR with four clear modules on every side. Browser print isolates the same sign at up to 145 mm wide on portrait A4. The QR is 76 mm wide on A4. Dark ink remains legible with backgrounds off. Never overlay the code with branding. No unpublished benefits belong on the sign.
+
 ## M02-A browser implementation
 
 [Club](../../components/customer/club/Club.tsx) serves the invitation, three steps, native FAQ disclosures and final invitation in EN, FR and AR. The first viewport stays stacked through tablet widths. At 1024px the heading, actions and artwork occupy separate grid tracks. Club uses the storefront fonts, theme, olive branch and locale. The two rear materials are anonymous samples with no implied entitlements.
