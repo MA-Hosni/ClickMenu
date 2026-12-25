@@ -42,6 +42,18 @@ export async function visit({
         ? { width: 1280, height: 900 }
         : { width: 390, height: 844 },
     })
+    // In the restart rehearsal only, preserve Next's startup handshake but
+    // prevent dev hot reloads from navigating the cashier or customer tabs.
+    if (association?.disable) {
+      await context.routeWebSocket(url => url.pathname === "/_next/hmr", socket => {
+        const server = socket.connectToServer()
+        server.onClose(() => {})
+        server.onMessage(message => {
+          if (typeof message === "string" && JSON.parse(message).type === "built") return
+          socket.send(message)
+        })
+      })
+    }
     await context.route("**/*", (route) =>
       new URL(route.request().url()).origin === baseURL
         ? route.continue()
