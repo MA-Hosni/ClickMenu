@@ -15,7 +15,8 @@ export function Outcome({ record }: { record: Session }) {
             : "block font-semibold text-admin-accent"
         }
       >
-        {record.reversed ? t.settlement.reversed : record.kind === "discounted" || record.kind === "rejected" ? t.settlement[record.kind] : t.history[record.outcome]}
+        {record.reversed ? t.settlement.reversed : record.kind === "rejected" ? t.settlement.rejected :
+          t.history[record.kind === "discounted" ? "discounted" : record.outcome]}
       </span>
       {payment && <span className="text-sm text-admin-muted">{t.settlement[payment]}</span>}
     </span>

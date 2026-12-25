@@ -19,8 +19,9 @@ export async function closedHistory(tx: DatabaseTransaction, params: URLSearchPa
   const custom = params.has("from") || params.has("to")
   const period = params.get("period") ?? "today"
   if ((custom && params.has("period")) || !["today", "yesterday"].includes(period)) invalid()
-  const { rows: [clock] } = await tx.execute<{ today: string }>(sql`
-    SELECT (to_timestamp(${Date.now()}::numeric/1000) AT TIME ZONE coalesce((SELECT timezone FROM restaurant_settings WHERE id=1),'Africa/Tunis'))::date::text AS today`)
+  const { rows: [clock] } = await tx.execute<{ today: string; zone: string }>(sql`
+    SELECT zone,(to_timestamp(${Date.now()}::numeric/1000) AT TIME ZONE zone)::date::text AS today
+    FROM (SELECT coalesce((SELECT timezone FROM restaurant_settings WHERE id=1),'Africa/Tunis') AS zone) z`)
   const today = clock.today
   // Subtract a calendar day from the local date, not 24 hours from the instant.
   const day = period === "today" ? today : new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
@@ -42,5 +43,5 @@ export async function closedHistory(tx: DatabaseTransaction, params: URLSearchPa
   `)
   const sessions = rows.slice(0, page.limit).map(closedSummary)
   const last = sessions.at(-1)
-  return { from, to, sessions, nextCursor: last && rows.length > page.limit ? page.encode(last.visitId, last.closedAt) : null }
+  return { from, to, zone:clock.zone, sessions, nextCursor: last && rows.length > page.limit ? page.encode(last.visitId, last.closedAt) : null }
 }

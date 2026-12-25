@@ -68,7 +68,16 @@ export async function checkLoyalty(config) {
     await assert.rejects(reverse("second"),{code:"23505"})
     for (let i=2;i<=9;i++) await q(sale("day"+i,1,"2027-01-0"+i))
     assert.equal((await balance()).stamps,9)
+    for (const stage of ["issued_rewards","mail_jobs"]) {
+      await q("CREATE TRIGGER failure BEFORE INSERT ON "+stage+" FOR EACH ROW EXECUTE FUNCTION preserve_history()")
+      try {
+        await assert.rejects(q(sale("ten",1,"2027-01-10")),/immutable history/)
+        assert.equal((await balance()).stamps,9)
+        assert.equal((await row("SELECT count(*)::int n FROM payments WHERE id='ten'")).n,0)
+      } finally {await q("DROP TRIGGER failure ON "+stage)}
+    }
     await q(sale("ten",1,"2027-01-10"))
+    assert.equal((await row("SELECT expires_at FROM issued_rewards WHERE visit_id='ten'")).expires_at,String(Date.parse("2027-02-08T23:00Z")))
     assert.equal((await row("SELECT count(*)::int n FROM issued_rewards")).n,1)
     await q(sale("eleven",1,"2027-01-11"))
     assert.equal((await balance()).stamps,10)
@@ -79,7 +88,10 @@ export async function checkLoyalty(config) {
     assert.equal((await row("SELECT action FROM reward_events")).action,"void")
     await q(sale("again",1,"2027-01-14"))
     assert.equal((await row("SELECT max(generation) n FROM issued_rewards")).n,2)
+    await assert.rejects(q(sale("fake",1000,"2027-01-15",{tier:"silverb",discount:50})),/tier not earned/)
+    await assert.rejects(q("UPDATE table_visits SET closed_at=closed_at+1 WHERE id='again'"))
     const spent = (await row("SELECT id FROM issued_rewards WHERE visit_id='thirteen'")).id
+    await assert.rejects(q(sale("wrong",15001,"2027-01-15",{award:spent,discount:14999})),/award unavailable/)
     await q(sale("use",15001,"2027-01-15",{award:spent,discount:15000}))
     await reverse("twelve","2027-01-16")
     assert.equal((await row("SELECT action FROM reward_events WHERE visit_id='twelve'")).action,"deficit")

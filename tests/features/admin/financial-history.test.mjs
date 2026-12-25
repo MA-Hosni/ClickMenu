@@ -30,6 +30,12 @@ test("Tunis day rollover covers leap, month and year changes", () => {
   }
 })
 
+test("History refreshes at the configured local midnight", () => {
+  const at = Date.parse("2027-01-01T04:59:48Z")
+  const delay = nextDayDelay(at,"America/New_York")
+  assert.ok(delay >= 12000 && delay <= 13000)
+})
+
 const row = {
   visitId: "z",
   tableId: "a",

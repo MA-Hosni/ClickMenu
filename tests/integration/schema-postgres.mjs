@@ -96,7 +96,7 @@ async function rehearse(database) {
     const directories = readdirSync(config.migrationsFolder, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name).sort();
-    assert.deepEqual(directories, ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members", directories[3]]);
+    assert.deepEqual(directories, ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members", "20261225184611_settlement_loyalty"]);
     assert.match(directories[3], /^\d{14}_settlement_loyalty$/);
     if (database === "incompatible") {
       await query("CREATE TABLE unrelated(id integer); INSERT INTO unrelated VALUES (7)");
@@ -143,8 +143,8 @@ async function rehearse(database) {
         { proname:"earn_visit", n:1, enabled:true, deferred:false },
         { proname:"guard_close", n:7, enabled:true, deferred:false },
         { proname:"pin_visit_policy", n:1, enabled:true, deferred:false },
-        { proname:"preserve_history", n:25, enabled:true, deferred:false },
-        { proname:"prove_settlement", n:1, enabled:true, deferred:true },
+        { proname:"preserve_history", n:26, enabled:true, deferred:false },
+        { proname:"prove_settlement", n:2, enabled:true, deferred:true },
         { proname:"validate_schedule", n:1, enabled:true, deferred:false },
       ]),
       { proname: "verify_hold", n: 2, enabled: true, deferred: true },

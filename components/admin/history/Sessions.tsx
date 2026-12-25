@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { RefreshCw, SlidersHorizontal, ChevronRight } from "lucide-react"
 import { useAdminCopy } from "@/features/admin/i18n/admin-copy"
 import {
@@ -7,7 +7,7 @@ import {
   historyQuery,
   nextDayDelay,
   today,
-  tunisDay,
+  localDay,
   type HistoryPage,
   type Session,
 } from "@/features/admin/financial-history"
@@ -29,22 +29,21 @@ const field =
   "min-h-11 w-full min-w-0 max-w-full rounded-md border border-admin-control bg-admin-surface px-2 text-base text-admin-ink sm:text-sm"
 const group = "grid min-w-0 gap-1 text-sm text-admin-muted"
 
-function useDayChange(relative: boolean) {
-  const [version, setVersion] = useState(0)
+function useDayChange(relative: boolean, zone: string | undefined, refresh: () => void) {
   useEffect(() => {
     if (!relative) return
-    let day = tunisDay(Date.now())
+    let day = localDay(Date.now(),zone)
     let timer: number
     function check() {
       clearTimeout(timer)
       if (document.hidden) return
       const now = Date.now(),
-        next = tunisDay(now)
+        next = localDay(now,zone)
       if (next !== day) {
         day = next
-        setVersion((n) => n + 1)
+        refresh()
       }
-      timer = window.setTimeout(check, nextDayDelay(now))
+      timer = window.setTimeout(check, nextDayDelay(now,zone))
     }
     check()
     document.addEventListener("visibilitychange", check)
@@ -56,8 +55,7 @@ function useDayChange(relative: boolean) {
       window.removeEventListener("pageshow", check)
       window.removeEventListener("focus", check)
     }
-  }, [relative])
-  return version
+  }, [relative,zone,refresh])
 }
 
 export default function Sessions({ read }: { read: Read }) {
@@ -68,7 +66,7 @@ export default function Sessions({ read }: { read: Read }) {
   const [invalid, setInvalid] = useState(false)
   const [version, refresh] = useState(0)
   const [expanded, expand] = useState(false)
-  const day = useDayChange(filters.period !== "custom")
+  const reload = useCallback(() => refresh(n => n+1),[])
   const tables = usePage(read, "/api/admin/tables", directory)
   const query = historyQuery(filters)
   const table = tables.data?.tables.find((row) => row.id === filters.tableId)
@@ -207,11 +205,11 @@ export default function Sessions({ read }: { read: Read }) {
       )}
       {query && (
         <Ledger
-          key={JSON.stringify([query, day, version])}
+          key={JSON.stringify([query, version])}
           read={read}
           query={query}
           filtered={active}
-          refresh={() => refresh((n) => n + 1)}
+          refresh={reload}
         />
       )}
     </>
@@ -235,6 +233,7 @@ function Ledger({
   const url = "/api/admin/history?" + query
   const state = usePage<HistoryPage>(read, url, appendHistory)
   const { data } = state
+  useDayChange(query.startsWith("period="),data?.zone,refresh)
   const [selected, select] = useState<Session>()
   const opener = useRef<HTMLButtonElement>(null)
   return (
@@ -246,7 +245,7 @@ function Ledger({
               {time.day(data.from)}
               {data.to !== data.from && " – " + time.day(data.to)}
             </bdi>{" "}
-            · {h.zone}
+            · {data.zone && data.zone !== "Africa/Tunis" ? data.zone : h.zone}
           </span>
           <Button
             variant="unstyled"

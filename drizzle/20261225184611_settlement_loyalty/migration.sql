@@ -255,8 +255,15 @@ BEGIN
 END $$;
 --> statement-breakpoint
 CREATE FUNCTION prove_settlement() RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE s visit_settlements%ROWTYPE := NEW;
+DECLARE s visit_settlements%ROWTYPE;
 BEGIN
+  IF TG_TABLE_NAME='command_receipts' THEN
+    IF NOT EXISTS (SELECT FROM visit_settlements WHERE command_id=NEW.id AND visit_id=NEW.resource_id) THEN
+      RAISE EXCEPTION 'missing settlement' USING ERRCODE='23514';
+    END IF;
+    RETURN NULL;
+  END IF;
+  s:=NEW;
   IF NOT EXISTS (SELECT FROM table_visits v JOIN command_receipts c ON c.id=s.command_id
       JOIN visit_policies vp ON vp.visit_id=v.id AND vp.policy=s.policy
       WHERE v.id=s.visit_id AND v.closed_at=s.created_at AND v.revision=s.revision+1 AND v.bill_revision=s.bill_revision+1
@@ -265,7 +272,10 @@ BEGIN
     OR EXISTS (SELECT FROM visit_tables WHERE visit_id=s.visit_id AND released_at IS NULL)
     OR s.local_date<>(to_timestamp(s.created_at/1000.0) AT TIME ZONE s.zone)::date
     OR s.member_id IS DISTINCT FROM (SELECT member_id FROM visit_members WHERE visit_id=s.visit_id)
+    OR NOT EXISTS (SELECT FROM visit_tables WHERE visit_id=s.visit_id AND released_at=s.created_at)
     OR NOT EXISTS (SELECT FROM dine_in_orders WHERE visit_id=s.visit_id)
+    OR EXISTS (SELECT FROM dine_in_orders o WHERE o.visit_id=s.visit_id AND o.total_millimes IS DISTINCT FROM
+      (SELECT sum(line_subtotal_millimes) FROM dine_in_order_items WHERE order_id=o.id))
     OR (s.kind='rejected') IS DISTINCT FROM (SELECT bool_and(status='rejected') FROM dine_in_orders WHERE visit_id=s.visit_id)
     OR EXISTS (SELECT FROM dine_in_orders o LEFT JOIN dine_in_order_items i ON i.order_id=o.id
       LEFT JOIN settlement_lines l ON l.line_id=i.id
@@ -279,11 +289,21 @@ BEGIN
        IS DISTINCT FROM ROW(s.gross::numeric,s.eligible::numeric,s.discount::numeric,s.net::numeric)
     OR (SELECT count(*) FROM payments WHERE visit_id=s.visit_id)<>num_nonnulls(s.payment_id)
     OR (s.payment_id IS NOT NULL AND (NOT EXISTS (SELECT FROM payments WHERE id=s.payment_id AND command_id=s.command_id
+      AND item_count=(SELECT count(*) FROM settlement_lines WHERE visit_id=s.visit_id)
       AND amount_millimes=s.tender AND bill_revision=s.bill_revision AND created_at=s.created_at)
       OR EXISTS (SELECT FROM settlement_lines l LEFT JOIN payment_items p ON p.payment_id=s.payment_id AND p.line_id=l.line_id
         WHERE l.visit_id=s.visit_id AND (p.quantity,p.unit_millimes,p.total_millimes) IS DISTINCT FROM (l.quantity,l.unit,l.gross))))
     OR (s.tier IS NOT NULL AND NOT EXISTS (SELECT FROM tier_versions WHERE id=s.tier AND policy=s.policy
       AND s.eligible=s.gross AND s.discount=floor(s.gross::numeric*bps/10000)))
+    OR (EXISTS (SELECT FROM settlement_lines WHERE visit_id=s.visit_id
+      AND (selected_unit IS NOT NULL OR eligible<>gross)))
+    OR (s.discount>0 AND EXISTS (
+      WITH shares AS (
+        SELECT line_id,discount,floor(gross::numeric*s.discount/s.gross) AS base,
+          row_number() OVER (ORDER BY mod(gross::numeric*s.discount,s.gross) DESC,line_id COLLATE "C") AS ordinal
+        FROM settlement_lines WHERE visit_id=s.visit_id
+      )
+      SELECT FROM shares WHERE discount<>base+(ordinal<=s.discount-(SELECT sum(base) FROM shares))::int))
     OR (s.award IS NOT NULL AND NOT EXISTS (SELECT FROM reward_events WHERE visit_id=s.visit_id AND award=s.award AND action='redeem'))
     OR (s.member_id IS NOT NULL AND s.tender>0 AND NOT EXISTS (SELECT FROM loyalty_entries
         WHERE visit_id=s.visit_id AND member_id=s.member_id AND spend=s.tender))
@@ -294,6 +314,12 @@ END $$;
 CREATE CONSTRAINT TRIGGER settlement_proof AFTER INSERT ON visit_settlements
  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION prove_settlement();
 
+--> statement-breakpoint
+CREATE CONSTRAINT TRIGGER command_proof AFTER INSERT ON command_receipts
+ DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.operation='staff.settle') EXECUTE FUNCTION prove_settlement();
+--> statement-breakpoint
+CREATE TRIGGER seal_visit BEFORE UPDATE OF closed_at,revision,bill_revision,unresolved_millimes,reason,closure_kind,ordering_gate
+ ON table_visits FOR EACH ROW WHEN (OLD.closed_at IS NOT NULL) EXECUTE FUNCTION preserve_history();
 --> statement-breakpoint
 -- Serialize both spending and compensation on the same member, including SQL imports.
 CREATE FUNCTION member_rank(who text, before_ms bigint DEFAULT NULL) RETURNS integer LANGUAGE sql STABLE AS $$
@@ -339,11 +365,17 @@ BEGIN
      WHERE t.id=s.tier AND t.rank=member_rank(s.member_id,v.created_at) AND t.policy=s.policy)
  THEN RAISE EXCEPTION 'tier not earned' USING ERRCODE='23514'; END IF;
  IF s.award IS NOT NULL THEN
-   IF NOT EXISTS (SELECT FROM issued_rewards r JOIN table_visits v ON v.id=s.visit_id
+   -- M04 accepts only proven bill-wide allocations from an integrated writer.
+   -- A future dish writer must prove the submitted product, options and ordinal.
+   IF NOT EXISTS (SELECT FROM issued_rewards r JOIN reward_versions terms ON terms.id=r.reward
+      JOIN table_visits v ON v.id=s.visit_id
       WHERE r.id=s.award AND r.member_id=s.member_id AND r.visit_id<>s.visit_id AND r.created_at<v.created_at
+      AND s.eligible=s.gross AND s.gross>=terms.minimum AND terms.kind IN ('fixed','percent')
+      AND s.discount=least(s.gross,terms.maximum,CASE WHEN terms.kind='fixed' THEN terms.value
+        ELSE floor(s.gross::numeric*terms.value/10000) END)
       AND s.created_at<r.expires_at AND live_award(r.id)='available' FOR UPDATE OF r)
    THEN RAISE EXCEPTION 'award unavailable' USING ERRCODE='23514'; END IF;
-   INSERT INTO reward_events VALUES (gen_random_uuid(),s.created_at,s.award,s.visit_id,'redeem');
+   INSERT INTO reward_events(id,created_at,award,visit_id,action) VALUES (gen_random_uuid(),s.created_at,s.award,s.visit_id,'redeem');
  END IF;
  IF s.tender=0 THEN RETURN NULL; END IF;
  SELECT * INTO STRICT c FROM open_card(s.member_id,s.policy);
@@ -402,7 +434,7 @@ BEGIN
    ORDER BY generation DESC LIMIT 1 FOR UPDATE;
  IF FOUND THEN
    adjustment:=CASE WHEN live_award(r.id)='spent' THEN 'deficit' ELSE 'void' END;
-   INSERT INTO reward_events VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
+   INSERT INTO reward_events(id,created_at,award,visit_id,action) VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
    UPDATE mail_jobs SET status='failed',failure='interrupted',attempts=1,updated_at=NEW.created_at
      WHERE id=r.id AND status='queued' AND purpose='stamp';
  END IF;
@@ -410,7 +442,7 @@ BEGIN
    SELECT * INTO STRICT r FROM issued_rewards WHERE id=s.award FOR UPDATE;
    adjustment:=CASE WHEN EXISTS (SELECT FROM reward_events WHERE award=r.id AND action='deficit') THEN 'void'
      WHEN NEW.created_at<r.expires_at THEN 'restore' ELSE 'expired' END;
-   INSERT INTO reward_events VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
+   INSERT INTO reward_events(id,created_at,award,visit_id,action) VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
  END IF;
  RETURN NULL;
 END $$;

@@ -52,9 +52,12 @@ export async function recordClose(tx: Tx, priced: Awaited<ReturnType<typeof pric
     CASE WHEN (SELECT bool_and(status='rejected') FROM dine_in_orders WHERE visit_id=${visitId}) THEN 'rejected' ELSE ${kind} END,
     ${now},${zone},(to_timestamp(${now}::numeric/1000) AT TIME ZONE ${zone})::date,${terms.policy},${tier},
     ${paymentId ? bill.net : 0},${unpaid ? bill.gross : 0},${bill.gross},${bill.eligible},${bill.discount},${bill.net})`)
-  if (items.length) await tx.insert(settlementLines).values(bill.lines.map(({id,...line},i) => ({
+  const proof = bill.lines.map(({id,...line},i) => ({
     ...line, visitId, lineId:id, quantity:items[i].quantity, unit:items[i].unit,
-  })))
+  }))
+  // Keep proof batches below the PostgreSQL bind parameter ceiling.
+  for (let i = 0; i < proof.length; i += 500)
+    await tx.insert(settlementLines).values(proof.slice(i,i+500))
 }
 
 // Internal full correction only. The database also compensates authorized imports.
