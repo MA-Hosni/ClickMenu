@@ -206,6 +206,11 @@ export async function visit({
     headers: { origin: baseURL }, data: { status: "confirmed" },
   })
   assert.equal(retired.status(), 405)
+  if (process.argv.includes("--accounting")) {
+    assert.equal(association?.mode,"automatic")
+    const { accounting } = await import("./accounting.mjs")
+    return accounting({staff,customer,pool,shot,go,click,baseURL,step})
+  }
   step("Staff orders")
   await go(staff, "/admin/orders")
   await expect(button(staff, "Confirm order")).toBeVisible()

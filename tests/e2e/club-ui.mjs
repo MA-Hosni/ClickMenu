@@ -407,7 +407,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   for (const value of ["Ali", "Nour Ben-Ali", "نور Ben Salem", "M".repeat(120), "Anne-Sophie Delacroix de La Roche-sur-Yon"]) {
     await pool.query("UPDATE members SET full_name=$1 WHERE email=$2", [value, details.email])
     await page.reload()
-    await expect(page.locator("dd").first()).toHaveText(value)
+    await expect(page.locator("[data-club-profile] dd").first()).toHaveText(value)
     await layout(page)
     await expect(page.getByText("Show at the till")).toBeInViewport()
     if (value.length > 26) {
@@ -422,7 +422,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.reload()
   await expect(page.locator("h1")).toContainText(longName)
-  await expect(page.locator("dd").first()).toHaveText(longName)
+  await expect(page.locator("[data-club-profile] dd").first()).toHaveText(longName)
   assert.ok((await page.locator("h1").boundingBox()).height < 60)
   await layout(page)
   await shot(page, "long-name")

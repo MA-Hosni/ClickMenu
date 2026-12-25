@@ -283,7 +283,7 @@ function Ledger({
                     <bdi>{s.label}</bdi>
                   </span>
                   <span className="block text-[0.8125rem] tabular-nums text-admin-muted">
-                    <bdi>{time.stamp(s.closedAt)}</bdi>
+                    <bdi>{dates(language,s.zone).stamp(s.closedAt)}</bdi>
                   </span>
                 </span>
                 <Outcome record={s} />

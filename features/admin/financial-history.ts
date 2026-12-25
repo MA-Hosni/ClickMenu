@@ -55,10 +55,10 @@ export function historyQuery(filters: Filters) {
   return q.toString()
 }
 
-export function dates(language: Language) {
+export function dates(language: Language, timeZone = zone) {
   const locale = language + "-TN"
   const stamp = new Intl.DateTimeFormat(locale, {
-    timeZone: zone,
+    timeZone,
     year: "numeric",
     month: "short",
     day: "numeric",

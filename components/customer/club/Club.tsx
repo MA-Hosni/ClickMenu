@@ -134,7 +134,7 @@ function Portal({
       <section className={s.section}>
         <h2>{t.profile}</h2>
         <div>
-          <dl>
+          <dl data-club-profile="">
             {(["fullName", "email", "phone", "birthday", "since"] as const).map((key) => (
               <div key={key}>
                 <dt>{t[key]}</dt>

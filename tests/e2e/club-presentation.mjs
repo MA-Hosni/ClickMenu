@@ -98,7 +98,8 @@ export async function privateView(page, code, shot, label, bottom = false) {
         opaque(getComputedStyle(el, "::backdrop").backgroundColor) &&
         getComputedStyle(document.documentElement).overflow === "hidden" &&
         !el.getAnimations({ subtree: true }).length &&
-        [...document.querySelectorAll("dd")].slice(1).every((dd) => !el.innerText.includes(dd.innerText))
+        document.querySelectorAll("[data-club-profile] dd").length === 5 &&
+        [...document.querySelectorAll("[data-club-profile] dd")].slice(1).every((dd) => !el.innerText.includes(dd.innerText))
       )
     })
   )

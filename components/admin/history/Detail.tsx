@@ -59,7 +59,7 @@ function ReceiptView({ record, read }: { record: Session; read: Read }) {
   const state = usePage<Receipt>(read, path + "0", parse)
   const data = state.data
   const current = data ?? record
-  const time = dates(language)
+  const time = dates(language,current.zone)
   const body = useRef<HTMLDivElement>(null)
   const money = (value: number) => formatTndPrice(value, language)
   const navigate = (page: number) => {
