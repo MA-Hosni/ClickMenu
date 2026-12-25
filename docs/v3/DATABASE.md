@@ -1,5 +1,11 @@
 # PostgreSQL design and migration history
 
+## M03 visit membership
+
+[20261225092600_visit_members](../../drizzle/20261225092600_visit_members/migration.sql) follows the unchanged commercial and member migrations. There is no backfill. The visit primary key excludes a second recipient. The member FK points to a verified M01 identity. The unique visit/member pair supports dependent references and the history index orders by member, link time and visit. Only one origin is legal. Automatic rows reference the actual visit/order pair. Cashier rows reference the command receipt, deferred until commit because the staff command records its receipt after domain execution.
+
+The reviewed SQL adds deferral and binds the existing preserve_history trigger to updates and deletes. The migration guard checks these additions outside the generated snapshot. Eligibility, staff authority, session validity, active assignment and open/unpaid state are checked by the locked writers. No payment or journal columns change. Rehearse clean, populated, collision rollback, retry, repeat, trigger drift and generation drift with npm run test:integration:schema.
+
 ## Audited baseline
 
 [db/schema.ts](../../db/schema.ts) and [migration.sql](../../drizzle/20261218191950_commercial_baseline/migration.sql) must be reviewed together. The commercial baseline, introduced in 4eba1b1 (#78), replaces earlier pre-launch chains. This is repository history only. Hosted ledger and contents are unknown.

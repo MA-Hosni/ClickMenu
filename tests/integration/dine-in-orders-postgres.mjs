@@ -150,7 +150,7 @@ async function seed(catalog, token) {
     [JSON.stringify(catalog)],
   );
   await pool.query(
-    "INSERT INTO restaurant_tables (id, label, qr_token_hash, qr_status, created_at, updated_at) VALUES ('table-1', 'Table 1', $1, 'active', 1700000000000, 1700000000000)",
+    "INSERT INTO restaurant_tables (id, label, qr_token_hash, qr_status, created_at, updated_at) VALUES ('10000000-0000-4000-8000-000000000001', 'Table 1', $1, 'active', 1700000000000, 1700000000000)",
     [hashTableToken(token)],
   );
 }
@@ -350,6 +350,191 @@ try {
     submit: (body, key, charge = async () => {}) => raw.submit(body, key, charge, proof),
   };
 
+  const { bearer, sessionDigest } = requireTs("../../features/members/security.ts");
+  const token = bearer();
+  await pool.query(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+    VALUES ('member',1,'a@example.test','a@example.test','Test Member','123456','2000-01-01','en','ABCDEFGH',1)`);
+  await pool.query("INSERT INTO member_sessions(token_digest,member_id,created_at,expires_at) VALUES ($1,'member',$3,$2)", [sessionDigest(token),Date.now()+600000,Date.now()]);
+  const signed = { ...proof, cookie: cookie + "; __Host-cm-member=" + token };
+  const key = bearer();
+  const submit = (credentials, id = key) => raw.submit(request,id,async () => {},credentials);
+  const links = async () => (await pool.query("SELECT member_id,order_id FROM visit_members")).rows;
+  process.env.CLICKMENU_TEST_ASSOCIATION = "1";
+  await assert.rejects(submit(signed), e => e.message === "stale_revision");
+  assert.equal(await countOrders(),0);
+  const { checkoutAccount } = requireTs("../../features/orders/visit-member.ts");
+  signed.account = await persistence.withTransaction(tx => checkoutAccount(tx,signed));
+  assert.ok(signed.account);
+  const { identifyDineInOrderRequest } = requireTs("../../features/orders/order-domain.ts");
+  const { postDineInSubmission } = requireTs("../../features/storefront/dine-in-order.ts");
+  const payload = {...request, claim: signed.claim, account: signed.account};
+  const frozen = {payload, payloadJson: JSON.stringify(payload), idempotencyKey: key};
+  async function legacyRefusal() {
+    // c37cf5c removed only the claim before strict validation, ahead of replay.
+    const {claim, ...legacy} = JSON.parse(frozen.payloadJson);
+    assert.equal(claim, signed.claim);
+    assert.throws(() => identifyDineInOrderRequest(legacy, key), e => e.code === "invalid_request");
+    const result = await postDineInSubmission(frozen, async () =>
+      Response.json({code:"invalid_request"}, {status:400}));
+    assert.equal(result.error, "server");
+  }
+  await legacyRefusal();
+  assert.equal(await countOrders(),0);
+  delete process.env.CLICKMENU_TEST_ASSOCIATION;
+  await assert.rejects(submit(signed), e=>e.message==="stale_revision");
+  assert.equal(await countOrders(),0);
+  assert.deepEqual(await links(),[]);
+  assert.equal((await pool.query("SELECT id FROM table_visits")).rowCount,0);
+  process.env.CLICKMENU_TEST_ASSOCIATION="1";
+  await pool.query(`CREATE FUNCTION fail_link() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'rollback association'; END $$;
+    CREATE CONSTRAINT TRIGGER reject_link AFTER INSERT ON visit_members DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION fail_link()`);
+  await assert.rejects(submit(signed));
+  assert.equal(await countOrders(),0);
+  assert.deepEqual(await links(),[]);
+  await pool.query("DROP TRIGGER reject_link ON visit_members");
+  const linked = await submit(signed);
+  assert.deepEqual(await links(),[{member_id:"member",order_id:linked.orderId}]);
+  delete process.env.CLICKMENU_TEST_ASSOCIATION;
+  await legacyRefusal();
+  let recovered;
+  const retry = await postDineInSubmission(frozen, async (_, init) => {
+    const {claim, account, ...body} = JSON.parse(init.body);
+    recovered = await raw.submit(body, init.headers["idempotency-key"], async () => {}, {cookie, claim, account, secure:true});
+    const {orderId, trackingToken, status, createdAt} = recovered;
+    return Response.json({orderId, trackingToken, status, createdAt});
+  });
+  assert.equal(retry.receipt?.orderId,linked.orderId);
+  assert.equal(retry.receipt.trackingToken,linked.trackingToken);
+  assert.ok(recovered.replayed);
+  assert.equal(recovered.orderId,linked.orderId);
+  assert.equal(recovered.trackingToken,linked.trackingToken);
+  assert.equal(await countOrders(),1);
+  await assert.rejects(pool.query("DELETE FROM visit_members"));
+  await assert.rejects(pool.query("UPDATE visit_members SET linked_at=2"));
+  proof.claim = (await observe(cookie)).claim;
+  await submit(proof,bearer());
+  assert.deepEqual(await links(),[{member_id:"member",order_id:linked.orderId}]);
+  process.env.CLICKMENU_TEST_ASSOCIATION="1";
+  const secondToken = bearer();
+  await pool.query(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+    VALUES ('other',1,'b@example.test','b@example.test','Other Member','456789','2000-01-01','en','ABCDEFGJ',1)`);
+  await pool.query("INSERT INTO member_sessions(token_digest,member_id,created_at,expires_at) VALUES ($1,'other',$2,$3)", [sessionDigest(secondToken),Date.now(),Date.now()+600000]);
+  const swapped = {...proof,cookie:cookie+"; __Host-cm-member="+secondToken};
+  swapped.account = await persistence.withTransaction(tx => checkoutAccount(tx,swapped));
+  await submit(swapped,bearer());
+  assert.equal((await links())[0].member_id,"member");
+  await pool.query("TRUNCATE dine_in_orders CASCADE");
+  const guestKey = bearer();
+  await submit(proof,guestKey);
+  assert.ok((await submit({...proof,cookie:signed.cookie},guestKey)).replayed);
+  assert.deepEqual(await links(),[]);
+  const { reviewSettlement } = requireTs("../../features/orders/settlement.ts");
+  const review = () => persistence.withTransaction(tx => reviewSettlement(tx,"10000000-0000-4000-8000-000000000001",0));
+  assert.equal((await review()).membership,null);
+  signed.claim = proof.claim;
+  signed.account = await persistence.withTransaction(tx => checkoutAccount(tx,signed));
+  await submit(signed,bearer());
+  assert.equal((await links()).length,1);
+  delete process.env.CLICKMENU_TEST_ASSOCIATION;
+  assert.deepEqual((await review()).membership,{initials:"T… M…",suffix:"456"});
+  process.env.CLICKMENU_TEST_ASSOCIATION="1";
+  await pool.query("TRUNCATE dine_in_orders CASCADE");
+  await submit(proof,bearer());
+  const { cashierMember } = requireTs("../../features/orders/cashier-member.ts");
+  process.env.MEMBER_OTP_KEY = randomBytes(32).toString("base64");
+  const staffToken = randomBytes(32).toString("hex");
+  const staff = "tabletap_session="+staffToken;
+  await pool.query("INSERT INTO sessions(device_id,token_hash,credential_version,created_at,expires_at) VALUES ('staff',$1,1,$2,$3)",
+    [await requireTs("../../lib/crypto.ts").sha256(staffToken),Date.now(),Date.now()+600000]);
+  const {tableId,visitId,generation,expectedRevision,billRevision} = await review();
+  const target = {tableId,visitId,generation,expectedRevision,billRevision,code:"abcd efgh"};
+  await assert.rejects(cashierMember(null,null,target),e => e.status === 401);
+  const preview = await cashierMember(staff,null,target);
+  assert.deepEqual(Object.keys(preview).sort(),["initials","match","suffix"]);
+  assert.equal(preview.suffix,"456");
+  assert.deepEqual(await links(),[]);
+  const confirm = {...target,match:preview.match,confirmed:true};
+  // Hold a real row until pg_stat_activity proves that the command has reached it.
+  async function expireDuringWait(attempt, expected, reading = false) {
+    const expectedLinks = reading ? [{member_id:"member",order_id:null}] : [];
+    const blocker = await pool.connect();
+    const clock = Date.now;
+    let pending, assertionFailure, finished = false;
+    try {
+      await blocker.query("BEGIN");
+      await blocker.query(reading
+        ? "SELECT id FROM restaurant_tables FOR UPDATE"
+        : "SELECT id FROM members WHERE id='member' FOR UPDATE");
+      pending = assert.rejects(attempt(), error => error.status === expected).then(
+        () => { finished = true; },
+        error => { assertionFailure = error; finished = true; },
+      );
+      await waitUntil(async () => {
+        if (assertionFailure) throw assertionFailure;
+        assert.ok(!finished, "operation must reach the row lock before expiry");
+        return (await pool.query(
+          "SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+          [blocker.processID])).rowCount > 0;
+      }, "protected row wait");
+      Date.now = () => clock() + 700000;
+      await blocker.query("COMMIT");
+      await pending;
+      if (assertionFailure) throw assertionFailure;
+    } finally {
+      Date.now = clock;
+      try { await blocker.query("ROLLBACK"); }
+      finally {
+        blocker.release();
+        await pending;
+      }
+    }
+    assert.deepEqual(await links(),expectedLinks);
+    assert.equal(await countOrders(),1);
+  }
+  // An unexpected rejection before any lock must surface the assertion itself.
+  await assert.rejects(expireDuringWait(async () => {
+    throw Object.assign(Error("early command failure"), {status: 503});
+  }, 401), error => error.code === "ERR_ASSERTION" && error.message.includes("early command failure"));
+  await expireDuringWait(() => cashierMember(staff,bearer(),confirm),401);
+  await expireDuringWait(() => submit(signed,bearer()),409);
+  const confirmKey = bearer();
+  const result = await cashierMember(staff,confirmKey,confirm);
+  assert.deepEqual(await cashierMember(staff,confirmKey,confirm),result);
+  await assert.rejects(cashierMember(staff,confirmKey,{...confirm,code:"ABCDEFGJ"}),e => e.message === "idempotency_conflict");
+  await assert.rejects(cashierMember(staff,bearer(),confirm),e => e.status === 409);
+  assert.equal((await review()).membership.suffix,"456");
+  assert.deepEqual(await links(),[{member_id:"member",order_id:null}]);
+  delete process.env.CLICKMENU_TEST_ASSOCIATION;
+  assert.deepEqual((await review()).membership,{initials:"T… M…",suffix:"456"});
+  await assert.rejects(cashierMember(staff,null,target),e => e.status === 404);
+  await assert.rejects(cashierMember(staff,confirmKey,confirm),e => e.status === 404);
+  const { GET: settlement } = requireTs("../../app/api/admin/settlement/route.ts");
+  const readStaff = cookie => settlement(new Request("https://localhost/?tableId="+tableId,{headers:{cookie}}));
+  assert.equal((await readStaff("")).status,401);
+  // Rehearse a reader ahead of the required migration on this disposable database.
+  await pool.query("ALTER TABLE visit_members RENAME TO not_yet_available");
+  try {
+    const unavailable = await readStaff(staff);
+    assert.equal(unavailable.status,503);
+    assert.equal(unavailable.headers.has("x-settlement-key"),false);
+    assert.equal((await unavailable.json()).membership,undefined);
+  } finally {
+    await pool.query("ALTER TABLE not_yet_available RENAME TO visit_members");
+  }
+  const authorized = await readStaff(staff);
+  assert.equal(authorized.status,200);
+  assert.match(authorized.headers.get("cache-control"),/private, no-store/);
+  assert.deepEqual((await authorized.json()).membership,{initials:"T… M…",suffix:"456"});
+  await expireDuringWait(async () => {
+    const response = await readStaff(staff);
+    assert.equal(response.headers.has("x-settlement-key"),false);
+    assert.equal((await response.json()).membership,undefined);
+    if (!response.ok) throw Object.assign(Error("expired during read"),{status:response.status});
+  },401,true);
+  await pool.query("TRUNCATE dine_in_orders CASCADE");
+  pass("account changes require review, rollback and replay preserve immutable first and later round links");
   for (let attempt = 0; attempt < 20; attempt += 1) {
     await service.submit(request, randomBytes(32).toString("base64url"), (stableTableId) =>
       enforceLimit(rateLimitStore, "orderPerTable", `order:table:${stableTableId}`).then(() => undefined),
@@ -366,7 +551,7 @@ try {
   // Only in this disposable fixture. Reset dependent rows without disabling history triggers.
   const resetOrders = () => pool.query("TRUNCATE TABLE dine_in_orders CASCADE");
   await resetOrders();
-  await clearLimit(rateLimitStore, "orderPerTable", "order:table:table-1");
+  await clearLimit(rateLimitStore, "orderPerTable", "order:table:10000000-0000-4000-8000-000000000001");
   pass("PostgreSQL enforces the 20-order validated-table limit and keeps the failed 21st attempt charged");
 
   const sameKey = randomBytes(32).toString("base64url");
@@ -402,7 +587,7 @@ try {
   const initial = await service.submit(request, replayKey);
   const originalHash = hashTableToken(tableToken);
   const rotatedToken = randomBytes(32).toString("base64url");
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='inactive' WHERE id='table-1'", [hashTableToken(rotatedToken)]);
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='inactive' WHERE id='10000000-0000-4000-8000-000000000001'", [hashTableToken(rotatedToken)]);
   const changedCatalog = structuredClone(catalog);
   changedCatalog.revision = 2;
   changedCatalog.items[0].price += 300;
@@ -411,7 +596,7 @@ try {
     [JSON.stringify(changedCatalog)],
   );
   await assert.rejects(service.submit(request, replayKey), { status: 404 });
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='active' WHERE id='table-1'", [originalHash]);
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='active' WHERE id='10000000-0000-4000-8000-000000000001'", [originalHash]);
   const replay = await service.submit(request, replayKey);
   assert.equal(replay.replayed, true);
   assert.equal(replay.trackingToken, initial.trackingToken);
@@ -532,9 +717,9 @@ try {
   pass("PostgreSQL-backed customer lookup returns only status/reference/timestamp and rejects wrong or sequential IDs");
 
   const previousQrHash = hashTableToken(rotatedToken);
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='inactive' WHERE id='table-1'", [previousQrHash]);
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='inactive' WHERE id='10000000-0000-4000-8000-000000000001'", [previousQrHash]);
   assert.equal((await queryCustomerDineInTrackingStatus(listingDb, persistedReceipt.orderId, persistedReceipt.trackingToken)).status, "pending");
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='active' WHERE id='table-1'", [originalHash]);
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1, qr_status='active' WHERE id='10000000-0000-4000-8000-000000000001'", [originalHash]);
   pass("existing tracking capability remains valid after table QR rotation/deactivation");
 
   const sharedLockA = gate();
@@ -568,7 +753,7 @@ try {
     const marker = `order_lock_wait_${resource}_${randomUUID().replaceAll("-", "")}`;
     const updateSql = resource === "catalog"
       ? `UPDATE restaurant_catalogs SET revision=revision+1, price_reviewed_revision=NULL, price_reviewed_at=NULL WHERE id=1 /* ${marker} */`
-      : `UPDATE restaurant_tables SET qr_status='inactive' WHERE id='table-1' /* ${marker} */`;
+      : `UPDATE restaurant_tables SET qr_status='inactive' WHERE id='10000000-0000-4000-8000-000000000001' /* ${marker} */`;
     const updater = pool.query(updateSql);
     try {
       await waitUntil(async () => {
@@ -585,16 +770,16 @@ try {
     if (resource === "catalog") {
       await pool.query("UPDATE restaurant_catalogs SET payload=$1, revision=1, price_reviewed_revision=1, price_reviewed_at=1700000000000 WHERE id=1", [JSON.stringify(catalog)]);
     } else {
-      await pool.query("UPDATE restaurant_tables SET qr_status='active' WHERE id='table-1'");
+      await pool.query("UPDATE restaurant_tables SET qr_status='active' WHERE id='10000000-0000-4000-8000-000000000001'");
     }
     pass(`${resource} update waits for an active order transaction holding FOR SHARE`);
   }
 
   const updateFirstOldTokenKey = randomBytes(32).toString("base64url");
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1 WHERE id='table-1'", [hashTableToken(rotatedToken)]);
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1 WHERE id='10000000-0000-4000-8000-000000000001'", [hashTableToken(rotatedToken)]);
   await assert.rejects(service.submit(request, updateFirstOldTokenKey), { status: 404 });
   await assertOrderAbsent(updateFirstOldTokenKey, "An update committed first must make the old token unusable.");
-  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1 WHERE id='table-1'", [originalHash]);
+  await pool.query("UPDATE restaurant_tables SET qr_token_hash=$1 WHERE id='10000000-0000-4000-8000-000000000001'", [originalHash]);
   pass("a committed QR rotation is observed and stale-token order creation is rejected");
 
   const updateFirstCatalogKey = randomBytes(32).toString("base64url");
@@ -825,7 +1010,7 @@ try {
         `
         INSERT INTO dine_in_orders (id, tracking_token_hash, request_hash, idempotency_key_hash,
           table_id, table_label_snapshot, status, subtotal_millimes, total_millimes, created_at, updated_at)
-        VALUES ($1,$2,$3,$4,'table-1',$5,$6,1000,1000,$7,$7)
+        VALUES ($1,$2,$3,$4,'10000000-0000-4000-8000-000000000001',$5,$6,1000,1000,$7,$7)
       `,
         [
           orderIds[index],
@@ -890,7 +1075,7 @@ try {
         id, tracking_token_hash, request_hash, idempotency_key_hash, table_id,
         table_label_snapshot, status, subtotal_millimes, total_millimes,
         created_at, updated_at
-      ) VALUES ($1,$2,$3,$4,'table-1','Dashboard fixture',$5,$6,$6,$7,$7)
+      ) VALUES ($1,$2,$3,$4,'10000000-0000-4000-8000-000000000001','Dashboard fixture',$5,$6,$6,$7,$7)
     `, [id, digest, String(9 - index).repeat(64), String(2 + index).repeat(64), status, amount, dashboardTime]);
   }
   const dashboardSummary = await queryDineInOrderDashboardSummary(listingDb);
@@ -916,8 +1101,8 @@ try {
   await pool.query(`
     INSERT INTO dine_in_orders (id, tracking_token_hash, request_hash, idempotency_key_hash, table_id, table_label_snapshot, status, subtotal_millimes, total_millimes, created_at, updated_at)
     VALUES
-      ('20000000-0000-4000-8000-000000000008', $1, $2, $3, 'table-1', 'Boundary', 'completed', 7100, 7100, $4, $4),
-      ('20000000-0000-4000-8000-000000000009', $5, $6, $7, 'table-1', 'Boundary', 'completed', 9100, 9100, $8, $8)
+      ('20000000-0000-4000-8000-000000000008', $1, $2, $3, '10000000-0000-4000-8000-000000000001', 'Boundary', 'completed', 7100, 7100, $4, $4),
+      ('20000000-0000-4000-8000-000000000009', $5, $6, $7, '10000000-0000-4000-8000-000000000001', 'Boundary', 'completed', 9100, 9100, $8, $8)
   `, [boundaryDigest(1), boundaryDigest(2), boundaryDigest(3), tunisBoundary.rows[0].today_late,
     boundaryDigest(4), boundaryDigest(5), boundaryDigest(6), tunisBoundary.rows[0].tomorrow_early]);
   const boundarySummary = await queryDineInOrderDashboardSummary(listingDb);
@@ -937,7 +1122,7 @@ try {
         id, tracking_token_hash, request_hash, idempotency_key_hash, table_id,
         table_label_snapshot, status, subtotal_millimes, total_millimes,
         customer_name, created_at, updated_at
-      ) VALUES ($1,$2,$3,$4,'table-1','History fixture',$5,1234,1234,'Fixture guest',$6::bigint,$6::bigint)
+      ) VALUES ($1,$2,$3,$4,'10000000-0000-4000-8000-000000000001','History fixture',$5,1234,1234,'Fixture guest',$6::bigint,$6::bigint)
     `, [id, digest, String(9 - index).repeat(64), String(5 + index).repeat(64), ["completed", "pending", "preparing", "cancelled"][index], listingTime]);
   }
 
@@ -972,7 +1157,7 @@ try {
       id, tracking_token_hash, request_hash, idempotency_key_hash, table_id,
       table_label_snapshot, status, subtotal_millimes, total_millimes,
       customer_name, customer_notes, created_at, updated_at
-    ) VALUES ($1,$2,$3,$4,'table-1','Historical table','confirmed',$5::bigint,$5::bigint,
+    ) VALUES ($1,$2,$3,$4,'10000000-0000-4000-8000-000000000001','Historical table','confirmed',$5::bigint,$5::bigint,
       'Snapshot guest','Historical note',1700000000000,1700000000000)
   `, [detailOrderId, ...detailDigests, exactSubtotal]);
   await pool.query(`

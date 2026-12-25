@@ -6,6 +6,7 @@ import { hashTableToken } from "../../../../features/tables/table-operations"
 import { hashIdempotencyKey } from "../../../../features/orders/crypto"
 import { readBill } from "../../../../features/orders/session"
 import { orderingState } from "../../../../features/admin/operations/ordering"
+import { checkoutAccount } from "../../../../features/orders/visit-member"
 import { lockSeat, observeSeat, visitTag } from "../../../../features/orders/ownership"
 
 export async function POST(request: Request) {
@@ -40,13 +41,16 @@ export async function POST(request: Request) {
       const seat = await lockSeat(tx, { qrHash })
       const access = await observeSeat(tx, seat, request.headers.get("cookie") ?? "", requestIsSecure(request), restart)
       const session = seat.active ? await readBill(tx, seat.active.visit, access.state === "owner", page) : null
-      return { ...access, session, orderingEnabled: effectiveEnabled, tag: seat.active && visitTag(seat.active.visit.id) }
+      const account = access.claim ? await checkoutAccount(tx, {
+        claim: access.claim, cookie: request.headers.get("cookie") ?? "", secure: requestIsSecure(request),
+      }) : undefined
+      return { ...access, account, session, orderingEnabled: effectiveEnabled, tag: seat.active && visitTag(seat.active.visit.id) }
     }).catch(async error => {
       if (error instanceof ApiError && error.status === 404)
         await enforceLimit(store, "contextInvalidPerIp", ip)
       throw error
     })
-    const response = jsonResponse({ state: result.state, claim: result.claim, session: result.session, paid: result.paid,
+    const response = jsonResponse({ state: result.state, claim: result.claim, account: result.account, session: result.session, paid: result.paid,
       orderingEnabled: result.orderingEnabled, restart: result.restart, restarted: result.restarted, submitted: result.submitted })
     if (result.tag) response.headers.set("X-ClickMenu-Visit", result.tag)
     response.headers.set("Cache-Control", "private, no-store")

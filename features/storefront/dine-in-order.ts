@@ -14,6 +14,7 @@ export function isRegisteredTableToken(value: unknown): value is string {
 
 export interface DineInOrderPayload {
   claim?: string;
+  account?: string;
   tableToken: string;
   customerName?: string;
   notes?: string;
@@ -824,6 +825,10 @@ export async function postDineInSubmission(
         return { receipt: null, error: "table-unavailable" };
       if (response.status === 503 && code === "ordering_disabled")
         return { receipt: null, error: "intake-disabled" };
+      // Pre-M03 servers reject the account field before consulting the key.
+      // Only a replay-aware refusal may retire a frozen membership attempt.
+      if (response.status === 400 && code === "invalid_request" && operation.payload?.account)
+        return { receipt: null, error: "server" };
       const error = response.status === 503 ? "unavailable"
         : response.status === 429 ? "rate-limit"
           : response.status === 400 && (code === "invalid_selection" || code === "invalid_request") ? "invalid" : "server";
@@ -879,7 +884,8 @@ export function parsePendingDineInSubmission(
   const request = payload as Record<string, unknown>;
   if (
     !["tableToken", "customerName", "notes", "items"].every((key) => Object.hasOwn(request, key) || key === "customerName" || key === "notes") ||
-    Object.keys(request).some((key) => !["tableToken", "customerName", "notes", "items", "claim"].includes(key)) ||
+    Object.keys(request).some((key) => !["tableToken", "customerName", "notes", "items", "claim", "account"].includes(key)) ||
+    (request.account !== undefined && (typeof request.account !== "string" || !/^[a-f0-9]{64}$/.test(request.account))) ||
     (request.claim !== undefined && (typeof request.claim !== "string" || !/^[a-f0-9]{64}$/.test(request.claim))) ||
     request.tableToken !== tableToken || !Array.isArray(request.items) ||
     request.items.length < 1 || request.items.length > MAX_ITEMS ||
@@ -901,6 +907,7 @@ export function parsePendingDineInSubmission(
     ...(typeof request.notes === "string" && request.notes ? { notes: request.notes } : {}),
     items: request.items as DineInOrderPayload["items"],
     ...(typeof request.claim === "string" ? { claim: request.claim } : {}),
+    ...(typeof request.account === "string" ? { account: request.account } : {}),
   };
   if (JSON.stringify(canonicalPayload) !== row.payloadJson) return null;
 

@@ -2,12 +2,14 @@ import { expect as playwrightExpect } from "@playwright/test"
 import { createHash, randomBytes } from "node:crypto"
 import { responseFor } from "./lifecycle.mjs"
 import path from "node:path"
+import { stat } from "node:fs/promises"
 import assert from "node:assert/strict"
 
 // Cold Next development routes may compile during the first protected read.
 const expect = playwrightExpect.configure({ timeout: 30000 })
 
 export async function visit({
+  association,
   realtime,
   browser,
   baseURL,
@@ -17,6 +19,11 @@ export async function visit({
   output,
   step,
 }) {
+  const capture = process.argv.includes("--record")
+  const recordings = []
+  function recordVideoPage(page,name) {
+    if(capture) recordings.push([page.video(),name])
+  }
   const posts = []
   const count = (route) => posts.filter((p) => p === route).length
   const verifyCounts = (orders, bill, payment) => {
@@ -25,21 +32,35 @@ export async function visit({
     assert.equal(count("/api/admin/settlement"), payment)
   }
 
-  async function open(staff = false) {
+  async function open(staff = false, label) {
     const context = await browser.newContext({
       baseURL,
+      ...(capture && {recordVideo:{dir:output,size:staff?{width:1280,height:900}:{width:390,height:844}}}),
       serviceWorkers: "block",
       reducedMotion: "reduce",
       viewport: staff
         ? { width: 1280, height: 900 }
         : { width: 390, height: 844 },
     })
+    // In the restart rehearsal only, preserve Next's startup handshake but
+    // prevent dev hot reloads from navigating the cashier or customer tabs.
+    if (association?.disable) {
+      await context.routeWebSocket(url => url.pathname === "/_next/hmr", socket => {
+        const server = socket.connectToServer()
+        server.onClose(() => {})
+        server.onMessage(message => {
+          if (typeof message === "string" && JSON.parse(message).type === "built") return
+          socket.send(message)
+        })
+      })
+    }
     await context.route("**/*", (route) =>
       new URL(route.request().url()).origin === baseURL
         ? route.continue()
         : route.abort()
     )
     const page = await context.newPage()
+    recordVideoPage(page,label ?? (staff?"staff":recordings.length?"successor":"customer"))
     page.setDefaultTimeout(45000)
     page.setDefaultNavigationTimeout(60000)
     page.on("request", (req) => {
@@ -93,6 +114,7 @@ export async function visit({
   await shot(customer, "01-home")
   await customer.locator("[aria-labelledby=hero-title] a").click()
   await expect(customer.locator("#menu")).toBeInViewport()
+  if(association?.mode==="automatic") await association.login(customer,shot)
   step("Table menu")
   await go(customer, entry)
   await expect(item(customer, "Shakshuka")).toBeVisible()
@@ -100,6 +122,7 @@ export async function visit({
   await expect(item(customer, "Shakshuka").getByRole("button")).toHaveCount(2)
   await expect(customer.locator("header")).toContainText("Café Olive")
   await shot(customer, "02-menu")
+  assert.equal((await pool.query("SELECT * FROM visit_members")).rowCount,0)
   step("Options")
   await item(customer, "Shakshuka").getByRole("button").last().click()
   await dialog(customer)
@@ -152,6 +175,7 @@ export async function visit({
     assert.ok(Boolean(proof))
     return proof.name + "=" + proof.value
   }
+  assert.equal((await pool.query("SELECT * FROM visit_members")).rowCount,association?.mode==="automatic"?1:0)
   const originalProof = await proofFor(customer, first[0].visit_id, false)
   await shot(customer, "05-received")
   await click(customer, "I saved the tracking link")
@@ -253,6 +277,7 @@ export async function visit({
     dispatchEvent(new Event("offline"))
   })
   customer = await parked.context().newPage()
+  recordVideoPage(customer,"bill")
   customer.on("request", req => {
     if (req.method() === "POST") posts.push(new URL(req.url()).pathname)
   })
@@ -268,6 +293,12 @@ export async function visit({
     2
   )
   await shot(customer, "10-bill")
+  if(association?.mode==="cashier") {
+    step("Open membership card")
+    const card = await open(false,"card")
+    await association.login(card,shot)
+    await card.close()
+  }
   step("Settle")
   await go(staff, "/admin/tables")
   await staff.locator("[data-service-table]").press("Enter")
@@ -278,13 +309,30 @@ export async function visit({
     dialog(staff).getByText("Mint tea", { exact: true })
   ).toHaveCount(2)
   assert.equal((await pool.query("SELECT id FROM payments")).rowCount, 0)
+  const lookupPayment = association?.mode === "lookup"
+  if (lookupPayment) await expect(button(staff,"Add a member")).toBeVisible()
+  else if(association) await association.review({staff,shot,click,button,baseURL})
+  else await expect(staff.locator("[data-visit-member]")).toHaveCount(0)
   await shot(staff, "11-settle")
+  const finishLookup = lookupPayment && await association.delayLookup(staff,pool,shot)
   await click(staff, "Card")
   await expect(
     button(staff, /Record payment and close.*Table 5.*23\.200 TND.*Card/)
   ).toBeVisible()
   await click(staff, /Record payment and close.*Table 5.*23\.200 TND.*Card/)
+  if (finishLookup) await finishLookup()
   step("Payment")
+  if (association) {
+    await expect.poll(async () => (await pool.query("SELECT id FROM payments")).rowCount).toBe(1)
+    // During a longer cashier review the bill sheet can close. Open the
+    // authoritative paid notification if the customer is back at the menu.
+    if (association.mode !== "automatic") {
+      const notice = button(customer,/Payment received/)
+      const heading = customer.getByRole("heading",{name:"Payment received."})
+      await expect(heading.or(notice).first()).toBeVisible({timeout:35000})
+      if (!await heading.isVisible()) await notice.click()
+    }
+  }
   await expect(
     customer.getByRole("heading", { name: "Payment received." })
   ).toBeVisible({ timeout: 35000 })
@@ -338,6 +386,8 @@ export async function visit({
   await expect(
     next.getByRole("heading", { name: "Order received" })
   ).toBeVisible()
+  const bound = (await pool.query("SELECT visit_id,source FROM visit_members")).rows
+  assert.deepEqual(bound,association && !lookupPayment?[{visit_id:first[0].visit_id,source:association.mode}]:[])
   step("Retired proof")
   // Stop the old document's context polling before observing the navigation.
   await customer.goto("about:blank")
@@ -434,7 +484,7 @@ export async function visit({
   await expect(parked.locator("nav.fixed button")).toHaveCount(2)
   if (realtime && process.argv.includes("--expiry")) {
     step("Staff grant lifetime")
-    const peer = await open(true)
+    const peer = await open(true,"staff-expiry")
     await realtime.monitor(peer)
     await go(peer, "/admin/login")
     await peer.locator("input[type=password]").fill(password)
@@ -442,6 +492,18 @@ export async function visit({
     await peer.waitForURL("**/admin/tables")
     await Promise.all([peer,staff].map(p => go(p,"/admin/orders")))
     await realtime.expiry(staff,peer)
+  }
+  if(capture) {
+    await Promise.all(browser.contexts().map(context=>context.close()))
+    const names = recordings.map(([,name]) => name)
+    assert.equal(new Set(names).size,names.length,"unique recording names")
+    for(const [video,name] of recordings) {
+      const destination = path.join(output,name+".webm")
+      await video.saveAs(destination)
+      assert.ok((await stat(destination)).size > 0)
+      await video.delete()
+    }
+    console.log("Exported recordings",names.join(", "))
   }
   console.log(
     "Paid visit: 2 orders, 1 bill request, 1 card payment, 23200 millimes. Fresh visit: 11 pending orders across two pages."

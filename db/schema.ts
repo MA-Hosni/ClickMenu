@@ -801,6 +801,20 @@ export const members = pgTable("members", {
 ]);
 
 // Terminal rows retain only challenge metadata. No recoverable OTP is stored.
+export const visitMembers = pgTable("visit_members", {
+  visitId: required("visit_id").primaryKey().references(() => tableVisits.id),
+  memberId: required("member_id").references(() => members.id),
+  source: required("source").$type<"automatic" | "cashier">(),
+  linkedAt: amount("linked_at"),
+  orderId: text("order_id"),
+  commandId: text("command_id").references(() => commandReceipts.id),
+}, t => [
+  unique("visit_member_pair").on(t.visitId, t.memberId),
+  index("visit_member_history").on(t.memberId, t.linkedAt, t.visitId),
+  foreignKey({ columns: [t.visitId, t.orderId], foreignColumns: [dineInOrders.visitId, dineInOrders.id] }),
+  rule("visit_member_origin", "linked_at >= 0 AND ((source = 'automatic' AND order_id IS NOT NULL AND command_id IS NULL) OR (source = 'cashier' AND order_id IS NULL AND command_id IS NOT NULL))"),
+]);
+
 export const memberChallenges = pgTable("member_challenges", {
   ...record(),
   purpose: required("purpose").$type<ChallengePurpose>(),

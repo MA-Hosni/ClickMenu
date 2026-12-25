@@ -1,4 +1,28 @@
-# Start here | ClickMenu V3-M02-B
+# Start here | ClickMenu V3-M03
+
+## Final M03 corrections on draft PR #95
+
+The owner approved the visual design. At 5926fa7 a suppressed lookup could leave Find member disabled after reset cancellation. A lost confirmation followed by disabling creation also hid a committed recipient. The [review contract](ARCHITECTURE.md#m03-implementation) now separates lookup interruption from applying a result and staff visibility from creation. The [deployment order](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership) requires the existing M03 schema before readers, even with creation off.
+
+See the [matrix](TEST_MATRIX.md#m03-coverage) and [PR #95](https://github.com/MA-Hosni/ClickMenu/pull/95) for revision-specific verification. Next action is owner review of these two corrections. Production creation stays disabled. M04 remains unstarted.
+
+## PR #95 corrective review
+
+Starting at 4e91c13, delayed lookup responses interfered with settlement, failed context reads lost the account comparison, a disabled writer accepted fresh member intent and a simulated pre-M03 refusal removed uncertain recovery. Regression tests also exposed the SMTP listener leak, duplicate recording label and unobserved lock assertion. The seven association races needed stronger side-effect checks. See the [matrix](TEST_MATRIX.md#m03-coverage) and [rollback procedure](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership).
+
+Keep the original review archive. Corrected captures are separate. The draft PR records execution results against its final head separately from the earlier evidence below. Next action is owner review of the corrections and visual evidence. Production association remains disabled. No M04 work or hosted migration.
+
+## M03 review
+
+Owner-authorized M03 follows [PR #94](https://github.com/MA-Hosni/ClickMenu/pull/94) at c37cf5c857e42e213c1248d2a63f75f787a3533b. [Main CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51761954432) passed. Branch feat/v3-m03-visit-membership contains 9ac6be6 for the schema and automatic order association, c4dc432 for cashier, races and Chrome journeys, followed by delayed-response coverage and this handoff.
+
+See [implementation](ARCHITECTURE.md#m03-implementation), [database](DATABASE.md#m03-visit-membership), [coverage](TEST_MATRIX.md#m03-coverage) and [test and rollback procedure](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership). Association is off in production. Never activate before an authorized M04 integrates earning. No change to payment values or existing Club credentials.
+
+Windows clean checkout c4dc432 passed TypeScript, ESLint, 628 unit cases, production build, audit, health, Chrome-enabled PostgreSQL 17 schema rehearsal and order integration. The two membership paths and guest control each retained two tickets, one 23,200-millime payment and clean turnover. Local screenshots and recordings are outside Git in ClickMenu-M03-review.zip. See the draft PR for final check results. No physical device or live restaurant testing. No hosted migration.
+
+Next action is owner review of M03 and its evidence. Only the owner can merge. M04 requires separate authorization.
+
+## Historical M02-B starting point
 
 ## M02-B handoff
 
@@ -8,7 +32,7 @@ Windows verification used Node 26, local Chrome, disposable PostgreSQL 17 and lo
 
 Before distributing signs, complete the [phone and printer checks](../DEPLOYMENT_AND_RUNBOOK.md#permanent-club-invitation). No commercial projections, cashier lookup, visit credits or loyalty operations ship in M02-B.
 
-[PR #93](https://github.com/MA-Hosni/ClickMenu/pull/93) merged. [Phase A engineering skills](ENGINEERING_SKILLS.md) add local TDD, debugging and explicit delivery verification. M03 visit association remains unstarted. Verify main after separate owner authorization.
+[PR #93](https://github.com/MA-Hosni/ClickMenu/pull/93) merged. [Phase A engineering skills](ENGINEERING_SKILLS.md) add local TDD, debugging and explicit delivery verification. M03 was unstarted at that checkpoint.
 
 ## Historical M02-A starting point
 

@@ -30,9 +30,11 @@ const control = new AbortController()
 const { signal } = control
 const postgres = disposablePostgres(container, signal)
 let server, browser, database, pool, ingress, realtime
-let club
+let club, association
+const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9)
 const pressure = process.argv.includes("--pressure")
 const capacity = pressure || process.argv.includes("--capacity")
+if(mode) assert.ok(["automatic","cashier","lookup"].includes(mode) && !capacity)
 
 async function seed() {
   const dbPassword = key()
@@ -112,6 +114,23 @@ async function seed() {
   return url
 }
 
+async function stopServer() {
+  if (!server?.pid || server.exitCode !== null || server.signalCode !== null)
+    return
+  try {
+    if (process.platform === "win32")
+      await command(
+        "taskkill.exe",
+        ["/PID", String(server.pid), "/T", "/F"],
+        15000
+      )
+    else process.kill(-server.pid, "SIGTERM")
+  } catch (error) {
+    server.kill("SIGKILL")
+    throw error
+  }
+}
+
 async function start(url) {
   if (capacity) {
     assert.ok(
@@ -176,6 +195,7 @@ async function start(url) {
     TRUSTED_CLIENT_IP_HEADER: "x-real-ip",
     REALTIME_ENABLED: "false",
     ...club?.env,
+    ...association?.env,
     ...realtime?.env,
   }
   for (const k of [
@@ -196,6 +216,21 @@ async function start(url) {
   assert.equal(env.DATABASE_DRIVER, "postgres")
   assert.equal(env.DATABASE_URL, url)
   assert.equal(env.DATABASE_URL_POOLED, undefined)
+  if (process.argv.includes("--disable-after-link")) {
+    assert.ok(mode === "cashier" && !realtime && !process.argv.includes("--acknowledged"))
+    association.disable = async () => {
+      assert.ok(server.pid && server.exitCode === null && server.signalCode === null)
+      const stopped = new Promise(resolve => server.once("exit", resolve))
+      await stopServer()
+      await stopped
+      delete env.CLICKMENU_TEST_ASSOCIATION
+      await launch(env, port, baseURL)
+    }
+  }
+  return launch(env, port, baseURL)
+}
+
+async function launch(env, port, baseURL) {
   signal.throwIfAborted()
   server = spawn(
     process.execPath,
@@ -241,6 +276,12 @@ async function start(url) {
   if (capacity) return ingress.origin
   // Compile the local routes before interactive navigation. GET on mutation-only routes returns 405.
   for (const route of [
+    ...(association?.disable ? [
+      "/club",
+      "/api/club/challenges",
+      "/api/club/challenges/verify",
+      "/api/admin/settlement/member",
+    ] : []),
     "/admin/login",
     "/admin/tables",
     "/admin/orders",
@@ -280,6 +321,10 @@ try {
     const { clubFixture } = await import("./club.mjs")
     club = await clubFixture(key)
   }
+  if (mode) {
+    const { associationFixture } = await import("./visit-member.mjs")
+    association = await associationFixture(pool,mode,key)
+  }
   stage = "application readiness"
   const baseURL = await start(url)
   signal.throwIfAborted()
@@ -316,6 +361,7 @@ try {
       const output = await mkdtemp(path.join(parent, "g5-visit-"))
       console.log("Audit screenshots:", output)
       await visit({
+        association,
         realtime,
         browser,
         baseURL,
@@ -340,7 +386,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {
@@ -354,23 +400,9 @@ try {
   }
   await cleanup("browser", () => browser?.close())
   await cleanup("ingress", () => ingress?.close())
-  await cleanup("application server", async () => {
-    if (!server?.pid || server.exitCode !== null || server.signalCode !== null)
-      return
-    try {
-      if (process.platform === "win32")
-        await command(
-          "taskkill.exe",
-          ["/PID", String(server.pid), "/T", "/F"],
-          15000
-        )
-      else process.kill(-server.pid, "SIGTERM")
-    } catch (error) {
-      server.kill("SIGKILL")
-      throw error
-    }
-  })
+  await cleanup("application server", stopServer)
   await cleanup("realtime fixture", () => realtime?.close())
+  await cleanup("membership capture", () => association?.close())
   await cleanup("Club capture", () => club?.close())
   await cleanup("database connections", () => database?.close())
   await cleanup("PostgreSQL container", postgres.remove)

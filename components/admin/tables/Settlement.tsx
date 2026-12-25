@@ -1,5 +1,7 @@
 "use client";
 
+import { VisitMember } from "./VisitMember";
+import { visitMemberCopy } from "../../../features/admin/i18n/visit-member";
 import Link from "next/link";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "../../ui/dialog";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -46,7 +48,7 @@ export default function Settlement({
   const money = (value: number) => formatTndPrice(value, uiLanguage);
   const [review, setReview] = useState<Review | null>();
   const [reason, setReason] = useState("");
-  const [message, setMessage] = useState<"changed" | "uncertain" | "failed" | null>(null);
+  const [message, setMessage] = useState<"changed" | "uncertain" | "failed" | "linkUnknown" | null>(null);
   const [busy, setBusy] = useState(false);
   const recovery = useRef<ReturnType<typeof settlementRecovery> | null>(null);
   const [retry, setRetry] = useState<string | null>(null);
@@ -95,6 +97,10 @@ export default function Settlement({
         }
         const next: Review | null = await response.json();
         if (version !== sequence.current) return 0;
+        // An older reader can omit membership even after a committed link.
+        if (next && next.membership !== null && next.membership !== false &&
+            (typeof next.membership?.initials !== "string" || typeof next.membership.suffix !== "string"))
+          throw new Error("Incompatible settlement review");
         const vault = settlementRecovery(response.headers);
         recovery.current = vault;
         // A closed visit cannot become payable again, even if a lagging
@@ -183,6 +189,44 @@ export default function Settlement({
       requests.current++;
     };
   }, [operationalReads, read]);
+
+  function stopReview(reason: "changed" | "linkUnknown") {
+    sequence.current++;
+    blocked.current = true;
+    displayed.current = null;
+    setReview(undefined);
+    setConfirmation(undefined);
+    setMessage(reason);
+  }
+
+  async function linkMember(body: string) {
+    if (!review || sending.current || blocked.current || recovery.current?.read()) return;
+    const version = ++sequence.current;
+    sending.current = true;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/admin/settlement/member", {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": createDineInIdempotencyKey() },
+        body,
+      });
+      if (version !== sequence.current) return;
+      if (!response.ok) return stopReview(response.status === 409 ? "changed" : "linkUnknown");
+      // A receipt alone cannot identify today's occupant. Read the same visit again.
+      const result = await response.json();
+      if (version !== sequence.current) return;
+      if (result.resourceId !== review.visitId) return stopReview("changed");
+      displayed.current = { ...review, expectedRevision: result.revision,
+        billRevision: String(Number(review.billRevision) + 1) };
+      sending.current = false;
+      await read(review.page);
+    } catch {
+      if (version === sequence.current) stopReview("linkUnknown");
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
 
   function showClosure(visit: string) {
     recoveredReceipt.current = visit;
@@ -407,7 +451,7 @@ export default function Settlement({
                   : "bg-admin-attention-bg text-admin-attention-ink"
             }`}
           >
-            <p>{copy[message]}</p>
+            <p>{message === "linkUnknown" ? visitMemberCopy[uiLanguage].unknown : copy[message]}</p>
           </div>
         )}
         {resetMessage && <p role="status">{resetMessage === "failed" ? copy.failed : c[resetMessage]}</p>}
@@ -454,6 +498,14 @@ export default function Settlement({
         ) : (
           review && (
             <>
+              {review.membership !== false && (
+                <VisitMember key={review.visitId + ":" + review.expectedRevision} review={review} busy={busy}
+                  ownsReview={() => !sending.current && displayed.current?.visitId === review.visitId &&
+                    displayed.current.expectedRevision === review.expectedRevision &&
+                    displayed.current.generation === review.generation &&
+                    displayed.current.billRevision === review.billRevision}
+                  link={linkMember} stale={() => stopReview("changed")} />
+              )}
               {review.rounds.map((round) => (
                 <section className="border-b border-admin-line py-4" key={round.number}>
                   <h3 className="mb-3 flex flex-wrap justify-between gap-1 font-sans text-sm font-semibold">

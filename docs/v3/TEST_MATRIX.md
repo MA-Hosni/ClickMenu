@@ -2,6 +2,28 @@
 
 See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless specifically covered below. U = node:test deterministic domain tests, P = disposable PostgreSQL 17 real constraints and independent connections, B = isolated Playwright, S = local transport and clock simulation, O = owner/device gate. Apply [approved decisions](DECISIONS.md). Only the existing-tier percentage edit policy awaits review. Test both linked paths and an unlinked V2 control for each applicable financial row.
 
+## M03 coverage
+
+| Contract | Evidence and invariant |
+| --- | --- |
+| D2, R4 | [PostgreSQL](../../tests/integration/visit-member.mjs) and [continuous visit](../../tests/e2e/visit.mjs) compare both writers and the disabled guest control. One immutable row per visit, unchanged 23,200 millimes and clean successor. |
+| L1 | [Club QR](../../tests/e2e/club-qr.mjs), table scan before order, and second signed observer. Scanning or knowing a code grants no ownership. |
+| L2 | [Order path](../../tests/integration/dine-in-orders-postgres.mjs) covers account review, verification on another round, replay with changed session, rollback at commit and expiry during lock wait. |
+| L3 | [Cashier Chrome](../../tests/e2e/visit-member.mjs) covers delayed response after code edit, invalid code, masked confirmation, stale revision, lost acknowledgement, reload and normal confirmation. |
+| L4 | [Locked races](../../tests/integration/visit-member.mjs) compare same and different staff candidates, automatic orders, guest rounds, payment and reset. Order tests swap accounts. |
+| A4 | Anonymous, arbitrary member input, unknown code, persistent budget and post-wait expiry checks in the two PostgreSQL suites. |
+| F1 | [Settlement](../../tests/integration/settlement.mjs) and [browser recovery](../../tests/browser/checkout-recovery.spec.mjs) retain double confirmation, changed key input, lost receipt and turnover coverage. Link races assert stale payment rejection and one payment. Earning and grants are deferred. |
+
+The [focused browser suite](../../tests/browser/checkout-recovery.spec.mjs) varies lookup conflict, authorization failure, preview success, acknowledgement order, dismissal and response loss. The lookup visit holds a committed payment acknowledgement and checks the database and browser recovery record. Context tests vary repeated failures, page restoration, account replacement, logout, changed claim and guest mode. Frozen retries span a simulated legacy format refusal and reload. The PostgreSQL order suite verifies strict pre-M03 parsing, activation transitions, the original tracking token and ticket count.
+
+Reset tests hold lookup and reset responses independently. Exercise success, conflict, network failure, cancellation, failed reset, confirmation, superseding lookup, dismissal, table switch and payment. After cancellation the same code is immediately retryable. No stale result can replace a newer lookup.
+
+The disabled rehearsal drops a committed response, restarts the isolated server without creation, reloads the protected bill and settles it. Browser variants cover a different winner, authoritative guest, omitted field and failed review. PostgreSQL tests exercise absent schema, expired authorization during a lock wait, disabled mutation denial, automatic and cashier masks, rollback, private projections and clean turnover.
+
+All seven races compare visit and bill revisions, link origin, activity, command references, durable invalidations, tickets, payment, release and occupancy generation. Count a winning round separately. Reset advances only the visit revision. Compare snapshots after rollback, stale commands and exact replay. Exercise early lock assertion failure and failed SMTP setup. Combined recording mode checks distinct names and nonempty exports before deleting each source.
+
+See [local reproduction](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership). Dedicated browser permutations and owner-device checks are tracked in the handoff.
+
 ## M02-B coverage
 
 - **R2, R15, U2.** [Unit cases](../../tests/features/admin/navigation.test.mjs) cover route selection and URL policy. The checkout suite exercises shared drafts, reversion, publication, delayed and failed generation, retry, navigation, table rotation, recovery and printing.

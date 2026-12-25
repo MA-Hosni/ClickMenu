@@ -15,7 +15,7 @@ import { MemberInputError } from "./identity"
 
 type Action = keyof ClubResponses
 type Schedule = (work: () => Promise<void>) => void
-const cookieName = (secure: boolean) => secure ? "__Host-cm-member" : "cm-member"
+import { cookieName, memberToken } from "./security"
 
 export function memberCookie(secure: boolean, session: MemberSession) {
   const lifetime = "Expires=" + new Date(session.expiresAt).toUTCString()
@@ -24,9 +24,7 @@ export function memberCookie(secure: boolean, session: MemberSession) {
 }
 
 function token(request: Request, secure: boolean) {
-  const prefix = cookieName(secure) + "="
-  const matches = request.headers.get("cookie")?.split(";").map(s => s.trim()).filter(s => s.startsWith(prefix))
-  return matches?.length === 1 ? matches[0].slice(prefix.length) : null
+  return memberToken(request.headers.get("cookie"), secure)
 }
 
 function reply(body: ClubResponses[Action] | ClubError, status = 200, headers: Record<string, string> = {}) {

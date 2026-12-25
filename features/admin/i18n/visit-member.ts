@@ -1,0 +1,47 @@
+export const visitMemberCopy = {
+  en: {
+    add: "Add a member",
+    code: "Membership code",
+    lookup: "Find member",
+    cancel: "Cancel",
+    edit: "Change code",
+    confirm: "Link member",
+    linked: "Member linked",
+    check:
+      "Check the initials and phone ending with the guest. This choice is permanent for this visit.",
+    invalid: "Check the eight characters on the card.",
+    failed: "Could not find the member. Try again later.",
+    loading: "Looking up member…",
+    unknown: "Link not confirmed. Check the bill before trying again.",
+  },
+  fr: {
+    add: "Ajouter un membre",
+    code: "Code membre",
+    lookup: "Rechercher",
+    cancel: "Annuler",
+    edit: "Changer le code",
+    confirm: "Associer le membre",
+    linked: "Membre associé",
+    check:
+      "Vérifiez les initiales et les derniers chiffres du téléphone avec le client. Ce choix est définitif pour cette visite.",
+    invalid: "Vérifiez les huit caractères de la carte.",
+    failed: "Recherche impossible. Réessayez.",
+    loading: "Recherche en cours…",
+    unknown: "Association non confirmée. Vérifiez la note avant de réessayer.",
+  },
+  ar: {
+    add: "إضافة عضو",
+    code: "رمز العضوية",
+    lookup: "بحث عن العضو",
+    cancel: "إلغاء",
+    edit: "تغيير الرمز",
+    confirm: "ربط العضو",
+    linked: "تم ربط العضو",
+    check:
+      "تأكّد مع الزبون من الأحرف الأولى للاسم وآخر أرقام الهاتف. لا يمكن تغيير العضو خلال هذه الزيارة.",
+    invalid: "تحقّق من الرموز الثمانية على البطاقة.",
+    failed: "تعذّر البحث. حاول مجددًا.",
+    loading: "جارٍ البحث…",
+    unknown: "لم يتأكّد الربط. راجع الفاتورة قبل المحاولة مجددًا.",
+  },
+}

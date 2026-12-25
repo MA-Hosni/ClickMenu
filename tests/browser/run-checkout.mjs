@@ -185,6 +185,10 @@ try {
     safeEnvironment.CLICKMENU_G2 = quality;
     invocation.args.push("--grep", quality === "matrix" ? "G1 audit" : "G2 ");
   }
+  if (process.argv.includes("--membership")) {
+    safeEnvironment.CLICKMENU_M03 = "1";
+    invocation.args.push("--grep", "M03 recovery");
+  }
   if (process.argv.includes("--workflows")) {
     if (Object.keys(safeEnvironment).some(key => /^CLICKMENU_G[1-5]/.test(key)))
       throw new Error("Run cross-engine workflows separately from visual audits.");

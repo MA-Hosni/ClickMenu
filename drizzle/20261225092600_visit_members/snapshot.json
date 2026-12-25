@@ -1,0 +1,411 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "81e5e32c-5650-4725-ad57-ce2592db1ae9",
+  "prevIds": [
+    "bff9b861-bc3f-4fe2-9ee6-808df3dabd48"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_members"
+      ],
+      "writes": [
+        "s|tbl|public.visit_members",
+        "n|tbl|public.visit_members",
+        "e|tbl|public.visit_members",
+        "n|rel|public.visit_members",
+        "n|type|public.visit_members",
+        "n|rel|public.visit_members_pkey",
+        "n|rel|public.visit_member_pair"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "visit_members",
+        "visit_member_history"
+      ],
+      "writes": [
+        "s|idx|public.visit_member_history",
+        "n|idx|public.visit_member_history",
+        "e|idx|public.visit_member_history",
+        "n|rel|public.visit_member_history"
+      ],
+      "reads": [
+        "n|tbl|public.visit_members",
+        "n|sch|public",
+        "n|col|public.visit_members.member_id",
+        "n|col|public.visit_members.linked_at",
+        "n|col|public.visit_members.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_members"
+      ],
+      "writes": [
+        "s|fk|public.visit_members.visit_members_visit_id_table_visits_id_fkey",
+        "n|fk|public.visit_members.visit_members_visit_id_table_visits_id_fkey",
+        "e|fk|public.visit_members.visit_members_visit_id_table_visits_id_fkey",
+        "n|con|public.visit_members.visit_members_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_members",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.visit_members.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_members"
+      ],
+      "writes": [
+        "s|fk|public.visit_members.visit_members_member_id_members_id_fkey",
+        "n|fk|public.visit_members.visit_members_member_id_members_id_fkey",
+        "e|fk|public.visit_members.visit_members_member_id_members_id_fkey",
+        "n|con|public.visit_members.visit_members_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_members",
+        "n|sch|public",
+        "n|tbl|public.members",
+        "n|sch|public",
+        "n|col|public.visit_members.member_id",
+        "n|col|public.members.id",
+        "e|uniqueness|public.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_members"
+      ],
+      "writes": [
+        "s|fk|public.visit_members.visit_members_command_id_command_receipts_id_fkey",
+        "n|fk|public.visit_members.visit_members_command_id_command_receipts_id_fkey",
+        "e|fk|public.visit_members.visit_members_command_id_command_receipts_id_fkey",
+        "n|con|public.visit_members.visit_members_command_id_command_receipts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_members",
+        "n|sch|public",
+        "n|tbl|public.command_receipts",
+        "n|sch|public",
+        "n|col|public.visit_members.command_id",
+        "n|col|public.command_receipts.id",
+        "e|uniqueness|public.command_receipts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_members"
+      ],
+      "writes": [
+        "s|fk|public.visit_members.visit_members_visit_id_order_id_dine_in_orders_visit_id_id_fkey",
+        "n|fk|public.visit_members.visit_members_visit_id_order_id_dine_in_orders_visit_id_id_fkey",
+        "e|fk|public.visit_members.visit_members_visit_id_order_id_dine_in_orders_visit_id_id_fkey",
+        "n|con|public.visit_members.visit_members_visit_id_order_id_dine_in_orders_visit_id_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_members",
+        "n|sch|public",
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.visit_members.visit_id",
+        "n|col|public.visit_members.order_id",
+        "n|col|public.dine_in_orders.visit_id",
+        "n|col|public.dine_in_orders.id",
+        "e|uniqueness|public.dine_in_orders.id.visit_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "visit_members",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "member_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "source",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "linked_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "order_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "command_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "visit_member_history",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "member_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "linked_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "visit_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "visit_members_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "visit_members_member_id_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "visit_members_command_id_command_receipts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "command_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "command_receipts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "visit_members_visit_id_order_id_dine_in_orders_visit_id_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "order_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "dine_in_orders",
+        "columnsTo": [
+          "visit_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "visit_members_pkey",
+        "columns": [
+          "visit_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "visit_member_pair",
+        "nameExplicit": true,
+        "columns": [
+          "visit_id",
+          "member_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_members",
+        "name": "visit_member_origin",
+        "value": "linked_at >= 0 AND ((source = 'automatic' AND order_id IS NOT NULL AND command_id IS NULL) OR (source = 'cashier' AND order_id IS NULL AND command_id IS NOT NULL))",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
