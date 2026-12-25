@@ -4,6 +4,10 @@
 
 ## M02-A handoff
 
+**Overlapping logout correction from bff9ac8.** Keep all unresolved generations concealed independently across tabs and reloads. An older tab's logout must never unlock a pending profile. See [recovery rules](ARCHITECTURE.md#m01-b-api-contract).
+
+**Rollback precaution.** Keep the compatible Club handlers deployed with the portal. M01-B accepts an empty JSON object (`{}`), skips revocation for an M02-A tagged cookie and returns 200 with cookie deletion. Applying the deletion signs that browser out locally. A retained copy can still work after restoration until revoked or expired. If rollback is unavoidable, restrict Club access until compatible handlers return. Treat affected sessions as potentially live and verify targeted revocation or wait for absolute expiry before claiming invalidation.
+
 Visual pass verification on Windows Chrome with synthetic identities and loopback SMTP passed recorded and standard Club E2E, 627 units, typecheck, lint, production build and audit (zero vulnerabilities). The isolated starting snapshot passed 504 checkout tests, 43 schema groups, transactions 5, tracking 34, catalog 10, orders 36, images 14, smoke 5 and continuous visit. Staged app health passed. See [coverage](TEST_MATRIX.md#m02-a-coverage). The external corrected archive contains 38 screenshots and two masked recordings. Safari, physical devices and screen readers remain unverified.
 
 Owner visual pass from 4b1e5a5 on draft PR #92. Preserve the approved card art, landing layout and functional corrections. The translucent cashier backdrop exposed the profile. Use the opaque native fullscreen presentation and keep it inside the authenticated portal so invalidation removes it. Both stamp views isolate the numeric expression while retaining RTL fill order. Long greetings switch as a whole, validation sits beside its field and the invitation describes the current digital card. See [design boundaries](DESIGN.md#m02-a-browser-implementation) before adding any published benefit copy. No change to identity, orders, settlement, redemption or QR authority.

@@ -15,15 +15,31 @@ import Deck from "./Card"
 import { request } from "./api"
 import s from "./club.module.css"
 
-// A public correlation tag only. Clearing browser storage cannot revoke a session.
+// One key per public tag. Concurrent tabs never rewrite each other's guards.
 const logoutKey = "cm-club-pending-logout"
-function storedLogout() {
+const logoutPrefix = logoutKey + ":"
+const generationPattern = /^[\w-]{43}$/
+type LogoutTarget = Pick<ClubSession, "generation" | "expiresAt">
+
+function readGuards(guards: Map<string, number>) {
   try {
-    const value = localStorage.getItem(logoutKey)
-    return value && /^[\w-]{43}$/.test(value) ? value : null
-  } catch {
-    return null
-  }
+    const legacy = localStorage.getItem(logoutKey)
+    if (legacy && generationPattern.test(legacy) && !guards.has(legacy)) guards.set(legacy, Infinity)
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(logoutPrefix)) continue
+      const generation = key.slice(logoutPrefix.length)
+      const expiresAt = Number(localStorage.getItem(key))
+      if (generationPattern.test(generation) && expiresAt > 0) guards.set(generation, expiresAt)
+    }
+  } catch { /* Live notifications still protect this document. */ }
+}
+
+function resolveGuard(guards: Map<string, number>, generation: string) {
+  guards.delete(generation)
+  try {
+    localStorage.removeItem(logoutPrefix + generation)
+    if (localStorage.getItem(logoutKey) === generation) localStorage.removeItem(logoutKey)
+  } catch { /* A retained marker can only keep this generation concealed. */ }
 }
 
 function Portal({
@@ -143,10 +159,11 @@ export default function Club({
 }) {
   const [language, choose] = useLocale("storefront")
   const t = club[language]
-  const [session, setSession] = useState<ClubSession | null | undefined>(checkSession ? undefined : null)
+  const [session, setSession] = useState<(ClubSession & { alarm: number }) | null | undefined>(checkSession ? undefined : null)
   const member = session && session.member
   const [failure, setFailure] = useState<"unavailable" | "changed" | "uncertain" | "pending" | "limited" | null>(null)
-  const pending = useRef<string | null>(null)
+  const pending = useRef(new Map<string, number>())
+  const retryTarget = useRef<LogoutTarget | null>(null)
   const [retryUntil, setRetryUntil] = useState(0)
   const [logoutUntil, setLogoutUntil] = useState(0)
   const retry = useDeadline(Math.max(retryUntil, logoutUntil))
@@ -170,9 +187,9 @@ export default function Club({
       history.replaceState(history.state, "", location.pathname)
     setMode(null)
   }, [])
-  const conceal = useCallback((target: string) => {
+  const conceal = useCallback(() => {
     invalidate()
-    pending.current = target
+    retryTarget.current = null
     setSession(undefined)
     setFailure("uncertain")
     closeAuth()
@@ -183,13 +200,14 @@ export default function Club({
       const id = ++version.current
       const started = Date.now()
       // A peer may finish and remove the marker while this read is in flight.
-      const atStart = pending.current ?? storedLogout()
+      const guards = pending.current
+      readGuards(guards)
       const result = await request("session", undefined)
       if (id !== version.current) return
-      const target = storedLogout() ?? atStart
+      readGuards(guards)
       if (!result.ok && result.retry) setRetryUntil(Date.now() + result.retry * 1000)
       if (!result.ok) {
-        setFailure(target && reason !== "confirmed" ? "uncertain" : "unavailable")
+        setFailure(guards.size && reason !== "confirmed" ? "uncertain" : "unavailable")
         setSession(undefined)
         closeAuth()
         return
@@ -197,27 +215,20 @@ export default function Club({
       const data = result.data
       // An active read may precede a delayed commit. An M01-B anonymous
       // response cannot attest to the status of a tagged session either.
-      if (target && !data.member && !result.inactive && reason !== "confirmed") {
-        conceal(target)
-        return
-      }
-      if (target && data.member && (!data.generation || data.generation === target || data.generation === atStart)) {
-        conceal(data.generation || target)
-        if (data.generation && reason !== "conflict")
-          setFailure(reason === "limited" ? "limited" : "pending")
+      if (guards.size && !data.member && !result.inactive && reason !== "confirmed") {
+        conceal()
         return
       }
       if (!data.member) {
-        if (target && (result.inactive === target || result.inactive === "none")) {
-          pending.current = null
-          try {
-            if (storedLogout() === target) localStorage.removeItem(logoutKey)
-          } catch { /* In-memory protection still applies when storage is unavailable. */ }
-        }
+        if (expected.current && guards.has(expected.current)) expected.current = null
+        if (result.inactive && guards.has(result.inactive)) resolveGuard(guards, result.inactive)
         setFailure(null)
         setSession(null)
-        if (target) expected.current = null
         return false
+      }
+      // Only the server clock can retire other sessions' absolute deadlines.
+      for (const [generation, expiresAt] of guards) {
+        if (generation !== data.generation && expiresAt <= data.serverTime) resolveGuard(guards, generation)
       }
       if (reason === "conflict" || (expected.current && data.generation !== expected.current)) {
         setSession(undefined)
@@ -225,13 +236,21 @@ export default function Club({
         closeAuth()
         return
       }
+      if (guards.size && (!data.generation || guards.has(data.generation))) {
+        conceal()
+        if (data.generation) {
+          retryTarget.current = { generation: data.generation, expiresAt: data.expiresAt }
+          setFailure(reason === "limited" ? "limited" : "pending")
+        }
+        return
+      }
       expected.current = data.generation
-      pending.current = null
+      retryTarget.current = null
       setLogoutUntil(0)
       setRetryUntil(0)
       setFailure(null)
       setDraft({})
-      setSession({ ...data, expiresAt: started + (data.expiresAt - data.serverTime) })
+      setSession({ ...data, alarm: started + (data.expiresAt - data.serverTime) })
       closeAuth()
       if (reason === "verify") {
         main.current?.focus()
@@ -245,7 +264,7 @@ export default function Club({
     setSession((current) => (current === null ? null : undefined))
     void refresh()
   }, [refresh])
-  useDeadline(session?.expiresAt ?? 0, sync)
+  useDeadline(session?.alarm ?? 0, sync)
   useEffect(() => {
     function hide() {
       invalidate()
@@ -277,15 +296,20 @@ export default function Club({
       channel.current = new BroadcastChannel("cm-club")
       channel.current.onmessage = ({ data }) => {
         if (data === "refresh") sync()
-        else if (typeof data?.logout === "string" && /^[\w-]{43}$/.test(data.logout)) {
-          conceal(data.logout)
+        else if (typeof data?.logout === "string" && generationPattern.test(data.logout)) {
+          pending.current.set(data.logout, data.expiresAt || Infinity)
+          conceal()
         }
       }
     }
     function storage(event: StorageEvent) {
-      if (event.key !== logoutKey || channel.current) return
-      if (event.newValue && /^[\w-]{43}$/.test(event.newValue)) conceal(event.newValue)
-      else sync()
+      if (channel.current || !event.key) return
+      const generation = event.key === logoutKey ? event.newValue
+        : event.key.startsWith(logoutPrefix) ? event.key.slice(logoutPrefix.length) : null
+      if (!generation || !generationPattern.test(generation)) return
+      if (!event.newValue) return sync()
+      pending.current.set(generation, Number(event.newValue) || Infinity)
+      conceal()
     }
     window.addEventListener("storage", storage)
     document.addEventListener("visibilitychange", visible)
@@ -304,16 +328,18 @@ export default function Club({
   }, [checkSession, conceal, invalidate, refresh, sync])
 
   async function logout() {
-    const target = session?.generation ?? pending.current
+    const target = session ?? retryTarget.current
     if (!target || busy || retry) return
     setBusy(true)
-    conceal(target)
+    const { generation, expiresAt } = target
+    pending.current.set(generation, expiresAt)
+    conceal()
     setFailure(null)
     try {
-      localStorage.setItem(logoutKey, target)
+      localStorage.setItem(logoutPrefix + generation, String(expiresAt))
     } catch { /* Keep the guard in this page and notify live peers. */ }
-    channel.current?.postMessage({ logout: target })
-    const result = await request("logout", { generation: target })
+    channel.current?.postMessage({ logout: generation, expiresAt })
+    const result = await request("logout", { generation })
     if (!result.ok && result.retry) setLogoutUntil(Date.now() + result.retry * 1000)
     channel.current?.postMessage("refresh")
     await refresh(result.ok ? "confirmed" : result.retry ? "limited" : result.conflict ? "conflict" : "sync")

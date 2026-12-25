@@ -10,6 +10,8 @@ See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless speci
 
 **Logout consistency (A1–A3).** [Logout races](../../tests/e2e/club-logout.mjs) block the real session update in PostgreSQL, simulate client timeout, observe two successful active reads before commit and require both tabs to remain private through late completion. Check cashier removal, explicit retry count, simulated M01-B rejection and untagged anonymous reply, restored service, reload, visibility, persisted pageshow, localized recovery and 429 countdown. HTTP tests distinguish active, inactive and absent cookies. Club races also interrupt verification waiting for a browser lock and retry a pending logout against a successor.
 
+The same fixture holds two logout submissions open in separate tabs. A third tab must conceal the cashier and profile through B→A and A→B notices, authenticated B reads, reload, independent inactive replies and successor C. Check BroadcastChannel, storage events, denied storage and server-time cleanup of only expired keys.
+
 Set `CLUB_CORRECTION_DIR` to a new external directory for localized session-change, read-only check, pending logout and throttling captures. Leave `CLUB_REVIEW_DIR` unset to preserve earlier recordings.
 
 Run `npm run test:e2e:club` from a clean install with Chrome and Docker. [Club UI tests](../../tests/e2e/club-ui.mjs) extend the [real Next fixture](../../tests/e2e/club.mjs) after the original HTTP and maintenance assertions. [Recording instructions](../DEPLOYMENT_AND_RUNBOOK.md#club-local-capture).

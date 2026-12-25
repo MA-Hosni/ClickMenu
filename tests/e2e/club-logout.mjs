@@ -18,8 +18,116 @@ async function hidden(p) {
   await expect(landing(p)).toHaveCount(0)
 }
 
-export async function logoutRaces(browser, base, pool, cookie) {
+async function overlap(browser, url, cookie, current, mode, bFirst) {
+  const ctx = await browser.newContext()
+  await ctx.addCookies([cookie])
+  const a = "A".repeat(43)
+  const b = current.generation
+  const peer = await ctx.newPage()
+  const release = Promise.withResolvers()
+  const guarded = (generation) =>
+    peer.evaluate((value) => localStorage.getItem("cm-club-pending-logout:" + value) !== null, generation)
+
+  try {
+    await peer.addInitScript((mode) => {
+      window.notices = 0
+      if (mode === "storage") {
+        delete window.BroadcastChannel
+        addEventListener("storage", (e) => {
+          if (e.key?.startsWith("cm-club-pending-logout") && e.newValue) window.notices++
+        })
+      } else {
+        if (mode === "memory")
+          Object.defineProperty(window, "localStorage", {
+            get() {
+              throw new Error()
+            },
+          })
+        window.monitor = new BroadcastChannel("cm-club")
+        window.monitor.onmessage = (e) => {
+          if (e.data?.logout) window.notices++
+        }
+      }
+    }, mode)
+    await peer.goto(url)
+    await peer.getByText("Show at the till").click()
+    await expect(peer.getByRole("dialog")).toBeVisible()
+
+    // Each originator still has its old view. Delay both mutations independently
+    // of the observer's real, authenticated B read.
+    for (const [index, generation] of (bFirst ? [b, a] : [a, b]).entries()) {
+      const sender = await ctx.newPage()
+      await sender.route(session, (route) => route.fulfill({ json: { ...current, generation } }))
+      await sender.route(logout, async (route) => {
+        await release.promise
+        await route.abort()
+      })
+      await sender.goto(url)
+      const start = sender.waitForRequest((r) => r.url().endsWith("/logout"))
+      await signOut(sender).click()
+      assert.ok((await start).postDataJSON().generation === generation)
+      await peer.waitForFunction((n) => window.notices === n, index + 1)
+      await hidden(peer)
+    }
+    const read = nextRead(peer)
+    await resume(peer)
+    assert.ok((await (await read).json()).generation === b)
+    await expect(peer.locator(alert)).toContainText("still unconfirmed")
+    await hidden(peer)
+    if (mode !== "memory") {
+      assert.ok(await guarded(a))
+      assert.ok(await guarded(b))
+      await peer.reload()
+      await expect(peer.locator(alert)).toContainText("still unconfirmed")
+      await hidden(peer)
+    }
+    const [resolved, remaining] = bFirst ? [a, b] : [b, a]
+    await peer.route(
+      session,
+      (route) =>
+        route.fulfill({
+          headers: { "X-Club-Inactive": resolved },
+          json: { member: null },
+        }),
+      once
+    )
+    await resume(peer)
+    await expect(landing(peer)).toBeVisible()
+    if (mode !== "memory") {
+      assert.equal(await guarded(resolved), false)
+      assert.ok(await guarded(remaining))
+      await peer.evaluate(() => {
+        localStorage.setItem("cm-club-pending-logout:" + "D".repeat(43), "1")
+      })
+    }
+    await peer.route(session, (route) => route.fulfill({ json: { ...current, generation: remaining } }), once)
+    if (mode !== "memory") await peer.reload()
+    else await resume(peer)
+    await expect(peer.locator(alert)).toContainText("still unconfirmed")
+    await hidden(peer)
+    await peer.route(
+      session,
+      (route) => route.fulfill({ json: { ...current, generation: "C".repeat(43) } }),
+      once
+    )
+    await resume(peer)
+    await expect(peer.locator("main dl").first()).toBeVisible()
+    if (mode !== "memory") {
+      assert.equal(await guarded("D".repeat(43)), false)
+      assert.ok(await guarded(remaining))
+    }
+    console.log("PASS independent logout guards", mode, bFirst ? "BA" : "AB")
+  } finally {
+    release.resolve()
+    await ctx.close()
+  }
+}
+
+export async function logoutRaces(browser, base, pool, cookie, current) {
   const url = base + "/club"
+  await overlap(browser, url, cookie, current, "channel", true)
+  await overlap(browser, url, cookie, current, "storage", false)
+  await overlap(browser, url, cookie, current, "memory", true)
   const dir = process.env.CLUB_CORRECTION_DIR
   if (dir) await mkdir(dir, { recursive: true })
   async function evidence(p, name, words) {

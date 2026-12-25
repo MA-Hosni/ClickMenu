@@ -38,7 +38,7 @@ export async function clubFixture(key) {
       assert.match(current.cache, /no-store/)
       assert.equal(current.data.member.email, profile.email)
       assert.equal(current.data.generation, challenge.data.generation)
-      await logoutRaces(browser, baseURL, pool, cookie)
+      await logoutRaces(browser, baseURL, pool, cookie, current.data)
       await call("logout", { generation: current.data.generation })
       assert.equal((await call("session")).data.member, null)
       console.log("PASS Next routes, localhost cookie, after-response OTP and welcome via loopback SMTP")
