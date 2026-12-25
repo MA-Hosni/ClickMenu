@@ -1,6 +1,14 @@
 import "server-only"
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto"
 
+export const cookieName = (secure: boolean) => secure ? "__Host-cm-member" : "cm-member"
+
+export function memberToken(cookie: string | null, secure: boolean) {
+  const prefix = cookieName(secure) + "="
+  const matches = cookie?.split(";").map(s => s.trim()).filter(s => s.startsWith(prefix))
+  return matches?.length === 1 ? matches[0].slice(prefix.length) : null
+}
+
 export const OTP_LIFETIME = 10 * 60_000
 export const MAX_ATTEMPTS = 5
 export const RESEND_DELAY = 60_000

@@ -10,7 +10,7 @@ import { ApiError } from "../../lib/api-error"
 import { recordActivity } from "../admin/operations/activity"
 import type { NewDineInOrderItem } from "./order-persistence"
 
-export type CheckoutProof = { cookie: string; claim: string; secure: boolean }
+export type CheckoutProof = { account?: string; cookie: string; claim: string; secure: boolean }
 export type TicketLinks = { visitId: string; assignmentId: string; participantId: string }
 
 export function stale(): never {
@@ -26,8 +26,8 @@ export function visitTag(visitId: string) {
   return hash("clickmenu:receipt-visit:v1", visitId)
 }
 
-export function orderIntent(contentHash: string, qrHash: string, claim: string, digest: string) {
-  return hash("claim", contentHash, qrHash, claim, digest)
+export function orderIntent(contentHash: string, qrHash: string, claim: string, digest: string, account?: string) {
+  return hash("claim", contentHash, qrHash, claim, digest, ...(account ? [account] : []))
 }
 
 // Lock the physical row even for vacancy. Read the assignment in a subsequent

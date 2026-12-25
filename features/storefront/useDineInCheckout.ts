@@ -153,7 +153,7 @@ export function useDineInCheckout({
 }) {
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
   const [context, setContext] = useState<{
-    token: string; state: string; claim?: string; visitTag?: string; session?: Awaited<ReturnType<typeof readBill>>;
+    token: string; state: string; claim?: string; account?: string; visitTag?: string; session?: Awaited<ReturnType<typeof readBill>>;
     previousClaim?: string; restart?: string; orderingEnabled?: boolean;
   } | null>(null);
   const sequence = useRef(0);
@@ -237,7 +237,7 @@ export function useDineInCheckout({
           if (response.status === 409 && version === sequence.current) page.current = 0;
           throw new Error("Context unavailable");
         }
-        const { state, claim, session, orderingEnabled, paid, restart: marker, restarted, submitted } = await response.json();
+        const { state, claim, account, session, orderingEnabled, paid, restart: marker, restarted, submitted } = await response.json();
         if (version !== sequence.current) return;
         if ((paid !== undefined && typeof paid !== "boolean") ||
             (paid && (typeof marker !== "string" || !/^[a-f0-9]{64}$/.test(marker))))
@@ -276,9 +276,9 @@ export function useDineInCheckout({
           // Focus/reconnect must not turn a stale cart into a new claim.
           const previousClaim = current?.claim ?? current?.previousClaim;
           if (paid === true) return { token: tableToken, state: "paid", restart: marker, previousClaim };
-          if (reason !== "review" && !restart && current?.token === tableToken && previousClaim && previousClaim !== claim)
+          if (reason !== "review" && !restart && current?.token === tableToken && previousClaim && (previousClaim !== claim || current.account !== account))
             return { token: tableToken, state: claim ? "changed" : state, session, visitTag, previousClaim };
-          return { token: tableToken, state, claim, session, visitTag, orderingEnabled };
+          return { token: tableToken, state, claim, account, session, visitTag, orderingEnabled };
         });
         return !paid;
       });
@@ -636,6 +636,7 @@ export function useDineInCheckout({
         try {
           if (!observed?.claim) return;
           payload.payload.claim = observed.claim;
+          if (observed.account) payload.payload.account = observed.account;
           operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload.payload);
         } catch {
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "storage" } }));

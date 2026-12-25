@@ -350,6 +350,49 @@ try {
     submit: (body, key, charge = async () => {}) => raw.submit(body, key, charge, proof),
   };
 
+  const { bearer, sessionDigest } = requireTs("../../features/members/security.ts");
+  const token = bearer();
+  await pool.query(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+    VALUES ('member',1,'a@example.test','a@example.test','Test Member','123456','2000-01-01','en','ABCDEFGH',1)`);
+  await pool.query("INSERT INTO member_sessions(token_digest,member_id,created_at,expires_at) VALUES ($1,'member',$3,$2)", [sessionDigest(token),Date.now()+600000,Date.now()]);
+  const signed = { ...proof, cookie: cookie + "; __Host-cm-member=" + token };
+  const key = bearer();
+  const submit = (credentials, id = key) => raw.submit(request,id,async () => {},credentials);
+  const links = async () => (await pool.query("SELECT member_id,order_id FROM visit_members")).rows;
+  process.env.CLICKMENU_TEST_ASSOCIATION = "1";
+  await assert.rejects(submit(signed), e => e.message === "stale_revision");
+  assert.equal(await countOrders(),0);
+  const { checkoutAccount } = requireTs("../../features/orders/visit-member.ts");
+  signed.account = await persistence.withTransaction(tx => checkoutAccount(tx,signed));
+  assert.ok(signed.account);
+  await pool.query(`CREATE FUNCTION fail_link() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'rollback association'; END $$;
+    CREATE CONSTRAINT TRIGGER reject_link AFTER INSERT ON visit_members DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION fail_link()`);
+  await assert.rejects(submit(signed));
+  assert.equal(await countOrders(),0);
+  assert.deepEqual(await links(),[]);
+  await pool.query("DROP TRIGGER reject_link ON visit_members");
+  const linked = await submit(signed);
+  assert.deepEqual(await links(),[{member_id:"member",order_id:linked.orderId}]);
+  assert.ok((await submit({...signed,cookie})).replayed);
+  await assert.rejects(pool.query("DELETE FROM visit_members"));
+  await assert.rejects(pool.query("UPDATE visit_members SET linked_at=2"));
+  proof.claim = (await observe(cookie)).claim;
+  await submit(proof,bearer());
+  assert.equal((await links())[0].member_id,"member");
+  await pool.query("TRUNCATE dine_in_orders CASCADE");
+  const guestKey = bearer();
+  await submit(proof,guestKey);
+  assert.ok((await submit({...proof,cookie:signed.cookie},guestKey)).replayed);
+  assert.deepEqual(await links(),[]);
+  signed.claim = proof.claim;
+  signed.account = await persistence.withTransaction(tx => checkoutAccount(tx,signed));
+  await submit(signed,bearer());
+  assert.equal((await links()).length,1);
+  await pool.query("TRUNCATE dine_in_orders CASCADE");
+  delete process.env.CLICKMENU_TEST_ASSOCIATION;
+  pass("account changes require review, rollback and replay preserve immutable first and later round links");
   for (let attempt = 0; attempt < 20; attempt += 1) {
     await service.submit(request, randomBytes(32).toString("base64url"), (stableTableId) =>
       enforceLimit(rateLimitStore, "orderPerTable", `order:table:${stableTableId}`).then(() => undefined),

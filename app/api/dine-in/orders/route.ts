@@ -9,9 +9,11 @@ export const POST = withDelivery(createDineInOrderPostHandler({
     if (!body || typeof body !== "object" || !("claim" in body) ||
         typeof body.claim !== "string" || !/^[a-f0-9]{64}$/.test(body.claim))
       throw new ApiError("invalid_request", 400);
-    const { claim, ...order } = body;
+    const { claim, account, ...order } = body as Record<string, unknown> & { claim: string };
+    if (account !== undefined && (typeof account !== "string" || !/^[a-f0-9]{64}$/.test(account)))
+      throw new ApiError("invalid_request", 400);
     return submitDineInOrder.submit(order, key, charge, {
-      claim, cookie: request.headers.get("cookie") ?? "", secure: requestIsSecure(request),
+      claim, account, cookie: request.headers.get("cookie") ?? "", secure: requestIsSecure(request),
     });
   },
   getRateLimitStore: postgresRateLimitStore,

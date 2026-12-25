@@ -111,12 +111,15 @@ describe("normalized dine-in order schema", () => {
   it("matches every Drizzle table to the initial migration and reviewed increment", () => {
     const increment = new URL("../../../drizzle/20261224204816_member_foundation/", import.meta.url);
     const baseSql = readFileSync(migrationFiles.migrationPath, "utf8");
-    const migration = baseSql + "\n" + readFileSync(new URL("migration.sql", increment), "utf8");
+    const links = new URL("../../../drizzle/20261225092600_visit_members/", import.meta.url);
+    const migration = readFileSync(new URL("migration.sql", links), "utf8") + "\n" + baseSql + "\n" + readFileSync(new URL("migration.sql", increment), "utf8");
     const snapshot = JSON.parse(readFileSync(migrationFiles.snapshotPath, "utf8"));
     const diff = JSON.parse(readFileSync(new URL("snapshot.json", increment), "utf8"));
     assert.equal(diff.type, "diff");
     assert.equal(diff.dialect, "postgres");
     assert.deepEqual(diff.prevIds, [snapshot.id]);
+    const linkDiff = JSON.parse(readFileSync(new URL("snapshot.json", links), "utf8"));
+    assert.deepEqual(linkDiff.prevIds, [diff.id]);
     const baselineNames = [
       "activity_events",
       "admin_audit_events",
@@ -152,11 +155,11 @@ describe("normalized dine-in order schema", () => {
     assert.deepEqual(snapshot.prevIds, ["00000000-0000-0000-0000-000000000000"]);
     assert.deepEqual(snapshot.ddl.filter(row => row.entityType === "tables").map(row => row.name).sort(), baselineNames);
     assert.equal((baseSql.match(/CREATE TABLE /g) ?? []).length, baselineNames.length);
-    for (const { op, row } of diff.deltas) {
+    for (const { op, row } of [...diff.deltas, ...linkDiff.deltas]) {
       assert.equal(op, "create");
       snapshot.ddl.push(row);
     }
-    const expectedTableNames = [...baselineNames, "mail_jobs", "member_challenges", "member_sessions", "members"].sort();
+    const expectedTableNames = [...baselineNames, "mail_jobs", "member_challenges", "member_sessions", "members", "visit_members"].sort();
     const snapshotTables = snapshot.ddl.filter(({ entityType }) => entityType === "tables");
     assert.deepEqual(snapshotTables.map(({ name }) => name).sort(), expectedTableNames);
     assert.equal((migration.match(/CREATE TABLE /g) ?? []).length, expectedTableNames.length);

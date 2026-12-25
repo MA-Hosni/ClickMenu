@@ -65,6 +65,14 @@ async function compatible() {
       FROM pg_trigger JOIN pg_proc p ON tgfoid=p.oid JOIN pg_class c ON tgrelid=c.oid
       WHERE pronamespace='public'::regnamespace AND relnamespace='public'::regnamespace
         AND NOT tgisinternal AND tgenabled='O'`)
+  if (installed.some(row => row.name === "20261225092600_visit_members")) {
+    const [link] = await rows(`SELECT EXISTS (SELECT FROM pg_trigger
+      WHERE tgrelid='public.visit_members'::regclass AND tgname='immutable_visit_member'
+      AND tgfoid='public.preserve_history()'::regprocedure AND tgenabled='O' AND tgtype=27)
+      AND EXISTS (SELECT FROM pg_constraint WHERE conrelid='public.visit_members'::regclass
+      AND confrelid='public.command_receipts'::regclass AND condeferred) AS intact`)
+    if (!link.intact) return false
+  }
   return Object.values(state).every(value => value === true)
 }
 

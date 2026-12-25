@@ -1,4 +1,5 @@
 import "server-only";
+import { associateOrder } from "./visit-member";
 import { invalidateStaff } from "../realtime/outbox";
 
 import { orderingState } from "../admin/operations/ordering";
@@ -145,7 +146,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
         if (existing) {
           const seat = await lockSeat(transaction, { qrHash });
           const digest = authorizeReplay(seat, proof, existing.visitId);
-          const requestHash = orderIntent(identified.requestHash, qrHash, proof.claim, digest);
+          const requestHash = orderIntent(identified.requestHash, qrHash, proof.claim, digest, proof.account);
           return recoverExisting(existing, requestHash, identified.idempotencyKeyHash);
         }
 
@@ -218,7 +219,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           trackingTokenHash,
           idempotencyKeyHash: identified.idempotencyKeyHash,
           links: binding.links,
-          requestHash: orderIntent(identified.requestHash, qrHash, proof.claim, binding.digest),
+          requestHash: orderIntent(identified.requestHash, qrHash, proof.claim, binding.digest, proof.account),
           tableId: table.id,
           tableLabelSnapshot: table.label,
           status: prepared.snapshot.status,
@@ -291,6 +292,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           throw new Error("The persisted order totals failed verification.");
 
         await recordOrder(transaction, items, binding.deviceRef, createdAt, binding.action);
+        await associateOrder(transaction, proof, binding.links.visitId, id);
         await invalidateStaff(transaction, binding.links.visitId, (seat.active?.visit.revision ?? 0) + 1);
         return {
           orderId: id,

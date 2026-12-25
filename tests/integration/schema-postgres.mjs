@@ -96,7 +96,7 @@ async function rehearse(database) {
     const directories = readdirSync(config.migrationsFolder, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name).sort();
-    assert.deepEqual(directories, ["20261218191950_commercial_baseline", "20261224204816_member_foundation"]);
+    assert.deepEqual(directories, ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members"]);
     if (database === "incompatible") {
       await query("CREATE TABLE unrelated(id integer); INSERT INTO unrelated VALUES (7)");
       assert.throws(() => cli(database), /target refused/);
@@ -131,13 +131,13 @@ async function rehearse(database) {
       await scalar(
         "SELECT count(*)::int AS value FROM pg_tables WHERE schemaname='public'"
       ),
-      database === "upgrade" ? 28 : 32
+      database === "upgrade" ? 28 : 33
     );
     const bindings = (await query(`SELECT proname, count(*)::int AS n, bool_and(tgenabled='O') enabled,
       bool_and(tgdeferrable AND tginitdeferred) deferred FROM pg_trigger JOIN pg_proc ON pg_proc.oid=tgfoid
       WHERE NOT tgisinternal AND pronamespace='public'::regnamespace GROUP BY proname ORDER BY proname`)).rows;
     assert.deepEqual(bindings, [
-      { proname: "preserve_history", n: 10, enabled: true, deferred: false },
+      { proname: "preserve_history", n: database === "upgrade" ? 10 : 11, enabled: true, deferred: false },
       { proname: "verify_hold", n: 2, enabled: true, deferred: true },
       { proname: "verify_line", n: 3, enabled: true, deferred: true },
       { proname: "verify_receipt", n: 2, enabled: true, deferred: true },
@@ -220,10 +220,23 @@ async function rehearse(database) {
       assert.equal(await scalar("SELECT to_regclass('mail_jobs') AS value"), null);
       assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"), 1);
       await query("ALTER TABLE members RENAME TO collision_fixture");
+      cpSync(join("drizzle", directories[1]), join(join(root, "v2"), directories[1]), { recursive: true });
+      await migrate(db, { ...config, migrationsFolder: join(root, "v2") });
+      await query(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+        VALUES ('prior',1,'a@example.test','a@example.test','Fixture','123','2000-01-01','en','ABCDEFGH',1)`);
+      await query("CREATE TABLE visit_member_history(id integer)");
+      assert.throws(() => cli(database), /migrate failed/);
+      assert.equal(await scalar("SELECT to_regclass('visit_members') AS value"), null);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"), 2);
+      await query("ALTER TABLE visit_member_history RENAME TO failed_increment");
       cli(database);
       cli(database);
       assert.deepEqual(await snapshot(), before);
-      assert.equal(await scalar("SELECT count(*)::int AS value FROM members"), 0);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM members WHERE id='prior'"), 1);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM visit_members"), 0);
+      await query("ALTER TABLE visit_members DISABLE TRIGGER immutable_visit_member");
+      assert.throws(() => cli(database), /target refused/);
+      await query("ALTER TABLE visit_members ENABLE TRIGGER immutable_visit_member");
       console.log("PASS populated V2 upgrade, failure rollback, repeat and financial preservation");
     } else if (database === "first_run") {
       const { testMembers } = await import("./members.mjs");
