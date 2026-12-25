@@ -1,4 +1,38 @@
-# Start here | ClickMenu V3-M01-B
+# Start here | ClickMenu V3-M02-A
+
+[PR #91](https://github.com/MA-Hosni/ClickMenu/pull/91) merged into main at 29fd4e44c6dedef313ca77a2dde6557dbb5992b0, identical tree to 093b378. [Main CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51685792892) passed. The owner reported receiving the three localized Gmail smoke messages before this milestone. M02-A used isolated SMTP only.
+
+## M02-A handoff
+
+**Overlapping logout correction from bff9ac8.** Keep all unresolved generations concealed independently across tabs and reloads. An older tab's logout must never unlock a pending profile. See [recovery rules](ARCHITECTURE.md#m01-b-api-contract).
+
+**Rollback precaution.** Keep the compatible Club handlers deployed with the portal. M01-B accepts an empty JSON object (`{}`), skips revocation for an M02-A tagged cookie and returns 200 with cookie deletion. Applying the deletion signs that browser out locally. A retained copy can still work after restoration until revoked or expired. If rollback is unavoidable, restrict Club access until compatible handlers return. Treat affected sessions as potentially live and verify targeted revocation or wait for absolute expiry before claiming invalidation.
+
+Visual pass verification on Windows Chrome with synthetic identities and loopback SMTP passed recorded and standard Club E2E, 627 units, typecheck, lint, production build and audit (zero vulnerabilities). The isolated starting snapshot passed 504 checkout tests, 43 schema groups, transactions 5, tracking 34, catalog 10, orders 36, images 14, smoke 5 and continuous visit. Staged app health passed. See [coverage](TEST_MATRIX.md#m02-a-coverage). The external corrected archive contains 38 screenshots and two masked recordings. Safari, physical devices and screen readers remain unverified.
+
+Owner visual pass from 4b1e5a5 on draft PR #92. Preserve the approved card art, landing layout and functional corrections. The translucent cashier backdrop exposed the profile. Use the opaque native fullscreen presentation and keep it inside the authenticated portal so invalidation removes it. Both stamp views isolate the numeric expression while retaining RTL fill order. Long greetings switch as a whole, validation sits beside its field and the invitation describes the current digital card. See [design boundaries](DESIGN.md#m02-a-browser-implementation) before adding any published benefit copy. No change to identity, orders, settlement, redemption or QR authority.
+
+Corrective pass from fe86651 on Windows, Node 26.13.1. Escape and reopen reproduced the lost OTP step before the fix. Final Next Club E2E passed with the [race fixture](../../tests/e2e/club-races.mjs), localized responsive matrix and isolated mail. TypeScript, lint, 627 unit tests, build, production audit (zero vulnerabilities), app health and 43 schema groups including HTTP, Chrome and real loopback SMTP passed. V2 reruns passed transactions 5, tracking 34, catalog 10, dine-in 36, images 14, smoke 5 and continuous visit (23200 millimes, 11 successor tickets). The unchanged checkout fixture exported at fe86651 passed 504/504. The evidence below describes initial M02-A validation. Owner visual review remains separate.
+
+PR #92 corrects the [Club API contract](ARCHITECTURE.md#m01-b-api-contract) and [browser recovery cases](TEST_MATRIX.md#m02-a-coverage). Deploy the portal and handlers together. Older pages posting an empty logout target must reload. Sign out before signing in again. No schema changes.
+
+**Logout recovery from 2e9d4c4.** The owner approved all five visual corrections. Keep them frozen. A session read can precede a delayed revocation commit. Keep the pending generation private across tabs and reloads. M01-B rejects targeted logout and cannot read the tagged cookie. During rollback it cannot guarantee revocation. The cookie may still be valid after redeployment. Restore the matching handlers, check again and retry sign-out explicitly if prompted. Clearing site storage removes the local guard. Historical clients lack this protection.
+
+The page owns one pending attempt with purpose, form details and absolute deadlines. Dismissal drops digits. Restart or expiry discards the challenge and a successful session clears the draft. No automatic resend. A generation mismatch hides the profile until explicit reconciliation. Uncertain sign-out signals peers before rechecking, without replaying the mutation. Logout revokes without clearing the cookie to protect a newer login. Keep the existing visual archive separate from corrective evidence.
+
+[The dynamic Club page](../../app/club/page.tsx) reads the saved restaurant identity and timezone at request time. Only cookie presence reaches the client as a hint. [The portal](../../components/customer/club/Club.tsx) fetches the private profile from the M01-B session endpoint. [Authentication](../../components/customer/club/Auth.tsx) keeps input in memory, respects resend and ingress delays and checks the session after an uncertain verification. Recheck on browser restoration and cross-tab changes. Never put credentials in navigation or browser storage. The menu opens Club separately from an active table using a fixed fragment and no referrer. The original tab retains its cart.
+
+See [visual implementation and deferred sections](DESIGN.md#m02-a-browser-implementation), [coverage](TEST_MATRIX.md#m02-a-coverage) and [local setup](../DEPLOYMENT_AND_RUNBOOK.md#club-local-capture). No schema, infrastructure, dependency or financial changes. Roll back the new route and entry link together. M01-B remains independently usable.
+
+Windows and Node 26.13.1. TypeScript, lint, 626 unit tests, production build and audit passed. Disposable PostgreSQL 17 passed 43 schema groups including membership, HTTP, Chrome and SMTP, transactions 5, tracking recovery 34, catalog review 10, dine-in orders 36 and image lifecycle 14. Next Club E2E, smoke 5, app health 1 and continuous visit passed. The latter settled 23200 millimes and checked 11 successor tickets. The initial unit check caught direct action buttons, now using shared Button. A failed browser rehearsal left generated files in a disposable copy. Run lint in a separate clean copy. Waiting for request cookies before querying fixed a build-time branding lookup.
+
+The separate checkout run passed 504/504 in 15 minutes. Verified the menu, storefront dictionary, proxy and route privacy files against the tested snapshot. The real Next Club run exercised final Club sources independently. Chrome covered four views across all eight widths and three languages. Inspected screenshots, intermediate frames and two recordings. The local review archive stays outside Git. Live devices, screen readers and commercial data remain separate gates.
+
+## Next action after owner approval and merge
+
+Verify M02-A merged and main CI green. Begin M02-B with the permanent public membership URL and shared QR generation, admin display, download and print. Test that the QR grants no ordering authority. M02-C connects private projections after the commercial dependencies are available. No merge automation.
+
+## Historical M01-B starting point
 
 [PR #90](https://github.com/MA-Hosni/ClickMenu/pull/90) merged at 1b95da925da844f8fa752766a87c4757fd2334ae. Its tree matches 2acc5b7531fc948e6fc4cd207210e48ad235cfc0. Main CI passed. M01-B started from that clean merge on feat/v3-m01b-auth-gmail. Owner merge only.
 
@@ -24,7 +58,7 @@ Disposable PostgreSQL 17 passed schema rehearsal (40 PASS lines including Club H
 
 Real Next.js Club E2E passed registration, after-response mail capture, cookie, session, logout and protected 100-of-101 cleanup. Smoke 5 and app health 1 passed. Continuous visit passed the 23200 millime card payment and eleven successor tickets. The separate unchanged checkout fixture with the new dependency lock passed 504/504 in 16.4 minutes. See the test matrix for outstanding device, portal and provider checks.
 
-## Exact next action after owner merge
+## Historical M01-B next action
 
 Verify M01-B merged and CI green, preserve pending work and branch from the updated main. Start M02 with [design acceptance](DESIGN.md) and EN/FR/AR browser tests for /club, inherited storefront language, verified join and return, session restoration and logout. Connect the first real portal and card to the typed Club API. Prevent cached private state on history restoration. Keep membership QR entry independent of table authorization. Defer financial data to its approved dependencies.
 

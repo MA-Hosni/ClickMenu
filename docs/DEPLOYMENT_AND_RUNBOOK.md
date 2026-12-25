@@ -226,7 +226,11 @@ if ($LASTEXITCODE) { throw "Migration failed" }
 npm run dev -- --hostname 127.0.0.1
 ```
 
-Use [Mailpit](http://127.0.0.1:8025) on this computer only. The [official image](https://mailpit.axllent.org/docs/install/docker/) receives mail on port 1025. This local viewer can reveal synthetic codes. Never expose it publicly. In a second PowerShell terminal run the following against the displayed loopback port. M01-B has no portal UI.
+Use [Mailpit](http://127.0.0.1:8025) on this computer only. The [official image](https://mailpit.axllent.org/docs/install/docker/) receives mail on port 1025. This local viewer can reveal synthetic codes. Never expose it publicly.
+
+Open [Club](http://127.0.0.1:3000/club) or use the membership link beside the [menu](http://127.0.0.1:3000/menu) heading. Use the port printed by Next throughout. Choose a language, register with synthetic details and enter the newest code from Mailpit. Check the card, cashier view and reload. Sign out and use the same email after the one-minute cooldown. The API-only rehearsal below is optional. Use a different synthetic identity to test a fresh join in a second PowerShell terminal.
+
+For repeatable browser evidence, run `npm run test:e2e:club` with Docker and Chrome. This command starts its own database, Next server and loopback capture. To also record, install the Playwright FFmpeg binary with `npx playwright install ffmpeg`, set `CLUB_REVIEW_DIR` to a fresh local directory outside the checkout and run the same suite. Keep artifacts private. The harness masks the verification code during recording. The commercial sample route exists only inside the generated test application. Run lint separately from browser fixtures.
 
 ```powershell
 $origin = "http://127.0.0.1:3000"
@@ -237,8 +241,9 @@ $inputData = @{purpose="register";fullName="Local Test";phone="+21612345678";bir
 $pending = Invoke-RestMethod @post -Uri "$club/challenges" -Body ($inputData | ConvertTo-Json)
 $proof = @{purpose=$inputData.purpose;challengeId=$pending.challengeId;code=(Read-Host "Code from local Mailpit")}
 Invoke-RestMethod @post -Uri "$club/challenges/verify" -Body ($proof | ConvertTo-Json)
-Invoke-RestMethod -Uri "$club/session" -WebSession $jar
-Invoke-RestMethod @post -Uri "$club/logout" -Body "{}"
+$current = Invoke-RestMethod -Uri "$club/session" -WebSession $jar
+if ($current.generation -cne $pending.generation) { throw "Club session changed" }
+Invoke-RestMethod @post -Uri "$club/logout" -Body (@{generation=$current.generation} | ConvertTo-Json)
 ```
 
 Confirm the welcome arrived once. After 60 seconds repeat from the challenge step with `$inputData = @{purpose="login";email="test@example.org"}`. For automated verification use `npm run test:e2e:club` with local Chrome and Docker. It provides its own isolated SMTP sink and database. After manual testing stop dev with Ctrl+C and stop only the two containers you created with `docker stop clickmenu-club-db clickmenu-club-mail`. Close the terminals to discard local keys.

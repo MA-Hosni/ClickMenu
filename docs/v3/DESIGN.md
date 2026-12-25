@@ -2,6 +2,16 @@
 
 R16 is a commercial release gate beginning in M02. The owner requires a premium restaurant card, a coherent public and personal experience, accessibility and visual verification. The following reference evidence informs original implementation choices. Exact dimensions, motion timings and composition are engineering recommendations to validate in-browser.
 
+## M02-A browser implementation
+
+[Club](../../components/customer/club/Club.tsx) serves the invitation, three steps, native FAQ disclosures and final invitation in EN, FR and AR. The first viewport stays stacked through tablet widths. At 1024px the heading, actions and artwork occupy separate grid tracks. Club uses the storefront fonts, theme, olive branch and locale. The two rear materials are anonymous samples with no implied entitlements.
+
+[Card](../../components/customer/club/Card.tsx) renders live text over a brushed finish, engraved plate contours and the restaurant seal. The [local styles](../../components/customer/club/club.module.css) combine a one-shot fan and highlight with a bounded four-degree tilt. Pointer updates share one pending frame. Touch preserves native scroll. Reduced motion shows a static front card. The cashier button opens an opaque fullscreen native dialog with a stationary LTR code and no contact details. A name above 26 Unicode code points gets a shorter visible greeting. The complete name stays in the accessible heading, profile and cashier view. The physical face uses at most two lines for the member name.
+
+[Commercial presentations](../../components/customer/club/Benefits.tsx) accept localized, published terms and read-only member sections. They are exercised only by the isolated test app until authoritative sources exist. The demo uses local state and explains next-visit redemption. No production tier thresholds, stamps, benefit comparison, birthday terms or financial summaries ship with M02-A.
+
+Review used real Chrome with a synthetic Café Olive catalog and disposable accounts. The second pass removed truncated rear lettering, increased Arabic text size, moved the seal clear of long names and corrected the six-digit field at 320px. Check the [test matrix](TEST_MATRIX.md#m02-a-coverage) for remaining device gates.
+
 ## Reference evidence
 
 Inspected [Heaven Club](https://chaseheavenstudio.com/pages/heaven-club) in isolated headless Chrome via Playwright. All four public navigations returned HTTP 200. Inspected temporary early, intermediate and settled screenshots, moved the pointer over the cards, hovered the join action, advanced focus with Tab, scrolled the levels, tapped the preview and a disclosure with emulated touch, and operated a disclosure with Enter. Screenshots stay outside the repository. No source, brand artwork, fonts or copy are reused.
@@ -26,6 +36,8 @@ Use the restaurant's own mark as a small embossed seal. Echo the seal as an ink 
 [Existing tokens](../../app/globals.css) provide paper #f8f7f2, ink #252b20, olive #3f4c2f, night #161a13 and pale green #a3b77f. Use the semantic variables so themes remain coherent. Cormorant Garamond for display, Amiri for Arabic display, DM Sans for Latin controls and tabular numbers with the existing script fallback. Start with 36–64 px responsive headings and 16–18 px body. Allow Arabic line-height and diacritics, no tracked Arabic. Use existing focus rings, money formatting and logical start alignment. Preserve the storefront's fixed checkout action and safe-area clearance. Administration keeps its existing navigation, dialogs, sheets and density.
 
 ### Public /club
+
+M02-A describes joining, email verification and finding the card. Introduce cashier linking and items 2–7 below only as the corresponding operations and administrator-published benefits become available. Registration earns no stamp. Only an eligible paid visit advances the card, with redemption from the next eligible visit after completion.
 
 1. **Invitation.** Lead with the restaurant identity and a card composition. Suggested headline “A place at our table” with a short statement of the actual program, prominent join, returning login and email-code explanation. Preview conveys tier materials without inventing a member, identification code or balance.
 2. **Join, earn, redeem.** A short three-step reading sequence connects verified registration to paid visits and later use. Explain cashier linking before payment.

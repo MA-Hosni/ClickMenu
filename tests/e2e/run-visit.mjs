@@ -138,6 +138,10 @@ async function start(url) {
       await cp(path.join(root, name), path.join(work, name), {
         recursive: true,
       })
+    if (club) {
+      await mkdir(path.join(work, "app/club-preview"))
+      await cp(path.join(root, "tests/e2e/club-preview.jsx"), path.join(work, "app/club-preview/page.jsx"))
+    }
     await writeFile(
       path.join(work, "next.config.mjs"),
       'import config from "../next.config.ts"; export default { ...config, devIndicators: false };'
@@ -293,7 +297,7 @@ try {
     signal.throwIfAborted()
     if (club) {
       stage = "Club authentication"
-      await club.verify(browser, baseURL, pool)
+      await club.verify(browser, baseURL, pool, table)
     } else if (capacity) {
       const { restaurantLoad } = await import("./restaurant-load.mjs")
       await restaurantLoad({
@@ -335,7 +339,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|(?:run-)?visit)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout)?|(?:run-)?visit)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

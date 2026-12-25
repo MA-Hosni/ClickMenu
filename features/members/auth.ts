@@ -7,7 +7,7 @@ import { loginIdentity, MemberInputError, registration, type Profile } from "./i
 import { allocateOtp, charge, reserveSend, subject } from "./limits"
 import {
   bearer, challengeActive, matchesOtp, MAX_ATTEMPTS, memberCode, otp, otpDigest, otpKey,
-  OTP_LIFETIME, sessionActive, sessionDigest, SESSION_LIFETIME,
+  OTP_LIFETIME, sessionActive, sessionDigest, SESSION_LIFETIME, generation, validSessionToken,
 } from "./security"
 
 type Challenge = typeof challenges.$inferSelect
@@ -31,7 +31,7 @@ export type DeliverOtp = (message: {
 
 export type MemberSession = { memberId: string; token: string; expiresAt: number }
 
-export const validHandle = (value: unknown): value is string =>
+const validHandle = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value)
 
 function cleared(state: Exclude<Challenge["state"], "open">, closedAt: number) {
@@ -213,23 +213,27 @@ export function createMemberAuth(options: Options = {}) {
       const memberId = await verifiedIdentity(tx, row, now, options.generateCode ?? memberCode)
       await tx.update(challenges).set(cleared("consumed", now)).where(eq(challenges.id, id))
       await tx.update(mailJobs).set({ memberId }).where(eq(mailJobs.challengeId, id))
-      const token = bearer()
+      const token = bearer() + "." + generation(id)
       const expiresAt = now + SESSION_LIFETIME
       await tx.insert(sessions).values({ tokenDigest: sessionDigest(token), memberId, createdAt: now, expiresAt })
       return { memberId, token, expiresAt }
     })
   }
 
-  async function session(token: unknown) {
-    if (!validHandle(token)) return null
+  async function activeSession(token: unknown) {
+    if (!validSessionToken(token)) return null
     return run(async tx => {
       const [row] = await tx.select().from(sessions).where(eq(sessions.tokenDigest, sessionDigest(token)))
-      return row && sessionActive(row, clock()) ? row.memberId : null
+      return row && sessionActive(row, clock()) ? { memberId: row.memberId, expiresAt: row.expiresAt } : null
     })
   }
 
+  async function session(token: unknown) {
+    return (await activeSession(token))?.memberId ?? null
+  }
+
   async function revoke(token: unknown) {
-    if (!validHandle(token)) return
+    if (!validSessionToken(token)) return
     await run(async tx => {
       await tx.update(sessions).set({ revokedAt: clock() }).where(and(
         eq(sessions.tokenDigest, sessionDigest(token)), isNull(sessions.revokedAt),
@@ -252,5 +256,5 @@ export function createMemberAuth(options: Options = {}) {
     })
   }
 
-  return { request, verify, session, revoke, cleanup }
+  return { request, verify, session, activeSession, revoke, cleanup }
 }

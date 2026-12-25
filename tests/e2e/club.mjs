@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { expect } from "@playwright/test"
 import { capture, digits, content } from "../support/smtp.mjs"
+import { verifyClubUI } from "./club-ui.mjs"
+import { logoutRaces } from "./club-logout.mjs"
 
 export async function clubFixture(key) {
   const sink = await capture()
@@ -8,7 +10,7 @@ export async function clubFixture(key) {
   return {
     env: { CLUB_SMTP_CAPTURE_PORT: sink.port, MEMBER_OTP_KEY: key(), CRON_SECRET: cron },
     close: sink.close,
-    async verify(browser, baseURL, pool) {
+    async verify(browser, baseURL, pool, table) {
       const page = await browser.newPage()
       await page.goto(baseURL + "/api/health/live")
       const call = (route, body) => page.evaluate(async ([route, body]) => {
@@ -35,7 +37,9 @@ export async function clubFixture(key) {
       const current = await call("session")
       assert.match(current.cache, /no-store/)
       assert.equal(current.data.member.email, profile.email)
-      await call("logout", {})
+      assert.equal(current.data.generation, challenge.data.generation)
+      await logoutRaces(browser, baseURL, pool, cookie, current.data)
+      await call("logout", { generation: current.data.generation })
       assert.equal((await call("session")).data.member, null)
       console.log("PASS Next routes, localhost cookie, after-response OTP and welcome via loopback SMTP")
 
@@ -48,6 +52,7 @@ export async function clubFixture(key) {
       assert.equal((await fetch(url, { headers: { authorization: "Bearer " + cron } })).status, 200)
       await expect.poll(count, { timeout: 10000 }).toBe(1)
       console.log("PASS protected daily maintenance removes at most 100 expired sessions")
+      await verifyClubUI(browser, baseURL, pool, table, sink)
     },
   }
 }

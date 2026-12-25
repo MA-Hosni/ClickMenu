@@ -37,6 +37,20 @@ export function sessionDigest(token: string) {
   return createHash("sha256").update("member-session:").update(token).digest("hex")
 }
 
+// Public correlation only. The stored session digest binds this tag to
+// 256 fresh secret bits. The challenge handle itself never enters the cookie.
+export function generation(handle: string) {
+  return createHash("sha256").update("club-generation:").update(handle).digest("base64url")
+}
+
+export function sessionGeneration(token: string) {
+  return token.split(".")[1] ?? generation(token) // pre-M02-A cookies
+}
+
+export function validSessionToken(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{43}(?:\.[A-Za-z0-9_-]{43})?$/.test(value)
+}
+
 type Lifetime = { createdAt: number; expiresAt: number }
 
 export function sessionActive(row: Lifetime & { revokedAt: number | null }, now: number) {

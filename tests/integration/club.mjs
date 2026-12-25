@@ -34,13 +34,18 @@ export async function testClub(query, config) {
     }))
     assert.equal(response.headers.get("cache-control"), "private, no-store")
     return { status: response.status, retry: response.headers.get("retry-after"),
+      inactive: response.headers.get("X-Club-Inactive"),
       cookie: response.headers.get("set-cookie")?.split(";")[0], body: await response.json() }
   }
   async function challenge(data) {
     const res = await call("challenge", data)
     assert.equal(res.status, 202)
     assert.equal(res.retry, null)
-    assert.deepEqual(Object.keys(res.body), ["challengeId"])
+    assert.deepEqual(Object.keys(res.body).sort(), ["challengeId", "generation", "lifetimeMs", "resendMs"])
+    assert.match(res.body.generation, /^[A-Za-z0-9_-]{43}$/)
+    assert.notEqual(res.body.generation, res.body.challengeId)
+    assert.equal(res.body.lifetimeMs, 600000)
+    assert.equal(res.body.resendMs, 60000)
     assert.match(res.body.challengeId, /^[A-Za-z0-9_-]{43}$/)
     return res.body.challengeId
   }
@@ -98,6 +103,12 @@ export async function testClub(query, config) {
     assert.ok(content(messages[1], "html").includes("&lt;نور&gt;"))
     assert.equal(await scalar("SELECT count(*)::int FROM mail_jobs WHERE purpose='welcome' AND status='sent'"), 1)
     const session = await call("session", undefined, ok.cookie)
+    const target = { generation: session.body.generation }
+    assert.equal(session.inactive, null)
+    assert.match(target.generation, /^[A-Za-z0-9_-]{43}$/)
+    assert.ok(session.body.expiresAt > session.body.serverTime)
+    assert.equal((await call("logout", {}, ok.cookie)).status, 409)
+    assert.equal((await call("session", undefined, "__Host-cm-member=" + target.generation)).body.member, null)
     assert.equal(session.body.member.fullName, register.fullName)
     assert.deepEqual(Object.keys(session.body.member).sort(), ["birthday","code","createdAt","email","fullName","language","phone"])
     assert.equal((await call("session", undefined, "tabletap_session=" + ok.cookie.split("=")[1])).body.member, null)
@@ -111,6 +122,7 @@ export async function testClub(query, config) {
       assert.equal(blocked.status, 429)
       assert.equal(blocked.retry, String(Math.ceil((60000 - fixed % 60000) / 1000)))
       assert.equal((await call("session")).body.member, null)
+      assert.equal((await call("session")).inactive, "none")
       await challenge({ ...login, email: "unknown@example.org" })
       await query("UPDATE rate_limits SET count=1800 WHERE key LIKE 'clubIngress:%'")
       for (const [action, body] of [["challenge", register], ["verify", verify]]) {
@@ -119,8 +131,8 @@ export async function testClub(query, config) {
         assert.equal(denied.retry, String(Math.ceil((600000 - fixed % 600000) / 1000)))
         assert.deepEqual(denied.body, { error: "rate_limited" })
       }
-      const loggedOut = await call("logout", {}, ok.cookie + "; tabletap_session=staff; cm-order-test=table")
-      assert.equal(loggedOut.cookie, "__Host-cm-member=")
+      const loggedOut = await call("logout", target, ok.cookie + "; tabletap_session=staff; cm-order-test=table")
+      assert.equal(loggedOut.cookie, undefined)
       assert.equal(loggedOut.status, 200)
       await query("UPDATE rate_limits SET count=240 WHERE key LIKE 'clubLogout:%'")
       assert.equal((await call("logout", {}, ok.cookie)).status, 429)
@@ -130,11 +142,12 @@ export async function testClub(query, config) {
     }
     console.log("PASS shared-IP session saturation leaves anonymous reads, challenges and logout independent")
     for (let i = 0; i < 2; i++) {
-      const loggedOut = await call("logout", {}, ok.cookie + "; tabletap_session=staff; cm-order-test=table")
-      assert.equal(loggedOut.cookie, "__Host-cm-member=")
+      const loggedOut = await call("logout", target, ok.cookie + "; tabletap_session=staff; cm-order-test=table")
+      assert.equal(loggedOut.cookie, undefined)
       assert.equal(loggedOut.status, 200)
     }
     assert.equal((await call("session", undefined, ok.cookie)).body.member, null)
+    assert.equal((await call("session", undefined, ok.cookie)).inactive, target.generation)
     console.log("PASS Club HTTP validation, trusted IP, generic challenge, concurrent verification, isolated session and single welcome")
 
     const stale = await challenge({ ...register, email: "stale@example.org" })
@@ -182,12 +195,22 @@ export async function testClub(query, config) {
     await drain()
     const second = await call("verify", { ...verify, challengeId: current, code: digits(messages.at(-1)) })
     assert.equal(second.status, 200)
+    const staleLogout = await call("logout", target, second.cookie)
+    assert.equal(staleLogout.status, 409)
+    assert.equal(staleLogout.cookie, undefined)
+    assert.deepEqual(staleLogout.body, { error: "session_changed" })
+    assert.equal((await call("session", undefined, second.cookie)).body.member.email, "active@example.org")
     replies.push(451, 250)
     await drain()
     assert.equal(await scalar("SELECT attempts FROM mail_jobs WHERE purpose='welcome' AND attempts=2 AND status='sent'"), 2)
     const third = await challenge({ ...register, email: "third@example.org" })
     await drain()
-    const confirmed = await call("verify", { ...verify, challengeId: third, code: digits(messages.at(-1)) })
+    const proof = { ...verify, challengeId: third, code: digits(messages.at(-1)) }
+    const conflict = await call("verify", proof, second.cookie)
+    assert.equal(conflict.status, 409)
+    assert.equal(conflict.cookie, undefined)
+    const confirmed = await call("verify", proof)
+    assert.equal(confirmed.status, 200)
     replies.push("disconnect")
     await drain()
     await maintainMembership()
@@ -242,7 +265,7 @@ async function browserLogin(handler, login, drain, messages) {
     await page.reload()
     assert.equal((await call("session")).member.email, register.email)
     await page.goto(origin + "/other")
-    await call("logout", {})
+    await call("logout", { generation: (await call("session")).generation })
     await page.goBack()
     assert.equal((await call("session")).member, null)
     await drain()
