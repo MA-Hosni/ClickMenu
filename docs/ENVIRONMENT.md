@@ -4,7 +4,7 @@ Use Node 26. Set the Vercel application values in a private root `.env` and run 
 
 ## Membership association
 
-Leave `CLICKMENU_ASSOCIATION_ENABLED` unset by default. Only the exact server value `1` and published completion terms enable the release path. See [M04 migration, activation and rollback](DEPLOYMENT_AND_RUNBOOK.md#m04-settlement-and-loyalty). The independent CLICKMENU_TEST_ASSOCIATION fixture requires non-production loopback PostgreSQL and must never be deployed.
+Leave `CLICKMENU_ASSOCIATION_ENABLED` unset by default. Only the exact server value `1` and an installed active M04 policy with all three tier ranks enable the release path. Stamp configuration is optional. Removing the flag stops new links while preserving protected reconciliation and settlement. See [M04 migration, activation and rollback](DEPLOYMENT_AND_RUNBOOK.md#m04-settlement-and-loyalty). The independent CLICKMENU_TEST_ASSOCIATION fixture requires non-production loopback PostgreSQL and must never be deployed.
 
 ## Loading and database targets
 

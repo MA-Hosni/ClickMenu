@@ -4,6 +4,10 @@ Owner-approved direction for extension of the existing Next.js 16.4.6 App Router
 
 ## M04 implementation
 
+Association creation requires an explicit switch and an active policy with all three tier ranks. Registration and login work independently. Protected reads and settlement of existing immutable links remain available with creation off. The journal always evaluates eligible spend and tiers. Without applicable stamp terms it records zero stamps and no card or grant. The opening policy governs new cycles. A started card retains its own terms even across withdrawal of future offers. Existing receipts and awards retain their original versions.
+
+The private Club projection returns null for stamps without an applicable card or goal. The portal omits that section while retaining code, profile, spend and tier. Configured cards use localized counts with numeric isolation and a compact meter above 24 slots.
+
 The protected review and the fresh staff.settle command use [accounting.ts](../../features/loyalty/accounting.ts). Read the restaurant clock and policy pointer under shared locks before locking the seat. Lock tickets, lines and fulfillment groups in the existing order, then serialize on the member in visit_members. Read rank in a fresh statement after waiting. Reauthorize staff before writing. No client-supplied recipient, stamp, policy or price controls earnings. The opening policy and qualifications preceding the visit determine the tier offer. A reversal can invalidate it. The cashier explicitly checks the tier option. Review shows the original amount, discount and net. Unpaid always uses gross.
 
 The original V2 digest remains valid without a selection. With a tier the exact command includes tier version, gross, discount and net. Recompute from all completed lines, reject disagreement and never substitute another payment. Recovery saves this same command and key in the existing encrypted tab record. Successful replay precedes fresh seat checks. An ordinary zero receipt cannot stand in for a discounted close. Keep the compatible handler during rollback.

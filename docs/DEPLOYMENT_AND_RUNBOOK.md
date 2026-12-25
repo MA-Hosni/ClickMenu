@@ -13,16 +13,19 @@ $env:CLICKMENU_TEST_CHROME = '1'
 npm run test:integration:schema
 npm run test:e2e:visit
 npm run test:e2e:visit -- --member=automatic
+npm run test:e2e:visit -- --member=automatic --stamps
 npm run test:e2e:visit -- --member=automatic --accounting
 npm run test:e2e:visit -- --member=cashier --disable-after-link
 npm run test:e2e:visit -- --member=lookup
 ```
 
-The accounting fixture uses Silver at 150 TND and synthetic Gold at 169 TND with a 100% discount. These are disposable acceptance terms. No test switch belongs on Vercel.
+The automatic journey runs with stamps off unless a fixture is selected. `--stamps` supplies a synthetic five-stamp fixed voucher valid for seven local dates. The accounting fixture uses Silver at 150 TND and synthetic Gold at 169 TND with a 100% discount. These are disposable acceptance terms. No test switch belongs on Vercel.
 
-Before explicit owner activation, settle open visits on the initial schedule and check for any outstanding test cards. The initial unconfigured policy has no redeemable offer. Publishing a new policy cannot change an old card. Never carry an unconfigured test cycle into commercial service. A missing completion version aborts a completing transaction. In one reviewed transaction insert an owner-approved reward_versions row, then a new loyalty_policies row referencing it, then the three tier_versions for that policy. Keep ranks 0/1/2 at 0/150000/500000 millimes and 0/500/1000 basis points. Update club_settings where id=1 and revision equals the reviewed value, setting policy and incrementing revision. Require one updated row and verify the restaurant timezone. Retain all prior versions. The completion offer is intentionally unspecified. Confirm mail and membership configuration and reconcile History before enabling writes.
+Before explicit owner activation verify the four migration hashes, restaurant timezone, membership and mail configuration, History and the active club_settings policy with ranks 0/1/2 at 0/150000/500000 millimes and 0/500/1000 basis points. The seeded tier-only policy is sufficient. Missing configuration blocks creation. Investigate database errors before resuming writes.
 
-Only after acceptance set the server-only `CLICKMENU_ASSOCIATION_ENABLED=1` for the intended environment and restart the local server or redeploy. Omit it everywhere else. The flag alone cannot enable an unconfigured offer. Verify guest and linked test sales, masked reconciliation, net collection and journal deltas. Tier and stamp mail intents stay queued for a later worker.
+Only after acceptance set the server-only `CLICKMENU_ASSOCIATION_ENABLED=1` for the intended environment and restart the local server or redeploy. Omit it everywhere else. Verify that a tier-only sale increases qualifying spend without a card or grant. Verify guest and linked test sales, masked reconciliation, net collection and journal deltas. Tier and stamp mail intents stay queued for a later worker.
+
+Optional stamp publication is separate. In one reviewed transaction insert a reward_versions row with selected terms and explicit positive days, then a new loyalty_policies row with positive goal and that reward reference, then its three approved tier_versions. For a tier-only replacement leave both goal and reward NULL. Update club_settings where id=1 and revision matches the reviewed value, setting policy and incrementing revision. Require one updated row. Preserve prior versions. Open visits retain their opening policy and started cards retain frozen terms through completion. No retroactive stamps. Verify the next eligible cycle and local expiry before release.
 
 Rollback by removing the flag, draining in-flight requests and keeping all four migrations and compatible handlers. Existing links remain visible to authorized staff and earn on settlement. Reconcile open visits and uncertain payments through their original keys. Preserve frozen account-bearing orders and replay endpoints. Pause affected writes and roll forward if amounts disagree. Never downgrade to an incompatible checkout or settlement writer, drop journal data, or reopen a table to correct a payment.
 

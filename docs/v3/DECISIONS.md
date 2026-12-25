@@ -4,7 +4,7 @@ D1–D9 supersede the first M00 proposals. [Requirements](REQUIREMENTS.md) defin
 
 ## Initial completion offer
 
-For M04 the owner chose to keep the offer unconfigured until explicit activation. Ten stamps and 30 local dates of validity do not establish a monetary value. Synthetic completion terms and a 100% fixture rate are for isolated tests only. D5 percentage editing remains undecided.
+The restaurant may run membership, association, spending and permanent tier discounts indefinitely without stamps. Enabling association requires separate explicit approval. Each stamp offer needs an explicit goal, reward and validity. Ten stamps, 30 local dates, voucher amounts and the 100% tier fixture are synthetic acceptance data. D5 percentage editing remains undecided. Full configuration UI belongs to M06.
 
 ## Binding decisions
 

@@ -4,6 +4,8 @@
 
 The owner merged #95. [Draft #96](https://github.com/MA-Hosni/ClickMenu/pull/96) starts at 6bc6b4f on feat/v3-m04-settlement-loyalty. M04-A introduces the fourth migration, deterministic quotes, immutable gross and net evidence and protected History. M04-B adds the member journal, versioned card cycles, grant origins, rank and compensation. M04-C connects the existing staff command and encrypted retry, optional tier choice and private Club progress.
 
+The commercial correction from 3ba5271 to fe1bec7 separates creation from stamps. The initial tiers work immediately after migration and independent association approval. The private portal omits unavailable cards. Only configured cycles earn stamps. Disposable regressions reproduced the blocked link, phantom card, tenth-payment exception and implicit terms. The revised pending fourth migration preserves M03 links and requires explicit paired stamp terms. See ClickMenu-M04-corrective-review.zip for focused synthetic evidence alongside the original archive.
+
 Read the [deployment prerequisites](../DEPLOYMENT_AND_RUNBOOK.md#m04-settlement-and-loyalty), [database proof](DATABASE.md#m04-implementation) and [coverage](TEST_MATRIX.md#m04-coverage). The PR carries revision-specific test and CI evidence. Synthetic Chrome evidence is outside Git in ClickMenu-M04-review.zip. The initial completion offer is intentionally unset. Creation remains off. Neither hosted migration nor provider delivery has been performed.
 
 Next action is owner review of #96 and the outstanding verification gates. Only the owner merges. M05 is the next planned milestone after acceptance and authorization. Wallet selection, holds, redemption UI, birthdays, tier rate editing, CRM and analytics are outside this implementation.
