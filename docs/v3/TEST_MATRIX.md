@@ -2,6 +2,20 @@
 
 See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless specifically covered below. U = node:test deterministic domain tests, P = disposable PostgreSQL 17 real constraints and independent connections, B = isolated Playwright, S = local transport and clock simulation, O = owner/device gate. Apply [approved decisions](DECISIONS.md). Only the existing-tier percentage edit policy awaits review. Test both linked paths and an unlinked V2 control for each applicable financial row.
 
+## M03 coverage
+
+| Contract | Evidence and invariant |
+| --- | --- |
+| D2, R4 | [PostgreSQL](../../tests/integration/visit-member.mjs) and [continuous visit](../../tests/e2e/visit.mjs) compare both writers and the disabled guest control. One immutable row per visit, unchanged 23,200 millimes and clean successor. |
+| L1 | [Club QR](../../tests/e2e/club-qr.mjs), table scan before order, and second signed observer. Scanning or knowing a code grants no ownership. |
+| L2 | [Order path](../../tests/integration/dine-in-orders-postgres.mjs) covers account review, verification on another round, replay with changed session, rollback at commit and expiry during lock wait. |
+| L3 | [Cashier Chrome](../../tests/e2e/visit-member.mjs) covers delayed response after code edit, invalid code, masked confirmation, stale revision, lost acknowledgement, reload and normal confirmation. |
+| L4 | [Locked races](../../tests/integration/visit-member.mjs) compare same and different staff candidates, automatic orders, guest rounds, payment and reset. Order tests swap accounts. |
+| A4 | Anonymous, arbitrary member input, unknown code, persistent budget and post-wait expiry checks in the two PostgreSQL suites. |
+| F1 | [Settlement](../../tests/integration/settlement.mjs) and [browser recovery](../../tests/browser/checkout-recovery.spec.mjs) retain double confirmation, changed key input, lost receipt and turnover coverage. Link races assert stale payment rejection and one payment. Earning and grants are deferred. |
+
+See [local reproduction](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership). Dedicated browser permutations and owner-device checks are tracked in the handoff.
+
 ## M02-B coverage
 
 - **R2, R15, U2.** [Unit cases](../../tests/features/admin/navigation.test.mjs) cover route selection and URL policy. The checkout suite exercises shared drafts, reversion, publication, delayed and failed generation, retry, navigation, table rotation, recovery and printing.

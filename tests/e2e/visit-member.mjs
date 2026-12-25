@@ -45,6 +45,116 @@ export async function associationFixture(pool, mode, key) {
   }
 }
 
+// A second cashier tab controls HTTP completion order independently of the
+// real visit. Neither of these simulated requests reaches the payment writer.
+async function delayedReviews(staff, baseURL) {
+  const tab = await staff.context().newPage()
+  const ids = [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+  ]
+  let generation = 1
+  const button = (name) => tab.getByRole("button", { name, exact: true })
+  const toggle = (index) =>
+    tab.locator("[data-service-table]").nth(index).click()
+  const panel = tab.locator("[data-visit-member]")
+  await tab.route("**/api/admin/tables/overview*", (route) =>
+    route.fulfill({
+      json: {
+        serverTime: Date.now(),
+        nextCursor: null,
+        tables: ids.map((tableId, i) => ({
+          tableId,
+          label: String(5 + i),
+          qrStatus: "active",
+          occupied: true,
+          accepted: 10000,
+          count: 1,
+          unfinished: 0,
+          startedAt: null,
+          visitId: ids[i],
+        })),
+      },
+    })
+  )
+  await tab.route("**/api/admin/settlement?*", (route) => {
+    const tableId = new URL(route.request().url()).searchParams.get("tableId")
+    return route.fulfill({
+      headers: {
+        "x-settlement-scope": "a".repeat(32),
+        "x-settlement-key": Buffer.alloc(32, 1).toString("base64"),
+      },
+      json: {
+        tableId,
+        visitId: generation === 1 ? tableId : ids[1],
+        generation: String(generation),
+        label: tableId === ids[0] ? "5" : "6",
+        expectedRevision: "7",
+        billRevision: "5",
+        membership: null,
+        pending: 0,
+        outstanding: 10000,
+        accepted: 10000,
+        eligible: true,
+        rounds: [],
+        page: 0,
+        count: 1,
+      },
+    })
+  })
+  const endpoint = "**/api/admin/settlement/member"
+  const enter = async () => {
+    await button("Add a member").click()
+    await panel.locator("input").fill("ABCDEFGH")
+    await button("Find member").click()
+  }
+  try {
+    await tab.goto(baseURL + "/admin/tables")
+    await toggle(0)
+    for (const confirm of [false, true]) {
+      const held = Promise.withResolvers(),
+        resume = Promise.withResolvers()
+      await tab.route(endpoint, async (route) => {
+        const isConfirmation = route.request().postDataJSON().confirmed === true
+        if (confirm === isConfirmation) {
+          held.resolve()
+          await resume.promise
+        }
+        await route.fulfill({
+          json: isConfirmation
+            ? { resourceId: ids[0], revision: "8" }
+            : { initials: "Q…", suffix: "432", match: "opaque" },
+        })
+      })
+      await enter()
+      if (confirm) await button("Link member").click()
+      await held.promise
+      if (confirm) generation++
+      else {
+        await tab.keyboard.press("Escape")
+        await toggle(1)
+        await expect(button("Add a member")).toBeVisible()
+      }
+      const arrived = tab.waitForResponse(endpoint)
+      resume.resolve()
+      await arrived
+      if (confirm) await expect(button("Review bill")).toBeVisible()
+      else {
+        await expect(panel).not.toContainText("432")
+        await tab.keyboard.press("Escape")
+        await toggle(0)
+      }
+      await tab.unroute(endpoint)
+    }
+    await expect(tab.getByText("Member linked")).toHaveCount(0)
+    console.log(
+      "PASS pending lookup across table switch and delayed confirmation after turnover"
+    )
+  } finally {
+    await tab.close()
+  }
+}
+
 async function cashier({ staff, shot, click, button, baseURL, panel, pool }) {
   await shot(staff, "guest")
   const open = async (locale, width, height, dark = false) => {
@@ -82,6 +192,7 @@ async function cashier({ staff, shot, click, button, baseURL, panel, pool }) {
     await click(staff, "Link member")
     await expect(panel).toContainText("Member linked")
     await shot(staff, "acknowledged")
+    await delayedReviews(staff, baseURL)
     await staff.reload()
     await staff.locator("[data-service-table]").press("Enter")
     return
