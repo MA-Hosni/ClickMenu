@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { expect } from "@playwright/test"
 import { capture, digits, content } from "../support/smtp.mjs"
 import { verifyClubUI } from "./club-ui.mjs"
+import { logoutRaces } from "./club-logout.mjs"
 
 export async function clubFixture(key) {
   const sink = await capture()
@@ -37,6 +38,7 @@ export async function clubFixture(key) {
       assert.match(current.cache, /no-store/)
       assert.equal(current.data.member.email, profile.email)
       assert.equal(current.data.generation, challenge.data.generation)
+      await logoutRaces(browser, baseURL, pool, cookie)
       await call("logout", { generation: current.data.generation })
       assert.equal((await call("session")).data.member, null)
       console.log("PASS Next routes, localhost cookie, after-response OTP and welcome via loopback SMTP")

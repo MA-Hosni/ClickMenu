@@ -33,6 +33,10 @@ function reply(body: ClubResponses[Action] | ClubError, status = 200, headers: R
   return jsonResponse(body, status, { "Cache-Control": "private, no-store", ...headers })
 }
 
+function anonymous(inactive: string) {
+  return reply({ member: null }, 200, { "X-Club-Inactive": inactive })
+}
+
 const errors: Record<number, ClubError["error"]> = {
   400: "invalid_input", 403: "forbidden", 413: "too_large", 415: "media_type", 429: "rate_limited",
 }
@@ -47,17 +51,19 @@ export function clubHandler(action: Action, schedule: Schedule) {
       const secure = requestIsSecure(request)
       if (action === "session") {
         const bearer = token(request, secure)
-        if (!validSessionToken(bearer)) return reply({ member: null })
+        if (!validSessionToken(bearer)) return anonymous("none")
         const ip = clientIp(request)
         await enforceLimit(postgresRateLimitStore(), "clubSession", ip)
         const active = await auth.activeSession(bearer)
-        if (!active) return reply({ member: null })
+        // M01-B returns an indistinguishable anonymous body for tagged cookies.
+        // Only a reader that checked this exact generation can reconcile its logout.
+        if (!active) return anonymous(sessionGeneration(bearer))
         const [member] = await getDb().select({
           fullName: members.fullName, email: members.email, phone: members.phone,
           birthday: members.birthday, language: members.language, code: members.code, createdAt: members.createdAt,
         }).from(members).where(eq(members.id, active.memberId))
         const serverTime = Date.now()
-        if (!member || serverTime >= active.expiresAt) return reply({ member: null })
+        if (!member || serverTime >= active.expiresAt) return anonymous(sessionGeneration(bearer))
         return reply({ member, generation: sessionGeneration(bearer), expiresAt: active.expiresAt, serverTime })
       }
 

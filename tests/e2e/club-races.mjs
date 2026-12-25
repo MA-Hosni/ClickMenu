@@ -45,6 +45,28 @@ export async function races(open, base, pool, sink, details) {
   await p.locator('[name="email"]').fill("another@example.org")
   await send(p)
   await expect(code(p)).toBeVisible()
+  // Expire the caller's deadline while another verifier holds the browser lock.
+  let submitted = 0
+  p.on("request", r => { if (r.url().endsWith("/challenges/verify")) submitted++ })
+  await p.evaluate(() => new Promise(ready => {
+    navigator.locks.request("cm-club-verify", () => new Promise(release => {
+      window.unlockVerify = release
+      const original = AbortSignal.timeout
+      AbortSignal.timeout = () => {
+        AbortSignal.timeout = original
+        const controller = new AbortController()
+        window.expireVerify = () => controller.abort()
+        return controller.signal
+      }
+      ready()
+    }))
+  }))
+  await code(p).fill("123456")
+  await send(p)
+  await p.evaluate(() => window.expireVerify())
+  await expect(p.locator("form [role=alert]")).toContainText("Try again")
+  await p.evaluate(() => window.unlockVerify())
+  assert.equal(submitted, 0)
   await p.clock.fastForward(601000)
   await expect(p.locator('[name="email"]')).toBeVisible()
 
@@ -111,6 +133,12 @@ export async function races(open, base, pool, sink, details) {
   await expect(peer.locator("h1")).toContainText("Élise")
   await peer.getByText("Show at the till").click()
   await expect(peer.getByRole("dialog")).toBeVisible()
+  await a.route(logout, route => route.abort(), once)
+  await a.getByText("Sign out").click()
+  for (const tab of [a, peer]) {
+    await expect(tab.locator(alert)).toContainText("still unconfirmed")
+    await expect(tab.locator("main dl, dialog[open]")).toHaveCount(0)
+  }
   await replace(details.email)
   const stale = a.waitForResponse(r => r.url().endsWith("/logout"))
   await a.getByText("Sign out").click()

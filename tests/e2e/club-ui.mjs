@@ -435,11 +435,13 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await expect(tab.locator("h1")).toContainText(details.fullName)
   await page.bringToFront()
   await page.locator("header select").selectOption("en")
+  await tab.locator("main > div button").first().click()
+  await expect(tab.getByRole("dialog")).toBeVisible()
   await page.route("**/api/club/logout", (route) => route.abort(), { times: 1 })
   await page.getByText("Sign out").click()
   await expect(page.locator("main > [role=alert]")).toBeVisible()
-  await tab.locator("main > div button").first().click()
-  await expect(tab.getByRole("dialog")).toBeVisible()
+  await expect(tab.locator("dialog")).toHaveCount(0)
+  await expect(page.locator("main dl")).toHaveCount(0)
   await page.route(
     "**/api/club/logout",
     async (route) => {

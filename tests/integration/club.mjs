@@ -34,6 +34,7 @@ export async function testClub(query, config) {
     }))
     assert.equal(response.headers.get("cache-control"), "private, no-store")
     return { status: response.status, retry: response.headers.get("retry-after"),
+      inactive: response.headers.get("X-Club-Inactive"),
       cookie: response.headers.get("set-cookie")?.split(";")[0], body: await response.json() }
   }
   async function challenge(data) {
@@ -103,6 +104,7 @@ export async function testClub(query, config) {
     assert.equal(await scalar("SELECT count(*)::int FROM mail_jobs WHERE purpose='welcome' AND status='sent'"), 1)
     const session = await call("session", undefined, ok.cookie)
     const target = { generation: session.body.generation }
+    assert.equal(session.inactive, null)
     assert.match(target.generation, /^[A-Za-z0-9_-]{43}$/)
     assert.ok(session.body.expiresAt > session.body.serverTime)
     assert.equal((await call("logout", {}, ok.cookie)).status, 409)
@@ -120,6 +122,7 @@ export async function testClub(query, config) {
       assert.equal(blocked.status, 429)
       assert.equal(blocked.retry, String(Math.ceil((60000 - fixed % 60000) / 1000)))
       assert.equal((await call("session")).body.member, null)
+      assert.equal((await call("session")).inactive, "none")
       await challenge({ ...login, email: "unknown@example.org" })
       await query("UPDATE rate_limits SET count=1800 WHERE key LIKE 'clubIngress:%'")
       for (const [action, body] of [["challenge", register], ["verify", verify]]) {
@@ -144,6 +147,7 @@ export async function testClub(query, config) {
       assert.equal(loggedOut.status, 200)
     }
     assert.equal((await call("session", undefined, ok.cookie)).body.member, null)
+    assert.equal((await call("session", undefined, ok.cookie)).inactive, target.generation)
     console.log("PASS Club HTTP validation, trusted IP, generic challenge, concurrent verification, isolated session and single welcome")
 
     const stale = await challenge({ ...register, email: "stale@example.org" })

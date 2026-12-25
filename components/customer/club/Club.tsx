@@ -15,6 +15,17 @@ import Deck from "./Card"
 import { request } from "./api"
 import s from "./club.module.css"
 
+// A public correlation tag only. Clearing browser storage cannot revoke a session.
+const logoutKey = "cm-club-pending-logout"
+function storedLogout() {
+  try {
+    const value = localStorage.getItem(logoutKey)
+    return value && /^[\w-]{43}$/.test(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
 function Portal({
   name,
   timeZone,
@@ -134,9 +145,11 @@ export default function Club({
   const t = club[language]
   const [session, setSession] = useState<ClubSession | null | undefined>(checkSession ? undefined : null)
   const member = session && session.member
-  const [failure, setFailure] = useState<"unavailable" | "changed" | "uncertain" | null>(null)
+  const [failure, setFailure] = useState<"unavailable" | "changed" | "uncertain" | "pending" | "limited" | null>(null)
+  const pending = useRef<string | null>(null)
   const [retryUntil, setRetryUntil] = useState(0)
-  const retry = useDeadline(retryUntil)
+  const [logoutUntil, setLogoutUntil] = useState(0)
+  const retry = useDeadline(Math.max(retryUntil, logoutUntil))
   const [draft, setDraft] = useState<Draft>({})
   const expected = useRef<string | null>(null)
   const expireDraft = useCallback(() => {
@@ -157,34 +170,66 @@ export default function Club({
       history.replaceState(history.state, "", location.pathname)
     setMode(null)
   }, [])
+  const conceal = useCallback((target: string) => {
+    invalidate()
+    pending.current = target
+    setSession(undefined)
+    setFailure("uncertain")
+    closeAuth()
+  }, [closeAuth, invalidate])
+
   const refresh = useCallback(
-    async (reason: "sync" | "verify" | "logout" | "uncertain" = "sync") => {
+    async (reason: "sync" | "verify" | "confirmed" | "limited" | "conflict" = "sync") => {
       const id = ++version.current
       const started = Date.now()
+      // A peer may finish and remove the marker while this read is in flight.
+      const atStart = pending.current ?? storedLogout()
       const result = await request("session", undefined)
       if (id !== version.current) return
+      const target = storedLogout() ?? atStart
       if (!result.ok && result.retry) setRetryUntil(Date.now() + result.retry * 1000)
       if (!result.ok) {
-        setFailure(reason === "uncertain" ? "uncertain" : "unavailable")
+        setFailure(target && reason !== "confirmed" ? "uncertain" : "unavailable")
         setSession(undefined)
         closeAuth()
         return
       }
       const data = result.data
+      // An active read may precede a delayed commit. An M01-B anonymous
+      // response cannot attest to the status of a tagged session either.
+      if (target && !data.member && !result.inactive && reason !== "confirmed") {
+        conceal(target)
+        return
+      }
+      if (target && data.member && (!data.generation || data.generation === target || data.generation === atStart)) {
+        conceal(data.generation || target)
+        if (data.generation && reason !== "conflict")
+          setFailure(reason === "limited" ? "limited" : "pending")
+        return
+      }
       if (!data.member) {
+        if (target && (result.inactive === target || result.inactive === "none")) {
+          pending.current = null
+          try {
+            if (storedLogout() === target) localStorage.removeItem(logoutKey)
+          } catch { /* In-memory protection still applies when storage is unavailable. */ }
+        }
         setFailure(null)
         setSession(null)
-        if (reason === "logout" || reason === "uncertain") expected.current = null
+        if (target) expected.current = null
         return false
       }
-      if (expected.current && data.generation !== expected.current) {
+      if (reason === "conflict" || (expected.current && data.generation !== expected.current)) {
         setSession(undefined)
         setFailure("changed")
         closeAuth()
         return
       }
       expected.current = data.generation
-      setFailure(reason === "uncertain" ? "unavailable" : null)
+      pending.current = null
+      setLogoutUntil(0)
+      setRetryUntil(0)
+      setFailure(null)
       setDraft({})
       setSession({ ...data, expiresAt: started + (data.expiresAt - data.serverTime) })
       closeAuth()
@@ -194,7 +239,7 @@ export default function Club({
       }
       return true
     },
-    [closeAuth]
+    [closeAuth, conceal]
   )
   const sync = useCallback(() => {
     setSession((current) => (current === null ? null : undefined))
@@ -230,8 +275,19 @@ export default function Club({
     window.addEventListener("hashchange", route)
     if ("BroadcastChannel" in window) {
       channel.current = new BroadcastChannel("cm-club")
-      channel.current.onmessage = sync
+      channel.current.onmessage = ({ data }) => {
+        if (data === "refresh") sync()
+        else if (typeof data?.logout === "string" && /^[\w-]{43}$/.test(data.logout)) {
+          conceal(data.logout)
+        }
+      }
     }
+    function storage(event: StorageEvent) {
+      if (event.key !== logoutKey || channel.current) return
+      if (event.newValue && /^[\w-]{43}$/.test(event.newValue)) conceal(event.newValue)
+      else sync()
+    }
+    window.addEventListener("storage", storage)
     document.addEventListener("visibilitychange", visible)
     window.addEventListener("pagehide", hide)
     window.addEventListener("pageshow", resume)
@@ -239,24 +295,28 @@ export default function Club({
       listening = false
       invalidate()
       channel.current?.close()
+      window.removeEventListener("storage", storage)
       window.removeEventListener("hashchange", route)
       document.removeEventListener("visibilitychange", visible)
       window.removeEventListener("pagehide", hide)
       window.removeEventListener("pageshow", resume)
     }
-  }, [checkSession, invalidate, refresh, sync])
+  }, [checkSession, conceal, invalidate, refresh, sync])
 
   async function logout() {
-    if (!session || busy) return
+    const target = session?.generation ?? pending.current
+    if (!target || busy || retry) return
     setBusy(true)
-    invalidate()
-    setSession(undefined)
+    conceal(target)
     setFailure(null)
-    const result = await request("logout", { generation: session.generation })
-    // Invalidate peers before attempting a read that may itself fail.
+    try {
+      localStorage.setItem(logoutKey, target)
+    } catch { /* Keep the guard in this page and notify live peers. */ }
+    channel.current?.postMessage({ logout: target })
+    const result = await request("logout", { generation: target })
+    if (!result.ok && result.retry) setLogoutUntil(Date.now() + result.retry * 1000)
     channel.current?.postMessage("refresh")
-    await refresh(result.ok ? "logout" : "uncertain")
-    if (!result.ok && result.retry) setRetryUntil(Date.now() + result.retry * 1000)
+    await refresh(result.ok ? "confirmed" : result.retry ? "limited" : result.conflict ? "conflict" : "sync")
     setBusy(false)
     main.current?.focus()
     window.scrollTo(0, 0)
@@ -323,8 +383,12 @@ export default function Club({
         {failure && (
           <div role="alert">
             {t[failure]} {retry > 0 && retry}
-            {!member && (
-              <Button variant="unstyled" disabled={!!retry} onClick={() => {
+            {failure === "pending" || failure === "limited" ? (
+              <Button variant="unstyled" disabled={busy || !!retry} onClick={logout}>
+                {t.logout}
+              </Button>
+            ) : !member && (
+              <Button variant="unstyled" disabled={busy || !!retry} onClick={() => {
                 if (failure === "changed") expected.current = null
                 void refresh()
               }}>

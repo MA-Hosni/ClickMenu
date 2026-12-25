@@ -12,13 +12,14 @@ export async function request<K extends keyof Bodies>(
   action: K,
   body: Bodies[K]
 ): Promise<
-  | { ok: true; data: ClubResponses[K] }
-  | { ok: false; field?: ClubError["field"]; invalid?: boolean; retry?: number }
+  | { ok: true; data: ClubResponses[K]; inactive: string | null }
+  | { ok: false; field?: ClubError["field"]; invalid?: boolean; retry?: number; conflict?: boolean }
 > {
   try {
+    const signal = AbortSignal.timeout(20000)
     const submit = () => fetch("/api/club/" + routes[action], {
       cache: "no-store",
-      signal: AbortSignal.timeout(20000),
+      signal,
       ...(body && {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -28,12 +29,12 @@ export async function request<K extends keyof Bodies>(
     // Serialize cookie installation across cooperating tabs. The server
     // rejects verification when a previous submission already signed in.
     const response = action === "verify" && navigator.locks
-      ? await navigator.locks.request("cm-club-verify", submit)
+      ? await navigator.locks.request("cm-club-verify", { signal }, submit)
       : await submit()
     if (response.status === 429) return { ok: false, retry: Number(response.headers.get("Retry-After")) || 1 }
     const data = await response.json()
-    if (response.ok) return { ok: true, data }
-    return { ok: false, field: data.field, invalid: data.error === "invalid_code" }
+    if (response.ok) return { ok: true, data, inactive: response.headers.get("X-Club-Inactive") }
+    return { ok: false, field: data.field, invalid: data.error === "invalid_code", conflict: response.status === 409 }
   } catch {
     return { ok: false }
   }
