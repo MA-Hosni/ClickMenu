@@ -18,6 +18,7 @@ export async function visit({
   output,
   step,
 }) {
+  const rewards = process.argv.includes("--rewards") && await import("./rewards.mjs")
   const capture = process.argv.includes("--record")
   const recordings = []
   function recordVideoPage(page,name) {
@@ -114,6 +115,7 @@ export async function visit({
   await customer.locator("[aria-labelledby=hero-title] a").click()
   await expect(customer.locator("#menu")).toBeInViewport()
   if(association?.mode==="automatic") await association.login(customer,shot)
+  if (rewards) await rewards.portal(customer,shot,go,baseURL)
   step("Table menu")
   await go(customer, entry)
   await expect(item(customer, "Shakshuka")).toBeVisible()
@@ -122,6 +124,11 @@ export async function visit({
   await expect(customer.locator("header")).toContainText("Café Olive")
   await shot(customer, "02-menu")
   assert.equal((await pool.query("SELECT * FROM visit_members")).rowCount,0)
+  if (rewards) {
+    await customer.getByRole("button",{name:/Choose your free dish.*Birthday/}).click()
+    await expect(item(customer,"Shakshuka")).toContainText("Eligible for your reward")
+    await shot(customer,"reward-menu")
+  }
   step("Options")
   await item(customer, "Shakshuka").getByRole("button").last().click()
   await dialog(customer)
@@ -136,6 +143,7 @@ export async function visit({
   await click(customer, /View order/)
   await amount(dialog(customer), "19.000")
   await shot(customer, "04-cart")
+  if (rewards) await rewards.select(customer,shot,pool)
   step("Order")
   await click(customer, "Place dine-in order")
   await expect(
@@ -320,6 +328,21 @@ export async function visit({
   else if(association) await association.review({staff,shot,click,button,baseURL})
   else await expect(staff.locator("[data-visit-member]")).toHaveCount(0)
   await shot(staff, "11-settle")
+  if (rewards) {
+    await rewards.redeem(staff,pool,shot,click)
+    await go(staff,"/admin/history")
+    await staff.locator("[data-visit]").click()
+    await expect(dialog(staff)).toContainText(process.argv.includes("--direct")||process.argv.includes("--voucher")?"Gift":"Birthday gift")
+    await shot(staff,"reward-history")
+    const successor=await open()
+    await go(successor,entry)
+    await expect(item(successor,"Mint tea").getByRole("button")).toHaveCount(2)
+    await expect(button(successor,/View order|Orders|Bill|Receipt/)).toHaveCount(0)
+    await shot(successor,"reward-successor")
+    if (process.argv.includes("--cycle")) await rewards.cycle({pool,staff,customer:parked,go,click,shot,tea})
+    if (capture) await finishRecordings(browser, recordings, output)
+    return
+  }
   const finishLookup = lookupPayment && await association.delayLookup(staff,pool,shot)
   await click(staff, "Card")
   await expect(

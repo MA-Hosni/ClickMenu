@@ -1,4 +1,24 @@
-# Start here | ClickMenu V3-M04
+# Start here | ClickMenu V3-M05
+
+## M05 delivery from bcc5a0a
+
+M04 merged on both remotes. The M04 entries below are historical. Review the [M05 implementation](ARCHITECTURE.md#m05-redemption), [test matrix](TEST_MATRIX.md#m05-acceptance) and [cutover](../DEPLOYMENT_AND_RUNBOOK.md#m05-rewards). The owner reviews the synthetic archive and coordinates the two database increments separately before deploying compatible writers. No hosted rehearsal, association activation, production offers or outbound delivery.
+
+Windows PowerShell with Node, Docker Desktop (Linux containers) and Chrome, from the repository root
+
+```powershell
+npm ci
+npm test
+$env:CLICKMENU_TEST_CHROME="1"
+npm run test:integration:schema
+npm run test:e2e:visit -- --member=automatic --rewards --cycle --record
+npm run test:e2e:visit -- --member=automatic --rewards --direct
+npm run test:e2e:visit -- --member=automatic --rewards --voucher
+```
+
+These commands provision disposable fixtures. Review the printed audit-captures path. The one-stamp cycle and prices are synthetic. No reward configuration screen exists. M06 owns administration and M07 owns scheduling and delivery.
+
+## Historical M04 checkpoint
 
 Infrastructure follow-up to `2041b81` preserves the application and migrations. Keep [GitHub #96](https://github.com/MA-Hosni/ClickMenu/pull/96) and [GitLab !96](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/96) in draft. Follow the [publication workflow](../DUAL_REMOTE_WORKFLOW.md) and verify [GitLab jobs and reports](../GITLAB_CI.md) against the current SHA. Earlier M04 evidence below applies to its original revision.
 

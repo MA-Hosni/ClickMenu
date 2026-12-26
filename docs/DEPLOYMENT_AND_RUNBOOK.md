@@ -1,5 +1,16 @@
 # Deployment and operations
 
+## M05 rewards
+
+Owner cutover only. Back up and verify the four-row M04 ledger, hashes, open visits and outstanding commands. Drain ordering, settlement and catalog writers. Reconcile legacy targeted grants and orders lacking base/category evidence before relying on dish eligibility. Run the guarded `npm run db:migrate` on the verified target before deploying M05. Preserve both SQL files with LF endings.
+
+| Increment | SHA-256 |
+| --- | --- |
+| 20261226103822_rewards | 001c908f20108c47bd2644c8f1540a4754a28ef281471896cfcba3f866c32c5a |
+| 20261226104952_reward_targets | b66f840675738a63cb80d4084b90a67cbdc3de99ad4b98dfef495a45e6242185 |
+
+Verify six matching ledger entries, required hold, release and target triggers, unchanged M04 evidence and no unexpected birthday policies. Deploy compatible checkout, wallet, settlement and replay handlers together before reopening. No new environment setting or offer is required. Keep association off. If interrupted, inspect the ledger before retry. Pause affected writes, preserve holds and original command keys, and roll forward with compatible handlers. Old writers cannot honor submitted selections. Restore a backup only before new writes or after separately reconciling them.
+
 Start with the [quick start](../README.md#local-setup) and [environment inventory](ENVIRONMENT.md).
 
 ## M04 settlement and loyalty

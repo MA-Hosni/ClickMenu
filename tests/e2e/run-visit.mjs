@@ -329,6 +329,10 @@ try {
   if (mode) {
     const { associationFixture } = await import("./visit-member.mjs")
     association = await associationFixture(pool,mode,key)
+    if (process.argv.includes("--rewards")) {
+      const { seedRewards } = await import("./rewards.mjs")
+      await seedRewards(pool)
+    }
   }
   stage = "application readiness"
   const baseURL = await start(url)
@@ -394,7 +398,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|accounting)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

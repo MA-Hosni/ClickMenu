@@ -144,3 +144,10 @@ Run `npm run test:e2e:club` from a clean install with Chrome and Docker. [Club U
 | V3 U/P/B/O | Run package gates, dependency audit, cross-engine/device, shared IP and rollback exercise | Follow [V2 targets](../v2/ENGINEERING.md#budget-and-verification-targets) including 30 tables, 80 browsers, five staff, 15 min, 20 submissions, ten payment races, warm p95 reads <500 ms and writes <1 s. No duplicate or lost writes, leakage or unreconciled balances. Record cold and hosted evidence separately. |
 
 For race cases synchronize two connections at the contested lock. Assert committed row counts and financial sums from a third connection after both finish. For recovery drop the response after commit and retry the identical key, then change one field. Check storage, receipt, audit and event effects as well as visible UI. Record SHA, command, environment, failures and reruns. A focused retry does not erase a suite failure.
+
+## M05 acceptance
+
+- Exercise all 20 origin and type pairs with PostgreSQL issuance and redemption. Check single-unit option differences, caps, tiny amounts, disabled targets, retirement and preserved M04 grants.
+- Verify annual uniqueness, override precedence, local calendar boundaries and deduplicated reminder intents. Check concurrent consumption, protected expiry, rejection, cancellation, exact replay, compensation and financial conservation.
+- Use the [Windows commands](HANDOFF.md#m05-delivery-from-bcc5a0a) for customer replacement, multiple rounds, recovery and successor isolation. The 23,200 fixture nets 16,400 with the birthday dish, 19,720 at 15% after logout or zero with the 30,000 voucher. The one-stamp follow-up nets 3,570 from 4,200. Guest and unselected member controls remain 23,200.
+- Review actual EN, FR and AR wallet captures at 320 through 1440 pixels, keyboard disclosure and narrow RTL. Automated layout checks do not establish owner visual approval.
