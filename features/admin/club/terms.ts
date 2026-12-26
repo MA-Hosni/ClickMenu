@@ -2,6 +2,9 @@ import { parseMajorUnits } from "../../../lib/money"
 import { ApiError } from "../../../lib/api-error"
 import type { LocalizedText } from "../../../lib/types"
 
+// Tier publication sends the entire multilingual schedule in one command.
+export const clubBodyLimit = (action: unknown) => action === "tiers" ? 128 * 1024 : 8192
+
 export function invalid(): never {
   throw new ApiError("invalid_request", 400)
 }

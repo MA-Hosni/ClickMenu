@@ -62,6 +62,13 @@ export async function readBoundedJson(
   request: Request,
   maximumBytes = 250_000,
 ): Promise<unknown> {
+  return (await readSizedJson(request, maximumBytes)).value;
+}
+
+export async function readSizedJson(
+  request: Request,
+  maximumBytes: number,
+): Promise<{ value: unknown; bytes: number }> {
   if (
     !request.headers
       .get("content-type")
@@ -71,7 +78,7 @@ export async function readBoundedJson(
     throw new ApiError("Send the request as JSON.", 415);
   const buffer = await readBoundedBytes(request, maximumBytes);
   try {
-    return JSON.parse(new TextDecoder().decode(buffer));
+    return { value: JSON.parse(new TextDecoder().decode(buffer)), bytes: buffer.byteLength };
   } catch {
     throw new ApiError("The request contains invalid JSON.", 400);
   }

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useAdmin } from "@/features/admin/AdminProvider"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
 import { createDineInIdempotencyKey } from "@/features/storefront/dine-in-order"
+import { clubBodyLimit } from "@/features/admin/club/terms"
 import type { ClubData } from "@/features/admin/club/read"
 import type { Query } from "./view"
 import { Button } from "@/components/ui/button"
@@ -24,17 +25,19 @@ function ClubAdmin() {
   const [data, setData] = useState<ClubData>()
   const [message, setMessage] = useState<Word>()
   const [busy, setBusy] = useState(false)
-  const dirty = useRef(new Set<HTMLFormElement>()),
-    retry = useRef<{ key: string; body: string } | null>(null)
+  const dirty = useRef(new Set<HTMLFormElement>())
+  const [unconfirmed, setUnconfirmed] = useState<{ key: string; body: string }>()
   const pending = useRef(false)
   const [expired, expire] = useState(false)
   const area = query.member ? "customers" : query.section === "history" ? "rewards" : query.section
   const page = Number(query.page ?? 0)
   function go(q: Query, force = false) {
-    if (!force && (pending.current || (dirty.current.size && !window.confirm(w("discard")))))
-      return false
+    if (!force) {
+      if (pending.current || unconfirmed) return false
+      if (dirty.current.size && !window.confirm(w("discard"))) return false
+    }
     dirty.current.clear()
-    retry.current = null
+    setUnconfirmed(undefined)
     setData(undefined)
     setMessage(undefined)
     if (q.section === "customers") directory.current = q
@@ -76,18 +79,14 @@ function ClubAdmin() {
   }, [query])
   useEffect(() => {
     function leave(e: BeforeUnloadEvent) {
-      if (dirty.current.size) {
+      if (pending.current || unconfirmed || dirty.current.size) {
         e.preventDefault()
         e.returnValue = true
       }
     }
     function click(e: MouseEvent) {
-      if (
-        dirty.current.size &&
-        e.target instanceof Element &&
-        e.target.closest("a[href]") &&
-        !window.confirm(w("discard"))
-      ) {
+      if (!(e.target instanceof Element) || !e.target.closest("a[href]")) return
+      if (pending.current || unconfirmed || (dirty.current.size && !window.confirm(w("discard")))) {
         e.preventDefault()
         e.stopPropagation()
       }
@@ -98,12 +97,13 @@ function ClubAdmin() {
       window.removeEventListener("beforeunload", leave)
       document.removeEventListener("click", click, true)
     }
-  }, [w])
+  }, [w, unconfirmed])
   async function save(input: Record<string, unknown>, summary?: string) {
     if (
       !data ||
       pending.current ||
-      (input.action === "availability" && !switchEditor()) ||
+      unconfirmed ||
+      (input.action === "availability" && dirty.current.size && !window.confirm(w("discard"))) ||
       !window.confirm([summary, w("confirm")].filter(Boolean).join("\n"))
     )
       return
@@ -115,28 +115,42 @@ function ClubAdmin() {
       catalog: saved.revision,
       confirm: true,
     })
-    if (retry.current?.body !== body) retry.current = { body, key: createDineInIdempotencyKey() }
+    if (new TextEncoder().encode(body).length > clubBodyLimit(input.action)) {
+      setMessage("oversized")
+      return
+    }
+    await send({ body, key: createDineInIdempotencyKey() })
+  }
+  async function send(command: { body: string; key: string }) {
+    if (pending.current) return
     pending.current = true
     setBusy(true)
     setMessage(undefined)
     try {
       const r = await fetch("/api/admin/club", {
         method: "POST",
-        headers: { "content-type": "application/json", "idempotency-key": retry.current.key },
+        headers: { "content-type": "application/json", "idempotency-key": command.key },
         signal: AbortSignal.timeout(20000),
-        body,
+        body: command.body,
       })
       if (r.status === 401) {
         expire(true)
         return
       }
       if (!r.ok) {
-        setMessage(r.status === 409 ? "stale" : r.status === 400 ? "invalid" : "error")
+        if (r.status >= 500 || r.status === 408 || (unconfirmed && r.status === 429))
+          throw Error()
+        setUnconfirmed(undefined)
+        if (r.status === 409) setMessage("stale")
+        else if (r.status === 413) setMessage("oversized")
+        else setMessage(r.status === 400 ? "invalid" : "error")
         return
       }
       go(query, true)
       setMessage("saved")
     } catch {
+      // The transaction may have committed. Only replay its original bytes and key.
+      setUnconfirmed(command)
       setMessage("error")
     } finally {
       pending.current = false
@@ -171,8 +185,9 @@ function ClubAdmin() {
     })
   }
   function switchEditor() {
-    if (dirty.current.size && !window.confirm(w("discard"))) return false
-    dirty.current.clear()
+    const reward = [...dirty.current].find((form) => form.dataset.edit === "reward")
+    if (reward && !window.confirm(w("discard"))) return false
+    if (reward) dirty.current.delete(reward)
     return true
   }
   const view = { query, go, save, switchEditor }
@@ -209,7 +224,11 @@ function ClubAdmin() {
             {message && (
               <div role="status" className={s.notice}>
                 {w(message)} {message === "stale" && catalogDirty && w("catalog")}{" "}
-                {message !== "saved" && (
+                {unconfirmed ? (
+                  <Button variant="unstyled" onClick={() => void send(unconfirmed)}>
+                    {w("replay")}
+                  </Button>
+                ) : message !== "saved" && (
                   <Button
                     variant="unstyled"
                     onClick={() => {
@@ -224,7 +243,7 @@ function ClubAdmin() {
             {!data && !message && <p role="status">{w("loading")}</p>}
             {data && (
               <fieldset
-                disabled={busy}
+                disabled={busy || !!unconfirmed}
                 onSubmitCapture={(e) => {
                   if ([...dirty.current].some((f) => f !== e.target) && !window.confirm(w("discard"))) {
                     e.preventDefault()

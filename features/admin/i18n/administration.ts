@@ -101,6 +101,12 @@ const words = {
   confirm: ["Confirm changes?", "Confirmer les modifications ?", "تأكيد التغييرات؟"],
   discard: ["Discard unsaved changes?", "Abandonner les modifications ?", "تجاهل التغييرات؟"],
   saved: ["Changes saved", "Modifications enregistrées", "تم الحفظ"],
+  replay: ["Retry original request", "Réessayer la demande initiale", "إعادة إرسال الطلب الأصلي"],
+  oversized: [
+    "This request is too large. Shorten the text before saving.",
+    "Cette demande est trop volumineuse. Raccourcissez le texte avant d’enregistrer.",
+    "الطلب كبير جدًا. اختصر النص قبل الحفظ.",
+  ],
   retry: ["Reload", "Recharger", "إعادة التحميل"],
   loading: ["Loading…", "Chargement…", "جارٍ التحميل…"],
   stale: [

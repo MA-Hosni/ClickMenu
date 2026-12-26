@@ -1,10 +1,11 @@
 import { readClub } from "@/features/admin/club/read"
+import { clubBodyLimit } from "@/features/admin/club/terms"
 import { change } from "@/features/admin/club/write"
 import {
   assertSameOrigin,
   requireSecureTransport,
   jsonResponse,
-  readBoundedJson,
+  readSizedJson,
   ApiError,
 } from "@/lib/api-security"
 import { enforceLimit } from "@/lib/rate-limit"
@@ -15,10 +16,11 @@ export async function POST(request: Request) {
     requireSecureTransport(request)
     assertSameOrigin(request)
     await enforceLimit(postgresRateLimitStore(), "clubAdmin", clientIp(request))
-    const body = await readBoundedJson(request, 8192)
+    const { value: body, bytes } = await readSizedJson(request, clubBodyLimit("tiers"))
     if (!body || typeof body !== "object" || Array.isArray(body))
       throw new ApiError("invalid_request", 400)
     const data = body as Record<string, unknown>
+    if (bytes > clubBodyLimit(data.action)) throw new ApiError("body_too_large", 413)
     const cookie = request.headers.get("cookie")
     const result =
       data.action === "read"

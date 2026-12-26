@@ -134,7 +134,7 @@ function RewardEditor({ view, offer }: { view: View; offer?: Offer }) {
   }
   return (
     <form
-      data-edit=""
+      data-edit="reward"
       onChange={(e) =>
         setDraft(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>)
       }
@@ -271,11 +271,12 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
     )
       return null
     const explicit = choice === "dates" || (choice === "inherit" && effective?.first_day)
+    const draft = choice === "inherit" ? {} : windowDraft
     const dates = explicit
-      ? [windowDraft.first ?? effective?.first_day, windowDraft.last ?? effective?.last_day]
+      ? [draft.first ?? effective?.first_day, draft.last ?? effective?.last_day]
       : [
-          -Number(windowDraft.prior ?? effective?.prior ?? 0),
-          Number(windowDraft.following ?? effective?.following ?? 0),
+          -Number(draft.prior ?? effective?.prior ?? 0),
+          Number(draft.following ?? effective?.following ?? 0),
         ].map((n) => {
           const d = new Date(Date.parse(anniversary) + n * 86400000)
           return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : "—"

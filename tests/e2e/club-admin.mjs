@@ -36,8 +36,11 @@ export async function issueVoucher(browser, base, password, pool) {
   const form = p.locator("form[data-edit]")
   await form.locator("select").selectOption({ index: 1 })
   const buttonSubmit = form.locator("button[type=submit]")
+  const attempts = []
   let lost = false
   await p.route("**/api/admin/club", async (route) => {
+    if (route.request().postDataJSON().action === "gift")
+      attempts.push([route.request().headers()["idempotency-key"], route.request().postData()])
     if (!lost && route.request().postDataJSON().action === "gift") {
       const response = await route.fetch()
       assert.equal(response.status(), 200)
@@ -48,8 +51,15 @@ export async function issueVoucher(browser, base, password, pool) {
   })
   await buttonSubmit.click()
   await expect(p.getByText(/Unable to verify/)).toBeVisible()
-  await buttonSubmit.click()
+  await expect(buttonSubmit).toBeDisabled()
+  await expect(p.getByRole("button", { name: "Reload", exact: true })).toHaveCount(0)
+  await button("Customers")
+  await expect(buttonSubmit).toBeDisabled()
+  await button("Retry original request")
   await expect(p.getByText("Changes saved", { exact: true })).toBeVisible()
+  assert.equal(attempts.length, 2)
+  assert.ok(attempts[0][0])
+  assert.deepEqual(attempts[1], attempts[0])
   assert.equal(
     (
       await pool.query(
@@ -205,6 +215,22 @@ export async function administration(browser, base, pool, password, cookie) {
   await fill("following", "3")
   await shot("15-birthday")
   await submit(editor(0))
+  await fill("following", "7")
+  const dialogs = []
+  p.removeAllListeners("dialog")
+  p.on("dialog", (d) => {
+    dialogs.push(d.message())
+    return d.message() === "Discard unsaved changes?" ? d.accept() : d.dismiss()
+  })
+  await click("Add reward")
+  await expect(input("following")).toHaveValue("7")
+  assert.equal(dialogs.length, 0)
+  await click("Withdraw")
+  assert.equal(dialogs.length, 2)
+  await expect(input("following")).toHaveValue("7")
+  dialogs.length = 0
+  await click("Loyalty")
+  assert.deepEqual(dialogs, ["Discard unsaved changes?"])
   await close("rewards-and-birthday")
   p = await open()
   await click("Loyalty")
@@ -238,7 +264,15 @@ export async function administration(browser, base, pool, password, cookie) {
   await expect(p.getByText(/Test/).first()).toBeVisible()
   await shot("05-purchases")
   await click("Birthday")
-  await editor(0).locator("select").first().selectOption("relative")
+  const mode = editor(0).locator("select").first()
+  const preview = editor(0).locator("bdi").filter({ hasText: / – / })
+  const inherited = await preview.innerText()
+  await mode.selectOption("relative")
+  await fill("following", "15")
+  await expect(preview).not.toHaveText(inherited)
+  await mode.selectOption("inherit")
+  await expect(preview).toHaveText(inherited)
+  await mode.selectOption("relative")
   await select(editor(0), "Olive fixed · Voucher (TND)")
   await shot("16-override")
   await submit(editor(0))
@@ -327,6 +361,29 @@ export async function administration(browser, base, pool, password, cookie) {
   await editor(0).locator("button[type=submit]").click()
   await expect(p.getByText("تم الحفظ", { exact: true })).toBeVisible()
   await shot("26-arabic-stamps")
+  const post = (data) => p.request.post(base + "/api/admin/club", {
+    headers: { origin: base, "idempotency-key": randomBytes(32).toString("base64url") },
+    data,
+  })
+  const { config, tiers } = await (await post({ action: "read", section: "loyalty" })).json()
+  const { rows: [catalog] } = await pool.query("select revision from restaurant_catalogs")
+  const labels = (n) => ({ en: "a".repeat(n), fr: "é".repeat(n), ar: "ت".repeat(n) })
+  const schedule = tiers.map((t) => ({
+    rank: t.rank, rate: String(t.bps / 100), threshold: String(Number(t.threshold) / 1000),
+    material: "ivory", color: "", names: labels(64), benefits: labels(240),
+  }))
+  let revision = config.revision
+  while (schedule.length < 7) {
+    const rank = schedule.length
+    schedule.push({ ...schedule[0], rank, threshold: String(rank * 1000), rate: "20" })
+    const data = { action: "tiers", revision, confirm: true, catalog: catalog.revision, tiers: schedule }
+    const response = await post(data)
+    console.log("Tier bytes", Buffer.byteLength(JSON.stringify(data)), response.status())
+    assert.equal(response.status(), 200)
+    revision = (await response.json()).revision
+  }
+  assert.equal((await post({ action: "tiers", padding: "x".repeat(131072) })).status(), 413)
+  assert.equal((await post({ action: "read", padding: "x".repeat(8192) })).status(), 413)
   await pool.query("delete from sessions")
   await click("العملاء")
   await expect(p.getByRole("button", { name: "إعادة التحميل" })).toBeVisible()
