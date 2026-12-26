@@ -61,3 +61,9 @@ The baseline MR showed 16 license categories, source branch only. Check distribu
 ## Coverage limits
 
 The baseline tracked 1,548 files, including 437 JS/TS family files, one Python file and three YAML files. Semgrep reported 177 rules executed on 441 files. Matching counts do not establish per-file coverage. Five checks timed out across checkout recovery and dine-in integration. See [verification guidance](SECURITY.md). No application container or deployment IaC target was identified. GitLab dashboards and incremental comparisons need a default-branch baseline. The MR report alone does not show which issues are new.
+
+## Follow-up at 6b27ac4
+
+[Pipeline 3249212123](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3249212123) reported 43 Semgrep findings with no rule timeouts in the trace. All 36 above remained visible. Seven additional Medium findings in `tests/browser/checkout-recovery.spec.mjs` were false positives. Six `eslint.detect-non-literal-regexp` patterns use fixed fixture language and direction (708ac25, line 853), cart label (36f8947, 2758), dish (710e0ca, 2790), theme (7e9697b, 3049), repeated digit (20b72ef, 4889) or section (ec82441, 5872). The remaining `nodejs_scan.javascript-dos-rule-regex_dos` match (d4638f3, 9733) is a literal alternation of two storage keys without repetition. Retain the checkout tests. Reassess if inputs change. No new exceptions. Advanced SAST still reported 15 matches. The lockfile patch removed the 13 undici rows, leaving the seven dependency advisories above.
+
+[One-time history scan](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3249216550) reported 273 commits scanned and 32 Critical matches. Private review found 31 synthetic URLs and one header-only test marker. The gate rejected 30 outside the two existing exact exceptions. Preserve the failed result and review future matches independently. No proof of exhaustive coverage of all refs.

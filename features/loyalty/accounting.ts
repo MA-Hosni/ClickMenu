@@ -21,9 +21,9 @@ export async function priceVisit(tx: Tx, visitId: string) {
     SELECT i.id,i.unit_price_millimes::text AS unit,i.quantity FROM dine_in_order_items i
     JOIN dine_in_orders o ON i.order_id=o.id WHERE o.visit_id=${visitId} AND o.status='completed' ORDER BY i.id`)
   const items = rows.map(r => ({ ...r, unit: Number(r.unit) }))
-  // Lock before reading rank in a new READ COMMITTED snapshot.
+  // Serialize with earning and compensation without blocking member FK checks.
   await tx.execute(sql`SELECT m.id FROM members m JOIN visit_members vm ON vm.member_id=m.id
-    WHERE vm.visit_id=${visitId} FOR UPDATE OF m`)
+    WHERE vm.visit_id=${visitId} FOR NO KEY UPDATE OF m`)
   const { rows: [terms] } = await tx.execute<{ member: string | null; policy: string; tier: string; bps: number }>(sql`
     SELECT vm.member_id AS member,p.policy,t.id AS tier,t.bps FROM table_visits v
     JOIN visit_policies p ON p.visit_id=v.id LEFT JOIN visit_members vm ON vm.visit_id=v.id
@@ -70,7 +70,7 @@ export function reversePayment(cookie: string | null, key: string, payment: stri
       const { rows } = await tx.execute<{id:string}>(sql`SELECT id FROM payments WHERE id=${payment} AND amount_millimes=${amount} FOR UPDATE`)
       if (!rows.length) throw new ApiError("bill_changed",409)
       await tx.execute(sql`SELECT m.id FROM members m JOIN visit_settlements s ON s.member_id=m.id
-        WHERE s.payment_id=${payment} FOR UPDATE OF m`)
+        WHERE s.payment_id=${payment} FOR NO KEY UPDATE OF m`)
       if ((await tx.execute<{id:string}>(sql`SELECT id FROM payment_reversals WHERE payment_id=${payment}`)).rows.length)
         throw new ApiError("bill_changed",409)
       await authorizeStaff(tx,cookie)

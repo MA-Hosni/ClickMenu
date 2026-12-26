@@ -111,7 +111,7 @@ export async function testClub(query, config) {
     assert.equal((await call("session", undefined, "__Host-cm-member=" + target.generation)).body.member, null)
     assert.equal(session.body.member.fullName, register.fullName)
     assert.deepEqual(Object.keys(session.body.member).sort(), ["birthday","code","createdAt","email","fullName","language","phone","progress"])
-    assert.deepEqual(session.body.member.progress,{rank:0,bps:0,spend:0,next:150000,stamps:null})
+    await checkProgress(query, () => call("session", undefined, ok.cookie), session.body.member)
     assert.equal((await call("session", undefined, "tabletap_session=" + ok.cookie.split("=")[1])).body.member, null)
     assert.equal((await call("session", undefined, "__Host-cm-member=" + session.body.member.code)).body.member, null)
     const fixed = Date.now()
@@ -273,4 +273,17 @@ async function browserLogin(handler, login, drain, messages) {
     assert.equal(messages.length, before)
     console.log("PASS Chrome login, HttpOnly, reload, logout and fresh session lookup after back navigation")
   } finally { await browser.close() }
+}
+
+async function checkProgress(query, read, { progress, ...profile }) {
+  assert.deepEqual(progress,{rank:0,bps:0,spend:0,next:150000,stamps:null})
+  const { rows: [settings] } = await query("DELETE FROM club_settings WHERE id=1 RETURNING policy,revision")
+  try {
+    const result = await read()
+    assert.equal(result.status, 200)
+    assert.deepEqual(result.body.member, profile)
+  } finally {
+    await query("INSERT INTO club_settings(id,policy,revision) VALUES(1,$1,$2)", [settings.policy, settings.revision])
+  }
+  assert.deepEqual((await read()).body.member.progress, progress)
 }

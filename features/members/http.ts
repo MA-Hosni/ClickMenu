@@ -61,7 +61,7 @@ export function clubHandler(action: Action, schedule: Schedule) {
           birthday: members.birthday, language: members.language, code: members.code, createdAt: members.createdAt,
           progress: sql<{
             rank:number; bps:number; spend:string; next:string|null; stamps:Progress["stamps"]
-          }>`(SELECT to_jsonb(progression) FROM (SELECT t.rank,t.bps,
+          } | null>`(SELECT to_jsonb(progression) FROM (SELECT t.rank,t.bps,
           CASE WHEN p.goal IS NOT NULL THEN jsonb_build_object(
             'count',c.credits,'goal',p.goal,'deficit',c.deficit) END AS stamps,
           (SELECT coalesce(sum(spend),0)::text FROM loyalty_entries WHERE member_id=${active.memberId}) AS spend,
@@ -71,11 +71,15 @@ export function clubHandler(action: Action, schedule: Schedule) {
           JOIN loyalty_policies p ON p.id=c.terms WHERE a.id=1) progression)` }).from(members).where(eq(members.id,active.memberId))
         const serverTime = Date.now()
         if (!member || serverTime >= active.expiresAt) return anonymous(sessionGeneration(bearer))
-        const { progress } = member
-        const spend = Number(progress.spend), next = progress.next === null ? null : Number(progress.next)
-        if (!Number.isSafeInteger(spend) || (next !== null && !Number.isSafeInteger(next))) throw new RangeError()
+        const { progress, ...profile } = member
+        let available: Progress | undefined
+        if (progress) {
+          const spend = Number(progress.spend), next = progress.next === null ? null : Number(progress.next)
+          if (!Number.isSafeInteger(spend) || (next !== null && !Number.isSafeInteger(next))) throw new RangeError()
+          available = { ...progress, spend, next }
+        }
         return reply({
-          member: { ...member, progress: { ...progress, spend, next } },
+          member: { ...profile, progress: available },
           generation: sessionGeneration(bearer), expiresAt: active.expiresAt, serverTime,
         })
       }

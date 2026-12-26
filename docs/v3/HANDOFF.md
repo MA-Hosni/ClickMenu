@@ -4,7 +4,7 @@ Infrastructure follow-up to `2041b81` preserves the application and migrations. 
 
 ## Security follow-up
 
-See [review evidence](../SECURITY_REVIEW.md) and [verification](../SECURITY.md). The dependency-only patch updates development tooling. Recheck outstanding dependency advisories and scanner traces before owner release approval. The first main sync requires fetching and fast-forwarding local main before invoking the npm helper. No migration, activation or application behavior change.
+See [review evidence](../SECURITY_REVIEW.md) and [verification](../SECURITY.md). The dependency patch updates development tooling. Following Duo review, authenticated Club profiles omit missing progress and accounting uses the same member lock strength as the journal triggers. No migration or commercial rule changed. Recheck outstanding dependency advisories and scanner traces before owner release approval. The first main sync requires fetching and fast-forwarding local main before invoking the npm helper.
 
 ## Settlement accounting, loyalty earning and permanent tiers
 

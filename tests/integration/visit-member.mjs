@@ -287,6 +287,15 @@ export async function checkMemberRaces({
             ]
       )
       if (rival === "same") {
+        const { withDatabaseTransaction } = load("../../db/transaction.ts")
+        const { priceVisit } = load("../../features/loyalty/accounting.ts")
+        await withDatabaseTransaction(async tx => {
+          assert.equal((await priceVisit(tx, visitId)).terms.member, expected)
+          // FK checks may proceed, but a competing accounting writer must wait.
+          const shared = await query("SELECT id FROM members WHERE id=$1 FOR KEY SHARE NOWAIT", [expected])
+          assert.equal(shared.rowCount, 1)
+          await assert.rejects(query("SELECT id FROM members WHERE id=$1 FOR NO KEY UPDATE NOWAIT", [expected]), { code: "55P03" })
+        })
         assert.equal((await (a.ok ? first : other)()).status, 200)
         assert.deepEqual(await snapshot(), after)
       }
