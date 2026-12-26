@@ -116,9 +116,15 @@ export async function visit({
   await customer.locator("[aria-labelledby=hero-title] a").click()
   await expect(customer.locator("#menu")).toBeInViewport()
   if(association?.mode==="automatic") await association.login(customer,shot)
-  if (rewards && !process.argv.includes("--sole")) await rewards.portal(customer,shot,go,baseURL)
+  const focused = rewards && process.argv.some(flag => ["--caps","--large"].includes(flag))
+  if (rewards && !focused && !process.argv.includes("--sole")) await rewards.portal(customer,shot,go,baseURL)
   step("Table menu")
   await go(customer, entry)
+  if (focused) {
+    await rewards.focusedCart({customer, staff, pool, shot, click, entry, go, password, table})
+    if (capture) await finishRecordings(browser, recordings, output)
+    return
+  }
   await expect(item(customer, "Shakshuka")).toBeVisible()
   await expect(customer.locator("body")).toContainText("You’re at table 5")
   await expect(item(customer, "Shakshuka").getByRole("button")).toHaveCount(2)
@@ -370,6 +376,14 @@ export async function visit({
   await shot(staff, "11-settle")
   if (rewards) {
     await rewards.redeem(staff,pool,shot,click)
+    if (lost && process.argv.includes("--interrupt")) {
+      const expected = await order.json()
+      await go(customer, entry)
+      await click(customer, process.argv.includes("--voucher") ? /Bill fully discounted/ : /Payment received/)
+      await rewards.interruptRestart(customer, expected, shot, click, pool)
+      if (capture) await finishRecordings(browser, recordings, output)
+      return
+    }
     if (lost) {
       const expected = await order.json()
       const retry = (body, cookie=originalProof) => parked.request.post(frozen.url(),{

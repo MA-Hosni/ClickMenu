@@ -3,6 +3,16 @@ import { expect as base } from "@playwright/test"
 const expect = base.configure({ timeout: 30000 })
 
 export async function seedRewards(pool) {
+  if (process.argv.includes("--caps") || process.argv.includes("--large")) {
+    await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days,extras,maximum,labels)
+      SELECT 'cap'||n,'cap'||n,1,'choice',NULL,7,true,n,jsonb_build_object('en','Cap '||n,'fr','Plafond '||n,'ar','حد '||n)
+      FROM unnest(ARRAY[100,500,1000,1200,1500,2000]) n WHERE $1`,[process.argv.includes("--caps")])
+    await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES
+      ('p','p',1,'percent',1500,7),('f','f',1,'fixed',1000,7);
+      INSERT INTO issued_rewards(id,member_id,reward,created_at,starts,expires_at,zone,origin,source)
+      SELECT id,'fixture',id,1,1,4102444800000,'Africa/Tunis','manual',id FROM reward_versions`)
+    return
+  }
   if (process.argv.includes("--sole")) {
     await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('f','f',1,'fixed',30000,7);
       INSERT INTO issued_rewards(id,member_id,reward,created_at,starts,expires_at,zone,origin,source)
@@ -519,4 +529,175 @@ export async function cycle({ pool, staff, customer, go, click, shot, tea }) {
     1
   )
   await shot(staff, "cycle-paid")
+}
+
+export async function interruptRestart(page, expected, shot, click, pool) {
+  const proofs = async () => (await page.context().cookies()).filter(c => c.name.startsWith("cm-order-"))
+  const original = await proofs()
+  assert.equal(original.length, 1)
+  const cartKey = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find(k => k.startsWith("tabletap:dine-in-cart:visit:"))
+    const cart = JSON.parse(localStorage[key])
+    cart.items[0].quantity += 2
+    cart.items.push({itemId:"test-dish",quantity:1,optionIds:[]})
+    localStorage[key] = JSON.stringify(cart)
+    return key
+  })
+  const quantities = () => page.evaluate(key => JSON.parse(localStorage[key]).items.map(i=>i.quantity), cartKey)
+  await shot(page,"before-restart")
+  if (process.argv.includes("--barriers")) {
+    for (const stage of ["receipt","debit"]) {
+      await page.evaluate(stage => {
+        const request = window.fetch
+        window.fetch = async (...args) => {
+          const response = await request(...args)
+          if (stage === "receipt" && response.url.endsWith("/api/dine-in/orders") && response.status === 200) {
+            window.interrupted = true
+            await new Promise(() => {})
+          }
+          return response
+        }
+        const write = Storage.prototype.setItem
+        Storage.prototype.setItem = function (key,value) {
+          if (stage === "debit" && key.startsWith("tabletap:dine-in-pending:") && JSON.parse(value).state === "completed") {
+            window.interrupted = true
+            throw new Error("interrupted after debit")
+          }
+          return write.call(this,key,value)
+        }
+      },stage)
+      await click(page,"Order again")
+      await page.waitForFunction(()=>window.interrupted)
+      assert.ok((await proofs()).some(c=>c.value===original[0].value))
+      assert.deepEqual(await quantities(),stage==="receipt"?[3,1]:[2,1])
+      await page.reload()
+      await click(page,/Bill fully discounted|Payment received/)
+    }
+  }
+  await page.evaluate(()=>{
+    // Native fetch applies Set-Cookie before this wrapper hands the body to checkout.
+    const request = window.fetch
+    window.fetch = async (...args) => {
+      const response = await request(...args)
+      if (response.url.endsWith("/api/dine-in/context") && (await response.clone().json()).restarted) {
+        window.rotated = true
+        await new Promise(() => {})
+      }
+      return response
+    }
+  })
+  await click(page, "Order again")
+  await page.waitForFunction(() => window.rotated)
+  assert.ok(!(await proofs()).some(c => c.value === original[0].value))
+  assert.deepEqual(await quantities(), [2,1])
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(k=>k.startsWith("tabletap:dine-in-pending:")).length)).toBe(0)
+  assert.deepEqual(await quantities(), [2,1])
+  assert.ok(await page.evaluate(({orderId,trackingToken}) =>
+    JSON.parse(localStorage["tabletap:order-tracking:v1:"+orderId]).token===trackingToken, expected))
+  await click(page,/View order|Cart/)
+  await shot(page,"after-interrupted-restart")
+  assert.equal((await pool.query("SELECT FROM dine_in_orders")).rowCount,2)
+  assert.equal((await pool.query("SELECT FROM visit_settlements")).rowCount,1)
+  assert.equal((await pool.query("SELECT FROM payments")).rowCount,process.argv.includes("--voucher") ? 0 : 1)
+  await click(page,"Place dine-in order")
+  await expect(page.getByRole("heading",{name:"Order received"})).toBeVisible()
+  await shot(page,"subsequent-order")
+  assert.deepEqual((await pool.query("SELECT count(*)::int tickets,count(distinct visit_id)::int visits FROM dine_in_orders")).rows,[{tickets:3,visits:2}])
+  // Follow only the saved reference after turnover. No token in the URL.
+  const recovered = await page.evaluate(id => {
+    const key = Object.keys(localStorage).find(k => k.startsWith("tabletap:dine-in-orders:v1:"))
+    return JSON.parse(localStorage[key]).find(order => order.orderId === id)?.orderId
+  }, expected.orderId)
+  assert.ok(recovered === expected.orderId)
+  await page.goto("/track/" + recovered)
+  await expect(page.locator('strong[aria-live="polite"]')).toBeVisible()
+  await shot(page,"private-tracking-after-turnover")
+  console.log("PASS interruption after rotated cookies preserves private tracking and cart remainder")
+}
+
+export async function focusedCart({customer:page,staff,pool,shot,click,entry,go,password,table}) {
+  const large = process.argv.includes("--large")
+  const { items } = JSON.parse((await pool.query("SELECT payload FROM restaurant_catalogs WHERE id=1")).rows[0].payload)
+  await page.evaluate(async ({items,large,table})=>{
+    const bytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(table))
+    const id=btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"")
+    const cart=(large?items:items.slice(0,1)).map(item=>({
+      itemId:item.id, quantity:large?1:2, optionIds:item.options.slice(0,large?12:1).map(o=>o.id)
+    }))
+    localStorage.setItem("tabletap:dine-in-cart:visit:"+id,JSON.stringify(cart))
+  },{items,large,table})
+  await go(page,entry)
+  await click(page,/View order/)
+  const wallet = page.locator("[data-cart-wallet]")
+  const row = page.locator("[data-reward-line]")
+  const choose = async label => {
+    await wallet.getByRole("button",{name:/Choose reward|^Change$/}).first().click()
+    const received = page.waitForResponse(r=>r.url().endsWith("/api/club/wallet") && !!r.request().postDataJSON()?.award)
+    await wallet.getByRole("button",{name:label}).first().click()
+    const response=await received
+    console.log("Wallet bytes",response.request().postDataBuffer().length,"status",response.status())
+    assert.equal(response.status(),200)
+    await expect(wallet.locator("[data-selected-reward]")).toBeVisible()
+  }
+  if (!large) {
+    await expect(wallet).toContainText("Choose reward")
+    await shot(page,"compact")
+    for (const [cap, extras, net] of [[100,"1.000","2.900"],[500,"1.000","2.500"],[1000,"1.000","2.000"],[1200,"0.800","1.800"],[1500,"0.500","1.500"],[2000,"0.500","1.500"]]) {
+      await choose(new RegExp("Cap "+cap+"\\b"))
+      await expect(row.locator("strong")).toContainText(net)
+      const value = row.getByText("Payable extras").locator("bdi")
+      console.log("Cap",cap,"extras",await value.textContent())
+      await expect(value).toContainText(extras,{timeout:2000})
+      await row.scrollIntoViewIfNeeded()
+      await shot(page,"cap-"+cap)
+    }
+    for(const [language,width] of [["ar",320],["fr",390],["en",1280]]) {
+      await page.context().addCookies([{ name:"clickmenu-language", value:language,url:new URL(page.url()).origin }])
+      await page.setViewportSize({width,height:860})
+      await page.emulateMedia({colorScheme:language==="ar"?"dark":"light"})
+      await go(page,entry)
+      await click(page,/View order|Voir la commande|عرض الطلب/)
+      await expect(row).toBeVisible()
+      await row.scrollIntoViewIfNeeded()
+      assert.ok(await row.evaluate(el=>el.scrollWidth<=el.clientWidth))
+      await shot(page,"caps-"+language)
+    }
+    await click(page,"Remove selection")
+    await expect(row).toHaveCount(0)
+    await shot(page,"removed")
+    return
+  }
+  await choose(/15%/)
+  await shot(page,"large-percent")
+  await choose(/1\.000/)
+  await shot(page,"large-replaced")
+  const result=page.waitForResponse(r=>r.url().endsWith("/api/dine-in/orders"))
+  await click(page,"Place dine-in order")
+  const response=await result
+  console.log("Checkout bytes",response.request().postDataBuffer().length)
+  assert.equal(response.status(),201)
+  if (process.argv.includes("--maximum")) {
+    assert.ok(response.request().postDataBuffer().length > 19900)
+    assert.equal((await pool.query("SELECT FROM dine_in_order_items")).rowCount,100)
+  }
+  await expect(page.getByRole("heading",{name:"Order received"})).toBeVisible()
+  await shot(page,"large-receipt")
+  await go(staff,"/admin/login")
+  await staff.locator("input[type=password]").fill(password)
+  await click(staff,"Sign in")
+  await staff.waitForURL("**/admin/tables")
+  await go(staff,"/admin/orders")
+  for(const action of ["Confirm order","Start preparing","Mark as done"]) await click(staff,action)
+  await expect(staff.getByRole("button",{name:"Mark as done"})).toHaveCount(0)
+  await go(staff,"/admin/tables")
+  await staff.locator("[data-service-table]").press("Enter")
+  await click(staff,"Card")
+  const panel=staff.locator('[data-slot="dialog-content"]')
+  await panel.getByRole("button").last().click()
+  await expect(staff.locator('[data-slot="sheet-content"]')).toContainText("Session closed")
+  assert.deepEqual((await pool.query(`SELECT gross::int,discount::int,tender::int,
+    (SELECT count(*)::int FROM reward_events WHERE action='redeem') uses FROM visit_settlements`)).rows,
+    [process.argv.includes("--maximum") ? {gross:220000,discount:1000,tender:219000,uses:1} : {gross:42000,discount:1000,tender:41000,uses:1}])
+  await shot(staff,"large-settled")
 }
