@@ -23,6 +23,8 @@ npm run test:e2e:visit -- --member=automatic --rewards --race --tabs --catalog -
 npm run test:e2e:visit -- --member=automatic --rewards --later --third --record
 ```
 
+Final pass from `25ba503`: verify [restart, capped extras and wallet boundaries](TEST_MATRIX.md#m05-acceptance) with `ClickMenu-M05-final-review.zip`. Deploy the matching context, order and browser code together. Both pending [migration hashes](../DEPLOYMENT_AND_RUNBOOK.md#m05-rewards) remain unchanged.
+
 The correction to `e4e8f4c` changes the first pending SQL file. Review the updated digest and both draft reviews [GitHub #97](https://github.com/MA-Hosni/ClickMenu/pull/97) and [GitLab !97](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/97). Keep the original review archive and compare the separate `ClickMenu-M05-corrective-review.zip`.
 
 These commands provision disposable fixtures. Review the printed audit-captures path. The one-stamp cycle and prices are synthetic. No reward configuration screen exists. M06 owns administration and M07 owns scheduling and delivery.

@@ -156,3 +156,9 @@ For race cases synchronize two connections at the contested lock. Assert committ
 - Change price, options, availability, category and target IDs before and after order acceptance. A stale cart must fail without deleting its hold. Reused IDs cannot reactivate a retired grant. Accepted evidence survives changes.
 - Inject a failed close before losing a successful acknowledgement. Explicit removal nets 23,200 and unpaid records 23,200 unresolved. Both release once without consumption. Verify the three-ticket variant nets 23,200 from 27,400, and the fully discounted variant recovers its original private order without a payment.
 - Withdraw a definition during a blocked settlement, complete a previously started card, then verify the next cycle stays off. Recheck annual notice preparation after policy replacement and withdrawal.
+
+Run `npm run test:e2e:visit -- --member=automatic --rewards --record` separately with these additional flags, using only disposable fixtures.
+
+- `--voucher --lost-order --interrupt` and `--lost-order --interrupt` interrupt after rotation before body handling. Add `--barriers` for interruption before receipt delivery and between debit and local acknowledgement. Verify matching tracking, two surplus teas, an unrelated dish and a distinct successor visit. The integration suite rejects missing or unrelated proof, changed data, invalid markers, new writes and successor replay.
+- `--caps` checks two 1,000 bases with 500 extras each. Caps of 100, 500, 1,000, 1,200, 1,500 and 2,000 leave 1,000, 1,000, 1,000, 800, 500 and 500 extras payable. Check removal and narrow Arabic, French and desktop layouts.
+- `--large` reserves and replaces on 30 UUID lines with four options each. Add `--maximum` for 100 lines with twelve options each and 64-character categories. Verify 19,968 checkout bytes, 94,906 and 94,939 wallet bytes and one redemption. Unit checks exercise 131,071–131,073 bytes and inaccurate lengths.
