@@ -1,3 +1,11 @@
+spec:
+  inputs:
+    secret-scan:
+      description: "Use history only for a dedicated one-time branch run."
+      options: [incremental, history]
+      default: incremental
+---
+
 include:
   - template: Jobs/SAST.gitlab-ci.yml
   - template: Jobs/Secret-Detection.gitlab-ci.yml
@@ -83,6 +91,8 @@ gitlab-advanced-sast:
     - when: never
 
 semgrep-sast:
+  variables:
+    SAST_SCANNER_ALLOWED_CLI_OPTS: "--timeout=30"
   needs: []
   timeout: 15m
   rules:
@@ -95,8 +105,12 @@ semgrep-sast:
 
 secret_detection:
   needs: []
-  timeout: 10m
+  timeout: 15m
   rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && "$[[ inputs.secret-scan ]]" == "history"'
+      variables:
+        SECRET_DETECTION_HISTORIC_SCAN: "true"
+        GIT_DEPTH: "0"
     - when: on_success
   allow_failure: false
   artifacts:
