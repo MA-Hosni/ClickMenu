@@ -886,6 +886,7 @@ export const rewardVersions = pgTable("reward_versions", {
   minimum: amount("minimum").default(0),
   maximum: ms("maximum"),
   days: integer("days").notNull(),
+  labels: jsonb("labels"),
 }, t => [
   unique().on(t.definition, t.version),
   rule("reward_terms", "version>0 AND days>0 AND minimum>=0 AND (maximum IS NULL OR maximum>0) AND (" +
@@ -974,11 +975,17 @@ export const tierEvents = pgTable("tier_events", {
 }, t => [unique().on(t.entry,t.tier), index("member_rank").on(t.memberId)]);
 
 export const issuedRewards = pgTable("issued_rewards", {
-  ...record(), memberId: recipient(), visitId: origin().unique(),
+  ...record(), memberId: recipient(), visitId: text("visit_id").unique().references(() => visitSettlements.visitId),
+  origin: required("origin").default("stamp"), source: text("source"),
+  starts: ms("starts"), zone: text("zone"), year: integer("birthday_year"),
   reward: required("reward").references(() => rewardVersions.id),
-  card: integer("card").notNull(), generation: integer("generation").notNull(),
+  card: integer("card"), generation: integer("generation"),
   expiresAt: amount("expires_at"),
 }, t => [unique().on(t.memberId,t.card,t.generation), unique().on(t.memberId,t.id),
+  unique().on(t.memberId,t.origin,t.source), unique().on(t.memberId,t.year),
+  index("wallet_member").on(t.memberId,t.expiresAt),
+  rule("grant_origin", "(origin='stamp' AND num_nonnulls(visit_id,card,generation)=3 AND num_nonnulls(source,starts,zone,birthday_year)=0) OR " +
+    "(origin IN ('manual','campaign','birthday') AND num_nonnulls(visit_id,card,generation)=0 AND num_nonnulls(source,starts,zone)=3 AND length(source)>0 AND starts<expires_at AND (origin='birthday')=(birthday_year IS NOT NULL))"),
   rule("grant_valid", "generation>0 AND card>0 AND expires_at>created_at")]);
 
 export const rewardEvents = pgTable("reward_events", {
@@ -986,3 +993,51 @@ export const rewardEvents = pgTable("reward_events", {
   visitId: origin(), action: required("action"),
 }, t => [unique().on(t.award,t.visitId,t.action),
   rule("award_action", "action IN ('redeem','restore','void','expired','deficit')")]);
+
+export const rewardDefinitions = pgTable("reward_definitions", {
+  id: required("id").primaryKey(), enabled: boolean("enabled").notNull(),
+});
+
+export const birthdayPolicies = pgTable("birthday_policies", {
+  id: required("id").primaryKey(), memberId: text("member_id").unique().references(() => members.id),
+  reward: text("reward").references(() => rewardVersions.id),
+  prior: integer("prior"), following: integer("following"), firstDay: date("first_day"), lastDay: date("last_day"),
+}, () => [
+  rule("birthday_scope", "id=coalesce(member_id,'global') AND member_id IS DISTINCT FROM 'global'"),
+  rule("birthday_window", "(reward IS NULL AND num_nonnulls(prior,following,first_day,last_day)=0) OR (reward IS NOT NULL AND " +
+    "((prior>=0 AND following>=0 AND num_nonnulls(prior,following)=2 AND num_nonnulls(first_day,last_day)=0) OR " +
+    "(first_day<=last_day AND num_nonnulls(first_day,last_day)=2 AND num_nonnulls(prior,following)=0)))"),
+]);
+
+export const birthdayNotices = pgTable("birthday_notices", {
+  ...record(), award: required("award").references(() => issuedRewards.id),
+  offset: integer("days_before").notNull(), language: required("language"),
+}, t => [unique().on(t.award,t.offset), rule("notice_purpose","days_before IN (7,1,0) AND language IN ('en','fr','ar')")]);
+
+export const rewardHolds = pgTable("reward_holds", {
+  award: required("award").primaryKey(), memberId: recipient(), token: required("token").unique(),
+  visitId: text("visit_id").unique(), lineId: text("line_id"), orderId: text("order_id").references(() => dineInOrders.id),
+  draft: jsonb("draft").notNull(), until: ms("lease_end"), createdAt: amount("created_at"),
+}, t => [
+  foreignKey({columns:[t.memberId,t.award],foreignColumns:[issuedRewards.memberId,issuedRewards.id]}),
+  foreignKey({columns:[t.visitId,t.memberId],foreignColumns:[visitMembers.visitId,visitMembers.memberId]}),
+  foreignKey({columns:[t.visitId,t.lineId],foreignColumns:[dineInOrderItems.visitId,dineInOrderItems.id]}),
+  uniqueIndex("member_draft").on(t.memberId).where(sql`${t.visitId} IS NULL`),
+  rule("lease_shape","(visit_id IS NULL AND order_id IS NULL AND line_id IS NULL AND lease_end IS NOT NULL AND lease_end>created_at) OR (visit_id IS NOT NULL AND order_id IS NOT NULL AND lease_end IS NULL)"),
+]);
+
+export const rewardSelections = pgTable("reward_selections", {
+  ...record(), award: required("award").references(()=>issuedRewards.id), action: required("action"),
+  visitId: text("visit_id").references(()=>tableVisits.id), lineId: text("line_id"), token: required("token"),
+}, t=>[unique().on(t.token,t.action),rule("selection_action","action IN ('draft','submit','release','consume')")]);
+
+export const rewardItems = pgTable("reward_items", {
+  lineId: required("line_id").primaryKey().references(()=>dineInOrderItems.id),
+  category: required("category"), base: amount("base"),
+},()=>[rule("reward_base","base>=0")]);
+
+export const rewardTargets = pgTable("reward_targets", {
+  reward: required("reward").primaryKey().references(()=>rewardVersions.id),
+  name: jsonb("name").notNull(),
+  retired: boolean("retired").notNull().default(false),
+});

@@ -96,7 +96,10 @@ async function rehearse(database) {
     const directories = readdirSync(config.migrationsFolder, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name).sort();
-    assert.deepEqual(directories, ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members", "20261225184611_settlement_loyalty"]);
+    assert.match(directories[4] ?? "", /^\d{14}_rewards$/);
+    assert.equal(directories[5],"20261226104952_reward_targets");
+    assert.equal(directories.length,6);
+    assert.deepEqual(directories.slice(0,4), ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members", "20261225184611_settlement_loyalty"]);
     assert.match(directories[3], /^\d{14}_settlement_loyalty$/);
     if (database === "incompatible") {
       await query("CREATE TABLE unrelated(id integer); INSERT INTO unrelated VALUES (7)");
@@ -162,19 +165,24 @@ async function rehearse(database) {
       await scalar(
         "SELECT count(*)::int AS value FROM pg_tables WHERE schemaname='public'"
       ),
-      database === "upgrade" ? 28 : 44
+      database === "upgrade" ? 28 : 51
     );
     const bindings = (await query(`SELECT proname, count(*)::int AS n, bool_and(tgenabled='O') enabled,
       bool_and(tgdeferrable AND tginitdeferred) deferred FROM pg_trigger JOIN pg_proc ON pg_proc.oid=tgfoid
       WHERE NOT tgisinternal AND pronamespace='public'::regnamespace GROUP BY proname ORDER BY proname`)).rows;
     assert.deepEqual(bindings, [
       ...(database === "upgrade" ? [{ proname:"preserve_history", n:10, enabled:true, deferred:false }] : [
+        { proname:"check_grant", n:1, enabled:true, deferred:false },
         { proname:"compensate_payment", n:1, enabled:true, deferred:false },
         { proname:"earn_visit", n:1, enabled:true, deferred:false },
         { proname:"guard_close", n:7, enabled:true, deferred:false },
+        { proname:"hold_transition", n:1, enabled:true, deferred:false },
+        { proname:"pin_reward_target", n:1, enabled:true, deferred:false },
         { proname:"pin_visit_policy", n:1, enabled:true, deferred:false },
-        { proname:"preserve_history", n:26, enabled:true, deferred:false },
+        { proname:"preserve_history", n:31, enabled:true, deferred:false },
         { proname:"prove_settlement", n:2, enabled:true, deferred:true },
+        { proname:"release_reward", n:3, enabled:true, deferred:false },
+        { proname:"retire_reward_target", n:1, enabled:true, deferred:false },
         { proname:"validate_schedule", n:1, enabled:true, deferred:false },
       ]),
       { proname: "verify_hold", n: 2, enabled: true, deferred: true },
@@ -276,6 +284,13 @@ async function rehearse(database) {
       assert.equal(await scalar("SELECT to_regclass('visit_settlements') AS value"), null);
       assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"), 3);
       await query("ALTER TABLE settlement_lines RENAME TO failed_accounting");
+      cpSync(join("drizzle",directories[3]),join(root,"v2",directories[3]),{recursive:true});
+      await migrate(db,{...config,migrationsFolder:join(root,"v2")});
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"),4);
+      await query("CREATE TABLE reward_holds(id integer)");
+      assert.throws(()=>cli(database),/migrate failed/);
+      assert.equal(await scalar("SELECT to_regclass('birthday_notices') AS value"),null);
+      await query("ALTER TABLE reward_holds RENAME TO failed_hold");
       cli(database);
       cli(database);
       assert.deepEqual(await snapshot(), before);
@@ -288,6 +303,12 @@ async function rehearse(database) {
       await query("ALTER TABLE payment_reversals DISABLE TRIGGER compensate");
       assert.throws(() => cli(database), /target refused/);
       await query("ALTER TABLE payment_reversals ENABLE TRIGGER compensate");
+      for(const [table,trigger] of [["reward_holds","hold_transition"],["reward_versions","pin_target"],["restaurant_catalogs","retire_target"]]) {
+        await query("ALTER TABLE "+table+" DISABLE TRIGGER "+trigger);
+        assert.throws(()=>cli(database),/target refused/);
+        await query("ALTER TABLE "+table+" ENABLE TRIGGER "+trigger);
+      }
+      cli(database);
       console.log("PASS populated V2 upgrade, failure rollback, repeat and financial preservation");
     } else if (database === "first_run") {
       const { testMembers } = await import("./members.mjs");
@@ -372,6 +393,14 @@ try {
     await admin.query("CREATE DATABASE loyalty_test TEMPLATE template0");
     const { checkLoyalty } = await import("./loyalty.mjs");
     await admin.query("CREATE DATABASE optional_test TEMPLATE template0");
+    await admin.query("CREATE DATABASE legacy_test TEMPLATE template0");
+    const prefix=join(root,"before-rewards");
+    for(const name of readdirSync("drizzle").sort().slice(0,4)) {
+      cpSync(join("drizzle",name),join(prefix,name),{recursive:true});
+    }
+    await checkLoyalty(connection("legacy_test"),prefix);
+    await admin.query("CREATE DATABASE birthday_test TEMPLATE template0");
+    await checkLoyalty(connection("birthday_test"));
     await checkLoyalty(connection("optional_test"));
     await checkLoyalty(connection("loyalty_test"));
     for (const database of ["first_run", "second_run", "incompatible", "upgrade"]) {

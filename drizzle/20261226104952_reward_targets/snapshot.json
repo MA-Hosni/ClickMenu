@@ -1,0 +1,145 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d81f5582-6862-4d0f-8138-33d7915b72d9",
+  "prevIds": [
+    "8253a4d2-d724-48ed-92c7-a4a9f8718cde"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_targets"
+      ],
+      "writes": [
+        "s|tbl|public.reward_targets",
+        "n|tbl|public.reward_targets",
+        "e|tbl|public.reward_targets",
+        "n|rel|public.reward_targets",
+        "n|type|public.reward_targets",
+        "n|rel|public.reward_targets_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_targets"
+      ],
+      "writes": [
+        "s|fk|public.reward_targets.reward_targets_reward_reward_versions_id_fkey",
+        "n|fk|public.reward_targets.reward_targets_reward_reward_versions_id_fkey",
+        "e|fk|public.reward_targets.reward_targets_reward_reward_versions_id_fkey",
+        "n|con|public.reward_targets.reward_targets_reward_reward_versions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_targets",
+        "n|sch|public",
+        "n|tbl|public.reward_versions",
+        "n|sch|public",
+        "n|col|public.reward_targets.reward",
+        "n|col|public.reward_versions.id",
+        "e|uniqueness|public.reward_versions.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "reward_targets",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_targets",
+        "name": "reward",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_targets",
+        "name": "name",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_targets",
+        "name": "retired",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_targets",
+        "name": "reward_targets_reward_reward_versions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reward"
+        ],
+        "schemaTo": "public",
+        "tableTo": "reward_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_targets",
+        "name": "reward_targets_pkey",
+        "columns": [
+          "reward"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

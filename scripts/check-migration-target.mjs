@@ -42,6 +42,8 @@ async function compatible() {
       // M04 extends the existing named recipient check with two member-only intents.
       if (name === "20261225184611_settlement_loyalty" && op === "alter" &&
           key === 'checks\u0000["public","mail_jobs","mail_recipient"]') continue
+      if (name === "20261226103822_rewards" && op === "alter" &&
+          ["visit_id","card","generation"].some(column => key === "columns\u0000" + JSON.stringify(["public","issued_rewards",column]))) continue
       if (op !== "create") return false
       ddl.push(row)
     }
@@ -92,6 +94,23 @@ async function compatible() {
         OR (tgrelid='public.visit_settlements'::regclass AND tgname='earn' AND tgfoid='public.earn_visit()'::regprocedure)
         OR (tgrelid='public.payment_reversals'::regclass AND tgname='compensate' AND tgfoid='public.compensate_payment()'::regprocedure))`)
     if (!proof.intact) return false
+  }
+  if (installed.some(row => row.name === "20261226103822_rewards")) {
+    const [rewards] = await rows(`SELECT count(*)=5 AND to_regprocedure('public.issue_gift(text,text,text,text,timestamptz,text)') IS NOT NULL AND to_regprocedure('public.prepare_birthday(text,timestamptz,text)') IS NOT NULL AS intact
+      FROM pg_trigger WHERE tgenabled='O' AND (
+        (tgrelid='public.reward_holds'::regclass AND tgname='hold_transition' AND tgtype=31 AND tgfoid='public.hold_transition()'::regprocedure)
+        OR (tgrelid='public.issued_rewards'::regclass AND tgname='grant_enabled' AND tgtype=7 AND tgfoid='public.check_grant()'::regprocedure)
+        OR (tgfoid='public.release_reward()'::regprocedure AND (
+          (tgrelid='public.visit_settlements'::regclass AND tgname='release_visit' AND tgtype=5)
+          OR (tgrelid='public.dine_in_orders'::regclass AND tgname='release_ticket' AND tgtype=17)
+          OR (tgrelid='public.reward_events'::regclass AND tgname='release_void' AND tgtype=5))))`)
+    if (!rewards.intact) return false
+  }
+  if (installed.some(row => row.name === "20261226104952_reward_targets")) {
+    const [targets] = await rows(`SELECT count(*)=2 AS intact FROM pg_trigger WHERE tgenabled='O' AND (
+      (tgrelid='public.reward_versions'::regclass AND tgname='pin_target' AND tgtype=5 AND tgfoid='public.pin_reward_target()'::regprocedure)
+      OR (tgrelid='public.restaurant_catalogs'::regclass AND tgname='retire_target' AND tgtype=17 AND tgfoid='public.retire_reward_target()'::regprocedure))`)
+    if (!targets.intact) return false
   }
   return Object.values(state).every(value => value === true)
 }

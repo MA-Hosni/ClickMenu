@@ -47,3 +47,35 @@ export function quote(items: Line[], benefit?: Benefit) {
   }
   return { gross, eligible, discount, net: gross - discount, lines }
 }
+
+export type Reward = {
+  kind: "fixed" | "percent" | "dish" | "category" | "choice"
+  value: number | null
+  target: string | null
+  extras: boolean
+  min?: number
+  max?: number
+}
+
+export function matches(item: { product: string | null; category: string | null }, reward: Reward) {
+  return !!item.product && (reward.kind === "choice" ||
+    reward.kind === "dish" && item.product === reward.target ||
+    reward.kind === "category" && item.category === reward.target)
+}
+
+// One unit of a line is interchangeable only within its immutable option snapshot.
+export function rewardQuote(items: (Line & { product: string | null; category: string | null })[],
+  reward: Reward, line?: string) {
+  const { kind, min, max, value, extras } = reward
+  let benefit: Benefit
+  if (kind === "fixed" || kind === "percent") {
+    if (line || !value) return null
+    benefit = kind === "fixed" ? { kind, value, min, max } : { kind, bps:value, min, max }
+  } else {
+    const item = items.find(i => i.id === line)
+    if (!item || !matches(item, reward)) return null
+    benefit = { kind:"dish", id:item.id, unit:1, extras, min, max }
+  }
+  const result = quote(items, benefit)
+  return result.discount ? result : null
+}
