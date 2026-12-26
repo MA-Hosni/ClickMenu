@@ -14,8 +14,16 @@ npm run test:integration:schema
 npm run test:e2e:visit -- --member=automatic --rewards --cycle --record
 npm run test:e2e:visit -- --member=automatic --rewards --later
 npm run test:e2e:visit -- --member=automatic --rewards --direct
-npm run test:e2e:visit -- --member=automatic --rewards --voucher
+npm run test:e2e:visit -- --member=automatic --rewards --voucher --lost-order --record
+npm run test:e2e:visit -- --member=automatic --rewards --remove --sole --record
+foreach ($case in "--remove","--unpaid","--mutate","--visual") {
+  npm run test:e2e:visit -- --member=automatic --rewards --record $case
+}
+npm run test:e2e:visit -- --member=automatic --rewards --race --tabs --catalog --record
+npm run test:e2e:visit -- --member=automatic --rewards --later --third --record
 ```
+
+The correction to `e4e8f4c` changes the first pending SQL file. Review the updated digest and both draft reviews [GitHub #97](https://github.com/MA-Hosni/ClickMenu/pull/97) and [GitLab !97](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/97). Keep the original review archive and compare the separate `ClickMenu-M05-corrective-review.zip`.
 
 These commands provision disposable fixtures. Review the printed audit-captures path. The one-stamp cycle and prices are synthetic. No reward configuration screen exists. M06 owns administration and M07 owns scheduling and delivery.
 

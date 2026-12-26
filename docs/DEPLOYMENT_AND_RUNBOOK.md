@@ -6,8 +6,10 @@ Owner cutover only. Back up and verify the four-row M04 ledger, hashes, open vis
 
 | Increment | SHA-256 |
 | --- | --- |
-| 20261226103822_rewards | 001c908f20108c47bd2644c8f1540a4754a28ef281471896cfcba3f866c32c5a |
+| 20261226103822_rewards | 6308b28072c7df631c3e1afc63af61304739d6510d6acae69af86895c9a402e5 |
 | 20261226104952_reward_targets | b66f840675738a63cb80d4084b90a67cbdc3de99ad4b98dfef495a45e6242185 |
+
+Check that `stamp_offer(text,integer,text)` is installed. An earlier draft hash is incompatible. Stop on a mismatch and reconcile any existing holds before cutover. A browser with older cart evidence must review and reselect before submitting. Never erase a submitted hold or a pending order to resolve a version mismatch.
 
 Verify six matching ledger entries, required hold, release and target triggers, unchanged M04 evidence and no unexpected birthday policies. Deploy compatible checkout, wallet, settlement and replay handlers together before reopening. No new environment setting or offer is required. Keep association off. If interrupted, inspect the ledger before retry. Pause affected writes, preserve holds and original command keys, and roll forward with compatible handlers. Old writers cannot honor submitted selections. Restore a backup only before new writes or after separately reconciling them.
 

@@ -97,3 +97,5 @@ Prefer existing CSS transitions, 3D transforms, SVG and Intersection Observer. U
 ## M05 wallet
 
 Use the existing Club surface with native keyboard disclosures for source, state, value, local dates and terms. The table menu marks matching dishes. The cart identifies one unit by its options and shows the actual reduction and revised total. The cashier compares alternatives in the existing settlement sheet. Preserve localized price isolation, readable Arabic wrapping, visible selection and reduced motion.
+
+Keep the selector collapsed by default with the number of distinct applicable awards. Use a single inline disclosure, keyboard focus return and a live selected summary. In the dish row, distinguish the original line amount, one rewarded portion, payable extras already included in the line and the final line total. A capped reduction is the actual saving. Show minimum and conditional eligibility separately on the menu. The existing cashier confirmation also covers explicit removal at full price.

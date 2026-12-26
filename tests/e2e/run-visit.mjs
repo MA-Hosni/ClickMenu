@@ -93,6 +93,12 @@ async function seed() {
   dish.options[0].label.en = "Olives"
   dish.options[1].label.en = "Herbs"
   tea.name.en = "Mint tea"
+  if(process.argv.includes("--visual")) {
+    const long="Café Olive · الزيتون ١٢٣ • spécialité maison"
+    dish.name.ar=long+" · "+long
+    catalog.categories[0].name.ar=long
+    catalog.settings.name+= " "+long
+  }
   const now = Date.now()
   await pool.query(
     `INSERT INTO restaurant_settings (id,mode,timezone,thresholds,assistance_policy,limits) VALUES (1,'open','Africa/Tunis','{}','{}','{}') ON CONFLICT (id) DO UPDATE SET mode='open'`
