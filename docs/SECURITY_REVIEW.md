@@ -58,6 +58,22 @@ Dependency job 19321899641 generated 808 CycloneDX components from package-lock.
 
 The baseline MR showed 16 license categories, source branch only. Check distribution obligations against shipped packages and versions. Keep attribution, license and notice files. Review libvips LGPL, MPL tooling, CC-BY data and FSL terms separately with the owner. This inventory does not certify compliance.
 
+### Remaining advisories at 2b773e8
+
+[Dependency report job](https://gitlab.com/clickmenu-group/ClickMenu/-/jobs/19322578822), 26 December 2026. All seven entries are transitive. Checked CVE records, upstream issues, npm release metadata and `npm ls uri-js open pg-protocol picomatch --all`. Keep these open until supported upgrades are verified. Reassess on dependency or trust-boundary changes.
+
+| Advisory | Installed path and affected versions | Disposition |
+|---|---|---|
+| [CVE-2026-142201](https://www.cve.org/CVERecord?id=CVE-2026-142201) Medium | Runtime pg 8.23.1 → pg-protocol 1.16.1, through 1.16.1. Also @types/pg. | Startup parameters originate in trusted server configuration, never customer fields. Keep database endpoints and startup options operator-only. No patched release found. |
+| [CVE-2026-119025](https://www.cve.org/CVERecord?id=CVE-2026-119025) High | Dev shadcn → dotenvx 1.75.1 → open 8.4.2, 7.2.0 to below 11 | Windows/WSL URL launcher. Use trusted CLI inputs only. [11.0.0](https://github.com/sindresorhus/open/releases/tag/v11.0.0) fixes it. The separate direct shadcn child is 11.0.4. Even shadcn 4.24.1 requires dotenvx 1.x whose latest requires open 8.x. Await compatible parent, avoid forcing 11. |
+| [CVE-2026-138148](https://www.cve.org/CVERecord?id=CVE-2026-138148) Medium | Dev shadcn → fast-glob → micromatch → picomatch 2.3.2, through 4.0.7 | Glob matching can miss filenames. Use trusted trees and independent access controls. No patched 2.x found. |
+| [CVE-2026-138148](https://www.cve.org/CVERecord?id=CVE-2026-138148) Medium | Sentry Next.js → Rollup CommonJS → picomatch 4.0.7, through 4.0.7. Also ESLint and dotenvx. | Production dependency tree, build use. No application authorization based on these globs. [Fix merged](https://github.com/micromatch/picomatch/pull/202), no patched npm release found. |
+| [CVE-2026-93690](https://github.com/garycourt/uri-js/issues/105) High | Dev ESLint → AJV 6.15.0 → uri-js 4.4.1, through 4.4.1 | Path normalization can hang. Review lint schemas and config, retain bounded CI. |
+| [CVE-2026-93751](https://github.com/garycourt/uri-js/issues/106) Medium | Same lint chain, through 4.4.1 | Incorrect decoding. No application URL or authorization decisions through this parser. |
+| [CVE-2026-103387](https://github.com/garycourt/uri-js/issues/103) Medium | Same lint chain, CVE lists 4.4.0 and 4.4.1 | Mailto parsing exception. Independent of application SMTP. Keep lint inputs trusted. |
+
+No patched uri-js version found. AJV 6.15.1 still requires uri-js, and ESLint 10.17.0 still selects AJV 6. Empty npm audits do not override this inventory.
+
 ## Coverage limits
 
 The baseline tracked 1,548 files, including 437 JS/TS family files, one Python file and three YAML files. Semgrep reported 177 rules executed on 441 files. Matching counts do not establish per-file coverage. Five checks timed out across checkout recovery and dine-in integration. See [verification guidance](SECURITY.md). No application container or deployment IaC target was identified. GitLab dashboards and incremental comparisons need a default-branch baseline. The MR report alone does not show which issues are new.

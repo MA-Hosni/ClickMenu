@@ -140,6 +140,26 @@ test("required files, optional reports, duplicate analyzers and safe error outpu
     })
   )
   assert.equal(run()[0], true)
+  const mandatory = "gl-sast-report.json"
+  const valid = files.get(mandatory)
+  const medium = {
+    id: "fixture",
+    severity: "Medium",
+    location: { file: "example.ts" },
+    identifiers: [{ type: "semgrep_id", value: "example" }],
+  }
+  files.set(mandatory, JSON.stringify(source([medium])))
+  assert.equal(run()[0], true)
+  for (const invalid of [
+    { id: " " },
+    { location: { file: "" } },
+    { identifiers: [{ type: "semgrep_id", value: true }] },
+    { identifiers: [{ value: "example" }] },
+  ]) {
+    files.set(mandatory, JSON.stringify(source([{ ...medium, ...invalid }])))
+    assert.equal(run()[0], false)
+  }
+  files.set(mandatory, valid)
   const optional = "gl-advanced-sast-report.json"
   files.set(optional, JSON.stringify(source()))
   assert.equal(run()[0], false)

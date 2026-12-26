@@ -81,6 +81,8 @@ const reports = [
   ["gl-advanced-sast-report.json", "sast", "gitlab-advanced-sast"],
 ]
 
+const nonblank = (value) => typeof value === "string" && value.trim() !== ""
+
 export function verify(read, log = console.log) {
   let passed = true
   for (const [file, type, analyzer] of reports) {
@@ -106,10 +108,11 @@ export function verify(read, log = console.log) {
       const { total, blocked } = summarize(type, report)
       for (const item of report.vulnerabilities) {
         if (
-          typeof item.id !== "string" ||
-          !item.id ||
-          typeof item.location?.file !== "string" ||
-          !item.identifiers?.[0]?.value
+          !nonblank(item.id) ||
+          !nonblank(item.location?.file) ||
+          !Array.isArray(item.identifiers) ||
+          !nonblank(item.identifiers[0]?.type) ||
+          !nonblank(item.identifiers[0]?.value)
         )
           throw new Error()
       }

@@ -4,6 +4,10 @@ Infrastructure follow-up to `2041b81` preserves the application and migrations. 
 
 ## Security follow-up
 
+[Duo review](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/96#note_4577600224) confirmed the three corrections at 2b773e8. Semgrep job 19322578825 still identified a04e7c9 at line 255. Line 114 was replaced in place. No exception change. The checker now rejects blank finding identities and malformed primary rule metadata.
+
+History measurement on PostgreSQL 17.12 used synthetic read tables with relevant indexes, 100,000 visits at 100 per day, two orders and one payment each, about 6% legacy rows and 6% reversals. Five warm EXPLAIN ANALYZE runs per filter compared the same closedSessions query with the previous Tunis range and current local-date predicate. Median milliseconds for Today, Yesterday, cursor page two and 30 days were 10.4/10.1/10.8/10.5 before and 25.2/24.9/25.5/25.8 now. All four 26-row results agreed in Tunis. Both scanned visits. The new plan also scanned and hash-joined settlements. Retain frozen dates and revisit at larger volumes. This measures local SQL, not hosted latency or concurrent load.
+
 See [review evidence](../SECURITY_REVIEW.md) and [verification](../SECURITY.md). The dependency patch updates development tooling. Following Duo review, authenticated Club profiles omit missing progress and accounting uses the same member lock strength as the journal triggers. No migration or commercial rule changed. Recheck outstanding dependency advisories and scanner traces before owner release approval. The first main sync requires fetching and fast-forwarding local main before invoking the npm helper.
 
 ## Settlement accounting, loyalty earning and permanent tiers
