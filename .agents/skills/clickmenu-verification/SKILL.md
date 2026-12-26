@@ -24,7 +24,7 @@ Run applicable checks on the final source with isolated resources. Read command 
 
 ## Reconcile delivery
 
-Recheck status and account for remaining files. If Git delivery was authorized, compare the tested tree with the commit, then verify local HEAD, remote branch and PR head match. Confirm the correct base and requested draft state. Match GitHub Actions to the latest head and inspect required jobs through completion. Distinguish a PR merge test from the source commit. Report deployment checks separately.
+Recheck status and account for remaining files. If Git delivery was authorized, compare the tested tree with the commit, then verify local HEAD, remote branch and PR head match. Confirm the correct base and requested draft state. Match GitHub Actions to the latest head. Follow [two-stage delivery](../../../docs/DUAL_REMOTE_WORKFLOW.md#two-stage-delivery). After each publication inspect remote status once and stop. On explicit owner continuation inspect completed jobs, security reports and reviews. If any results are still pending, report them and stop without waiting or polling. Distinguish a PR merge test from the source commit. Report deployment checks separately.
 
 Report gaps and risks. Never claim pending or unexecuted checks passed.
 

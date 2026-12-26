@@ -1,6 +1,14 @@
 # Start here | ClickMenu V3-M06
 
-## M06 Stage 2 correction
+## M06 Stage 2 review of 25a9378
+
+[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51974935757) passed both jobs. [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250111132) passed all eight jobs. Vercel succeeded. All five private scanner archives matched the [previously reviewed](../SECURITY_REVIEW.md#m06-review-of-4a6527b) finding IDs and severities, including seven continuing dependency rows. Both secret scans were clear. No GitLab reviewer findings were available.
+
+[CodeRabbit on PR 98](https://github.com/MA-Hosni/ClickMenu/pull/98#discussion_r5061784828) identified five reproducible issues and one workflow conflict. 195a801 orders the member lock before the birthday policy. 966ea0f retains the exact unconfirmed command, protects mounted drafts, isolates inherited dates and bounds multilingual tier schedules separately. The verification skill now stops on pending results. PostgreSQL 17 reproduced the blocked policy read before the fix and passed afterward. The Club and issued-voucher browser journeys passed, including exact retry through redemption. The clean 966ea0f checkout passed typecheck, lint, 678 unit tests without skips, production build and production npm audit. The Linux-only interactive bootstrap remained skipped on Windows. See [limits and recovery after session loss](ARCHITECTURE.md#m06-club-administration). No reviewer threads were resolved.
+
+On explicit continuation inspect completed jobs, security artifacts and reviews at the latest correction SHA on both drafts. Keep pending results open without polling. Owner acceptance remains outstanding.
+
+## Earlier Stage 2 correction of 4a6527b
 
 [PR 98](https://github.com/MA-Hosni/ClickMenu/pull/98) and [MR 98](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/98) matched 4a6527b. GitHub CI 51973495671 and Vercel succeeded. The two GitLab security-reports jobs failed. All eleven other GitLab jobs succeeded. No reviewer findings were posted. CodeRabbit skipped the draft. See the [private report review summary](../SECURITY_REVIEW.md#m06-review-of-4a6527b) for the verified test-only false positive, exact digest renewal, local regression and seven continuing dependency advisories. Local verification passed all 678 unit tests with no skips, lint, typecheck and replay of both report pairs. No application, migration or CI policy change. After the correction push stop at the first snapshot. On explicit continuation inspect the new heads, jobs, scanner reports and reviews before acceptance.
 
