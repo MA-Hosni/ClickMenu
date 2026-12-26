@@ -16,7 +16,7 @@ export type Award = Reward & {
   expires: number
   zone: string
   targetName: Record<"en" | "fr" | "ar", string> | null
-  labels: Partial<Record<"en" | "fr" | "ar", string>> | null
+  labels: (Partial<Record<"en" | "fr" | "ar", string>> & {description?:Record<"en" | "fr" | "ar", string>}) | null
   state: "spent" | "expired" | "available" | "void" | "held" | "target" | "upcoming" | "restored"
 }
 type Row = Award & { token: string | null; visit: string | null; line: string | null; draft: Draft | null }

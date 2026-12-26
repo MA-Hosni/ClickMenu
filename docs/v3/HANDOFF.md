@@ -1,4 +1,48 @@
-# Start here | ClickMenu V3-M05
+# Start here | ClickMenu V3-M06
+
+## M06 Stage 2 review of 8768e03
+
+[GitHub Actions](https://github.com/MA-Hosni/ClickMenu/actions/runs/51993137860) passed both jobs. [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250374671) passed all eight and Vercel succeeded. No GitLab reviewer comments were visible. The five archived reports matched the prior M06 IDs and severities across 45 Semgrep, 15 Advanced SAST and seven dependency findings. Both secret scans were clear. Mandatory report replay passed with zero blockers.
+
+The [GitLab comparison with main](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/98/reports/security-scan) marked five Medium SAST findings new and four fixed. All five match [reviewed controls](../SECURITY_REVIEW.md#m06-review-of-4a6527b). ClubSettings.tsx:171 uses generated QR geometry. The bounded field check in terms.ts:15 rejects control characters. Club.tsx:206 and :306 compare public navigation fragments. Club.tsx:319 checks a fixed 43-character generation identifier. No scanner exceptions changed.
+
+[CodeRabbit’s latest finding](https://github.com/MA-Hosni/ClickMenu/pull/98#discussion_r5062506120) confirmed a gap in the [runbook](../DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration). An active session can outlive the tab and its retry key. Follow the recovery procedure whenever exact retry is unavailable. The disposable PostgreSQL 17 and Chrome administration suites passed again, including failed acknowledgement, expired session, last gift review, stale or missing acknowledgement rejection and intentional separate issuance. No application or migration changes.
+
+On owner continuation, inspect the documentation revision’s completed CI, reports and any new reviews. Keep both reviews in draft. Physical and restaurant acceptance and the D5 existing-tier percentage decision remain with the owner.
+
+## M06 Stage 2 review of 81c2790
+
+[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51981623442) passed both jobs and [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250212774) passed all eight. Vercel succeeded. Private report replay confirmed 45 Semgrep findings with no blockers, 15 Advanced SAST rows, two clear secret scans and seven known dependency rows. The changed Medium Semgrep ID is the same length-bounded control-character check moved to terms.ts line 15. No GitLab reviewer findings were visible.
+
+CodeRabbit identified a session-loss risk and [unsafe reliance on missing history](https://github.com/MA-Hosni/ClickMenu/pull/98#discussion_r5062212767). Both reproduced. A refreshed member revision previously allowed another gift without acknowledging the first. The locked writer now requires the latest committed staff gift ID for subsequent gifts. The UI shows the receipt-backed award before offering an explicit separate gift. No private browser persistence or schema change. See [recovery](ARCHITECTURE.md#m06-club-administration) and [regressions](TEST_MATRIX.md#m06-local-verification).
+
+Local verification passed the Club administration session-loss journey, PostgreSQL 17 schema suite, 678 unit tests, typecheck, lint, production build and production npm audit. Windows skipped the Linux-only interactive bootstrap. The separate voucher journey timed out during local development navigation. Diagnostics showed an interrupted profile flow and a return to Settings. Precompiling both Club routes alongside the other visit routes allowed the full lost-response, redemption and settlement journey to pass without relaxing assertions.
+
+Only after owner continuation, inspect completed jobs and private reports for the latest head on both drafts and review any new findings. Do not poll, merge or resolve threads. Physical and restaurant acceptance remain open.
+
+## M06 Stage 2 review of 25a9378
+
+[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51974935757) passed both jobs. [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250111132) passed all eight jobs. Vercel succeeded. All five private scanner archives matched the [previously reviewed](../SECURITY_REVIEW.md#m06-review-of-4a6527b) finding IDs and severities, including seven continuing dependency rows. Both secret scans were clear. No GitLab reviewer findings were available.
+
+[CodeRabbit on PR 98](https://github.com/MA-Hosni/ClickMenu/pull/98#discussion_r5061784828) identified five reproducible issues and one workflow conflict. 195a801 orders the member lock before the birthday policy. 966ea0f retains the exact unconfirmed command, protects mounted drafts, isolates inherited dates and bounds multilingual tier schedules separately. The verification skill now stops on pending results. PostgreSQL 17 reproduced the blocked policy read before the fix and passed afterward. The Club and issued-voucher browser journeys passed, including exact retry through redemption. The clean 966ea0f checkout passed typecheck, lint, 678 unit tests without skips, production build and production npm audit. The Linux-only interactive bootstrap remained skipped on Windows. See [limits and recovery after session loss](ARCHITECTURE.md#m06-club-administration). No reviewer threads were resolved.
+
+On explicit continuation inspect completed jobs, security artifacts and reviews at the latest correction SHA on both drafts. Keep pending results open without polling. Owner acceptance remains outstanding.
+
+## Earlier Stage 2 correction of 4a6527b
+
+[PR 98](https://github.com/MA-Hosni/ClickMenu/pull/98) and [MR 98](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/98) matched 4a6527b. GitHub CI 51973495671 and Vercel succeeded. The two GitLab security-reports jobs failed. All eleven other GitLab jobs succeeded. No reviewer findings were posted. CodeRabbit skipped the draft. See the [private report review summary](../SECURITY_REVIEW.md#m06-review-of-4a6527b) for the verified test-only false positive, exact digest renewal, local regression and seven continuing dependency advisories. Local verification passed all 678 unit tests with no skips, lint, typecheck and replay of both report pairs. No application, migration or CI policy change. After the correction push stop at the first snapshot. On explicit continuation inspect the new heads, jobs, scanner reports and reviews before acceptance.
+
+## M06 publication checkpoint
+
+Base 8d9f00fe81dfa6264cfe7bc189deeda4abdd3573 was synchronized on both hosts. Feature branch feat/v3-m06-club-administration, application revision d30b37351f3e8db4aab332551604113072aaadc2. [Architecture](ARCHITECTURE.md#m06-club-administration), [financial and correction rules](DATABASE.md#m06-administration), [tests](TEST_MATRIX.md#m06-local-verification) and [migration seven](../DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration). No hosted changes, paid activation, real mail, association enablement or merge. Settings is the default to preserve the original QR journey. D5 existing rates remain read-only. An audited replacement applies only to permanently retired unheld non-stamp targets. Financial compensation stays under D6. No independent manual stamp or spend adjustment was defined.
+
+Windows synthetic evidence is in ClickMenu-M06-review.zip on the owner's Desktop. The 48 screenshots and ten recordings cover the working interfaces, stale edits, corrections, multilingual phones and actual voucher redemption. Source captures preceded final shared-button, filtering and preview refinements. Device, screen-reader and restaurant acceptance remain with the owner. The PostgreSQL 17 rehearsal found no generation drift and preserved populated history. The 10,000-member fixture with 100 payments returned two Arabic search pages in 33 ms. EXPLAIN ANALYZE on the spend-sorted query took 9.92 ms with 360 shared hits, sequential scans, hash joins, aggregation and a bounded sort. No extra index was justified on this fixture. Times are local observations.
+
+The clean application checkout passed typecheck, lint, 677 unit tests, health, the PostgreSQL schema suite, both Club browser suites, staff voucher redemption and production build. Across implementation the isolated integration suites, 542 checkout cases, 22 visit scenarios including successful retries, smoke checks and both dependency audits passed. The Linux interactive password bootstrap was skipped on Windows. Separate browser zoom testing remains unverified.
+
+Follow [two-stage delivery](../DUAL_REMOTE_WORKFLOW.md#two-stage-delivery). Stage 1 ends after publication and one initial status inspection. Use the delivery report for review URLs and final SHA. Do not poll. Only on explicit owner continuation, retrieve completed results for both draft heads, inspect CI, private security artifacts, Vercel and reviewer findings, reproduce confirmed defects, verify and publish authorized fixes on the same branch. Stop again on new pipelines. Suggested prompt is “Continue M06 Stage 2. Inspect all completed CI jobs, security reports and reviewer findings.” M07 and M08 remain separate.
+
+# Historical ClickMenu V3-M05
 
 ## M05 delivery from bcc5a0a
 

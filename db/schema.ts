@@ -728,6 +728,7 @@ export const activityEvents = pgTable(
     deviceRef: text("device_ref"),
     action: required("action"),
     targetKind: required("target_kind"),
+    clubChange: jsonb("club_change"),
     targetId: required("target_id"),
     outcome: required("outcome"),
     reason: text("reason"),
@@ -906,13 +907,14 @@ const policy = () => required("policy").references(() => loyaltyPolicies.id);
 export const tierVersions = pgTable("tier_versions", {
   id: required("id").primaryKey(), policy: policy(),
   rank: integer("rank").notNull(), threshold: amount("threshold"), bps: integer("bps").notNull(),
+  presentation: jsonb("presentation"),
 }, t => [
   unique().on(t.policy, t.rank), unique().on(t.policy, t.threshold),
   rule("tier_terms", "threshold>=0 AND rank>=0 AND (rank=0)=(threshold=0) AND bps BETWEEN 0 AND 10000"),
 ]);
 
 export const clubSettings = pgTable("club_settings", {
-  id: integer("id").primaryKey(), revision: revision(), policy: policy(),
+  id: integer("id").primaryKey(), revision: revision(), policy: policy(), brand: text("brand"),
 }, () => [rule("single_club", "id=1 AND revision>0")]);
 
 export const visitPolicies = pgTable("visit_policies", {

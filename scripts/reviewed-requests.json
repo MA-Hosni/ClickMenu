@@ -33,7 +33,7 @@
     "file": "tests/e2e/club.mjs",
     "line": 18,
     "id": "7b5013388b9dfe8d0e241ecdd0a08c1d45a67d959609b9c01e9a5320b9ebc426",
-    "digest": "b7d148d59be908b30e769ff465630f36f04a6aade345275a318874d1d8920d43"
+    "digest": "1d0d906c2c3135382753962b897218811b9a3d1b3eeec602a8ab5eaf3833adf8"
   },
   {
     "file": "tests/e2e/owner.mjs",

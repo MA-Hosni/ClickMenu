@@ -306,6 +306,7 @@ async function launch(env, port, baseURL) {
       "/api/club/challenges/verify",
       "/api/admin/settlement/member",
     ] : []),
+    ...(process.argv.includes("--admin-issued") ? ["/admin/club", "/api/admin/club"] : []),
     "/admin/login",
     "/admin/tables",
     "/admin/orders",
@@ -421,7 +422,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|club(?:-admin|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

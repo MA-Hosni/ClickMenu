@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "64cefda8-a12d-416d-b262-60847abe6f72",
+  "prevIds": [
+    "d81f5582-6862-4d0f-8138-33d7915b72d9"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "activity_events",
+        "club_change"
+      ],
+      "writes": [
+        "s|col|public.activity_events.club_change",
+        "n|col|public.activity_events.club_change",
+        "e|col|public.activity_events.club_change"
+      ],
+      "reads": [
+        "n|tbl|public.activity_events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "club_settings",
+        "brand"
+      ],
+      "writes": [
+        "s|col|public.club_settings.brand",
+        "n|col|public.club_settings.brand",
+        "e|col|public.club_settings.brand"
+      ],
+      "reads": [
+        "n|tbl|public.club_settings",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tier_versions",
+        "presentation"
+      ],
+      "writes": [
+        "s|col|public.tier_versions.presentation",
+        "n|col|public.tier_versions.presentation",
+        "e|col|public.tier_versions.presentation"
+      ],
+      "reads": [
+        "n|tbl|public.tier_versions",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "activity_events",
+        "name": "club_change",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "club_settings",
+        "name": "brand",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "presentation",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

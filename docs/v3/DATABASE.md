@@ -147,3 +147,11 @@ birthday_policies uses global or a member ID. A member row wins, a null reward d
 The earning trigger and private progress projection use `stamp_offer`. A new cycle checks the definition under a shared row lock. A withdrawn offer earns no new card, while qualifying spend and permanent tiers still accrue. Existing immutable card entries preserve the frozen promise through withdrawal, compensation and completion. Issued grants retain their original version.
 
 An existing birthday grant supplies its own zone and interval even after the active policy changes or disappears. The corrected anniversary must still fall inside that interval. Expired or spent grants generate no new reminder. A draft lease cannot extend grant validity. Protected submitted holds retain D7 treatment.
+
+## M06 administration
+
+[Migration seven](../../drizzle/20261226153705_club_administration/migration.sql) adds nullable brand to club_settings, presentation to tier_versions and club_change to activity_events. The last field stores private before/after or version evidence alongside the existing actor, command and reason. It is excluded from the general activity API. See [deployment](../DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration).
+
+Lifetime qualifying spend sums the signed loyalty journal. Count non-rejected member settlements once, including unpaid and reversed closures. Last visit uses the latest such close. Average bill rounds net millimes across paid, fully discounted and ordinary zero closures excluding reversals. Display original tender separately from its reversal. Frequent dishes sum immutable settled line quantities across closed visits. No inferred association for unlinked V2 history.
+
+Manual gift source is the staff command ID. For a permanently retired target an unheld, active, unconsumed non-stamp grant can receive one audited manual replacement keyed by the original award. Its expiry remains the original expiry. Retired bindings cannot reactivate. Stamp origin stays under existing reversal compensation, including repaid deficits. No arbitrary balance editor.

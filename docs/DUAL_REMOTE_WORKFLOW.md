@@ -2,6 +2,12 @@
 
 GitHub is authoritative for pulls, owner merges, CodeRabbit and Vercel. GitLab project 90755032 adds review and [CI](GITLAB_CI.md). No automatic mirroring or second deployment. Run these PowerShell commands from the checkout with Git and Node 26. Authenticate independently through Git Credential Manager on each host. Never put credentials in URLs or CI.
 
+## Two-stage delivery
+
+**Stage 1.** Complete required local tests, builds, Git operations and authorized publication. Open or update one draft PR and one draft MR to main. Verify local HEAD, both branches and both review heads match, both bases are correct, main is untouched and automatic merge is off. Request GitLab Duo once only when confirmed included at no charge. Leave CodeRabbit triggering to the owner. Inspect remote statuses once, record links, pipeline identifiers, exact SHAs and observed outcomes. Report missing checks as not yet observed and pending checks as pending. Disclose partial publication and attempt immediate safe repair. End the turn. No repeated checks, watches, sleeps, background monitoring or waiting on Vercel or reviews.
+
+**Stage 2.** Only after explicit owner continuation, inspect completed GitHub and GitLab jobs, security artifacts, Vercel and reviewer findings for the published revision. Classify independently, reproduce defects, correct within authorization, verify locally and publish identical corrections to both existing reviews. Stop again after one initial inspection whenever new pipelines start. All security gates and owner-only merge rules remain in force.
+
 ## New checkout
 
 ```powershell

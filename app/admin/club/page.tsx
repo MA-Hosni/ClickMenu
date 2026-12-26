@@ -1,5 +1,5 @@
-import ClubSettings from "@/components/admin/club/ClubSettings"
+import Workspace from "@/components/admin/club/Workspace"
 
 export default function ClubRoute() {
-  return <ClubSettings />
+  return <Workspace />
 }

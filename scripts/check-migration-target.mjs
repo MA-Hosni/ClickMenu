@@ -112,6 +112,12 @@ async function compatible() {
       OR (tgrelid='public.restaurant_catalogs'::regclass AND tgname='retire_target' AND tgtype=17 AND tgfoid='public.retire_reward_target()'::regprocedure))`)
     if (!targets.intact) return false
   }
+  if (installed.some(row => row.name === "20261226153705_club_administration")) {
+    const [club] = await rows(`SELECT count(*)=3 AS intact FROM information_schema.columns
+      WHERE table_schema='public' AND (table_name,column_name,data_type) IN
+      (('activity_events','club_change','jsonb'),('club_settings','brand','text'),('tier_versions','presentation','jsonb'))`)
+    if (!club.intact) return false
+  }
   return Object.values(state).every(value => value === true)
 }
 

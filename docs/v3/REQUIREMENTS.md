@@ -49,3 +49,7 @@ Defer email changes. No deletion UI, age management or verification, additional 
 A stamp completion, birthday, personal gift or campaign can grant a percentage, TND voucher, named dish, choice in one category or any one dish. Each benefit competes with tier pricing. A positive effect is required. Cover exactly one unit with its selected options, charging extras unless included. Keep the rest of a multi-unit line payable. No default birthday offer, spending floor beyond positive qualifying tender, or new tier percentage editing decision.
 
 An accepted order protects its selection through expiry and logout. A cashier may instead explicitly select another eligible benefit without the customer's phone. Reconcile the final bill across rounds, preserve original prices and prohibit double consumption. A birthday override can disable, replace or inherit. Existing grants keep their version and window.
+
+## M06 operating boundaries
+
+D9 keeps six destinations under Club. Settings remains the entry point for existing QR links. Customer profiles own personal overrides, audited civil-date corrections, individual gifts and the replacement of an unusable retired gift. Rewards owns definitions, the global birthday window and issuance history. Loyalty owns stamp qualification and tier schedules. D5 allows setting a new rank's initial percentage. Changing an existing rate still needs an owner decision. D6 compensates financial reversals through the existing ledger. No independent manual spend, stamp balance or rank edit is defined.

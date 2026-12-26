@@ -608,7 +608,7 @@ export default function Settlement({
         )}
       </div>
       {review && (
-        <div className="grid grid-cols-1 max-h-[48dvh] shrink-0 gap-2 overflow-y-auto border-t border-admin-line bg-admin-panel px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="grid auto-rows-max grid-cols-1 max-h-[48dvh] shrink-0 gap-2 overflow-y-auto border-t border-admin-line bg-admin-panel px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="flex flex-wrap justify-between gap-x-2">
             {t.dineInStatus.pending}
             <bdi className="money">{money(review.pending)}</bdi>
@@ -623,8 +623,9 @@ export default function Settlement({
                 onChange={()=>{setChoice(r.key); setApplyTier(false)}} />
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {r.submitted && <strong className="block text-admin-accent">{labels.member}</strong>}
-                {labels[r.reward.origin]} · <bdi>{r.reward.labels?.[uiLanguage] ?? (r.reward.kind==="fixed" ? money(r.reward.value!) :
-                  r.reward.kind==="percent" ? r.reward.value!/100+"%" : labels[r.reward.kind])}</bdi>
+                {labels[r.reward.origin]} · <bdi>{r.reward.labels?.[uiLanguage] && <>{r.reward.labels[uiLanguage]} · </>}
+                  {r.reward.kind==="fixed" ? money(r.reward.value!) :
+                  r.reward.kind==="percent" ? r.reward.value!/100+"%" : labels[r.reward.kind]}</bdi>
                 {r.name && <span className="block"><bdi>#{index+1} · {r.quantity} × {r.name} {r.options?.join(", ")} · {money(r.unit!)}</bdi>
                   <small className="block">{labels.unit} · {r.reward.extras ? labels.extras : labels.base}</small></span>}
               </span>

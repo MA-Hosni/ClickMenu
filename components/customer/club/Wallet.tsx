@@ -66,6 +66,7 @@ export function Wallet({
                 </summary>
                 <div className="mt-3 grid gap-2 border-t border-current/20 pt-3 text-sm">
                   {a.labels?.[l] && <bdi>{a.labels[l]}</bdi>}
+                  {a.labels?.description?.[l] && <bdi>{a.labels.description[l]}</bdi>}
                   {a.targetName && <bdi>{pickText(a.targetName, l)}</bdi>}
                   {a.value === null && <p>{a.extras ? t.extras : t.base}</p>}
                   {!!a.min && (

@@ -4,6 +4,8 @@ For delivery verification use the [dual remote workflow](../DUAL_REMOTE_WORKFLOW
 
 These repository-local techniques support [AGENTS.md](../../AGENTS.md) and the owner's approved contracts. They grant no permissions and do not change commercial decisions, Git workflow or required reading. Consult this inventory when maintaining tooling.
 
+The owner's [two-stage delivery](../DUAL_REMOTE_WORKFLOW.md#two-stage-delivery) controls the timing of clickmenu-verification. Wait for all local checks. Inspect remote status once after publication and stop. Complete the remaining CI, security and review verification on explicit owner continuation only.
+
 ## Choosing guidance
 
 Codex can select a relevant skill from its description or accept an explicit `$name`. Selection is model-dependent. Only the verification skill below requires explicit invocation. Load supporting material as needed.

@@ -39,6 +39,10 @@ export async function clubFixture(key) {
       assert.match(current.cache, /no-store/)
       assert.equal(current.data.member.email, profile.email)
       assert.equal(current.data.generation, challenge.data.generation)
+      if(process.argv.includes("--administration")){
+        const {administration}=await import("./club-admin.mjs")
+        return administration(browser,baseURL,pool,password,cookie)
+      }
       await membershipQr(browser, baseURL, pool, password, cookie)
       await logoutRaces(browser, baseURL, pool, cookie, current.data)
       await call("logout", { generation: current.data.generation })

@@ -148,3 +148,7 @@ ROLLBACK;
 ```
 
 Compare the ledger with the known release's migration history. Review scheduled jobs, SQL functions with dynamic references, reporting, and export consumers separately because catalog dependencies do not establish those uses. Leave both tables and the original ledger intact on historical installations. H4 concerns a fresh installation only. An existing database would require a separate retention decision, verified recovery plan and authorized forward migration.
+
+## M06 Club administration
+
+The [seventh increment](../drizzle/20261226153705_club_administration/migration.sql) adds three optional fields to existing tables. See [CRM definitions and audit semantics](v3/DATABASE.md#m06-administration). No receipt, loyalty entry, open visit, issued award or previous SQL file changes. Read the [cutover](DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration) before deployment.

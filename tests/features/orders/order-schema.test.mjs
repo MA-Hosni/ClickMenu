@@ -115,7 +115,8 @@ describe("normalized dine-in order schema", () => {
     const accounting = new URL("../../../drizzle/20261225184611_settlement_loyalty/", import.meta.url);
     const rewards = new URL("../../../drizzle/20261226103822_rewards/", import.meta.url);
     const targets = new URL("../../../drizzle/20261226104952_reward_targets/", import.meta.url);
-    const migration = readFileSync(new URL("migration.sql", targets), "utf8") + readFileSync(new URL("migration.sql", rewards), "utf8") + readFileSync(new URL("migration.sql", accounting), "utf8") + "\n" + readFileSync(new URL("migration.sql", links), "utf8") + "\n" + baseSql + "\n" + readFileSync(new URL("migration.sql", increment), "utf8");
+    const admin = new URL("../../../drizzle/20261226153705_club_administration/", import.meta.url);
+    const migration = readFileSync(new URL("migration.sql", admin), "utf8") + readFileSync(new URL("migration.sql", targets), "utf8") + readFileSync(new URL("migration.sql", rewards), "utf8") + readFileSync(new URL("migration.sql", accounting), "utf8") + "\n" + readFileSync(new URL("migration.sql", links), "utf8") + "\n" + baseSql + "\n" + readFileSync(new URL("migration.sql", increment), "utf8");
     const snapshot = JSON.parse(readFileSync(migrationFiles.snapshotPath, "utf8"));
     const diff = JSON.parse(readFileSync(new URL("snapshot.json", increment), "utf8"));
     assert.equal(diff.type, "diff");
@@ -180,6 +181,13 @@ describe("normalized dine-in order schema", () => {
     assert.deepEqual(targetDiff.prevIds,[rewardDiff.id]);
     for (const {op,row} of targetDiff.deltas) {
       assert.equal(op,"create");
+      snapshot.ddl.push(row);
+    }
+    const clubDiff = JSON.parse(readFileSync(new URL("snapshot.json", admin), "utf8"));
+    assert.deepEqual(clubDiff.prevIds,[targetDiff.id]);
+    for (const {op,row} of clubDiff.deltas) {
+      assert.equal(op,"create");
+      assert.equal(row.entityType,"columns");
       snapshot.ddl.push(row);
     }
     const expectedTableNames = [...baselineNames, "reward_targets", "reward_holds","reward_selections","reward_definitions","reward_items","birthday_policies","birthday_notices", "visit_settlements", "settlement_lines", "tier_versions",

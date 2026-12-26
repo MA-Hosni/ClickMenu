@@ -68,7 +68,7 @@ function Portal({
   const trigger = useRef<HTMLButtonElement>(null)
   // Switch the entire greeting rather than guessing where a given name ends.
   const progress = profile.progress
-  const tier = progress && [t.member,t.silver,t.gold][progress.rank]
+  const tier = progress?.presentation?.names[language] ?? (progress && [t.member,t.silver,t.gold][progress.rank])
   const concise = Array.from(profile.fullName).length > 26
   const code = (
     <div className={s.code}>
@@ -83,8 +83,8 @@ function Portal({
           {concise ? t.shortWelcome : t.welcome}{" "}
           <bdi className={concise ? "sr-only" : undefined}>{profile.fullName}</bdi>
         </h1>
-        <Deck name={name} timeZone={timeZone} language={language} profile={profile} tier={tier}
-          finish={{ material: progress?.rank === 2 ? "obsidian" : progress?.rank === 1 ? "silver" : "ivory" }} />
+        <Deck name={progress?.brand || name} timeZone={timeZone} language={language} profile={profile} tier={tier}
+          finish={progress?.presentation ?? { material: progress?.rank === 2 ? "obsidian" : progress?.rank === 1 ? "silver" : "ivory" }} />
         <div className={s.tools}>
           {code}
           <div className={s.actions}>
@@ -127,6 +127,7 @@ function Portal({
       {progress && <MemberSections language={language} sections={[
         { kind:"lifetime", title:t.tiers, rows:[
           {id:"rank", label:t.member, value:tier},
+          ...(progress.presentation?.benefits[language]?[{id:"benefit",label:t.tiers,value:progress.presentation.benefits[language]}]:[]),
           {id:"discount", label:t.rate, value:<bdi>{progress.bps/100}%</bdi>},
           {id:"earned", label:t.earned, value:<bdi>{formatTndPrice(progress.spend,language)}</bdi>},
           ...(progress.next === null ? [] : [{id:"next", label:t.nextTier, value:<bdi>{formatTndPrice(progress.next,language)}</bdi>}]),

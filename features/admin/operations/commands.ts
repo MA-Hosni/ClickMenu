@@ -9,7 +9,7 @@ import { hashIdempotencyKey } from "../../orders/crypto"
 import { authorizeStaff } from "../auth/staff"
 import { recordActivity } from "./activity"
 
-type Outcome = { unchanged?: boolean; resourceId: string; revision: number; status: 200 | 201 | 202 }
+type Outcome = { clubChange?: Record<string, unknown>; unchanged?: boolean; resourceId: string; revision: number; status: 200 | 201 | 202 }
 type Command = {
   cookie: string | null
   key: string | null
@@ -62,7 +62,7 @@ export async function runCommand(
     }
     const id = randomUUID()
     // The operation owns domain checks, expected revision and any required invalidations in tx.
-    const { resourceId, revision, status, unchanged } = await command.execute(tx, id, deviceRef)
+    const { resourceId, revision, status, unchanged, clubChange } = await command.execute(tx, id, deviceRef)
     if (!Number.isSafeInteger(revision) || revision < 1) throw new Error("Invalid revision")
     await tx
       .insert(receipts)
@@ -84,6 +84,7 @@ export async function runCommand(
       targetKind,
       targetId: resourceId,
       outcome: "success",
+      clubChange,
       commandId: id,
       reason,
     })
