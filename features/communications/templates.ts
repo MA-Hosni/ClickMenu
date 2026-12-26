@@ -29,7 +29,7 @@ const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<",
 
 export type Letter = { subject: string; html: string; text: string }
 
-export function template(purpose: "register" | "login" | "welcome", language: Language, brand: string, name = "") {
+export function template(purpose: "register" | "login" | "welcome", language: Language, brand: string, name = "", link="") {
   const words = copy[language]
   const [subject, reason] = words[purpose]
   const welcome = purpose === "welcome"
@@ -50,8 +50,8 @@ ${welcome ? "<p>" + escape(greeting) + "</p>" : ""}<p>${reason}</p>`
 <p style="font-size:15px">${words.expiry}</p><p style="border-top:1px solid #ded9cd;padding-top:18px;font-size:14px;color:#495850">${words.caution}</p>`
     return {
       subject,
-      text: [brand, subject, greeting, reason, ...(welcome ? [] : [code, words.expiry, words.caution])].filter(Boolean).join("\n\n"),
-      html: heading + detail + "</td></tr></table></td></tr></table></body></html>",
+      text: [brand, subject, greeting, reason, ...(welcome ? [link] : [code, words.expiry, words.caution])].filter(Boolean).join("\n\n"),
+      html: heading + detail + (welcome&&link?`<a href="${escape(link)}">${({en:"Open my Club",fr:"Ouvrir mon Club",ar:"فتح عضويتي"})[language]}</a>`:"") + "</td></tr></table></td></tr></table></body></html>",
     }
   }
 }
