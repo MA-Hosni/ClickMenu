@@ -1,0 +1,17 @@
+# Security verification
+
+Use the [GitLab runbook](GITLAB_CI.md) and [review register](SECURITY_REVIEW.md). Keep reports private. Share counts and redacted rule references only. Report suspected exposure privately to the owner for containment and credential rotation. Never test credentials, rewrite history or paste report excerpts into reviews.
+
+## Full source and incremental checks
+
+1. Verify both repositories with `npm run git:status`. In a clean checkout run `npm ci`, `node --test tests/security-reports.test.mjs`, `npm test`, `npm audit --omit=dev` and `npm audit`. Compare findings against the exact locked install with `npm ls --all`.
+2. Check the pipeline SHA. Standard Semgrep scans supported checkout files. Inspect language counts, rule summary, timeouts, skipped targets and the actual JSON. Compare `git ls-files` for app, components, features, lib, db, scripts, tests and configuration. Media, fonts, documentation, SQL, styles and manifests are not equivalent to JS/TS rule coverage. Check npm manifests separately against the dependency inventory. The 30-second per-rule limit replaces the five-second default without excluding files.
+3. Inspect the default GitLab profiles separately. Verify Advanced SAST full versus partial analysis in its log, and check the npm CycloneDX input path and component inventory. Inherited jobs can share filenames with standard reports. Never overwrite a required artifact. The local checker accepts an optional Advanced copy named gl-advanced-sast-report.json. The CI gate downloads only the two permanent reports. Inspect trial-only findings independently.
+4. In a private temporary directory containing the reports, run `node C:\Users\Skymi\Desktop\ClickMenu\scripts\security-reports.mjs` against the matching checkout. The checker accepts GitLab v15 Semgrep and secrets reports. Invalid inputs fail with redacted diagnostics. Check traces even if JSON reports no warnings. Analyzer logs can contain coverage limitations omitted by the report.
+5. For an exceptional one-time history check select **Build → Pipelines → New pipeline**, select the exact feature branch, set **secret-scan** to **history** and run once. Check full fetch and history mode, actual scanned commit count, any exclusions and private findings. Do not persist this setting. MR pushes remain incremental. A history scan only covers commits the scanner actually receives.
+
+## Review policy
+
+Unreviewed High and Critical SAST findings block regardless of confidence. The eight reviewed browser, fixture and publisher matches require Semgrep, the exact rule, severity, ID, path, line and LF-normalized file digest. Recheck callers, origin construction and redirects if behavior changes anywhere. Never refresh hashes automatically. The two historical secret matches additionally require the reviewed extract fingerprint. Every other secret blocks. Keep all matches visible. Do not dismiss provider records in bulk.
+
+The project profiles supply Advanced SAST, dependency analysis and an additional secret scan during the trial. A default-branch pipeline is required for authoritative project-wide comparisons and continuous inventory. After trial expiry retain quality, PostgreSQL, standard SAST, secret detection, the report gate and npm production audit. Verify the first post-trial graph. Do not enable paid usage. GitLab Duo review is separate from scans and depends on eligibility, credit limits and draft status.

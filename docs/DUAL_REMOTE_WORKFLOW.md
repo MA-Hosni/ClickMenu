@@ -45,8 +45,10 @@ Preserve both histories for review on GitHub. Never force, reset, blindly pull t
 
 ```powershell
 git switch main
+git fetch origin
+git merge --ff-only origin/main
 npm run git:sync-main
 npm run git:status
 ```
 
-This checks ancestry, fast-forwards local main and copies the exact GitHub main commit to GitLab. Even after a squash, never recreate the squash or push the feature tip to main. If protected, an owner already permitted to push must run the same command. If nobody is permitted, report the block and retain protection. After verifying identical main SHAs, close any redundant open GitLab MR without merging and link the GitHub merge.
+The first merge introduces the npm helper itself. Fetch and fast-forward local main before invoking it. Afterward the same sequence remains safe. The helper checks ancestry, fast-forwards local main and copies the exact GitHub main commit to GitLab. Even after a squash, never recreate the squash or push the feature tip to main. If protected, an owner already permitted to push must run the same command. If nobody is permitted, report the block and retain protection. After verifying identical main SHAs, close any redundant open GitLab MR without merging and link the GitHub merge.

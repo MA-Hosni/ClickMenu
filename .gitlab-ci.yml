@@ -26,6 +26,7 @@ default:
   interruptible: true
 
 variables:
+  CLICKMENU_SECRET_SCAN: "$[[ inputs.secret-scan ]]"
   AST_ENABLE_MR_PIPELINES: "true"
   GITLAB_ADVANCED_SAST_ENABLED: "false"
   SAST_EXCLUDED_PATHS: "node_modules,.next,coverage,playwright-report,audit-captures,.npm"
@@ -107,7 +108,7 @@ secret_detection:
   needs: []
   timeout: 15m
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "web" && "$[[ inputs.secret-scan ]]" == "history"'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CLICKMENU_SECRET_SCAN == "history"'
       variables:
         SECRET_DETECTION_HISTORIC_SCAN: "true"
         GIT_DEPTH: "0"
