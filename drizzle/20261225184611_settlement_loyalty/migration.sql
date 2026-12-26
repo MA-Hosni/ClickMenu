@@ -330,6 +330,7 @@ $$;
 CREATE FUNCTION live_award(grant_id text) RETURNS text LANGUAGE sql STABLE AS $$
  SELECT CASE
    WHEN bool_or(action='void') THEN 'void'
+   WHEN bool_or(action='expired') THEN 'expired'
    WHEN count(*) FILTER(WHERE action='redeem')>count(*) FILTER(WHERE action='restore') THEN 'spent'
    ELSE 'available' END FROM reward_events WHERE award=grant_id
 $$;
@@ -440,8 +441,13 @@ BEGIN
  END IF;
  IF s.award IS NOT NULL THEN
    SELECT * INTO STRICT r FROM issued_rewards WHERE id=s.award FOR UPDATE;
-   adjustment:=CASE WHEN EXISTS (SELECT FROM reward_events WHERE award=r.id AND action='deficit') THEN 'void'
-     WHEN NEW.created_at<r.expires_at THEN 'restore' ELSE 'expired' END;
+   -- The grant identifies its original card and frozen policy. Historical
+   -- deficits may already have been repaid, including on a later schedule.
+   SELECT CASE WHEN (SELECT sum(stamps) FROM loyalty_entries
+       WHERE member_id=r.member_id AND card=r.card) < p.goal THEN 'void'
+     WHEN NEW.created_at<r.expires_at THEN 'restore' ELSE 'expired' END
+     INTO STRICT adjustment FROM loyalty_entries origin JOIN loyalty_policies p ON p.id=origin.policy
+     WHERE origin.visit_id=r.visit_id AND origin.original IS NULL;
    INSERT INTO reward_events(id,created_at,award,visit_id,action) VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
  END IF;
  RETURN NULL;

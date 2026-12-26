@@ -54,10 +54,35 @@ async function portalMatrix(page,pool,shot,go,baseURL) {
 
 // Synthetic schedules exercise Silver and a zero-net Gold close without a wallet.
 export async function accounting({staff,customer,pool,shot,go,click,baseURL,step}) {
-  await portalMatrix(customer,pool,shot,go,baseURL)
-  await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('fixture','test',1,'fixed',5000,30);
-    INSERT INTO loyalty_policies(id,reward,goal) VALUES ('fixture','fixture',10);
-    INSERT INTO tier_versions(id,policy,rank,threshold,bps) VALUES
+  const tierOnly = process.argv.includes("--tier-only")
+  async function card(material,label,locale,width,name) {
+    await customer.context().addCookies([{name:"clickmenu-language",value:locale,url:baseURL}])
+    await customer.setViewportSize({width,height:844})
+    await customer.emulateMedia({colorScheme:locale==="ar"?"dark":"light"})
+    await go(customer,"/club")
+    const face = customer.locator('[data-material="'+material+'"]')
+    await expect(face).toContainText((locale==="ar"?"النادي":"Club")+" · "+label)
+    await expect(face.locator('strong[dir="ltr"]')).toHaveText("ABCDEFGH")
+    if (name!=="fallback") await expect(customer.locator("main section dl dd").first()).toHaveText(label)
+    if (tierOnly) await expect(customer.getByText(locale==="ar"?"بطاقة الأختام":locale==="fr"?"Carte à tampons":"Stamp card",{exact:true})).toHaveCount(0)
+    await face.scrollIntoViewIfNeeded()
+    await shot(customer,"card-"+name)
+  }
+  if (tierOnly) {
+    await card("ivory","Member","en",390,"member")
+    await customer.route("**/api/club/session",async route=>{
+      const response=await route.fetch()
+      const json=await response.json()
+      delete json.member.progress
+      await route.fulfill({response,json})
+    },{times:1})
+    await card("ivory","Member","en",390,"fallback")
+    await expect(customer.getByText("Lifetime qualifying spend")).toHaveCount(0)
+  } else await portalMatrix(customer,pool,shot,go,baseURL)
+  if (tierOnly) await pool.query("INSERT INTO loyalty_policies(id) VALUES ('fixture')")
+  else await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('fixture','test',1,'fixed',5000,30);
+    INSERT INTO loyalty_policies(id,reward,goal) VALUES ('fixture','fixture',10)`)
+  await pool.query(`INSERT INTO tier_versions(id,policy,rank,threshold,bps) VALUES
       ('regular','fixture',0,0,0),('silver-test','fixture',1,150000,500),('gold-test','fixture',2,169000,10000);
     UPDATE club_settings SET policy='fixture',revision=revision+1`)
   const sheet = staff.locator('[data-slot="sheet-content"]')
@@ -106,16 +131,20 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
   const first=await open("Terrace",150000)
   await close(first,"Card","paid",150000,true)
   await go(customer,"/club")
+  await expect(customer.locator('[data-material="silver"]')).toContainText("Club · Silver")
   await expect(customer.getByText("Silver",{exact:true}).first()).toBeVisible()
-  await customer.getByText("Stamp card",{exact:true}).scrollIntoViewIfNeeded()
-  await expect(customer.getByText("1 / 10",{exact:true})).toBeVisible()
-  await shot(customer,"m04-silver-stamps")
-  await pool.query("UPDATE club_settings SET policy='initial',revision=revision+1")
-  await go(customer,"/club")
-  await expect(customer.getByText("1 / 10",{exact:true})).toBeVisible()
-  await customer.getByText("1 / 10",{exact:true}).scrollIntoViewIfNeeded()
-  await shot(customer,"frozen-after-disable")
-  await pool.query("UPDATE club_settings SET policy='fixture',revision=revision+1")
+  if (tierOnly) await card("silver","Argent","fr",1280,"silver-fr")
+  else {
+    await customer.getByText("Stamp card",{exact:true}).scrollIntoViewIfNeeded()
+    await expect(customer.getByText("1 / 10",{exact:true})).toBeVisible()
+    await shot(customer,"m04-silver-stamps")
+    await pool.query("UPDATE club_settings SET policy='initial',revision=revision+1")
+    await go(customer,"/club")
+    await expect(customer.getByText("1 / 10",{exact:true})).toBeVisible()
+    await customer.getByText("1 / 10",{exact:true}).scrollIntoViewIfNeeded()
+    await shot(customer,"frozen-after-disable")
+    await pool.query("UPDATE club_settings SET policy='fixture',revision=revision+1")
+  }
   const second=await open("Courtyard",20000)
   await staff.setViewportSize({width:390,height:844})
   await sheet.getByRole("checkbox").check()
@@ -123,6 +152,8 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
   await shot(staff,"m04-mobile-tier")
   await close(second,"Cash","paid",19000)
   await staff.setViewportSize({width:1280,height:900})
+  if (tierOnly) await card("obsidian","ذهبي","ar",320,"gold-ar")
+  else await card("obsidian","Gold","en",390,"gold")
   const third=await open("Window",20000)
   await sheet.getByRole("checkbox").check()
   await close(third,"Close fully discounted bill","discounted",0)
@@ -133,6 +164,7 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
   await close(last,"Close unpaid","unpaid",0)
   await db(`INSERT INTO payment_reversals(id,created_at,amount_millimes,device_id,command_id,payment_id,reason)
     SELECT id,created_at+1,amount_millimes,device_id,gen_random_uuid(),id,'Fixture correction' FROM payments WHERE visit_id=$1`,second)
+  await card("silver","Silver","en",390,"silver-reversed")
   await go(staff,"/admin/history")
   const reversed=staff.locator('[data-visit="'+second+'"]')
   await expect(reversed).toContainText("Reversed")
@@ -148,5 +180,5 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
   await reversed.click()
   await expect(sheet).toContainText("Garden lunch")
   await shot(staff,"m04-ar-dark")
-  console.log("PASS M04 tier, lost response, stamp, zero, unpaid, discount, reversal, Arabic dark History")
+  console.log("PASS M04 tier, lost response, zero, unpaid, discount, reversal, Arabic dark History")
 }

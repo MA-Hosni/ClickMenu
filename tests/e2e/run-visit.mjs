@@ -378,6 +378,9 @@ try {
           console.log(name)
         },
       })
+      const videos = (await readdir(output)).filter(file=>file.endsWith(".webm")).sort()
+      if (!process.argv.includes("--record")) assert.deepEqual(videos,[])
+      else if (process.argv.includes("--accounting")) assert.deepEqual(videos,["customer.webm","staff.webm"])
     }
   }
   signal.throwIfAborted()

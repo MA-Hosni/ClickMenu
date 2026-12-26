@@ -29,10 +29,14 @@ const field =
   "min-h-11 w-full min-w-0 max-w-full rounded-md border border-admin-control bg-admin-surface px-2 text-base text-admin-ink sm:text-sm"
 const group = "grid min-w-0 gap-1 text-sm text-admin-muted"
 
-function useDayChange(relative: boolean, zone: string | undefined, refresh: () => void) {
+function useDayChange(query: string, data: HistoryPage | undefined, refresh: (day: string) => void) {
+  const { zone, from } = data ?? {}
   useEffect(() => {
-    if (!relative) return
-    let day = localDay(Date.now(),zone)
+    if (!from || !query.startsWith("period=")) return
+    // Convert Yesterday's calendar label to the server's day, even across DST.
+    let day = query.startsWith("period=yesterday")
+      ? new Date(Date.parse(from) + 86400000).toISOString().slice(0,10)
+      : from
     let timer: number
     function check() {
       clearTimeout(timer)
@@ -41,7 +45,7 @@ function useDayChange(relative: boolean, zone: string | undefined, refresh: () =
         next = localDay(now,zone)
       if (next !== day) {
         day = next
-        refresh()
+        refresh(JSON.stringify([query, zone, next]))
       }
       timer = window.setTimeout(check, nextDayDelay(now,zone))
     }
@@ -55,7 +59,7 @@ function useDayChange(relative: boolean, zone: string | undefined, refresh: () =
       window.removeEventListener("pageshow", check)
       window.removeEventListener("focus", check)
     }
-  }, [relative,zone,refresh])
+  }, [query,from,zone,refresh])
 }
 
 export default function Sessions({ read }: { read: Read }) {
@@ -64,9 +68,12 @@ export default function Sessions({ read }: { read: Read }) {
   const [filters, set] = useState(today)
   const [range, setRange] = useState({ from: "", to: "" })
   const [invalid, setInvalid] = useState(false)
-  const [version, refresh] = useState(0)
+  const [version, refresh] = useState<number | string>(0)
   const [expanded, expand] = useState(false)
-  const reload = useCallback(() => refresh(n => n+1),[])
+  // One automatic remount per target day, even if a server keeps returning a stale range.
+  const reload = useCallback((dayKey?: string) => {
+    refresh(previous => dayKey ?? (typeof previous === "number" ? previous + 1 : 0))
+  }, [])
   const tables = usePage(read, "/api/admin/tables", directory)
   const query = historyQuery(filters)
   const table = tables.data?.tables.find((row) => row.id === filters.tableId)
@@ -225,7 +232,7 @@ function Ledger({
   query: string
   read: Read
   filtered: boolean
-  refresh: () => void
+  refresh: (day?: string) => void
 }) {
   const { t, language } = useAdminCopy()
   const h = t.history
@@ -233,7 +240,7 @@ function Ledger({
   const url = "/api/admin/history?" + query
   const state = usePage<HistoryPage>(read, url, appendHistory)
   const { data } = state
-  useDayChange(query.startsWith("period="),data?.zone,refresh)
+  useDayChange(query,data,refresh)
   const [selected, select] = useState<Session>()
   const opener = useRef<HTMLButtonElement>(null)
   return (
@@ -253,7 +260,7 @@ function Ledger({
             className="grid size-11 place-items-center"
             disabled={state.loading || state.waiting}
             aria-label={h.refresh}
-            onClick={refresh}
+            onClick={() => refresh()}
           >
             <RefreshCw aria-hidden size={17} />
           </Button>

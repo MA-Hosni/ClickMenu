@@ -118,6 +118,36 @@ async function rehearse(database) {
     } else if (database === "first_run") {
       cli(database);
       cli(database);
+      await query("ALTER TABLE table_visits DISABLE TRIGGER opening_policy");
+      assert.throws(() => cli(database), /target refused/);
+      await query("ALTER TABLE table_visits ENABLE TRIGGER opening_policy");
+      const drop = "DROP TRIGGER opening_policy ON table_visits";
+      const bind = "CREATE TRIGGER opening_policy AFTER INSERT ON table_visits FOR EACH ROW EXECUTE FUNCTION pin_visit_policy()";
+      await query(drop);
+      assert.throws(() => cli(database), /opening_policy/);
+      for (const broken of [
+        bind.replace("table_visits", "restaurant_tables"),
+        bind.replace("pin_visit_policy", "preserve_history"),
+        bind.replace("AFTER", "BEFORE"),
+        bind.replace("INSERT", "UPDATE"),
+        bind.replace("EXECUTE", "WHEN (false) EXECUTE"),
+      ]) {
+        await query(broken);
+        assert.throws(() => cli(database), /opening_policy/);
+        await query(drop.replace("table_visits", broken.includes("restaurant_tables") ? "restaurant_tables" : "table_visits"));
+      }
+      await query(bind);
+      for (const trigger of ["earn","settlement_proof"]) {
+        await query("ALTER TABLE visit_settlements DISABLE TRIGGER "+trigger);
+        assert.throws(() => cli(database), /target refused/);
+        await query("ALTER TABLE visit_settlements ENABLE TRIGGER "+trigger);
+      }
+      cli(database);
+      await query("BEGIN");
+      await query("INSERT INTO table_visits(id,created_at,last_activity_at) VALUES ('pin',1,1)");
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM visit_policies WHERE visit_id='pin' AND policy='initial'"),1);
+      await query("ROLLBACK");
+      console.log("PASS opening_policy binding, timing, event, scope and snapshot");
     } else {
       await migrate(db, config);
     }
@@ -371,6 +401,7 @@ function cli(database, args = ["migrate"], cwd = process.cwd()) {
     },
   });
   if (result.status !== 0) {
+    if ((result.stdout + result.stderr).includes("table_visits.opening_policy")) throw Error("target refused opening_policy");
     if ((result.stdout + result.stderr).includes("Migration target unverified")) throw Error("target refused");
     throw Error("Drizzle " + args[0] + " failed");
   }

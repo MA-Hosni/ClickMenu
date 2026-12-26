@@ -16,6 +16,8 @@ if (process.argv.slice(2).includes("migrate")) {
     env: { ...process.env, DATABASE_URL: connectionString },
     stdio: "ignore", timeout: 30000, killSignal: "SIGKILL",
   });
+  if (check.status === 2)
+    throw new Error("Migration target unverified. Missing or invalid public.table_visits.opening_policy binding to public.pin_visit_policy().");
   if (check.status !== 0)
     throw new Error("Migration target unverified. Require empty public or an intact commercial migration prefix.");
 }

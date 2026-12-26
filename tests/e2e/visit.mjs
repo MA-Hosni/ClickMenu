@@ -1,8 +1,7 @@
 import { expect as playwrightExpect } from "@playwright/test"
 import { createHash, randomBytes } from "node:crypto"
-import { responseFor } from "./lifecycle.mjs"
+import { finishRecordings, responseFor } from "./lifecycle.mjs"
 import path from "node:path"
-import { stat } from "node:fs/promises"
 import assert from "node:assert/strict"
 
 // Cold Next development routes may compile during the first protected read.
@@ -209,7 +208,9 @@ export async function visit({
   if (process.argv.includes("--accounting")) {
     assert.equal(association?.mode,"automatic")
     const { accounting } = await import("./accounting.mjs")
-    return accounting({staff,customer,pool,shot,go,click,baseURL,step})
+    await accounting({staff,customer,pool,shot,go,click,baseURL,step})
+    if (capture) await finishRecordings(browser, recordings, output)
+    return
   }
   step("Staff orders")
   await go(staff, "/admin/orders")
@@ -514,18 +515,7 @@ export async function visit({
     await Promise.all([peer,staff].map(p => go(p,"/admin/orders")))
     await realtime.expiry(staff,peer)
   }
-  if(capture) {
-    await Promise.all(browser.contexts().map(context=>context.close()))
-    const names = recordings.map(([,name]) => name)
-    assert.equal(new Set(names).size,names.length,"unique recording names")
-    for(const [video,name] of recordings) {
-      const destination = path.join(output,name+".webm")
-      await video.saveAs(destination)
-      assert.ok((await stat(destination)).size > 0)
-      await video.delete()
-    }
-    console.log("Exported recordings",names.join(", "))
-  }
+  if (capture) await finishRecordings(browser, recordings, output)
   console.log(
     "Paid visit: 2 orders, 1 bill request, 1 card payment, 23200 millimes. Fresh visit: 11 pending orders across two pages."
   )

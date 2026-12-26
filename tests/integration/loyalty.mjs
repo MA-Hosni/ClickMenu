@@ -52,6 +52,66 @@ async function raceCredits(pool,q,row,member,sales) {
 
 }
 
+async function checkDeficits(pool,q,row,reverse) {
+  for (const [i,scenario] of ["outstanding","partial","again","concurrent","expired"].entries()) {
+    const member = "debt"+i
+    const id = key => member+key
+    const date = day => "2027-02-"+String(day).padStart(2,"0")
+    const pay = (key,day,award) => sale(id(key),award?16000:1000,date(day),{member,award,discount:award?15000:0})
+    const undo = key => reverse(id(key),date(10))
+    await q(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+      VALUES ('${member}',1,'${member}@test','${member}@test','Fixture','123','2000-01-01','en','AAAAAAA${"CDEFG"[i]}',1);
+      UPDATE club_settings SET policy='b',revision=revision+1`)
+    await q(pay("one",1))
+    await q(pay("two",2))
+    const grant = await row("SELECT * FROM issued_rewards WHERE visit_id='"+id("two")+"'")
+    // Redemption also earns a stamp on a separate cycle.
+    await q(pay("use",3,grant.id))
+    await q(pay("four",4))
+    const second = await row("SELECT id FROM issued_rewards WHERE visit_id='"+id("four")+"'")
+    await q("UPDATE club_settings SET policy='initial',revision=revision+1")
+    await reverse(id("one"),date(5))
+    const pending = () => row("SELECT * FROM open_card('"+member+"','initial')")
+    assert.deepEqual(await pending(),{seq:1,terms:"b",credits:1,deficit:true})
+    if (scenario==="partial") await reverse(id("two"),date(5))
+    if (scenario==="concurrent") {
+      const client = await pool.connect()
+      let reversal
+      try {
+        await client.query("BEGIN")
+        await client.query(pay("repay",6))
+        reversal = Promise.allSettled([undo("use")])
+        const end = Date.now()+5000
+        while (!(await row(`SELECT EXISTS (SELECT FROM pg_stat_activity WHERE ${client.processID}=ANY(pg_blocking_pids(pid))) blocked`)).blocked)
+          assert.ok(Date.now()<end,"reversal blocked by pending repayment")
+        await client.query("COMMIT")
+      } catch (error) {
+        await client.query("ROLLBACK")
+        throw error
+      } finally {
+        client.release()
+        for (const result of await reversal ?? []) if (result.status==="rejected") throw result.reason
+      }
+    } else {
+      if (scenario!=="outstanding") await q(pay("repay",6))
+      if (scenario==="again") await undo("repay")
+      assert.equal((await pending()).deficit,scenario!=="expired")
+      await reverse(id("use"),scenario==="expired"?"2027-04-01":date(11))
+    }
+    const state = scenario==="concurrent"?"available":scenario==="expired"?"expired":"void"
+    assert.equal((await row("SELECT live_award('"+grant.id+"') state")).state,state,scenario)
+    assert.equal((await row("SELECT live_award('"+second.id+"') state")).state,"void")
+    assert.deepEqual(await row("SELECT * FROM issued_rewards WHERE id='"+grant.id+"'"),grant)
+    assert.equal((await row("SELECT count(*)::int n FROM issued_rewards WHERE member_id='"+member+"'")).n,2)
+    assert.equal((await pending()).deficit,false)
+    assert.deepEqual(await row(`SELECT v.state,a.released_at IS NOT NULL released,
+      (SELECT sum(spend)::int FROM loyalty_entries WHERE visit_id=v.id) net
+      FROM table_visits v JOIN visit_tables a ON a.visit_id=v.id WHERE v.id='${id("use")}'`),
+      {state:"closed",released:true,net:0})
+  }
+  console.log("PASS partial, renewed, concurrent and expired deficits with independent cycles")
+}
+
 async function optionalStamps(pool, q, row, reverse) {
   await q(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
     VALUES ('off',1,'off@test','off@test','Fixture','123','2000-01-01','en','ZZZZZZZZ',1)`)
@@ -193,7 +253,16 @@ export async function checkLoyalty(config) {
     assert.equal((await row("SELECT action FROM reward_events WHERE visit_id='twelve'")).action,"deficit")
     await q(sale("offset",1000,"2027-01-17"))
     assert.equal((await row("SELECT count(*)::int n FROM issued_rewards")).n,3)
+    const original = await row("SELECT * FROM issued_rewards WHERE id='"+spent+"'")
+    await reverse("use","2027-01-18")
+    assert.equal((await row("SELECT live_award('"+spent+"') state")).state,"available")
+    await assert.rejects(reverse("use","2027-01-18"),{code:"23505"})
+    assert.deepEqual(await row("SELECT * FROM issued_rewards WHERE id='"+spent+"'"),original)
+    assert.deepEqual(await row(`SELECT count(*)::int actions FROM reward_events WHERE award='${spent}' AND action='restore'`),{actions:1})
+    assert.deepEqual(await row(`SELECT sum(spend)::int spend,sum(stamps)::int stamps FROM loyalty_entries WHERE visit_id='use'`),{spend:0,stamps:0})
+    assert.equal((await row("SELECT count(*)::int n FROM issued_rewards")).n,3)
     const gift = (await row("SELECT id FROM issued_rewards WHERE visit_id='again'")).id
+    assert.equal((await row("SELECT live_award(id) state FROM issued_rewards WHERE visit_id='ten'")).state,"void")
     await q(sale("use2",15001,"2027-01-18",{award:gift,discount:15000}))
     await reverse("use2","2027-01-19")
     assert.equal((await row("SELECT live_award('"+gift+"') state")).state,"available")
@@ -229,6 +298,7 @@ export async function checkLoyalty(config) {
     await assert.rejects(q("INSERT INTO visit_settlements SELECT * FROM visit_settlements WHERE visit_id='silver'"))
     await assert.rejects(q("UPDATE loyalty_entries SET spend=1"))
     await assert.rejects(q("INSERT INTO loyalty_entries SELECT * FROM loyalty_entries"))
+    await checkDeficits(pool,q,row,reverse)
     console.log("PASS same member race, award restoration, expiry, deficit, malformed proof and immutable evidence")
     console.log("PASS stamp cycles, frozen minimum, Tunis midnight, permanent thresholds and reversals")
   } finally { await pool.end() }

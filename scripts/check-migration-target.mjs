@@ -77,11 +77,20 @@ async function compatible() {
     if (!link.intact) return false
   }
   if (installed.some(row => row.name === "20261225184611_settlement_loyalty")) {
+    // tgtype 5 is AFTER INSERT FOR EACH ROW. No predicate may skip a visit.
+    const [opening] = await rows(`SELECT EXISTS (SELECT FROM pg_trigger
+      WHERE tgrelid='public.table_visits'::regclass AND tgname='opening_policy'
+        AND tgfoid=to_regprocedure('public.pin_visit_policy()') AND tgenabled='O'
+        AND tgtype=5 AND tgqual IS NULL AND tgnargs=0 AND NOT tgdeferrable) AS intact`)
+    if (!opening.intact) {
+      process.exitCode = 2
+      return false
+    }
     const [proof] = await rows(`SELECT count(*)=3 AS intact FROM pg_trigger
       WHERE tgenabled='O' AND (
-        (tgrelid='visit_settlements'::regclass AND tgname='settlement_proof' AND tginitdeferred AND tgfoid='prove_settlement()'::regprocedure)
-        OR (tgrelid='visit_settlements'::regclass AND tgname='earn' AND tgfoid='earn_visit()'::regprocedure)
-        OR (tgrelid='payment_reversals'::regclass AND tgname='compensate' AND tgfoid='compensate_payment()'::regprocedure))`)
+        (tgrelid='public.visit_settlements'::regclass AND tgname='settlement_proof' AND tginitdeferred AND tgfoid='public.prove_settlement()'::regprocedure)
+        OR (tgrelid='public.visit_settlements'::regclass AND tgname='earn' AND tgfoid='public.earn_visit()'::regprocedure)
+        OR (tgrelid='public.payment_reversals'::regclass AND tgname='compensate' AND tgfoid='public.compensate_payment()'::regprocedure))`)
     if (!proof.intact) return false
   }
   return Object.values(state).every(value => value === true)
@@ -89,7 +98,7 @@ async function compatible() {
 
 try {
   await client.connect()
-  if (!(await compatible())) process.exitCode = 1
+  if (!(await compatible())) process.exitCode ??= 1
 } catch {
   process.exitCode = 1
 } finally {
