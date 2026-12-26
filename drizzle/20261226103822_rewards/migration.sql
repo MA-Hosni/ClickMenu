@@ -103,29 +103,37 @@ CREATE FUNCTION prepare_birthday(who text, instant timestamptz, zone_name text) 
 DECLARE
  person members%ROWTYPE; policy birthday_policies%ROWTYPE;
  today date:=(instant AT TIME ZONE zone_name)::date; y int; anniversary date;
- first_date date; last_date date; grant_id text; moment bigint:=floor(extract(epoch FROM instant)*1000);
+ first_date date; last_date date; gift issued_rewards%ROWTYPE; notice_day date; moment bigint:=floor(extract(epoch FROM instant)*1000);
 BEGIN
  SELECT * INTO policy FROM birthday_policies WHERE id IN (who,'global') ORDER BY member_id NULLS LAST LIMIT 1 FOR SHARE;
- IF policy.reward IS NULL THEN RETURN; END IF;
  SELECT * INTO STRICT person FROM members WHERE id=who FOR NO KEY UPDATE;
  FOR y IN extract(year FROM today)::int-1..extract(year FROM today)::int+1 LOOP
    anniversary:=make_date(y,extract(month FROM person.birthday)::int,1);
    anniversary:=least(anniversary+extract(day FROM person.birthday)::int-1,(anniversary+interval '1 month')::date-1);
-   first_date:=coalesce(policy.first_day,anniversary-policy.prior);
-   last_date:=coalesce(policy.last_day,anniversary+policy.following);
-   IF policy.first_day IS NOT NULL AND anniversary NOT BETWEEN first_date AND last_date THEN CONTINUE; END IF;
-   IF today<least(first_date,anniversary-7) OR today>last_date THEN CONTINUE; END IF;
-   INSERT INTO issued_rewards(id,member_id,reward,created_at,starts,expires_at,zone,origin,source,birthday_year)
-     SELECT gen_random_uuid(),who,policy.reward,moment,
-       extract(epoch FROM (first_date::timestamp AT TIME ZONE zone_name))*1000,
-       extract(epoch FROM ((last_date+1)::timestamp AT TIME ZONE zone_name))*1000,zone_name,'birthday',y::text,y
-     FROM reward_versions v LEFT JOIN reward_definitions d ON d.id=v.definition
-     WHERE v.id=policy.reward AND coalesce(d.enabled,true)
-     ON CONFLICT DO NOTHING;
-   SELECT id INTO grant_id FROM issued_rewards WHERE member_id=who AND birthday_year=y AND expires_at>moment;
-   IF grant_id IS NOT NULL AND anniversary-today IN (7,1,0) THEN
+   SELECT * INTO gift FROM issued_rewards WHERE member_id=who AND birthday_year=y;
+   IF NOT FOUND THEN
+     IF policy.reward IS NULL THEN CONTINUE; END IF;
+     first_date:=coalesce(policy.first_day,anniversary-policy.prior);
+     last_date:=coalesce(policy.last_day,anniversary+policy.following);
+     IF policy.first_day IS NOT NULL AND anniversary NOT BETWEEN first_date AND last_date THEN CONTINUE; END IF;
+     IF today<least(first_date,anniversary-7) OR today>last_date THEN CONTINUE; END IF;
+     INSERT INTO issued_rewards(id,member_id,reward,created_at,starts,expires_at,zone,origin,source,birthday_year)
+       SELECT gen_random_uuid(),who,policy.reward,moment,
+         extract(epoch FROM (first_date::timestamp AT TIME ZONE zone_name))*1000,
+         extract(epoch FROM ((last_date+1)::timestamp AT TIME ZONE zone_name))*1000,zone_name,'birthday',y::text,y
+       FROM reward_versions v LEFT JOIN reward_definitions d ON d.id=v.definition
+       WHERE v.id=policy.reward AND coalesce(d.enabled,true)
+       ON CONFLICT DO NOTHING;
+     SELECT * INTO gift FROM issued_rewards WHERE member_id=who AND birthday_year=y;
+   END IF;
+   -- Recheck the corrected anniversary against the original issued interval and zone.
+   IF gift.id IS NULL OR gift.expires_at<=moment OR live_award(gift.id)<>'available' THEN CONTINUE; END IF;
+   notice_day:=(instant AT TIME ZONE gift.zone)::date;
+   IF anniversary-notice_day IN (7,1,0)
+      AND anniversary BETWEEN (to_timestamp(gift.starts/1000.0) AT TIME ZONE gift.zone)::date
+        AND (to_timestamp((gift.expires_at-1)/1000.0) AT TIME ZONE gift.zone)::date THEN
      INSERT INTO birthday_notices(id,created_at,award,days_before,language)
-       VALUES(gen_random_uuid(),moment,grant_id,anniversary-today,person.language) ON CONFLICT DO NOTHING;
+       VALUES(gen_random_uuid(),moment,gift.id,anniversary-notice_day,person.language) ON CONFLICT DO NOTHING;
    END IF;
  END LOOP;
 END $$;
@@ -251,6 +259,17 @@ BEGIN
 END $$;
 
 --> statement-breakpoint
+-- Once a card has any history, including a compensated stamp, its terms stay frozen.
+CREATE FUNCTION stamp_offer(who text, cycle integer, version_id text) RETURNS boolean LANGUAGE plpgsql AS $$
+DECLARE active boolean;
+BEGIN
+ IF version_id IS NULL THEN RETURN false; END IF;
+ IF EXISTS (SELECT FROM loyalty_entries WHERE member_id=who AND card=cycle) THEN RETURN true; END IF;
+ SELECT d.enabled INTO active FROM reward_versions v JOIN reward_definitions d ON d.id=v.definition
+   WHERE v.id=version_id FOR SHARE OF d;
+ RETURN coalesce(active,true);
+END $$;
+--> statement-breakpoint
 CREATE OR REPLACE FUNCTION earn_visit() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
  s visit_settlements%ROWTYPE := NEW;
@@ -281,7 +300,7 @@ BEGIN
  SELECT coalesce(sum(spend),0)+s.tender,coalesce(sum(stamps) FILTER(WHERE local_date=s.local_date),0)
    INTO balance,n FROM loyalty_entries WHERE member_id=s.member_id;
  -- open_card prefers frozen terms over the opening policy for a new cycle.
- stamp:=(p.goal IS NOT NULL AND n<p.daily AND s.tender>=p.minimum)::int;
+ stamp:=(n<p.daily AND s.tender>=p.minimum AND stamp_offer(s.member_id,c.seq,p.reward))::int;
  INSERT INTO loyalty_entries(id,created_at,visit_id,member_id,policy,local_date,spend,stamps,card,day_count)
    VALUES (credit,s.created_at,s.visit_id,s.member_id,p.id,s.local_date,s.tender,stamp,CASE WHEN stamp=1 THEN c.seq END,n+stamp);
  IF stamp=1 AND c.credits+stamp=p.goal AND NOT c.deficit THEN

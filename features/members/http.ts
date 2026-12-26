@@ -62,7 +62,7 @@ export function clubHandler(action: Action, schedule: Schedule) {
           progress: sql<{
             rank:number; bps:number; spend:string; next:string|null; stamps:Progress["stamps"]
           } | null>`(SELECT to_jsonb(progression) FROM (SELECT t.rank,t.bps,
-          CASE WHEN p.goal IS NOT NULL THEN jsonb_build_object(
+          CASE WHEN stamp_offer(${active.memberId},c.seq,p.reward) THEN jsonb_build_object(
             'count',c.credits,'goal',p.goal,'deficit',c.deficit) END AS stamps,
           (SELECT coalesce(sum(spend),0)::text FROM loyalty_entries WHERE member_id=${active.memberId}) AS spend,
           (SELECT min(threshold)::text FROM tier_versions WHERE policy=t.policy AND rank>t.rank) AS next

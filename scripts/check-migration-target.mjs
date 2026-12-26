@@ -96,7 +96,7 @@ async function compatible() {
     if (!proof.intact) return false
   }
   if (installed.some(row => row.name === "20261226103822_rewards")) {
-    const [rewards] = await rows(`SELECT count(*)=5 AND to_regprocedure('public.issue_gift(text,text,text,text,timestamptz,text)') IS NOT NULL AND to_regprocedure('public.prepare_birthday(text,timestamptz,text)') IS NOT NULL AS intact
+    const [rewards] = await rows(`SELECT count(*)=5 AND to_regprocedure('public.stamp_offer(text,integer,text)') IS NOT NULL AND to_regprocedure('public.issue_gift(text,text,text,text,timestamptz,text)') IS NOT NULL AND to_regprocedure('public.prepare_birthday(text,timestamptz,text)') IS NOT NULL AS intact
       FROM pg_trigger WHERE tgenabled='O' AND (
         (tgrelid='public.reward_holds'::regclass AND tgname='hold_transition' AND tgtype=31 AND tgfoid='public.hold_transition()'::regprocedure)
         OR (tgrelid='public.issued_rewards'::regclass AND tgname='grant_enabled' AND tgtype=7 AND tgfoid='public.check_grant()'::regprocedure)
