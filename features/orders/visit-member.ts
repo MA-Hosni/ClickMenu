@@ -30,7 +30,7 @@ export async function associationEnabled(tx: DatabaseTransaction) {
   return rows.length === 1
 }
 
-async function currentAccount(
+export async function currentAccount(
   tx: DatabaseTransaction,
   proof: CheckoutProof,
   lock: boolean
@@ -114,4 +114,5 @@ export async function associateOrder(
       source: "automatic",
       orderId,
     })
+  return current?.memberId
 }

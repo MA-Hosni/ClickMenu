@@ -42,6 +42,7 @@ export const LIMITS = {
   cashierMember: { limit: 30, windowMs: MINUTE, message: "rate_limited" },
   clubIngress: { limit: 1800, windowMs: 10 * MINUTE, message: "rate_limited" },
   clubSession: { limit: 900, windowMs: MINUTE, message: "rate_limited" },
+  clubWallet: { limit: 900, windowMs: MINUTE, message: "rate_limited" },
   clubLogout: { limit: 240, windowMs: MINUTE, message: "rate_limited" },
   /** Orders one visitor can send to any restaurant. */
   orderPerIp: {

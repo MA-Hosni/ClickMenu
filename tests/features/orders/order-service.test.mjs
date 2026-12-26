@@ -49,7 +49,9 @@ function fixture() {
   };
   const persistence = {
     async withTransaction(callback) {
-      const tx = { ...store, catalogLocked: false, orders: new Map(store.orders), items: [...store.items] };
+      const tx = { ...store, insert: () => ({values: rows => {
+        for (const row of rows) assert.ok(tx.items.some(i=>i.id===row.lineId) && row.category && row.base>=0)
+      }}), catalogLocked: false, orders: new Map(store.orders), items: [...store.items] };
       const result = await callback(tx);
       store.orders = tx.orders;
       store.items = tx.items;

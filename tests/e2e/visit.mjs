@@ -18,6 +18,7 @@ export async function visit({
   output,
   step,
 }) {
+  const rewards = process.argv.includes("--rewards") && await import("./rewards.mjs")
   const capture = process.argv.includes("--record")
   const recordings = []
   function recordVideoPage(page,name) {
@@ -35,6 +36,7 @@ export async function visit({
     const context = await browser.newContext({
       baseURL,
       ...(capture && {recordVideo:{dir:output,size:staff?{width:1280,height:900}:{width:390,height:844}}}),
+      hasTouch: !staff && process.argv.includes("--visual"),
       serviceWorkers: "block",
       reducedMotion: "reduce",
       viewport: staff
@@ -109,19 +111,31 @@ export async function visit({
   await go(customer, "/")
   await expect(
     customer.getByRole("heading", { level: 1 })
-  ).toHaveAccessibleName("Café Olive")
+  ).toHaveAccessibleName(process.argv.includes("--visual") ? /^Café Olive/ : "Café Olive")
   await shot(customer, "01-home")
   await customer.locator("[aria-labelledby=hero-title] a").click()
   await expect(customer.locator("#menu")).toBeInViewport()
   if(association?.mode==="automatic") await association.login(customer,shot)
+  const focused = rewards && process.argv.some(flag => ["--caps","--large"].includes(flag))
+  if (rewards && !focused && !process.argv.includes("--sole")) await rewards.portal(customer,shot,go,baseURL)
   step("Table menu")
   await go(customer, entry)
+  if (focused) {
+    await rewards.focusedCart({customer, staff, pool, shot, click, entry, go, password, table})
+    if (capture) await finishRecordings(browser, recordings, output)
+    return
+  }
   await expect(item(customer, "Shakshuka")).toBeVisible()
   await expect(customer.locator("body")).toContainText("You’re at table 5")
   await expect(item(customer, "Shakshuka").getByRole("button")).toHaveCount(2)
   await expect(customer.locator("header")).toContainText("Café Olive")
   await shot(customer, "02-menu")
   assert.equal((await pool.query("SELECT * FROM visit_members")).rowCount,0)
+  if (rewards && !process.argv.includes("--sole")) {
+    await customer.getByRole("button",{name:/Choose your free dish.*Birthday/}).click()
+    await expect(item(customer,"Shakshuka")).toContainText("Eligible for your reward")
+    await shot(customer,"reward-menu")
+  }
   step("Options")
   await item(customer, "Shakshuka").getByRole("button").last().click()
   await dialog(customer)
@@ -136,6 +150,7 @@ export async function visit({
   await click(customer, /View order/)
   await amount(dialog(customer), "19.000")
   await shot(customer, "04-cart")
+  if (rewards && !process.argv.includes("--later")) await rewards.select(customer,shot,pool,recordVideoPage,entry)
   step("Order")
   await click(customer, "Place dine-in order")
   await expect(
@@ -175,6 +190,7 @@ export async function visit({
     return proof.name + "=" + proof.value
   }
   assert.equal((await pool.query("SELECT * FROM visit_members")).rowCount,association?.mode==="automatic"?1:0)
+  if(process.argv.includes("--catalog")) await rewards.retireSubmitted(pool,customer,shot)
   const originalProof = await proofFor(customer, first[0].visit_id, false)
   await shot(customer, "05-received")
   await click(customer, "I saved the tracking link")
@@ -241,18 +257,37 @@ export async function visit({
   await tea(customer)
   await click(customer, /Cart/)
   await amount(dialog(customer), "4.200")
+  if (rewards && process.argv.includes("--later")) {
+    await click(customer,/Choose reward/)
+    await customer.getByRole("button", { name: /Apply.*Any one dish/ }).click()
+    await expect(dialog(customer).getByText(/After reward/).first()).toContainText("0.000")
+  }
   await shot(customer, "09-second")
   const received = await realtime?.nextTicket(staff, first[0].visit_id)
-  const order = await responseFor(customer, baseURL + "/api/dine-in/orders", () =>
+  const lost = process.argv.includes("--lost-order")
+  let frozen
+  const order = lost ? await new Promise((resolve,reject) => {
+    customer.route("**/api/dine-in/orders", async route => {
+      try {
+        frozen = route.request()
+        const result = await route.fetch()
+        assert.equal(result.status(),201)
+        await route.abort()
+        resolve(result)
+      } catch(error) { reject(error) }
+    },{times:1}).then(()=>click(customer,"Place dine-in order")).catch(reject)
+  }) : await responseFor(customer, baseURL + "/api/dine-in/orders", () =>
     click(customer, "Place dine-in order"))
-  const originalTag = await order.headerValue("x-clickmenu-visit")
+  const originalTag = lost ? order.headers()["x-clickmenu-visit"] : await order.headerValue("x-clickmenu-visit")
   assert.ok(/^[a-f0-9]{64}$/.test(originalTag))
+  if (!lost) {
   await expect(
     customer.getByRole("heading", { name: "Order received" })
   ).toBeVisible()
   await click(customer, "I saved the tracking link")
   await expect(dialog(customer)).toContainText("Retry details were removed")
   await customer.keyboard.press("Escape")
+  }
   verifyCounts(2, 0, 0)
   const second = (
     await pool.query(
@@ -275,6 +310,23 @@ export async function visit({
   await click(staff, "Start preparing")
   await click(staff, "Mark as done")
   await expect(button(staff, "Mark as done")).toHaveCount(0)
+  const third = process.argv.includes("--third")
+  if (third) {
+    await click(customer,"Orders")
+    await customer.keyboard.press("Escape")
+    await expect(item(customer,"Mint tea")).toBeVisible()
+    await tea(customer)
+    await click(customer,/Cart/)
+    await expect(button(customer,"Place dine-in order")).toBeEnabled()
+    await shot(customer,"round-three")
+    await click(customer,"Place dine-in order")
+    await expect(customer.getByRole("heading",{name:"Order received"})).toBeVisible()
+    assert.equal((await pool.query("SELECT FROM dine_in_orders WHERE visit_id=$1",[first[0].visit_id])).rowCount,3)
+    assert.equal((await pool.query("SELECT FROM reward_holds WHERE visit_id=$1",[first[0].visit_id])).rowCount,1)
+    await go(staff,"/admin/orders")
+    for(const action of ["Confirm order","Start preparing","Mark as done"]) await click(staff,action)
+    await expect(button(staff,"Mark as done")).toHaveCount(0)
+  }
   // Park the submitting tab across settlement. A second tab on the same
   // device observes payment, while the original misses the entire vacancy.
   const parked = customer
@@ -287,6 +339,7 @@ export async function visit({
   customer.on("request", req => {
     if (req.method() === "POST") posts.push(new URL(req.url()).pathname)
   })
+  if (!lost && !third) {
   step("Request bill")
   const bill = await responseFor(customer,baseURL + "/api/dine-in/context", () => go(customer, entry))
   assert.ok(await bill.headerValue("x-clickmenu-visit") === originalTag)
@@ -299,6 +352,7 @@ export async function visit({
     2
   )
   await shot(customer, "10-bill")
+  }
   if(association?.mode==="cashier") {
     step("Open membership card")
     const card = await open(false,"card")
@@ -308,18 +362,66 @@ export async function visit({
   step("Settle")
   await go(staff, "/admin/tables")
   await staff.locator("[data-service-table]").press("Enter")
-  await expect(button(staff, "Card")).toBeVisible({ timeout: 18000 })
-  await amount(dialog(staff), "23.200")
+  await expect(button(staff, process.argv.includes("--sole") ? "Close fully discounted bill" : "Card")).toBeVisible({ timeout: 18000 })
+  await amount(dialog(staff), third ? "27.400" : "23.200")
   await expect(dialog(staff)).toContainText("Shakshuka")
   await expect(
     dialog(staff).getByText("Mint tea", { exact: true })
-  ).toHaveCount(2)
+  ).toHaveCount(third ? 3 : 2)
   assert.equal((await pool.query("SELECT id FROM payments")).rowCount, 0)
   const lookupPayment = association?.mode === "lookup"
   if (lookupPayment) await expect(button(staff,"Add a member")).toBeVisible()
   else if(association) await association.review({staff,shot,click,button,baseURL})
   else await expect(staff.locator("[data-visit-member]")).toHaveCount(0)
   await shot(staff, "11-settle")
+  if (rewards) {
+    await rewards.redeem(staff,pool,shot,click)
+    if (lost && process.argv.includes("--interrupt")) {
+      const expected = await order.json()
+      await go(customer, entry)
+      await click(customer, process.argv.includes("--voucher") ? /Bill fully discounted/ : /Payment received/)
+      await rewards.interruptRestart(customer, expected, shot, click, pool)
+      if (capture) await finishRecordings(browser, recordings, output)
+      return
+    }
+    if (lost) {
+      const expected = await order.json()
+      const retry = (body, cookie=originalProof) => parked.request.post(frozen.url(),{
+        headers: { origin: baseURL, cookie, "idempotency-key": frozen.headers()["idempotency-key"] }, data:body })
+      assert.equal((await retry(frozen.postDataJSON(),"unrelated=1")).status(),409)
+      for(let i=0;i<2;i++) {
+        const recovered=await retry(frozen.postDataJSON())
+        assert.equal(recovered.status(),200)
+        const actual=await recovered.json()
+        assert.ok(actual.orderId===expected.orderId && actual.trackingToken===expected.trackingToken)
+      }
+      assert.equal((await retry({...frozen.postDataJSON(),notes:"different"})).status(),409)
+      assert.equal((await pool.query("SELECT FROM dine_in_orders")).rowCount,2)
+      await go(customer,entry)
+      await click(customer,/Bill fully discounted/)
+      await expect(dialog(customer)).not.toContainText("Payment received")
+      await expect(button(customer,"Retry the same order")).toBeVisible({timeout:5000})
+      const replay=await responseFor(customer,baseURL+"/api/dine-in/orders",()=>click(customer,"Retry the same order"))
+      assert.equal(replay.status(),200)
+      const link=dialog(customer).locator('a[href*="/track/"]')
+      await expect(link).toBeVisible()
+      assert.ok((await link.getAttribute("href"))==="/track/"+expected.orderId+"#"+expected.trackingToken)
+      assert.equal((await pool.query("SELECT FROM dine_in_orders")).rowCount,2)
+      await shot(customer,"discounted-recovery")
+    }
+    await go(staff,"/admin/history")
+    await staff.locator("[data-visit]").click()
+    await expect(dialog(staff)).toContainText(process.argv.some(flag=>["--remove","--unpaid"].includes(flag)) ? "23.200" : ["--direct", "--voucher", "--later","--mutate"].some(flag => process.argv.includes(flag)) ? "Gift" : "Birthday gift")
+    await shot(staff,"reward-history")
+    const successor=await open()
+    await go(successor,entry)
+    await expect(item(successor,"Mint tea").getByRole("button")).toHaveCount(2)
+    await expect(button(successor,/View order|Orders|Bill|Receipt/)).toHaveCount(0)
+    await shot(successor,"reward-successor")
+    if (process.argv.includes("--cycle")) await rewards.cycle({pool,staff,customer:parked,go,click,shot,tea})
+    if (capture) await finishRecordings(browser, recordings, output)
+    return
+  }
   const finishLookup = lookupPayment && await association.delayLookup(staff,pool,shot)
   await click(staff, "Card")
   await expect(

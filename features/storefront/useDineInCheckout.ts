@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useWallet } from "./useWallet";
 import { customerPollDelay, failureDelay, retryDelay } from "./customer-polling";
 import type { readBill } from "../orders/session";
 import type { CartItem, MenuItem } from "../../lib/types";
@@ -154,7 +155,7 @@ export function useDineInCheckout({
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
   const [context, setContext] = useState<{
     token: string; state: string; claim?: string; account?: string; visitTag?: string; session?: Awaited<ReturnType<typeof readBill>>;
-    previousClaim?: string; restart?: string; orderingEnabled?: boolean;
+    previousClaim?: string; restart?: string; recoverable?: boolean; orderingEnabled?: boolean;
   } | null>(null);
   const sequence = useRef(0);
   const page = useRef(0);
@@ -165,6 +166,8 @@ export function useDineInCheckout({
   const quietUntil = useRef(0);
   const observed = context?.token === tableToken ? context : null;
   const storageReadGeneration = useRef(0);
+  const wallet = useWallet({tableToken,account:observed?.account,claim:observed?.claim},cart,menuItems);
+  const acceptedReward = wallet.accepted;
   const activeState = state.ownerToken === tableToken ? state : emptyState(tableToken);
   const ready = activeState.ready && storefrontReady;
 
@@ -222,22 +225,48 @@ export function useDineInCheckout({
         if (version !== sequence.current) return;
         if (Date.now() < retryAt.current) throw new Error("Context throttled");
         const storage = restart ? getDineInStorage() : null;
-        const stored = restart ? await reconcilePendingDineInSubmission(storage, tableToken) : null;
+        let stored = restart ? await reconcilePendingDineInSubmission(storage, tableToken) : null;
         if (stored?.kind === "unknown") return false;
-        const completed = stored?.kind === "completed" ? stored.orderId : undefined;
-        const headers = new Headers({ "Content-Type": "application/json" });
-        if (stored?.kind === "retryable") headers.set("Idempotency-Key", stored.operation.idempotencyKey);
-        const response = await fetch("/api/dine-in/context", {
-          method: "POST", headers,
-          body: JSON.stringify({ tableToken, page: page.current, restart, completed }), signal: AbortSignal.timeout(10000),
-        });
+        const readContext = (completed?: string, pendingKey?: string) => {
+          const headers = new Headers({ "Content-Type": "application/json" });
+          if (pendingKey) {
+            headers.set("Idempotency-Key", pendingKey);
+            headers.set("X-ClickMenu-Prepare", "1");
+          }
+          return fetch("/api/dine-in/context", {
+            method: "POST", headers,
+            body: JSON.stringify({ tableToken, page: page.current, restart, completed }), signal: AbortSignal.timeout(10000),
+          });
+        };
+        let response = await readContext(stored?.kind === "completed" ? stored.orderId : undefined,
+          stored?.kind === "retryable" ? stored.operation.idempotencyKey : undefined);
+        if (restart && storage && stored?.kind === "retryable" && response.ok) {
+          const check = await response.clone().json();
+          if (version !== sequence.current) return;
+          if (check.paid === true && check.restart === restart && check.submitted === true) {
+            // Read-only exact replay while the original HttpOnly proof still exists.
+            // A reload after the atomic debit can finish via recoverAcceptedOrder.
+            const { operation } = stored;
+            const { receipt } = await submitOperation(operation, fetch, restart);
+            if (!receipt || version !== sequence.current ||
+                !persistTrackingCapability(receipt.orderId, receipt.trackingToken)) return false;
+            await consumeSubmittedCart(storage, tableToken, operation, receipt.orderId, receipt.createdAt);
+            const history = await rememberDineInOrderInSession(storage, tableToken, { orderId: receipt.orderId, createdAt: receipt.createdAt });
+            if (!history.some(row => row.orderId === receipt.orderId) ||
+                !await acknowledgeDineInSubmission(storage, tableToken, operation, receipt.orderId)) return false;
+            if (version !== sequence.current) return;
+            stored = { kind: "completed", orderId: receipt.orderId };
+            updateOwnedState(tableToken, current => ({ ...current, orderHistory: history }));
+            response = await readContext(receipt.orderId);
+          }
+        }
         if (!response.ok) {
           const delay = retryDelay(response);
           if (delay) retryAt.current = Math.max(retryAt.current, Date.now() + delay);
           if (response.status === 409 && version === sequence.current) page.current = 0;
           throw new Error("Context unavailable");
         }
-        const { state, claim, account, session, orderingEnabled, paid, restart: marker, restarted, submitted } = await response.json();
+        const { state, claim, account, session, orderingEnabled, paid, recoverable, restart: marker, restarted, submitted } = await response.json();
         if (version !== sequence.current) return;
         if ((paid !== undefined && typeof paid !== "boolean") ||
             (paid && (typeof marker !== "string" || !/^[a-f0-9]{64}$/.test(marker))))
@@ -275,7 +304,7 @@ export function useDineInCheckout({
         setContext(current => {
           // Focus/reconnect must not turn a stale cart into a new claim.
           const previousClaim = current?.claim ?? current?.previousClaim;
-          if (paid === true) return { token: tableToken, state: "paid", restart: marker, previousClaim };
+          if (paid === true) return { token: tableToken, state: "paid", restart: marker, recoverable: recoverable === true, previousClaim };
           if (reason !== "review" && !restart && current?.token === tableToken && previousClaim && (previousClaim !== claim || current.account !== account || current.state === "changed"))
             return { token: tableToken, state: claim ? "changed" : state, session, visitTag, previousClaim };
           return { token: tableToken, state, claim, account, session, visitTag, orderingEnabled };
@@ -303,7 +332,7 @@ export function useDineInCheckout({
         quietUntil.current = navigator.onLine ? Math.min(Date.now() + 2000, retryAt.current > Date.now() ? retryAt.current : Infinity) : 0;
       }
     }
-  }, [applyStorageState, setCart, tableToken, updateOwnedState]);
+  }, [applyStorageState, setCart, submitOperation, tableToken, updateOwnedState]);
 
   useEffect(() => {
     if (!isRegisteredTableToken(tableToken)) return;
@@ -510,6 +539,7 @@ export function useDineInCheckout({
       return;
     }
 
+    acceptedReward(operation.payload.hold);
     // Server acceptance is final even when local storage fails. Keep the
     // frozen operation until acknowledgement can finish the same cleanup.
     const storage = getDineInStorage();
@@ -538,7 +568,7 @@ export function useDineInCheckout({
       orderId: result.receipt.orderId, createdAt: result.receipt.createdAt,
     }).catch(() => null);
     if (history) updateOwnedState(ownerToken, current => ({ ...current, orderHistory: history }));
-  }, [applyStorageState, refreshContext, setCart, submitOperation, updateOwnedState]);
+  }, [applyStorageState, refreshContext, setCart, acceptedReward, submitOperation, updateOwnedState]);
 
   const transferredReceipt = observed?.state === "other" && observed.session && observed.visitTag &&
     observed.visitTag === activeState.releasedReceipt?.visitTag && activeState.pendingStatus === "none"
@@ -586,6 +616,8 @@ export function useDineInCheckout({
   }, [activeState, setCart, tableToken, transferredReceipt, updateOwnedState]);
 
   const submitting = useRef(false);
+  const rewardBlocked = wallet.blocked;
+  const rewardHold = wallet.selected ? wallet.draft?.token : undefined;
   const submit = useCallback(async (intent: "place" | "retry") => {
     // Bind this click to the operation shown before waiting for another tab.
     const reviewed = activeState.pending;
@@ -639,6 +671,8 @@ export function useDineInCheckout({
           if (!observed?.claim) return;
           payload.payload.claim = observed.claim;
           if (observed.account) payload.payload.account = observed.account;
+          if (rewardBlocked) return;
+          if (rewardHold) payload.payload.hold = rewardHold;
           operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload.payload);
         } catch {
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "storage" } }));
@@ -657,7 +691,7 @@ export function useDineInCheckout({
     } finally {
       submitting.current = false;
     }
-  }, [activeState, applyStorageState, cart, cartUnsaved, menuItems, observed, ready, send, setCart, tableToken, updateOwnedState]);
+  }, [activeState, applyStorageState, cart, cartUnsaved, menuItems, observed, rewardBlocked, rewardHold, ready, send, setCart, tableToken, updateOwnedState]);
 
   const reloadPending = useCallback(async () => {
     try {
@@ -785,7 +819,9 @@ export function useDineInCheckout({
   return {
     ready,
     orderAgain,
+    wallet,
     paid: Boolean(observed?.restart),
+    recoverable: observed?.recoverable,
     ownership: observed?.state ?? "loading",
     orderingEnabled: observed?.orderingEnabled === true,
     tableToken,

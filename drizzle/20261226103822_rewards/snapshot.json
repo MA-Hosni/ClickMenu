@@ -1,0 +1,1893 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8253a4d2-d724-48ed-92c7-a4a9f8718cde",
+  "prevIds": [
+    "98d4e506-e610-45f5-9656-0314df8f7c32"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "birthday_notices"
+      ],
+      "writes": [
+        "s|tbl|public.birthday_notices",
+        "n|tbl|public.birthday_notices",
+        "e|tbl|public.birthday_notices",
+        "n|rel|public.birthday_notices",
+        "n|type|public.birthday_notices",
+        "n|rel|public.birthday_notices_pkey",
+        "n|rel|public.birthday_notices_award_days_before_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "birthday_policies"
+      ],
+      "writes": [
+        "s|tbl|public.birthday_policies",
+        "n|tbl|public.birthday_policies",
+        "e|tbl|public.birthday_policies",
+        "n|rel|public.birthday_policies",
+        "n|type|public.birthday_policies",
+        "n|rel|public.birthday_policies_pkey",
+        "n|rel|public.birthday_policies_member_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_definitions"
+      ],
+      "writes": [
+        "s|tbl|public.reward_definitions",
+        "n|tbl|public.reward_definitions",
+        "e|tbl|public.reward_definitions",
+        "n|rel|public.reward_definitions",
+        "n|type|public.reward_definitions",
+        "n|rel|public.reward_definitions_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_holds"
+      ],
+      "writes": [
+        "s|tbl|public.reward_holds",
+        "n|tbl|public.reward_holds",
+        "e|tbl|public.reward_holds",
+        "n|rel|public.reward_holds",
+        "n|type|public.reward_holds",
+        "n|rel|public.reward_holds_pkey",
+        "n|rel|public.reward_holds_token_key",
+        "n|rel|public.reward_holds_visit_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_items"
+      ],
+      "writes": [
+        "s|tbl|public.reward_items",
+        "n|tbl|public.reward_items",
+        "e|tbl|public.reward_items",
+        "n|rel|public.reward_items",
+        "n|type|public.reward_items",
+        "n|rel|public.reward_items_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_selections"
+      ],
+      "writes": [
+        "s|tbl|public.reward_selections",
+        "n|tbl|public.reward_selections",
+        "e|tbl|public.reward_selections",
+        "n|rel|public.reward_selections",
+        "n|type|public.reward_selections",
+        "n|rel|public.reward_selections_pkey",
+        "n|rel|public.reward_selections_token_action_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issued_rewards",
+        "origin"
+      ],
+      "writes": [
+        "s|col|public.issued_rewards.origin",
+        "n|col|public.issued_rewards.origin",
+        "e|col|public.issued_rewards.origin"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issued_rewards",
+        "source"
+      ],
+      "writes": [
+        "s|col|public.issued_rewards.source",
+        "n|col|public.issued_rewards.source",
+        "e|col|public.issued_rewards.source"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issued_rewards",
+        "starts"
+      ],
+      "writes": [
+        "s|col|public.issued_rewards.starts",
+        "n|col|public.issued_rewards.starts",
+        "e|col|public.issued_rewards.starts"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issued_rewards",
+        "zone"
+      ],
+      "writes": [
+        "s|col|public.issued_rewards.zone",
+        "n|col|public.issued_rewards.zone",
+        "e|col|public.issued_rewards.zone"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issued_rewards",
+        "birthday_year"
+      ],
+      "writes": [
+        "s|col|public.issued_rewards.birthday_year",
+        "n|col|public.issued_rewards.birthday_year",
+        "e|col|public.issued_rewards.birthday_year"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "reward_versions",
+        "labels"
+      ],
+      "writes": [
+        "s|col|public.reward_versions.labels",
+        "n|col|public.reward_versions.labels",
+        "e|col|public.reward_versions.labels"
+      ],
+      "reads": [
+        "n|tbl|public.reward_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issued_rewards",
+        "visit_id"
+      ],
+      "writes": [
+        "s|colprop|public.issued_rewards.visit_id.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.issued_rewards.visit_id"
+      ],
+      "sqlHash": "a3cdd710fa8a3042"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issued_rewards",
+        "card"
+      ],
+      "writes": [
+        "s|colprop|public.issued_rewards.card.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.issued_rewards.card"
+      ],
+      "sqlHash": "8345e71c96fd2599"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "issued_rewards",
+        "generation"
+      ],
+      "writes": [
+        "s|colprop|public.issued_rewards.generation.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.issued_rewards.generation"
+      ],
+      "sqlHash": "5eb87b6f61a071d3"
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "issued_rewards"
+      ],
+      "writes": [
+        "s|uq|public.issued_rewards.issued_rewards_member_id_origin_source_unique",
+        "n|uq|public.issued_rewards.issued_rewards_member_id_origin_source_unique",
+        "e|uq|public.issued_rewards.issued_rewards_member_id_origin_source_unique",
+        "n|con|public.issued_rewards.issued_rewards_member_id_origin_source_unique",
+        "n|rel|public.issued_rewards_member_id_origin_source_unique"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.issued_rewards.member_id",
+        "n|col|public.issued_rewards.origin",
+        "n|col|public.issued_rewards.source"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "issued_rewards"
+      ],
+      "writes": [
+        "s|uq|public.issued_rewards.issued_rewards_member_id_birthday_year_unique",
+        "n|uq|public.issued_rewards.issued_rewards_member_id_birthday_year_unique",
+        "e|uq|public.issued_rewards.issued_rewards_member_id_birthday_year_unique",
+        "n|con|public.issued_rewards.issued_rewards_member_id_birthday_year_unique",
+        "n|rel|public.issued_rewards_member_id_birthday_year_unique"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.issued_rewards.member_id",
+        "n|col|public.issued_rewards.birthday_year"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issued_rewards",
+        "wallet_member"
+      ],
+      "writes": [
+        "s|idx|public.wallet_member",
+        "n|idx|public.wallet_member",
+        "e|idx|public.wallet_member",
+        "n|rel|public.wallet_member"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.issued_rewards.member_id",
+        "n|col|public.issued_rewards.expires_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "reward_holds",
+        "member_draft"
+      ],
+      "writes": [
+        "s|idx|public.member_draft",
+        "n|idx|public.member_draft",
+        "e|idx|public.member_draft",
+        "n|rel|public.member_draft"
+      ],
+      "reads": [
+        "n|tbl|public.reward_holds",
+        "n|sch|public",
+        "n|col|public.reward_holds.member_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "birthday_notices"
+      ],
+      "writes": [
+        "s|fk|public.birthday_notices.birthday_notices_award_issued_rewards_id_fkey",
+        "n|fk|public.birthday_notices.birthday_notices_award_issued_rewards_id_fkey",
+        "e|fk|public.birthday_notices.birthday_notices_award_issued_rewards_id_fkey",
+        "n|con|public.birthday_notices.birthday_notices_award_issued_rewards_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.birthday_notices",
+        "n|sch|public",
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.birthday_notices.award",
+        "n|col|public.issued_rewards.id",
+        "e|uniqueness|public.issued_rewards.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "birthday_policies"
+      ],
+      "writes": [
+        "s|fk|public.birthday_policies.birthday_policies_member_id_members_id_fkey",
+        "n|fk|public.birthday_policies.birthday_policies_member_id_members_id_fkey",
+        "e|fk|public.birthday_policies.birthday_policies_member_id_members_id_fkey",
+        "n|con|public.birthday_policies.birthday_policies_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.birthday_policies",
+        "n|sch|public",
+        "n|tbl|public.members",
+        "n|sch|public",
+        "n|col|public.birthday_policies.member_id",
+        "n|col|public.members.id",
+        "e|uniqueness|public.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "birthday_policies"
+      ],
+      "writes": [
+        "s|fk|public.birthday_policies.birthday_policies_reward_reward_versions_id_fkey",
+        "n|fk|public.birthday_policies.birthday_policies_reward_reward_versions_id_fkey",
+        "e|fk|public.birthday_policies.birthday_policies_reward_reward_versions_id_fkey",
+        "n|con|public.birthday_policies.birthday_policies_reward_reward_versions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.birthday_policies",
+        "n|sch|public",
+        "n|tbl|public.reward_versions",
+        "n|sch|public",
+        "n|col|public.birthday_policies.reward",
+        "n|col|public.reward_versions.id",
+        "e|uniqueness|public.reward_versions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_holds"
+      ],
+      "writes": [
+        "s|fk|public.reward_holds.reward_holds_member_id_members_id_fkey",
+        "n|fk|public.reward_holds.reward_holds_member_id_members_id_fkey",
+        "e|fk|public.reward_holds.reward_holds_member_id_members_id_fkey",
+        "n|con|public.reward_holds.reward_holds_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_holds",
+        "n|sch|public",
+        "n|tbl|public.members",
+        "n|sch|public",
+        "n|col|public.reward_holds.member_id",
+        "n|col|public.members.id",
+        "e|uniqueness|public.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_holds"
+      ],
+      "writes": [
+        "s|fk|public.reward_holds.reward_holds_order_id_dine_in_orders_id_fkey",
+        "n|fk|public.reward_holds.reward_holds_order_id_dine_in_orders_id_fkey",
+        "e|fk|public.reward_holds.reward_holds_order_id_dine_in_orders_id_fkey",
+        "n|con|public.reward_holds.reward_holds_order_id_dine_in_orders_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_holds",
+        "n|sch|public",
+        "n|tbl|public.dine_in_orders",
+        "n|sch|public",
+        "n|col|public.reward_holds.order_id",
+        "n|col|public.dine_in_orders.id",
+        "e|uniqueness|public.dine_in_orders.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_holds"
+      ],
+      "writes": [
+        "s|fk|public.reward_holds.reward_holds_member_id_award_issued_rewards_member_id_id_fkey",
+        "n|fk|public.reward_holds.reward_holds_member_id_award_issued_rewards_member_id_id_fkey",
+        "e|fk|public.reward_holds.reward_holds_member_id_award_issued_rewards_member_id_id_fkey",
+        "n|con|public.reward_holds.reward_holds_member_id_award_issued_rewards_member_id_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_holds",
+        "n|sch|public",
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.reward_holds.member_id",
+        "n|col|public.reward_holds.award",
+        "n|col|public.issued_rewards.member_id",
+        "n|col|public.issued_rewards.id",
+        "e|uniqueness|public.issued_rewards.id.member_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_holds"
+      ],
+      "writes": [
+        "s|fk|public.reward_holds.reward_holds_6R4oxLAQpaj4_fkey",
+        "n|fk|public.reward_holds.reward_holds_6R4oxLAQpaj4_fkey",
+        "e|fk|public.reward_holds.reward_holds_6R4oxLAQpaj4_fkey",
+        "n|con|public.reward_holds.reward_holds_6R4oxLAQpaj4_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_holds",
+        "n|sch|public",
+        "n|tbl|public.visit_members",
+        "n|sch|public",
+        "n|col|public.reward_holds.visit_id",
+        "n|col|public.reward_holds.member_id",
+        "n|col|public.visit_members.visit_id",
+        "n|col|public.visit_members.member_id",
+        "e|uniqueness|public.visit_members.member_id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_holds"
+      ],
+      "writes": [
+        "s|fk|public.reward_holds.reward_holds_LJdgKG44hxko_fkey",
+        "n|fk|public.reward_holds.reward_holds_LJdgKG44hxko_fkey",
+        "e|fk|public.reward_holds.reward_holds_LJdgKG44hxko_fkey",
+        "n|con|public.reward_holds.reward_holds_LJdgKG44hxko_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_holds",
+        "n|sch|public",
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|col|public.reward_holds.visit_id",
+        "n|col|public.reward_holds.line_id",
+        "n|col|public.dine_in_order_items.visit_id",
+        "n|col|public.dine_in_order_items.id",
+        "e|uniqueness|public.dine_in_order_items.id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_items"
+      ],
+      "writes": [
+        "s|fk|public.reward_items.reward_items_line_id_dine_in_order_items_id_fkey",
+        "n|fk|public.reward_items.reward_items_line_id_dine_in_order_items_id_fkey",
+        "e|fk|public.reward_items.reward_items_line_id_dine_in_order_items_id_fkey",
+        "n|con|public.reward_items.reward_items_line_id_dine_in_order_items_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_items",
+        "n|sch|public",
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|col|public.reward_items.line_id",
+        "n|col|public.dine_in_order_items.id",
+        "e|uniqueness|public.dine_in_order_items.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_selections"
+      ],
+      "writes": [
+        "s|fk|public.reward_selections.reward_selections_award_issued_rewards_id_fkey",
+        "n|fk|public.reward_selections.reward_selections_award_issued_rewards_id_fkey",
+        "e|fk|public.reward_selections.reward_selections_award_issued_rewards_id_fkey",
+        "n|con|public.reward_selections.reward_selections_award_issued_rewards_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_selections",
+        "n|sch|public",
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.reward_selections.award",
+        "n|col|public.issued_rewards.id",
+        "e|uniqueness|public.issued_rewards.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_selections"
+      ],
+      "writes": [
+        "s|fk|public.reward_selections.reward_selections_visit_id_table_visits_id_fkey",
+        "n|fk|public.reward_selections.reward_selections_visit_id_table_visits_id_fkey",
+        "e|fk|public.reward_selections.reward_selections_visit_id_table_visits_id_fkey",
+        "n|con|public.reward_selections.reward_selections_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_selections",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.reward_selections.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "issued_rewards"
+      ],
+      "writes": [
+        "s|ck|public.issued_rewards.grant_origin",
+        "n|ck|public.issued_rewards.grant_origin",
+        "e|ck|public.issued_rewards.grant_origin",
+        "n|con|public.issued_rewards.grant_origin"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.issued_rewards.origin",
+        "n|col|public.issued_rewards.visit_id",
+        "n|col|public.issued_rewards.card",
+        "n|col|public.issued_rewards.generation",
+        "n|col|public.issued_rewards.source",
+        "n|col|public.issued_rewards.starts",
+        "n|col|public.issued_rewards.zone",
+        "n|col|public.issued_rewards.birthday_year",
+        "n|col|public.issued_rewards.expires_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "birthday_notices",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "birthday_policies",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "reward_definitions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "reward_holds",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "reward_items",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "reward_selections",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_notices",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_notices",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_notices",
+        "name": "award",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_notices",
+        "name": "days_before",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_notices",
+        "name": "language",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "member_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "reward",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "prior",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "following",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "first_day",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "last_day",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "origin",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'stamp'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "source",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "starts",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "zone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "birthday_year",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_definitions",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_definitions",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "award",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "member_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "token",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "line_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "order_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "draft",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "lease_end",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_items",
+        "name": "line_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_items",
+        "name": "category",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_items",
+        "name": "base",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "award",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "line_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "token",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "labels",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "wallet_member",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "member_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "expires_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "member_draft",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "member_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"visit_id\" IS NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_notices",
+        "name": "birthday_notices_award_issued_rewards_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "award"
+        ],
+        "schemaTo": "public",
+        "tableTo": "issued_rewards",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "birthday_policies_member_id_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "birthday_policies_reward_reward_versions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reward"
+        ],
+        "schemaTo": "public",
+        "tableTo": "reward_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "reward_holds_member_id_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "reward_holds_order_id_dine_in_orders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "order_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "dine_in_orders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "reward_holds_member_id_award_issued_rewards_member_id_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "member_id",
+          "award"
+        ],
+        "schemaTo": "public",
+        "tableTo": "issued_rewards",
+        "columnsTo": [
+          "member_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "reward_holds_6R4oxLAQpaj4_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_members",
+        "columnsTo": [
+          "visit_id",
+          "member_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "reward_holds_LJdgKG44hxko_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "line_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "dine_in_order_items",
+        "columnsTo": [
+          "visit_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_items",
+        "name": "reward_items_line_id_dine_in_order_items_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "line_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "dine_in_order_items",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "reward_selections_award_issued_rewards_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "award"
+        ],
+        "schemaTo": "public",
+        "tableTo": "issued_rewards",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "reward_selections_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_notices",
+        "name": "birthday_notices_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "birthday_policies_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_definitions",
+        "name": "reward_definitions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "reward_holds_pkey",
+        "columns": [
+          "award"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_items",
+        "name": "reward_items_pkey",
+        "columns": [
+          "line_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "reward_selections_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_notices",
+        "name": "birthday_notices_award_days_before_unique",
+        "nameExplicit": false,
+        "columns": [
+          "award",
+          "days_before"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "issued_rewards_member_id_origin_source_unique",
+        "nameExplicit": false,
+        "columns": [
+          "member_id",
+          "origin",
+          "source"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "issued_rewards_member_id_birthday_year_unique",
+        "nameExplicit": false,
+        "columns": [
+          "member_id",
+          "birthday_year"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "reward_selections_token_action_unique",
+        "nameExplicit": false,
+        "columns": [
+          "token",
+          "action"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "birthday_policies_member_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "member_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "reward_holds_token_key",
+        "nameExplicit": false,
+        "columns": [
+          "token"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "reward_holds_visit_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_notices",
+        "name": "notice_purpose",
+        "value": "days_before IN (7,1,0) AND language IN ('en','fr','ar')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "birthday_scope",
+        "value": "id=coalesce(member_id,'global') AND member_id IS DISTINCT FROM 'global'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "birthday_policies",
+        "name": "birthday_window",
+        "value": "(reward IS NULL AND num_nonnulls(prior,following,first_day,last_day)=0) OR (reward IS NOT NULL AND ((prior>=0 AND following>=0 AND num_nonnulls(prior,following)=2 AND num_nonnulls(first_day,last_day)=0) OR (first_day<=last_day AND num_nonnulls(first_day,last_day)=2 AND num_nonnulls(prior,following)=0)))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "grant_origin",
+        "value": "(origin='stamp' AND num_nonnulls(visit_id,card,generation)=3 AND num_nonnulls(source,starts,zone,birthday_year)=0) OR (origin IN ('manual','campaign','birthday') AND num_nonnulls(visit_id,card,generation)=0 AND num_nonnulls(source,starts,zone)=3 AND length(source)>0 AND starts<expires_at AND (origin='birthday')=(birthday_year IS NOT NULL))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_holds",
+        "name": "lease_shape",
+        "value": "(visit_id IS NULL AND order_id IS NULL AND line_id IS NULL AND lease_end IS NOT NULL AND lease_end>created_at) OR (visit_id IS NOT NULL AND order_id IS NOT NULL AND lease_end IS NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_items",
+        "name": "reward_base",
+        "value": "base>=0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_selections",
+        "name": "selection_action",
+        "value": "action IN ('draft','submit','release','consume')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"issued_rewards\",\"visit_id\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"issued_rewards\",\"card\"]",
+      "set": {
+        "notNull": false
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"issued_rewards\",\"generation\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

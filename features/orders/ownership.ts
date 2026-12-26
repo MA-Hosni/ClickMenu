@@ -10,7 +10,7 @@ import { ApiError } from "../../lib/api-error"
 import { recordActivity } from "../admin/operations/activity"
 import type { NewDineInOrderItem } from "./order-persistence"
 
-export type CheckoutProof = { account?: string; cookie: string; claim: string; secure: boolean }
+export type CheckoutProof = { restart?: string; hold?: string; account?: string; cookie: string; claim: string; secure: boolean }
 export type TicketLinks = { visitId: string; assignmentId: string; participantId: string }
 
 export function stale(): never {
@@ -26,8 +26,8 @@ export function visitTag(visitId: string) {
   return hash("clickmenu:receipt-visit:v1", visitId)
 }
 
-export function orderIntent(contentHash: string, qrHash: string, claim: string, digest: string, account?: string) {
-  return hash("claim", contentHash, qrHash, claim, digest, ...(account ? [account] : []))
+export function orderIntent(contentHash: string, qrHash: string, claim: string, digest: string, account?: string, hold?: string) {
+  return hash("claim", contentHash, qrHash, claim, digest, ...(account ? [account] : []), ...(hold ? [hold] : []))
 }
 
 // Lock the physical row even for vacancy. Read the assignment in a subsequent
@@ -88,8 +88,40 @@ function fingerprint({ table, active }: Seat, digest: string) {
     String(active?.visit.revision ?? 0), active ? "unowned" : "available", digest)
 }
 
+// Only the proof retired by this close and the immediately preceding assignment qualify.
+async function retiredOwner(tx: DatabaseTransaction, seat: Seat, proofs: { digest: string }[],
+  restart?: { pendingHash: string | null; completed?: string }, replayVisit?: string) {
+  if (seat.active || !proofs.length) return
+  const { rows } = await tx.execute<{ digest: string; submitted: boolean; recoverable: boolean }>(sql`SELECT c.digest,
+    b.visit_id IS NOT NULL AS recoverable,
+    EXISTS (SELECT FROM dine_in_orders o WHERE o.visit_id=v.id
+      AND ${restart?.completed ? sql`o.id=${restart.completed}` : sql`o.idempotency_key_hash=${restart?.pendingHash ?? null}`}) AS submitted
+    FROM participant_credentials c JOIN visit_participants s ON s.id=c.participant_id
+    JOIN visit_tables a ON a.id=s.assignment_id JOIN table_visits v ON v.id=a.visit_id
+    LEFT JOIN visit_settlements b ON b.visit_id=v.id AND b.kind='discounted'
+      AND b.gross>0 AND b.discount=b.gross AND b.net=0 AND b.tender=0 AND b.payment_id IS NULL
+    WHERE c.digest IN (${sql.join(proofs.map(p => sql`${p.digest}`), sql`, `)}) AND a.table_id=${seat.table.id}
+      AND a.generation=${seat.table.generation - 1} AND c.revoked_at=v.closed_at AND a.released_at=v.closed_at
+      AND s.revoked_at=v.closed_at AND v.state='closed'
+      AND (b.visit_id IS NOT NULL OR EXISTS (SELECT FROM payments WHERE visit_id=v.id))
+      ${replayVisit ? sql`AND v.id=${replayVisit}` : sql``}`)
+  return rows[0]
+}
+
+export async function settledReplay(tx: DatabaseTransaction, seat: Seat, proof: CheckoutProof,
+  visitId: string, orderId: string) {
+  const retired = await retiredOwner(tx, seat, candidates(seat, proof.cookie, proof.secure).proofs,
+    { completed: orderId, pendingHash: null }, visitId)
+  if (!retired?.submitted) stale()
+  if (proof.restart !== undefined
+    ? proof.restart !== hash("paid", fingerprint(seat, retired.digest))
+    : !retired.recoverable) stale()
+  // The caller must still match the complete frozen request hash before returning any receipt.
+  return retired.digest
+}
+
 export async function observeSeat(tx: DatabaseTransaction, seat: Seat, cookie: string, secure: boolean,
-  restart?: { marker: string; pendingHash: string | null; completed?: string }) {
+  restart?: { prepare?: boolean; marker: string; pendingHash: string | null; completed?: string }) {
   const { proofs, prefix } = candidates(seat, cookie, secure)
   const owner = seat.active?.credential
   if (owner) return proofs.some(p => p.digest === owner.digest)
@@ -101,24 +133,16 @@ export async function observeSeat(tx: DatabaseTransaction, seat: Seat, cookie: s
   if (previous) {
     const [used] = await tx.select({ id: participantCredentials.id }).from(participantCredentials)
       .where(eq(participantCredentials.digest, previous.digest))
-    // A retired proof can acknowledge only its own immediately preceding paid
+    // A retired proof can acknowledge only its own immediately preceding settled
     // visit. Never return its ID, amount or bill, or reuse the proof for ordering.
     if (!seat.active && (used || proofs.length > 1)) {
-      const result = await tx.execute<{ digest: string; submitted: boolean }>(sql`SELECT c.digest,
-        EXISTS (SELECT 1 FROM dine_in_orders o WHERE o.visit_id=v.id
-          AND ${restart?.completed ? sql`o.id=${restart.completed}` : sql`o.idempotency_key_hash=${restart?.pendingHash ?? null}`}) AS submitted
-        FROM participant_credentials c
-        JOIN visit_participants s ON s.id=c.participant_id
-        JOIN visit_tables a ON a.id=s.assignment_id
-        JOIN table_visits v ON v.id=a.visit_id
-        JOIN payments p ON p.visit_id=v.id
-        WHERE c.digest IN (${sql.join(proofs.map(p => sql`${p.digest}`), sql`, `)}) AND a.table_id=${seat.table.id}
-          AND a.generation=${seat.table.generation - 1} AND c.revoked_at=v.closed_at
-          AND s.revoked_at=v.closed_at AND v.state='closed'`)
-      const retired = result.rows[0]
+      const retired = await retiredOwner(tx, seat, proofs, restart)
       if (retired) {
         const marker = hash("paid", fingerprint(seat, retired.digest))
-        if (restart?.marker !== marker) return { state, paid: true, restart: marker }
+        if (restart?.marker !== marker) return { state, paid: true, restart: marker, recoverable: retired.recoverable || undefined }
+        // Never rotate proof in the response that first confirms an uncertain order.
+        if (restart.prepare && restart.pendingHash && retired.submitted)
+          return { state, paid: true, restart: marker, submitted: true, recoverable: retired.recoverable || undefined }
         restarted = true
         submitted = retired.submitted
       }

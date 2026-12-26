@@ -1,5 +1,9 @@
 "use client";
 
+import { payableExtras } from "../../../features/loyalty/quote";
+import { rewards } from "../../../features/storefront/i18n/rewards";
+import { CartRewards } from "../club/Wallet";
+
 import { SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
@@ -161,6 +165,7 @@ export default function DineInCheckout({
     </Button>
   );
 
+  const closedTitle = checkout.recoverable ? t.discountedTitle : t.paidTitle;
   if (checkout.paid)
     return (
       <Modal
@@ -168,7 +173,7 @@ export default function DineInCheckout({
         finalFocus={finalFocus}
         open={open}
         onClose={dismiss}
-        label={t.paidTitle}
+        label={closedTitle}
         closeLabel={t.close}
         drawer
         compact
@@ -177,10 +182,21 @@ export default function DineInCheckout({
           <div role="status" className="grid justify-items-center gap-2">
             <Check aria-hidden="true" className="size-7 shrink-0 text-primary" />
             <div>
-              <h2 className="text-[1.75rem] leading-tight">{t.paidTitle}</h2>{" "}
+              <h2 className="text-[1.75rem] leading-tight">{closedTitle}</h2>{" "}
               <p className="mt-2 text-balance leading-normal">{t.paidMessage}</p>
             </div>
           </div>
+          {checkout.recoverable && (checkout.receipt && checkout.privateReceipt
+            ? <Receipt checkout={checkout} language={language} />
+            : pending && pendingStatus === "retryable" && (
+              <>
+                {errorText && <p role="alert">{errorText}</p>}
+                <Button disabled={!checkout.ready || sending || restarting || terminalError}
+                  onClick={() => void checkout.submit("retry")}>
+                  {sending ? t.dineRetrying : t.dineRetry}
+                </Button>
+              </>
+            ))}
           {restartFailed && <p role="alert">{t.restartFailed}</p>}
           <div className="flex flex-wrap gap-2">
             <Button className="min-h-12! min-w-[min(100%,7rem)] flex-auto rounded-full text-base" onClick={dismiss}>{t.close}</Button>
@@ -188,7 +204,7 @@ export default function DineInCheckout({
               variant="ghost"
               className="min-h-12! min-w-0 flex-auto rounded-full text-base text-primary aria-disabled:opacity-60"
               focusableWhenDisabled
-              disabled={!checkout.ready || restarting}
+              disabled={!checkout.ready || restarting || sending}
               aria-label={t.orderAgain}
               aria-busy={restarting}
               onClick={restart}
@@ -421,7 +437,8 @@ export default function DineInCheckout({
         ) : (
           <div>
             <div className="px-4 @min-[21rem]:px-5">
-              <CartLines lines={totals.lines} language={language} onQuantityChange={onQuantityChange} />
+              {checkout.wallet && <CartRewards language={language} wallet={checkout.wallet} />}
+              <CartLines selected={checkout.wallet?.selected} lines={totals.lines} language={language} onQuantityChange={onQuantityChange} />
               <div
                 className="grid grid-cols-1 gap-4 py-5"
                 onFocus={(event) => event.target.scrollIntoView({ block: "nearest" })}
@@ -465,11 +482,15 @@ export default function DineInCheckout({
                   {t.dineRefreshMenu}
                 </Button>
               )}
+              {checkout.wallet?.selected && <div className="flex flex-wrap justify-between gap-1 text-sm">
+                {rewards[language].regular} <bdi>{formatTndPrice(checkout.wallet.selected.bill.gross,language)}</bdi>
+                <bdi>−{formatTndPrice(checkout.wallet.selected.bill.discount,language)}</bdi>
+              </div>}
               {totals.valid && totals.subtotalMillimes !== null ? (
                 <p className="flex flex-wrap items-baseline justify-between gap-1 text-lg font-semibold">
-                  {t.dineThisOrder}
+                  {checkout.wallet?.selected ? rewards[language].total : t.dineThisOrder}
                   <bdi data-cart-total="" className="money @max-[18rem]:whitespace-normal!">
-                    {formatTndPrice(totals.subtotalMillimes, language)}
+                    {formatTndPrice(checkout.wallet?.selected?.bill.net ?? totals.subtotalMillimes, language)}
                   </bdi>
                 </p>
               ) : (
@@ -487,7 +508,7 @@ export default function DineInCheckout({
               )}
               <Button
                 className="min-h-12 rounded-full text-base"
-                disabled={!!cartProblem || blocked || !checkout.ready || !totals.valid}
+                disabled={checkout.wallet?.blocked || !!cartProblem || blocked || !checkout.ready || !totals.valid}
                 onClick={() => void checkout.submit("place")}
               >
                 {t.dinePlaceOrder}
@@ -601,10 +622,12 @@ function Receipt({
 }
 
 function CartLines({
+  selected,
   lines,
   language,
   onQuantityChange,
 }: {
+  selected?: ReturnType<typeof useDineInCheckout>["wallet"]["selected"];
   lines: ReturnType<typeof reconcileDineInCart>["lines"];
   language: Language;
   onQuantityChange: (key: string, step: -1 | 0 | 1) => void;
@@ -614,6 +637,10 @@ function CartLines({
   return (
     <>
       {lines.map((line, index) => {
+        const benefit = selected?.line?.key === line.key
+          ? selected?.bill.lines.find(row => row.id === selected.key) : undefined;
+        const extras = benefit && line.item ? payableExtras(benefit, line.item.price, line.entry.quantity) : 0;
+        const r = rewards[language];
         const issueId = id + "-" + index;
         const label = line.item ? pickText(line.item.name, language) : t.dineRemoved;
         const name =
@@ -667,6 +694,18 @@ function CartLines({
                   )}
                 </p>
               ))}
+              {benefit && selected && (
+                <div data-reward-line="" className="grid gap-1 border-s-2 border-primary/50 ps-2 text-sm motion-safe:animate-in motion-safe:fade-in">
+                  <div className="flex flex-wrap justify-between gap-x-1">
+                    <span>{r[selected.award.origin]} · {r.unit}</span>
+                    <bdi>−{formatTndPrice(benefit.discount, language)}</bdi>
+                  </div>
+                  {extras > 0 && <div className="flex flex-wrap justify-between gap-x-1 text-muted-foreground">
+                    {r.payExtras} <bdi>{formatTndPrice(extras, language)}</bdi>
+                  </div>}
+                  <strong className="flex flex-wrap justify-between gap-x-1">{r.lineTotal} <bdi>{formatTndPrice(benefit.net, language)}</bdi></strong>
+                </div>
+              )}
               {line.issue && (
                 <p id={issueId} className="text-sm text-destructive">
                   {issue}

@@ -1,5 +1,8 @@
 "use client";
 
+import { menuEligibility } from "@/features/loyalty/quote";
+import type { Award } from "@/features/loyalty/wallet";
+import { rewards } from "@/features/storefront/i18n/rewards";
 import { Button } from "@/components/ui/button";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -16,6 +19,7 @@ import MenuSearch from "./MenuSearch";
 import OpeningHours from "../restaurant/OpeningHours";
 
 export default function MenuSection({
+  awards = [],
   catalog,
   language,
   menuOnly,
@@ -28,6 +32,7 @@ export default function MenuSection({
   onRetry,
   onAddToCart,
 }: {
+  awards?: Award[];
   catalog: Catalog;
   language: Language;
   menuOnly: boolean;
@@ -41,6 +46,10 @@ export default function MenuSection({
   onAddToCart: (item: MenuItem, options: string[], quantity: number) => void;
 }) {
   const t = copy[language];
+  const [active,setActive] = useState("");
+  const offers = awards.filter(r=>r.value===null && ["available","restored"].includes(r.state));
+  const selectedReward = offers.find(r=>r.id===active);
+  const labels = rewards[language];
   const filterStart = useRef<HTMLDivElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
@@ -203,6 +212,13 @@ export default function MenuSection({
       )}
       <div ref={filterStart} aria-hidden="true" />
       <div ref={toolbar} className="top-0 z-5 grid gap-2 bg-background pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:pb-5 print:static">
+        {offers.length>0 && <div className="flex flex-wrap items-center gap-2">
+          {offers.map(r=><Button variant="unstyled" key={r.id} type="button" aria-pressed={active===r.id}
+            onClick={()=>setActive(active===r.id ? "" : r.id)}
+            className="min-h-11 rounded-full border px-4 text-sm aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+            {labels.choose} · {r.labels?.[language] ?? labels[r.origin]}
+          </Button>)}
+        </div>}
         <MenuCategoryNavigation
           firstCategoryRef={firstCategoryRef}
           categories={menuCategories}
@@ -292,6 +308,7 @@ export default function MenuSection({
         >
           {filtered.map((item, index) => (
             <MenuItemCard
+              eligible={selectedReward && menuEligibility(item, selectedReward)}
               key={item.id}
               item={item}
               language={language}

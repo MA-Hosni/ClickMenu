@@ -93,6 +93,29 @@ async function seed() {
   dish.options[0].label.en = "Olives"
   dish.options[1].label.en = "Herbs"
   tea.name.en = "Mint tea"
+  if (process.argv.includes("--caps")) {
+    dish.price = 1000
+    dish.options[0].price = 500
+  }
+  if (process.argv.includes("--large")) {
+    const maximum = process.argv.includes("--maximum")
+    const category = maximum ? "c".repeat(64) : randomUUID()
+    catalog.categories[0].id = category
+    catalog.items = Array.from({length:maximum?100:30}, (_, i) => ({
+      ...dish, category, id: maximum ? String(i).padStart(9,"p") : randomUUID(), price: 1000,
+      name: {...dish.name, en: "Shakshuka " + (i+1)},
+      options: Array.from({length:maximum?12:4}, (_, j) => ({
+        ...dish.options[0], id:maximum ? String(j).padStart(9,"o") : randomUUID(), price: 100, label: {...dish.options[0].label, en:"Extra "+(j+1)}
+      }))
+    }))
+    require("../../features/catalog/catalog-validation.ts").validateCatalog(catalog)
+  }
+  if(process.argv.includes("--visual")) {
+    const long="Café Olive · الزيتون ١٢٣ • spécialité maison"
+    dish.name.ar=long+" · "+long
+    catalog.categories[0].name.ar=long
+    catalog.settings.name+= " "+long
+  }
   const now = Date.now()
   await pool.query(
     `INSERT INTO restaurant_settings (id,mode,timezone,thresholds,assistance_policy,limits) VALUES (1,'open','Africa/Tunis','{}','{}','{}') ON CONFLICT (id) DO UPDATE SET mode='open'`
@@ -329,6 +352,10 @@ try {
   if (mode) {
     const { associationFixture } = await import("./visit-member.mjs")
     association = await associationFixture(pool,mode,key)
+    if (process.argv.includes("--rewards")) {
+      const { seedRewards } = await import("./rewards.mjs")
+      await seedRewards(pool)
+    }
   }
   stage = "application readiness"
   const baseURL = await start(url)
@@ -394,7 +421,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|accounting)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

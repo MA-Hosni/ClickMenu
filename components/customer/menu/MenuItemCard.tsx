@@ -1,5 +1,6 @@
 "use client";
 
+import { rewards } from "@/features/storefront/i18n/rewards";
 import { Button } from "@/components/ui/button";
 
 import { Plus } from "lucide-react";
@@ -11,6 +12,7 @@ import { copy } from "../../../features/storefront/i18n/copy";
 import Photo from "../shared/Photo";
 
 export default function MenuItemCard({
+  eligible,
   item,
   language,
   headingLevel,
@@ -20,6 +22,7 @@ export default function MenuItemCard({
   orderingEnabled = true,
   canInspectUnavailable = false,
 }: {
+  eligible?: "eligible" | "minimum" | "conditional";
   item: MenuItem;
   language: Language;
   headingLevel: "h2" | "h3";
@@ -53,6 +56,7 @@ export default function MenuItemCard({
           />
         </Button>
         <div className="flex flex-col min-w-0 [overflow-wrap:anywhere]">
+          {eligible && <strong className="text-sm text-primary">{rewards[language][eligible]}</strong>}
           <Heading className="font-sans font-semibold tracking-normal text-lg leading-tight rtl:leading-relaxed">
             <bdi>{pickText(item.name, language)}</bdi>
           </Heading>

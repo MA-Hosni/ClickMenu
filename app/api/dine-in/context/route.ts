@@ -27,7 +27,7 @@ export async function POST(request: Request) {
         completed !== undefined && (!marker || typeof completed !== "string" ||
           !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(completed)))
       throw new ApiError("invalid_request", 400)
-    const restart = marker ? { marker, completed, pendingHash: hashIdempotencyKey(request.headers.get("Idempotency-Key")) } : undefined
+    const restart = marker ? { marker, completed, prepare: request.headers.get("X-ClickMenu-Prepare") === "1", pendingHash: hashIdempotencyKey(request.headers.get("Idempotency-Key")) } : undefined
     const qrHash = hashTableToken(body.tableToken)
     if (!qrHash) {
       await enforceLimit(store, "contextInvalidPerIp", ip)
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
         await enforceLimit(store, "contextInvalidPerIp", ip)
       throw error
     })
-    const response = jsonResponse({ state: result.state, claim: result.claim, account: result.account, session: result.session, paid: result.paid,
+    const response = jsonResponse({ state: result.state, claim: result.claim, account: result.account, session: result.session, paid: result.paid, recoverable: result.recoverable,
       orderingEnabled: result.orderingEnabled, restart: result.restart, restarted: result.restarted, submitted: result.submitted })
     if (result.tag) response.headers.set("X-ClickMenu-Visit", result.tag)
     response.headers.set("Cache-Control", "private, no-store")

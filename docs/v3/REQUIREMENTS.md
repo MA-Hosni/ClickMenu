@@ -43,3 +43,9 @@ Owner contract for one restaurant. [Final decisions](DECISIONS.md) supersede ear
 ## Exclusions
 
 Defer email changes. No deletion UI, age management or verification, additional identity verification, reassignment, disputes, secondary redemption OTP, approval requests, queues, handshakes, redemption confirmation notifications or dedicated anti-sharing. No consent checkbox, subscription, unsubscribe or preference interface in this release. No post-payment popup, retroactive claim window or other late link. No manual cashier orders, POS, non-ClickMenu transactions, notes on customer profiles, chat, read receipts, engagement tracking, reviews, feedback, reservations, referrals, AI, wallet integrations, WhatsApp, SMS, Resend or paid messaging. No tenants, organizations, SaaS billing, microservices or separate paid infrastructure. See the [release constraints](DECISIONS.md) before enabling bulk mail.
+
+## M05 acceptance boundary
+
+A stamp completion, birthday, personal gift or campaign can grant a percentage, TND voucher, named dish, choice in one category or any one dish. Each benefit competes with tier pricing. A positive effect is required. Cover exactly one unit with its selected options, charging extras unless included. Keep the rest of a multi-unit line payable. No default birthday offer, spending floor beyond positive qualifying tender, or new tier percentage editing decision.
+
+An accepted order protects its selection through expiry and logout. A cashier may instead explicitly select another eligible benefit without the customer's phone. Reconcile the final bill across rounds, preserve original prices and prohibit double consumption. A birthday override can disable, replace or inherit. Existing grants keep their version and window.

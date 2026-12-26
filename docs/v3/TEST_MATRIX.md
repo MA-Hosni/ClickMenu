@@ -144,3 +144,21 @@ Run `npm run test:e2e:club` from a clean install with Chrome and Docker. [Club U
 | V3 U/P/B/O | Run package gates, dependency audit, cross-engine/device, shared IP and rollback exercise | Follow [V2 targets](../v2/ENGINEERING.md#budget-and-verification-targets) including 30 tables, 80 browsers, five staff, 15 min, 20 submissions, ten payment races, warm p95 reads <500 ms and writes <1 s. No duplicate or lost writes, leakage or unreconciled balances. Record cold and hosted evidence separately. |
 
 For race cases synchronize two connections at the contested lock. Assert committed row counts and financial sums from a third connection after both finish. For recovery drop the response after commit and retry the identical key, then change one field. Check storage, receipt, audit and event effects as well as visible UI. Record SHA, command, environment, failures and reruns. A focused retry does not erase a suite failure.
+
+## M05 acceptance
+
+- Exercise all 20 origin and type pairs with PostgreSQL issuance and redemption. Check single-unit option differences, caps, tiny amounts, disabled targets, retirement and preserved M04 grants.
+- Verify annual uniqueness, override precedence, local calendar boundaries and deduplicated reminder intents. Check concurrent consumption, protected expiry, rejection, cancellation, exact replay, compensation and financial conservation.
+- Use the [Windows commands](HANDOFF.md#m05-delivery-from-bcc5a0a) for customer replacement, multiple rounds, recovery and successor isolation. The 23,200 fixture nets 16,400 with the birthday dish, 19,720 at 15% after logout or zero with the 30,000 voucher. The one-stamp follow-up nets 3,570 from 4,200. Guest and unselected member controls remain 23,200.
+- Review actual EN, FR and AR wallet captures at 320 through 1440 pixels, keyboard disclosure and narrow RTL. Automated layout checks do not establish owner visual approval.
+
+- Interrupt a wallet selection with focus and visibility events. Use two same-session pages to contend for a reservation, drop an acknowledgement after commit, then explicitly reread and reload. Compare the winner with PostgreSQL.
+- Change price, options, availability, category and target IDs before and after order acceptance. A stale cart must fail without deleting its hold. Reused IDs cannot reactivate a retired grant. Accepted evidence survives changes.
+- Inject a failed close before losing a successful acknowledgement. Explicit removal nets 23,200 and unpaid records 23,200 unresolved. Both release once without consumption. Verify the three-ticket variant nets 23,200 from 27,400, and the fully discounted variant recovers its original private order without a payment.
+- Withdraw a definition during a blocked settlement, complete a previously started card, then verify the next cycle stays off. Recheck annual notice preparation after policy replacement and withdrawal.
+
+Run `npm run test:e2e:visit -- --member=automatic --rewards --record` separately with these additional flags, using only disposable fixtures.
+
+- `--voucher --lost-order --interrupt` and `--lost-order --interrupt` interrupt after rotation before body handling. Add `--barriers` for interruption before receipt delivery and between debit and local acknowledgement. Verify matching tracking, two surplus teas, an unrelated dish and a distinct successor visit. The integration suite rejects missing or unrelated proof, changed data, invalid markers, new writes and successor replay.
+- `--caps` checks two 1,000 bases with 500 extras each. Caps of 100, 500, 1,000, 1,200, 1,500 and 2,000 leave 1,000, 1,000, 1,000, 800, 500 and 500 extras payable. Check removal and narrow Arabic, French and desktop layouts.
+- `--large` reserves and replaces on 30 UUID lines with four options each. Add `--maximum` for 100 lines with twelve options each and 64-character categories. Verify 19,968 checkout bytes, 94,906 and 94,939 wallet bytes and one redemption. Unit checks exercise 131,071–131,073 bytes and inaccurate lengths.

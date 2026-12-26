@@ -10,7 +10,7 @@ const staticRoutes = new Set([
   "/api/admin/ownership/reset", "/api/admin/sessions",
   "/api/admin/sessions/revoke-all", "/api/admin/settings/ordering", "/api/admin/settlement", "/api/admin/settlement/member",
   "/api/admin/tables", "/api/admin/tables/overview", "/api/auth/login", "/api/auth/signout",
-  "/api/club/challenges", "/api/club/challenges/verify", "/api/club/session", "/api/club/logout",
+  "/api/club/challenges", "/api/club/challenges/verify", "/api/club/wallet", "/api/club/session", "/api/club/logout",
   "/api/catalog", "/api/catalog/name", "/api/dine-in/context", "/api/dine-in/orders", "/api/dine-in/session",
   "/api/health/db", "/api/health/live", "/api/me", "/api/orders", "/api/realtime/auth",
 ])

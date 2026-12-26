@@ -1,5 +1,9 @@
 # Database schema
 
+## M05 reward evidence
+
+The [M05 contract](v3/DATABASE.md#m05-implementation) extends the M04 ledger with two increments. Install all six in [release order](DEPLOYMENT_AND_RUNBOOK.md#m05-rewards) before the new readers or writers run. No production reward or birthday policy is seeded.
+
 V3-M04 adds [settlement evidence and the loyalty journal](v3/DATABASE.md#m04-implementation) in 20261225184611_settlement_loyalty after visit_members. Apply all four migrations in order before running these readers. The supplied SQL includes deferred proofs, immutable triggers and initial policy data beyond the generated snapshot. The initial policy includes permanent tiers. Its stamp goal and reward are both NULL. Enabling stamps requires a positive goal and a referenced reward with explicit positive validity. Preserve the three earlier migrations byte-for-byte. See the [release procedure](DEPLOYMENT_AND_RUNBOOK.md#m04-settlement-and-loyalty).
 
 The current schema is defined in `db/schema.ts`. Checked-in migrations and their snapshots are under `drizzle/` in timestamped directories. Apply the committed sequence with `npm run db:migrate`. PostgreSQL is accessed through Drizzle ORM using Neon by default, or the explicit local PostgreSQL driver.

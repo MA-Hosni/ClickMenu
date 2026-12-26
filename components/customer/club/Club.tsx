@@ -12,6 +12,7 @@ import RestaurantBrand from "../restaurant/RestaurantBrand"
 import { useDeadline } from "./useDeadline"
 import Auth, { type Draft } from "./Auth"
 import Deck from "./Card"
+import { Wallet } from "./Wallet"
 import { MemberSections } from "./Benefits"
 import { formatTndPrice } from "@/lib/money"
 import { request } from "./api"
@@ -48,6 +49,7 @@ function Portal({
   name,
   timeZone,
   language,
+  generation,
   profile,
   logout,
   busy,
@@ -55,6 +57,7 @@ function Portal({
   name: string
   timeZone: string
   language: Language
+  generation: string
   profile: ClubProfile
   logout: () => void
   busy: boolean
@@ -131,6 +134,7 @@ function Portal({
         { kind:"stamps", title:t.stamps, stamps:progress.stamps ?? undefined,
           rows:progress.stamps?.deficit ? [{id:"deficit",label:t.deficit,value:null}] : [] },
       ]} />}
+      <Wallet className={s.section} language={language} generation={generation} />
       <section className={s.section}>
         <h2>{t.profile}</h2>
         <div>
@@ -446,6 +450,7 @@ export default function Club({
             name={name}
             timeZone={timeZone}
             language={language}
+            generation={session.generation}
             profile={member}
             logout={logout}
             busy={busy || !!retry}

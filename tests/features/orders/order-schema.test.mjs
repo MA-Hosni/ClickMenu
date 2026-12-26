@@ -113,7 +113,9 @@ describe("normalized dine-in order schema", () => {
     const baseSql = readFileSync(migrationFiles.migrationPath, "utf8");
     const links = new URL("../../../drizzle/20261225092600_visit_members/", import.meta.url);
     const accounting = new URL("../../../drizzle/20261225184611_settlement_loyalty/", import.meta.url);
-    const migration = readFileSync(new URL("migration.sql", accounting), "utf8") + "\n" + readFileSync(new URL("migration.sql", links), "utf8") + "\n" + baseSql + "\n" + readFileSync(new URL("migration.sql", increment), "utf8");
+    const rewards = new URL("../../../drizzle/20261226103822_rewards/", import.meta.url);
+    const targets = new URL("../../../drizzle/20261226104952_reward_targets/", import.meta.url);
+    const migration = readFileSync(new URL("migration.sql", targets), "utf8") + readFileSync(new URL("migration.sql", rewards), "utf8") + readFileSync(new URL("migration.sql", accounting), "utf8") + "\n" + readFileSync(new URL("migration.sql", links), "utf8") + "\n" + baseSql + "\n" + readFileSync(new URL("migration.sql", increment), "utf8");
     const snapshot = JSON.parse(readFileSync(migrationFiles.snapshotPath, "utf8"));
     const diff = JSON.parse(readFileSync(new URL("snapshot.json", increment), "utf8"));
     assert.equal(diff.type, "diff");
@@ -166,7 +168,21 @@ describe("normalized dine-in order schema", () => {
       if (op === "alter") assert.equal(key, 'checks\u0000["public","mail_jobs","mail_recipient"]');
       else { assert.equal(op, "create"); snapshot.ddl.push(row); }
     }
-    const expectedTableNames = [...baselineNames, "visit_settlements", "settlement_lines", "tier_versions",
+    const rewardDiff = JSON.parse(readFileSync(new URL("snapshot.json", rewards), "utf8"));
+    assert.deepEqual(rewardDiff.prevIds, [closeDiff.id]);
+    for (const {op,row,key,set} of rewardDiff.deltas) {
+      if (op==="alter") {
+        assert.match(key,/issued_rewards.*(card|visit_id|generation)/);
+        assert.deepEqual(set,{notNull:false});
+      } else { assert.equal(op,"create"); snapshot.ddl.push(row); }
+    }
+    const targetDiff = JSON.parse(readFileSync(new URL("snapshot.json", targets), "utf8"));
+    assert.deepEqual(targetDiff.prevIds,[rewardDiff.id]);
+    for (const {op,row} of targetDiff.deltas) {
+      assert.equal(op,"create");
+      snapshot.ddl.push(row);
+    }
+    const expectedTableNames = [...baselineNames, "reward_targets", "reward_holds","reward_selections","reward_definitions","reward_items","birthday_policies","birthday_notices", "visit_settlements", "settlement_lines", "tier_versions",
       "reward_versions", "loyalty_policies", "club_settings", "visit_policies", "loyalty_entries",
       "issued_rewards", "reward_events", "tier_events", "mail_jobs", "member_challenges", "member_sessions", "members", "visit_members"].sort();
     const snapshotTables = snapshot.ddl.filter(({ entityType }) => entityType === "tables");
@@ -203,7 +219,7 @@ describe("normalized dine-in order schema", () => {
       const tableEnd = migration.indexOf("--> statement-breakpoint", tableStart);
       const tableSql = migration.slice(tableStart, tableEnd === -1 ? undefined : tableEnd);
       for (const { name } of config.columns)
-        assert.ok(tableSql.includes(`"${name}"`), `migration missing column ${config.name}.${name}`);
+        assert.ok(tableSql.includes(`"${name}"`) || migration.includes(`ALTER TABLE "${config.name}" ADD COLUMN "${name}" `), `migration missing column ${config.name}.${name}`);
       const alters = migration.split('ALTER TABLE "' + config.name + '" ADD CONSTRAINT ').slice(1)
         .map(sql => sql.split(";")[0]);
       for (const { name } of config.checks)

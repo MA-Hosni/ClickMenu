@@ -187,10 +187,49 @@ async function optionalStamps(pool, q, row, reverse) {
   assert.deepEqual(await totals(),{...before,spend:before.spend+1})
   assert.equal(await awards(),5)
   assert.equal((await row("SELECT count(*)::int n FROM issued_rewards WHERE member_id='off' AND reward='goal3' AND generation=1")).n,1)
+  await publish(5)
+  const next = async id => {
+    date+=86400000
+    await q(pay(id,1,new Date(date).toISOString()))
+    return (await row("SELECT stamps FROM loyalty_entries WHERE visit_id='"+id+"'")).stamps
+  }
+  await q("INSERT INTO reward_definitions VALUES ('card',true)")
+  const blocker = await pool.connect()
+  let settlement
+  try {
+    await blocker.query("BEGIN")
+    await blocker.query("UPDATE reward_definitions SET enabled=false WHERE id='card'")
+    settlement = Promise.allSettled([next("withdrawing")])
+    const until = Date.now()+10000
+    while (!(await row(`SELECT EXISTS (SELECT FROM pg_stat_activity WHERE ${blocker.processID}=ANY(pg_blocking_pids(pid))) blocked`)).blocked)
+      assert.ok(Date.now()<until,"settlement waits for definition withdrawal")
+    await blocker.query("COMMIT")
+  } finally {
+    await blocker.query("ROLLBACK")
+    blocker.release()
+    for(const result of await settlement ?? []) {
+      if(result.status==="rejected") throw result.reason
+      assert.equal(result.value,0)
+    }
+  }
+  assert.equal(await next("withdrawn"),0)
+  await q("UPDATE reward_definitions SET enabled=true WHERE id='card'")
+  assert.equal(await next("promise1"),1)
+  assert.equal(await next("promise2"),1)
+  await q("UPDATE reward_definitions SET enabled=false WHERE id='card'")
+  for(let i=3;i<=5;i++) assert.equal(await next("promise"+i),1)
+  assert.equal(await awards(),6)
+  const promised=await row("SELECT id FROM issued_rewards WHERE visit_id='promise5'")
+  await q(pay("honor",1001,new Date(date+86400000).toISOString(),{award:promised.id,discount:1000}))
+  assert.equal((await row("SELECT stamps FROM loyalty_entries WHERE visit_id='honor'")).stamps,0)
+  date+=86400000
+  assert.equal(await next("stillOff"),0)
+  await q("UPDATE reward_definitions SET enabled=true WHERE id='card'")
+  assert.equal(await next("return"),1)
   console.log("PASS optional stamps, 12 dates, concurrent spend, reversal, opening policy, frozen cycles and validity")
 }
 
-export async function checkLoyalty(config) {
+export async function checkLoyalty(config, prefix) {
   const pool = new pg.Pool(config)
   const q = sql => pool.query(sql)
   const row = async sql => (await q(sql)).rows[0]
@@ -198,7 +237,28 @@ export async function checkLoyalty(config) {
   const reverse = (id,at="2027-03-01") => q(`INSERT INTO payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
     SELECT id,id,${Date.parse(at)},device_id,'reverse-'||id,amount_millimes,'fixture' FROM payments WHERE id='${id}'`)
   try {
-    await migrate(drizzle({client:pool}), { migrationsFolder:"./drizzle", migrationsSchema:"public" })
+    const db=drizzle({client:pool})
+    if(prefix) {
+      await migrate(db,{migrationsFolder:prefix,migrationsSchema:"public"})
+      await q(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+        VALUES ('m',1,'m@test','m@test','Fixture','123','2000-01-01','en','ABCDEFGH',1);
+        INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('legacy','legacy',1,'fixed',500,7);
+        INSERT INTO loyalty_policies(id,goal,reward) VALUES ('legacy',1,'legacy');
+        INSERT INTO tier_versions(id,policy,rank,threshold,bps) SELECT 'pre'||id,'legacy',rank,threshold,bps FROM tier_versions WHERE policy='initial';
+        UPDATE club_settings SET policy='legacy',revision=revision+1`)
+      await q(sale("old",1000,"2027-01-01"))
+      const grant=await row("SELECT * FROM issued_rewards")
+      await migrate(db,{migrationsFolder:"./drizzle",migrationsSchema:"public"})
+      const {origin,starts,source,zone,birthday_year,...preserved}=await row("SELECT * FROM issued_rewards")
+      assert.deepEqual([origin,starts,source,zone,birthday_year],["stamp",null,null,null,null])
+      assert.deepEqual(preserved,grant)
+      await q(sale("later",501,"2027-01-02",{award:grant.id,discount:500}))
+      assert.equal((await row("SELECT live_award('"+grant.id+"') state")).state,"spent")
+      console.log("PASS populated M04 award preservation and subsequent redemption")
+      return
+    }
+    await migrate(db, { migrationsFolder:"./drizzle", migrationsSchema:"public" })
+    if (config.database==="birthday_test") return await checkBirthday(pool)
     if (config.database==="optional_test") return await optionalStamps(pool,q,row,reverse)
     await q(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
       VALUES ('m',1,'m@test','m@test','Fixture','123','2000-01-01','en','ABCDEFGH',1),
@@ -302,4 +362,183 @@ export async function checkLoyalty(config) {
     console.log("PASS same member race, award restoration, expiry, deficit, malformed proof and immutable evidence")
     console.log("PASS stamp cycles, frozen minimum, Tunis midnight, permanent thresholds and reversals")
   } finally { await pool.end() }
+}
+
+async function checkBirthday(pool) {
+  const q = async sql => (await pool.query(sql)).rows
+  await q(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+    VALUES ('winter',1,'w@test','w@test','Winter','123','2000-01-02','ar','ZBCDEFGH',1);
+    INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('winter','winter',1,'fixed',2000,7);
+    INSERT INTO birthday_policies(id,reward,prior,following) VALUES ('global','winter',3,5)`)
+  const prepare = date => q("SELECT prepare_birthday('winter','"+date+"'::timestamptz,'Africa/Tunis')")
+  await Promise.all([prepare("2026-12-26"),prepare("2026-12-26")])
+  await q("UPDATE birthday_policies SET prior=NULL,following=NULL,first_day='2028-01-01',last_day='2028-01-04'")
+  await Promise.all([prepare("2027-01-01"),prepare("2027-01-01")])
+  await q("UPDATE birthday_policies SET reward=NULL,first_day=NULL,last_day=NULL")
+  await prepare("2027-01-02")
+  assert.deepEqual(await q("SELECT birthday_year, starts::text, expires_at::text FROM issued_rewards"),[{
+    birthday_year:2027,starts:String(Date.parse("2026-12-29T23:00Z")),expires_at:String(Date.parse("2027-01-07T23:00Z"))
+  }])
+  assert.equal((await q("SELECT * FROM birthday_notices WHERE language='ar'")).length,3)
+  await q("UPDATE birthday_policies SET reward='winter',prior=3,following=5")
+  await q("INSERT INTO birthday_policies(id,member_id) VALUES ('winter','winter')")
+  await prepare("2028-01-02")
+  assert.equal((await q("SELECT * FROM issued_rewards")).length,1)
+  await q("DELETE FROM birthday_policies WHERE id='winter'")
+  await prepare("2027-01-02")
+  await prepare("2028-01-10")
+  assert.equal((await q("SELECT * FROM issued_rewards")).length,1)
+  await q("UPDATE members SET birthday='2000-02-29' WHERE id='winter'")
+  await prepare("2028-02-29")
+  await prepare("2029-02-28")
+  assert.equal((await q("SELECT * FROM issued_rewards")).length,3)
+  await q("INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('cash','cash',1,'fixed',1000,1)")
+  // A personal window and version override global terms only for future grants.
+  await q(`INSERT INTO birthday_policies(id,member_id,reward,first_day,last_day)
+    VALUES ('winter','winter','cash','2030-02-25','2030-03-02')`)
+  await prepare("2030-02-21")
+  await q("UPDATE birthday_policies SET reward=NULL,first_day=NULL,last_day=NULL WHERE id='winter'")
+  await prepare("2030-02-27")
+  await q("DELETE FROM birthday_policies WHERE id='winter'")
+  await prepare("2030-02-28")
+  await prepare("2030-03-01")
+  await q("UPDATE members SET birthday='2000-03-12' WHERE id='winter'")
+  await prepare("2030-03-05")
+  await q("UPDATE members SET birthday='2000-02-29' WHERE id='winter'")
+  assert.equal((await q("SELECT FROM birthday_notices n JOIN issued_rewards r ON r.id=n.award WHERE r.birthday_year=2030")).length,3)
+  assert.deepEqual(await q("SELECT reward,starts::text,expires_at::text FROM issued_rewards WHERE birthday_year=2030"),
+    [{reward:"cash", starts:String(Date.parse("2030-02-24T23:00Z")), expires_at:String(Date.parse("2030-03-02T23:00Z"))}])
+  for (const [year,prior,following] of [[2031,3,0],[2032,0,5],[2033,0,0]]) {
+    await q(`UPDATE birthday_policies SET prior=${prior},following=${following} WHERE id='global'`)
+    const day=Date.UTC(year,1,year===2032 ? 29 : 28)-3600000
+    await prepare(new Date(day).toISOString())
+    assert.deepEqual(await q("SELECT starts::text,expires_at::text FROM issued_rewards WHERE birthday_year="+year),
+      [{starts:String(day-prior*86400000),expires_at:String(day+(following+1)*86400000)}])
+  }
+  const manual="SELECT issue_gift('winter','cash','campaign','launch','2030-12-31T23:30Z','Africa/Tunis') id"
+  const [first,again]=await Promise.all([q(manual),q(manual)])
+  assert.equal(first[0].id,again[0].id)
+  assert.equal((await q("SELECT expires_at::text AS end FROM issued_rewards WHERE source='launch'"))[0].end,
+    String(Date.parse("2031-01-01T23:00Z")))
+  await q("INSERT INTO reward_definitions VALUES ('cash',false)")
+  await assert.rejects(q(manual.replace("launch","new")),{code:"23514"})
+  await q("UPDATE reward_definitions SET enabled=true")
+  const issue = "INSERT INTO issued_rewards(id,member_id,origin,source,created_at,starts,expires_at,zone,reward) VALUES ('gift','winter','manual','one',1,1,4102444800000,'Africa/Tunis','cash')"
+  await q(issue)
+  await assert.rejects(q(issue.replace("'gift'","'other'")),{code:"23505"})
+  const hold = key=>q(`INSERT INTO reward_holds(award,member_id,token,draft,created_at,lease_end)
+    VALUES ('gift','winter','${key}','{}',1,4102444800000)`)
+  const competing=await Promise.allSettled([hold("left"),hold("right")])
+  assert.equal(competing.filter(r=>r.status==="fulfilled").length,1)
+  assert.equal(competing.find(r=>r.status==="rejected").reason.code,"23505")
+  const pay=sale("present",1001,"2031-01-10",{member:"winter",award:"gift",discount:1000})
+  await assert.rejects(q(pay),/award unavailable/)
+  assert.equal((await q("SELECT * FROM payments")).length,0)
+  await q("DELETE FROM reward_holds")
+  await q(pay)
+  assert.equal((await q("SELECT spend::int FROM loyalty_entries"))[0].spend,1)
+  await q("INSERT INTO payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason) VALUES ('present','present',1936610000000,'staff','undo',1,'fixture')")
+  assert.equal((await q("SELECT live_award('gift') AS state"))[0].state,"available")
+  assert.equal((await q("SELECT sum(spend)::int total FROM loyalty_entries"))[0].total,0)
+  await q(`UPDATE restaurant_catalogs SET payload='{"items":[{"id":"dish","name":{"en":"Original"}}]}' WHERE id=1;
+    INSERT INTO reward_versions(id,definition,version,kind,target,days) VALUES ('meal','meal',1,'dish','dish',2);
+    UPDATE restaurant_catalogs SET payload='{"items":[]}' WHERE id=1;
+    UPDATE restaurant_catalogs SET payload='{"items":[{"id":"dish","name":{"en":"Replacement"}}]}' WHERE id=1`)
+  assert.deepEqual(await q("SELECT name,retired FROM reward_targets"),[{name:{en:"Original"},retired:true}])
+  await protectedSubmission(q)
+  await rewardMatrix(q)
+  console.log("PASS exclusive gift race, duplicate origin, one millime, reversal, target retirement")
+  console.log("PASS birthday annual concurrency, override, leap dates and deduplicated intent")
+}
+
+async function rewardMatrix(q) {
+  await q(`UPDATE restaurant_catalogs SET payload='{"items":[{"id":"p","name":{"en":"P"}}],"categories":[{"id":"c","name":{"en":"C"}}]}' WHERE id=1;
+    INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+      VALUES ('matrix',1,'matrix@test','matrix@test','Fixture','123','2000-01-02','en','QBCDEFGH',1)`)
+  for(const [index,kind] of ["fixed","percent","choice","dish","category"].entries()) {
+    const year=2032+index
+    const discount=[900,150,1000,1000,1000][index]
+    const dish=index>=2
+    await q(`INSERT INTO reward_versions(id,definition,version,kind,value,target,days)
+        VALUES ('${kind}','matrix',${index+1},'${kind}',${[900,1500,"null","null","null"][index]},${["null","null","null","'p'","'c'"][index]},7);
+      INSERT INTO loyalty_policies(id,goal,reward) VALUES ('${kind}',1,'${kind}');
+      INSERT INTO tier_versions(id,policy,rank,threshold,bps) SELECT id||'${kind}','${kind}',rank,threshold,bps FROM tier_versions WHERE policy='initial';
+      UPDATE club_settings SET policy='${kind}',revision=revision+1;
+      INSERT INTO birthday_policies(id,member_id,reward,prior,following) VALUES ('matrix','matrix','${kind}',0,0)
+        ON CONFLICT (id) DO UPDATE SET reward=excluded.reward;
+      SELECT prepare_birthday('matrix','${year}-01-02T02:00Z','Africa/Tunis');
+      SELECT issue_gift('matrix','${kind}','manual','${kind}','${year}-01-02T02:00Z','Africa/Tunis');
+      SELECT issue_gift('matrix','${kind}','campaign','${kind}','${year}-01-02T02:00Z','Africa/Tunis')`)
+    await q(sale("earn"+kind,1,year+"-01-02T03:00Z",{member:"matrix"}))
+    const grants=await q("SELECT id,origin FROM issued_rewards WHERE member_id='matrix' AND reward='"+kind+"'")
+    assert.deepEqual(grants.map(g=>g.origin).sort(),["birthday","campaign","manual","stamp"])
+    for(const {id:award,origin} of grants) {
+      const id=kind+origin
+      let sql=sale(id,1000,year+"-01-02T04:00Z",{member:"matrix",award,discount})
+      if(dish) sql=sql.replace("product_name_snapshot","product_id_snapshot,product_name_snapshot")
+        .replace("1,'Test'","1,'p','Test'")
+        .replace("INSERT INTO visit_settlements",`INSERT INTO reward_items VALUES ('${id}','c',1000);
+        INSERT INTO visit_settlements`)
+        .replace("line_id,quantity,unit,gross,eligible,discount,net) VALUES","line_id,quantity,unit,gross,eligible,discount,net,selected_unit) VALUES")
+        .replace(",1000,1000,1000,1000,0);",",1000,1000,1000,1000,0,1);")
+      await q(sql)
+      assert.deepEqual(await q("SELECT tender::int,discount::int,live_award(award) state FROM visit_settlements WHERE visit_id='"+id+"'"),
+        [{tender:1000-discount,discount,state:"spent"}])
+    }
+  }
+  // One Gold member can choose among four conflicting offers without losing the others.
+  await q(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('twenty','matrix',6,'fixed',20000,7);
+    INSERT INTO loyalty_policies(id,goal,reward) VALUES ('gold-choice',1,'twenty');
+    INSERT INTO tier_versions(id,policy,rank,threshold,bps) VALUES
+      ('regular-choice','gold-choice',0,0,0),('silver-choice','gold-choice',1,100,500),('gold-choice','gold-choice',2,200,1000);
+    UPDATE club_settings SET policy='gold-choice',revision=revision+1;
+    UPDATE birthday_policies SET reward='dish' WHERE id='matrix';
+    SELECT prepare_birthday('matrix','2037-01-02T02:00Z','Africa/Tunis');
+    SELECT issue_gift('matrix','percent','manual','gold','2037-01-02T02:00Z','Africa/Tunis')`)
+  await q(sale("qualify",1000,"2037-01-02T03:00Z",{member:"matrix"}))
+  const instant="2037-01-02T04:00Z"
+  assert.equal((await q("SELECT member_rank('matrix',"+Date.parse(instant)+") AS rank"))[0].rank,2)
+  const active=()=>q("SELECT reward,live_award(id) state FROM issued_rewards WHERE member_id='matrix' AND expires_at>"+Date.parse(instant)+" ORDER BY reward")
+  const offers=[{reward:"dish",state:"available"},{reward:"percent",state:"available"},{reward:"twenty",state:"available"}]
+  assert.deepEqual(await active(),offers)
+  const [{id:award}]=await q("SELECT id FROM issued_rewards WHERE member_id='matrix' AND source='gold'")
+  const choice={member:"matrix",award,discount:3480}
+  await assert.rejects(q(sale("combined",23200,instant,{...choice,tier:"gold-choice"})),{code:"23514"})
+  assert.deepEqual(await active(),offers)
+  await q(sale("oneChoice",23200,instant,choice))
+  assert.deepEqual(await active(),[offers[0],{reward:"percent",state:"spent"},offers[2]])
+  console.log("PASS Gold plus birthday dish, stamp voucher and manual percentage without stacking")
+  console.log("PASS 20 PostgreSQL grants and redemptions across five types and four origins")
+}
+
+async function protectedSubmission(q) {
+  for (const id of ["cancelled","rejected","removed","midnight"]) {
+    const bind=`INSERT INTO reward_holds(award,member_id,token,draft,created_at,lease_end)
+      VALUES ('gift','winter','${id}','{}',1,4102444800000);
+      UPDATE reward_holds SET order_id='${id}',visit_id='${id}',lease_end=NULL WHERE award='gift';`
+    const sql=sale(id,1001,"2100-01-02",id==="removed" ? {member:"winter"} : {member:"winter",award:"gift",discount:1000})
+    const at=sql.indexOf("INSERT INTO payments")
+    const ticket=sql.slice(0,at).replace("'completed'","'pending'")
+    if(id==="removed") {
+      await q(ticket+bind+"UPDATE dine_in_orders SET status='completed' WHERE id='removed';"+sql.slice(at))
+      assert.deepEqual(await q("SELECT tender::int FROM visit_settlements WHERE visit_id='removed' AND award IS NULL"),[{tender:1001}])
+      assert.equal((await q("SELECT FROM reward_selections WHERE token='removed' AND action='release'")).length,1)
+      assert.equal((await q("SELECT FROM reward_events WHERE award='gift' AND visit_id='removed' AND action='redeem'")).length,0)
+    } else if(id==="midnight") {
+      await assert.rejects(q(ticket+bind.replace("4102444800000","2")), /invalid reward hold/)
+      assert.equal((await q("SELECT * FROM reward_holds")).length,0)
+      await assert.rejects(q(sql),/award unavailable/)
+      await q(ticket+bind+"UPDATE dine_in_orders SET status='completed' WHERE id='midnight';"+sql.slice(at))
+      assert.deepEqual(await q("SELECT tender::int FROM visit_settlements WHERE visit_id='midnight'"),[{tender:1}])
+    } else {
+      await q(ticket+bind)
+      assert.deepEqual(await q("SELECT visit_id FROM reward_holds"),[{visit_id:id}])
+      await q(`UPDATE dine_in_orders SET status='${id}' WHERE id='${id}';
+        UPDATE order_item_fulfillments SET state='${id}' WHERE line_id='${id}'`)
+      assert.equal((await q("SELECT live_award('gift') AS state"))[0].state,"available")
+    }
+    assert.equal((await q("SELECT * FROM reward_holds")).length,0)
+    assert.equal((await q("SELECT * FROM reward_selections WHERE token='"+id+"'")).length,3)
+  }
+  console.log("PASS cancelled and rejected release, protected expiry and single-use evidence")
 }
