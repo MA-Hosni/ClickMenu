@@ -2,6 +2,8 @@
 
 [Pipeline configuration](../.gitlab-ci.yml) supplements [GitHub Actions](../.github/workflows/ci.yml). Follow the [dual remote workflow](DUAL_REMOTE_WORKFLOW.md). No deployment or cross-host credentials. Draft and regular MRs, default branch pushes, pushes without an MR and explicit web branch runs qualify. The workflow suppresses duplicate push pipelines for open MRs. Jobs are interruptible and cache only npm downloads by lockfile.
 
+Follow [two-stage delivery](DUAL_REMOTE_WORKFLOW.md#two-stage-delivery). Record the initial pipeline URL, ID, SHA and available status once and stop. Inspect completed jobs, both security reports and review findings only on explicit owner continuation. Corrections restart this boundary.
+
 ## Test stage
 
 - **quality** (30 min) runs Node 26 on Debian, npm ci, unchanged lockfile, typecheck, lint, all unit tests including disposable Git, synthetic production build, production audit and whitespace. Full history permits MR diff base or previous push SHA. With no previous SHA use the default branch merge base, or the parent / empty tree on main.
