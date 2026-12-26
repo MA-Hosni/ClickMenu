@@ -155,7 +155,7 @@ export function useDineInCheckout({
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
   const [context, setContext] = useState<{
     token: string; state: string; claim?: string; account?: string; visitTag?: string; session?: Awaited<ReturnType<typeof readBill>>;
-    previousClaim?: string; restart?: string; orderingEnabled?: boolean;
+    previousClaim?: string; restart?: string; recoverable?: boolean; orderingEnabled?: boolean;
   } | null>(null);
   const sequence = useRef(0);
   const page = useRef(0);
@@ -167,6 +167,7 @@ export function useDineInCheckout({
   const observed = context?.token === tableToken ? context : null;
   const storageReadGeneration = useRef(0);
   const wallet = useWallet({tableToken,account:observed?.account,claim:observed?.claim},cart,menuItems);
+  const acceptedReward = wallet.accepted;
   const activeState = state.ownerToken === tableToken ? state : emptyState(tableToken);
   const ready = activeState.ready && storefrontReady;
 
@@ -239,7 +240,7 @@ export function useDineInCheckout({
           if (response.status === 409 && version === sequence.current) page.current = 0;
           throw new Error("Context unavailable");
         }
-        const { state, claim, account, session, orderingEnabled, paid, restart: marker, restarted, submitted } = await response.json();
+        const { state, claim, account, session, orderingEnabled, paid, recoverable, restart: marker, restarted, submitted } = await response.json();
         if (version !== sequence.current) return;
         if ((paid !== undefined && typeof paid !== "boolean") ||
             (paid && (typeof marker !== "string" || !/^[a-f0-9]{64}$/.test(marker))))
@@ -277,7 +278,7 @@ export function useDineInCheckout({
         setContext(current => {
           // Focus/reconnect must not turn a stale cart into a new claim.
           const previousClaim = current?.claim ?? current?.previousClaim;
-          if (paid === true) return { token: tableToken, state: "paid", restart: marker, previousClaim };
+          if (paid === true) return { token: tableToken, state: "paid", restart: marker, recoverable: recoverable === true, previousClaim };
           if (reason !== "review" && !restart && current?.token === tableToken && previousClaim && (previousClaim !== claim || current.account !== account || current.state === "changed"))
             return { token: tableToken, state: claim ? "changed" : state, session, visitTag, previousClaim };
           return { token: tableToken, state, claim, account, session, visitTag, orderingEnabled };
@@ -512,6 +513,7 @@ export function useDineInCheckout({
       return;
     }
 
+    acceptedReward(operation.payload.hold);
     // Server acceptance is final even when local storage fails. Keep the
     // frozen operation until acknowledgement can finish the same cleanup.
     const storage = getDineInStorage();
@@ -540,7 +542,7 @@ export function useDineInCheckout({
       orderId: result.receipt.orderId, createdAt: result.receipt.createdAt,
     }).catch(() => null);
     if (history) updateOwnedState(ownerToken, current => ({ ...current, orderHistory: history }));
-  }, [applyStorageState, refreshContext, setCart, submitOperation, updateOwnedState]);
+  }, [applyStorageState, refreshContext, setCart, acceptedReward, submitOperation, updateOwnedState]);
 
   const transferredReceipt = observed?.state === "other" && observed.session && observed.visitTag &&
     observed.visitTag === activeState.releasedReceipt?.visitTag && activeState.pendingStatus === "none"
@@ -793,6 +795,7 @@ export function useDineInCheckout({
     orderAgain,
     wallet,
     paid: Boolean(observed?.restart),
+    recoverable: observed?.recoverable,
     ownership: observed?.state ?? "loading",
     orderingEnabled: observed?.orderingEnabled === true,
     tableToken,

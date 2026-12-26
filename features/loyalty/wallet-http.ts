@@ -21,8 +21,11 @@ import { upgradeStoredCatalog } from "../catalog/catalog-validation"
 import { lockSeat, observeSeat, stale } from "../orders/ownership"
 import { publicAward, reserve, wallet } from "./wallet"
 
-const reply = (body: unknown, status = 200) =>
-  jsonResponse(body, status, { "Cache-Control": "private, no-store" })
+const reply = (body: unknown, status = 200, retry?: number) =>
+  jsonResponse(body, status, {
+    "Cache-Control": "private, no-store",
+    ...(status === 429 ? { "Retry-After": String(Math.max(1, Math.ceil(retry ?? 1))) } : {}),
+  })
 
 export async function readWallet(request: Request) {
   try {
@@ -35,7 +38,7 @@ export async function readWallet(request: Request) {
     await enforceLimit(postgresRateLimitStore(), "clubSession", clientIp(request))
     const input = await readBoundedJson(request, 24000)
     if (!input || typeof input !== "object") return reply(null, 400)
-    const { generation, claim, account, previous, award, key, gross, discount, tableToken, items } =
+    const { generation, claim, account, previous, award, key, gross, discount, tableToken, items, evidence } =
       input as Record<string, unknown>
     const checkout = typeof claim === "string" && /^[a-f0-9]{64}$/.test(claim)
     if (!checkout && generation !== sessionGeneration(token)) return reply(null, 403)
@@ -74,6 +77,7 @@ export async function readWallet(request: Request) {
           await reserve(tx, member, previous, null, { key, gross, discount, account: active.account })
         } else {
           if (
+            typeof evidence !== "string" ||
             !catalog ||
             !seat ||
             !qrHash ||
@@ -96,7 +100,7 @@ export async function readWallet(request: Request) {
             member,
             previous,
             award,
-            { key, gross, discount, account: active.account },
+            { key, gross, discount, account: active.account, fingerprint: evidence },
             prepared.snapshot.items,
             menu,
             visit
@@ -115,6 +119,7 @@ export async function readWallet(request: Request) {
             key: held.draft?.key,
             gross: held.draft?.gross,
             discount: held.draft?.discount,
+            evidence: held.draft?.account === active.account ? held.draft.fingerprint : undefined,
             current: held.draft?.account === active.account,
           },
       })
@@ -124,6 +129,6 @@ export async function readWallet(request: Request) {
       if (error.code === "invalid_table_context") return reply(null, 404)
       return reply(null, error.code === "invalid_request" || error.code === "invalid_idempotency_key" ? 400 : 409)
     }
-    return reply(null, error instanceof ApiError ? error.status : 503)
+    return error instanceof ApiError ? reply(null, error.status, error.retryAfterSeconds) : reply(null, 503)
   }
 }

@@ -7,7 +7,7 @@ import type { DineInOrderItemSnapshot } from "../orders/order-domain"
 import type { NewDineInOrderItem } from "../orders/order-persistence"
 import { DineInOrderDomainError } from "../orders/order-domain"
 import { stale } from "../orders/ownership"
-import { rewardQuote, type Reward } from "./quote"
+import { cartEvidence, rewardQuote, type Reward } from "./quote"
 
 export type Award = Reward & {
   id: string
@@ -94,6 +94,7 @@ function quoteLines(items: readonly DineInOrderItemSnapshot[], menu: Menu) {
     return {
       id: JSON.stringify([i.productIdSnapshot, i.optionSnapshots.map((o) => o.id).sort()]),
       product: product.id,
+      options: i.optionSnapshots.map((o): [string, number] => [o.id, o.priceAdjustmentMillimes]),
       quantity: i.quantity,
       unit: i.unitPriceMillimes,
       category: product.category,
@@ -122,15 +123,14 @@ export async function reserve(
   const chosen = rows.find((r) => r.id === award)
   if (
     !chosen ||
-    chosen.state === "target" ||
-    (chosen !== active && chosen.state !== "available" && chosen.state !== "restored")
+    !(chosen === active ? chosen.state === "held" : chosen.state === "available" || chosen.state === "restored")
   )
     stale()
   if (!items || !menu || rows.some((r) => r.visit && r.visit === visit)) stale()
   const lines = quoteLines(items, menu)
   const bill = rewardQuote(lines, chosen, draft.key || undefined)
   if (!bill || draft.discount !== bill.discount || draft.gross !== bill.gross) stale()
-  draft.fingerprint = JSON.stringify(lines)
+  if (draft.fingerprint !== cartEvidence(lines)) stale()
   await tx.execute(sql`INSERT INTO reward_holds(award,member_id,token,draft,created_at,lease_end)
     VALUES (${chosen.id},${member},${randomUUID()},${JSON.stringify(draft)}::jsonb,${now},${now + 600000})`)
 }
@@ -174,7 +174,7 @@ export async function bindReward(
     !reward?.draft ||
     reward.state !== "held" ||
     reward.draft.account !== account ||
-    reward.draft.fingerprint !== JSON.stringify(lines)
+    reward.draft.fingerprint !== cartEvidence(lines)
   )
     reviewAgain()
   const line = items[lines.findIndex((l) => l.id === reward.draft?.key)]?.id

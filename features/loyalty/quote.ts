@@ -79,3 +79,24 @@ export function rewardQuote(items: (Line & { product: string | null; category: s
   const result = quote(items, benefit)
   return result.discount ? result : null
 }
+
+// Both sides independently construct these lines. Ordering does not change the agreement.
+export function cartEvidence(lines: (Line & {
+  product: string; category: string; options: [string, number][]
+})[]) {
+  return JSON.stringify(lines.map(({ id, product, category, quantity, unit, extras, options }) =>
+    JSON.stringify([id, product, category, quantity, unit, extras, [...options].sort()])
+  ).sort())
+}
+
+export function menuEligibility(item: {
+  id: string; category: string; available: boolean; price: number; options: { price: number }[]
+}, reward: Reward) {
+  if (!item.available || !matches({ product: item.id, category: item.category }, reward)) return
+  const qualifies = (extras: number) => rewardQuote([{
+    id: item.id, product: item.id, category: item.category, quantity: 1, unit: item.price + extras, extras
+  }], reward, item.id)
+  if (qualifies(0)) return "eligible"
+  if (reward.extras && qualifies(item.options.reduce((sum, o) => sum + o.price, 0))) return "conditional"
+  if (reward.min && item.price < reward.min) return "minimum"
+}
