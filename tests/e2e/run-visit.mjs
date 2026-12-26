@@ -31,7 +31,8 @@ const { signal } = control
 const postgres = disposablePostgres(container, signal)
 let server, browser, database, pool, ingress, realtime
 let club, association
-const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9)
+const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9) ??
+  (process.argv.includes("--accounting") ? "automatic" : undefined)
 const pressure = process.argv.includes("--pressure")
 const capacity = pressure || process.argv.includes("--capacity")
 if(mode) assert.ok(["automatic","cashier","lookup"].includes(mode) && !capacity)
