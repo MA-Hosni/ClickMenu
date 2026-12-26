@@ -37,6 +37,8 @@ Use one cohesive PR per milestone where practical. Letters below denote commit-s
 
 ### M06 · CRM and configuration · High · 3–5 days
 
+Stage 1 implementation on feat/v3-m06-club-administration. See the [handoff](HANDOFF.md) and [local checks](TEST_MATRIX.md#m06-local-verification). A covers customer reads, B covers versioned commercial terms and C covers issuance, retired-target replacement, corrections and branding. Stage 2 and owner acceptance remain open. D5 rate editing stays deferred. M07 owns scheduled delivery and M08 owns comprehensive reporting.
+
 - Depends on M01, M04–05 read and command contracts. A adds protected directory, detail, paging and email history in app/admin/, app/api/admin/, components/admin/, features/admin/ and [Club navigation](REQUIREMENTS.md#club-administration) with shared branding settings in the new club_settings singleton. B adds versioned editors, overrides, manual issue and audited adjustments via existing commands. Add measured search indexes, reuse existing activity and journal. No second CRM store.
 - Accept C1, A4–A5, B1, S3, R1 and U1 including U1c. Prove stale saves rejected and no financial rewrite. Disable mutation routes, retain read-only support and activate prior terms as a fresh revision if required.
 

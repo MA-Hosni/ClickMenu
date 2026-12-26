@@ -1,4 +1,16 @@
-# Start here | ClickMenu V3-M05
+# Start here | ClickMenu V3-M06
+
+## M06 publication checkpoint
+
+Base 8d9f00fe81dfa6264cfe7bc189deeda4abdd3573 was synchronized on both hosts. Feature branch feat/v3-m06-club-administration, application revision d30b37351f3e8db4aab332551604113072aaadc2. [Architecture](ARCHITECTURE.md#m06-club-administration), [financial and correction rules](DATABASE.md#m06-administration), [tests](TEST_MATRIX.md#m06-local-verification) and [migration seven](../DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration). No hosted changes, paid activation, real mail, association enablement or merge. Settings is the default to preserve the original QR journey. D5 existing rates remain read-only. An audited replacement applies only to permanently retired unheld non-stamp targets. Financial compensation stays under D6. No independent manual stamp or spend adjustment was defined.
+
+Windows synthetic evidence is in ClickMenu-M06-review.zip on the owner's Desktop. The 48 screenshots and ten recordings cover the working interfaces, stale edits, corrections, multilingual phones and actual voucher redemption. Source captures preceded final shared-button, filtering and preview refinements. Device, screen-reader and restaurant acceptance remain with the owner. The PostgreSQL 17 rehearsal found no generation drift and preserved populated history. The 10,000-member fixture with 100 payments returned two Arabic search pages in 33 ms. EXPLAIN ANALYZE on the spend-sorted query took 9.92 ms with 360 shared hits, sequential scans, hash joins, aggregation and a bounded sort. No extra index was justified on this fixture. Times are local observations.
+
+The clean application checkout passed typecheck, lint, 677 unit tests, health, the PostgreSQL schema suite, both Club browser suites, staff voucher redemption and production build. Across implementation the isolated integration suites, 542 checkout cases, 22 visit scenarios including successful retries, smoke checks and both dependency audits passed. The Linux interactive password bootstrap was skipped on Windows. Separate browser zoom testing remains unverified.
+
+Follow [two-stage delivery](../DUAL_REMOTE_WORKFLOW.md#two-stage-delivery). Stage 1 ends after publication and one initial status inspection. Use the delivery report for review URLs and final SHA. Do not poll. Only on explicit owner continuation, retrieve completed results for both draft heads, inspect CI, private security artifacts, Vercel and reviewer findings, reproduce confirmed defects, verify and publish authorized fixes on the same branch. Stop again on new pipelines. Suggested prompt is “Continue M06 Stage 2. Inspect all completed CI jobs, security reports and reviewer findings.” M07 and M08 remain separate.
+
+# Historical ClickMenu V3-M05
 
 ## M05 delivery from bcc5a0a
 
