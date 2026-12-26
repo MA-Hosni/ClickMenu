@@ -1,0 +1,107 @@
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
+
+stages: [test, verify]
+
+default:
+  tags: [saas-linux-small-amd64]
+  interruptible: true
+
+variables:
+  AST_ENABLE_MR_PIPELINES: "true"
+  GITLAB_ADVANCED_SAST_ENABLED: "false"
+  SAST_EXCLUDED_PATHS: "node_modules,.next,coverage,playwright-report,audit-captures,.npm"
+
+.node:
+  image: node:26-bookworm
+  rules:
+    - when: on_success
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/_cacache/]
+  before_script:
+    - test "$(node -p 'process.versions.node.split(".")[0]')" = "$(cat .nvmrc)"
+    - export npm_config_cache="$CI_PROJECT_DIR/.npm"
+    - unset DATABASE_URL DATABASE_URL_POOLED DATABASE_DRIVER PG_BIN GMAIL_USER GMAIL_APP_PASSWORD MEMBER_OTP_KEY CRON_SECRET ABLY_API_KEY VERCEL_TOKEN
+    - npm ci --prefer-offline
+    - git diff --exit-code -- package-lock.json
+
+quality:
+  timeout: 30m
+  extends: .node
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - npm run typecheck
+    - npm run lint
+    - npm test
+    - |
+      DATABASE_URL=postgres://placeholder:placeholder@127.0.0.1:5432/clickmenu \
+      DATABASE_URL_POOLED=postgres://placeholder:placeholder@127.0.0.1:5432/clickmenu \
+      TRUSTED_INGRESS_MODE=vercel TRUSTED_CLIENT_IP_HEADER=x-real-ip \
+      SITE_URL=https://example.invalid SECURITY_HEADERS_CSP_MODE=report-only npm run build
+    - npm audit --omit=dev
+    - |
+      git diff --check
+      base="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
+      if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ]; then
+        if [ "$CI_COMMIT_BRANCH" != "$CI_DEFAULT_BRANCH" ]; then
+          git fetch --no-tags origin "refs/heads/$CI_DEFAULT_BRANCH"
+          base=$(git merge-base FETCH_HEAD HEAD)
+        elif git rev-parse --verify --quiet HEAD^ >/dev/null; then
+          base=$(git rev-parse HEAD^)
+        else
+          base=$(git hash-object -t tree -w --stdin </dev/null)
+        fi
+      fi
+      git diff --check "$base" HEAD
+
+postgres-integration:
+  extends: .node
+  timeout: 40m
+  variables:
+    CLICKMENU_TEST_CHROME: "1"
+  script:
+    - bash scripts/gitlab-postgres.sh
+
+# The workflow already selects one pipeline. Include manual branch runs as well.
+semgrep-sast:
+  timeout: 15m
+  rules:
+    - when: on_success
+  allow_failure: false
+  artifacts:
+    expire_in: 3 days
+    access: developer
+    paths: [gl-sast-report.json]
+
+secret_detection:
+  timeout: 10m
+  rules:
+    - when: on_success
+  allow_failure: false
+  artifacts:
+    expire_in: 3 days
+    access: developer
+    paths: [gl-secret-detection-report.json]
+
+security-reports:
+  stage: verify
+  image: node:26-bookworm-slim
+  rules:
+    - when: on_success
+  needs: [semgrep-sast, secret_detection]
+  timeout: 5m
+  script:
+    - node scripts/security-reports.mjs
