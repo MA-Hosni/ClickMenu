@@ -53,8 +53,10 @@ export async function prepareBirthdays() {
     )
     const { rows } = await tx.execute<
       Record<string, unknown>
-    >(sql`with candidates as materialized(
- select id from members order by id limit 250 offset ${cursor.count} for no key update)
+    >(sql`with page as materialized(
+ select id from members order by id limit 250 offset ${cursor.count}),
+ candidates as materialized(
+ select m.id from members m join page using(id) order by m.id for no key update of m)
  select prepare_birthday(id,statement_timestamp(),${zone}) from candidates`)
     await tx.execute<Record<string, unknown>>(
       sql`update rate_limits set count=${rows.length < 250 ? 0 : cursor.count + 250},window_start=${Date.now()} where key=${key}`
@@ -327,7 +329,10 @@ export async function runMail(limit = 5) {
   return { enabled: true, processed }
 }
 export async function maintenance() {
-  if (!allowed(false)) return { enabled: false }
+  if (!allowed(false)) {
+    await cleanupArtwork()
+    return { enabled: false }
+  }
   await prepareBirthdays()
   const result = await runMail()
   await cleanupArtwork()

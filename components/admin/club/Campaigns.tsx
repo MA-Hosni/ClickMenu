@@ -67,6 +67,7 @@ type Props = {
   data: ClubData
   dirty: RefObject<Set<HTMLFormElement>>
   pendingRef: RefObject<boolean>
+  unresolvedRef: RefObject<boolean>
   expire: () => void
 }
 type RequestData = Record<string, unknown>
@@ -157,7 +158,7 @@ function CampaignRows({
     )
   })
 }
-export default function Campaigns({ data, dirty, pendingRef, expire }: Props) {
+export default function Campaigns({ data, dirty, pendingRef, unresolvedRef, expire }: Props) {
   const { uiLanguage: l } = useAdmin()
   const w = campaignLabel(l),
     a = useMemo(() => dictionary(l), [l])
@@ -174,7 +175,11 @@ export default function Campaigns({ data, dirty, pendingRef, expire }: Props) {
   const [notice, say] = useState("")
   const [test, setTest] = useState("")
   const [local, setLocal] = useState("")
-  const [uncertain, hold] = useState<{ body: RequestData; key: string }>()
+  const [uncertain, setUncertain] = useState<{ body: RequestData; key: string }>()
+  function hold(request: typeof uncertain) {
+    unresolvedRef.current = !!request
+    setUncertain(request)
+  }
   const form = useRef<HTMLFormElement>(null)
   const [preview, setPreview] = useState<{
     draft: Draft

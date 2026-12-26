@@ -256,9 +256,15 @@ export async function checkCampaigns(query, cookie, reward, key) {
       "update mail_jobs set status='skipped' where purpose in ('tier','stamp','birthday','gift') and status='queued'"
     )
     assert.equal((await runMail()).processed, 0)
+    // Owner exclusion after freeze, before resume. The worker must never
+    // reserve capacity or issue a grant for this stopped recipient.
+    assert.equal((await query(
+      "update mail_jobs set status='skipped',updated_at=greatest(created_at,$3),due=0 where campaign=$1 and member_id=$2 and status='queued'",
+      [id, "crm6", Date.now()]
+    )).rowCount, 1)
     await call("resume", { id, revision: 4 })
     await query(
-      "update mail_jobs set due=due+86400000 where purpose='campaign' and member_id<>'crm1'"
+      "update mail_jobs set due=due+86400000 where purpose='campaign' and member_id<>'crm1' and status='queued'"
     )
     sink.replies.push(450)
     await Promise.all([runMail(1), runMail(1)])
@@ -271,6 +277,10 @@ export async function checkCampaigns(query, cookie, reward, key) {
         )
       ).rows[0]
     assert.equal((await status()).status, "queued")
+    assert.equal((await query(
+      "select from mail_jobs where campaign=$1 and member_id='crm6' and status='skipped' and attempts=0",
+      [id]
+    )).rowCount, 1)
     assert.equal((await get(id)).issued, 1)
     assert.equal((await runMail(1)).processed, 0)
     await query(

@@ -48,13 +48,30 @@ export async function putImageObject(
 
 export async function getImageObject(
   key: string,
+  signal?: AbortSignal,
 ): Promise<Uint8Array<ArrayBuffer> | null> {
   try {
     const response = await getClient().send(
       new GetObjectCommand({ Bucket: BUCKET, Key: key }),
+      { abortSignal: signal },
     );
     if (!response.Body) return null;
-    const received = await response.Body.transformToByteArray();
+    const body = response.Body;
+    // SDK request cancellation alone may stop at response headers.
+    const cancel = () => {
+      if ("destroy" in body) body.destroy(new Error("Image read timed out"));
+    };
+    signal?.addEventListener("abort", cancel, { once: true });
+    let received;
+    try {
+      if (signal?.aborted) {
+        if ("destroy" in body) body.destroy();
+        signal.throwIfAborted();
+      }
+      received = await body.transformToByteArray();
+    } finally {
+      signal?.removeEventListener("abort", cancel);
+    }
     const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(received.byteLength);
     bytes.set(received);
     return bytes;

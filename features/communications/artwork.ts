@@ -61,7 +61,7 @@ export async function upload(
 export async function artwork(id: string | null) {
   if (!id) return
   try {
-    const bytes = await getImageObject(key(id))
+    const bytes = await getImageObject(key(id), AbortSignal.timeout(3000))
     if (bytes && bytes.length <= 900000) return Buffer.from(bytes)
   } catch {
     /* Content and reward remain readable when storage is down. */

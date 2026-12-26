@@ -158,7 +158,7 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
     ],
   ]) {
     await p
-      .getByRole("button", { name: new RegExp("^" + k) })
+      .getByRole("button", { name: { EN: /^EN/, FR: /^FR/, AR: /^AR/ }[k] })
       .first()
       .click()
     await input("subject").fill(title)
@@ -254,6 +254,16 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
     assert.equal(r.status, 200)
   }
   await invoke()
+  const lock = await pool.connect()
+  try {
+    await pool.query("update rate_limits set count=1 where key='club:birthday:page'")
+    await lock.query("begin")
+    await lock.query("select id from members order by id limit 1 for update")
+    await invoke()
+  } finally {
+    await lock.query("rollback")
+    lock.release()
+  }
   assert.equal(
     (await pool.query("select from issued_rewards where origin='campaign'"))
       .rowCount,
@@ -286,6 +296,9 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   await shown("Draft saved")
   await preview()
   await click("Send now")
+  await expect(button("Retry original request")).toBeVisible()
+  await click("Customers")
+  await expect(button("Campaigns")).toHaveAttribute("aria-current", "page")
   await click("Retry original request")
   await shown("Ready for processing")
   assert.equal(publications.length, 2)
