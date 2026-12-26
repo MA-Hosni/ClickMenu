@@ -37,12 +37,14 @@ Use one cohesive PR per milestone where practical. Letters below denote commit-s
 
 ### M06 · CRM and configuration · High · 3–5 days
 
-Stage 1 implementation on feat/v3-m06-club-administration. See the [handoff](HANDOFF.md) and [local checks](TEST_MATRIX.md#m06-local-verification). A covers customer reads, B covers versioned commercial terms and C covers issuance, retired-target replacement, corrections and branding. Stage 2 and owner acceptance remain open. D5 rate editing stays deferred. M07 owns scheduled delivery and M08 owns comprehensive reporting.
+Merged on main at df65afa. See the [handoff](HANDOFF.md) and [local checks](TEST_MATRIX.md#m06-local-verification). A covers customer reads, B covers versioned commercial terms and C covers issuance, retired-target replacement, corrections and branding. D5 rate editing stays deferred. M07 owns scheduled delivery and M08 owns comprehensive reporting.
 
 - Depends on M01, M04–05 read and command contracts. A adds protected directory, detail, paging and email history in app/admin/, app/api/admin/, components/admin/, features/admin/ and [Club navigation](REQUIREMENTS.md#club-administration) with shared branding settings in the new club_settings singleton. B adds versioned editors, overrides, manual issue and audited adjustments via existing commands. Add measured search indexes, reuse existing activity and journal. No second CRM store.
 - Accept C1, A4–A5, B1, S3, R1 and U1 including U1c. Prove stale saves rejected and no financial rewrite. Disable mutation routes, retain read-only support and activate prior terms as a fresh revision if required.
 
 ### M07 · Messaging and campaign execution · High · 2–4 days
+
+Stage 1 on feat/v3-m07-communications-campaigns covers A and B. See [verification](TEST_MATRIX.md#m07-local-verification). Remote inspection follows owner continuation. Scheduling, Gmail smoke, commercial authorization and deployment remain separate.
 
 - Requires M01 adapter, M05 grants, D8 and verified cadence. A extends features/communications/ with localized templates, mail budget, bounded worker and protected scheduled route. B adds campaigns, recipient keys, artwork lifecycle, targeting, preview, tests, scheduling and results in app/admin/, components/admin/ and features/admin/. Review deployment schedule separately before enabling.
 - Accept E1–E4, B2, U1 and C1. Demonstrate starvation protection and unknown acceptance recovery. Pause bulk claims and schedules independently, preserve OTP path, sent records and issued awards. Reconcile leases before resuming.

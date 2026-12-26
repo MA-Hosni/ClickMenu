@@ -1,4 +1,12 @@
-# Start here | ClickMenu V3-M06
+# Start here | ClickMenu V3-M07
+
+M06 merged at df65afa207c467bd81d56de39491786b78576005. Its migration is installed per owner. Work continues on feat/v3-m07-communications-campaigns from synchronized main. Earlier M06 instructions below are historical.
+
+M07-A adds [bounded notification delivery](ARCHITECTURE.md#m07-delivery-and-campaigns). M07-B adds the protected campaign editor, frozen recipients, private artwork, tests, scheduling and results. [Migration eight](DATABASE.md#m07-communications) is local only. Keep notifications, marketing and the new schedule off. Check [operating limits](../DEPLOYMENT_AND_RUNBOOK.md#m07-communications) and [verification](TEST_MATRIX.md#m07-local-verification). D5 remains deferred. M08 and M09 are separate.
+
+After Stage 1 use the delivery report for draft links, evidence and exact head. On explicit continuation inspect both draft heads, CI, Vercel, all five security reports, mandatory enforcement, native comparison and reviewer findings. Compare against the owner baseline of 45 Semgrep, 15 Advanced, eight dependency, zero secret findings and zero mandatory blockers. Reproduce material findings, correct on this branch and stop after one initial inspection on any new publication. Owner alone merges.
+
+## Historical M06 notes
 
 ## M06 Stage 2 review of 8768e03
 
