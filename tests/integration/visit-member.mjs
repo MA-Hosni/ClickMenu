@@ -1,6 +1,37 @@
 import assert from "node:assert/strict"
+import { mock } from "node:test"
 import { createRequire } from "node:module"
 const load = createRequire(import.meta.url)
+
+async function checkWalletLimit(query, post, bearer) {
+  const { readWallet } = load("../../features/loyalty/wallet-http.ts")
+  const { clubHandler } = load("../../features/members/http.ts")
+  const { sessionGeneration } = load("../../features/members/security.ts")
+  const cookie = "__Host-cm-member=" + bearer
+  const wallet = () => post(readWallet, { generation: sessionGeneration(bearer) }, cookie)
+  const session = () => clubHandler("session", () => {})(new Request("https://localhost/api/club/session", {
+    headers: { cookie, "x-test-ip": "192.0.2.44" },
+  }))
+  const fixed = Date.now()
+  const clock = mock.method(Date, "now", () => fixed)
+  try {
+    assert.equal((await session()).status, 200)
+    await query("UPDATE rate_limits SET count=899 WHERE key LIKE 'clubSession:%'")
+    assert.equal((await wallet()).status, 200)
+    await query("UPDATE rate_limits SET count=900 WHERE key LIKE 'clubWallet:%'")
+    const throttled = await wallet()
+    assert.equal(throttled.status, 429)
+    assert.equal(throttled.headers.get("retry-after"), String(Math.ceil((60000 - fixed % 60000) / 1000)))
+    const last = await session()
+    assert.equal(last.status, 200)
+    assert.equal((await last.json()).member.email, "a@example.test")
+    assert.equal((await session()).status, 429)
+    console.log("PASS independent wallet and session saturation on a shared IP")
+  } finally {
+    clock.mock.restore()
+    await query("DELETE FROM rate_limits WHERE key LIKE 'clubWallet:%' OR key LIKE 'clubSession:%'")
+  }
+}
 
 async function effects(query, visitId) {
   const rows = async (sql) => (await query(sql, [visitId])).rows
@@ -79,6 +110,7 @@ export async function checkMemberRaces({
   )
   process.env.CLICKMENU_TEST_ASSOCIATION = "1"
   try {
+    await checkWalletLimit(query, post, bearer)
     // Exercise durable invalidation without dispatching to an external provider.
     next.after = () => {}
     process.env.REALTIME_ENABLED = "true"
