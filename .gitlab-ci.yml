@@ -49,8 +49,8 @@ quality:
     - npm run lint
     - npm test
     - |
-      DATABASE_URL=postgres://placeholder:placeholder@127.0.0.1:5432/clickmenu \
-      DATABASE_URL_POOLED=postgres://placeholder:placeholder@127.0.0.1:5432/clickmenu \
+      DATABASE_URL=postgres://127.0.0.1:5432/clickmenu \
+      DATABASE_URL_POOLED=postgres://127.0.0.1:5432/clickmenu \
       TRUSTED_INGRESS_MODE=vercel TRUSTED_CLIENT_IP_HEADER=x-real-ip \
       SITE_URL=https://example.invalid SECURITY_HEADERS_CSP_MODE=report-only npm run build
     - npm audit --omit=dev

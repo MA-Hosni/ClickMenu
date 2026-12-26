@@ -14,6 +14,8 @@ google-chrome --version
 
 export DOCKER_HOST=unix:///tmp/clickmenu-docker.sock
 unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH
+# The hosted runner can supply DOCKER_DRIVER=overlay2, overriding daemon flags.
+export DOCKER_DRIVER=vfs
 dockerd --host="$DOCKER_HOST" --storage-driver=vfs --log-level=error &
 daemon=$!
 trap 'kill "$daemon" 2>/dev/null || true; wait "$daemon" || true' EXIT

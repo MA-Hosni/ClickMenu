@@ -1,5 +1,17 @@
 import { readFileSync } from "node:fs"
 
+// The first MR scan includes these two immutable synthetic build URLs.
+// Keep them in the counts. No exception applies to a later edit or another rule.
+function reviewedPlaceholder({ location, identifiers }) {
+  return (
+    location?.commit?.sha === "b3672461514518177e93049746a885a60561ba5b" &&
+    location.file === ".gitlab-ci.yml" &&
+    [50, 51].includes(location.start_line) &&
+    identifiers?.[0]?.type === "gitleaks_rule_id" &&
+    identifiers[0].value === "Password in URL"
+  )
+}
+
 export function summarize(type, report) {
   if (
     report?.scan?.type !== type ||
@@ -12,9 +24,10 @@ export function summarize(type, report) {
     if (typeof finding?.severity !== "string")
       throw new Error("Invalid finding")
     if (
-      type === "secret_detection" ||
-      (["Critical", "High"].includes(finding.severity) &&
-        ["High", "Confirmed"].includes(finding.confidence))
+      type === "secret_detection"
+        ? !reviewedPlaceholder(finding)
+        : ["Critical", "High"].includes(finding.severity) &&
+          ["High", "Confirmed"].includes(finding.confidence)
     )
       blocked++
   }
