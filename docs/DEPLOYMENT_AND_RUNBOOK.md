@@ -15,9 +15,15 @@ npm run test:e2e:visit
 npm run test:e2e:visit -- --member=automatic
 npm run test:e2e:visit -- --member=automatic --stamps
 npm run test:e2e:visit -- --member=automatic --accounting
+npm run test:e2e:visit -- --accounting --record
+npm run test:e2e:visit -- --member=automatic --accounting --tier-only --record
 npm run test:e2e:visit -- --member=cashier --disable-after-link
 npm run test:e2e:visit -- --member=lookup
 ```
+
+On an installed M04 target the guard requires the public table_visits.opening_policy trigger to call public.pin_visit_policy() after every inserted row. A refusal stops migration. Inspect the binding against the reviewed SQL before resuming. Repeating the migration cannot repair drift.
+
+Accounting defaults to the automatic association fixture. Recordings close contexts before exporting customer.webm and staff.webm under the printed capture directory. An export error fails the run. Preserve the affected raw file. The --tier-only fixture exercises Silver, Gold and reversal without stamp terms.
 
 The automatic journey runs with stamps off unless a fixture is selected. `--stamps` supplies a synthetic five-stamp fixed voucher valid for seven local dates. The accounting fixture uses Silver at 150 TND and synthetic Gold at 169 TND with a 100% discount. These are disposable acceptance terms. No test switch belongs on Vercel.
 
