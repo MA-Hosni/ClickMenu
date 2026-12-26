@@ -22,7 +22,9 @@ variables:
   GITLAB_ADVANCED_SAST_ENABLED: "false"
   SAST_EXCLUDED_PATHS: "node_modules,.next,coverage,playwright-report,audit-captures,.npm"
 
+# Start independently of any namespace profile jobs and their artifacts.
 .node:
+  needs: []
   image: node:26-bookworm
   rules:
     - when: on_success
@@ -75,8 +77,13 @@ postgres-integration:
   script:
     - bash scripts/gitlab-postgres.sh
 
-# The workflow already selects one pipeline. Include manual branch runs as well.
+# Keep the template on the Free path even under a namespace trial.
+gitlab-advanced-sast:
+  rules:
+    - when: never
+
 semgrep-sast:
+  needs: []
   timeout: 15m
   rules:
     - when: on_success
@@ -87,6 +94,7 @@ semgrep-sast:
     paths: [gl-sast-report.json]
 
 secret_detection:
+  needs: []
   timeout: 10m
   rules:
     - when: on_success
