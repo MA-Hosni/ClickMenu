@@ -1,5 +1,7 @@
 # Start here | ClickMenu V3-M04
 
+Infrastructure follow-up to `2041b81` preserves the application and migrations. Keep [GitHub #96](https://github.com/MA-Hosni/ClickMenu/pull/96) and [GitLab !96](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/96) in draft. Follow the [publication workflow](../DUAL_REMOTE_WORKFLOW.md) and verify [GitLab jobs and reports](../GITLAB_CI.md) against the current SHA. Earlier M04 evidence below applies to its original revision.
+
 ## Settlement accounting, loyalty earning and permanent tiers
 
 The owner merged #95. [Draft #96](https://github.com/MA-Hosni/ClickMenu/pull/96) starts at 6bc6b4f on feat/v3-m04-settlement-loyalty. M04-A introduces the fourth migration, deterministic quotes, immutable gross and net evidence and protected History. M04-B adds the member journal, versioned card cycles, grant origins, rank and compensation. M04-C connects the existing staff command and encrypted retry, optional tier choice and private Club progress.

@@ -1,5 +1,7 @@
 # ClickMenu
 
+See the [dual remote workflow](docs/DUAL_REMOTE_WORKFLOW.md) and [GitLab verification](docs/GITLAB_CI.md) before publishing.
+
 ClickMenu is a restaurant menu and QR based dine-in ordering application. Public visitors can browse the menu; ordering is available only through a valid active table QR link and remains disabled server-side unless explicitly enabled.
 
 ## Features

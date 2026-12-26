@@ -1,0 +1,52 @@
+# One history on two hosts
+
+GitHub is authoritative for pulls, owner merges, CodeRabbit and Vercel. GitLab project 90755032 adds review and [CI](GITLAB_CI.md). No automatic mirroring or second deployment. Run these PowerShell commands from the checkout with Git and Node 26. Authenticate independently through Git Credential Manager on each host. Never put credentials in URLs or CI.
+
+## New checkout
+
+```powershell
+git clone https://github.com/MA-Hosni/ClickMenu.git
+Set-Location ClickMenu
+git remote -v
+git remote add gitlab https://gitlab.com/clickmenu-group/ClickMenu.git
+npm run git:fetch
+npm run git:status
+```
+
+For existing clones skip clone and add only a missing remote. Check origin against the clone URL. Stop on unexpected destinations, including push overrides. The helper checks the exact HTTPS URLs. Keep one upstream on origin. The commands become available on main after the owner merges this change.
+
+## Daily feature work
+
+```powershell
+npm run git:fetch
+git switch feat/v3-m04-settlement-loyalty
+npm run git:status
+npm run git:sync
+# Review, test and commit the intended changes locally.
+npm run git:push
+npm run git:status
+```
+
+Fetch refreshes both tracking namespaces without touching files. Status also fetches and compares local and remote commits. Sync fast-forwards a clean checkout from GitHub and can push that GitHub tip to a lagging GitLab. Local commits ahead stay local until push. Use `npm run git:push -- --publish` only for deliberate first publication, including a missing GitLab branch after a partial first push. Check both review heads, GitHub checks, Vercel and GitLab jobs and reports for that SHA.
+
+## Recovery
+
+Two pushes cannot be atomic. If GitHub fails, GitLab is untouched. On any uncertain outcome rerun status. Preserve successful updates. Correct connectivity or permissions and retry the same command with the same HEAD. If GitHub already has the intended commit, sync can catch up an existing GitLab branch. For a missing GitHub branch with GitLab history, local divergence or unique GitLab commits, stop and review with the owner.
+
+```powershell
+$b = git branch --show-current
+git log --graph --left-right --oneline "origin/$b...gitlab/$b"
+git log --graph --left-right --oneline "origin/$b...HEAD"
+```
+
+Preserve both histories for review on GitHub. Never force, reset, blindly pull twice or merge independently on GitLab.
+
+## After the owner merges on GitHub
+
+```powershell
+git switch main
+npm run git:sync-main
+npm run git:status
+```
+
+This checks ancestry, fast-forwards local main and copies the exact GitHub main commit to GitLab. Even after a squash, never recreate the squash or push the feature tip to main. If protected, an owner already permitted to push must run the same command. If nobody is permitted, report the block and retain protection. After verifying identical main SHAs, close any redundant open GitLab MR without merging and link the GitHub merge.

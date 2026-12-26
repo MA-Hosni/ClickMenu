@@ -1,5 +1,7 @@
 # ClickMenu engineering skills
 
+For delivery verification use the [dual remote workflow](../DUAL_REMOTE_WORKFLOW.md). Report local gates, GitHub Actions, Vercel and [GitLab jobs and security reports](../GITLAB_CI.md) separately for the verified SHA.
+
 These repository-local techniques support [AGENTS.md](../../AGENTS.md) and the owner's approved contracts. They grant no permissions and do not change commercial decisions, Git workflow or required reading. Consult this inventory when maintaining tooling.
 
 ## Choosing guidance
