@@ -39,6 +39,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
 export const LIMITS = {
+  clubAdmin: { limit: 180, windowMs: MINUTE, message: "rate_limited" },
   cashierMember: { limit: 30, windowMs: MINUTE, message: "rate_limited" },
   clubIngress: { limit: 1800, windowMs: 10 * MINUTE, message: "rate_limited" },
   clubSession: { limit: 900, windowMs: MINUTE, message: "rate_limited" },

@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
 
 // Synthetic raw close. One statement batch lets the deferred triggers see every write.
-function sale(id, gross, instant, { zone="Africa/Tunis", member="m", discount=0, award=null, tier=null }={}) {
+export function sale(id, gross, instant, { zone="Africa/Tunis", member="m", discount=0, award=null, tier=null }={}) {
   const at = Date.parse(instant)
   const net = gross-discount
   const ref = x => x ? "'"+x+"'" : "NULL"

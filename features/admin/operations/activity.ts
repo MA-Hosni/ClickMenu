@@ -5,7 +5,7 @@ import type { DatabaseTransaction } from "../../../db/transaction"
 
 type Activity = Pick<
   typeof activityEvents.$inferInsert,
-  "actorKind" | "deviceRef" | "action" | "targetKind" | "targetId" | "outcome" | "reason" | "commandId"
+  "actorKind" | "deviceRef" | "action" | "targetKind" | "targetId" | "outcome" | "reason" | "commandId" | "clubChange"
 >
 
 export async function recordActivity(tx: DatabaseTransaction, event: Activity) {
@@ -20,6 +20,7 @@ export async function recordActivity(tx: DatabaseTransaction, event: Activity) {
     targetId,
     outcome,
     reason,
+    clubChange: event.clubChange,
     commandId,
   })
 }

@@ -1,0 +1,223 @@
+import assert from "node:assert/strict"
+import { createRequire } from "node:module"
+import { randomBytes } from "node:crypto"
+import { sale } from "./loyalty.mjs"
+const load = createRequire(import.meta.url)
+export async function checkAdministration(query, cookie) {
+  const { readClub, customers } = load("../../features/admin/club/read.ts")
+  const { change } = load("../../features/admin/club/write.ts")
+  const read = (section, params = {}) => readClub(cookie, { section, ...params })
+  await assert.rejects(readClub(null, { section: "customers" }), { status: 401 })
+  await query(`insert into members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+ select 'crm'||i,1,'crm+'||i||'@test','crm+'||i||'@test','ليلى','123','2000-02-29','ar','ZZZ'||translate(lpad(i::text,5,'0'),'01','AB'),1 from generate_series(1,10000)i`)
+  for (let i = 0; i < 10; i++) {
+    await query(
+      Array.from({ length: 10 }, (_, j) =>
+        sale("history" + i + "-" + j, 23000, "2026-01-01T12:00:00Z", {
+          member: "crm" + (100 + i * 10 + j),
+        })
+      ).join("\n")
+    )
+  }
+  await query("analyze members; analyze visit_settlements; analyze loyalty_entries")
+  const { sql } = load("drizzle-orm")
+  const { withDatabaseTransaction } = load("../../db/transaction.ts")
+  await withDatabaseTransaction(async (tx) => {
+    await customers(
+      {
+        async execute(statement) {
+          const { rows } = await tx.execute(sql`explain (analyze,buffers,format json) ${statement}`)
+          const report = rows[0]["QUERY PLAN"][0]
+          const scans = new Set()
+          function collect(plan) {
+            scans.add(plan["Node Type"])
+            for (const sub of plan.Plans ?? []) collect(sub)
+          }
+          collect(report.Plan)
+          console.log(
+            "CRM plan",
+            report["Execution Time"],
+            report.Plan["Shared Hit Blocks"],
+            [...scans].join(",")
+          )
+          return { rows: [] }
+        },
+      },
+      { q: "ليلى", sort: "spend" },
+      null,
+      "Africa/Tunis"
+    )
+  })
+  const start = performance.now()
+  const first = await read("customers", { q: "ليلى" })
+  const second = await read("customers", { q: "ليلى", cursor: first.next })
+  assert.equal(
+    new Set([...first.people.slice(0, 20), ...second.people.slice(0, 20)].map((x) => x.id)).size,
+    40
+  )
+  console.log("CRM 10k two pages ms", Math.round(performance.now() - start))
+  await assert.rejects(read("customers", { q: "changed", cursor: first.next }), { status: 400 })
+  for (const sort of ["name", "spend"]) {
+    const filter = { sort, spend: "20", month: "2", q: "crm+" }
+    const a = await read("customers", filter)
+    const b = await read("customers", { ...filter, cursor: a.next })
+    assert.equal(new Set([...a.people, ...b.people].map((p) => p.id)).size, 40)
+  }
+  const {
+    rows: [{ revision: catalog }],
+  } = await query("select revision from restaurant_catalogs")
+  const key = () => randomBytes(32).toString("base64url")
+  const save = (action, revision, data, k = key()) =>
+    change(cookie, k, { action, confirm: true, revision, catalog, ...data })
+  const names = { en: "Treat", fr: "Cadeau", ar: "هدية" }
+  const voucher = {
+    kind: "fixed",
+    value: "10",
+    days: "14",
+    minimum: "0",
+    enabled: true,
+    names,
+    description: names,
+  }
+  const race = await Promise.allSettled([
+    save("reward", first.config.revision, voucher),
+    save("reward", first.config.revision, voucher),
+  ])
+  if (race.every((r) => r.status === "rejected")) throw race[0].reason
+  assert.equal(race.filter((r) => r.status === "fulfilled").length, 1)
+  const { config, offers } = await read("rewards")
+  const reward = offers.find((v) => v.labels?.en === "Treat").id
+  const stamp = (goal) => ({ enabled: true, goal, reward, minimum: "0.001", daily: "1" })
+  const { revision } = await save("stamps", config.revision, stamp("3"))
+  const member = "crm1"
+  const purchase = (i) => query(sale("crm-sale" + i, 1000, "2026-03-0" + i + "T10:00:00Z", { member }))
+  await purchase(1)
+  await purchase(2)
+  const next = await save("stamps", revision, stamp("8"))
+  const before = await read("visits", { member })
+  assert.equal(before.detail.card.goal, 3)
+  assert.equal(before.detail.card.credits, 2)
+  assert.equal(before.detail.visits.length, 2)
+  assert.equal(before.people[0].spend, "2000")
+  await purchase(3)
+  assert.equal((await read("visits", { member })).detail.card.goal, 8)
+  const k = key(),
+    cmd = { member, reward, memberRevision: "1" }
+  await save("gift", next.revision, cmd, k)
+  await save("gift", next.revision, cmd, k)
+  await assert.rejects(save("gift", next.revision, { ...cmd, member: "crm2" }, k), { status: 409 })
+  const correction = {
+    member,
+    memberRevision: "2",
+    birthday: "2004-02-29",
+    reason: "Calendar correction",
+  }
+  const retry = key()
+  await save("correct", next.revision, correction, retry)
+  await save("correct", next.revision, correction, retry)
+  await assert.rejects(save("correct", next.revision, correction), { status: 409 })
+  const after = await read("history", { member })
+  assert.equal(after.grants.filter((g) => g.origin === "manual").length, 1)
+  assert.equal(after.grants.filter((g) => g.origin === "stamp").length, 1)
+  assert.equal(after.people[0].spend, "3000")
+  assert.equal((await query("select * from activity_events where action='club.correct'")).rowCount, 1)
+  const corrected = await read("birthday", { member })
+  assert.equal(corrected.detail.corrections[0].before, "2000-02-29")
+  assert.equal(corrected.detail.corrections[0].after, "2004-02-29")
+  const disabled = await save("stamps", next.revision, { enabled: false })
+  await purchase(4)
+  const without = await read("summary", { member })
+  assert.equal(without.detail.card, undefined)
+  assert.equal(without.people[0].spend, "4000")
+  const tiers = without.tiers.map((t) => ({
+    rank: t.rank,
+    names,
+    benefits: names,
+    material: "ivory",
+    color: "",
+    rate: String(t.bps / 100),
+    threshold: String(Number(t.threshold) / 1000),
+  }))
+  tiers.push({ ...tiers[0], threshold: "700", rate: "14", rank: tiers.length })
+  await assert.rejects(
+    save("tiers", disabled.revision, {
+      tiers: tiers.map((t, i) => (i === 1 ? { ...t, rate: "99" } : t)),
+    }),
+    { status: 400 }
+  )
+  const published = await save("tiers", disabled.revision, { tiers })
+  assert.equal((await read("loyalty")).tiers.at(-1).bps, 1400)
+  const today = without.config.today
+  const global = await save("birthday", published.revision, {
+    mode: "relative",
+    prior: "0",
+    following: "0",
+    reward,
+  })
+  await save("correct", global.revision, {
+    member,
+    memberRevision: "3",
+    birthday: "2000" + today.slice(4),
+    reason: "Check annual award",
+  })
+  const issued = async () =>
+    (
+      await query(
+        "select id,reward,expires_at from issued_rewards where member_id='crm1' and origin='birthday'"
+      )
+    ).rows
+  const birthday = await issued()
+  assert.equal(birthday.length, 1)
+  await save("override", global.revision, { member, memberRevision: "4", mode: "off" })
+  await save("override", global.revision, { member, memberRevision: "5", mode: "inherit" })
+  await save("correct", global.revision, {
+    member,
+    memberRevision: "6",
+    birthday: "1996" + today.slice(4),
+    reason: "Year only",
+  })
+  assert.deepEqual(await issued(), birthday)
+  const changed = await save("reward", global.revision, {
+    ...voucher,
+    definition: offers.find((v) => v.id === reward).definition,
+    value: "20",
+  })
+  await assert.rejects(save("gift", changed.revision, { member, memberRevision: "7", reward }), {
+    status: 409,
+  })
+  assert.deepEqual(await issued(), birthday)
+  const newer = (await read("rewards")).offers.find((o) => o.latest && o.labels?.en === "Treat")
+  await save("availability", changed.revision, { definition: newer.definition, enabled: false })
+  assert.deepEqual(await issued(), birthday)
+  // Only permanently retired targets qualify. Preserve the old award as evidence.
+  await query(`update restaurant_catalogs set payload=jsonb_set(payload::jsonb,'{items}', '[{"id":"lost","name":{"en":"Original"},"available":true}]')::text;
+   insert into reward_versions(id,definition,version,kind,target,days) values ('lost','lost',1,'dish','lost',2);
+   select issue_gift('crm1','lost','manual','retired',clock_timestamp(),'Africa/Tunis');
+   insert into reward_definitions values ('exchange',true);
+   insert into reward_versions(id,definition,version,kind,value,days) values ('exchange','exchange',1,'fixed',2000,30)`)
+  const current = (await read("rewards")).config.revision
+  const original = (await query("select id,expires_at from issued_rewards where source='retired'"))
+    .rows[0]
+  const replace = {
+    member,
+    memberRevision: "7",
+    reward: "exchange",
+    original: original.id,
+    reason: "Removed dish",
+  }
+  await assert.rejects(save("replace", current, replace), { status: 409 })
+  await query("update restaurant_catalogs set payload=jsonb_set(payload::jsonb,'{items}','[]')::text")
+  const request = key()
+  await assert.rejects(async () => save("replace", current, { ...replace, reason: "" }), {
+    status: 400,
+  })
+  await save("replace", current, replace, request)
+  await save("replace", current, replace, request)
+  await assert.rejects(save("replace", current, { ...replace, memberRevision: "8" }), { status: 409 })
+  assert.deepEqual(
+    (await query("select expires_at from issued_rewards where reward='exchange'")).rows,
+    [{ expires_at: original.expires_at }]
+  )
+  assert.equal((await read("summary", { member })).people[0].spend, "4000")
+  console.log("PASS CRM, frozen terms, replay, audit and publication race")
+}
