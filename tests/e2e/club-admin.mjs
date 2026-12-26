@@ -30,6 +30,12 @@ export async function issueVoucher(browser, base, password, pool) {
   await field("days").fill("10")
   await p.locator("form[data-edit]").first().locator("button[type=submit]").click()
   await expect(p.getByText("Changes saved", { exact: true })).toBeVisible()
+  if(process.argv.includes("--campaign-issued")){
+    const {publishVoucher}=await import("./campaigns.mjs")
+    await publishVoucher(p,base,pool)
+    await p.context().close()
+    return
+  }
   await button("Customers")
   const profile = p.waitForResponse((r) =>
     r.url().endsWith("/api/admin/club") && r.request().postDataJSON().section === "summary"
@@ -91,6 +97,11 @@ export async function administration(browser, base, pool, password, cookie) {
     assert.equal(response.status(), 401)
     assert.match(response.headers()["cache-control"], /no-store/)
     assert.ok(!(await response.text()).includes("Élise"))
+    if(process.argv.includes("--campaigns")){
+      const denied=await blocked.request.post(base+"/api/admin/club/campaigns",{headers:{origin:base},data:{action:"list"}})
+      assert.equal(denied.status(),401)
+      assert.match(denied.headers()["cache-control"],/no-store/)
+    }
     await blocked.close()
   }
   async function signIn() {
@@ -220,6 +231,12 @@ export async function administration(browser, base, pool, password, cookie) {
     await expect(input("kind")).toHaveCount(0)
   }
   await shot("13-rewards")
+  if(process.argv.includes("--campaigns")){
+    const {campaignJourney}=await import("./campaigns.mjs")
+    await campaignJourney({p,base,pool,id,shot,open})
+    await close("campaign-publication")
+    return
+  }
   const select = async (form, k) => form.locator("select").nth(1).selectOption({ label: k })
   await editor(0).locator("select").first().selectOption("relative")
   await select(editor(0), "Olive category · One dish from a category")

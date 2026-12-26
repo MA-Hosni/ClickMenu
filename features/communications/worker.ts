@@ -125,7 +125,7 @@ async function message(tx: Tx, j: Job, zone: string, now: number) {
       if (!version) return
       if (version.target) {
         const { rows } = await tx.execute<Record<string, unknown>>(
-          sql`select id from reward_targets where reward=${draft.reward} and not retired for share`
+          sql`select reward from reward_targets where reward=${draft.reward} and not retired for share`
         )
         if (!rows.length) return
       }

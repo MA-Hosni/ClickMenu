@@ -115,11 +115,13 @@ export async function visit({
   await shot(customer, "01-home")
   await customer.locator("[aria-labelledby=hero-title] a").click()
   await expect(customer.locator("#menu")).toBeInViewport()
+  const campaignIssued=process.argv.includes("--campaign-issued")
+  if(campaignIssued)await association.login(customer,shot)
   if(process.argv.includes("--admin-issued")){
     const {issueVoucher}=await import("./club-admin.mjs")
     await issueVoucher(browser,baseURL,password,pool)
   }
-  if(association?.mode==="automatic") await association.login(customer,shot)
+  if(association?.mode==="automatic"&&!campaignIssued) await association.login(customer,shot)
   const focused = rewards && process.argv.some(flag => ["--caps","--large"].includes(flag))
   if (rewards && !focused && !process.argv.includes("--sole")) await rewards.portal(customer,shot,go,baseURL)
   step("Table menu")
@@ -415,8 +417,9 @@ export async function visit({
     }
     await go(staff,"/admin/history")
     await staff.locator("[data-visit]").click()
-    await expect(dialog(staff)).toContainText(process.argv.some(flag=>["--remove","--unpaid"].includes(flag)) ? "23.200" : ["--direct", "--voucher", "--later","--mutate"].some(flag => process.argv.includes(flag)) ? "Gift" : "Birthday gift")
+    await expect(dialog(staff)).toContainText(campaignIssued ? "Offer" : process.argv.some(flag=>["--remove","--unpaid"].includes(flag)) ? "23.200" : ["--direct", "--voucher", "--later","--mutate"].some(flag => process.argv.includes(flag)) ? "Gift" : "Birthday gift")
     await shot(staff,"reward-history")
+    if(campaignIssued)assert.equal((await pool.query("select from visit_settlements s join issued_rewards r on r.id=s.award where r.origin='campaign' and r.reward<>'c' and live_award(r.id)='spent'")).rowCount,1)
     if(process.argv.includes("--admin-issued")){
       await go(staff,"/admin/club")
       await staff.getByRole("button",{name:"Customers",exact:true}).click()
