@@ -15,6 +15,7 @@ export const POST = withDelivery(createDineInOrderPostHandler({
     if (account !== undefined && (typeof account !== "string" || !/^[a-f0-9]{64}$/.test(account)))
       throw new ApiError("invalid_request", 400);
     return submitDineInOrder.submit(order, key, charge, {
+      restart: request.headers.get("X-ClickMenu-Restart") ?? undefined,
       claim, account, hold, cookie: request.headers.get("cookie") ?? "", secure: requestIsSecure(request),
     });
   },

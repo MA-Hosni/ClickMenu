@@ -10,7 +10,7 @@ import { ApiError } from "../../lib/api-error"
 import { recordActivity } from "../admin/operations/activity"
 import type { NewDineInOrderItem } from "./order-persistence"
 
-export type CheckoutProof = { hold?: string; account?: string; cookie: string; claim: string; secure: boolean }
+export type CheckoutProof = { restart?: string; hold?: string; account?: string; cookie: string; claim: string; secure: boolean }
 export type TicketLinks = { visitId: string; assignmentId: string; participantId: string }
 
 export function stale(): never {
@@ -90,7 +90,7 @@ function fingerprint({ table, active }: Seat, digest: string) {
 
 // Only the proof retired by this close and the immediately preceding assignment qualify.
 async function retiredOwner(tx: DatabaseTransaction, seat: Seat, proofs: { digest: string }[],
-  restart?: { pendingHash: string | null; completed?: string }, discountedVisit?: string) {
+  restart?: { pendingHash: string | null; completed?: string }, replayVisit?: string) {
   if (seat.active || !proofs.length) return
   const { rows } = await tx.execute<{ digest: string; submitted: boolean; recoverable: boolean }>(sql`SELECT c.digest,
     b.visit_id IS NOT NULL AS recoverable,
@@ -103,23 +103,25 @@ async function retiredOwner(tx: DatabaseTransaction, seat: Seat, proofs: { diges
     WHERE c.digest IN (${sql.join(proofs.map(p => sql`${p.digest}`), sql`, `)}) AND a.table_id=${seat.table.id}
       AND a.generation=${seat.table.generation - 1} AND c.revoked_at=v.closed_at AND a.released_at=v.closed_at
       AND s.revoked_at=v.closed_at AND v.state='closed'
-      AND ${discountedVisit
-        ? sql`b.visit_id=${discountedVisit}`
-        : sql`(b.visit_id IS NOT NULL OR EXISTS (SELECT FROM payments WHERE visit_id=v.id))`}`)
+      AND (b.visit_id IS NOT NULL OR EXISTS (SELECT FROM payments WHERE visit_id=v.id))
+      ${replayVisit ? sql`AND v.id=${replayVisit}` : sql``}`)
   return rows[0]
 }
 
-export async function discountedReplay(tx: DatabaseTransaction, seat: Seat, proof: CheckoutProof,
+export async function settledReplay(tx: DatabaseTransaction, seat: Seat, proof: CheckoutProof,
   visitId: string, orderId: string) {
   const retired = await retiredOwner(tx, seat, candidates(seat, proof.cookie, proof.secure).proofs,
     { completed: orderId, pendingHash: null }, visitId)
   if (!retired?.submitted) stale()
+  if (proof.restart !== undefined
+    ? proof.restart !== hash("paid", fingerprint(seat, retired.digest))
+    : !retired.recoverable) stale()
   // The caller must still match the complete frozen request hash before returning any receipt.
   return retired.digest
 }
 
 export async function observeSeat(tx: DatabaseTransaction, seat: Seat, cookie: string, secure: boolean,
-  restart?: { marker: string; pendingHash: string | null; completed?: string }) {
+  restart?: { prepare?: boolean; marker: string; pendingHash: string | null; completed?: string }) {
   const { proofs, prefix } = candidates(seat, cookie, secure)
   const owner = seat.active?.credential
   if (owner) return proofs.some(p => p.digest === owner.digest)
@@ -138,6 +140,9 @@ export async function observeSeat(tx: DatabaseTransaction, seat: Seat, cookie: s
       if (retired) {
         const marker = hash("paid", fingerprint(seat, retired.digest))
         if (restart?.marker !== marker) return { state, paid: true, restart: marker, recoverable: retired.recoverable || undefined }
+        // Never rotate proof in the response that first confirms an uncertain order.
+        if (restart.prepare && restart.pendingHash && retired.submitted)
+          return { state, paid: true, restart: marker, submitted: true, recoverable: retired.recoverable || undefined }
         restarted = true
         submitted = retired.submitted
       }

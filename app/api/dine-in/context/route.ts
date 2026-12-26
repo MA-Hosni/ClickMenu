@@ -27,7 +27,7 @@ export async function POST(request: Request) {
         completed !== undefined && (!marker || typeof completed !== "string" ||
           !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(completed)))
       throw new ApiError("invalid_request", 400)
-    const restart = marker ? { marker, completed, pendingHash: hashIdempotencyKey(request.headers.get("Idempotency-Key")) } : undefined
+    const restart = marker ? { marker, completed, prepare: request.headers.get("X-ClickMenu-Prepare") === "1", pendingHash: hashIdempotencyKey(request.headers.get("Idempotency-Key")) } : undefined
     const qrHash = hashTableToken(body.tableToken)
     if (!qrHash) {
       await enforceLimit(store, "contextInvalidPerIp", ip)

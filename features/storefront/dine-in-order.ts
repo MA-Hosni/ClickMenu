@@ -803,6 +803,7 @@ export function isDineInTrackingToken(value: unknown): value is string {
 export async function postDineInSubmission(
   operation: PendingDineInSubmission,
   fetcher: typeof fetch = fetch,
+  restart?: string,
 ): Promise<DineInSubmissionResult> {
   try {
     const response = await fetcher("/api/dine-in/orders", {
@@ -810,7 +811,9 @@ export async function postDineInSubmission(
       headers: {
         "content-type": "application/json",
         "idempotency-key": operation.idempotencyKey,
+        ...(restart !== undefined && { "X-ClickMenu-Restart": restart }),
       },
+      ...(restart !== undefined && { signal: AbortSignal.timeout(10000) }),
       body: operation.payloadJson,
     });
     if (response.status !== 200 && response.status !== 201) {

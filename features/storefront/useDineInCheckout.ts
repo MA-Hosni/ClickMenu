@@ -225,15 +225,41 @@ export function useDineInCheckout({
         if (version !== sequence.current) return;
         if (Date.now() < retryAt.current) throw new Error("Context throttled");
         const storage = restart ? getDineInStorage() : null;
-        const stored = restart ? await reconcilePendingDineInSubmission(storage, tableToken) : null;
+        let stored = restart ? await reconcilePendingDineInSubmission(storage, tableToken) : null;
         if (stored?.kind === "unknown") return false;
-        const completed = stored?.kind === "completed" ? stored.orderId : undefined;
-        const headers = new Headers({ "Content-Type": "application/json" });
-        if (stored?.kind === "retryable") headers.set("Idempotency-Key", stored.operation.idempotencyKey);
-        const response = await fetch("/api/dine-in/context", {
-          method: "POST", headers,
-          body: JSON.stringify({ tableToken, page: page.current, restart, completed }), signal: AbortSignal.timeout(10000),
-        });
+        const readContext = (completed?: string, pendingKey?: string) => {
+          const headers = new Headers({ "Content-Type": "application/json" });
+          if (pendingKey) {
+            headers.set("Idempotency-Key", pendingKey);
+            headers.set("X-ClickMenu-Prepare", "1");
+          }
+          return fetch("/api/dine-in/context", {
+            method: "POST", headers,
+            body: JSON.stringify({ tableToken, page: page.current, restart, completed }), signal: AbortSignal.timeout(10000),
+          });
+        };
+        let response = await readContext(stored?.kind === "completed" ? stored.orderId : undefined,
+          stored?.kind === "retryable" ? stored.operation.idempotencyKey : undefined);
+        if (restart && storage && stored?.kind === "retryable" && response.ok) {
+          const check = await response.clone().json();
+          if (version !== sequence.current) return;
+          if (check.paid === true && check.restart === restart && check.submitted === true) {
+            // Read-only exact replay while the original HttpOnly proof still exists.
+            // A reload after the atomic debit can finish via recoverAcceptedOrder.
+            const { operation } = stored;
+            const { receipt } = await submitOperation(operation, fetch, restart);
+            if (!receipt || version !== sequence.current ||
+                !persistTrackingCapability(receipt.orderId, receipt.trackingToken)) return false;
+            await consumeSubmittedCart(storage, tableToken, operation, receipt.orderId, receipt.createdAt);
+            const history = await rememberDineInOrderInSession(storage, tableToken, { orderId: receipt.orderId, createdAt: receipt.createdAt });
+            if (!history.some(row => row.orderId === receipt.orderId) ||
+                !await acknowledgeDineInSubmission(storage, tableToken, operation, receipt.orderId)) return false;
+            if (version !== sequence.current) return;
+            stored = { kind: "completed", orderId: receipt.orderId };
+            updateOwnedState(tableToken, current => ({ ...current, orderHistory: history }));
+            response = await readContext(receipt.orderId);
+          }
+        }
         if (!response.ok) {
           const delay = retryDelay(response);
           if (delay) retryAt.current = Math.max(retryAt.current, Date.now() + delay);
@@ -306,7 +332,7 @@ export function useDineInCheckout({
         quietUntil.current = navigator.onLine ? Math.min(Date.now() + 2000, retryAt.current > Date.now() ? retryAt.current : Infinity) : 0;
       }
     }
-  }, [applyStorageState, setCart, tableToken, updateOwnedState]);
+  }, [applyStorageState, setCart, submitOperation, tableToken, updateOwnedState]);
 
   useEffect(() => {
     if (!isRegisteredTableToken(tableToken)) return;
