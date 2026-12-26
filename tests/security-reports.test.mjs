@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { qrSvg } from "../lib/qr-svg.ts"
 import test from "node:test"
+import reviewed from "../scripts/reviewed-requests.json" with { type: "json" }
 import { summarize } from "../scripts/security-reports.mjs"
 
 test("only the two reviewed historical build placeholders are nonblocking", () => {
@@ -88,6 +89,27 @@ test("all unresolved High and Critical results block independent of confidence",
         summarize("sast", source([{ severity, confidence }])).blocked,
         1
       )
+})
+
+test("each reviewed request still matches its source before CI", () => {
+  for (const { file, line, id } of reviewed) {
+    const finding = {
+      id,
+      severity: "High",
+      location: { file, start_line: line },
+      identifiers: [
+        {
+          type: "semgrep_id",
+          value: "nodejs_scan.javascript-ssrf-rule-node_ssrf",
+        },
+      ],
+    }
+    assert.equal(
+      summarize("sast", source([finding])).blocked,
+      0,
+      `Review the changed request boundary in ${file}:${line} before publication`
+    )
+  }
 })
 
 test("review is tied to the exact file, line, severity, finding and rule", () => {

@@ -1,3 +1,11 @@
+# M06 review of 4a6527b
+
+[MR pipeline 3250091928](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250091928) and [branch pipeline 3250091172](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250091172) produced the same 45 Semgrep IDs (8 High, 36 Medium, 1 Low). Both ran 177 rules on 461 files with no reported rule timeouts. Both repository secret scans and the inherited secret scan returned zero findings.
+
+Both gates correctly blocked 7b50133 after the Club fixture changed. The request at tests/e2e/club.mjs line 18 still runs inside Playwright page.evaluate on the isolated loopback application. Callers supply only fixed relative Club routes. The new administration branch runs after session verification and imports a fixed test module. Retain the false positive classification. Renew only the normalized file digest for that exact rule, severity, finding ID and line. Replaying both private report pairs reproduced the block before renewal and passed after it. The local regression now checks every reviewed source.
+
+The shifted Club QR match 19cd885 retains the generated geometry control of a435845. Two additional Medium matches are false positives. c62af0a checks a single control character class after a length bound in the Club terms validator. 0ac5c09 constructs a test selector from six fixed numeric caps. Advanced SAST reported 13 Medium and 2 Low rows in the same categories reviewed below, including public URL fragment comparisons and fixed-width generation checks. The seven dependency rows match the package versions and advisories recorded below. Both High rows remain development tooling risks. Keep the documented controls and track upstream fixes.
+
 # Security review of 9015d9e
 
 [MR pipeline 3249115879](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3249115879), Semgrep job 19321899644, 8 High, 27 Medium, 1 Low. Confidence absent throughout. IDs are unique report prefixes. FP means a false positive based on the input or execution boundary. M means an effective mitigation is already in place. Retain the controls and re-review changes. Evidence names identify regression paths or source inspections, not a claim that a suite proves absence of vulnerabilities.

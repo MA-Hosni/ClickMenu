@@ -1,5 +1,9 @@
 # Start here | ClickMenu V3-M06
 
+## M06 Stage 2 correction
+
+[PR 98](https://github.com/MA-Hosni/ClickMenu/pull/98) and [MR 98](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/98) matched 4a6527b. GitHub CI 51973495671 and Vercel succeeded. The two GitLab security-reports jobs failed. All eleven other GitLab jobs succeeded. No reviewer findings were posted. CodeRabbit skipped the draft. See the [private report review summary](../SECURITY_REVIEW.md#m06-review-of-4a6527b) for the verified test-only false positive, exact digest renewal, local regression and seven continuing dependency advisories. Local verification passed all 678 unit tests with no skips, lint, typecheck and replay of both report pairs. No application, migration or CI policy change. After the correction push stop at the first snapshot. On explicit continuation inspect the new heads, jobs, scanner reports and reviews before acceptance.
+
 ## M06 publication checkpoint
 
 Base 8d9f00fe81dfa6264cfe7bc189deeda4abdd3573 was synchronized on both hosts. Feature branch feat/v3-m06-club-administration, application revision d30b37351f3e8db4aab332551604113072aaadc2. [Architecture](ARCHITECTURE.md#m06-club-administration), [financial and correction rules](DATABASE.md#m06-administration), [tests](TEST_MATRIX.md#m06-local-verification) and [migration seven](../DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration). No hosted changes, paid activation, real mail, association enablement or merge. Settings is the default to preserve the original QR journey. D5 existing rates remain read-only. An audited replacement applies only to permanently retired unheld non-stamp targets. Financial compensation stays under D6. No independent manual stamp or spend adjustment was defined.
