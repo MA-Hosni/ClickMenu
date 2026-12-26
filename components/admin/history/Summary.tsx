@@ -1,3 +1,4 @@
+import { rewards } from "@/features/storefront/i18n/rewards"
 import { useAdminCopy } from "@/features/admin/i18n/admin-copy"
 import { method, type Session } from "@/features/admin/financial-history"
 import { formatTndPrice } from "@/lib/money"
@@ -40,6 +41,7 @@ export function Financials({ record, detail = false }: { record: Session; detail
           : "col-span-full flex flex-wrap justify-between gap-x-3 gap-y-1 @min-[42rem]:col-span-1 @min-[42rem]:w-[21rem] @min-[42rem]:justify-end"
       }
     >
+      {record.rewardOrigin && <strong>{rewards[language][record.rewardOrigin]}</strong>}
       {figures.map(([label, value]) => (
         <span
           key={label}

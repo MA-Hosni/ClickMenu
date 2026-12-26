@@ -116,6 +116,7 @@ export default function RestaurantPage({
       )}
       <main ref={menu} tabIndex={-1} className={shared ? "[&_button]:scroll-mb-28" : undefined}>
         <MenuSection
+          awards={dineInCheckout.wallet.awards}
           catalog={storefront.catalog}
           language={storefront.language}
           menuOnly={menuOnly}

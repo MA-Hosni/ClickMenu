@@ -15,6 +15,7 @@ export function isRegisteredTableToken(value: unknown): value is string {
 export interface DineInOrderPayload {
   claim?: string;
   account?: string;
+  hold?: string;
   tableToken: string;
   customerName?: string;
   notes?: string;
@@ -884,7 +885,8 @@ export function parsePendingDineInSubmission(
   const request = payload as Record<string, unknown>;
   if (
     !["tableToken", "customerName", "notes", "items"].every((key) => Object.hasOwn(request, key) || key === "customerName" || key === "notes") ||
-    Object.keys(request).some((key) => !["tableToken", "customerName", "notes", "items", "claim", "account"].includes(key)) ||
+    Object.keys(request).some((key) => !["tableToken", "customerName", "notes", "items", "claim", "account", "hold"].includes(key)) ||
+    (request.hold !== undefined && (!request.account || typeof request.hold !== "string" || !/^[a-f0-9-]{36}$/.test(request.hold))) ||
     (request.account !== undefined && (typeof request.account !== "string" || !/^[a-f0-9]{64}$/.test(request.account))) ||
     (request.claim !== undefined && (typeof request.claim !== "string" || !/^[a-f0-9]{64}$/.test(request.claim))) ||
     request.tableToken !== tableToken || !Array.isArray(request.items) ||
@@ -908,6 +910,7 @@ export function parsePendingDineInSubmission(
     items: request.items as DineInOrderPayload["items"],
     ...(typeof request.claim === "string" ? { claim: request.claim } : {}),
     ...(typeof request.account === "string" ? { account: request.account } : {}),
+    ...(typeof request.hold === "string" ? { hold: request.hold } : {}),
   };
   if (JSON.stringify(canonicalPayload) !== row.payloadJson) return null;
 

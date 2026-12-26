@@ -1,5 +1,8 @@
 "use client";
 
+import { rewards } from "../../../features/storefront/i18n/rewards";
+import { CartRewards } from "../club/Wallet";
+
 import { SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
@@ -421,6 +424,7 @@ export default function DineInCheckout({
         ) : (
           <div>
             <div className="px-4 @min-[21rem]:px-5">
+              {checkout.wallet && <CartRewards language={language} wallet={checkout.wallet} />}
               <CartLines lines={totals.lines} language={language} onQuantityChange={onQuantityChange} />
               <div
                 className="grid grid-cols-1 gap-4 py-5"
@@ -465,11 +469,15 @@ export default function DineInCheckout({
                   {t.dineRefreshMenu}
                 </Button>
               )}
+              {checkout.wallet?.selected && <div className="flex flex-wrap justify-between gap-1 text-sm">
+                {rewards[language].regular} <bdi>{formatTndPrice(checkout.wallet.selected.bill.gross,language)}</bdi>
+                <bdi>−{formatTndPrice(checkout.wallet.selected.bill.discount,language)}</bdi>
+              </div>}
               {totals.valid && totals.subtotalMillimes !== null ? (
                 <p className="flex flex-wrap items-baseline justify-between gap-1 text-lg font-semibold">
-                  {t.dineThisOrder}
+                  {checkout.wallet?.selected ? rewards[language].total : t.dineThisOrder}
                   <bdi data-cart-total="" className="money @max-[18rem]:whitespace-normal!">
-                    {formatTndPrice(totals.subtotalMillimes, language)}
+                    {formatTndPrice(checkout.wallet?.selected?.bill.net ?? totals.subtotalMillimes, language)}
                   </bdi>
                 </p>
               ) : (
@@ -487,7 +495,7 @@ export default function DineInCheckout({
               )}
               <Button
                 className="min-h-12 rounded-full text-base"
-                disabled={!!cartProblem || blocked || !checkout.ready || !totals.valid}
+                disabled={checkout.wallet?.blocked || !!cartProblem || blocked || !checkout.ready || !totals.valid}
                 onClick={() => void checkout.submit("place")}
               >
                 {t.dinePlaceOrder}

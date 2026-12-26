@@ -1,5 +1,6 @@
 "use client";
 
+import { rewards } from "../../../features/storefront/i18n/rewards";
 import { VisitMember } from "./VisitMember";
 import { visitMemberCopy } from "../../../features/admin/i18n/visit-member";
 import Link from "next/link";
@@ -48,7 +49,10 @@ export default function Settlement({
   const money = (value: number) => formatTndPrice(value, uiLanguage);
   const [review, setReview] = useState<Review | null>();
   const [applyTier, setApplyTier] = useState(false);
-  const benefit = applyTier ? review?.offer : null;
+  const [choice,setChoice] = useState("");
+  const selected = review?.rewards?.find(r=>r.key===choice);
+  const benefit = applyTier ? review?.offer : selected;
+  const labels = rewards[uiLanguage];
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<"changed" | "uncertain" | "failed" | "linkUnknown" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -142,6 +146,7 @@ export default function Settlement({
             old.visitId !== next.visitId ||
             old.expectedRevision !== next.expectedRevision ||
             old.generation !== next.generation ||
+            JSON.stringify(old.rewards) !== JSON.stringify(next.rewards) ||
             JSON.stringify(old.offer) !== JSON.stringify(next.offer) ||
             old.outstanding !== next.outstanding ||
             old.billRevision !== next.billRevision;
@@ -157,7 +162,7 @@ export default function Settlement({
             return 0;
           }
         }
-        if (!next || !old) { setReason(""); setApplyTier(false); }
+        if (!next || !old) { setReason(""); setApplyTier(false); setChoice(next?.rewards?.find(r=>r.submitted)?.key ?? ""); }
         displayed.current = next;
         // Keep the explicit Review bill action with a confirmed closure.
         // A manual read can show the empty table. A new party replaces it automatically.
@@ -339,7 +344,7 @@ export default function Settlement({
           expectedRevision,
           billRevision,
           amount,
-          ...(selection ? {tier:selection.tier, gross:selection.gross, discount:selection.discount} : {}),
+          ...(selection ? {...("tier" in selection ? {tier:selection.tier} : {choice:selection.key}), gross:selection.gross, discount:selection.discount} : {}),
           confirmed: true,
           outcome,
           ...(method ? { method } : outcome === "unpaid" ? { reason: reason.trim() } : {}),
@@ -610,10 +615,26 @@ export default function Settlement({
             {copy.accepted}
             <bdi className="money">{money(review.accepted)}</bdi>
           </div>
+          {review.rewards?.map((r,index)=>(
+            <label key={r.key} className="flex min-h-12 cursor-pointer items-center gap-3 border-b py-2 text-sm">
+              <input type="radio" name="reward" checked={choice===r.key} disabled={busy}
+                onChange={()=>{setChoice(r.key); setApplyTier(false)}} />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {r.submitted && <strong className="block text-admin-accent">{labels.member}</strong>}
+                {labels[r.reward.origin]} · <bdi>{r.reward.labels?.[uiLanguage] ?? (r.reward.kind==="fixed" ? money(r.reward.value!) :
+                  r.reward.kind==="percent" ? r.reward.value!/100+"%" : labels[r.reward.kind])}</bdi>
+                {r.name && <span className="block"><bdi>#{index+1} · {r.quantity} × {r.name} {r.options?.join(", ")} · {money(r.unit!)}</bdi>
+                  <small className="block">{labels.unit} · {r.reward.extras ? labels.extras : labels.base}</small></span>}
+              </span>
+              <bdi className="money">−{money(r.discount)}</bdi>
+            </label>
+          ))}
+          {choice && !selected?.submitted && <Button variant="unstyled" type="button" disabled={busy} className="min-h-11 underline"
+            onClick={()=>setChoice(review.rewards.find(r=>r.submitted)?.key??"")}>{labels.remove}</Button>}
           {review.offer && (
             <label className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 text-admin-accent">
               <input type="checkbox" checked={applyTier} disabled={busy}
-                onChange={event => setApplyTier(event.target.checked)} />
+                onChange={event => {setApplyTier(event.target.checked); setChoice(event.target.checked ? "" : review.rewards?.find(r=>r.submitted)?.key ?? "")}} />
               {copy.tier}
               <bdi className="money ms-auto">−{money(review.offer.discount)}</bdi>
             </label>

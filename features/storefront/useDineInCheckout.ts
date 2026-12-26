@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useWallet } from "./useWallet";
 import { customerPollDelay, failureDelay, retryDelay } from "./customer-polling";
 import type { readBill } from "../orders/session";
 import type { CartItem, MenuItem } from "../../lib/types";
@@ -165,6 +166,7 @@ export function useDineInCheckout({
   const quietUntil = useRef(0);
   const observed = context?.token === tableToken ? context : null;
   const storageReadGeneration = useRef(0);
+  const wallet = useWallet({tableToken,account:observed?.account,claim:observed?.claim},cart,menuItems);
   const activeState = state.ownerToken === tableToken ? state : emptyState(tableToken);
   const ready = activeState.ready && storefrontReady;
 
@@ -639,6 +641,8 @@ export function useDineInCheckout({
           if (!observed?.claim) return;
           payload.payload.claim = observed.claim;
           if (observed.account) payload.payload.account = observed.account;
+          if (wallet.blocked) return;
+          if (wallet.selected && wallet.draft) payload.payload.hold = wallet.draft.token;
           operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload.payload);
         } catch {
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "storage" } }));
@@ -657,7 +661,7 @@ export function useDineInCheckout({
     } finally {
       submitting.current = false;
     }
-  }, [activeState, applyStorageState, cart, cartUnsaved, menuItems, observed, ready, send, setCart, tableToken, updateOwnedState]);
+  }, [activeState, applyStorageState, cart, cartUnsaved, menuItems, observed, wallet, ready, send, setCart, tableToken, updateOwnedState]);
 
   const reloadPending = useCallback(async () => {
     try {
@@ -785,6 +789,7 @@ export function useDineInCheckout({
   return {
     ready,
     orderAgain,
+    wallet,
     paid: Boolean(observed?.restart),
     ownership: observed?.state ?? "loading",
     orderingEnabled: observed?.orderingEnabled === true,

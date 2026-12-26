@@ -1,4 +1,5 @@
 import "server-only";
+import { bindReward } from "../loyalty/wallet";
 import { associateOrder } from "./visit-member";
 import { invalidateStaff } from "../realtime/outbox";
 
@@ -146,7 +147,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
         if (existing) {
           const seat = await lockSeat(transaction, { qrHash });
           const digest = authorizeReplay(seat, proof, existing.visitId);
-          const requestHash = orderIntent(identified.requestHash, qrHash, proof.claim, digest, proof.account);
+          const requestHash = orderIntent(identified.requestHash, qrHash, proof.claim, digest, proof.account, proof.hold);
           return recoverExisting(existing, requestHash, identified.idempotencyKeyHash);
         }
 
@@ -219,7 +220,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           trackingTokenHash,
           idempotencyKeyHash: identified.idempotencyKeyHash,
           links: binding.links,
-          requestHash: orderIntent(identified.requestHash, qrHash, proof.claim, binding.digest, proof.account),
+          requestHash: orderIntent(identified.requestHash, qrHash, proof.claim, binding.digest, proof.account, proof.hold),
           tableId: table.id,
           tableLabelSnapshot: table.label,
           status: prepared.snapshot.status,
@@ -292,7 +293,8 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           throw new Error("The persisted order totals failed verification.");
 
         await recordOrder(transaction, items, binding.deviceRef, createdAt, binding.action);
-        await associateOrder(transaction, proof, binding.links.visitId, id);
+        const member = await associateOrder(transaction, proof, binding.links.visitId, id);
+        await bindReward(transaction, items, catalog, member, proof.hold, proof.account);
         await invalidateStaff(transaction, binding.links.visitId, (seat.active?.visit.revision ?? 0) + 1);
         return {
           orderId: id,

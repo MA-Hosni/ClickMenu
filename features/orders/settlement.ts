@@ -28,6 +28,9 @@ export async function reviewSettlement(tx: DatabaseTransaction, tableId: string,
   const priced = !summary.unfinished ? await priceVisit(tx, visit.id) : null
   return {
     zone, offer: priced?.offer ?? null,
+    rewards: priced?.choices.map(({key,submitted,reward,name,quantity,unit,options,bill})=>({
+      key,submitted,reward,name,quantity,unit,options,gross:bill.gross,discount:bill.discount,net:bill.net,
+    })) ?? [],
     membership: await reviewMember(tx, visit.id),
     tableId, label: table.label, generation: String(table.generation), expectedRevision: String(visit.revision), visitId: visit.id,
     outstanding: summary.accepted, unfinished: summary.unfinished, eligible: summary.unfinished === 0,
@@ -40,6 +43,7 @@ export async function reviewSettlement(tx: DatabaseTransaction, tableId: string,
 export type ClosedRow = {
   visitId: string; closedAt: string; tableId: string; label: string; outcome: "paid" | "zero" | "unpaid"
   kind: "paid" | "unpaid" | "zero" | "rejected" | "discounted"
+  rewardOrigin: "stamp" | "birthday" | "manual" | "campaign" | null
   gross: string; discount: string; tender: string; reversed: string; zone: string
   method: string | null; paidAt: string | null; outstanding: string; collected: string; finalAmount: string
 }
@@ -48,6 +52,7 @@ export function closedSessions(filter: SQL) {
   return sql`
     SELECT v.id AS "visitId", v.closed_at AS "closedAt", o.table_id AS "tableId",
       o.table_label_snapshot AS label,
+      (SELECT origin FROM issued_rewards WHERE id=s.award) AS "rewardOrigin",
       coalesce(s.kind,CASE WHEN v.state='exceptional' THEN 'unpaid' WHEN p.amount IS NULL THEN 'zero' ELSE 'paid' END) AS kind,
       coalesce(s.zone,'Africa/Tunis') AS zone,
       coalesce(s.gross,p.amount,v.unresolved_millimes,0)::text AS gross, coalesce(s.discount,0)::text AS discount,
@@ -96,9 +101,11 @@ export function settle(cookie: string | null, key: string | null, body: unknown)
   if (!body || typeof body !== "object") throw new ApiError("invalid_request", 400)
   const { tableId, visitId, generation, expectedRevision, billRevision, amount, confirmed, outcome, method, reason } =
     body as Record<string, unknown>
-  const { tier, gross, discount } = body as Record<string, unknown>
-  const applied = tier !== undefined
-  if (applied && (typeof tier !== "string" || !tier || typeof gross !== "number" || !Number.isSafeInteger(gross) ||
+  const { tier, choice, gross, discount } = body as Record<string, unknown>
+  if (choice!==undefined && (tier!==undefined || typeof choice!=="string" || !/^[a-f0-9]{64}$/.test(choice)))
+    throw new ApiError("invalid_request",400)
+  const applied = tier !== undefined || choice !== undefined
+  if (applied && (typeof (tier ?? choice) !== "string" || !(tier ?? choice) || typeof gross !== "number" || !Number.isSafeInteger(gross) ||
       typeof discount !== "number" || !Number.isSafeInteger(discount) || discount <= 0 || gross - discount !== amount ||
       (outcome !== "paid" && outcome !== "discounted"))) throw new ApiError("invalid_request",400)
   const fields = Object.keys(body).length - (applied ? 3 : 0)
@@ -114,7 +121,7 @@ export function settle(cookie: string | null, key: string | null, body: unknown)
     cookie, key, operation: "staff.settle", targetKind: "visit",
     reason: typeof reason === "string" ? reason.trim() : undefined,
     canonical: [tableId, visitId, String(generation), String(expectedRevision), String(billRevision), amount, outcome, paymentMethod,
-      ...(applied ? [tier as string,gross as number,discount as number] : [])],
+      ...(choice ? ["reward",choice as string,gross as number,discount as number] : applied ? [tier as string,gross as number,discount as number] : [])],
     // Singleton staff can replay a receipt even after release. Only fresh writes lock the active seat.
     async authorize() {},
     async execute(tx, commandId, deviceId) {
@@ -132,8 +139,11 @@ export function settle(cookie: string | null, key: string | null, body: unknown)
       const summary = await ledger(tx, visit)
       if (summary.unfinished) throw new ApiError("unfinished_items", 409)
       const priced = await priceVisit(tx,visitId)
+      const selected = priced.choices.find(c=>c.key===choice)?.bill
       if (priced.discounted.gross !== summary.accepted ||
-          (applied ? !priced.offer || tier !== priced.offer.tier || gross !== priced.offer.gross ||
+          (!applied && outcome!=="unpaid" && priced.choices.some(c=>c.submitted)) ||
+          (choice ? !selected || gross!==selected.gross || discount!==selected.discount || amount!==selected.net :
+          applied ? !priced.offer || tier !== priced.offer.tier || gross !== priced.offer.gross ||
             discount !== priced.offer.discount || amount !== priced.offer.net : amount !== summary.accepted) ||
           (outcome === "zero" || outcome === "discounted") !== (amount === 0))
         throw new ApiError("bill_changed", 409)
@@ -157,7 +167,7 @@ export function settle(cookie: string | null, key: string | null, body: unknown)
           WHERE o.visit_id=${visitId} AND o.status='completed' ORDER BY i.id`)
       }
       await recordClose(tx,priced,{ visitId,commandId,revision:visit.revision,billRevision:visit.billRevision,
-        paymentId,now,zone,tier:typeof tier === "string" ? tier : null,unpaid:outcome === "unpaid" })
+        paymentId,now,zone,choice:typeof choice==="string"?choice:undefined,tier:typeof tier === "string" ? tier : null,unpaid:outcome === "unpaid" })
       const revision = visit.revision + 1
       await tx.update(tableVisits).set({
         state: outcome === "unpaid" ? "exceptional" : "closed", orderingGate: "locked",

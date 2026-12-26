@@ -1,12 +1,13 @@
 import "server-only"
-import { randomUUID } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import { sql } from "drizzle-orm"
 import { paymentReversals, settlementLines } from "../../db/schema"
 import type { DatabaseTransaction } from "../../db/transaction"
 import { ApiError } from "../../lib/api-error"
 import { authorizeStaff } from "../admin/auth/staff"
 import { runStaffCommand } from "../admin/operations/commands"
-import { quote } from "./quote"
+import { wallet, publicAward } from "./wallet"
+import { quote, rewardQuote } from "./quote"
 
 type Tx = DatabaseTransaction
 
@@ -17,10 +18,13 @@ export async function lockCalendar(tx: Tx) {
 }
 
 export async function priceVisit(tx: Tx, visitId: string) {
-  const { rows } = await tx.execute<{ id: string; unit: string; quantity: number }>(sql`
-    SELECT i.id,i.unit_price_millimes::text AS unit,i.quantity FROM dine_in_order_items i
+  const { rows } = await tx.execute<{ id: string; unit: string; quantity: number; base:string|null; category:string|null
+    product:string|null; name:string; options:{name:string}[] }>(sql`
+    SELECT i.id,i.unit_price_millimes::text AS unit,i.quantity,i.product_id_snapshot AS product,
+      i.product_name_snapshot AS name,i.option_snapshots AS options,x.base,x.category
+    FROM dine_in_order_items i LEFT JOIN reward_items x ON x.line_id=i.id
     JOIN dine_in_orders o ON i.order_id=o.id WHERE o.visit_id=${visitId} AND o.status='completed' ORDER BY i.id`)
-  const items = rows.map(r => ({ ...r, unit: Number(r.unit) }))
+  const items = rows.map(r => ({ ...r, unit: Number(r.unit), extras:r.base===null ? 0 : Number(r.unit)-Number(r.base) }))
   // Serialize with earning and compensation without blocking member FK checks.
   await tx.execute(sql`SELECT m.id FROM members m JOIN visit_members vm ON vm.member_id=m.id
     WHERE vm.visit_id=${visitId} FOR NO KEY UPDATE OF m`)
@@ -35,22 +39,39 @@ export async function priceVisit(tx: Tx, visitId: string) {
     tier: terms.tier, gross: discounted.gross, discount: discounted.discount, net: discounted.net,
     lines: discounted.lines.map(({id, discount, net}) => ({id, discount, net})),
   } : null
-  return { terms, items, discounted, offer }
+  const awards = terms.member ? await wallet(tx,terms.member,visitId) : []
+  const choices = awards.flatMap(row => {
+    const submitted = row.visit===visitId
+    if (!submitted && row.state!=="available" && row.state!=="restored") return []
+    const targets = row.value===null ? items.filter(i=>i.base!==null && (!submitted || i.id===row.line)) : [null]
+    return targets.flatMap(item=>{
+      const bill = rewardQuote(items,row,item?.id)
+      if (!bill) return []
+      const key=createHash("sha256").update(JSON.stringify([visitId,row.id,item?.id,submitted])).digest("hex")
+      return [{key, submitted, reward:publicAward(row), bill, line:item?.id,
+        name:item?.name, quantity:item?.quantity, unit:item?.unit, options:item?.options.map(o=>o.name)}]
+    })
+  })
+  return { terms, items, discounted, offer, choices }
 }
 
 export async function recordClose(tx: Tx, priced: Awaited<ReturnType<typeof priceVisit>>, close: {
   visitId: string; commandId: string; revision: number; billRevision: number; now: number; zone: string
-  paymentId: string | null; tier: string | null; unpaid: boolean
+  paymentId: string | null; tier: string | null; choice?: string; unpaid: boolean
 }) {
   const { visitId, commandId, revision, billRevision, now, zone, paymentId, tier, unpaid } = close
   const { terms, items, discounted } = priced
-  const bill = tier ? discounted : quote(items)
-  const kind = paymentId ? "paid" : unpaid ? "unpaid" : tier ? "discounted" : "zero"
+  const chosen = priced.choices.find(c=>c.key===close.choice)
+  const bill = chosen?.bill ?? (tier ? discounted : quote(items))
+  if (chosen && !chosen.submitted)
+    await tx.execute(sql`INSERT INTO reward_selections(id,created_at,award,visit_id,line_id,token,action)
+      VALUES(gen_random_uuid(),${now},${chosen.reward.id},${visitId},${chosen.line??null},${commandId},'consume')`)
+  const kind = paymentId ? "paid" : unpaid ? "unpaid" : tier || chosen ? "discounted" : "zero"
   await tx.execute(sql`INSERT INTO visit_settlements(visit_id,command_id,revision,bill_revision,member_id,
-    payment_id,kind,created_at,zone,local_date,policy,tier,tender,unresolved,gross,eligible,discount,net)
+    payment_id,kind,created_at,zone,local_date,policy,tier,award,tender,unresolved,gross,eligible,discount,net)
     VALUES (${visitId},${commandId},${revision},${billRevision},${terms.member},${paymentId},
     CASE WHEN (SELECT bool_and(status='rejected') FROM dine_in_orders WHERE visit_id=${visitId}) THEN 'rejected' ELSE ${kind} END,
-    ${now},${zone},(to_timestamp(${now}::numeric/1000) AT TIME ZONE ${zone})::date,${terms.policy},${tier},
+    ${now},${zone},(to_timestamp(${now}::numeric/1000) AT TIME ZONE ${zone})::date,${terms.policy},${tier},${chosen?.reward.id??null},
     ${paymentId ? bill.net : 0},${unpaid ? bill.gross : 0},${bill.gross},${bill.eligible},${bill.discount},${bill.net})`)
   const proof = bill.lines.map(({id,...line},i) => ({
     ...line, visitId, lineId:id, quantity:items[i].quantity, unit:items[i].unit,

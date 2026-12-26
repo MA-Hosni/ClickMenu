@@ -1,0 +1,125 @@
+import "server-only"
+import { sql } from "drizzle-orm"
+import { withDatabaseTransaction } from "../../db/transaction"
+import {
+  ApiError,
+  assertSameOrigin,
+  jsonResponse,
+  readBoundedJson,
+  requestIsSecure,
+  requireSecureTransport,
+} from "../../lib/api-security"
+import { enforceLimit } from "../../lib/rate-limit"
+import { clientIp, postgresRateLimitStore } from "../../lib/rate-limit-store"
+import { memberToken, sessionGeneration, validSessionToken } from "../members/security"
+import { associationEnabled, currentAccount } from "../orders/visit-member"
+import { postgresDineInOrderPersistence } from "../orders/order-persistence"
+import { createTrustedCatalogReadiness, prepareDineInOrder } from "../orders/order-domain"
+import { generateTrackingToken } from "../orders/crypto"
+import { hashTableToken } from "../tables/table-operations"
+import { upgradeStoredCatalog } from "../catalog/catalog-validation"
+import { lockSeat, observeSeat, stale } from "../orders/ownership"
+import { publicAward, reserve, wallet } from "./wallet"
+
+const reply = (body: unknown, status = 200) =>
+  jsonResponse(body, status, { "Cache-Control": "private, no-store" })
+
+export async function readWallet(request: Request) {
+  try {
+    requireSecureTransport(request)
+    assertSameOrigin(request)
+    const secure = requestIsSecure(request),
+      cookie = request.headers.get("cookie") ?? ""
+    const token = memberToken(cookie, secure)
+    if (!validSessionToken(token)) return reply(null, 401)
+    await enforceLimit(postgresRateLimitStore(), "clubSession", clientIp(request))
+    const input = await readBoundedJson(request, 24000)
+    if (!input || typeof input !== "object") return reply(null, 400)
+    const { generation, claim, account, previous, award, key, gross, discount, tableToken, items } =
+      input as Record<string, unknown>
+    const checkout = typeof claim === "string" && /^[a-f0-9]{64}$/.test(claim)
+    if (!checkout && generation !== sessionGeneration(token)) return reply(null, 403)
+    return await withDatabaseTransaction(async (tx) => {
+      // Take the same catalog and seat locks, in the same order, as checkout.
+      const catalog = award ? await postgresDineInOrderPersistence.lockCatalog(tx) : null
+      const qrHash = typeof tableToken === "string" && hashTableToken(tableToken)
+      const seat = checkout && qrHash ? await lockSeat(tx, { qrHash }) : null
+      if (checkout && (!seat || (await observeSeat(tx, seat, cookie, secure)).claim !== claim)) stale()
+      const active = await currentAccount(tx, { cookie, secure, claim: checkout ? claim : "" }, true)
+      if (!active || (checkout && (active.account !== account || !(await associationEnabled(tx))))) stale()
+      const member = active.memberId
+      await tx.execute(sql`SELECT prepare_birthday(${member},clock_timestamp(),
+        coalesce((SELECT timezone FROM restaurant_settings WHERE id=1),'Africa/Tunis'))`)
+      const visit = seat?.active?.visit.id ?? null
+      if (
+        visit &&
+        (
+          await tx.execute<{ member_id: string }>(sql`SELECT member_id FROM visit_members
+        WHERE visit_id=${visit} AND member_id<>${member}`)
+        ).rows.length
+      )
+        return reply({ awards: [] })
+      if (award !== undefined) {
+        if (
+          !checkout ||
+          typeof key !== "string" ||
+          typeof gross !== "number" ||
+          typeof discount !== "number" ||
+          !Number.isSafeInteger(gross) ||
+          !Number.isSafeInteger(discount) ||
+          (award !== null && (discount <= 0 || discount > gross))
+        )
+          stale()
+        if (award === null) {
+          await reserve(tx, member, previous, null, { key, gross, discount, account: active.account })
+        } else {
+          if (
+            !catalog ||
+            !seat ||
+            !qrHash ||
+            catalog.revision !== catalog.priceReviewedRevision ||
+            !catalog.priceReviewedAt
+          )
+            stale()
+          const menu = upgradeStoredCatalog(JSON.parse(catalog.payload)) as {
+            items: { id: string; category: string; price: number }[]
+          }
+          const prepared = prepareDineInOrder(
+            { tableToken, items },
+            generateTrackingToken(),
+            { ...menu, revision: catalog.revision },
+            createTrustedCatalogReadiness(catalog.revision),
+            { id: seat.table.id, label: seat.table.label, qrTokenHash: qrHash, isActive: true }
+          )
+          await reserve(
+            tx,
+            member,
+            previous,
+            award,
+            { key, gross, discount, account: active.account },
+            prepared.snapshot.items,
+            menu,
+            visit
+          )
+        }
+      }
+      const rows = await wallet(tx, member, visit)
+      const held = rows.find((r) => r.token && !r.visit)
+      const submitted = visit && rows.some((r) => r.visit === visit)
+      return reply({
+        awards: submitted ? [] : rows.map(publicAward),
+        draft: checkout &&
+          held && {
+            id: held.id,
+            token: held.token,
+            key: held.draft?.key,
+            gross: held.draft?.gross,
+            discount: held.draft?.discount,
+            current: held.draft?.account === active.account,
+          },
+      })
+    })
+  } catch (error) {
+    return reply(null, error instanceof ApiError ? error.status : 503)
+  }
+}
