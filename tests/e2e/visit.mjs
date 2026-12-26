@@ -115,6 +115,10 @@ export async function visit({
   await shot(customer, "01-home")
   await customer.locator("[aria-labelledby=hero-title] a").click()
   await expect(customer.locator("#menu")).toBeInViewport()
+  if(process.argv.includes("--admin-issued")){
+    const {issueVoucher}=await import("./club-admin.mjs")
+    await issueVoucher(browser,baseURL,password,pool)
+  }
   if(association?.mode==="automatic") await association.login(customer,shot)
   const focused = rewards && process.argv.some(flag => ["--caps","--large"].includes(flag))
   if (rewards && !focused && !process.argv.includes("--sole")) await rewards.portal(customer,shot,go,baseURL)
@@ -413,6 +417,15 @@ export async function visit({
     await staff.locator("[data-visit]").click()
     await expect(dialog(staff)).toContainText(process.argv.some(flag=>["--remove","--unpaid"].includes(flag)) ? "23.200" : ["--direct", "--voucher", "--later","--mutate"].some(flag => process.argv.includes(flag)) ? "Gift" : "Birthday gift")
     await shot(staff,"reward-history")
+    if(process.argv.includes("--admin-issued")){
+      await go(staff,"/admin/club")
+      await staff.getByRole("button",{name:"Customers",exact:true}).click()
+      await staff.getByText("Sam Olive",{exact:true}).click()
+      await staff.getByRole("button",{name:"Visits",exact:true}).click()
+      await expect(staff.getByText(/Fully discounted/)).toBeVisible()
+      await expect(staff.getByText("23.200 TND").first()).toBeVisible()
+      await shot(staff,"crm-redeemed")
+    }
     const successor=await open()
     await go(successor,entry)
     await expect(item(successor,"Mint tea").getByRole("button")).toHaveCount(2)

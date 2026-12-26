@@ -24,10 +24,10 @@ export async function seedRewards(pool) {
     ('d','d',1,'dish',NULL,'test-dish',7),('c','c',1,'category',NULL,'test-category',7),
     ('a','a',1,'choice',NULL,NULL,7);
     UPDATE members SET birthday=(current_date-interval '24 years')::date WHERE id='fixture';
-    INSERT INTO birthday_policies(id,reward,prior,following) VALUES ('global','d',1,1);
-    INSERT INTO issued_rewards(id,member_id,reward,created_at,starts,expires_at,zone,origin,source)
+    INSERT INTO birthday_policies(id,reward,prior,following) VALUES ('global','d',1,1)`)
+  await pool.query(`INSERT INTO issued_rewards(id,member_id,reward,created_at,starts,expires_at,zone,origin,source)
       SELECT id,'fixture',id,1,extract(epoch FROM now()-interval '1 day')*1000,extract(epoch FROM now()+interval '5 days')*1000,'Africa/Tunis',
-        CASE WHEN id='c' THEN 'campaign' ELSE 'manual' END,id FROM reward_versions WHERE id<>'d'`)
+        CASE WHEN id='c' THEN 'campaign' ELSE 'manual' END,id FROM reward_versions WHERE id<>'d' AND (id<>'f' OR NOT $1)`,[process.argv.includes('--admin-issued')])
   if (process.argv.includes("--visual")) {
     await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days,labels)
       VALUES ('long','long',1,'fixed',987654321,2,'{"en":"Café Olive • عرض خاص ٢٠٢٦ • Un cadeau de la maison","ar":"هدية خاصة لأعضاء النادي • Café Olive ١٢٣٤٥٦٧٨٩ • ضيافة المطعم","fr":"Offre exceptionnelle pour les membres du club • الزيتون ٢٠٢٦"}');
@@ -387,6 +387,11 @@ export async function redeem(staff, pool, shot, click) {
   const direct = process.argv.includes("--direct")
   if (direct) await pool.query("DELETE FROM member_sessions WHERE member_id='fixture'")
   if (free || direct) {
+    if(process.argv.includes("--admin-issued")){
+      const rows=sheet.locator('label:has(input[name="reward"])')
+      assert.ok(await rows.evaluateAll(labels=>labels.every(label=>label.scrollHeight<=label.clientHeight+1)))
+      await expect(sheet.getByRole("radio",{name:/House voucher/})).toHaveCount(1)
+    }
     await sheet.getByRole("radio", { name: free ? /30.000/ : /15%/ }).check()
     await shot(staff, "staff-alternative")
   }
