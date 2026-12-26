@@ -96,7 +96,8 @@ async function rehearse(database) {
     const directories = readdirSync(config.migrationsFolder, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name).sort();
-    assert.deepEqual(directories, ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members"]);
+    assert.deepEqual(directories, ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members", "20261225184611_settlement_loyalty"]);
+    assert.match(directories[3], /^\d{14}_settlement_loyalty$/);
     if (database === "incompatible") {
       await query("CREATE TABLE unrelated(id integer); INSERT INTO unrelated VALUES (7)");
       assert.throws(() => cli(database), /target refused/);
@@ -117,6 +118,36 @@ async function rehearse(database) {
     } else if (database === "first_run") {
       cli(database);
       cli(database);
+      await query("ALTER TABLE table_visits DISABLE TRIGGER opening_policy");
+      assert.throws(() => cli(database), /target refused/);
+      await query("ALTER TABLE table_visits ENABLE TRIGGER opening_policy");
+      const drop = "DROP TRIGGER opening_policy ON table_visits";
+      const bind = "CREATE TRIGGER opening_policy AFTER INSERT ON table_visits FOR EACH ROW EXECUTE FUNCTION pin_visit_policy()";
+      await query(drop);
+      assert.throws(() => cli(database), /opening_policy/);
+      for (const broken of [
+        bind.replace("table_visits", "restaurant_tables"),
+        bind.replace("pin_visit_policy", "preserve_history"),
+        bind.replace("AFTER", "BEFORE"),
+        bind.replace("INSERT", "UPDATE"),
+        bind.replace("EXECUTE", "WHEN (false) EXECUTE"),
+      ]) {
+        await query(broken);
+        assert.throws(() => cli(database), /opening_policy/);
+        await query(drop.replace("table_visits", broken.includes("restaurant_tables") ? "restaurant_tables" : "table_visits"));
+      }
+      await query(bind);
+      for (const trigger of ["earn","settlement_proof"]) {
+        await query("ALTER TABLE visit_settlements DISABLE TRIGGER "+trigger);
+        assert.throws(() => cli(database), /target refused/);
+        await query("ALTER TABLE visit_settlements ENABLE TRIGGER "+trigger);
+      }
+      cli(database);
+      await query("BEGIN");
+      await query("INSERT INTO table_visits(id,created_at,last_activity_at) VALUES ('pin',1,1)");
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM visit_policies WHERE visit_id='pin' AND policy='initial'"),1);
+      await query("ROLLBACK");
+      console.log("PASS opening_policy binding, timing, event, scope and snapshot");
     } else {
       await migrate(db, config);
     }
@@ -131,13 +162,21 @@ async function rehearse(database) {
       await scalar(
         "SELECT count(*)::int AS value FROM pg_tables WHERE schemaname='public'"
       ),
-      database === "upgrade" ? 28 : 33
+      database === "upgrade" ? 28 : 44
     );
     const bindings = (await query(`SELECT proname, count(*)::int AS n, bool_and(tgenabled='O') enabled,
       bool_and(tgdeferrable AND tginitdeferred) deferred FROM pg_trigger JOIN pg_proc ON pg_proc.oid=tgfoid
       WHERE NOT tgisinternal AND pronamespace='public'::regnamespace GROUP BY proname ORDER BY proname`)).rows;
     assert.deepEqual(bindings, [
-      { proname: "preserve_history", n: database === "upgrade" ? 10 : 11, enabled: true, deferred: false },
+      ...(database === "upgrade" ? [{ proname:"preserve_history", n:10, enabled:true, deferred:false }] : [
+        { proname:"compensate_payment", n:1, enabled:true, deferred:false },
+        { proname:"earn_visit", n:1, enabled:true, deferred:false },
+        { proname:"guard_close", n:7, enabled:true, deferred:false },
+        { proname:"pin_visit_policy", n:1, enabled:true, deferred:false },
+        { proname:"preserve_history", n:26, enabled:true, deferred:false },
+        { proname:"prove_settlement", n:2, enabled:true, deferred:true },
+        { proname:"validate_schedule", n:1, enabled:true, deferred:false },
+      ]),
       { proname: "verify_hold", n: 2, enabled: true, deferred: true },
       { proname: "verify_line", n: 3, enabled: true, deferred: true },
       { proname: "verify_receipt", n: 2, enabled: true, deferred: true },
@@ -229,14 +268,26 @@ async function rehearse(database) {
       assert.equal(await scalar("SELECT to_regclass('visit_members') AS value"), null);
       assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"), 2);
       await query("ALTER TABLE visit_member_history RENAME TO failed_increment");
+      cpSync(join("drizzle", directories[2]), join(root, "v2", directories[2]), { recursive: true });
+      await migrate(db, { ...config, migrationsFolder: join(root, "v2") });
+      await query("INSERT INTO visit_members(visit_id,member_id,source,linked_at,order_id) VALUES ('v','prior','automatic',3,'ticket')");
+      await query("CREATE TABLE settlement_lines(id integer)");
+      assert.throws(() => cli(database), /migrate failed/);
+      assert.equal(await scalar("SELECT to_regclass('visit_settlements') AS value"), null);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"), 3);
+      await query("ALTER TABLE settlement_lines RENAME TO failed_accounting");
       cli(database);
       cli(database);
       assert.deepEqual(await snapshot(), before);
       assert.equal(await scalar("SELECT count(*)::int AS value FROM members WHERE id='prior'"), 1);
-      assert.equal(await scalar("SELECT count(*)::int AS value FROM visit_members"), 0);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM visit_members"), 1);
+      assert.equal(await scalar("SELECT member_id AS value FROM visit_members WHERE visit_id='v' AND order_id='ticket'"),"prior");
       await query("ALTER TABLE visit_members DISABLE TRIGGER immutable_visit_member");
       assert.throws(() => cli(database), /target refused/);
       await query("ALTER TABLE visit_members ENABLE TRIGGER immutable_visit_member");
+      await query("ALTER TABLE payment_reversals DISABLE TRIGGER compensate");
+      assert.throws(() => cli(database), /target refused/);
+      await query("ALTER TABLE payment_reversals ENABLE TRIGGER compensate");
       console.log("PASS populated V2 upgrade, failure rollback, repeat and financial preservation");
     } else if (database === "first_run") {
       const { testMembers } = await import("./members.mjs");
@@ -318,6 +369,11 @@ try {
   const admin = new pg.Client(connection("postgres"));
   await admin.connect();
   try {
+    await admin.query("CREATE DATABASE loyalty_test TEMPLATE template0");
+    const { checkLoyalty } = await import("./loyalty.mjs");
+    await admin.query("CREATE DATABASE optional_test TEMPLATE template0");
+    await checkLoyalty(connection("optional_test"));
+    await checkLoyalty(connection("loyalty_test"));
     for (const database of ["first_run", "second_run", "incompatible", "upgrade"]) {
       await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");
       await rehearse(database);
@@ -345,6 +401,7 @@ function cli(database, args = ["migrate"], cwd = process.cwd()) {
     },
   });
   if (result.status !== 0) {
+    if ((result.stdout + result.stderr).includes("table_visits.opening_policy")) throw Error("target refused opening_policy");
     if ((result.stdout + result.stderr).includes("Migration target unverified")) throw Error("target refused");
     throw Error("Drizzle " + args[0] + " failed");
   }

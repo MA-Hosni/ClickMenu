@@ -38,7 +38,10 @@ async function compatible() {
   const { ddl } = JSON.parse(readFileSync(`drizzle/${baseline}/snapshot.json`, "utf8"))
   for (const { name } of installed.slice(1)) {
     const { deltas } = JSON.parse(readFileSync(`drizzle/${name}/snapshot.json`, "utf8"))
-    for (const { op, row } of deltas) {
+    for (const { op, row, key } of deltas) {
+      // M04 extends the existing named recipient check with two member-only intents.
+      if (name === "20261225184611_settlement_loyalty" && op === "alter" &&
+          key === 'checks\u0000["public","mail_jobs","mail_recipient"]') continue
       if (op !== "create") return false
       ddl.push(row)
     }
@@ -73,12 +76,29 @@ async function compatible() {
       AND confrelid='public.command_receipts'::regclass AND condeferred) AS intact`)
     if (!link.intact) return false
   }
+  if (installed.some(row => row.name === "20261225184611_settlement_loyalty")) {
+    // tgtype 5 is AFTER INSERT FOR EACH ROW. No predicate may skip a visit.
+    const [opening] = await rows(`SELECT EXISTS (SELECT FROM pg_trigger
+      WHERE tgrelid='public.table_visits'::regclass AND tgname='opening_policy'
+        AND tgfoid=to_regprocedure('public.pin_visit_policy()') AND tgenabled='O'
+        AND tgtype=5 AND tgqual IS NULL AND tgnargs=0 AND NOT tgdeferrable) AS intact`)
+    if (!opening.intact) {
+      process.exitCode = 2
+      return false
+    }
+    const [proof] = await rows(`SELECT count(*)=3 AS intact FROM pg_trigger
+      WHERE tgenabled='O' AND (
+        (tgrelid='public.visit_settlements'::regclass AND tgname='settlement_proof' AND tginitdeferred AND tgfoid='public.prove_settlement()'::regprocedure)
+        OR (tgrelid='public.visit_settlements'::regclass AND tgname='earn' AND tgfoid='public.earn_visit()'::regprocedure)
+        OR (tgrelid='public.payment_reversals'::regclass AND tgname='compensate' AND tgfoid='public.compensate_payment()'::regprocedure))`)
+    if (!proof.intact) return false
+  }
   return Object.values(state).every(value => value === true)
 }
 
 try {
   await client.connect()
-  if (!(await compatible())) process.exitCode = 1
+  if (!(await compatible())) process.exitCode ??= 1
 } catch {
   process.exitCode = 1
 } finally {

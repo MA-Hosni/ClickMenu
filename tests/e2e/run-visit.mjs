@@ -31,7 +31,8 @@ const { signal } = control
 const postgres = disposablePostgres(container, signal)
 let server, browser, database, pool, ingress, realtime
 let club, association
-const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9)
+const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9) ??
+  (process.argv.includes("--accounting") ? "automatic" : undefined)
 const pressure = process.argv.includes("--pressure")
 const capacity = pressure || process.argv.includes("--capacity")
 if(mode) assert.ok(["automatic","cashier","lookup"].includes(mode) && !capacity)
@@ -223,7 +224,7 @@ async function start(url) {
       const stopped = new Promise(resolve => server.once("exit", resolve))
       await stopServer()
       await stopped
-      delete env.CLICKMENU_TEST_ASSOCIATION
+      delete env.CLICKMENU_ASSOCIATION_ENABLED
       await launch(env, port, baseURL)
     }
   }
@@ -276,7 +277,7 @@ async function launch(env, port, baseURL) {
   if (capacity) return ingress.origin
   // Compile the local routes before interactive navigation. GET on mutation-only routes returns 405.
   for (const route of [
-    ...(association?.disable ? [
+    ...(association ? [
       "/club",
       "/api/club/challenges",
       "/api/club/challenges/verify",
@@ -320,6 +321,10 @@ try {
     assert.ok(!capacity)
     const { clubFixture } = await import("./club.mjs")
     club = await clubFixture(key)
+  }
+  if (process.argv.includes("--stamps")) {
+    const { publishStamps } = await import("./accounting.mjs")
+    await publishStamps(pool,5)
   }
   if (mode) {
     const { associationFixture } = await import("./visit-member.mjs")
@@ -374,6 +379,9 @@ try {
           console.log(name)
         },
       })
+      const videos = (await readdir(output)).filter(file=>file.endsWith(".webm")).sort()
+      if (!process.argv.includes("--record")) assert.deepEqual(videos,[])
+      else if (process.argv.includes("--accounting")) assert.deepEqual(videos,["customer.webm","staff.webm"])
     }
   }
   signal.throwIfAborted()
@@ -386,7 +394,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:realtime|club(?:-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

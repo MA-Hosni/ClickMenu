@@ -82,6 +82,31 @@ export async function checkMemberRaces({
     // Exercise durable invalidation without dispatching to an external provider.
     next.after = () => {}
     process.env.REALTIME_ENABLED = "true"
+    // Both stamp configurations use the same release switch.
+    delete process.env.CLICKMENU_TEST_ASSOCIATION
+    process.env.CLICKMENU_ASSOCIATION_ENABLED = "1"
+    const { associationEnabled } = load("../../features/orders/visit-member.ts")
+    const { withDatabaseTransaction } = load("../../db/transaction.ts")
+    try {
+      assert.equal(await withDatabaseTransaction(associationEnabled),true)
+      delete process.env.CLICKMENU_ASSOCIATION_ENABLED
+      assert.equal(await withDatabaseTransaction(associationEnabled),false)
+      process.env.CLICKMENU_ASSOCIATION_ENABLED = "1"
+      const { sql } = load("drizzle-orm")
+      await assert.rejects(withDatabaseTransaction(async tx => {
+        await tx.execute(sql`DELETE FROM club_settings`)
+        assert.equal(await associationEnabled(tx),false)
+        throw new Error("restore settings fixture")
+      }),/restore settings fixture/)
+      await query(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('test','test',1,'fixed',1000,30);
+        INSERT INTO loyalty_policies(id,reward,goal) VALUES ('published','test',10);
+        INSERT INTO tier_versions(id,policy,rank,threshold,bps)
+          SELECT id||'-published','published',rank,threshold,bps FROM tier_versions WHERE policy='initial';
+        UPDATE club_settings SET policy='published',revision=revision+1`)
+      assert.equal(await withDatabaseTransaction(associationEnabled),true)
+    } finally { delete process.env.CLICKMENU_ASSOCIATION_ENABLED }
+    assert.equal(await withDatabaseTransaction(associationEnabled),false)
+    process.env.CLICKMENU_TEST_ASSOCIATION = "1"
     for (const rival of [
       "same",
       "other",
@@ -262,6 +287,15 @@ export async function checkMemberRaces({
             ]
       )
       if (rival === "same") {
+        const { withDatabaseTransaction } = load("../../db/transaction.ts")
+        const { priceVisit } = load("../../features/loyalty/accounting.ts")
+        await withDatabaseTransaction(async tx => {
+          assert.equal((await priceVisit(tx, visitId)).terms.member, expected)
+          // FK checks may proceed, but a competing accounting writer must wait.
+          const shared = await query("SELECT id FROM members WHERE id=$1 FOR KEY SHARE NOWAIT", [expected])
+          assert.equal(shared.rowCount, 1)
+          await assert.rejects(query("SELECT id FROM members WHERE id=$1 FOR NO KEY UPDATE NOWAIT", [expected]), { code: "55P03" })
+        })
         assert.equal((await (a.ok ? first : other)()).status, 200)
         assert.deepEqual(await snapshot(), after)
       }
@@ -283,8 +317,21 @@ export async function checkMemberRaces({
       }
       if (isRound) await complete(roundId)
       const bill = await current()
-      if (bill)
-        assert.equal((await close({ ...intent(bill), tableId })).status, 200)
+      if (bill) {
+        const id = key()
+        const confirm = () => close({ ...intent(bill), tableId },id)
+        if (expected) {
+          const beforeClose = await snapshot()
+          await failAt("loyalty_entries",confirm,503)
+          assert.deepEqual(await snapshot(),beforeClose)
+          assert.equal((await query("SELECT FROM visit_settlements WHERE visit_id=$1",[visitId])).rowCount,0)
+        }
+        assert.equal((await confirm()).status,200)
+        assert.equal((await confirm()).status,200)
+      }
+      const credits = await query(`SELECT s.member_id,s.tender=e.spend AND s.member_id=e.member_id AS exact
+        FROM visit_settlements s LEFT JOIN loyalty_entries e USING(visit_id) WHERE s.visit_id=$1`,[visitId])
+      assert.deepEqual(credits.rows,[{member_id:expected || null,exact:expected ? true : null}])
       assert.equal(await current(), null)
       process.env.CLICKMENU_TEST_ASSOCIATION = "1"
       const closed = await snapshot()
@@ -315,6 +362,23 @@ export async function checkMemberRaces({
       )
       console.log("PASS locked association versus", rival)
     }
+    const { reversePayment } = load("../../features/loyalty/accounting.ts")
+    const [sale] = (await query(`SELECT payment_id,tender::int,visit_id FROM visit_settlements
+      WHERE member_id IN ('a','b') AND tender>0 ORDER BY created_at LIMIT 1`)).rows
+    const keys = [key(),key()]
+    const reverse = (i,amount=sale.tender) => reversePayment(i?counter:staff,keys[i],sale.payment_id,amount,"Correction")
+    await assert.rejects(reverse(0,sale.tender-1),{status:409})
+    const attempt = i => reverse(i).catch(e=>{assert.equal(e.status,409);return null})
+    const reversed = await race(()=>attempt(0),()=>attempt(1),"loyalty")
+    assert.equal(reversed.filter(Boolean).length,1)
+    const winner = reversed.findIndex(Boolean)
+    assert.equal((await reverse(winner)).resourceId,sale.payment_id)
+    await assert.rejects(reverse(winner,sale.tender-1),/idempotency_conflict/)
+    assert.deepEqual((await query(`SELECT count(*)::int n,sum(spend)::int spend,sum(stamps)::int stamps
+      FROM loyalty_entries WHERE visit_id=$1`,[sale.visit_id])).rows,[{n:2,spend:0,stamps:0}])
+    assert.equal((await query("SELECT FROM visit_tables WHERE visit_id=$1 AND released_at IS NOT NULL",[sale.visit_id])).rowCount,1)
+    assert.equal((await query("SELECT FROM activity_events WHERE action='staff.reverse' AND target_id=$1",[sale.payment_id])).rowCount,1)
+    console.log("PASS full reversal race, partial refusal, lost response, exact replay and retained release")
     // Invalid attempts share the persistent budget with successful lookups.
     let limited = false
     for (let i = 0; i < 65; i++) {

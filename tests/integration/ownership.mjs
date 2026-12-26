@@ -90,7 +90,8 @@ export async function checkOwnership(query, staff, profile, counter, config) {
   // Hold the physical row on the fixture connection until two distinct backends queue.
   async function race(first, second, target = table.id) {
     await query("BEGIN")
-    if (target === "catalog") await query("SELECT id FROM restaurant_catalogs WHERE id=1 FOR UPDATE")
+    if (target === "loyalty") await query("SELECT id FROM members WHERE id IN ('a','b') ORDER BY id FOR NO KEY UPDATE")
+    else if (target === "catalog") await query("SELECT id FROM restaurant_catalogs WHERE id=1 FOR UPDATE")
     else await query("SELECT id FROM restaurant_tables WHERE id=$1 FOR UPDATE", [target])
     const pending = Promise.all([first(), second()])
     try {

@@ -155,12 +155,20 @@ export async function checkLists({ query, staff, tableId, detail, tables }) {
     const result = await read(history,staff,{...range,outcome})
     assert.deepEqual(result.sessions,sessions.filter(s=>s.outcome===outcome))
   }
-  const ids = sessions.filter(s=>s.outcome==="zero").slice(0,3).map(s=>s.visitId)
+  const ids = sessions.filter(s=>s.outcome==="zero").slice(0,3).map(()=>crypto.randomUUID())
   assert.equal(ids.length,3)
   // Place only disposable, payment-free fixtures at an exact Tunis midnight and one ms before.
   const midnight = Date.parse("2025-12-01T23:00:00Z")
-  await query("UPDATE table_visits SET closed_at=$1 WHERE id=ANY($2)",[midnight,ids.slice(0,2)])
-  await query("UPDATE table_visits SET closed_at=$1 WHERE id=$2",[midnight-1,ids[2]])
+  // Legacy fixtures have no settlement. Never rewrite the time on an immutable V3 close.
+  for (const id of ids) {
+    const at = id===ids[2] ? midnight-1 : midnight
+    await query("INSERT INTO table_visits(id,created_at,last_activity_at,state,closed_at,ordering_gate) VALUES ($1,1,1,'closed',$2,'locked')",[id,at])
+    await query("INSERT INTO visit_tables(id,created_at,visit_id,table_id,generation,assigned_at,released_at) VALUES ($1,1,$1,$2,$3,1,$4)",[id,tableId,10000+ids.indexOf(id),at])
+    await query("INSERT INTO visit_participants(id,created_at,visit_id,assignment_id,guest_number) VALUES ($1,1,$1,$1,1)",[id])
+    await query(`INSERT INTO dine_in_orders(id,visit_id,assignment_id,participant_id,origin,status,tracking_token_hash,idempotency_key_hash,request_hash,
+      table_id,table_label_snapshot,subtotal_millimes,total_millimes,created_at,updated_at)
+      VALUES ($1,$1,$1,$1,'guest','rejected',repeat(md5($1),2),repeat(md5($1),2),repeat('d',64),$2,'5',0,0,1,1)`,[id,tableId])
+  }
   const day = {from:"2025-12-02",to:"2025-12-02",tableId,limit:1}
   const a = await read(history,staff,day)
   const b = await read(history,staff,{...day,cursor:a.nextCursor})

@@ -1,6 +1,22 @@
+import assert from "node:assert/strict"
+import { stat } from "node:fs/promises"
+import path from "node:path"
 import { execFile } from "node:child_process"
 import { Socket } from "node:net"
 import { Pool } from "pg"
+
+export async function finishRecordings(browser, recordings, output) {
+  await Promise.all(browser.contexts().map(context=>context.close()))
+  const names = recordings.map(([,name]) => name)
+  assert.equal(new Set(names).size,names.length,"unique recording names")
+  for(const [video,name] of recordings) {
+    const destination = path.join(output,name+".webm")
+    await video.saveAs(destination)
+    assert.ok((await stat(destination)).size > 0)
+    await video.delete()
+  }
+  console.log("Exported recordings",names.join(", "))
+}
 
 // Only direct CLI processes. Never forward command lines, stderr or native errors.
 export function command(file, args, timeout, signal) {

@@ -2,6 +2,22 @@
 
 Owner-approved direction for extension of the existing Next.js 16.4.6 App Router application. Keep TypeScript, Drizzle RC6 and one PostgreSQL database. Server Components for initial reads, small client components for interactions. Route handlers validate transport, origin, bounded payload, identity and rate limits, then call server-only features. No feature imports app or components. No Redis, external queue, new service or payment gateway.
 
+## M04 implementation
+
+Association creation requires an explicit switch and an active policy with all three tier ranks. Registration and login work independently. Protected reads and settlement of existing immutable links remain available with creation off. The journal always evaluates eligible spend and tiers. Without applicable stamp terms it records zero stamps and no card or grant. The opening policy governs new cycles. A started card retains its own terms even across withdrawal of future offers. Existing receipts and awards retain their original versions.
+
+The private Club projection returns null for stamps without an applicable card or goal. The portal omits that section while retaining code, profile, spend and tier. The personalized card and lifetime section share the translated rank. Missing progress falls back to Member. The existing ivory, silver and obsidian finishes follow rank. Configured cards use localized counts with numeric isolation and a compact meter above 24 slots.
+
+The protected review and the fresh staff.settle command use [accounting.ts](../../features/loyalty/accounting.ts). Read the restaurant clock and policy pointer under shared locks before locking the seat. Lock tickets, lines and fulfillment groups in the existing order, then serialize on the member in visit_members. Read rank in a fresh statement after waiting. Reauthorize staff before writing. No client-supplied recipient, stamp, policy or price controls earnings. The opening policy and qualifications preceding the visit determine the tier offer. A reversal can invalidate it. The cashier explicitly checks the tier option. Review shows the original amount, discount and net. Unpaid always uses gross.
+
+Relative History compares the returned calendar date in the response zone with the current restaurant date. Yesterday represents the preceding calendar date even on a daylight-saving transition. A mismatched response or resumed tab refreshes the keyed list once for the target day. A failed refresh uses the existing retry control. Custom ranges stay fixed.
+
+The original V2 digest remains valid without a selection. With a tier the exact command includes tier version, gross, discount and net. Recompute from all completed lines, reject disagreement and never substitute another payment. Recovery saves this same command and key in the existing encrypted tab record. Successful replay precedes fresh seat checks. An ordinary zero receipt cannot stand in for a discounted close. Keep the compatible handler during rollback.
+
+One PostgreSQL transaction writes tender only when positive, gross payment allocations, settlement proof, journal, any rank changes, grant and queued notices, then closure, release, revision, staff invalidation, receipt and activity. The database triggers handle full imports and application reversals identically. The internal reversePayment command has no cashier endpoint. It uses the same staff receipt and activity infrastructure. A failed proof or notice insert rolls back all effects. The welcome worker remains scoped to welcome. Tier and completion intents await the notification worker. No SMTP or external service runs in the settlement transaction.
+
+Club reads aggregate progress only on a validated private session. Shared ordering, tracking and realtime payloads have no new membership fields. Staff History projects frozen local dates and original prices, discount, net, actual collection and reversal without exposing recipient data. The M05 boundary is one benefit, an immutable origin, exact line quote and protected validity. No customer selection, reservation or redemption action ships here.
+
 ## Source map at e8a50c3
 
 Paths are repository relative. Braced names denote adjacent files. Last column links risks to [regression groups](TEST_MATRIX.md).

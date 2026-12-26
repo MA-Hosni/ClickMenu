@@ -1,10 +1,32 @@
-# Start here | ClickMenu V3-M03
+# Start here | ClickMenu V3-M04
 
-## Final M03 corrections on draft PR #95
+Infrastructure follow-up to `2041b81` preserves the application and migrations. Keep [GitHub #96](https://github.com/MA-Hosni/ClickMenu/pull/96) and [GitLab !96](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/96) in draft. Follow the [publication workflow](../DUAL_REMOTE_WORKFLOW.md) and verify [GitLab jobs and reports](../GITLAB_CI.md) against the current SHA. Earlier M04 evidence below applies to its original revision.
+
+## Security follow-up
+
+[Duo review](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/96#note_4577600224) confirmed the three corrections at 2b773e8. Semgrep job 19322578825 still identified a04e7c9 at line 255. Line 114 was replaced in place. No exception change. The checker now rejects blank finding identities and malformed primary rule metadata.
+
+History measurement on PostgreSQL 17.12 used synthetic read tables with relevant indexes, 100,000 visits at 100 per day, two orders and one payment each, about 6% legacy rows and 6% reversals. Five warm EXPLAIN ANALYZE runs per filter compared the same closedSessions query with the previous Tunis range and current local-date predicate. Median milliseconds for Today, Yesterday, cursor page two and 30 days were 10.4/10.1/10.8/10.5 before and 25.2/24.9/25.5/25.8 now. All four 26-row results agreed in Tunis. Both scanned visits. The new plan also scanned and hash-joined settlements. Retain frozen dates and revisit at larger volumes. This measures local SQL, not hosted latency or concurrent load.
+
+See [review evidence](../SECURITY_REVIEW.md) and [verification](../SECURITY.md). The dependency patch updates development tooling. Following Duo review, authenticated Club profiles omit missing progress and accounting uses the same member lock strength as the journal triggers. No migration or commercial rule changed. Recheck outstanding dependency advisories and scanner traces before owner release approval. The first main sync requires fetching and fast-forwarding local main before invoking the npm helper.
+
+## Settlement accounting, loyalty earning and permanent tiers
+
+The owner merged #95. [Draft #96](https://github.com/MA-Hosni/ClickMenu/pull/96) starts at 6bc6b4f on feat/v3-m04-settlement-loyalty. M04-A introduces the fourth migration, deterministic quotes, immutable gross and net evidence and protected History. M04-B adds the member journal, versioned card cycles, grant origins, rank and compensation. M04-C connects the existing staff command and encrypted retry, optional tier choice and private Club progress.
+
+The [CodeRabbit review](https://github.com/MA-Hosni/ClickMenu/pull/96#pullrequestreview-6512573131) covered 23b54bb. All five reports reproduced. Application commit 1e36448 restores a repaid award from its signed card balance, distinguishes expired reversals, verifies the opening policy trigger, renders the earned tier, reconciles relative History over midnight and finalizes named accounting videos. Commit 3c92bec lets the accounting runner select its automatic fixture when omitted. The fourth increment is still pending. The three historical migrations remain unchanged. Keep creation off. The separate synthetic review package is ClickMenu-M04-coderabbit-review.zip. See the [matrix](TEST_MATRIX.md#m04-coverage) and PR for revision-specific results.
+
+The commercial correction from 3ba5271 to fe1bec7 separates creation from stamps. The initial tiers work immediately after migration and independent association approval. The private portal omits unavailable cards. Only configured cycles earn stamps. Disposable regressions reproduced the blocked link, phantom card, tenth-payment exception and implicit terms. The revised pending fourth migration preserves M03 links and requires explicit paired stamp terms. See ClickMenu-M04-corrective-review.zip for focused synthetic evidence alongside the original archive.
+
+Read the [deployment prerequisites](../DEPLOYMENT_AND_RUNBOOK.md#m04-settlement-and-loyalty), [database proof](DATABASE.md#m04-implementation) and [coverage](TEST_MATRIX.md#m04-coverage). The PR carries revision-specific test and CI evidence. Synthetic Chrome evidence is outside Git in ClickMenu-M04-review.zip. The initial completion offer is intentionally unset. Creation remains off. Neither hosted migration nor provider delivery has been performed.
+
+Next action is owner review of #96 and the outstanding verification gates. Only the owner merges. M05 is the next planned milestone after acceptance and authorization. Wallet selection, holds, redemption UI, birthdays, tier rate editing, CRM and analytics are outside this implementation.
+
+## Historical M03 corrections on PR #95
 
 The owner approved the visual design. At 5926fa7 a suppressed lookup could leave Find member disabled after reset cancellation. A lost confirmation followed by disabling creation also hid a committed recipient. The [review contract](ARCHITECTURE.md#m03-implementation) now separates lookup interruption from applying a result and staff visibility from creation. The [deployment order](../DEPLOYMENT_AND_RUNBOOK.md#m03-visit-membership) requires the existing M03 schema before readers, even with creation off.
 
-See the [matrix](TEST_MATRIX.md#m03-coverage) and [PR #95](https://github.com/MA-Hosni/ClickMenu/pull/95) for revision-specific verification. Next action is owner review of these two corrections. Production creation stays disabled. M04 remains unstarted.
+See the [matrix](TEST_MATRIX.md#m03-coverage) and [PR #95](https://github.com/MA-Hosni/ClickMenu/pull/95) for revision-specific verification. These two corrections were merged before M04.
 
 ## PR #95 corrective review
 

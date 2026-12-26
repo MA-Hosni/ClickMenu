@@ -5,9 +5,23 @@ import test from "node:test"
 import {
   command,
   disposablePostgres,
+  finishRecordings,
   responseFor,
   visitDatabase,
 } from "./lifecycle.mjs"
+
+test("recording export closes contexts and retains the source on failure", async () => {
+  let closed = false
+  let removed = false
+  const browser = {contexts:()=>[{close:async()=>{closed=true}}]}
+  const video = {
+    async saveAs() { assert.ok(closed); throw new Error("export failed") },
+    async delete() { removed=true },
+  }
+  await assert.rejects(finishRecordings(browser,[[video,"staff"]],"."),/export failed/)
+  assert.equal(removed,false)
+  await assert.rejects(finishRecordings(browser,[[video,"staff"],[video,"staff"]],"."),/unique recording names/)
+})
 
 test(
   "CLI rejects startup failure, nonzero exit and timeout without forwarding diagnostics",

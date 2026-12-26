@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { RefreshCw, SlidersHorizontal, ChevronRight } from "lucide-react"
 import { useAdminCopy } from "@/features/admin/i18n/admin-copy"
 import {
@@ -7,7 +7,7 @@ import {
   historyQuery,
   nextDayDelay,
   today,
-  tunisDay,
+  localDay,
   type HistoryPage,
   type Session,
 } from "@/features/admin/financial-history"
@@ -29,22 +29,25 @@ const field =
   "min-h-11 w-full min-w-0 max-w-full rounded-md border border-admin-control bg-admin-surface px-2 text-base text-admin-ink sm:text-sm"
 const group = "grid min-w-0 gap-1 text-sm text-admin-muted"
 
-function useDayChange(relative: boolean) {
-  const [version, setVersion] = useState(0)
+function useDayChange(query: string, data: HistoryPage | undefined, refresh: (day: string) => void) {
+  const { zone, from } = data ?? {}
   useEffect(() => {
-    if (!relative) return
-    let day = tunisDay(Date.now())
+    if (!from || !query.startsWith("period=")) return
+    // Convert Yesterday's calendar label to the server's day, even across DST.
+    let day = query.startsWith("period=yesterday")
+      ? new Date(Date.parse(from) + 86400000).toISOString().slice(0,10)
+      : from
     let timer: number
     function check() {
       clearTimeout(timer)
       if (document.hidden) return
       const now = Date.now(),
-        next = tunisDay(now)
+        next = localDay(now,zone)
       if (next !== day) {
         day = next
-        setVersion((n) => n + 1)
+        refresh(JSON.stringify([query, zone, next]))
       }
-      timer = window.setTimeout(check, nextDayDelay(now))
+      timer = window.setTimeout(check, nextDayDelay(now,zone))
     }
     check()
     document.addEventListener("visibilitychange", check)
@@ -56,8 +59,7 @@ function useDayChange(relative: boolean) {
       window.removeEventListener("pageshow", check)
       window.removeEventListener("focus", check)
     }
-  }, [relative])
-  return version
+  }, [query,from,zone,refresh])
 }
 
 export default function Sessions({ read }: { read: Read }) {
@@ -66,9 +68,12 @@ export default function Sessions({ read }: { read: Read }) {
   const [filters, set] = useState(today)
   const [range, setRange] = useState({ from: "", to: "" })
   const [invalid, setInvalid] = useState(false)
-  const [version, refresh] = useState(0)
+  const [version, refresh] = useState<number | string>(0)
   const [expanded, expand] = useState(false)
-  const day = useDayChange(filters.period !== "custom")
+  // One automatic remount per target day, even if a server keeps returning a stale range.
+  const reload = useCallback((dayKey?: string) => {
+    refresh(previous => dayKey ?? (typeof previous === "number" ? previous + 1 : 0))
+  }, [])
   const tables = usePage(read, "/api/admin/tables", directory)
   const query = historyQuery(filters)
   const table = tables.data?.tables.find((row) => row.id === filters.tableId)
@@ -207,11 +212,11 @@ export default function Sessions({ read }: { read: Read }) {
       )}
       {query && (
         <Ledger
-          key={JSON.stringify([query, day, version])}
+          key={JSON.stringify([query, version])}
           read={read}
           query={query}
           filtered={active}
-          refresh={() => refresh((n) => n + 1)}
+          refresh={reload}
         />
       )}
     </>
@@ -227,7 +232,7 @@ function Ledger({
   query: string
   read: Read
   filtered: boolean
-  refresh: () => void
+  refresh: (day?: string) => void
 }) {
   const { t, language } = useAdminCopy()
   const h = t.history
@@ -235,6 +240,7 @@ function Ledger({
   const url = "/api/admin/history?" + query
   const state = usePage<HistoryPage>(read, url, appendHistory)
   const { data } = state
+  useDayChange(query,data,refresh)
   const [selected, select] = useState<Session>()
   const opener = useRef<HTMLButtonElement>(null)
   return (
@@ -246,7 +252,7 @@ function Ledger({
               {time.day(data.from)}
               {data.to !== data.from && " – " + time.day(data.to)}
             </bdi>{" "}
-            · {h.zone}
+            · {data.zone && data.zone !== "Africa/Tunis" ? data.zone : h.zone}
           </span>
           <Button
             variant="unstyled"
@@ -254,7 +260,7 @@ function Ledger({
             className="grid size-11 place-items-center"
             disabled={state.loading || state.waiting}
             aria-label={h.refresh}
-            onClick={refresh}
+            onClick={() => refresh()}
           >
             <RefreshCw aria-hidden size={17} />
           </Button>
@@ -283,7 +289,7 @@ function Ledger({
                     <bdi>{s.label}</bdi>
                   </span>
                   <span className="block text-[0.8125rem] tabular-nums text-admin-muted">
-                    <bdi>{time.stamp(s.closedAt)}</bdi>
+                    <bdi>{dates(language,s.zone).stamp(s.closedAt)}</bdi>
                   </span>
                 </span>
                 <Outcome record={s} />

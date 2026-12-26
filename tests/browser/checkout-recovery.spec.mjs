@@ -4979,7 +4979,7 @@ async function historyFixture(isolated, language = "en", width = 375, height = 8
     assert.equal(r.request().method(), "GET")
     const q = Object.fromEntries(new URL(r.request().url()).searchParams)
     state.reads.push(q)
-    const from = q.from ?? (q.period === "yesterday" ? "2026-12-14" : state.day)
+    const from = q.from ?? (q.period === "yesterday" ? new Date(Date.parse(state.day)-86400000).toISOString().slice(0,10) : state.day)
     let list = rows.filter(
       (s) => (!q.tableId || s.tableId === q.tableId) && (!q.outcome || s.outcome === q.outcome),
     )
@@ -5001,6 +5001,7 @@ async function historyFixture(isolated, language = "en", width = 375, height = 8
     return r.fulfill({
       json: {
         from,
+        zone: state.zone,
         to: q.to ?? from,
         sessions,
         nextCursor: !q.cursor && list.length > 8 ? "abc-123_X" : null,
@@ -5230,6 +5231,58 @@ test("E3 delayed reads cannot mix filters or replace a different visit", async (
   await expect(sheet).not.toContainText("Terrace 5")
   await page.keyboard.press("Escape")
   await expect(records.first()).toContainText("Dec 14")
+  isolated.assertIsolated()
+})
+
+for (const period of ["today","yesterday"]) test("M04 midnight "+period, async ({isolated}) => {
+  const { page,state,records,button } = await historyFixture(isolated)
+  state.zone = "America/New_York"
+  state.day = "2027-03-14"
+  await page.clock.setFixedTime(new Date("2027-03-15T03:59:59Z"))
+  const slow = Promise.withResolvers()
+  if (period==="today") state.delay=slow
+  await page.goto("/staff/history")
+  if (period==="yesterday") {
+    await expect(records).toHaveCount(8)
+    state.delay=slow
+    await button("Yesterday").click()
+  }
+  await expect.poll(()=>state.reads.at(-1)?.period).toBe(period)
+  const count = state.reads.length
+  await page.clock.setFixedTime(new Date("2027-03-15T04:00:01Z"))
+  state.day="2027-03-15"
+  state.delay=null
+  slow.resolve()
+  await expect(records.first()).toContainText(period==="today"?"Mar 15":"Mar 14")
+  await page.evaluate(()=>{
+    for(const event of ["focus","pageshow","focus"]) window.dispatchEvent(new Event(event))
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  assert.equal(state.reads.length,count+1)
+  isolated.assertIsolated()
+})
+
+test("M04 midnight failure, retry and custom range", async ({isolated})=>{
+  const {page,state,records,button}=await historyFixture(isolated)
+  await page.goto("/staff/history")
+  await expect(records).toHaveCount(8)
+  state.day="2026-12-16"
+  state.fail=503
+  await page.clock.setFixedTime(new Date("2026-12-15T23:00:01Z"))
+  await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")))
+  await expect(button("Try again")).toBeVisible()
+  await expect(records).toHaveCount(0)
+  state.fail=0
+  await button("Try again").click()
+  await expect(records.first()).toContainText("Dec 16")
+  await button("Date range").click()
+  for(const label of ["From","To"]) await page.getByLabel(label,{exact:true}).fill("2026-12-10")
+  await button("Apply dates").click()
+  await expect(records.first()).toContainText("Dec 10")
+  await page.clock.setFixedTime(new Date("2026-12-16T23:00:01Z"))
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")))
+  await expect(records.first()).toContainText("Dec 10")
+  assert.equal(state.reads.length,4)
   isolated.assertIsolated()
 })
 

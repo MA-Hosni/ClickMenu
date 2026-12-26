@@ -20,16 +20,18 @@ const calendar = new Intl.DateTimeFormat("sv-SE", {
   month: "2-digit",
   day: "2-digit",
 })
-export const tunisDay = (ms: number) => calendar.format(ms)
+export const localDay = (ms: number, timeZone = zone) => timeZone === zone ? calendar.format(ms) :
+  new Intl.DateTimeFormat("sv-SE", {timeZone}).format(ms)
+export const tunisDay = (ms: number) => localDay(ms)
 
-export function nextDayDelay(ms: number) {
+export function nextDayDelay(ms: number, timeZone = zone) {
   // Find the next local calendar boundary without assuming a fixed UTC offset.
-  const day = tunisDay(ms)
+  const day = localDay(ms,timeZone)
   let low = ms,
     high = ms + 26 * 3600000
   while (high - low > 1000) {
     const mid = Math.floor((low + high) / 2)
-    if (tunisDay(mid) === day) low = mid
+    if (localDay(mid,timeZone) === day) low = mid
     else high = mid
   }
   return high - ms
@@ -55,10 +57,10 @@ export function historyQuery(filters: Filters) {
   return q.toString()
 }
 
-export function dates(language: Language) {
+export function dates(language: Language, timeZone = zone) {
   const locale = language + "-TN"
   const stamp = new Intl.DateTimeFormat(locale, {
-    timeZone: zone,
+    timeZone,
     year: "numeric",
     month: "short",
     day: "numeric",

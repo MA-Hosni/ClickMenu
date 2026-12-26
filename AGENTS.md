@@ -58,6 +58,8 @@ Customer dictionaries belong in `features/storefront/i18n/`; administrator dicti
 
 Only the repository owner may merge pull requests. Never enable automatic merging.
 
+Follow the [dual remote workflow](docs/DUAL_REMOTE_WORKFLOW.md). Fetch both before implementation. GitHub origin is authoritative for owner merges and Vercel. Publish identical authorized commits to origin and secondary gitlab, verify GitLab CI and security reports, and report partial failures explicitly. Never merge independently on GitLab or force divergent histories.
+
 1. Read the relevant existing code and its callers before changing behavior.
 2. Inspect `git status` and preserve every pre-existing user change; never reset, discard, overwrite, or stash it.
 3. Keep changes within the requested scope. Avoid unnecessary architecture changes and unrelated edits.

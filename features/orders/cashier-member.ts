@@ -19,7 +19,7 @@ import { runStaffCommand } from "../admin/operations/commands"
 import { otpKey } from "../members/security"
 import { invalidateStaff } from "../realtime/outbox"
 import { isRestaurantTableId } from "../tables/table-operations"
-import { associationEnabled, linkVisit } from "./visit-member"
+import { associationEnabled, associationRequested, linkVisit } from "./visit-member"
 import { lockSeat, stale } from "./ownership"
 
 const identity = { fullName: members.fullName, phone: members.phone }
@@ -44,7 +44,7 @@ export async function reviewMember(tx: DatabaseTransaction, visitId: string) {
     .where(eq(visitMembers.visitId, visitId))
   // Only an unlinked visit needs to distinguish lookup availability.
   if (row) return masked(row)
-  return associationEnabled() ? null : false as const
+  return await associationEnabled(tx) ? null : false as const
 }
 
 function invalid(): never {
@@ -63,7 +63,7 @@ export async function cashierMember(
   key: string | null,
   body: unknown
 ) {
-  if (!associationEnabled()) throw new ApiError("not_found", 404)
+  if (!associationRequested()) throw new ApiError("not_found", 404)
   if (!body || typeof body !== "object") invalid()
   const {
     tableId,
@@ -111,6 +111,7 @@ export async function cashierMember(
     invalid()
 
   const candidate = async (tx: DatabaseTransaction) => {
+    if (!await associationEnabled(tx)) throw new ApiError("not_found",404)
     const { table, active } = await lockSeat(tx, { tableId })
     if (
       !active ||

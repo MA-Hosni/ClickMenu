@@ -162,6 +162,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   assert.equal((await scoped(counter)).status,401)
   const replay = () => scoped(staff)
   const snapshot = async () => (await query(`SELECT
+    (SELECT count(*) FROM visit_settlements) AS closes, (SELECT count(*) FROM settlement_lines) AS proof,
     (SELECT count(*) FROM payments) AS payments, (SELECT count(*) FROM payment_items) AS lines,
     (SELECT count(*) FROM activity_events) AS events, (SELECT count(*) FROM command_receipts) AS receipts,
     (SELECT count(*) FROM realtime_outbox) AS outbox`)).rows[0]
@@ -170,7 +171,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
     next.after = callback => callbacks.push(callback)
     process.env.REALTIME_ENABLED="true"
     globalThis.fetch = async () => new Response(null,{status:429})
-    for (const name of ["payments","payment_items","table_visits","participant_credentials","visit_participants",
+    for (const name of ["payments","payment_items","visit_settlements","settlement_lines","table_visits","participant_credentials","visit_participants",
       "visit_tables","restaurant_tables","realtime_outbox","command_receipts","activity_events"]) {
       if (["table_visits","participant_credentials","visit_participants","visit_tables","restaurant_tables"].includes(name)) {
         await query("CREATE TRIGGER inject AFTER UPDATE ON "+name+" FOR EACH ROW EXECUTE FUNCTION fail_write()")
@@ -200,6 +201,7 @@ export async function checkSettlement({query, post, tables, race, staff, counter
   assert.equal(payment.outcome,"paid")
   assert.equal(payment.method,"cash")
   assert.equal(payment.collected,21000)
+  assert.deepEqual([payment.kind,payment.gross,payment.discount,payment.tender,payment.reversed],["paid",21000,0,21000,0])
   assert.ok(Number.isSafeInteger(payment.paidAt) && payment.paidAt > 0)
   assert.equal(payment.paidAt,payment.closedAt)
   assert.deepEqual(payment.rounds,view.rounds)

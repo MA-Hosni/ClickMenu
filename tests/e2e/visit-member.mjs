@@ -13,7 +13,7 @@ export async function associationFixture(pool, mode, key) {
     close: sink.close,
     delayLookup,
     env: {
-      CLICKMENU_TEST_ASSOCIATION: "1",
+      CLICKMENU_ASSOCIATION_ENABLED: "1",
       MEMBER_OTP_KEY: secret,
       CLUB_SMTP_CAPTURE_PORT: sink.port,
     },
@@ -33,6 +33,11 @@ export async function associationFixture(pool, mode, key) {
       await page.locator('[name="code"]').fill(digits(sink.messages[0]))
       await page.locator("form button").click()
       await expect(page.locator("h1")).toContainText("Sam Olive")
+      if (!process.argv.includes("--stamps")) {
+        await expect(page.getByText("Membership levels",{exact:true})).toBeVisible()
+        await expect(page.getByText("Stamp card",{exact:true})).toHaveCount(0)
+        await expect(page.getByText("0 / 10",{exact:true})).toHaveCount(0)
+      }
       await shot(page, "member-card")
     },
     async review({ staff, shot, click, button, baseURL }) {

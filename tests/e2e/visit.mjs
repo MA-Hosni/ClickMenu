@@ -1,8 +1,7 @@
 import { expect as playwrightExpect } from "@playwright/test"
 import { createHash, randomBytes } from "node:crypto"
-import { responseFor } from "./lifecycle.mjs"
+import { finishRecordings, responseFor } from "./lifecycle.mjs"
 import path from "node:path"
-import { stat } from "node:fs/promises"
 import assert from "node:assert/strict"
 
 // Cold Next development routes may compile during the first protected read.
@@ -206,6 +205,13 @@ export async function visit({
     headers: { origin: baseURL }, data: { status: "confirmed" },
   })
   assert.equal(retired.status(), 405)
+  if (process.argv.includes("--accounting")) {
+    assert.equal(association?.mode,"automatic")
+    const { accounting } = await import("./accounting.mjs")
+    await accounting({staff,customer,pool,shot,go,click,baseURL,step})
+    if (capture) await finishRecordings(browser, recordings, output)
+    return
+  }
   step("Staff orders")
   await go(staff, "/admin/orders")
   await expect(button(staff, "Confirm order")).toBeVisible()
@@ -387,6 +393,13 @@ export async function visit({
     next.getByRole("heading", { name: "Order received" })
   ).toBeVisible()
   const bound = (await pool.query("SELECT visit_id,source FROM visit_members")).rows
+  const {rows:credits} = await pool.query("SELECT spend::int,stamps FROM loyalty_entries WHERE visit_id=$1",[first[0].visit_id])
+  const stamps = process.argv.includes("--stamps") ? 1 : 0
+  assert.deepEqual(credits,bound.length?[{spend:23200,stamps}]:[])
+  assert.equal((await pool.query("SELECT FROM issued_rewards")).rowCount,0)
+  assert.equal((await pool.query("SELECT FROM loyalty_entries WHERE card IS NOT NULL")).rowCount,bound.length*stamps)
+  assert.deepEqual((await pool.query("SELECT gross::int,discount::int,tender::int FROM visit_settlements WHERE visit_id=$1",[first[0].visit_id])).rows,
+    [{gross:23200,discount:0,tender:23200}])
   assert.deepEqual(bound,association && !lookupPayment?[{visit_id:first[0].visit_id,source:association.mode}]:[])
   step("Retired proof")
   // Stop the old document's context polling before observing the navigation.
@@ -482,6 +495,15 @@ export async function visit({
   await expect(dialog(parked).locator("article")).toHaveCount(10)
   await expect(dialog(parked).locator("a[href*='/track/'],article button")).toHaveCount(0)
   await expect(parked.locator("nav.fixed button")).toHaveCount(2)
+  if (association?.mode==="automatic") {
+    await go(customer,"/club")
+    await expect(customer.getByText("Lifetime qualifying spend")).toBeVisible()
+    await expect(customer.locator("main")).toContainText("23.200")
+    await expect(customer.getByText("Stamp card",{exact:true})).toHaveCount(stamps)
+    if(stamps) await expect(customer.getByText("1 / 5",{exact:true})).toBeVisible()
+    await customer.getByText("Lifetime qualifying spend").scrollIntoViewIfNeeded()
+    await shot(customer,stamps?"member-five":"member-no-stamps")
+  }
   if (realtime && process.argv.includes("--expiry")) {
     step("Staff grant lifetime")
     const peer = await open(true,"staff-expiry")
@@ -493,18 +515,7 @@ export async function visit({
     await Promise.all([peer,staff].map(p => go(p,"/admin/orders")))
     await realtime.expiry(staff,peer)
   }
-  if(capture) {
-    await Promise.all(browser.contexts().map(context=>context.close()))
-    const names = recordings.map(([,name]) => name)
-    assert.equal(new Set(names).size,names.length,"unique recording names")
-    for(const [video,name] of recordings) {
-      const destination = path.join(output,name+".webm")
-      await video.saveAs(destination)
-      assert.ok((await stat(destination)).size > 0)
-      await video.delete()
-    }
-    console.log("Exported recordings",names.join(", "))
-  }
+  if (capture) await finishRecordings(browser, recordings, output)
   console.log(
     "Paid visit: 2 orders, 1 bill request, 1 card payment, 23200 millimes. Fresh visit: 11 pending orders across two pages."
   )

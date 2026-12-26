@@ -2,6 +2,10 @@
 
 D1–D9 supersede the first M00 proposals. [Requirements](REQUIREMENTS.md) define the product. The owner approves the modular application, feature boundaries, existing order authority, additive migrations, immutable snapshots, discounted settlement, append-only loyalty accounting and transaction/replay design in principle. Tables, routes, motion parameters and tuning in the engineering documents remain implementation choices subject to repository constraints.
 
+## Initial completion offer
+
+The restaurant may run membership, association, spending and permanent tier discounts indefinitely without stamps. Enabling association requires separate explicit approval. Each stamp offer needs an explicit goal, reward and validity. Ten stamps, 30 local dates, voucher amounts and the 100% tier fixture are synthetic acceptance data. D5 percentage editing remains undecided. Full configuration UI belongs to M06.
+
 ## Binding decisions
 
 | Decision | Approved scope |

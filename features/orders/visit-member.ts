@@ -1,6 +1,6 @@
 import "server-only"
 import { createHash } from "node:crypto"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { members, memberSessions, visitMembers } from "../../db/schema"
 import type { DatabaseTransaction } from "../../db/transaction"
 import {
@@ -11,14 +11,23 @@ import {
 } from "../members/security"
 import { stale, type CheckoutProof } from "./ownership"
 
-// M03 has no live activation. Only disposable, loopback PostgreSQL fixtures opt in.
-export function associationEnabled() {
+// Both opt-in paths require an installed membership and tier foundation.
+export function associationRequested() {
+  if (process.env.CLICKMENU_ASSOCIATION_ENABLED === "1") return true
   return (
     process.env.NODE_ENV !== "production" &&
     process.env.CLICKMENU_TEST_ASSOCIATION === "1" &&
     process.env.DATABASE_DRIVER === "postgres" &&
     new URL(process.env.DATABASE_URL!).hostname === "127.0.0.1"
   )
+}
+
+export async function associationEnabled(tx: DatabaseTransaction) {
+  if (!associationRequested()) return false
+  const { rows } = await tx.execute<{id:string}>(sql`SELECT p.id FROM club_settings c
+    JOIN loyalty_policies p ON p.id=c.policy JOIN tier_versions t ON t.policy=p.id
+    WHERE c.id=1 AND t.rank IN (0,1,2) GROUP BY p.id HAVING count(*)=3`)
+  return rows.length === 1
 }
 
 async function currentAccount(
@@ -61,7 +70,7 @@ export async function checkoutAccount(
   tx: DatabaseTransaction,
   proof: CheckoutProof
 ) {
-  if (associationEnabled())
+  if (await associationEnabled(tx))
     return (await currentAccount(tx, proof, false))?.account
 }
 
@@ -74,7 +83,7 @@ export async function linkVisit(
     | { source: "automatic"; orderId: string }
     | { source: "cashier"; commandId: string }
 ) {
-  if (!associationEnabled()) stale()
+  if (!await associationEnabled(tx)) stale()
   const [inserted] = await tx
     .insert(visitMembers)
     .values({
@@ -94,7 +103,7 @@ export async function associateOrder(
   visitId: string,
   orderId: string
 ) {
-  if (!associationEnabled()) {
+  if (!await associationEnabled(tx)) {
     if (proof.account) stale()
     return
   }

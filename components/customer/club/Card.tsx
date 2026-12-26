@@ -42,7 +42,7 @@ export function Card({ name, language, timeZone, profile, tier, finish = { mater
       </div>
       <div className={s.mark}>
         <bdi>{name}</bdi>
-        <span>{profile ? t.card + " · " + t.member : t.member}</span>
+        <span>{profile ? t.card + " · " + (tier ?? t.member) : t.member}</span>
       </div>
       {profile ? (
         <div className={s.owner}>

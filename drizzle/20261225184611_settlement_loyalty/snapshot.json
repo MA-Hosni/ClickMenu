@@ -1,0 +1,3504 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "98d4e506-e610-45f5-9656-0314df8f7c32",
+  "prevIds": [
+    "81e5e32c-5650-4725-ad57-ce2592db1ae9"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "club_settings"
+      ],
+      "writes": [
+        "s|tbl|public.club_settings",
+        "n|tbl|public.club_settings",
+        "e|tbl|public.club_settings",
+        "n|rel|public.club_settings",
+        "n|type|public.club_settings",
+        "n|rel|public.club_settings_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "issued_rewards"
+      ],
+      "writes": [
+        "s|tbl|public.issued_rewards",
+        "n|tbl|public.issued_rewards",
+        "e|tbl|public.issued_rewards",
+        "n|rel|public.issued_rewards",
+        "n|type|public.issued_rewards",
+        "n|rel|public.issued_rewards_pkey",
+        "n|rel|public.issued_rewards_member_id_card_generation_unique",
+        "n|rel|public.issued_rewards_member_id_id_unique",
+        "n|rel|public.issued_rewards_visit_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "loyalty_entries"
+      ],
+      "writes": [
+        "s|tbl|public.loyalty_entries",
+        "n|tbl|public.loyalty_entries",
+        "e|tbl|public.loyalty_entries",
+        "n|rel|public.loyalty_entries",
+        "n|type|public.loyalty_entries",
+        "n|rel|public.loyalty_entries_pkey",
+        "n|rel|public.loyalty_entries_reversal_key",
+        "n|rel|public.loyalty_entries_original_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "loyalty_policies"
+      ],
+      "writes": [
+        "s|tbl|public.loyalty_policies",
+        "n|tbl|public.loyalty_policies",
+        "e|tbl|public.loyalty_policies",
+        "n|rel|public.loyalty_policies",
+        "n|type|public.loyalty_policies",
+        "n|rel|public.loyalty_policies_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_events"
+      ],
+      "writes": [
+        "s|tbl|public.reward_events",
+        "n|tbl|public.reward_events",
+        "e|tbl|public.reward_events",
+        "n|rel|public.reward_events",
+        "n|type|public.reward_events",
+        "n|rel|public.reward_events_pkey",
+        "n|rel|public.reward_events_award_visit_id_action_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_versions"
+      ],
+      "writes": [
+        "s|tbl|public.reward_versions",
+        "n|tbl|public.reward_versions",
+        "e|tbl|public.reward_versions",
+        "n|rel|public.reward_versions",
+        "n|type|public.reward_versions",
+        "n|rel|public.reward_versions_pkey",
+        "n|rel|public.reward_versions_definition_version_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "settlement_lines"
+      ],
+      "writes": [
+        "s|tbl|public.settlement_lines",
+        "n|tbl|public.settlement_lines",
+        "e|tbl|public.settlement_lines",
+        "n|rel|public.settlement_lines",
+        "n|type|public.settlement_lines",
+        "n|rel|public.settlement_lines_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tier_events"
+      ],
+      "writes": [
+        "s|tbl|public.tier_events",
+        "n|tbl|public.tier_events",
+        "e|tbl|public.tier_events",
+        "n|rel|public.tier_events",
+        "n|type|public.tier_events",
+        "n|rel|public.tier_events_pkey",
+        "n|rel|public.tier_events_entry_tier_unique",
+        "n|rel|public.tier_events_revoked_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "tier_versions"
+      ],
+      "writes": [
+        "s|tbl|public.tier_versions",
+        "n|tbl|public.tier_versions",
+        "e|tbl|public.tier_versions",
+        "n|rel|public.tier_versions",
+        "n|type|public.tier_versions",
+        "n|rel|public.tier_versions_pkey",
+        "n|rel|public.tier_versions_policy_rank_unique",
+        "n|rel|public.tier_versions_policy_threshold_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_policies"
+      ],
+      "writes": [
+        "s|tbl|public.visit_policies",
+        "n|tbl|public.visit_policies",
+        "e|tbl|public.visit_policies",
+        "n|rel|public.visit_policies",
+        "n|type|public.visit_policies",
+        "n|rel|public.visit_policies_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_settlements"
+      ],
+      "writes": [
+        "s|tbl|public.visit_settlements",
+        "n|tbl|public.visit_settlements",
+        "e|tbl|public.visit_settlements",
+        "n|rel|public.visit_settlements",
+        "n|type|public.visit_settlements",
+        "n|rel|public.visit_settlements_pkey",
+        "n|rel|public.visit_settlements_command_id_key",
+        "n|rel|public.visit_settlements_payment_id_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "loyalty_entries",
+        "one_credit"
+      ],
+      "writes": [
+        "s|idx|public.one_credit",
+        "n|idx|public.one_credit",
+        "e|idx|public.one_credit",
+        "n|rel|public.one_credit"
+      ],
+      "reads": [
+        "n|tbl|public.loyalty_entries",
+        "n|sch|public",
+        "n|col|public.loyalty_entries.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "loyalty_entries",
+        "stamp_days"
+      ],
+      "writes": [
+        "s|idx|public.stamp_days",
+        "n|idx|public.stamp_days",
+        "e|idx|public.stamp_days",
+        "n|rel|public.stamp_days"
+      ],
+      "reads": [
+        "n|tbl|public.loyalty_entries",
+        "n|sch|public",
+        "n|col|public.loyalty_entries.member_id",
+        "n|col|public.loyalty_entries.local_date"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "loyalty_entries",
+        "card_entries"
+      ],
+      "writes": [
+        "s|idx|public.card_entries",
+        "n|idx|public.card_entries",
+        "e|idx|public.card_entries",
+        "n|rel|public.card_entries"
+      ],
+      "reads": [
+        "n|tbl|public.loyalty_entries",
+        "n|sch|public",
+        "n|col|public.loyalty_entries.member_id",
+        "n|col|public.loyalty_entries.card"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "settlement_lines",
+        "close_lines"
+      ],
+      "writes": [
+        "s|idx|public.close_lines",
+        "n|idx|public.close_lines",
+        "e|idx|public.close_lines",
+        "n|rel|public.close_lines"
+      ],
+      "reads": [
+        "n|tbl|public.settlement_lines",
+        "n|sch|public",
+        "n|col|public.settlement_lines.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "settlement_lines",
+        "one_selected_unit"
+      ],
+      "writes": [
+        "s|idx|public.one_selected_unit",
+        "n|idx|public.one_selected_unit",
+        "e|idx|public.one_selected_unit",
+        "n|rel|public.one_selected_unit"
+      ],
+      "reads": [
+        "n|tbl|public.settlement_lines",
+        "n|sch|public",
+        "n|col|public.settlement_lines.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tier_events",
+        "member_rank"
+      ],
+      "writes": [
+        "s|idx|public.member_rank",
+        "n|idx|public.member_rank",
+        "e|idx|public.member_rank",
+        "n|rel|public.member_rank"
+      ],
+      "reads": [
+        "n|tbl|public.tier_events",
+        "n|sch|public",
+        "n|col|public.tier_events.member_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "club_settings"
+      ],
+      "writes": [
+        "s|fk|public.club_settings.club_settings_policy_loyalty_policies_id_fkey",
+        "n|fk|public.club_settings.club_settings_policy_loyalty_policies_id_fkey",
+        "e|fk|public.club_settings.club_settings_policy_loyalty_policies_id_fkey",
+        "n|con|public.club_settings.club_settings_policy_loyalty_policies_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.club_settings",
+        "n|sch|public",
+        "n|tbl|public.loyalty_policies",
+        "n|sch|public",
+        "n|col|public.club_settings.policy",
+        "n|col|public.loyalty_policies.id",
+        "e|uniqueness|public.loyalty_policies.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "issued_rewards"
+      ],
+      "writes": [
+        "s|fk|public.issued_rewards.issued_rewards_member_id_members_id_fkey",
+        "n|fk|public.issued_rewards.issued_rewards_member_id_members_id_fkey",
+        "e|fk|public.issued_rewards.issued_rewards_member_id_members_id_fkey",
+        "n|con|public.issued_rewards.issued_rewards_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|tbl|public.members",
+        "n|sch|public",
+        "n|col|public.issued_rewards.member_id",
+        "n|col|public.members.id",
+        "e|uniqueness|public.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "issued_rewards"
+      ],
+      "writes": [
+        "s|fk|public.issued_rewards.issued_rewards_visit_id_visit_settlements_visit_id_fkey",
+        "n|fk|public.issued_rewards.issued_rewards_visit_id_visit_settlements_visit_id_fkey",
+        "e|fk|public.issued_rewards.issued_rewards_visit_id_visit_settlements_visit_id_fkey",
+        "n|con|public.issued_rewards.issued_rewards_visit_id_visit_settlements_visit_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|col|public.issued_rewards.visit_id",
+        "n|col|public.visit_settlements.visit_id",
+        "e|uniqueness|public.visit_settlements.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "issued_rewards"
+      ],
+      "writes": [
+        "s|fk|public.issued_rewards.issued_rewards_reward_reward_versions_id_fkey",
+        "n|fk|public.issued_rewards.issued_rewards_reward_reward_versions_id_fkey",
+        "e|fk|public.issued_rewards.issued_rewards_reward_reward_versions_id_fkey",
+        "n|con|public.issued_rewards.issued_rewards_reward_reward_versions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|tbl|public.reward_versions",
+        "n|sch|public",
+        "n|col|public.issued_rewards.reward",
+        "n|col|public.reward_versions.id",
+        "e|uniqueness|public.reward_versions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "loyalty_entries"
+      ],
+      "writes": [
+        "s|fk|public.loyalty_entries.loyalty_entries_visit_id_visit_settlements_visit_id_fkey",
+        "n|fk|public.loyalty_entries.loyalty_entries_visit_id_visit_settlements_visit_id_fkey",
+        "e|fk|public.loyalty_entries.loyalty_entries_visit_id_visit_settlements_visit_id_fkey",
+        "n|con|public.loyalty_entries.loyalty_entries_visit_id_visit_settlements_visit_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.loyalty_entries",
+        "n|sch|public",
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|col|public.loyalty_entries.visit_id",
+        "n|col|public.visit_settlements.visit_id",
+        "e|uniqueness|public.visit_settlements.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "loyalty_entries"
+      ],
+      "writes": [
+        "s|fk|public.loyalty_entries.loyalty_entries_member_id_members_id_fkey",
+        "n|fk|public.loyalty_entries.loyalty_entries_member_id_members_id_fkey",
+        "e|fk|public.loyalty_entries.loyalty_entries_member_id_members_id_fkey",
+        "n|con|public.loyalty_entries.loyalty_entries_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.loyalty_entries",
+        "n|sch|public",
+        "n|tbl|public.members",
+        "n|sch|public",
+        "n|col|public.loyalty_entries.member_id",
+        "n|col|public.members.id",
+        "e|uniqueness|public.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "loyalty_entries"
+      ],
+      "writes": [
+        "s|fk|public.loyalty_entries.loyalty_entries_policy_loyalty_policies_id_fkey",
+        "n|fk|public.loyalty_entries.loyalty_entries_policy_loyalty_policies_id_fkey",
+        "e|fk|public.loyalty_entries.loyalty_entries_policy_loyalty_policies_id_fkey",
+        "n|con|public.loyalty_entries.loyalty_entries_policy_loyalty_policies_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.loyalty_entries",
+        "n|sch|public",
+        "n|tbl|public.loyalty_policies",
+        "n|sch|public",
+        "n|col|public.loyalty_entries.policy",
+        "n|col|public.loyalty_policies.id",
+        "e|uniqueness|public.loyalty_policies.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "loyalty_entries"
+      ],
+      "writes": [
+        "s|fk|public.loyalty_entries.loyalty_entries_reversal_payment_reversals_id_fkey",
+        "n|fk|public.loyalty_entries.loyalty_entries_reversal_payment_reversals_id_fkey",
+        "e|fk|public.loyalty_entries.loyalty_entries_reversal_payment_reversals_id_fkey",
+        "n|con|public.loyalty_entries.loyalty_entries_reversal_payment_reversals_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.loyalty_entries",
+        "n|sch|public",
+        "n|tbl|public.payment_reversals",
+        "n|sch|public",
+        "n|col|public.loyalty_entries.reversal",
+        "n|col|public.payment_reversals.id",
+        "e|uniqueness|public.payment_reversals.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "loyalty_policies"
+      ],
+      "writes": [
+        "s|fk|public.loyalty_policies.loyalty_policies_reward_reward_versions_id_fkey",
+        "n|fk|public.loyalty_policies.loyalty_policies_reward_reward_versions_id_fkey",
+        "e|fk|public.loyalty_policies.loyalty_policies_reward_reward_versions_id_fkey",
+        "n|con|public.loyalty_policies.loyalty_policies_reward_reward_versions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.loyalty_policies",
+        "n|sch|public",
+        "n|tbl|public.reward_versions",
+        "n|sch|public",
+        "n|col|public.loyalty_policies.reward",
+        "n|col|public.reward_versions.id",
+        "e|uniqueness|public.reward_versions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_events"
+      ],
+      "writes": [
+        "s|fk|public.reward_events.reward_events_award_issued_rewards_id_fkey",
+        "n|fk|public.reward_events.reward_events_award_issued_rewards_id_fkey",
+        "e|fk|public.reward_events.reward_events_award_issued_rewards_id_fkey",
+        "n|con|public.reward_events.reward_events_award_issued_rewards_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_events",
+        "n|sch|public",
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.reward_events.award",
+        "n|col|public.issued_rewards.id",
+        "e|uniqueness|public.issued_rewards.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "reward_events"
+      ],
+      "writes": [
+        "s|fk|public.reward_events.reward_events_visit_id_visit_settlements_visit_id_fkey",
+        "n|fk|public.reward_events.reward_events_visit_id_visit_settlements_visit_id_fkey",
+        "e|fk|public.reward_events.reward_events_visit_id_visit_settlements_visit_id_fkey",
+        "n|con|public.reward_events.reward_events_visit_id_visit_settlements_visit_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.reward_events",
+        "n|sch|public",
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|col|public.reward_events.visit_id",
+        "n|col|public.visit_settlements.visit_id",
+        "e|uniqueness|public.visit_settlements.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "settlement_lines"
+      ],
+      "writes": [
+        "s|fk|public.settlement_lines.settlement_lines_visit_id_visit_settlements_visit_id_fkey",
+        "n|fk|public.settlement_lines.settlement_lines_visit_id_visit_settlements_visit_id_fkey",
+        "e|fk|public.settlement_lines.settlement_lines_visit_id_visit_settlements_visit_id_fkey",
+        "n|con|public.settlement_lines.settlement_lines_visit_id_visit_settlements_visit_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.settlement_lines",
+        "n|sch|public",
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|col|public.settlement_lines.visit_id",
+        "n|col|public.visit_settlements.visit_id",
+        "e|uniqueness|public.visit_settlements.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "settlement_lines"
+      ],
+      "writes": [
+        "s|fk|public.settlement_lines.settlement_lines_jZI2r9OAL56h_fkey",
+        "n|fk|public.settlement_lines.settlement_lines_jZI2r9OAL56h_fkey",
+        "e|fk|public.settlement_lines.settlement_lines_jZI2r9OAL56h_fkey",
+        "n|con|public.settlement_lines.settlement_lines_jZI2r9OAL56h_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.settlement_lines",
+        "n|sch|public",
+        "n|tbl|public.dine_in_order_items",
+        "n|sch|public",
+        "n|col|public.settlement_lines.visit_id",
+        "n|col|public.settlement_lines.line_id",
+        "n|col|public.dine_in_order_items.visit_id",
+        "n|col|public.dine_in_order_items.id",
+        "e|uniqueness|public.dine_in_order_items.id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tier_events"
+      ],
+      "writes": [
+        "s|fk|public.tier_events.tier_events_member_id_members_id_fkey",
+        "n|fk|public.tier_events.tier_events_member_id_members_id_fkey",
+        "e|fk|public.tier_events.tier_events_member_id_members_id_fkey",
+        "n|con|public.tier_events.tier_events_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tier_events",
+        "n|sch|public",
+        "n|tbl|public.members",
+        "n|sch|public",
+        "n|col|public.tier_events.member_id",
+        "n|col|public.members.id",
+        "e|uniqueness|public.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tier_events"
+      ],
+      "writes": [
+        "s|fk|public.tier_events.tier_events_entry_loyalty_entries_id_fkey",
+        "n|fk|public.tier_events.tier_events_entry_loyalty_entries_id_fkey",
+        "e|fk|public.tier_events.tier_events_entry_loyalty_entries_id_fkey",
+        "n|con|public.tier_events.tier_events_entry_loyalty_entries_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tier_events",
+        "n|sch|public",
+        "n|tbl|public.loyalty_entries",
+        "n|sch|public",
+        "n|col|public.tier_events.entry",
+        "n|col|public.loyalty_entries.id",
+        "e|uniqueness|public.loyalty_entries.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tier_events"
+      ],
+      "writes": [
+        "s|fk|public.tier_events.tier_events_tier_tier_versions_id_fkey",
+        "n|fk|public.tier_events.tier_events_tier_tier_versions_id_fkey",
+        "e|fk|public.tier_events.tier_events_tier_tier_versions_id_fkey",
+        "n|con|public.tier_events.tier_events_tier_tier_versions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tier_events",
+        "n|sch|public",
+        "n|tbl|public.tier_versions",
+        "n|sch|public",
+        "n|col|public.tier_events.tier",
+        "n|col|public.tier_versions.id",
+        "e|uniqueness|public.tier_versions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "tier_versions"
+      ],
+      "writes": [
+        "s|fk|public.tier_versions.tier_versions_policy_loyalty_policies_id_fkey",
+        "n|fk|public.tier_versions.tier_versions_policy_loyalty_policies_id_fkey",
+        "e|fk|public.tier_versions.tier_versions_policy_loyalty_policies_id_fkey",
+        "n|con|public.tier_versions.tier_versions_policy_loyalty_policies_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.tier_versions",
+        "n|sch|public",
+        "n|tbl|public.loyalty_policies",
+        "n|sch|public",
+        "n|col|public.tier_versions.policy",
+        "n|col|public.loyalty_policies.id",
+        "e|uniqueness|public.loyalty_policies.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_policies"
+      ],
+      "writes": [
+        "s|fk|public.visit_policies.visit_policies_visit_id_table_visits_id_fkey",
+        "n|fk|public.visit_policies.visit_policies_visit_id_table_visits_id_fkey",
+        "e|fk|public.visit_policies.visit_policies_visit_id_table_visits_id_fkey",
+        "n|con|public.visit_policies.visit_policies_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_policies",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.visit_policies.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_policies"
+      ],
+      "writes": [
+        "s|fk|public.visit_policies.visit_policies_policy_loyalty_policies_id_fkey",
+        "n|fk|public.visit_policies.visit_policies_policy_loyalty_policies_id_fkey",
+        "e|fk|public.visit_policies.visit_policies_policy_loyalty_policies_id_fkey",
+        "n|con|public.visit_policies.visit_policies_policy_loyalty_policies_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_policies",
+        "n|sch|public",
+        "n|tbl|public.loyalty_policies",
+        "n|sch|public",
+        "n|col|public.visit_policies.policy",
+        "n|col|public.loyalty_policies.id",
+        "e|uniqueness|public.loyalty_policies.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_settlements"
+      ],
+      "writes": [
+        "s|fk|public.visit_settlements.visit_settlements_visit_id_table_visits_id_fkey",
+        "n|fk|public.visit_settlements.visit_settlements_visit_id_table_visits_id_fkey",
+        "e|fk|public.visit_settlements.visit_settlements_visit_id_table_visits_id_fkey",
+        "n|con|public.visit_settlements.visit_settlements_visit_id_table_visits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|tbl|public.table_visits",
+        "n|sch|public",
+        "n|col|public.visit_settlements.visit_id",
+        "n|col|public.table_visits.id",
+        "e|uniqueness|public.table_visits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_settlements"
+      ],
+      "writes": [
+        "s|fk|public.visit_settlements.visit_settlements_command_id_command_receipts_id_fkey",
+        "n|fk|public.visit_settlements.visit_settlements_command_id_command_receipts_id_fkey",
+        "e|fk|public.visit_settlements.visit_settlements_command_id_command_receipts_id_fkey",
+        "n|con|public.visit_settlements.visit_settlements_command_id_command_receipts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|tbl|public.command_receipts",
+        "n|sch|public",
+        "n|col|public.visit_settlements.command_id",
+        "n|col|public.command_receipts.id",
+        "e|uniqueness|public.command_receipts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_settlements"
+      ],
+      "writes": [
+        "s|fk|public.visit_settlements.visit_settlements_policy_loyalty_policies_id_fkey",
+        "n|fk|public.visit_settlements.visit_settlements_policy_loyalty_policies_id_fkey",
+        "e|fk|public.visit_settlements.visit_settlements_policy_loyalty_policies_id_fkey",
+        "n|con|public.visit_settlements.visit_settlements_policy_loyalty_policies_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|tbl|public.loyalty_policies",
+        "n|sch|public",
+        "n|col|public.visit_settlements.policy",
+        "n|col|public.loyalty_policies.id",
+        "e|uniqueness|public.loyalty_policies.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_settlements"
+      ],
+      "writes": [
+        "s|fk|public.visit_settlements.visit_settlements_tier_tier_versions_id_fkey",
+        "n|fk|public.visit_settlements.visit_settlements_tier_tier_versions_id_fkey",
+        "e|fk|public.visit_settlements.visit_settlements_tier_tier_versions_id_fkey",
+        "n|con|public.visit_settlements.visit_settlements_tier_tier_versions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|tbl|public.tier_versions",
+        "n|sch|public",
+        "n|col|public.visit_settlements.tier",
+        "n|col|public.tier_versions.id",
+        "e|uniqueness|public.tier_versions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_settlements"
+      ],
+      "writes": [
+        "s|fk|public.visit_settlements.visit_settlements_VzR72AZ3msPg_fkey",
+        "n|fk|public.visit_settlements.visit_settlements_VzR72AZ3msPg_fkey",
+        "e|fk|public.visit_settlements.visit_settlements_VzR72AZ3msPg_fkey",
+        "n|con|public.visit_settlements.visit_settlements_VzR72AZ3msPg_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|tbl|public.visit_members",
+        "n|sch|public",
+        "n|col|public.visit_settlements.visit_id",
+        "n|col|public.visit_settlements.member_id",
+        "n|col|public.visit_members.visit_id",
+        "n|col|public.visit_members.member_id",
+        "e|uniqueness|public.visit_members.member_id.visit_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_settlements"
+      ],
+      "writes": [
+        "s|fk|public.visit_settlements.visit_settlements_visit_id_payment_id_payments_visit_id_id_fkey",
+        "n|fk|public.visit_settlements.visit_settlements_visit_id_payment_id_payments_visit_id_id_fkey",
+        "e|fk|public.visit_settlements.visit_settlements_visit_id_payment_id_payments_visit_id_id_fkey",
+        "n|con|public.visit_settlements.visit_settlements_visit_id_payment_id_payments_visit_id_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|tbl|public.payments",
+        "n|sch|public",
+        "n|col|public.visit_settlements.visit_id",
+        "n|col|public.visit_settlements.payment_id",
+        "n|col|public.payments.visit_id",
+        "n|col|public.payments.id",
+        "e|uniqueness|public.payments.id.visit_id"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "mail_jobs"
+      ],
+      "writes": [
+        "s|ck|public.mail_jobs.mail_recipient"
+      ],
+      "reads": [
+        "n|tbl|public.mail_jobs",
+        "n|sch|public",
+        "n|col|public.mail_jobs.purpose",
+        "n|col|public.mail_jobs.member_id",
+        "n|col|public.mail_jobs.challenge_id",
+        "n|col|public.mail_jobs.status",
+        "e|col|public.mail_jobs.purpose",
+        "e|col|public.mail_jobs.member_id",
+        "e|col|public.mail_jobs.challenge_id",
+        "e|col|public.mail_jobs.status"
+      ],
+      "sqlHash": "b6e58d60d83ee5e3"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "club_settings",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "issued_rewards",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "loyalty_entries",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "loyalty_policies",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "reward_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "reward_versions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "settlement_lines",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tier_events",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "tier_versions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "visit_policies",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "visit_settlements",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "club_settings",
+        "name": "id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "club_settings",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "club_settings",
+        "name": "policy",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "member_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "reward",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "card",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "generation",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "expires_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "member_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "policy",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "local_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "spend",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "stamps",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "card",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "reversal",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "original",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "day_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_policies",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_policies",
+        "name": "goal",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_policies",
+        "name": "daily",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_policies",
+        "name": "minimum",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "1",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_policies",
+        "name": "reward",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_events",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_events",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_events",
+        "name": "award",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_events",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_events",
+        "name": "action",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "definition",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "version",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "value",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "target",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "extras",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "minimum",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "maximum",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "days",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "line_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "quantity",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "unit",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "selected_unit",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "gross",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "eligible",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "discount",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "net",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "member_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "entry",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "tier",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "revoked",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "policy",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "rank",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "threshold",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "bps",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_policies",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_policies",
+        "name": "policy",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "command_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "bill_revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "member_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "payment_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "zone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "local_date",
+        "type": "date",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "policy",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "tier",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "award",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "tender",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "unresolved",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "gross",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "eligible",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "discount",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "net",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "one_credit",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "visit_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"original\" IS NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "stamp_days",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "member_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "local_date",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "card_entries",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "member_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "card",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "close_lines",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "visit_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "one_selected_unit",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "visit_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"selected_unit\" IS NOT NULL",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "member_rank",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "member_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "club_settings",
+        "name": "club_settings_policy_loyalty_policies_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "policy"
+        ],
+        "schemaTo": "public",
+        "tableTo": "loyalty_policies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "issued_rewards_member_id_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "issued_rewards_visit_id_visit_settlements_visit_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_settlements",
+        "columnsTo": [
+          "visit_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "issued_rewards_reward_reward_versions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reward"
+        ],
+        "schemaTo": "public",
+        "tableTo": "reward_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "loyalty_entries_visit_id_visit_settlements_visit_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_settlements",
+        "columnsTo": [
+          "visit_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "loyalty_entries_member_id_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "loyalty_entries_policy_loyalty_policies_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "policy"
+        ],
+        "schemaTo": "public",
+        "tableTo": "loyalty_policies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "loyalty_entries_reversal_payment_reversals_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reversal"
+        ],
+        "schemaTo": "public",
+        "tableTo": "payment_reversals",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_policies",
+        "name": "loyalty_policies_reward_reward_versions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reward"
+        ],
+        "schemaTo": "public",
+        "tableTo": "reward_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_events",
+        "name": "reward_events_award_issued_rewards_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "award"
+        ],
+        "schemaTo": "public",
+        "tableTo": "issued_rewards",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_events",
+        "name": "reward_events_visit_id_visit_settlements_visit_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_settlements",
+        "columnsTo": [
+          "visit_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "settlement_lines_visit_id_visit_settlements_visit_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_settlements",
+        "columnsTo": [
+          "visit_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "settlement_lines_jZI2r9OAL56h_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "line_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "dine_in_order_items",
+        "columnsTo": [
+          "visit_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "tier_events_member_id_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "tier_events_entry_loyalty_entries_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "entry"
+        ],
+        "schemaTo": "public",
+        "tableTo": "loyalty_entries",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "tier_events_tier_tier_versions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "tier"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tier_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "tier_versions_policy_loyalty_policies_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "policy"
+        ],
+        "schemaTo": "public",
+        "tableTo": "loyalty_policies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_policies",
+        "name": "visit_policies_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_policies",
+        "name": "visit_policies_policy_loyalty_policies_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "policy"
+        ],
+        "schemaTo": "public",
+        "tableTo": "loyalty_policies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_settlements_visit_id_table_visits_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "table_visits",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_settlements_command_id_command_receipts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "command_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "command_receipts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_settlements_policy_loyalty_policies_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "policy"
+        ],
+        "schemaTo": "public",
+        "tableTo": "loyalty_policies",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_settlements_tier_tier_versions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "tier"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tier_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_settlements_VzR72AZ3msPg_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "visit_members",
+        "columnsTo": [
+          "visit_id",
+          "member_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_settlements_visit_id_payment_id_payments_visit_id_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id",
+          "payment_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "payments",
+        "columnsTo": [
+          "visit_id",
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "club_settings",
+        "name": "club_settings_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "issued_rewards_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "loyalty_entries_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_policies",
+        "name": "loyalty_policies_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_events",
+        "name": "reward_events_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "reward_versions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "settlement_lines_pkey",
+        "columns": [
+          "line_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "tier_events_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "tier_versions_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_policies",
+        "name": "visit_policies_pkey",
+        "columns": [
+          "visit_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_settlements_pkey",
+        "columns": [
+          "visit_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "issued_rewards_member_id_card_generation_unique",
+        "nameExplicit": false,
+        "columns": [
+          "member_id",
+          "card",
+          "generation"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "issued_rewards_member_id_id_unique",
+        "nameExplicit": false,
+        "columns": [
+          "member_id",
+          "id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_events",
+        "name": "reward_events_award_visit_id_action_unique",
+        "nameExplicit": false,
+        "columns": [
+          "award",
+          "visit_id",
+          "action"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "reward_versions_definition_version_unique",
+        "nameExplicit": false,
+        "columns": [
+          "definition",
+          "version"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "tier_events_entry_tier_unique",
+        "nameExplicit": false,
+        "columns": [
+          "entry",
+          "tier"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "tier_versions_policy_rank_unique",
+        "nameExplicit": false,
+        "columns": [
+          "policy",
+          "rank"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "tier_versions_policy_threshold_unique",
+        "nameExplicit": false,
+        "columns": [
+          "policy",
+          "threshold"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "issued_rewards_visit_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "visit_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "loyalty_entries_reversal_key",
+        "nameExplicit": false,
+        "columns": [
+          "reversal"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "loyalty_entries_original_key",
+        "nameExplicit": false,
+        "columns": [
+          "original"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "tier_events_revoked_key",
+        "nameExplicit": false,
+        "columns": [
+          "revoked"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_settlements_command_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "command_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_settlements_payment_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "payment_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "club_settings",
+        "name": "single_club",
+        "value": "id=1 AND revision>0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issued_rewards",
+        "name": "grant_valid",
+        "value": "generation>0 AND card>0 AND expires_at>created_at",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_entries",
+        "name": "credit_sign",
+        "value": "(original IS NULL)=(reversal IS NULL) AND (card IS NULL)=(stamps=0) AND ((original IS NULL AND spend>0 AND stamps IN (0,1)) OR (original IS NOT NULL AND spend<0 AND stamps IN (-1,0)))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "loyalty_policies",
+        "name": "stamp_terms",
+        "value": "daily>0 AND minimum>=0 AND (goal IS NULL)=(reward IS NULL) AND (goal IS NULL OR goal>0)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_events",
+        "name": "award_action",
+        "value": "action IN ('redeem','restore','void','expired','deficit')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "reward_versions",
+        "name": "reward_terms",
+        "value": "version>0 AND days>0 AND minimum>=0 AND (maximum IS NULL OR maximum>0) AND ((kind IN ('fixed','percent') AND target IS NULL AND value IS NOT NULL AND value>0 AND (kind='fixed' OR value<=10000)) OR (kind IN ('dish','category','choice') AND value IS NULL AND (kind='choice')=(target IS NULL)))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "settlement_lines",
+        "name": "line_balance",
+        "value": "gross BETWEEN 0 AND 9007199254740991 AND eligible BETWEEN 0 AND gross AND discount BETWEEN 0 AND eligible AND net=gross-discount AND quantity>0 AND gross=unit::numeric*quantity AND (selected_unit IS NULL OR selected_unit BETWEEN 1 AND quantity)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "tier_terms",
+        "value": "threshold>=0 AND rank>=0 AND (rank=0)=(threshold=0) AND bps BETWEEN 0 AND 10000",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "bill_balance",
+        "value": "gross BETWEEN 0 AND 9007199254740991 AND eligible BETWEEN 0 AND gross AND discount BETWEEN 0 AND eligible AND net=gross-discount AND num_nonnulls(tier,award)=CASE WHEN discount>0 THEN 1 ELSE 0 END AND (discount=0 OR member_id IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "bill_outcome",
+        "value": "(payment_id IS NOT NULL)=(kind='paid') AND tender=CASE WHEN kind='paid' THEN net ELSE 0 END AND unresolved=CASE WHEN kind='unpaid' THEN gross ELSE 0 END AND ((kind='paid' AND net>0) OR (kind IN ('zero','rejected') AND gross=0) OR (kind='discounted' AND net=0 AND gross>0) OR (kind='unpaid' AND gross>0 AND discount=0))",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"mail_jobs\",\"mail_recipient\"]",
+      "set": {
+        "value": "(purpose IN ('welcome','tier','stamp') AND member_id IS NOT NULL AND challenge_id IS NULL) OR (purpose IN ('register','login') AND challenge_id IS NOT NULL AND status <> 'queued')"
+      }
+    }
+  ]
+}
