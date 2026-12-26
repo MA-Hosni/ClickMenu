@@ -7,6 +7,11 @@
     "node": ">=26 <27"
   },
   "scripts": {
+    "git:status": "node scripts/dual-remote.mjs status",
+    "git:fetch": "node scripts/dual-remote.mjs fetch",
+    "git:sync": "node scripts/dual-remote.mjs sync",
+    "git:push": "node scripts/dual-remote.mjs push",
+    "git:sync-main": "node scripts/dual-remote.mjs sync-main",
     "localtest": "node scripts/localtest.mjs",
     "localtest:android": "node scripts/localtest.mjs --android",
     "dev": "next dev",
