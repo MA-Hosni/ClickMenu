@@ -175,7 +175,7 @@ Reuse lib/api-security.ts checks, safe error mapping and trusted IP handling. Pr
 
 ## M05 redemption
 
-The private same-origin wallet POST validates Club generation or the ordering seat, claim, active account and creation gate. Checkout uses the saved reviewed catalog and a ten-minute member draft. A replacement compares the prior token and requotes atomically. A lost response calls for a reread. Broadcast notifications contain no reward details.
+Wallet reads, reservations and releases share their own 900 requests per trusted IP per minute. Focus and cross-tab refreshes cannot consume the Club session or logout budgets. The private same-origin wallet POST validates Club generation or the ordering seat, claim, active account and creation gate. Checkout uses the saved reviewed catalog and a ten-minute member draft. A replacement compares the prior token and requotes atomically. A lost response calls for a reread. Broadcast notifications contain no reward details.
 
 After exact replay lookup, order submission compares the draft account, product, option, quantity, category, price and quote evidence. Binding protects the ticket and selected line independently of the browser session. Ticket cancellation or rejection releases that hold. Closing releases unused selections, including unpaid closures and cashier substitutions. Expiry excludes unprotected reuse. A stamp award requires a later visit.
 

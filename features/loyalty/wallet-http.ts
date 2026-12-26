@@ -35,7 +35,7 @@ export async function readWallet(request: Request) {
       cookie = request.headers.get("cookie") ?? ""
     const token = memberToken(cookie, secure)
     if (!validSessionToken(token)) return reply(null, 401)
-    await enforceLimit(postgresRateLimitStore(), "clubSession", clientIp(request))
+    await enforceLimit(postgresRateLimitStore(), "clubWallet", clientIp(request))
     const input = await readBoundedJson(request, 24000)
     if (!input || typeof input !== "object") return reply(null, 400)
     const { generation, claim, account, previous, award, key, gross, discount, tableToken, items, evidence } =

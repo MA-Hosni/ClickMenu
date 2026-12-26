@@ -28,7 +28,8 @@ export async function testClub(query, config) {
   const handler = action => clubHandler(action, task => work.push(task))
   const scalar = async (sql, params) => Object.values((await query(sql, params)).rows[0])[0]
   async function call(action, body, cookie = "") {
-    const response = await handler(action)(new Request(origin + "/api/club/" + action, {
+    const route = action === "wallet" ? load("../../features/loyalty/wallet-http.ts").readWallet : handler(action)
+    const response = await route(new Request(origin + "/api/club/" + action, {
       method: body ? "POST" : "GET", headers: { "content-type": "application/json", origin, cookie },
       body: body && JSON.stringify(body),
     }))
@@ -118,7 +119,14 @@ export async function testClub(query, config) {
     const clock = mock.method(Date, "now", () => fixed)
     try {
       await query("UPDATE rate_limits SET window_start=$1, count=899 WHERE key LIKE 'clubSession:%'", [fixed - fixed % 60000])
-      assert.equal((await call("session", undefined, ok.cookie)).body.member.email, register.email)
+      assert.equal((await call("wallet", target, ok.cookie)).status, 200)
+      await query("UPDATE rate_limits SET count=900 WHERE key LIKE 'clubWallet:%'")
+      const throttled = await call("wallet", target, ok.cookie)
+      assert.equal(throttled.status, 429)
+      assert.equal(throttled.retry, String(Math.ceil((60000 - fixed % 60000) / 1000)))
+      const lastSession = await call("session", undefined, ok.cookie)
+      assert.equal(lastSession.status, 200)
+      assert.equal(lastSession.body.member.email, register.email)
       const blocked = await call("session", undefined, "__Host-cm-member=" + "a".repeat(43))
       assert.equal(blocked.status, 429)
       assert.equal(blocked.retry, String(Math.ceil((60000 - fixed % 60000) / 1000)))
@@ -139,9 +147,9 @@ export async function testClub(query, config) {
       assert.equal((await call("logout", {}, ok.cookie)).status, 429)
     } finally {
       clock.mock.restore()
-      await query("DELETE FROM rate_limits WHERE key LIKE 'clubSession:%' OR key LIKE 'clubLogout:%' OR key LIKE 'clubIngress:%'")
+      await query("DELETE FROM rate_limits WHERE key LIKE 'clubWallet:%' OR key LIKE 'clubSession:%' OR key LIKE 'clubLogout:%' OR key LIKE 'clubIngress:%'")
     }
-    console.log("PASS shared-IP session saturation leaves anonymous reads, challenges and logout independent")
+    console.log("PASS independent wallet and session saturation leaves anonymous reads, challenges and logout independent")
     for (let i = 0; i < 2; i++) {
       const loggedOut = await call("logout", target, ok.cookie + "; tabletap_session=staff; cm-order-test=table")
       assert.equal(loggedOut.cookie, undefined)
