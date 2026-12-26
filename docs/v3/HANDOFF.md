@@ -1,5 +1,15 @@
 # Start here | ClickMenu V3-M06
 
+## M06 Stage 2 review of 8768e03
+
+[GitHub Actions](https://github.com/MA-Hosni/ClickMenu/actions/runs/51993137860) passed both jobs. [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250374671) passed all eight and Vercel succeeded. No GitLab reviewer comments were visible. The five archived reports matched the prior M06 IDs and severities across 45 Semgrep, 15 Advanced SAST and seven dependency findings. Both secret scans were clear. Mandatory report replay passed with zero blockers.
+
+The [GitLab comparison with main](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/98/reports/security-scan) marked five Medium SAST findings new and four fixed. All five match [reviewed controls](../SECURITY_REVIEW.md#m06-review-of-4a6527b). ClubSettings.tsx:171 uses generated QR geometry. The bounded field check in terms.ts:15 rejects control characters. Club.tsx:206 and :306 compare public navigation fragments. Club.tsx:319 checks a fixed 43-character generation identifier. No scanner exceptions changed.
+
+[CodeRabbit’s latest finding](https://github.com/MA-Hosni/ClickMenu/pull/98#discussion_r5062506120) confirmed a gap in the [runbook](../DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration). An active session can outlive the tab and its retry key. Follow the recovery procedure whenever exact retry is unavailable. The disposable PostgreSQL 17 and Chrome administration suites passed again, including failed acknowledgement, expired session, last gift review, stale or missing acknowledgement rejection and intentional separate issuance. No application or migration changes.
+
+On owner continuation, inspect the documentation revision’s completed CI, reports and any new reviews. Keep both reviews in draft. Physical and restaurant acceptance and the D5 existing-tier percentage decision remain with the owner.
+
 ## M06 Stage 2 review of 81c2790
 
 [GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51981623442) passed both jobs and [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250212774) passed all eight. Vercel succeeded. Private report replay confirmed 45 Semgrep findings with no blockers, 15 Advanced SAST rows, two clear secret scans and seven known dependency rows. The changed Medium Semgrep ID is the same length-bounded control-character check moved to terms.ts line 15. No GitLab reviewer findings were visible.
