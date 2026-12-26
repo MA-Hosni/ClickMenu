@@ -5,6 +5,7 @@ export type ChallengeRequest =
   | { purpose: "login"; email: string }
 export type VerifyRequest = { purpose: ChallengeRequest["purpose"]; challengeId: string; code: string }
 export type Progress = {
+  brand?:string|null; presentation?:import("../admin/club/terms").Presentation|null
   rank: number; bps: number; spend: number; next: number | null; stamps: { count: number; goal: number; deficit: boolean } | null
 }
 export type ClubProfile = Omit<Profile, "emailKey"> & { code: string; createdAt: number; progress?: Progress }

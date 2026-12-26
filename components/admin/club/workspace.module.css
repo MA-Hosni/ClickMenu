@@ -1,0 +1,186 @@
+.work {
+  overflow-wrap: anywhere;
+  padding-bottom: 1.5rem;
+  font-size: 0.9375rem;
+}
+.work fieldset,
+.work form,
+.work details,
+.work article {
+  min-inline-size: 0;
+}
+.work h2,
+.work h3 {
+  font-family: inherit;
+  font-weight: 600;
+  line-height: 1.35;
+  margin-block: 1.4rem 0.65rem;
+}
+.work h2 {
+  font-size: 1.3rem;
+}
+.work h3 {
+  font-size: 1.05rem;
+}
+.links,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  margin-block: 0.8rem;
+}
+.links {
+  border-bottom: 1px solid var(--admin-line);
+}
+.links button,
+.work summary,
+.notice button {
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 550;
+  color: var(--admin-muted);
+  text-align: start;
+}
+.links button {
+  border-bottom: 3px solid transparent;
+}
+.links button[aria-current],
+.links button:hover {
+  color: var(--admin-accent);
+  border-color: currentColor;
+}
+.work summary {
+  padding-block: 0.75rem;
+  color: var(--admin-accent);
+}
+.work details,
+.work article,
+.row {
+  padding-block: 0.7rem;
+  border-bottom: 1px solid var(--admin-line);
+}
+.work p,
+.work small {
+  color: var(--admin-muted);
+  line-height: 1.65;
+}
+.work small {
+  display: block;
+  font-size: 0.85rem;
+}
+.work label {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  min-width: 0;
+}
+.work label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 0.65rem;
+}
+.work input:not([type="checkbox"]),
+.work select {
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 0.55rem;
+  background: var(--admin-surface);
+  width: 100%;
+  min-width: 0;
+  font-size: 1rem;
+  min-height: 44px;
+}
+.work input[type="checkbox"] {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--admin-accent);
+}
+.work :focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 3px;
+}
+.work form > button {
+  margin-block: 0.85rem;
+}
+.work button:disabled {
+  cursor: not-allowed;
+}
+.work form > p {
+  max-width: 65ch;
+}
+.work .grid > button {
+  justify-self: start;
+  padding-inline: 1.4rem;
+}
+.work button {
+  min-height: 44px;
+  cursor: pointer;
+  max-width: 100%;
+}
+.grid,
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+  margin-block: 1rem;
+  align-items: end;
+}
+.row {
+  width: 100%;
+  text-align: start;
+  align-items: center;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  margin: 0;
+}
+.row:hover {
+  background: var(--admin-paper);
+}
+.notice,
+.preview {
+  background: var(--admin-paper);
+  border-inline-start: 3px solid var(--admin-accent);
+  padding: 1rem;
+  margin-block: 1rem;
+}
+.notice {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.notice button {
+  text-decoration: underline;
+  margin-inline-start: 1rem;
+}
+.card {
+  position: relative;
+  width: min(100%, 23rem);
+  aspect-ratio: 600/380;
+  margin-block: 1rem;
+}
+@media (max-width: 740px) {
+  .work .grid > button {
+    justify-self: stretch;
+  }
+  .work :is(input, select, button) {
+    scroll-margin-block: 6rem;
+  }
+  .row {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .row > span:first-child {
+    grid-column: 1/-1;
+  }
+  .links {
+    gap: 0 0.9rem;
+  }
+}
+@media print {
+  .work {
+    display: none;
+  }
+}

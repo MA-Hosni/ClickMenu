@@ -19,10 +19,7 @@ export default function ClubSettings() {
   const blocked = catalogUnavailable || conflict || !!saveUncertain
   return (
     <section className="mx-auto max-w-5xl">
-      <h1 className="flex items-baseline gap-3 border-b border-admin-line pb-5 font-sans text-2xl font-semibold tracking-tight">
-        {copy.title}
-        <span className="text-base font-medium text-admin-muted">{copy.settings}</span>
-      </h1>
+
       {dirty && <p className="mt-4 text-admin-muted">{t.unsaved}</p>}
       {blocked && <CatalogFeedback restaurant />}
       {saving && <p role="status">{t.saving}</p>}
