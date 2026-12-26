@@ -164,6 +164,7 @@ export default function DineInCheckout({
     </Button>
   );
 
+  const closedTitle = checkout.recoverable ? t.discountedTitle : t.paidTitle;
   if (checkout.paid)
     return (
       <Modal
@@ -171,7 +172,7 @@ export default function DineInCheckout({
         finalFocus={finalFocus}
         open={open}
         onClose={dismiss}
-        label={t.paidTitle}
+        label={closedTitle}
         closeLabel={t.close}
         drawer
         compact
@@ -180,10 +181,21 @@ export default function DineInCheckout({
           <div role="status" className="grid justify-items-center gap-2">
             <Check aria-hidden="true" className="size-7 shrink-0 text-primary" />
             <div>
-              <h2 className="text-[1.75rem] leading-tight">{t.paidTitle}</h2>{" "}
+              <h2 className="text-[1.75rem] leading-tight">{closedTitle}</h2>{" "}
               <p className="mt-2 text-balance leading-normal">{t.paidMessage}</p>
             </div>
           </div>
+          {checkout.recoverable && (checkout.receipt && checkout.privateReceipt
+            ? <Receipt checkout={checkout} language={language} />
+            : pending && pendingStatus === "retryable" && (
+              <>
+                {errorText && <p role="alert">{errorText}</p>}
+                <Button disabled={!checkout.ready || sending || restarting || terminalError}
+                  onClick={() => void checkout.submit("retry")}>
+                  {sending ? t.dineRetrying : t.dineRetry}
+                </Button>
+              </>
+            ))}
           {restartFailed && <p role="alert">{t.restartFailed}</p>}
           <div className="flex flex-wrap gap-2">
             <Button className="min-h-12! min-w-[min(100%,7rem)] flex-auto rounded-full text-base" onClick={dismiss}>{t.close}</Button>
@@ -191,7 +203,7 @@ export default function DineInCheckout({
               variant="ghost"
               className="min-h-12! min-w-0 flex-auto rounded-full text-base text-primary aria-disabled:opacity-60"
               focusableWhenDisabled
-              disabled={!checkout.ready || restarting}
+              disabled={!checkout.ready || restarting || sending}
               aria-label={t.orderAgain}
               aria-busy={restarting}
               onClick={restart}
@@ -425,7 +437,7 @@ export default function DineInCheckout({
           <div>
             <div className="px-4 @min-[21rem]:px-5">
               {checkout.wallet && <CartRewards language={language} wallet={checkout.wallet} />}
-              <CartLines lines={totals.lines} language={language} onQuantityChange={onQuantityChange} />
+              <CartLines selected={checkout.wallet?.selected} lines={totals.lines} language={language} onQuantityChange={onQuantityChange} />
               <div
                 className="grid grid-cols-1 gap-4 py-5"
                 onFocus={(event) => event.target.scrollIntoView({ block: "nearest" })}
@@ -609,10 +621,12 @@ function Receipt({
 }
 
 function CartLines({
+  selected,
   lines,
   language,
   onQuantityChange,
 }: {
+  selected?: ReturnType<typeof useDineInCheckout>["wallet"]["selected"];
   lines: ReturnType<typeof reconcileDineInCart>["lines"];
   language: Language;
   onQuantityChange: (key: string, step: -1 | 0 | 1) => void;
@@ -622,6 +636,11 @@ function CartLines({
   return (
     <>
       {lines.map((line, index) => {
+        const benefit = selected?.line?.key === line.key
+          ? selected?.bill.lines.find(row => row.id === selected.key) : undefined;
+        const extras = line.options.reduce((sum, option) => sum + option.price, 0)
+          * (line.entry.quantity - (selected?.award.extras ? 1 : 0));
+        const r = rewards[language];
         const issueId = id + "-" + index;
         const label = line.item ? pickText(line.item.name, language) : t.dineRemoved;
         const name =
@@ -675,6 +694,18 @@ function CartLines({
                   )}
                 </p>
               ))}
+              {benefit && selected && (
+                <div data-reward-line="" className="grid gap-1 border-s-2 border-primary/50 ps-2 text-sm motion-safe:animate-in motion-safe:fade-in">
+                  <div className="flex flex-wrap justify-between gap-x-1">
+                    <span>{r[selected.award.origin]} · {r.unit}</span>
+                    <bdi>−{formatTndPrice(benefit.discount, language)}</bdi>
+                  </div>
+                  {extras > 0 && <div className="flex flex-wrap justify-between gap-x-1 text-muted-foreground">
+                    {r.payExtras} <bdi>{formatTndPrice(extras, language)}</bdi>
+                  </div>}
+                  <strong className="flex flex-wrap justify-between gap-x-1">{r.lineTotal} <bdi>{formatTndPrice(benefit.net, language)}</bdi></strong>
+                </div>
+              )}
               {line.issue && (
                 <p id={issueId} className="text-sm text-destructive">
                   {issue}

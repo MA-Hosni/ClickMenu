@@ -1,6 +1,7 @@
 "use client"
 
-import { Gift } from "lucide-react"
+import { useId, useRef, useState } from "react"
+import { ChevronDown, Gift } from "lucide-react"
 import type { Language } from "@/lib/types"
 import { formatTndPrice } from "@/lib/money"
 import { pickText } from "@/lib/text"
@@ -96,69 +97,141 @@ export function CartRewards({
   language: Language
 }) {
   const t = rewards[l]
-  if (!w.choices.length && !w.draft && !w.failed) return null
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const selected = w.selected
+  const count = new Set(w.choices.map((c) => c.award.id)).size
+  async function choose(choice?: typeof selected) {
+    if (await w.choose(choice)) {
+      setOpen(false)
+      trigger.current?.focus()
+    }
+  }
+  if (!count && !w.draft && !w.failed) return null
   return (
     <section
-      className="grid gap-2 rounded-2xl border bg-card p-3 [overflow-wrap:anywhere]"
+      data-cart-wallet=""
+      className="grid min-w-0 gap-1 rounded-2xl border bg-card px-3 py-1 [overflow-wrap:anywhere] has-[[data-selected-reward]]:border-primary/40 has-[[data-selected-reward]]:bg-primary/5"
       aria-busy={w.busy}
     >
-      <h3 className="text-xl">{t.wallet}</h3>
-      {w.choices.map((c) => (
+      <div role="status" aria-atomic="true">
+        {selected && (
+          <div
+            key={selected.award.id + selected.key}
+            data-selected-reward=""
+            className="pt-2 text-sm motion-safe:animate-in motion-safe:fade-in"
+          >
+            <div className="flex flex-wrap justify-between gap-1 font-semibold">
+              <span>
+                {t.selected} · {t[selected.award.origin]}
+              </span>
+              <bdi>−{formatTndPrice(selected.bill.discount, l)}</bdi>
+            </div>
+            <bdi>{title(selected.award, l)}</bdi>
+            {selected.line?.item && (
+              <>
+                {" "}
+                · <bdi>{pickText(selected.line.item.name, l)}</bdi>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
         <Button
-          variant="unstyled"
-          key={c.award.id + c.key}
-          disabled={w.busy}
-          aria-pressed={c === w.selected}
-          className="min-h-12 rounded-xl border p-3 text-start text-sm aria-pressed:border-primary aria-pressed:bg-primary/10 motion-safe:transition-colors"
-          onClick={() => void w.choose(c)}
+          ref={trigger}
           type="button"
-        >
-          <span className="flex flex-wrap justify-between gap-1">
-            <strong>
-              {c === w.selected ? t.selected : t.apply} · {t[c.award.origin]}
-            </strong>
-            <bdi>−{formatTndPrice(c.bill.discount, l)}</bdi>
-          </span>
-          <bdi>{title(c.award, l)}</bdi>
-          {!!c.award.min && (
-            <small className="block">
-              {t.min} <bdi>{formatTndPrice(c.award.min, l)}</bdi>
-            </small>
-          )}
-          {!!c.award.max && (
-            <small className="block">
-              {t.max} <bdi>{formatTndPrice(c.award.max, l)}</bdi>
-            </small>
-          )}
-          {c.line?.item && (
-            <span className="block">
-              {t.unit} · {pickText(c.line.item.name, l)}
-              {c.line.options.map((o) => " · " + pickText(o.label, l))} · {c.award.extras ? t.extras : t.base}
-            </span>
-          )}
-        </Button>
-      ))}
-      {(w.failed || (w.draft && !w.selected)) && (
-        <Button variant="unstyled" type="button" className="min-h-11 underline" onClick={w.refresh}>
-          {t.error} {t.retry}
-        </Button>
-      )}
-      {w.draft && (
-        <Button
           variant="unstyled"
-          type="button"
-          className="min-h-11 underline"
-          disabled={w.busy}
-          onClick={() => void w.choose()}
+          aria-expanded={open}
+          aria-controls={id}
+          className="flex min-h-11 flex-1 items-center gap-2 text-start font-semibold hover:text-primary"
+          onClick={() => setOpen(!open)}
         >
-          {t.remove}
+          <Gift aria-hidden size={18} className="shrink-0" />
+          {selected ? t.change : t.selector}
+          {!selected && <bdi>{count}</bdi>}
+          <ChevronDown
+            aria-hidden
+            size={16}
+            className={
+              open ? "rotate-180 motion-safe:transition-transform" : "motion-safe:transition-transform"
+            }
+          />
         </Button>
+        {w.draft && (
+          <Button
+            variant="unstyled"
+            type="button"
+            className="min-h-11 underline underline-offset-4"
+            disabled={w.busy}
+            onClick={() => void choose()}
+          >
+            {t.remove}
+          </Button>
+        )}
+      </div>
+      {(w.failed || (w.draft && !selected)) && (
+        <div role="alert" className="text-sm">
+          {t.error}{" "}
+          <Button
+            variant="unstyled"
+            type="button"
+            className="min-h-11 underline"
+            disabled={w.busy}
+            onClick={w.refresh}
+          >
+            {t.retry}
+          </Button>
+        </div>
       )}
-      {w.selected && (
-        <p role="status">
-          {t.total} <bdi>{formatTndPrice(w.selected.bill.net, l)}</bdi>
-        </p>
-      )}
+      <div id={id} hidden={!open}>
+        {open && (
+          <div className="grid gap-2 pb-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1">
+            {w.choices.map((c) => (
+              <Button
+                variant="unstyled"
+                key={c.award.id + c.key}
+                disabled={w.busy}
+                aria-pressed={c === selected}
+                className="grid min-h-12 gap-1 rounded-xl border p-3 text-start text-sm hover:border-primary aria-pressed:border-primary aria-pressed:bg-primary/10 motion-safe:transition-colors"
+                onClick={() => void choose(c)}
+                type="button"
+              >
+                <span className="flex flex-wrap justify-between gap-1">
+                  <strong>
+                    {c === selected ? t.selected : t.apply} · {t[c.award.origin]}
+                  </strong>
+                  <bdi>−{formatTndPrice(c.bill.discount, l)}</bdi>
+                </span>
+                {c.award.labels?.[l] && <bdi>{c.award.labels[l]}</bdi>}
+                <bdi>{title(c.award, l)}</bdi>
+                {c.line?.item && (
+                  <span>
+                    {t.unit} · <bdi>{pickText(c.line.item.name, l)}</bdi>
+                    {c.line.options.map((o) => " · " + pickText(o.label, l))} ·{" "}
+                    {c.award.extras ? t.extras : t.base}
+                  </span>
+                )}
+                {!!c.award.min && (
+                  <small>
+                    {t.min} <bdi>{formatTndPrice(c.award.min, l)}</bdi>
+                  </small>
+                )}
+                {!!c.award.max && (
+                  <small>
+                    {t.max} <bdi>{formatTndPrice(c.award.max, l)}</bdi>
+                  </small>
+                )}
+                <small className="text-muted-foreground">
+                  <bdi>{new Date(c.award.starts).toLocaleDateString(l, { timeZone: c.award.zone })}</bdi> –{" "}
+                  <bdi>{new Date(c.award.expires - 1).toLocaleDateString(l, { timeZone: c.award.zone })}</bdi>
+                </small>
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   )
 }

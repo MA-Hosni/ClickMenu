@@ -164,7 +164,7 @@ export default function RestaurantPage({
             onClick={() => show("cart")}
           >
             {!dineInCheckout.paid && storefront.cart.length > 0 && <span className="flex items-center justify-center min-h-[min(1.9375rem,48px)] min-w-[min(1.9375rem,48px)] shrink-0 px-1 rounded-full bg-primary-veil">{cartQuantity}</span>}
-            <span className="min-w-0 flex-1 text-balance [overflow-wrap:anywhere]">{dineInCheckout.paid ? storefront.t.paidThanks : dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
+            <span className="min-w-0 flex-1 text-balance [overflow-wrap:anywhere]">{dineInCheckout.paid ? (dineInCheckout.recoverable ? storefront.t.discountedTitle : storefront.t.paidThanks) : dineInCheckout.receipt ? storefront.t.dineReceiptTitle : storefront.cart.length > 0 ? storefront.t.viewOrder : storefront.t.yourTableOrders}</span>
             {!dineInCheckout.paid && !dineInCheckout.receipt && !dineInCheckout.pending && storefront.cart.length > 0 && orderTotals.subtotalMillimes !== null && (
               <span className="money max-w-full @max-[16rem]:order-last @max-[16rem]:basis-full whitespace-normal! [overflow-wrap:anywhere]">{formatTndPrice(orderTotals.subtotalMillimes, storefront.language)}</span>
             )}

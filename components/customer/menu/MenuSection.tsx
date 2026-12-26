@@ -1,6 +1,6 @@
 "use client";
 
-import { matches } from "@/features/loyalty/quote";
+import { menuEligibility } from "@/features/loyalty/quote";
 import type { Award } from "@/features/loyalty/wallet";
 import { rewards } from "@/features/storefront/i18n/rewards";
 import { Button } from "@/components/ui/button";
@@ -308,7 +308,7 @@ export default function MenuSection({
         >
           {filtered.map((item, index) => (
             <MenuItemCard
-              eligible={!!selectedReward && item.available && matches({product:item.id,category:item.category},selectedReward)}
+              eligible={selectedReward && menuEligibility(item, selectedReward)}
               key={item.id}
               item={item}
               language={language}
