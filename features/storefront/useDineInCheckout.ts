@@ -588,6 +588,8 @@ export function useDineInCheckout({
   }, [activeState, setCart, tableToken, transferredReceipt, updateOwnedState]);
 
   const submitting = useRef(false);
+  const rewardBlocked = wallet.blocked;
+  const rewardHold = wallet.selected ? wallet.draft?.token : undefined;
   const submit = useCallback(async (intent: "place" | "retry") => {
     // Bind this click to the operation shown before waiting for another tab.
     const reviewed = activeState.pending;
@@ -641,8 +643,8 @@ export function useDineInCheckout({
           if (!observed?.claim) return;
           payload.payload.claim = observed.claim;
           if (observed.account) payload.payload.account = observed.account;
-          if (wallet.blocked) return;
-          if (wallet.selected && wallet.draft) payload.payload.hold = wallet.draft.token;
+          if (rewardBlocked) return;
+          if (rewardHold) payload.payload.hold = rewardHold;
           operation = createPendingDineInSubmission(createDineInIdempotencyKey(), payload.payload);
         } catch {
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "storage" } }));
@@ -661,7 +663,7 @@ export function useDineInCheckout({
     } finally {
       submitting.current = false;
     }
-  }, [activeState, applyStorageState, cart, cartUnsaved, menuItems, observed, wallet, ready, send, setCart, tableToken, updateOwnedState]);
+  }, [activeState, applyStorageState, cart, cartUnsaved, menuItems, observed, rewardBlocked, rewardHold, ready, send, setCart, tableToken, updateOwnedState]);
 
   const reloadPending = useCallback(async () => {
     try {

@@ -351,6 +351,21 @@ async function checkBirthday(pool) {
   await prepare("2029-02-28")
   assert.equal((await q("SELECT * FROM issued_rewards")).length,3)
   await q("INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('cash','cash',1,'fixed',1000,1)")
+  // A personal window and version override global terms only for future grants.
+  await q(`INSERT INTO birthday_policies(id,member_id,reward,first_day,last_day)
+    VALUES ('winter','winter','cash','2030-02-25','2030-03-02')`)
+  await prepare("2030-03-01")
+  await q("DELETE FROM birthday_policies WHERE id='winter'")
+  await prepare("2030-03-01")
+  assert.deepEqual(await q("SELECT reward,starts::text,expires_at::text FROM issued_rewards WHERE birthday_year=2030"),
+    [{reward:"cash", starts:String(Date.parse("2030-02-24T23:00Z")), expires_at:String(Date.parse("2030-03-02T23:00Z"))}])
+  for (const [year,prior,following] of [[2031,3,0],[2032,0,5],[2033,0,0]]) {
+    await q(`UPDATE birthday_policies SET prior=${prior},following=${following} WHERE id='global'`)
+    const day=Date.UTC(year,1,year===2032 ? 29 : 28)-3600000
+    await prepare(new Date(day).toISOString())
+    assert.deepEqual(await q("SELECT starts::text,expires_at::text FROM issued_rewards WHERE birthday_year="+year),
+      [{starts:String(day-prior*86400000),expires_at:String(day+(following+1)*86400000)}])
+  }
   const manual="SELECT issue_gift('winter','cash','campaign','launch','2030-12-31T23:30Z','Africa/Tunis') id"
   const [first,again]=await Promise.all([q(manual),q(manual)])
   assert.equal(first[0].id,again[0].id)
@@ -422,6 +437,28 @@ async function rewardMatrix(q) {
         [{tender:1000-discount,discount,state:"spent"}])
     }
   }
+  // One Gold member can choose among four conflicting offers without losing the others.
+  await q(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('twenty','matrix',6,'fixed',20000,7);
+    INSERT INTO loyalty_policies(id,goal,reward) VALUES ('gold-choice',1,'twenty');
+    INSERT INTO tier_versions(id,policy,rank,threshold,bps) VALUES
+      ('regular-choice','gold-choice',0,0,0),('silver-choice','gold-choice',1,100,500),('gold-choice','gold-choice',2,200,1000);
+    UPDATE club_settings SET policy='gold-choice',revision=revision+1;
+    UPDATE birthday_policies SET reward='dish' WHERE id='matrix';
+    SELECT prepare_birthday('matrix','2037-01-02T02:00Z','Africa/Tunis');
+    SELECT issue_gift('matrix','percent','manual','gold','2037-01-02T02:00Z','Africa/Tunis')`)
+  await q(sale("qualify",1000,"2037-01-02T03:00Z",{member:"matrix"}))
+  const instant="2037-01-02T04:00Z"
+  assert.equal((await q("SELECT member_rank('matrix',"+Date.parse(instant)+") AS rank"))[0].rank,2)
+  const active=()=>q("SELECT reward,live_award(id) state FROM issued_rewards WHERE member_id='matrix' AND expires_at>"+Date.parse(instant)+" ORDER BY reward")
+  const offers=[{reward:"dish",state:"available"},{reward:"percent",state:"available"},{reward:"twenty",state:"available"}]
+  assert.deepEqual(await active(),offers)
+  const [{id:award}]=await q("SELECT id FROM issued_rewards WHERE member_id='matrix' AND source='gold'")
+  const choice={member:"matrix",award,discount:3480}
+  await assert.rejects(q(sale("combined",23200,instant,{...choice,tier:"gold-choice"})),{code:"23514"})
+  assert.deepEqual(await active(),offers)
+  await q(sale("oneChoice",23200,instant,choice))
+  assert.deepEqual(await active(),[offers[0],{reward:"percent",state:"spent"},offers[2]])
+  console.log("PASS Gold plus birthday dish, stamp voucher and manual percentage without stacking")
   console.log("PASS 20 PostgreSQL grants and redemptions across five types and four origins")
 }
 
@@ -434,6 +471,8 @@ async function protectedSubmission(q) {
     const at=sql.indexOf("INSERT INTO payments")
     const ticket=sql.slice(0,at).replace("'completed'","'pending'")
     if(id==="midnight") {
+      await assert.rejects(q(ticket+bind.replace("4102444800000","2")), /invalid reward hold/)
+      assert.equal((await q("SELECT * FROM reward_holds")).length,0)
       await assert.rejects(q(sql),/award unavailable/)
       await q(ticket+bind+"UPDATE dine_in_orders SET status='completed' WHERE id='midnight';"+sql.slice(at))
       assert.deepEqual(await q("SELECT tender::int FROM visit_settlements WHERE visit_id='midnight'"),[{tender:1}])

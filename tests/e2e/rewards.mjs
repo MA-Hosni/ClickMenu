@@ -72,6 +72,9 @@ export async function select(page, shot, pool) {
       // A stale tab or invalid replacement must not destroy the valid selection.
       assert.equal((await send(body)).status, 409)
       assert.equal((await send({ ...body, previous: token, discount: 1 })).status, 409)
+      const missing = { ...body, previous: token, items: [{ ...body.items[0], productId: "retired-dish" }] }
+      assert.equal((await send(missing)).status, 409)
+      assert.equal((await send({ ...missing, items: [] })).status, 400)
       const read = { ...body, award: undefined }
       assert.equal((await send(read)).data.draft.token, token)
       // A retired target must still expose the handle for explicit replacement.
@@ -86,7 +89,8 @@ export async function select(page, shot, pool) {
 export async function redeem(staff, pool, shot, click) {
   const sheet = staff.locator('[data-slot="sheet-content"]')
   await expect(sheet).toContainText("Customer selection")
-  await expect(sheet).toContainText("16.400")
+  const later = process.argv.includes("--later")
+  await expect(sheet).toContainText(later ? "19.000" : "16.400")
   await shot(staff, "review-customer")
   const free = process.argv.includes("--voucher")
   const direct = process.argv.includes("--direct")
@@ -114,7 +118,7 @@ export async function redeem(staff, pool, shot, click) {
   await click(staff, "Retry confirmation")
   await expect(sheet).toContainText("Session closed")
   await shot(staff, "reward-closed")
-  const tender = free ? 0 : direct ? 19720 : 16400
+  const tender = free ? 0 : direct ? 19720 : later ? 19000 : 16400
   assert.deepEqual(
     (
       await pool.query(`SELECT gross::int,discount::int,tender::int,
@@ -139,6 +143,11 @@ export async function redeem(staff, pool, shot, click) {
       },
     ]
   )
+  if (later) {
+    const { rows } = await pool.query(`SELECT s.award, i.product_name_snapshot AS dish FROM reward_selections s
+      JOIN dine_in_order_items i ON i.id=s.line_id WHERE s.action='consume'`)
+    assert.deepEqual(rows, [{ award: "a", dish: "Mint tea" }])
+  }
   console.log("PASS real reward selection and exact settlement replay", tender)
 }
 

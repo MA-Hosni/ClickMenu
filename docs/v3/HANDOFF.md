@@ -12,6 +12,7 @@ npm test
 $env:CLICKMENU_TEST_CHROME="1"
 npm run test:integration:schema
 npm run test:e2e:visit -- --member=automatic --rewards --cycle --record
+npm run test:e2e:visit -- --member=automatic --rewards --later
 npm run test:e2e:visit -- --member=automatic --rewards --direct
 npm run test:e2e:visit -- --member=automatic --rewards --voucher
 ```

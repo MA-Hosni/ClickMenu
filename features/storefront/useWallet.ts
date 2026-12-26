@@ -32,6 +32,11 @@ export function useWallet(
           cache: "no-store",
           signal: AbortSignal.timeout(10000),
         })
+        if (response.status === 409 || response.status === 400) {
+          if (seq.current === id)
+            setResult((old) => ({ scope, review: true, data: old?.scope === scope ? old.data : undefined }))
+          return
+        }
         if (!response.ok) throw new Error()
         const next: Data = await response.json()
         if (seq.current === id) {
@@ -41,8 +46,7 @@ export function useWallet(
             review:
               !change &&
               old?.scope === scope &&
-              !!old.data &&
-              (old.review || next.draft?.token !== old.data.draft?.token),
+              (old.review || (!!old.data && next.draft?.token !== old.data.draft?.token)),
           }))
           if (change && typeof BroadcastChannel !== "undefined") {
             const channel = new BroadcastChannel("cm-rewards")

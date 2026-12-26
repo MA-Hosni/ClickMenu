@@ -143,7 +143,7 @@ export async function visit({
   await click(customer, /View order/)
   await amount(dialog(customer), "19.000")
   await shot(customer, "04-cart")
-  if (rewards) await rewards.select(customer,shot,pool)
+  if (rewards && !process.argv.includes("--later")) await rewards.select(customer,shot,pool)
   step("Order")
   await click(customer, "Place dine-in order")
   await expect(
@@ -249,6 +249,10 @@ export async function visit({
   await tea(customer)
   await click(customer, /Cart/)
   await amount(dialog(customer), "4.200")
+  if (rewards && process.argv.includes("--later")) {
+    await customer.getByRole("button", { name: /Apply.*Any one dish/ }).click()
+    await expect(dialog(customer).getByText(/After reward/).first()).toContainText("0.000")
+  }
   await shot(customer, "09-second")
   const received = await realtime?.nextTicket(staff, first[0].visit_id)
   const order = await responseFor(customer, baseURL + "/api/dine-in/orders", () =>
@@ -332,7 +336,7 @@ export async function visit({
     await rewards.redeem(staff,pool,shot,click)
     await go(staff,"/admin/history")
     await staff.locator("[data-visit]").click()
-    await expect(dialog(staff)).toContainText(process.argv.includes("--direct")||process.argv.includes("--voucher")?"Gift":"Birthday gift")
+    await expect(dialog(staff)).toContainText(["--direct", "--voucher", "--later"].some(flag => process.argv.includes(flag)) ? "Gift" : "Birthday gift")
     await shot(staff,"reward-history")
     const successor=await open()
     await go(successor,entry)

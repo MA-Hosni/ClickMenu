@@ -14,7 +14,7 @@ import { clientIp, postgresRateLimitStore } from "../../lib/rate-limit-store"
 import { memberToken, sessionGeneration, validSessionToken } from "../members/security"
 import { associationEnabled, currentAccount } from "../orders/visit-member"
 import { postgresDineInOrderPersistence } from "../orders/order-persistence"
-import { createTrustedCatalogReadiness, prepareDineInOrder } from "../orders/order-domain"
+import { createTrustedCatalogReadiness, DineInOrderDomainError, prepareDineInOrder } from "../orders/order-domain"
 import { generateTrackingToken } from "../orders/crypto"
 import { hashTableToken } from "../tables/table-operations"
 import { upgradeStoredCatalog } from "../catalog/catalog-validation"
@@ -120,6 +120,10 @@ export async function readWallet(request: Request) {
       })
     })
   } catch (error) {
+    if (error instanceof DineInOrderDomainError) {
+      if (error.code === "invalid_table_context") return reply(null, 404)
+      return reply(null, error.code === "invalid_request" || error.code === "invalid_idempotency_key" ? 400 : 409)
+    }
     return reply(null, error instanceof ApiError ? error.status : 503)
   }
 }
