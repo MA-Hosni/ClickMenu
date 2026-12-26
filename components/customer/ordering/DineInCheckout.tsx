@@ -1,5 +1,6 @@
 "use client";
 
+import { payableExtras } from "../../../features/loyalty/quote";
 import { rewards } from "../../../features/storefront/i18n/rewards";
 import { CartRewards } from "../club/Wallet";
 
@@ -638,8 +639,7 @@ function CartLines({
       {lines.map((line, index) => {
         const benefit = selected?.line?.key === line.key
           ? selected?.bill.lines.find(row => row.id === selected.key) : undefined;
-        const extras = line.options.reduce((sum, option) => sum + option.price, 0)
-          * (line.entry.quantity - (selected?.award.extras ? 1 : 0));
+        const extras = benefit && line.item ? payableExtras(benefit, line.item.price, line.entry.quantity) : 0;
         const r = rewards[language];
         const issueId = id + "-" + index;
         const label = line.item ? pickText(line.item.name, language) : t.dineRemoved;

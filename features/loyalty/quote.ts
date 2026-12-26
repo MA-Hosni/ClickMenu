@@ -48,6 +48,14 @@ export function quote(items: Line[], benefit?: Benefit) {
   return { gross, eligible, discount, net: gross - discount, lines }
 }
 
+// One selected dish receives the actual reduction against its base first.
+// A base-only quote cannot exceed that base, even without a cap.
+export function payableExtras(line: { gross: number; discount: number; selectedUnit: number | null },
+  base: number, quantity: number) {
+  const covered = line.selectedUnit === null ? 0 : Math.max(0, line.discount - base)
+  return line.gross - base * quantity - covered
+}
+
 export type Reward = {
   kind: "fixed" | "percent" | "dish" | "category" | "choice"
   value: number | null
