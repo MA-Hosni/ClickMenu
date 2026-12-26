@@ -1,5 +1,15 @@
 # Start here | ClickMenu V3-M06
 
+## M06 Stage 2 review of 81c2790
+
+[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51981623442) passed both jobs and [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250212774) passed all eight. Vercel succeeded. Private report replay confirmed 45 Semgrep findings with no blockers, 15 Advanced SAST rows, two clear secret scans and seven known dependency rows. The changed Medium Semgrep ID is the same length-bounded control-character check moved to terms.ts line 15. No GitLab reviewer findings were visible.
+
+CodeRabbit identified a session-loss risk and [unsafe reliance on missing history](https://github.com/MA-Hosni/ClickMenu/pull/98#discussion_r5062212767). Both reproduced. A refreshed member revision previously allowed another gift without acknowledging the first. The locked writer now requires the latest committed staff gift ID for subsequent gifts. The UI shows the receipt-backed award before offering an explicit separate gift. No private browser persistence or schema change. See [recovery](ARCHITECTURE.md#m06-club-administration) and [regressions](TEST_MATRIX.md#m06-local-verification).
+
+Local verification passed the Club administration session-loss journey, PostgreSQL 17 schema suite, 678 unit tests, typecheck, lint, production build and production npm audit. Windows skipped the Linux-only interactive bootstrap. The separate voucher journey timed out during local development navigation. Diagnostics showed an interrupted profile flow and a return to Settings. Precompiling both Club routes alongside the other visit routes allowed the full lost-response, redemption and settlement journey to pass without relaxing assertions.
+
+Only after owner continuation, inspect completed jobs and private reports for the latest head on both drafts and review any new findings. Do not poll, merge or resolve threads. Physical and restaurant acceptance remain open.
+
 ## M06 Stage 2 review of 25a9378
 
 [GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51974935757) passed both jobs. [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250111132) passed all eight jobs. Vercel succeeded. All five private scanner archives matched the [previously reviewed](../SECURITY_REVIEW.md#m06-review-of-4a6527b) finding IDs and severities, including seven continuing dependency rows. Both secret scans were clear. No GitLab reviewer findings were available.
