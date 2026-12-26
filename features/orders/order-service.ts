@@ -6,7 +6,7 @@ import { invalidateStaff } from "../realtime/outbox";
 import { orderingState } from "../admin/operations/ordering";
 import { ApiError } from "../../lib/api-error";
 import type { DatabaseTransaction } from "../../db/transaction";
-import { authorizeReplay, claimSeat, lockSeat, orderIntent, recordOrder, stale, visitTag, type CheckoutProof } from "./ownership";
+import { discountedReplay, authorizeReplay, claimSeat, lockSeat, orderIntent, recordOrder, stale, visitTag, type CheckoutProof } from "./ownership";
 import { randomUUID } from "node:crypto";
 import { upgradeStoredCatalog } from "../catalog/catalog-validation";
 import {
@@ -146,7 +146,9 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
         const qrHash = identified.canonicalRequest.tableTokenHash;
         if (existing) {
           const seat = await lockSeat(transaction, { qrHash });
-          const digest = authorizeReplay(seat, proof, existing.visitId);
+          const digest = seat.active === null && existing.visitId
+            ? await discountedReplay(transaction, seat, proof, existing.visitId, existing.id)
+            : authorizeReplay(seat, proof, existing.visitId);
           const requestHash = orderIntent(identified.requestHash, qrHash, proof.claim, digest, proof.account, proof.hold);
           return recoverExisting(existing, requestHash, identified.idempotencyKeyHash);
         }

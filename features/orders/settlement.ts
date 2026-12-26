@@ -101,14 +101,16 @@ export function settle(cookie: string | null, key: string | null, body: unknown)
   if (!body || typeof body !== "object") throw new ApiError("invalid_request", 400)
   const { tableId, visitId, generation, expectedRevision, billRevision, amount, confirmed, outcome, method, reason } =
     body as Record<string, unknown>
-  const { tier, choice, gross, discount } = body as Record<string, unknown>
+  const { tier, choice, gross, discount, remove } = body as Record<string, unknown>
   if (choice!==undefined && (tier!==undefined || typeof choice!=="string" || !/^[a-f0-9]{64}$/.test(choice)))
     throw new ApiError("invalid_request",400)
   const applied = tier !== undefined || choice !== undefined
   if (applied && (typeof (tier ?? choice) !== "string" || !(tier ?? choice) || typeof gross !== "number" || !Number.isSafeInteger(gross) ||
       typeof discount !== "number" || !Number.isSafeInteger(discount) || discount <= 0 || gross - discount !== amount ||
       (outcome !== "paid" && outcome !== "discounted"))) throw new ApiError("invalid_request",400)
-  const fields = Object.keys(body).length - (applied ? 3 : 0)
+  if (remove !== undefined && (applied || outcome !== "paid" || typeof remove !== "string" || !/^[a-f0-9]{64}$/.test(remove)))
+    throw new ApiError("invalid_request",400)
+  const fields = Object.keys(body).length - (applied ? 3 : remove ? 1 : 0)
   if (typeof tableId !== "string" || !isRestaurantTableId(tableId) ||
       typeof visitId !== "string" || !isRestaurantTableId(visitId) ||
       !positive(generation) || !positive(expectedRevision) || !positive(billRevision) || confirmed !== true ||
@@ -121,7 +123,7 @@ export function settle(cookie: string | null, key: string | null, body: unknown)
     cookie, key, operation: "staff.settle", targetKind: "visit",
     reason: typeof reason === "string" ? reason.trim() : undefined,
     canonical: [tableId, visitId, String(generation), String(expectedRevision), String(billRevision), amount, outcome, paymentMethod,
-      ...(choice ? ["reward",choice as string,gross as number,discount as number] : applied ? [tier as string,gross as number,discount as number] : [])],
+      ...(remove ? ["remove",remove as string] : choice ? ["reward",choice as string,gross as number,discount as number] : applied ? [tier as string,gross as number,discount as number] : [])],
     // Singleton staff can replay a receipt even after release. Only fresh writes lock the active seat.
     async authorize() {},
     async execute(tx, commandId, deviceId) {
@@ -141,7 +143,7 @@ export function settle(cookie: string | null, key: string | null, body: unknown)
       const priced = await priceVisit(tx,visitId)
       const selected = priced.choices.find(c=>c.key===choice)?.bill
       if (priced.discounted.gross !== summary.accepted ||
-          (!applied && outcome!=="unpaid" && priced.choices.some(c=>c.submitted)) ||
+          (!applied && outcome!=="unpaid" && priced.choices.find(c=>c.submitted)?.key !== remove) ||
           (choice ? !selected || gross!==selected.gross || discount!==selected.discount || amount!==selected.net :
           applied ? !priced.offer || tier !== priced.offer.tier || gross !== priced.offer.gross ||
             discount !== priced.offer.discount || amount !== priced.offer.net : amount !== summary.accepted) ||

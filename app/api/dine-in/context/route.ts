@@ -50,7 +50,7 @@ export async function POST(request: Request) {
         await enforceLimit(store, "contextInvalidPerIp", ip)
       throw error
     })
-    const response = jsonResponse({ state: result.state, claim: result.claim, account: result.account, session: result.session, paid: result.paid,
+    const response = jsonResponse({ state: result.state, claim: result.claim, account: result.account, session: result.session, paid: result.paid, recoverable: result.recoverable,
       orderingEnabled: result.orderingEnabled, restart: result.restart, restarted: result.restarted, submitted: result.submitted })
     if (result.tag) response.headers.set("X-ClickMenu-Visit", result.tag)
     response.headers.set("Cache-Control", "private, no-store")

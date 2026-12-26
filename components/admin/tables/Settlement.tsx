@@ -51,6 +51,7 @@ export default function Settlement({
   const [applyTier, setApplyTier] = useState(false);
   const [choice,setChoice] = useState("");
   const selected = review?.rewards?.find(r=>r.key===choice);
+  const submitted = review?.rewards?.find(r=>r.submitted);
   const benefit = applyTier ? review?.offer : selected;
   const labels = rewards[uiLanguage];
   const [reason, setReason] = useState("");
@@ -344,6 +345,7 @@ export default function Settlement({
           expectedRevision,
           billRevision,
           amount,
+          ...(outcome === "paid" && choice === "none" && submitted ? {remove:submitted.key} : {}),
           ...(selection ? {...("tier" in selection ? {tier:selection.tier} : {choice:selection.key}), gross:selection.gross, discount:selection.discount} : {}),
           confirmed: true,
           outcome,
@@ -629,7 +631,13 @@ export default function Settlement({
               <bdi className="money">−{money(r.discount)}</bdi>
             </label>
           ))}
-          {choice && !selected?.submitted && <Button variant="unstyled" type="button" disabled={busy} className="min-h-11 underline"
+          {submitted && <label className="flex min-h-12 cursor-pointer items-center gap-3 border-b py-2 text-sm">
+            <input type="radio" name="reward" checked={choice==="none"} disabled={busy}
+              onChange={()=>{setChoice("none");setApplyTier(false)}} />
+            <span>{labels.none}<small className="block">{labels.release}</small></span>
+            <bdi className="money ms-auto">{money(0)}</bdi>
+          </label>}
+          {selected && !selected.submitted && <Button variant="unstyled" type="button" disabled={busy} className="min-h-11 underline"
             onClick={()=>setChoice(review.rewards.find(r=>r.submitted)?.key??"")}>{labels.remove}</Button>}
           {review.offer && (
             <label className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 text-admin-accent">
@@ -705,6 +713,9 @@ export default function Settlement({
             ) : (
               <div>
                 <bdi className="money text-[min(1.25rem,8vw)] font-semibold">{money(confirmedAmount ?? 0)}</bdi>
+                {choice==="none" && submitted && confirmation.outcome==="paid" && (
+                  <p>{labels[submitted.reward.origin]} · {labels.release} {copy.discount} <bdi>{money(submitted.discount)} → {money(0)}</bdi></p>
+                )}
                 {benefit && confirmation.outcome !== "unpaid" && (
                   <p>{copy.gross} <bdi>{money(benefit.gross)}</bdi> · {copy.discount} <bdi>{money(benefit.discount)}</bdi></p>
                 )}
