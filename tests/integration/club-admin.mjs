@@ -169,7 +169,22 @@ export async function checkAdministration(query, cookie) {
   const birthday = await issued()
   assert.equal(birthday.length, 1)
   await save("override", global.revision, { member, memberRevision: "4", mode: "off" })
-  await save("override", global.revision, { member, memberRevision: "5", mode: "inherit" })
+  // Mirror currentAccount and prepare_birthday on a separate wallet connection.
+  await query("begin")
+  await query("select id from members where id=$1 for update", [member])
+  const writer = save("override", global.revision, { member, memberRevision: "5", mode: "inherit" })
+  try {
+    const deadline = Date.now() + 5000
+    while (!(await query(`select 1 from pg_stat_activity
+      where pg_backend_pid() = any(pg_blocking_pids(pid))`)).rowCount) {
+      assert.ok(Date.now() < deadline, "staff writer must reach member lock")
+    }
+    await query("select id from birthday_policies where id=$1 for share nowait", [member])
+    await query("select prepare_birthday($1,clock_timestamp(),'Africa/Tunis')", [member])
+  } finally {
+    await query("rollback")
+    await writer
+  }
   await save("correct", global.revision, {
     member,
     memberRevision: "6",

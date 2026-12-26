@@ -234,14 +234,15 @@ export function change(cookie: string | null, key: string | null, b: Input) {
         resourceId = "1",
         revision = club.revision + 1
       if (member) {
-        if (action === "correct" || action === "override")
-          await tx.execute(sql`select id from birthday_policies where id=${member} for update`)
+        // Wallet currentAccount locks the member before prepare_birthday reads policy.
         const {
           rows: [person],
         } = await tx.execute<{ revision: string; today: string; birthday: string }>(
           sql`select revision::text,birthday::text,(clock_timestamp() at time zone ${zone})::date::text today from members where id=${member} for no key update`
         )
         if (!person || person.revision !== b.memberRevision) stale()
+        if (action === "correct" || action === "override")
+          await tx.execute(sql`select id from birthday_policies where id=${member} for update`)
         revision = Number(person.revision) + 1
         resourceId = member
         await authorizeStaff(tx, cookie)
