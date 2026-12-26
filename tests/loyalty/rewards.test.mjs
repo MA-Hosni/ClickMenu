@@ -139,3 +139,53 @@ test("wallet limits are private and preserve retry timing", async (t) => {
     assert.equal(await res.text(), "null")
   }
 })
+
+test("a capped dish discounts one base before its extras", () => {
+  const { payableExtras } = ts("../../features/loyalty/quote.ts")
+  const pair = [{ ...items[0], quantity: 2, unit: 1500, extras: 500 }]
+  for (const kind of ["fixed","percent"]) {
+    const bill = rewardQuote(pair,{kind,value:5000})
+    assert.equal(bill.lines[0].selectedUnit,null)
+    assert.equal(payableExtras(bill.lines[0],1000,2),1000)
+  }
+  const extras = [0, 150, 350].reduce((sum, price) => sum + price, 0)
+  const variants = [...pair, {...pair[0],id:"variant",unit:1000+extras,extras}]
+  const capped = rewardQuote(variants,{kind:"dish",target:"p",extras:true,max:1200},"variant")
+  assert.deepEqual(capped.lines.map(line => payableExtras(line,1000,2)),[1000,800])
+  for (const [kind,target] of [["dish","p"],["category","c"],["choice",null]]) {
+    const award = {kind, target, extras:true, value:null}
+    for (const [max, payable, net] of [[100,1000,2900],[500,1000,2500],[1000,1000,2000],
+      [1001,999,1999],[1200,800,1800],[1500,500,1500],[2000,500,1500],[undefined,500,1500]]) {
+      const bill = rewardQuote(pair,{...award,max},"a")
+      assert.equal(bill.net,net)
+      assert.equal(payableExtras(bill.lines[0],1000,2),payable)
+    }
+    assert.equal(payableExtras(rewardQuote(pair,{...award,extras:false},"a").lines[0],1000,2),1000)
+    assert.equal(rewardQuote(pair,{...award,min:1501},"a"),null)
+    for (const quantity of [1,3]) for (const extras of [0,1,500]) {
+      const bill=rewardQuote([{...pair[0],quantity,unit:1000+extras,extras},items[1]],award,"a")
+      assert.equal(payableExtras(bill.lines[0],1000,quantity),(quantity-1)*extras)
+      assert.equal(bill.lines[1].discount,0)
+    }
+  }
+})
+
+test("wallet counts actual UTF-8 bytes independently of the declared length", async (t) => {
+  const { readWallet } = ts("../../features/loyalty/wallet-http.ts")
+  t.mock.method(ts("../../lib/client-ip.ts"),"clientIp",()=>"127.0.0.1")
+  t.mock.method(ts("../../lib/rate-limit-store.ts"),"postgresRateLimitStore",()=>({}))
+  t.mock.method(ts("../../lib/rate-limit.ts"),"enforceLimit",async()=>{})
+  t.mock.method(ts("../../features/members/security.ts"),"memberToken",()=>"a".repeat(43))
+  const limit = 128 * 1024
+  for(const [size,declared,status] of [[limit-1,null,403],[limit,limit,403],[limit+1,null,413],
+    [limit+1,1,413],[100,limit+1,413],[limit+1,0,413],[100,0,400]]) {
+    const json = declared===0 ? "{" : JSON.stringify({name:"مقهى"})
+    const body=json+" ".repeat(size-Buffer.byteLength(json))
+    const response=await readWallet(new Request("https://example.invalid/api/club/wallet",{
+      method:"POST",headers:{origin:"https://example.invalid","content-type":"application/json",
+        ...(declared===null?{}:{"content-length":String(declared)})},body
+    }))
+    assert.equal(response.status,status)
+    assert.equal(response.headers.get("cache-control"),"private, no-store")
+  }
+})

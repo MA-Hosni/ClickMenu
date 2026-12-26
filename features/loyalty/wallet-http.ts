@@ -21,6 +21,10 @@ import { upgradeStoredCatalog } from "../catalog/catalog-validation"
 import { lockSeat, observeSeat, stale } from "../orders/ownership"
 import { publicAward, reserve, wallet } from "./wallet"
 
+// Checkout allows 20,000 bytes. Evidence repeats the ASCII identifiers twice,
+// plus <58 KB of escaped structure, categories and prices at 100 × 12 options.
+const WALLET_BODY_BYTES = 128 * 1024
+
 const reply = (body: unknown, status = 200, retry?: number) =>
   jsonResponse(body, status, {
     "Cache-Control": "private, no-store",
@@ -36,7 +40,7 @@ export async function readWallet(request: Request) {
     const token = memberToken(cookie, secure)
     if (!validSessionToken(token)) return reply(null, 401)
     await enforceLimit(postgresRateLimitStore(), "clubWallet", clientIp(request))
-    const input = await readBoundedJson(request, 24000)
+    const input = await readBoundedJson(request, WALLET_BODY_BYTES)
     if (!input || typeof input !== "object") return reply(null, 400)
     const { generation, claim, account, previous, award, key, gross, discount, tableToken, items, evidence } =
       input as Record<string, unknown>
