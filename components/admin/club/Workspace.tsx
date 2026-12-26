@@ -8,6 +8,7 @@ import type { ClubData } from "@/features/admin/club/read"
 import type { Query } from "./view"
 import { Button } from "@/components/ui/button"
 import ClubSettings from "./ClubSettings"
+import Campaigns from "./Campaigns"
 import { Editors } from "./Editors"
 import { Directory, Profile, History } from "./Customers"
 import s from "./workspace.module.css"
@@ -217,8 +218,8 @@ function ClubAdmin() {
             {links(["summary", "visits", "history", "gift", "birthday", "mail"], query.member)}
           </>
         )}
-        {area === "campaigns" ? (
-          <p>{w("soon")}</p>
+        {area === "campaigns" && data ? (
+          <Campaigns data={data} dirty={dirty} pendingRef={pending} expire={()=>expire(true)} />
         ) : (
           <>
             {message && (

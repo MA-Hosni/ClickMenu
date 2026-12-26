@@ -5,7 +5,7 @@ const staticRoutes = new Set([
   "/", "/menu", "/club", "/admin", "/admin/categories", "/admin/club", "/admin/history", "/admin/login", "/admin/menu",
   "/admin/orders", "/admin/qr", "/admin/restaurant", "/admin/tables",
   "/api/admin/activity", "/api/admin/auth/change-password", "/api/admin/catalog",
-  "/api/admin/catalog/review", "/api/admin/club", "/api/admin/dine-in/orders", "/api/admin/dine-in/orders/summary",
+  "/api/admin/catalog/review", "/api/admin/club", "/api/admin/club/campaigns", "/api/maintenance/communications", "/api/admin/dine-in/orders", "/api/admin/dine-in/orders/summary",
   "/api/admin/history", "/api/admin/images", "/api/admin/images/cleanup", "/api/admin/operations",
   "/api/admin/ownership/reset", "/api/admin/sessions",
   "/api/admin/sessions/revoke-all", "/api/admin/settings/ordering", "/api/admin/settlement", "/api/admin/settlement/member",

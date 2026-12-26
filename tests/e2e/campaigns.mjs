@@ -1,0 +1,425 @@
+import { createServer } from "node:http"
+import { once } from "node:events"
+import assert from "node:assert/strict"
+import { expect } from "@playwright/test"
+import sharp from "sharp"
+import { writeFile } from "node:fs/promises"
+
+import { nextReply } from "../support/smtp.mjs"
+let secret, capturePort
+export async function campaignStorage() {
+  const objects = new Map()
+  const server = createServer(async (req, res) => {
+    const path = req.url.split("?")[0]
+    if (!/^\/uploads\/campaigns\/[a-f0-9-]{36}\.jpg$/.test(path))
+      return res.writeHead(403).end()
+    if (req.method === "PUT") {
+      const data = []
+      for await (const part of req) data.push(part)
+      objects.set(path, Buffer.concat(data))
+      return res.writeHead(200).end()
+    }
+    if (req.method === "DELETE") {
+      objects.delete(path)
+      return res.writeHead(204).end()
+    }
+    if (!objects.has(path)) return res.writeHead(404).end()
+    res.writeHead(200, { "Content-Type": "image/jpeg" }).end(objects.get(path))
+  })
+  server.listen(0, "127.0.0.1")
+  await once(server, "listening")
+  return {
+    env: {
+      AWS_ACCESS_KEY_ID: "local",
+      AWS_SECRET_ACCESS_KEY: "local",
+      S3_BUCKET: "uploads",
+      AWS_ENDPOINT_URL_S3: "http://127.0.0.1:" + server.address().port,
+    },
+    close: () => server.close(),
+  }
+}
+export function cronKey(k, port) {
+  capturePort = port
+  secret = k
+}
+export async function publishVoucher(p, base, pool) {
+  const click = (name) =>
+    p.getByRole("button", { name, exact: true }).first().click()
+  await click("Campaigns")
+  await click("Create campaign")
+  await p.locator('[name="name"]').fill("Holiday lunch")
+  await p
+    .getByRole("combobox", { name: "Attach reward" })
+    .selectOption({ label: "House voucher · Voucher (TND)" })
+  for (const [k, title] of [
+    ["EN", "Holiday lunch"],
+    ["FR", "Déjeuner de fête"],
+    ["AR", "غداء العيد"],
+  ]) {
+    await click(k)
+    await p.locator('[name="subject"]').fill(title)
+    await p.locator('[name="message"]').fill(title)
+  }
+  await click("Save draft")
+  await expect(p.getByText("Draft saved")).toBeVisible()
+  await expect(p.getByText(/Estimated audience/).first()).toBeVisible()
+  await click("Send now")
+  await expect(p.getByText(/Ready for processing/)).toBeVisible()
+  const res = await fetch(base + "/api/maintenance/communications", {
+    headers: { authorization: "Bearer " + secret },
+  })
+  assert.equal(res.status, 200)
+  assert.equal(
+    (
+      await pool.query(
+        "select from mail_jobs where purpose='campaign' and status='sent'"
+      )
+    ).rowCount,
+    1
+  )
+  console.log("PASS published voucher via campaign UI and local SMTP")
+}
+export async function campaignJourney({ p, pool, id, base, shot, open }) {
+  const dir = process.env.M06_REVIEW_DIR
+  const button = (name, page = p) =>
+    page.getByRole("button", { name, exact: true }).first()
+  const click = async (name) => button(name).click({ timeout: 10000 })
+  const shown = async (text) =>
+    expect(p.getByText(text).first()).toBeVisible({ timeout: 20000 })
+  const input = (name) => p.locator('[name="' + name + '"]').first()
+  const frame = p.frameLocator("iframe[title='Preview email']")
+  const preview = () =>
+    expect(frame.locator("h1")).toBeVisible({ timeout: 15000 })
+  p.on("response", (r) => {
+    if (r.url().endsWith("/api/admin/club/campaigns") && !r.ok())
+      console.log("Campaign HTTP", r.status())
+  })
+  const worker = base + "/api/maintenance/communications"
+  assert.equal((await fetch(worker)).status, 404)
+  await click("Campaigns")
+  await shown(/Your first campaign/)
+  await shot("02-empty")
+  await click("Create campaign")
+  await input("name").fill("Winter lunch")
+  await shot("03-create")
+
+  await p.getByLabel("Test email address").fill("staff@example.org")
+  await click("Send test")
+  await shown(/Check the audience/)
+  await shot("40-validation")
+  const segment = p.getByRole("combobox", { name: "Audience", exact: true })
+  for (const k of [
+    "all",
+    "inactive",
+    "birthdays",
+    "stamps",
+    "near",
+    "tier",
+    "spend",
+    "new",
+  ]) {
+    console.log("segment", k)
+    await segment.selectOption(k, { timeout: 6000 })
+    await shown(/Estimated audience/)
+    await shot("06-" + k)
+  }
+  await p
+    .getByRole("combobox", { name: "Attach reward" })
+    .selectOption({ label: "Olive fixed · Voucher (TND)" })
+  const image = await sharp(
+    Buffer.from(
+      '<svg width="960" height="280" xmlns="http://www.w3.org/2000/svg"><rect width="960" height="280" fill="#214b38"/><circle cx="730" cy="130" r="115" fill="#ffebba"/><circle cx="730" cy="130" r="89" fill="#c55a33"/><path d="M685 126 Q700 20 795 120 Q710 181 685 126" fill="#426b45"/><text x="65" y="163" font-size="73" font-family="Georgia" fill="#fff4cf">Bon appétit</text></svg>'
+    )
+  )
+    .png()
+    .toBuffer()
+  await p
+    .locator("input[type=file]")
+    .setInputFiles({ name: "lunch.png", mimeType: "image/png", buffer: image })
+  await expect(input("alt")).toBeVisible({ timeout: 20000 })
+  for (const [k, title, msg, alt] of [
+    [
+      "EN",
+      "An invitation to lunch",
+      "Take a break with us this week. Your Club voucher is ready for your next visit.",
+      "A winter lunch",
+    ],
+    [
+      "FR",
+      "À table cet hiver",
+      "Retrouvons-nous cette semaine autour d’un déjeuner. Votre bon vous attend au Club.",
+      "Déjeuner d’hiver",
+    ],
+    [
+      "AR",
+      "دعوة إلى الغداء",
+      "نتطلّع إلى لقائكم هذا الأسبوع. قسيمة النادي بانتظاركم في زيارتكم القادمة.",
+      "غداء شتوي",
+    ],
+  ]) {
+    await p
+      .getByRole("button", { name: new RegExp("^" + k) })
+      .first()
+      .click()
+    await input("subject").fill(title)
+    await input("message").fill(msg)
+    await input("alt").fill(alt)
+    await expect(frame.locator("h1")).toHaveText(title, { timeout: 15000 })
+    await expect(frame.locator("img")).toHaveAttribute("alt", alt)
+    await shot("08-editor-" + k)
+    if (dir)
+      await writeFile(
+        dir + "/preview-" + k + ".html",
+        await p.locator("iframe[title='Preview email']").getAttribute("srcdoc")
+      )
+  }
+  await click("Mobile")
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
+    await p.setViewportSize({ width, height: 820 })
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth
+      ),
+      "Overflow " + width
+    )
+    if ([320, 390, 768].includes(width) && dir) {
+      console.log("Preview viewport", width)
+      await p
+        .locator("iframe[title='Preview email']")
+        .evaluate((el) =>
+          el.scrollIntoView({ block: "center", behavior: "instant" })
+        )
+      await preview()
+      await p.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => done(true))
+              )
+            )
+          )
+      )
+      await p.screenshot({ path: dir + "/12-mobile-" + width + ".png" })
+    }
+  }
+  await click("Desktop")
+  await p.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" })
+  await expect(p.locator("html")).toHaveClass(/dark/)
+  await shot("38-dark")
+  await p.emulateMedia({ colorScheme: "light" })
+  await expect(p.locator("html")).not.toHaveClass(/dark/)
+  await click("Save draft")
+  await shown("Draft saved")
+  await p.getByLabel("Test email address").fill("staff@example.org")
+  await click("Send test")
+  await shown("Accepted by provider")
+  await shot("16-test")
+  const peer = await open()
+  await button("Campaigns", peer).click()
+  await button("Edit draft", peer).click()
+  await peer.locator('[name="name"]').fill("Competing edit")
+  // Recover the saved draft from a clean directory before the competing save.
+  await p.reload()
+  await click("Campaigns")
+  await click("Edit draft")
+  await expect(input("name")).toHaveValue("Winter lunch")
+  await input("name").fill("Winter lunch ")
+  const changed = p.waitForResponse(
+    (r) =>
+      r.url().endsWith("/campaigns") &&
+      r.request().postDataJSON().action === "save"
+  )
+  await click("Save draft")
+  assert.equal((await changed).status(), 200)
+  await button("Save draft", peer).click()
+  await expect(peer.getByText(/Club changed/)).toBeVisible()
+  if (dir)
+    await peer.screenshot({ path: dir + "/35-conflict.png", fullPage: true })
+  const conflictVideo = peer.video()
+  await peer.context().close()
+  if (conflictVideo) {
+    await conflictVideo.saveAs(dir + "/35-conflict.webm")
+    await conflictVideo.delete()
+  }
+  await preview()
+  await p.locator("input[type=datetime-local]").fill("2035-05-01T13:00")
+  await click("Schedule")
+  await shown("Scheduled")
+  await shot("18-scheduled")
+  const invoke = async () => {
+    const r = await fetch(worker, {
+      headers: { authorization: "Bearer " + secret },
+    })
+    assert.equal(r.status, 200)
+  }
+  await invoke()
+  assert.equal(
+    (await pool.query("select from issued_rewards where origin='campaign'"))
+      .rowCount,
+    0
+  )
+  await click("Cancel campaign")
+  await expect(
+    p.getByRole("heading", { name: /Winter lunch · Canceled/ })
+  ).toBeVisible()
+  await shot("19-canceled")
+  const publications = []
+  await p.route("**/api/admin/club/campaigns", async (route) => {
+    const req = route.request()
+    if (
+      req.headers()["content-type"] === "application/json" &&
+      req.postDataJSON().action === "publish"
+    ) {
+      publications.push([req.headers()["idempotency-key"], req.postData()])
+      if (publications.length === 1) {
+        const result = await route.fetch()
+        assert.equal(result.status(), 200)
+        return route.abort()
+      }
+    }
+    return route.continue()
+  })
+  await click("Duplicate")
+  await input("name").fill("Club lunch")
+  await click("Save draft")
+  await shown("Draft saved")
+  await preview()
+  await click("Send now")
+  await click("Retry original request")
+  await shown("Ready for processing")
+  assert.equal(publications.length, 2)
+  assert.deepEqual(publications[0], publications[1])
+  await shot("01-directory")
+  await click("Pause")
+  await shown(/Club lunch · Paused/)
+  await invoke()
+  await click("Resume")
+  await shown("Ready for processing")
+  const reply = await fetch(worker, {
+    headers: { authorization: "Bearer " + secret },
+  })
+  assert.equal(reply.status, 200)
+  await click("Refresh")
+  await shown("Finished")
+  assert.equal(
+    (
+      await pool.query(
+        "select id from issued_rewards where member_id=$1 and origin='campaign'",
+        [id]
+      )
+    ).rowCount,
+    1
+  )
+  await shot("21-results")
+  for (const kind of ["dish", "category", "choice", "percent"]) {
+    await click("Duplicate")
+    await input("name").fill("Olive • " + kind)
+    const select = p.getByRole("combobox", { name: "Attach reward" })
+    await select.selectOption({
+      value: await select
+        .locator("option")
+        .filter({ hasText: "Olive " + kind })
+        .first()
+        .getAttribute("value"),
+    })
+    await preview()
+    await shot("15-" + kind)
+    await click("Save draft")
+    await shown("Draft saved")
+    await click("Send now")
+    await shown("Ready for processing")
+    if (kind === "dish") nextReply(capturePort, 450)
+    await invoke()
+    if (kind === "dish") {
+      await click("Refresh")
+      await shown("Ready for processing")
+      await shot("23-retry")
+      assert.equal(
+        (
+          await pool.query(
+            "update mail_jobs set due=0 where purpose='campaign' and status='queued' and attempts=1"
+          )
+        ).rowCount,
+        1
+      )
+      await invoke()
+    }
+    await click("Refresh")
+    await expect(
+      p.getByRole("heading", { name: "Olive • " + kind + " · Finished" })
+    ).toBeVisible()
+  }
+  assert.equal(
+    (
+      await pool.query(
+        "select distinct v.kind from issued_rewards r join reward_versions v on v.id=r.reward where r.origin='campaign' and r.member_id=$1",
+        [id]
+      )
+    ).rowCount,
+    5
+  )
+  await click("Customers")
+  await p.locator("[name=q]").first().fill("Élise")
+  await click("Search")
+  await p.getByText("Élise", { exact: true }).click()
+  await click("Email history")
+  await shown(/Campaign · Accepted/)
+  await shot("24-campaign-history")
+  await click("Campaigns")
+  await click("Create campaign")
+  await input("name").fill("Winter gathering")
+  await click("Use holiday invitation")
+  await preview()
+  await click("Save draft")
+  await shown("Draft saved")
+  await shot("17-review")
+  await click("Send now")
+  await shown("Ready for processing")
+  await pool.query(
+    "update rate_limits set count=24 where key like 'club:notifications:%:bulk'"
+  )
+  await invoke()
+  await click("Refresh")
+  await shown(/Daily sending allowance/)
+  await shot("22-capacity")
+  await click("Cancel campaign")
+  await shown(/Winter gathering · Canceled/)
+  await pool.query(`insert into members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+  values('birthday-sample',1,'birthday@example.org','birthday@example.org','Camille','123',
+  to_date('2000-'||to_char((now() at time zone 'Africa/Tunis')::date,'MM-DD'),'YYYY-MM-DD'),'fr','PQRSMNAB',1);
+  insert into birthday_policies(id,reward,prior,following)
+  select 'global',id,0,0 from reward_versions where kind='fixed' limit 1`)
+  await invoke()
+  await invoke()
+  assert.equal(
+    (
+      await pool.query(
+        "select from mail_jobs where purpose='birthday' and member_id='birthday-sample' and status='sent'"
+      )
+    ).rowCount,
+    1
+  )
+  await click("Customers")
+  await p.locator("[name=q]").first().fill("Camille")
+  await click("Search")
+  await p.getByText("Camille", { exact: true }).click()
+  await click("Email history")
+  await shown(/Birthday · Accepted/)
+  await shot("30-birthday-history")
+  const second = await open(390)
+  await second.locator("header select").selectOption("ar")
+  await button("الحملات", second).click()
+  await expect(second.getByText("Club lunch", { exact: true })).toBeVisible()
+  if (dir)
+    await second.screenshot({ path: dir + "/37-arabic.png", fullPage: true })
+  const video = second.video()
+  await second.context().close()
+  if (video) {
+    await video.saveAs(dir + "/mobile-arabic.webm")
+    await video.delete()
+  }
+  console.log(
+    "PASS campaign administration, artwork, test, schedule, cancellation and grant"
+  )
+}

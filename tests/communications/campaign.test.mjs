@@ -1,0 +1,61 @@
+import test from "node:test"
+import "../support/register-types.mjs"
+import assert from "node:assert/strict"
+import { createRequire } from "node:module"
+const { parseDraft, schedule, render, nextState } = createRequire(
+  import.meta.url
+)("../../features/communications/campaign.ts")
+const copy = { en: "Lunch", fr: "Déjeuner", ar: "الغداء" }
+const base = {
+  name: "Lunch",
+  subject: copy,
+  message: copy,
+  segment: "all",
+  amount: 0,
+}
+test("campaign controls validate content, never trust recipient overrides", () => {
+  assert.throws(() =>
+    parseDraft({ ...base, subject: { ...copy, en: "Hello\r\nBcc: x" } }, true)
+  )
+  assert.throws(() => parseDraft({ ...base, segment: "new", amount: -1 }, true))
+  assert.equal(
+    parseDraft({ ...base, segment: "tier", amount: 0 }, true).amount,
+    0
+  )
+  assert.throws(() => parseDraft({ ...base, message: {} }, true))
+  assert.throws(() =>
+    parseDraft({ ...base, message: { ...copy, en: "a".repeat(4001) } }, true)
+  )
+  assert.equal(
+    parseDraft({ ...base, recipients: ["other"] }, true).recipients,
+    undefined
+  )
+})
+test("restaurant wall time rejects gaps, overlaps and invalid dates", () => {
+  assert.equal(
+    schedule("2028-02-29T12:00", "Africa/Tunis"),
+    Date.parse("2028-02-29T11:00Z")
+  )
+  for (const s of ["2027-02-29T12:00", "2027-03-28T02:30", "2027-10-31T02:30"])
+    assert.throws(() => schedule(s, "Europe/Paris"))
+})
+test("escaped bilingual-safe offer contains no active markup", () => {
+  const letter = render(
+    "ar",
+    "<b>Club",
+    "<Name>",
+    "Lunch",
+    "<script>",
+    "https://example.org/club"
+  )
+  assert.match(letter.html, /dir="rtl"/)
+  assert.doesNotMatch(letter.html, /<script>|<Name>/)
+  assert.match(letter.text, /https:\/\/example.org\/club/)
+})
+test("only confirmed non-acceptance can retry", () => {
+  assert.equal(nextState("uncertain", 1), "failed")
+  assert.equal(nextState("rejected", 1), "failed")
+  assert.equal(nextState("transient", 1), "queued")
+  assert.equal(nextState("transient", 3), "failed")
+  assert.equal(nextState("sent", 1), "sent")
+})

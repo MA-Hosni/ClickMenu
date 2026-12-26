@@ -345,6 +345,15 @@ try {
     assert.ok(!capacity)
     const { clubFixture } = await import("./club.mjs")
     club = await clubFixture(key)
+    if(process.argv.includes("--campaigns")){
+      const {campaignStorage}=await import("./campaigns.mjs")
+      const {cronKey}=await import("./campaigns.mjs")
+      cronKey(club.env.CRON_SECRET,club.env.CLUB_SMTP_CAPTURE_PORT)
+      const store=await campaignStorage()
+      Object.assign(club.env,store.env)
+      const close=club.close
+      club.close=()=>{close();store.close()}
+    }
   }
   if (process.argv.includes("--stamps")) {
     const { publishStamps } = await import("./accounting.mjs")
@@ -353,6 +362,12 @@ try {
   if (mode) {
     const { associationFixture } = await import("./visit-member.mjs")
     association = await associationFixture(pool,mode,key)
+    if(process.argv.includes("--campaign-issued")){
+      assert.ok(process.argv.includes("--admin-issued") && process.argv.includes("--voucher"))
+      const {cronKey}=await import("./campaigns.mjs")
+      association.env.CRON_SECRET=key()
+      cronKey(association.env.CRON_SECRET)
+    }
     if (process.argv.includes("--rewards")) {
       const { seedRewards } = await import("./rewards.mjs")
       await seedRewards(pool)
@@ -422,7 +437,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:realtime|club(?:-admin|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:campaigns|realtime|club(?:-admin|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

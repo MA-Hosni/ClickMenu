@@ -39,7 +39,7 @@ export function mailConfig(env: Environment = process.env) {
   } }
 }
 
-export type Outcome = "sent" | "transient" | "rejected" | "uncertain"
+export type Outcome = "sent" | "transient" | "rejected" | "uncertain" | "blocked" | "offline"
 
 export function sender() {
   const config = mailConfig()
@@ -57,7 +57,10 @@ export function sender() {
       return receipt.accepted.length === 1 ? "sent" : "uncertain"
     } catch (error) {
       // Only explicit negative replies prove that SMTP did not accept the message.
-      const status = (error as { responseCode?: number } | null)?.responseCode
+      const failure = error as {responseCode?:number;code?:string;command?:string;response?:string}|null
+      const status = failure?.responseCode
+      if(failure?.code==="EAUTH" || status===535 || status && /\b[45]\.4\.5\b|daily user sending limit/i.test(failure?.response??""))return "blocked"
+      if(failure?.command==="CONN"&&["EDNS","ECONNREFUSED"].includes(failure.code??"")&&!status)return "offline"
       if (status && status >= 400 && status < 600) return status < 500 ? "transient" : "rejected"
       return "uncertain"
     }
