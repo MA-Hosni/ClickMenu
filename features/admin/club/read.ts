@@ -226,6 +226,20 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
       : []
   return { birthday, corrections, card, frequent, mail, visits }
 }
+// Call only after locking the member. Revision orders receipts even when clocks tie.
+// Include consumed and expired gifts, independently of history filters and pagination.
+export async function lastStaffGift(tx: Tx, member: string) {
+  const { rows } = await tx.execute<Pick<Grant, "id" | "created_at" | "labels" | "kind" | "value">>(
+    sql`select a.id,a.created_at,v.labels,v.kind,v.value
+        from issued_rewards a
+        join command_receipts r on r.id=a.source and r.operation='club.gift'
+          and r.actor_scope='admin:1' and r.resource_id=a.member_id
+        join reward_versions v on v.id=a.reward
+        where a.member_id=${member} and a.origin='manual'
+        order by r.result_revision desc limit 1`
+  )
+  return rows[0] ?? null
+}
 export function readClub(cookie: string | null, b: Input) {
   return withDatabaseTransaction(async (tx) => {
     await authorizeStaff(tx, cookie)
@@ -290,8 +304,9 @@ export function readClub(cookie: string | null, b: Input) {
         : section === "history"
           ? await history(tx, who, field(b.state ?? "", 20, true), offset)
           : []
+    const lastGift = who && section === "gift" ? await lastStaffGift(tx, who) : null
     const { expiresAt } = await authorizeStaff(tx, cookie)
-    return { config, tiers, offers, policies, people, next, detail, grants, expiresAt }
+    return { config, tiers, offers, policies, people, next, detail, grants, lastGift, expiresAt }
   })
 }
 export type ClubData = Awaited<ReturnType<typeof readClub>>

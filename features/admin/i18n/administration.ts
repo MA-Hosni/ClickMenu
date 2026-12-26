@@ -67,6 +67,13 @@ const words = {
   birthday: ["Birthday", "Anniversaire", "تاريخ الميلاد"],
   correct: ["Correct birthday", "Corriger la date de naissance", "تصحيح تاريخ الميلاد"],
   reason: ["Reason", "Motif", "السبب"],
+  lastGift: ["Last gift issued", "Dernier cadeau attribué", "آخر هدية مُنحت"],
+  separateGift: ["Start a separate gift", "Préparer un autre cadeau", "بدء هدية منفصلة"],
+  giftRecovery: [
+    "Unsure whether a gift went through? Stop and ask the owner to verify it. An empty history does not prove failure.",
+    "Un doute sur un cadeau ? Attendez la vérification du responsable. Un historique vide ne prouve pas un échec.",
+    "إذا لم تتأكد من منح الهدية، توقّف واطلب من المسؤول التحقق. خلوّ السجل لا يعني فشل العملية.",
+  ],
   gift: ["Give reward", "Offrir une récompense", "منح مكافأة"],
   history: ["Reward history", "Historique des récompenses", "سجل المكافآت"],
   held: ["Reserved", "Réservée", "محجوزة"],

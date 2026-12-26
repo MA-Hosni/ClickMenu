@@ -31,7 +31,14 @@ export async function issueVoucher(browser, base, password, pool) {
   await p.locator("form[data-edit]").first().locator("button[type=submit]").click()
   await expect(p.getByText("Changes saved", { exact: true })).toBeVisible()
   await button("Customers")
+  const profile = p.waitForResponse((r) =>
+    r.url().endsWith("/api/admin/club") && r.request().postDataJSON().section === "summary"
+  )
   await p.getByText("Sam Olive", { exact: true }).click()
+  const loaded = await profile
+  console.log("Club voucher profile", loaded.status())
+  assert.equal(loaded.status(), 200)
+  await expect(p.getByRole("heading", { name: "Sam Olive" })).toBeVisible()
   await button("Give reward")
   const form = p.locator("form[data-edit]")
   await form.locator("select").selectOption({ index: 1 })
@@ -86,13 +93,17 @@ export async function administration(browser, base, pool, password, cookie) {
     assert.ok(!(await response.text()).includes("Élise"))
     await blocked.close()
   }
-  const login = await browser.newPage()
-  await login.goto(base + "/admin/login")
-  await login.locator("input[type=password]").fill(password)
-  await login.getByRole("button", { name: "Sign in" }).click()
-  await expect(login.locator("#admin-nav")).toBeVisible()
-  const staff = await login.context().cookies()
-  await login.context().close()
+  async function signIn() {
+    const login = await browser.newPage()
+    await login.goto(base + "/admin/login")
+    await login.locator("input[type=password]").fill(password)
+    await login.getByRole("button", { name: "Sign in" }).click()
+    await expect(login.locator("#admin-nav")).toBeVisible()
+    const cookies = await login.context().cookies()
+    await login.context().close()
+    return cookies
+  }
+  let staff = await signIn()
   const {
     rows: [{ id }],
   } = await pool.query("select id from members where email='club@example.org'")
@@ -279,7 +290,30 @@ export async function administration(browser, base, pool, password, cookie) {
   await click("Give reward")
   await editor(0).locator("select").selectOption({ label: "Olive fixed · Voucher (TND)" })
   await shot("17-gift")
-  await submit(editor(0))
+  await p.route("**/api/admin/club", async (route) => {
+    if (route.request().postDataJSON().action !== "gift") return route.continue()
+    const response = await route.fetch()
+    assert.equal(response.status(), 200)
+    await pool.query("delete from sessions")
+    await route.abort()
+  }, { times: 1 })
+  await editor(0).locator("button[type=submit]").click()
+  await click("Retry original request")
+  await expect(btn("Reload")).toBeVisible()
+  await close("gift-session-loss")
+  staff = await signIn()
+  p = await open()
+  await click("Customers")
+  await p.getByText("Élise", { exact: true }).click()
+  await click("Give reward")
+  await expect(p.getByText("Last gift issued", { exact: true })).toBeVisible()
+  await expect(p.getByText(/Olive fixed/).first()).toBeVisible()
+  await expect(editor(0)).toHaveCount(0)
+  await click("Start a separate gift")
+  await expect(editor(0).locator("select")).toHaveValue("")
+  assert.equal((await pool.query(
+    "select id from issued_rewards where member_id=$1 and origin='manual'", [id]
+  )).rowCount, 1)
   await click("Reward history")
   await expect(p.getByText(/Manual gift/)).toBeVisible()
   await shot("20-history")

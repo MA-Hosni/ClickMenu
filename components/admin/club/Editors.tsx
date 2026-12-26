@@ -332,8 +332,11 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
       onSubmit={(e) => {
         const b = values(e)
         save(
-          { ...b, action: mode, mode: choice, enabled: active, reward: selected },
-          summary || w(title)
+          {
+            ...b, action: mode, mode: choice, enabled: active, reward: selected,
+            previousGift: gift ? data.lastGift?.id : undefined,
+          },
+          gift && data.lastGift ? w("separateGift") + "\n" + summary : summary || w(title)
         )
       }}
     >
@@ -541,7 +544,8 @@ function Tiers({ view }: { view: View }) {
 }
 export function Editors(view: View) {
   const { data, query, go, save } = view
-  const { w, l, saved } = useDisplay(data)
+  const { w, l, saved, date, money } = useDisplay(data)
+  const [reviewedGift, setReviewedGift] = useState<string>()
   const [edit, setEdit] = useState("")
   switch (query.section) {
     case "settings":
@@ -566,8 +570,31 @@ export function Editors(view: View) {
           <Tiers view={view} />
         </>
       )
-    case "gift":
-      return <Terms view={view} mode="gift" />
+    case "gift": {
+      const last = data.lastGift
+      return (
+        <>
+          {last && (
+            <article>
+              <h2>{w("lastGift")}</h2>
+              <strong><bdi>{last.labels?.[l] ?? w(last.kind as Word)}</bdi></strong>
+              <p>
+                {date(last.created_at)} · {w(last.kind as Word)}{" "}
+                {last.kind === "fixed" ? money(last.value) : last.value ? Number(last.value) / 100 + "%" : ""}
+              </p>
+            </article>
+          )}
+          <p>{w("giftRecovery")}</p>
+          {last && reviewedGift !== last.id ? (
+            <Button variant="outline" onClick={() => setReviewedGift(last.id)}>
+              {w("separateGift")}
+            </Button>
+          ) : (
+            <Terms view={view} mode="gift" />
+          )}
+        </>
+      )
+    }
     case "birthday":
       return (
         <>

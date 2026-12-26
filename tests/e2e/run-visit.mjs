@@ -306,6 +306,7 @@ async function launch(env, port, baseURL) {
       "/api/club/challenges/verify",
       "/api/admin/settlement/member",
     ] : []),
+    ...(process.argv.includes("--admin-issued") ? ["/admin/club", "/api/admin/club"] : []),
     "/admin/login",
     "/admin/tables",
     "/admin/orders",

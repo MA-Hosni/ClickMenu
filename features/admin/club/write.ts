@@ -13,6 +13,7 @@ import {
 import type { DatabaseTransaction as Tx } from "../../../db/transaction"
 import type { Catalog } from "../../../lib/types"
 import { authorizeStaff } from "../auth/staff"
+import { lastStaffGift } from "./read"
 import { runStaffCommand } from "../operations/commands"
 import {
   amount,
@@ -250,13 +251,15 @@ export function change(cookie: string | null, key: string | null, b: Input) {
           const version = await selected(tx, b.reward, menu)
           clubChange = await replaceTarget(tx, member, field(b.original), version)
         } else if (action === "gift") {
+          const previousGift = (await lastStaffGift(tx, member))?.id
+          if (b.previousGift !== previousGift) stale()
           const version = await selected(tx, b.reward, menu)
           const {
             rows: [gift],
           } = await tx.execute<{ award: string }>(
             sql`select issue_gift(${member},${version},'manual',${commandId},clock_timestamp(),${zone}) award`
           )
-          clubChange = { award: gift.award, version }
+          clubChange = { award: gift.award, version, previousGift }
         } else if (action === "correct") {
           const date = civil(b.birthday)
           if (date > person.today || date === person.birthday) invalid()

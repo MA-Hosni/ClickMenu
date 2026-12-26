@@ -106,6 +106,26 @@ export async function checkAdministration(query, cookie) {
   await save("gift", next.revision, cmd, k)
   await save("gift", next.revision, cmd, k)
   await assert.rejects(save("gift", next.revision, { ...cmd, member: "crm2" }, k), { status: 409 })
+  // A missing history row before commit is not permission to recreate a lost gift.
+  const other = "crm2"
+  const initial = await read("gift", { member: other })
+  const attempt = { member: other, memberRevision: initial.people[0].revision, reward }
+  const originalKey = key()
+  await save("gift", next.revision, attempt, originalKey)
+  const fresh = await read("gift", { member: other })
+  const repeat = { ...attempt, memberRevision: fresh.people[0].revision }
+  await assert.rejects(save("gift", next.revision, repeat), { status: 409 })
+  await assert.rejects(save("gift", next.revision, attempt), { status: 409 })
+  await assert.rejects(save("gift", next.revision, { ...repeat, previousGift: "wrong" }), { status: 409 })
+  const additional = { ...repeat, previousGift: fresh.lastGift.id }
+  await save("gift", next.revision, additional)
+  await save("gift", next.revision, attempt, originalKey)
+  const updated = await read("gift", { member: other })
+  assert.notEqual(updated.lastGift.id, fresh.lastGift.id)
+  await assert.rejects(save("gift", next.revision, {
+    ...additional, memberRevision: updated.people[0].revision,
+  }), { status: 409 })
+  assert.equal((await query("select id from issued_rewards where member_id=$1 and origin='manual'", [other])).rowCount, 2)
   const correction = {
     member,
     memberRevision: "2",
@@ -197,7 +217,8 @@ export async function checkAdministration(query, cookie) {
     definition: offers.find((v) => v.id === reward).definition,
     value: "20",
   })
-  await assert.rejects(save("gift", changed.revision, { member, memberRevision: "7", reward }), {
+  const previousGift = (await read("gift", { member })).lastGift.id
+  await assert.rejects(save("gift", changed.revision, { member, memberRevision: "7", reward, previousGift }), {
     status: 409,
   })
   assert.deepEqual(await issued(), birthday)
