@@ -98,7 +98,8 @@ async function rehearse(database) {
       .map((entry) => entry.name).sort();
     assert.match(directories[4] ?? "", /^\d{14}_rewards$/);
     assert.equal(directories[5],"20261226104952_reward_targets");
-    assert.equal(directories.length,6);
+    assert.equal(directories[6],"20261226153705_club_administration");
+    assert.equal(directories.length,7);
     assert.deepEqual(directories.slice(0,4), ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members", "20261225184611_settlement_loyalty"]);
     assert.match(directories[3], /^\d{14}_settlement_loyalty$/);
     if (database === "incompatible") {
@@ -291,6 +292,14 @@ async function rehearse(database) {
       assert.throws(()=>cli(database),/migrate failed/);
       assert.equal(await scalar("SELECT to_regclass('birthday_notices') AS value"),null);
       await query("ALTER TABLE reward_holds RENAME TO failed_hold");
+      for (const name of directories.slice(4,6))
+        cpSync(join("drizzle",name),join(root,"v2",name),{recursive:true});
+      await migrate(db,{...config,migrationsFolder:join(root,"v2")});
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM __drizzle_migrations"),6);
+      await query("ALTER TABLE tier_versions ADD COLUMN presentation text");
+      assert.throws(()=>cli(database),/migrate failed/);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM information_schema.columns WHERE table_name='club_settings' AND column_name='brand'"),0);
+      await query("ALTER TABLE tier_versions RENAME COLUMN presentation TO failed_presentation");
       cli(database);
       cli(database);
       assert.deepEqual(await snapshot(), before);
