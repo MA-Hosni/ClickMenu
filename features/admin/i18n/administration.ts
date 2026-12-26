@@ -1,4 +1,10 @@
 const words = {
+  clear: ["Clear filters", "Effacer les filtres", "مسح الفلاتر"],
+  needReward: [
+    "Create or activate a reward under Rewards first.",
+    "Créez ou activez d’abord une récompense sous Récompenses.",
+    "أنشئ مكافأة أو فعّلها أولاً في قسم المكافآت.",
+  ],
   replace: ["Replace reward", "Remplacer la récompense", "استبدال المكافأة"],
   replacement: [
     "The original expiry stays the same. The retired item cannot be redeemed.",

@@ -1,3 +1,4 @@
+import { parseMajorUnits } from "../../../lib/money"
 import { ApiError } from "../../../lib/api-error"
 import type { LocalizedText } from "../../../lib/types"
 
@@ -27,8 +28,8 @@ export function amount(v: unknown, digits = 3) {
   const s = field(v, 20).replace(",", ".")
   const [whole, fraction = ""] = s.split(".")
   if (!/^\d+(\.\d+)?$/.test(s) || fraction.length > digits) invalid()
-  const n = Number(whole + fraction.padEnd(digits, "0"))
-  if (!Number.isSafeInteger(n)) invalid()
+  const n = digits === 3 ? parseMajorUnits(s) : Number(whole + fraction.padEnd(digits, "0"))
+  if (n === null || !Number.isSafeInteger(n)) invalid()
   return n
 }
 export function positive(v: unknown) {

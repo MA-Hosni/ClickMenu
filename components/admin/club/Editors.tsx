@@ -5,6 +5,7 @@ import type { Language, LocalizedText } from "@/lib/types"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
 import { club } from "@/features/storefront/i18n/club"
 import { rewardQuote, type Reward } from "@/features/loyalty/quote"
+import { formatMajorUnitsInput } from "@/lib/money"
 import { amount, appearance } from "@/features/admin/club/terms"
 import { useDisplay } from "./Customers"
 import { type View, values } from "./view"
@@ -44,7 +45,7 @@ function Translations({
   )
 }
 function major(n: string | null | undefined) {
-  return n == null ? "" : String(Number(n) / 1000)
+  return n == null ? "" : formatMajorUnitsInput(Number(n))
 }
 function Input({
   label,
@@ -293,13 +294,16 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
   const end = offer
     ? new Date(Date.parse(config.today) + (offer.days - 1) * 86400000).toISOString().slice(0, 10)
     : ""
-  const target = offer?.target
-    ? (offer.kind === "dish" ? menu.items : menu.categories).find((item) => item.id === offer.target)
-        ?.name[l]
-    : null
+  const target = offer?.retired
+    ? w("target")
+    : offer?.target
+      ? (offer.kind === "dish" ? menu.items : menu.categories).find((item) => item.id === offer.target)
+          ?.name[l]
+      : null
   const summary = offer
     ? [
         recipient,
+        offer.enabled ? "" : w("off"),
         stamps ? goal + " " + w("stamps") : "",
         offer.labels?.[l],
         offer.labels?.description?.[l],
@@ -410,9 +414,16 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
       {(active || choice === "inherit") && (
         <div className={s.preview} aria-live="polite">
           {summary || (choice === "inherit" ? w("off") : w("choose"))}
+          {stamps && offer && (
+            <p>
+              {w("minimum")} · <bdi>{windowDraft.minimum ?? major(config.minimum)}</bdi> · {w("daily")}{" "}
+              <bdi>{windowDraft.daily ?? config.daily}</bdi>
+            </p>
+          )}
         </div>
       )}
       {windowSummary()}
+      {active && !offers.some((o) => o.latest && o.enabled && !o.retired) && <p>{w("needReward")}</p>}
       {!gift && <p>{w(stamps ? "frozen" : "reminders")}</p>}
       <Button type="submit" disabled={active && (!offer?.latest || !offer.enabled || offer.retired)}>
         {w(gift ? "gift" : "publish")}

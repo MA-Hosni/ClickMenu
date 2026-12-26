@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useAdmin } from "@/features/admin/AdminProvider"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
 import { createDineInIdempotencyKey } from "@/features/storefront/dine-in-order"
@@ -18,7 +18,8 @@ export default function Workspace() {
 }
 function ClubAdmin() {
   const { uiLanguage, t, saved, reload, dirty: catalogDirty } = useAdmin()
-  const w = dictionary(uiLanguage)
+  const w = useMemo(() => dictionary(uiLanguage), [uiLanguage])
+  const directory = useRef<Query>({ section: "customers" })
   const [query, setQuery] = useState<Query>({ section: "settings" })
   const [data, setData] = useState<ClubData>()
   const [message, setMessage] = useState<Word>()
@@ -36,6 +37,7 @@ function ClubAdmin() {
     retry.current = null
     setData(undefined)
     setMessage(undefined)
+    if (q.section === "customers") directory.current = q
     setQuery({ ...q })
     return true
   }
@@ -46,7 +48,7 @@ function ClubAdmin() {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...query, previous: undefined, action: "read" }),
-      signal: controller.signal,
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
       cache: "no-store",
     })
       .then(async (r) => {
@@ -57,6 +59,10 @@ function ClubAdmin() {
         if (!r.ok) throw Error()
         const value: ClubData = await r.json()
         if (controller.signal.aborted) return
+        if (value.expiresAt <= Date.now()) {
+          expire(true)
+          return
+        }
         setData(value)
         timer = setTimeout(() => expire(true), Math.max(0, value.expiresAt - Date.now()))
       })
@@ -92,7 +98,7 @@ function ClubAdmin() {
       window.removeEventListener("beforeunload", leave)
       document.removeEventListener("click", click, true)
     }
-  }, [uiLanguage, w])
+  }, [w])
   async function save(input: Record<string, unknown>, summary?: string) {
     if (
       !data ||
@@ -117,6 +123,7 @@ function ClubAdmin() {
       const r = await fetch("/api/admin/club", {
         method: "POST",
         headers: { "content-type": "application/json", "idempotency-key": retry.current.key },
+        signal: AbortSignal.timeout(20000),
         body,
       })
       if (r.status === 401) {
@@ -140,13 +147,16 @@ function ClubAdmin() {
   const links = (keys: Word[], member?: string) => (
     <nav className={s.links}>
       {keys.map((k) => (
-        <button
+        <Button
+          variant="unstyled"
           key={k}
           aria-current={(member ? query.section : area) === k ? "page" : undefined}
-          onClick={() => go({ section: k, member })}
+          onClick={() =>
+            go(k === "customers" && query.member ? directory.current : { section: k, member })
+          }
         >
           {w(k)}
-        </button>
+        </Button>
       ))}
     </nav>
   )
@@ -165,7 +175,7 @@ function ClubAdmin() {
     dirty.current.clear()
     return true
   }
-  const view = { data: data!, query, go, save, switchEditor }
+  const view = { query, go, save, switchEditor }
   const list =
     query.section === "visits"
       ? data?.detail?.visits
@@ -200,13 +210,14 @@ function ClubAdmin() {
               <div role="status" className={s.notice}>
                 {w(message)} {message === "stale" && catalogDirty && w("catalog")}{" "}
                 {message !== "saved" && (
-                  <button
+                  <Button
+                    variant="unstyled"
                     onClick={() => {
                       if (go(query) && message === "stale" && !catalogDirty) void reload()
                     }}
                   >
                     {w("retry")}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -240,10 +251,10 @@ function ClubAdmin() {
                     {links(["customers", "loyalty", "rewards"])}
                   </>
                 )}
-                {query.section === "customers" && <Directory {...view} />}
-                {query.member && <Profile {...view} />}
-                {query.section === "history" && <History {...view} />}
-                <Editors {...view} />
+                {query.section === "customers" && <Directory data={data} {...view} />}
+                {query.member && <Profile data={data} {...view} />}
+                {query.section === "history" && <History data={data} {...view} />}
+                <Editors data={data} {...view} />
                 {list && (page > 0 || list.length > 20 || data.next) && (
                   <div className={s.actions}>
                     {[-1, 1].map((n) => (

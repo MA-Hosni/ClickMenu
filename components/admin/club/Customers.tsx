@@ -51,7 +51,13 @@ export function Directory({ data, query, go }: View) {
           </label>
           <Button type="submit">{w("find")}</Button>
         </div>
-        <details>
+        <details
+          open={
+            ["joined", "last", "month", "rank", "stamps", "spend", "available"].some(
+              (k) => !!query[k]
+            ) || undefined
+          }
+        >
           <summary>{w("filter")}</summary>
           <div className={s.grid}>
             <label>
@@ -82,12 +88,20 @@ export function Directory({ data, query, go }: View) {
               <input type="checkbox" name="available" defaultChecked={!!query.available} />
               {w("available")}
             </label>
+            <Button variant="outline" type="button" onClick={() => go({ section: "customers" })}>
+              {w("clear")}
+            </Button>
           </div>
         </details>
       </form>
       {!data.people.length && <p>{w("empty")}</p>}
       {data.people.slice(0, 20).map((p) => (
-        <button className={s.row} key={p.id} onClick={() => go({ section: "summary", member: p.id })}>
+        <Button
+          variant="unstyled"
+          className={s.row}
+          key={p.id}
+          onClick={() => go({ section: "summary", member: p.id })}
+        >
           <span>
             <strong>
               <bdi>{p.full_name}</bdi>
@@ -112,7 +126,7 @@ export function Directory({ data, query, go }: View) {
             <small>{w("latest")}</small>
             <bdi>{date(p.latest)}</bdi>
           </span>
-        </button>
+        </Button>
       ))}
     </>
   )
