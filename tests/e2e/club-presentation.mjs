@@ -22,6 +22,14 @@ export async function progress(page, language, shot) {
   }
   const member = page.locator("section p:not([role]) bdi")
   for (const text of ["7 / 10", "10 / 10", "12 / 24"]) await check(member.filter({ hasText: text }), text)
+  for (const goal of [3, 5, 8, 12, 100]) {
+    const text = (goal - 1) + " / " + goal
+    await check(member.filter({ hasText: text }), text)
+  }
+  const large = page.locator('progress[max="100"]')
+  await expect(large).toHaveAttribute("value", "99")
+  await large.scrollIntoViewIfNeeded()
+  await shot(page, "large-goal-" + language)
   await member.first().evaluate((el) => el.closest("section").scrollIntoView({ behavior: "instant" }))
   await shot(page, "member-progress-" + language)
   const stamps = page.locator("section:has(button) [aria-hidden] > span")
