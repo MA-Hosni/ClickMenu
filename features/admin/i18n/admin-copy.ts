@@ -17,6 +17,7 @@ const en = {
   yourRestaurant: "Your restaurant",
   ownerLabel: "Owner",
   ownerNavigation: "Administrator navigation",
+  skipContent: "Skip to main content",
   navMenu: "Menu",
   shell: {
     wrap: (label: string) => label,
@@ -751,6 +752,7 @@ const fr: AdminCopy = {
   backToCafe: "Retour au café",
   yourRestaurant: "Votre restaurant",
   ownerNavigation: "Navigation du restaurateur",
+  skipContent: "Aller au contenu principal",
   navMenu: "Carte",
   shell: {
     wrap: (label: string) => label.replace("Commandes","Com\u00admandes").replace("Paramètres","Para\u00admètres").replace("Historique","Histo\u00adrique"),
@@ -1060,6 +1062,7 @@ const ar: AdminCopy = {
   yourRestaurant: "مطعمك",
   ownerLabel: "المالك",
   ownerNavigation: "قائمة المسؤول",
+  skipContent: "انتقل إلى المحتوى الرئيسي",
   navMenu: "القائمة",
   shell: {
     wrap: (label: string) => label,

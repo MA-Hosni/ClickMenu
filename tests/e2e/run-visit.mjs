@@ -93,6 +93,13 @@ async function seed() {
   dish.options[0].label.en = "Olives"
   dish.options[1].label.en = "Herbs"
   tea.name.en = "Mint tea"
+  if (process.argv.includes("--commercial")) {
+    Object.assign(catalog.categories[0].name, { ar: "الفطور", fr: "Petit-déjeuner" })
+    Object.assign(dish.name, { ar: "شكشوكة", fr: "Chakchouka" })
+    Object.assign(tea.name, { ar: "شاي بالنعناع", fr: "Thé à la menthe" })
+    Object.assign(dish.options[0].label, { ar: "زيتون", fr: "Olives" })
+    Object.assign(dish.options[1].label, { ar: "أعشاب", fr: "Herbes" })
+  }
   if (process.argv.includes("--caps")) {
     dish.price = 1000
     dish.options[0].price = 500
@@ -389,7 +396,12 @@ try {
   } else {
     browser = await chromium.launch({ channel: "chrome" })
     signal.throwIfAborted()
-    if (club) {
+    if (process.argv.includes("--commercial")) {
+      assert.ok(!club && !capacity && !association)
+      stage = "commercial acceptance"
+      const { commercial } = await import("./commercial.mjs")
+      await commercial({ browser, baseURL, pool, table, password })
+    } else if (club) {
       stage = "Club authentication"
       await club.verify(browser, baseURL, pool, table, password)
     } else if (capacity) {
