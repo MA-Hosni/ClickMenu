@@ -115,6 +115,7 @@ export async function analytics(tx: DatabaseTransaction, params: URLSearchParams
     m.linked > m.collected ||
     result.tiers.reduce((n, t) => n + t.members, 0) !== result.people.registered ||
     result.series.reduce((n, b) => n + b.revenue, 0) !== m.linked ||
+    result.series.reduce((n,b)=>n+b.joined,0)!==result.people.joined ||
     result.campaigns.some(
       (c) => c.pending + c.sending + c.accepted + c.failed + c.skipped + c.uncertain !== c.audience
     ) ||

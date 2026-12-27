@@ -1,6 +1,17 @@
 import type { Language } from "../../../lib/types"
 
 const copy = {
+  limited: [
+    "Report busy. Refresh after the wait.",
+    "Rapport occupé. Actualisez après le délai.",
+    "التقرير مشغول. حدّث بعد انتهاء المهلة.",
+  ],
+  delta: ["Change", "Écart", "التغيّر"],
+  scope: [
+    "Registration totals, activity status and tier distribution reflect today. New members and promotions follow the selected dates.",
+    "Les effectifs, le statut d’activité et les niveaux reflètent la situation actuelle. Les inscriptions et promotions suivent la période choisie.",
+    "إجمالي الأعضاء وحالة النشاط وتوزيع المستويات تعكس الوضع الحالي. التسجيلات الجديدة والترقيات تخصّ الفترة المختارة.",
+  ],
   jump: ["Explore the report", "Explorer le rapport", "استكشف التقرير"],
   now: ["Current membership", "Membres à ce jour", "العضوية الحالية"],
   periodActivity: ["During the period", "Pendant la période", "خلال الفترة"],
@@ -41,15 +52,19 @@ const copy = {
   ],
   unavailable: ["Unavailable", "Indisponible", "غير متاح"],
   asof: ["Snapshot", "Situation au", "لقطة في"],
-  registered: ["Registered members", "Membres inscrits", "الأعضاء المسجلون"],
+  registered: [
+    "Registered members · current",
+    "Membres inscrits à ce jour",
+    "إجمالي الأعضاء حاليًا",
+  ],
   joined: ["New members", "Nouveaux membres", "أعضاء جدد"],
   linked: ["Member collections", "Encaissements membres", "تحصيلات الأعضاء"],
   previous: ["Previous period", "Période précédente", "الفترة السابقة"],
   average: ["Average paid bill", "Ticket payé moyen", "متوسط الفاتورة المدفوعة"],
   trend: ["Over time", "Évolution", "التطور"],
   data: ["View figures", "Voir les chiffres", "عرض الأرقام"],
-  day: ["Starting", "À partir du", "بدءًا من"],
-  days: ["Days per interval", "Jours par intervalle", "أيام لكل فترة"],
+  day: ["Dates", "Dates", "التواريخ"],
+  days: ["Selected days", "Jours sélectionnés", "الأيام المحددة"],
   note: [
     "Member payments show association only. Discounts are already reflected in collections.",
     "Les paiements des membres ne prouvent pas un gain de revenus. Les remises sont déjà déduites.",

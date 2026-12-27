@@ -2,7 +2,7 @@
   container-type: inline-size;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-  padding-bottom: 3rem;
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   line-height: 1.55;
 }
 .controls,
@@ -84,7 +84,25 @@
   gap: 0 1.35rem;
   margin-top: 0.45rem;
 }
+.scope {
+  display: block;
+  margin-top: 0.6rem;
+  color: var(--admin-muted);
+}
+.head .delta small {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.report :is(button, summary, input, select, a) {
+  scroll-margin-block: 6rem;
+}
 .jump button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 0.3rem;
   color: var(--admin-accent);
   font-size: 0.88rem;
   font-weight: 600;
@@ -229,6 +247,7 @@
     font-size: 1rem;
   }
   .head div:first-child,
+  .head div:nth-child(2),
   .head div:last-child {
     grid-column: 1/-1;
   }
@@ -239,7 +258,7 @@
   }
   .jump {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 0.75rem;
   }
   .jump button {

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import type { Language } from "@/lib/types"
+import { change as difference, interval } from "@/features/admin/operations/report-figures"
 import { formatTndPrice } from "@/lib/money"
 import type { Report } from "@/features/admin/operations/analytics"
 import { reporting, type Label } from "@/features/admin/i18n/analytics"
@@ -38,7 +39,13 @@ export default function Overview({ language, expire }: Props) {
   const [from, start] = useState(params.get("from") || "")
   const [to, end] = useState(params.get("to") || "")
   const [version, refresh] = useState(0)
-  const [response, receive] = useState<{ query: string; version: number; report?: Report }>()
+  const [response, receive] = useState<{
+    query: string
+    version: number
+    report?: Report
+    retry?: number
+  }>()
+  const [cooling, cool] = useState(false)
   const ready = response?.query === query && response.version === version
   const data = ready ? response.report : undefined
   const page = Number(params.get("page") || 0)
@@ -59,35 +66,51 @@ export default function Overview({ language, expire }: Props) {
     const c = new AbortController()
     const started = performance.now()
     let timer: ReturnType<typeof setTimeout>
+    let cooldown: ReturnType<typeof setTimeout>
+    let limited = false
     let midnight: ReturnType<typeof setTimeout>
     const update = () => {
-      if (!document.hidden) refresh((i) => i + 1)
+      if (!document.hidden && !limited) refresh((i) => i + 1)
     }
     document.addEventListener("visibilitychange", update)
     window.addEventListener("pageshow", update)
-    fetch("/api/admin/club/analytics?" + query, {
-      signal: AbortSignal.any([c.signal, AbortSignal.timeout(18000)]),
-      cache: "no-store",
-    })
-      .then(async (r) => {
-        if (c.signal.aborted) return
-        if (r.status === 401) return expire(true)
-        if (!r.ok) throw Error()
-        const { data, expiresAt }: { data: Report; expiresAt: number } = await r.json()
-        if (c.signal.aborted) return
-        const left = expiresAt - Date.now()
-        if (left <= 0) return expire(true)
-        receive({ query, version, report: data })
-        timer = setTimeout(() => expire(true), Math.min(2147483647, left))
-        midnight = setTimeout(
-          update,
-          Math.max(1000, data.midnight - data.at - (performance.now() - started) + 250)
-        )
-      })
-      .catch(() => {
-        if (!c.signal.aborted) receive({ query, version })
-      })
+    const debounce = setTimeout(
+      () =>
+        void fetch("/api/admin/club/analytics?" + query, {
+          signal: AbortSignal.any([c.signal, AbortSignal.timeout(18000)]),
+          cache: "no-store",
+        })
+          .then(async (r) => {
+            if (c.signal.aborted) return
+            if (r.status === 401) return expire(true)
+            if (r.status === 429) {
+              const retry = Math.max(1, Number(r.headers.get("Retry-After")) || 1)
+              limited = true
+              cool(true)
+              receive({ query, version, retry })
+              cooldown = setTimeout(() => cool(false), retry * 1000)
+              return
+            }
+            if (!r.ok) throw Error()
+            const { data, expiresAt }: { data: Report; expiresAt: number } = await r.json()
+            if (c.signal.aborted) return
+            const left = expiresAt - Date.now()
+            if (left <= 0) return expire(true)
+            receive({ query, version, report: data })
+            timer = setTimeout(() => expire(true), Math.min(2147483647, left))
+            midnight = setTimeout(
+              update,
+              Math.max(1000, data.midnight - data.at - (performance.now() - started) + 250)
+            )
+          })
+          .catch(() => {
+            if (!c.signal.aborted) receive({ query, version })
+          }),
+      150
+    )
     return () => {
+      clearTimeout(debounce)
+      clearTimeout(cooldown)
       c.abort()
       clearTimeout(timer)
       clearTimeout(midnight)
@@ -101,6 +124,7 @@ export default function Overview({ language, expire }: Props) {
         <label>
           {t("period")}
           <select
+            disabled={cooling}
             value={period}
             onChange={(e) => {
               const p = e.target.value
@@ -143,7 +167,7 @@ export default function Overview({ language, expire }: Props) {
           </>
         )}
         <Button
-          disabled={invalid}
+          disabled={invalid || cooling || !ready}
           onClick={() => apply(custom ? "period=custom&from=" + from + "&to=" + to : query)}
         >
           {t(pending ? "apply" : "retry")}
@@ -153,7 +177,15 @@ export default function Overview({ language, expire }: Props) {
       {!ready ? (
         <p role="status">{t("loading")}</p>
       ) : !data ? (
-        <p role="alert">{t("error")}</p>
+        <p role="alert">
+          {response.retry ? (
+            <>
+              {t("limited")} <bdi>{response.retry} s</bdi>
+            </>
+          ) : (
+            t("error")
+          )}
+        </p>
       ) : (
         <Results
           key={query}
@@ -190,6 +222,11 @@ function Results({
     new Date(v).toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" })
   const span = (a: string | null, b: string) =>
     a === null ? t("all") : a === b ? date(b) : date(a) + " – " + date(b)
+  const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" })
+  const bucket = (first: string) => {
+    const { end } = interval(first, d.step, d.to)
+    return first === end ? date(first) : dates.formatRange(new Date(first), new Date(end))
+  }
   const m = d.money,
     p = d.people,
     a = d.stamps
@@ -206,12 +243,19 @@ function Results({
       </dd>
     </div>
   )
-  const figure = (key: Label, v: string, prior?: string) => (
+  const figure = (key: Label, v: string, prior?: string, delta?: string) => (
     <div key={key}>
       <dt>{t(key)}</dt>
       <dd>
         <bdi>{v}</bdi>
       </dd>
+      {delta && (
+        <dd className={s.delta}>
+          <small>
+            {t("delta")} · <bdi dir="ltr">{delta}</bdi>
+          </small>
+        </dd>
+      )}
       {prior && (
         <dd>
           <small>
@@ -221,6 +265,22 @@ function Results({
       )}
     </div>
   )
+  const compared = (
+    key: Label,
+    current: number,
+    previous: number | null,
+    format: (n: number) => string
+  ) => {
+    const delta = difference(current, previous)
+    return figure(
+      key,
+      format(current),
+      previous === null ? undefined : format(previous),
+      delta === null
+        ? undefined
+        : (delta > 0 ? "+" : delta < 0 ? "−" : "") + format(Math.abs(delta))
+    )
+  }
   const awards = (key: Label) => {
     const group = d.awards.find(
       (v) => v.origin === key || v.kind === key || (key === "total" && !v.kind && !v.origin)
@@ -260,9 +320,10 @@ function Results({
           </bdi>
         </span>
       </div>
+      {d.to < d.today && <small className={s.scope}>{t("scope")}</small>}
       <dl className={s.head}>
-        {figure("linked", cash(m.linked), m.previous === null ? undefined : cash(m.previous))}
-        {figure("joined", num(p.joined), p.previous === null ? undefined : num(p.previous))}
+        {compared("linked", m.linked, m.previous, cash)}
+        {compared("joined", p.joined, p.previous, num)}
         {figure("average", m.average === null ? t("unavailable") : cash(m.average))}
         {figure("registered", num(p.registered))}
       </dl>
@@ -282,7 +343,8 @@ function Results({
               el?.scrollIntoView({ block: "start" })
             }}
           >
-            {t(k)} ↓
+            <span>{t(k)}</span>
+            <span aria-hidden="true">↓</span>
           </Button>
         ))}
       </nav>
@@ -308,7 +370,7 @@ function Results({
               <div className={s.meta}>
                 <bdi>{value(peak)}</bdi>
                 <span>
-                  {t("days")} · {num(d.step)}
+                  {t("days")} · {num(interval(point.day, d.step, d.to).days)}
                 </span>
               </div>
               <div className={s.plot} aria-hidden="true">
@@ -335,13 +397,13 @@ function Results({
                   max={d.series.length - 1}
                   value={index}
                   onChange={(e) => inspect(e.target.valueAsNumber)}
-                  aria-valuetext={date(point.day) + " · " + value(point[metric])}
+                  aria-valuetext={bucket(point.day) + " · " + value(point[metric])}
                 />
               )}
               <output>
                 {t("day")}{" "}
                 <bdi>
-                  {date(point.day)} · {value(point[metric])}
+                  {bucket(point.day)} · {value(point[metric])}
                 </bdi>
               </output>
             </>
@@ -359,7 +421,9 @@ function Results({
               <tbody>
                 {d.series.map((b) => (
                   <tr key={b.day}>
-                    <th scope="row">{date(b.day)}</th>
+                    <th scope="row">
+                      <bdi>{bucket(b.day)}</bdi>
+                    </th>
                     <td>
                       <bdi>{cash(b.revenue)}</bdi>
                     </td>
