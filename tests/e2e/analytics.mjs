@@ -299,6 +299,23 @@ export async function explore({ browser, staff, pool, base, id }) {
   await expect(report).toBeVisible()
   p.off("request", count)
   assert.equal(reads, 1)
+  // Queue a refresh just before a pending request delivers its 429. React
+  // cleans up the old effect (including its timer) after both updates.
+  await p.evaluate(() => {
+    const original = window.fetch
+    window.fetch = async (...args) => {
+      if (!String(args[0]).includes("/analytics?")) return original(...args)
+      window.fetch = original
+      window.dispatchEvent(new Event("pageshow"))
+      return new Response(null, { status: 429, headers: { "Retry-After": "1" } })
+    }
+  })
+  const replaced = p.waitForResponse((r) => r.url().includes("/analytics?") && r.ok())
+  await p.getByRole("button", { name: "Refresh", exact: true }).click()
+  await replaced
+  await expect(report).toBeVisible()
+  await expect(filter).toBeEnabled()
+  await expect(p.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled()
   let unblock, arrived
   const hold = new Promise((resolve) => {
     unblock = resolve

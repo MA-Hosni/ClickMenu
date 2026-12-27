@@ -1,5 +1,13 @@
 # Start here | ClickMenu V3-M08
 
+## Follow-up review of 3000a95
+
+Actions 52107801808 passed on the PR merge test, Vercel succeeded and GitLab web pipeline 3252247365 reported the same 47 Semgrep findings, no blockers, no timeouts and no secrets. GitLab reported no new potential vulnerabilities. No Duo review was available.
+
+The [follow-up review](https://github.com/MA-Hosni/ClickMenu/pull/101#pullrequestreview-6521306091) exposed two availability defects. Invalid sessions could exhaust a shared restaurant allowance and a queued page refresh could leave the controls disabled after a 429. Failed sessions now charge a separate counter and cooldown follows the request version. The isolated revocation test uses an advisory barrier to survive an 850 ms scheduling delay. The independent production lock deadline assertion remains. The guide separates browser date pinning from simulated midnight cases.
+
+On owner continuation check the new synchronized revision, both CI systems, deployment and available reviews. Compare the artifacts with pipeline 3252247365. Keep both drafts open for owner device testing and restaurant reconciliation.
+
 ## Stage 2 corrections from 3d9acab
 
 Stay on feat/v3-m08-business-analytics, [draft #101](https://github.com/MA-Hosni/ClickMenu/pull/101) and [draft !100](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/100). The original Actions run 52072413521 and security pipeline 3251662493 passed. The incremental report matched 47 existing Semgrep IDs (eight High, 38 Medium, one Low), no enforcement blockers and zero secrets. The web pipeline contained the three repository jobs. No Advanced or dependency result can be inferred.

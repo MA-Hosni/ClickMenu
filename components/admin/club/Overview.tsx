@@ -45,7 +45,8 @@ export default function Overview({ language, expire }: Props) {
     report?: Report
     retry?: number
   }>()
-  const [cooling, cool] = useState(false)
+  const [limitedVersion, cool] = useState<number>()
+  const cooling = limitedVersion === version
   const ready = response?.query === query && response.version === version
   const data = ready ? response.report : undefined
   const page = Number(params.get("page") || 0)
@@ -86,9 +87,9 @@ export default function Overview({ language, expire }: Props) {
             if (r.status === 429) {
               const retry = Math.max(1, Number(r.headers.get("Retry-After")) || 1)
               limited = true
-              cool(true)
+              cool(version)
               receive({ query, version, retry })
-              cooldown = setTimeout(() => cool(false), retry * 1000)
+              cooldown = setTimeout(() => cool(undefined), retry * 1000)
               return
             }
             if (!r.ok) throw Error()
