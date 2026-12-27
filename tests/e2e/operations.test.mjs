@@ -25,12 +25,33 @@ test("short, serial, incomplete or slow workloads cannot pass", () => {
     overlap: 20,
     races: 10,
     endpoints: {
-      "POST /api/dine-in/context 200": { p95: 499 },
+      "POST /api/dine-in/context 200": { count: 21, p95: 499 },
       "POST /api/dine-in/orders 201": { count: 45, p95: 999 },
-      "POST /api/admin/settlement 409": { count: 10 },
+      "GET /api/catalog/name 200": { count: 10, p95: 499 },
+      "GET /api/dine-in/tracking 200": { count: 21, p95: 499 },
+      "GET /api/me 200": { count: 21, p95: 499 },
+      "GET /api/admin/dine-in/orders 200": { count: 21, p95: 499 },
+      "GET /api/admin/dine-in/orders/summary 200": { count: 21, p95: 499 },
+      "POST /api/admin/operations 200": { count: 107, p95: 499 },
+      "GET /api/club/session 200": { count: 8, p95: 499 },
+      "GET /api/admin/settlement 200": { count: 32, p95: 499 },
+      "POST /api/admin/settlement 200": { count: 20, p95: 499 },
+      "POST /api/admin/settlement/member 200": { count: 4, p95: 499 },
+      "POST /api/club/wallet 200": { count: 12, p95: 499 },
+      "GET /api/admin/club/analytics 200": { count: 2, p95: 499 },
+      "GET /api/admin/catalog 200": { count: 2, p95: 499 },
+      "POST /api/dine-in/session 200": { count: 10, p95: 499 },
+      "POST /api/admin/settlement 409": { count: 10, p95: 499 },
     },
   }
-  validateRun(valid)
+  assert.ok(validateRun(valid).includes("GET /api/admin/catalog 200"))
+  for (const name of Object.keys(valid.endpoints)) {
+    const endpoints = { ...valid.endpoints }
+    delete endpoints[name]
+    assert.throws(() => validateRun({ ...valid, endpoints }))
+    endpoints[name] = { count: 1, p95: null }
+    assert.throws(() => validateRun({ ...valid, endpoints }))
+  }
   for (const k of [
     "seconds",
     "customers",
@@ -41,8 +62,11 @@ test("short, serial, incomplete or slow workloads cannot pass", () => {
   ])
     assert.throws(() => validateRun({ ...valid, [k]: valid[k] - 1 }))
   for (const [name, bad] of [
-    ["POST /api/dine-in/context 200", { p95: 500 }],
+    ["POST /api/dine-in/context 200", { count: 21, p95: 500 }],
     ["POST /api/dine-in/orders 201", { count: 45, p95: 1000 }],
+    ["POST /api/admin/settlement 200", { count: 21, p95: 1 }],
+    ["GET /api/me aborted", { count: 1 }],
+    ["POST /api/dine-in/orders 409", { count: 10 }],
     ["GET /api/admin/history 503", { count: 1 }],
     ["POST /api/admin/settlement 409", { count: 9 }],
   ])

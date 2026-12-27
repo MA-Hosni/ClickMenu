@@ -17,6 +17,27 @@ export function distribution(ms) {
   }
 }
 
+// Scripted commerce calls and minimum evidence for recurring reads.
+const required = {
+  "POST /api/dine-in/context 200": 21,
+  "POST /api/dine-in/orders 201": 45,
+  "GET /api/catalog/name 200": 10,
+  "GET /api/dine-in/tracking 200": 21,
+  "GET /api/me 200": 21,
+  "GET /api/admin/dine-in/orders 200": 21,
+  "GET /api/admin/dine-in/orders/summary 200": 21,
+  "POST /api/admin/operations 200": 107,
+  "GET /api/club/session 200": 8,
+  "GET /api/admin/settlement 200": 32,
+  "POST /api/admin/settlement 200": 20,
+  "POST /api/admin/settlement/member 200": 4,
+  "POST /api/club/wallet 200": 12,
+  "GET /api/admin/club/analytics 200": 2,
+  "GET /api/admin/catalog 200": 2,
+  "POST /api/dine-in/session 200": 10,
+  "POST /api/admin/settlement 409": 10,
+}
+
 export function validateRun({
   seconds,
   customers,
@@ -30,13 +51,26 @@ export function validateRun({
   assert.ok(overlap >= 20 && races === 10)
   assert.equal(endpoints["POST /api/dine-in/orders 201"]?.count, 45)
   assert.equal(endpoints["POST /api/admin/settlement 409"]?.count, 10)
+  // Each conflicting pair is also asserted as [200,409] at its call site.
+  assert.equal(endpoints["POST /api/admin/settlement 200"]?.count, 20)
+  for (const [op, min] of Object.entries(required))
+    assert.ok(endpoints[op]?.count >= min, "Missing coverage " + op)
+  const insufficient = []
   for (const [op, v] of Object.entries(endpoints)) {
+    if (v.count - 1 < 20) insufficient.push(op)
     if (op === "POST /api/admin/settlement 409") continue
     assert.ok(/ 20[01]$/.test(op), "Unexpected response " + op)
     const read =
       op.startsWith("GET ") || op.startsWith("POST /api/dine-in/context ")
-    if (v.p95 !== null) assert.ok(v.p95 < (read ? 500 : 1000), "Warm p95 " + op)
+    assert.ok(
+      v.count >= 2 &&
+        Number.isFinite(v.p95) &&
+        v.p95 >= 0 &&
+        v.p95 < (read ? 500 : 1000),
+      "Warm p95 " + op
+    )
   }
+  return insufficient
 }
 
 const memberCode = (i) => "ABCDEF2" + "ABCDEFGHJK"[i - 20]
@@ -61,18 +95,16 @@ export async function seedMembers(pool, guests, baseURL) {
       "insert into member_sessions(token_digest,member_id,created_at,expires_at) values ($1,$2,$3,$4)",
       [sessionDigest(token), id, Date.now(), Date.now() + 3600000]
     )
-    await guests[i]
-      .context()
-      .addCookies([
-        {
-          url: baseURL,
-          name: "__Host-cm-member",
-          value: token,
-          secure: true,
-          httpOnly: true,
-          sameSite: "Lax",
-        },
-      ])
+    await guests[i].context().addCookies([
+      {
+        url: baseURL,
+        name: "__Host-cm-member",
+        value: token,
+        secure: true,
+        httpOnly: true,
+        sameSite: "Lax",
+      },
+    ])
     if (i >= 24)
       await pool.query(
         `insert into issued_rewards(id,member_id,reward,created_at,starts,expires_at,zone,origin,source)

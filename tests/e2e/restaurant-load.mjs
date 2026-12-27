@@ -9,12 +9,12 @@ import { delimiter, isAbsolute, join } from "node:path"
 import { setTimeout as wait } from "node:timers/promises"
 import assert from "node:assert/strict"
 import {
-  distribution,
   validateRun,
   seedMembers,
   memberService,
   auditMembers,
 } from "./operations.mjs"
+import { bounded, meter } from "./load-meter.mjs"
 import { command } from "./lifecycle.mjs"
 
 const { hashTableToken } = createRequire(import.meta.url)(
@@ -67,52 +67,25 @@ export async function localIngress(work, port) {
       "1",
       "-subj",
       "/CN=127.0.0.1",
+      "-addext",
+      "subjectAltName=IP:127.0.0.1",
     ],
     15000
   )
-  const samples = new Map(),
-    peaks = new Map(),
-    counts = new Map()
-
-  let epoch = 0,
-    races = 0
-  const minutes = []
-  let active = 0,
-    peak = 0
+  const traffic = meter()
   const server = createServer(
     { key: await readFile(key), cert: await readFile(cert) },
     (req, res) => {
       const path = req.url.split("?")[0]
-      const started = performance.now()
       if (path.startsWith("/api/")) {
         const endpoint =
           req.method + " " + path.replace(/orders\/[^/]+\/tracking/, "tracking")
-        const phase = epoch
-        counts.set(endpoint, (counts.get(endpoint) ?? 0) + 1)
-        peaks.set(
-          endpoint,
-          Math.max(peaks.get(endpoint) ?? 0, counts.get(endpoint))
+        const complete = traffic.record(endpoint)
+        res.once("close", () =>
+          complete(
+            req.complete && res.writableFinished ? res.statusCode : "aborted"
+          )
         )
-        if (
-          phase &&
-          endpoint === "POST /api/admin/settlement" &&
-          counts.get(endpoint) === 2
-        )
-          races++
-        peak = Math.max(peak, ++active)
-        res.once("close", () => {
-          active--
-          counts.set(endpoint, counts.get(endpoint) - 1)
-          if (epoch !== phase) return
-          if (phase) {
-            const minute = Math.floor((performance.now() - phase) / 60000)
-            minutes[minute] = (minutes[minute] ?? 0) + 1
-          }
-          const op =
-            endpoint + " " + (res.writableFinished ? res.statusCode : "aborted")
-          if (!samples.has(op)) samples.set(op, [])
-          samples.get(op).push(Math.ceil(performance.now() - started))
-        })
       }
       const upstream = request(
         {
@@ -128,10 +101,15 @@ export async function localIngress(work, port) {
         },
         (reply) => {
           res.writeHead(reply.statusCode, reply.headers)
+          reply.on("error", () => res.destroy())
           reply.pipe(res)
         }
       )
       upstream.on("error", () => res.destroy())
+      req.on("error", () => upstream.destroy())
+      res.once("close", () => {
+        if (!res.writableFinished) upstream.destroy()
+      })
       req.pipe(upstream)
     }
   )
@@ -144,46 +122,14 @@ export async function localIngress(work, port) {
       server.close()
       server.closeAllConnections()
     },
-    begin() {
-      console.log(
-        "SETUP",
-        JSON.stringify(
-          Object.fromEntries(
-            [...samples].map(([op, t]) => [op, distribution(t)])
-          )
+    ...traffic,
+    async finish() {
+      await bounded(
+        new Promise((resolve, reject) =>
+          server.close((error) => (error ? reject(error) : resolve()))
         )
       )
-      samples.clear()
-      peaks.clear()
-      peak = 0
-      epoch = performance.now()
-    },
-    snapshot() {
-      return {
-        seconds: (performance.now() - epoch) / 1000,
-        overlap: peaks.get("POST /api/dine-in/orders"),
-        races,
-        peak,
-        minutes,
-        endpoints: Object.fromEntries(
-          [...samples].map(([op, t]) => [op, distribution(t)])
-        ),
-      }
-    },
-    report() {
-      console.log("Peak API requests", peak, Object.fromEntries(peaks))
-      for (const [op, times] of samples) {
-        const sorted = times.slice(1).sort((a, b) => a - b)
-        console.log(
-          op,
-          "n/first/subsequent p50,p95,max",
-          times.length,
-          times[0],
-          ...[0.5, 0.95, 1].map(
-            (p) => sorted[Math.ceil(sorted.length * p) - 1] ?? "-"
-          )
-        )
-      }
+      return traffic.finish()
     },
   }
 }
@@ -248,6 +194,7 @@ export async function restaurantLoad({
   const staff = [],
     guests = []
   const gaps = { context: [], tracking: [] }
+  const inspections = new Set()
   let violations = 0
   let peakConnections = 0,
     locks = 0
@@ -289,18 +236,17 @@ export async function restaurantLoad({
       peakWait = 0
     }
   }
-  let sampling = false
-  const monitor = setInterval(async () => {
+  let sampling
+  const monitor = setInterval(() => {
     if (sampling) return
-    sampling = true
-    try {
-      await sample()
-    } catch {
-      sampleErrors++
-      console.error("sample failed")
-    } finally {
-      sampling = false
-    }
+    sampling = sample()
+      .catch(() => {
+        sampleErrors++
+        console.error("sample failed")
+      })
+      .finally(() => {
+        sampling = undefined
+      })
   }, 250)
   try {
     for (const i of range(5)) {
@@ -325,8 +271,10 @@ export async function restaurantLoad({
             if (last[type]) gaps[type].push(now - last[type])
             last[type] = now
             if (type === "context" && i >= 40) {
+              const inspection = response.json()
+              inspections.add(inspection)
               try {
-                const body = await response.json()
+                const body = await inspection
                 if (
                   body.state === "other" &&
                   (body.claim ||
@@ -337,6 +285,8 @@ export async function restaurantLoad({
                   violations++
               } catch {
                 violations++
+              } finally {
+                inspections.delete(inspection)
               }
             }
           })
@@ -424,7 +374,20 @@ export async function restaurantLoad({
       })
     }
     assert.equal(browser.contexts().length, 85)
-    ingress.begin()
+    const { endpoints: setup } = await ingress.begin()
+    console.log("SETUP", JSON.stringify(setup))
+    assert.equal(setup["POST /api/auth/login 200"]?.count, 5)
+    for (const endpoint of [
+      "GET /api/me",
+      "GET /api/admin/catalog",
+      "GET /api/admin/dine-in/orders",
+      "GET /api/admin/dine-in/orders/summary",
+      "POST /api/dine-in/context",
+    ])
+      assert.ok(
+        setup[endpoint + " 200"]?.count >= 5,
+        "Missing setup " + endpoint
+      )
     peakConnections = locks = peakWait = 0
     previous = cpu()
     const start = (measured = Date.now())
@@ -593,17 +556,9 @@ export async function restaurantLoad({
     await at(660)
     await activity()
     await at(901)
-    const run = {
-      ...ingress.snapshot(),
-      staff: staff.filter((p) => !p.isClosed()).length,
-      customers: guests.filter((p) => !p.isClosed()).length,
-      tables: ids.length,
-      peakConnections,
-      locks,
-      resources,
-    }
-    console.log("CAPACITY", JSON.stringify(run))
-    assert.equal(sampleErrors, 0)
+    ingress.end()
+    clearInterval(monitor)
+    if (sampling) await bounded(sampling)
     await auditMembers(pool)
     const expected = [
       ...first.map((o) => o.orderId),
@@ -623,6 +578,11 @@ export async function restaurantLoad({
     const check = await pool.query(`select
       (select count(*) from visit_tables where released_at is null) active,
       (select count(*) from visit_settlements) receipts,
+      (select count(distinct c.id) from visit_settlements s join command_receipts c on c.id=s.command_id) commands,
+      (select count(*) from visit_tables where released_at is not null) released,
+      (select sum(gross) from visit_settlements) gross,
+      (select sum(total_millimes) from dine_in_orders o join table_visits v on v.id=o.visit_id where v.state='open') outstanding,
+      (select deadlocks from pg_stat_database where datname=current_database()) deadlocks,
       (select sum(discount) from visit_settlements) discounts,
       (select sum(unresolved) from visit_settlements) unpaid,
       (select count(*) from pg_stat_activity where datname=current_database() and state like 'idle in transaction%') stranded,
@@ -632,7 +592,7 @@ export async function restaurantLoad({
        or s.tender<>coalesce((select sum(amount_millimes) from payments p where p.visit_id=s.visit_id),0)) mismatches`)
     assert.deepEqual(
       Object.values(check.rows[0]).map(Number),
-      [20, 20, 10400, 8400, 0, 10, 20, 0]
+      [20, 20, 20, 20, 105000, 84000, 0, 10400, 8400, 0, 10, 20, 0]
     )
     console.log(
       (
@@ -649,8 +609,7 @@ export async function restaurantLoad({
         ...[0.5, 0.95, 1].map((p) => values[Math.ceil(p * values.length) - 1])
       )
     }
-    console.log("viewer violations or unreadable responses", violations)
-    assert.equal(violations, 0)
+    console.log("BALANCES", JSON.stringify(check.rows[0]))
     const collected = await pool.query(
       "select sum(amount_millimes)::int as amount from payments"
     )
@@ -666,7 +625,21 @@ export async function restaurantLoad({
       Object.values(ledger).map(Number),
       [45, 40, 35, 189000, 16, 16]
     )
-    validateRun(run)
+    const run = {
+      ...(await ingress.finish()),
+      staff: staff.filter((p) => !p.isClosed()).length,
+      customers: guests.filter((p) => !p.isClosed()).length,
+      tables: ids.length,
+      peakConnections,
+      locks,
+      resources,
+    }
+    await bounded(Promise.allSettled(inspections))
+    console.log("viewer violations or unreadable responses", violations)
+    assert.equal(violations, 0)
+    assert.equal(sampleErrors, 0)
+    console.log("CAPACITY", JSON.stringify(run))
+    console.log("INSUFFICIENT_WARM", JSON.stringify(validateRun(run)))
   } finally {
     clearInterval(monitor)
     ingress.report()
