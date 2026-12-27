@@ -156,3 +156,7 @@ The [seventh increment](../drizzle/20261226153705_club_administration/migration.
 ## M07 operational data
 
 [Migration eight](v3/DATABASE.md#m07-communications) adds campaigns, private artwork metadata, recipient uniqueness, queue leases and due-job indexing. The existing payout, loyalty, notice and reward evidence remains authoritative. Review [release and rollback](DEPLOYMENT_AND_RUNBOOK.md#m07-communications) before rollout.
+
+## M08 analytics
+
+The [read model](v3/REPORTING.md) groups payments per closed visit and grants per frozen source. It uses existing schema objects only. No ledger changes.

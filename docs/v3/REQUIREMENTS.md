@@ -57,3 +57,7 @@ D9 keeps six destinations under Club. Settings remains the entry point for exist
 ## M07 delivery boundary
 
 R13 uses one editor for announcements, invitations, targeted offers and optional versioned gifts. Publication fixes membership before any later schedule. A recipient claim starts gift validity, even if the email subsequently fails. Membership verification alone grants no marketing permission. Keep delivery off pending the [D8 release checks](DECISIONS.md) and [owner runbook](../DEPLOYMENT_AND_RUNBOOK.md#m07-communications). D5 rate editing remains deferred. M08 owns comprehensive reconciliation and M09 owns release readiness.
+
+## M08 R14 acceptance
+
+Use the [metric dictionary and matched fixtures](REPORTING.md) for acceptance. Compare current membership separately from period cash, lifetime eligibility and publication cohorts. Keep current-tier percentage editing deferred under D5.

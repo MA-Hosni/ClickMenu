@@ -1,4 +1,12 @@
-# Start here | ClickMenu V3-M07
+# Start here | ClickMenu V3-M08
+
+M07 merged in #99. Both mains began at 0670f180df81570dcdbd0a2c3c8e085f562c92af including the #100 manual GitLab security policy. Continue on feat/v3-m08-business-analytics. The [reporting contract and evidence](REPORTING.md) cover M08-A aggregation and M08-B protected Club Overview. Eight migrations unchanged. D5 remains deferred. Leave M09 and production activation to separate owner instructions.
+
+Stage 1 local source through 0e9462c passed types, lint, 687 unit tests, isolated build, both audits, schema with reporting, Club, administration, campaigns with local SMTP, nine visit variants, smoke and health. The unchanged checkout and supporting integration paths passed earlier in this stage. Linux-only interactive CLI rehearsal remains outside Windows. Review ClickMenu-M08-review.zip on the owner's Desktop. Use the delivery report for draft links and synchronized head.
+
+On explicit Stage 2 continuation verify both draft heads and completed Actions, Vercel, GitLab security artifacts, enforcement, native comparison and review discussions against that revision. Preserve the one web pipeline rule. Resolve material issues with regressions. Only the owner can merge after security and device acceptance. Earlier handoffs follow.
+
+## Historical | ClickMenu V3-M07
 
 M06 merged at df65afa207c467bd81d56de39491786b78576005. Its migration is installed per owner. Work continues on feat/v3-m07-communications-campaigns from synchronized main. Earlier M06 instructions below are historical.
 
