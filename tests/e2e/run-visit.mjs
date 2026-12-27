@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url"
 import { chromium, expect } from "@playwright/test"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
-import { command, disposablePostgres, visitDatabase } from "./lifecycle.mjs"
+import { LifecycleError, replacement, stopChild } from "./server-lifecycle.mjs"
+import { disposablePostgres, visitDatabase } from "./lifecycle.mjs"
 import "../support/register-types.mjs"
 import { createTestCatalog } from "../support/catalog-fixture.mjs"
 import { visit } from "./visit.mjs"
@@ -152,22 +153,6 @@ async function seed() {
   return url
 }
 
-async function stopServer() {
-  if (!server?.pid || server.exitCode !== null || server.signalCode !== null)
-    return
-  try {
-    if (process.platform === "win32")
-      await command(
-        "taskkill.exe",
-        ["/PID", String(server.pid), "/T", "/F"],
-        15000
-      )
-    else process.kill(-server.pid, "SIGTERM")
-  } catch (error) {
-    server.kill("SIGKILL")
-    throw error
-  }
-}
 
 async function start(url) {
   if (capacity) {
@@ -257,21 +242,12 @@ async function start(url) {
   assert.equal(env.DATABASE_URL_POOLED, undefined)
   if (process.argv.includes("--disable-after-link")) {
     assert.ok(mode === "cashier" && !realtime && !process.argv.includes("--acknowledged"))
-    association.disable = async () => {
-      assert.ok(server.pid && server.exitCode === null && server.signalCode === null)
-      const stopped = new Promise(resolve => server.once("exit", resolve))
-      await stopServer()
-      await stopped
+    association.disable = replacement(() => server, signal, async () => {
       delete env.CLICKMENU_ASSOCIATION_ENABLED
       await launch(env, port, baseURL)
-    }
+    })
   }
-  if (recovery) restart = async () => {
-    const stopped = new Promise(resolve => server.once("exit", resolve))
-    await stopServer()
-    await stopped
-    await launch(env,port,baseURL)
-  }
+  if (recovery) restart = replacement(() => server, signal, () => launch(env, port, baseURL))
   return launch(env, port, baseURL)
 }
 
@@ -302,8 +278,9 @@ async function launch(env, port, baseURL) {
   await expect
     .poll(
       async () => {
-        if (failed || server.exitCode !== null || signal.aborted)
-          throw Error("Server stopped")
+        signal.throwIfAborted()
+        if (failed || server.exitCode !== null || server.signalCode !== null)
+          throw new LifecycleError("Server stopped during launch: " + (server.signalCode ?? server.exitCode ?? "spawn error"))
         try {
           return (
             await fetch(baseURL + "/api/health/live", {
@@ -457,7 +434,7 @@ try {
 } catch (error) {
   console.error(
     "Visit failed during",
-    stage,
+    stage, error instanceof LifecycleError ? error.message : "",
     signal.aborted && signal.reason?.name === "AbortError"
       ? "Interrupted"
       : error.name === "TimeoutError"
@@ -477,7 +454,7 @@ try {
   }
   await cleanup("browser", () => browser?.close())
   await cleanup("ingress", () => ingress?.close())
-  await cleanup("application server", stopServer)
+  await cleanup("application server", () => stopChild(server))
   await cleanup("realtime fixture", () => realtime?.close())
   await cleanup("membership capture", () => association?.close())
   await cleanup("Club capture", () => club?.close())
