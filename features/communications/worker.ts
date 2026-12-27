@@ -183,7 +183,7 @@ async function message(tx: Tx, j: Job, zone: string, now: number) {
       (j.purpose === "birthday"
         ? birthday
         : j.purpose === "stamp"
-          ? w("Stamp card complete", "Carte complétée", "اكتملت بطاقة الطوابع")
+          ? w("Stamp card complete", "Carte à tampons complétée", "اكتملت بطاقة الأختام")
           : w("A gift for you", "Un cadeau pour vous", "هدية لك")),
     body:
       draft?.message[l] ??

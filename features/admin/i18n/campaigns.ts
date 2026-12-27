@@ -101,7 +101,7 @@ const labels = {
     "Anniversaires à venir",
     "أعياد الميلاد القادمة",
   ],
-  stamps: ["Stamps remaining", "Timbres restants", "الطوابع المتبقية"],
+  stamps: ["Stamps remaining", "Tampons restants", "الأختام المتبقية"],
   spend: [
     "Minimum spend (TND)",
     "Dépenses minimum (TND)",

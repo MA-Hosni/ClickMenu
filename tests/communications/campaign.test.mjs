@@ -6,6 +6,12 @@ const { parseDraft, schedule, render, nextState } = createRequire(
   import.meta.url
 )("../../features/communications/campaign.ts")
 const copy = { en: "Lunch", fr: "Déjeuner", ar: "الغداء" }
+test("campaign targeting uses the Club stamp terminology", () => {
+  const { campaignLabel } = createRequire(import.meta.url)("../../features/admin/i18n/campaigns.ts")
+  assert.deepEqual(["fr", "ar"].map((l) => campaignLabel(l)("stamps")), [
+    "Tampons restants", "الأختام المتبقية",
+  ])
+})
 const base = {
   name: "Lunch",
   subject: copy,

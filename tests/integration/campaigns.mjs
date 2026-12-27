@@ -59,6 +59,7 @@ async function notificationChecks(query, sink, runMail) {
     assert.equal(sink.messages.length, before + 1, label)
     const mime = sink.messages.at(-1)
     if (purpose === "tier") assert.match(content(mime, "plain"), /فضي/)
+    if (purpose === "stamp") assert.match(content(mime, "plain"), /اكتملت بطاقة الأختام/)
     assert.match(content(mime, "plain"), /https:\/\/olive.example\/club/)
     await example(label, {
       html: content(mime, "html"),
