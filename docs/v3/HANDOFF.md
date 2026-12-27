@@ -1,5 +1,11 @@
 # Start here | ClickMenu V3-M09-B
 
+## Stage 2 corrective evidence
+
+Existing [PR 103](https://github.com/MA-Hosni/ClickMenu/pull/103) and [MR 102](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/102). From 6d0f031 through tested source 5f3d211, corrected synthetic build URL handling, server restart, API phase accounting and a reproduced stale cross-tab cart read. See [corrective rehearsal](OPERATIONAL_READINESS.md#corrective-rehearsal), [security replay](../SECURITY_REVIEW.md) and separate local ClickMenu-M09-B-corrective-review.zip. 716 unit, 546 checkout and 84 workflow tests passed. 900.994 seconds, 123 setup and 6,923 measured responses, zero drain admissions, ten rejected duplicate payments and full ledger reconciliation. One isolated tracking pressure wave exceeded target. An unchanged repeat did not reproduce it.
+
+Next on explicit continuation, verify the final review heads against both branches. Inspect Actions, Vercel, the incremental security jobs, both raw reports, mandatory enforcement and any new reviewer feedback. Hold acceptance pending remote verification. Review pressure variability, sparse timings, commercial hosting, real devices, backup and monitoring separately. D5 remains pending. Owner merge only. No M09-C or activation.
+
 ## Stage 1 operational rehearsal
 
 Main 7a35b4f merged [M09-A #102](https://github.com/MA-Hosni/ClickMenu/pull/102). The entries below are historical. [Operational readiness](OPERATIONAL_READINESS.md) covers source 4930edc, the protected desktop loading fix, a 900.993 s mixed run with 85 contexts, 6,929 responses, 45 orders, ten rejected double-payment attempts and 86,200 millimes collected. See the separate local ClickMenu-M09-B-review.zip for charts and aggregates. The [operator guide](../DEPLOYMENT_AND_RUNBOOK.md#m09-b-service-incident-card) covers outages and rollback.

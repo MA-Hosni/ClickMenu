@@ -4,6 +4,51 @@ Stage 1 local evidence, 27 December 2026. Single restaurant, synthetic service o
 
 The local sustained service and financial gates passed. Hosted commercial use remains blocked. This evidence does not grant product sign-off, security acceptance or activation.
 
+## Corrective rehearsal
+
+[PR 103](https://github.com/MA-Hosni/ClickMenu/pull/103) and [MR 102](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/102) started this pass at `6d0f031`. The Stage 1 measurements below remain historical. Local Chrome and PostgreSQL 17 evidence does not establish hosted capacity or commercial eligibility.
+
+- **Security.** GitHub quality, PostgreSQL and Preview succeeded. GitLab 3253220799 correctly blocked one synthetic URL in the incremental history. Duo's malformed URL interpretation was caused by redaction. The [review register](../SECURITY_REVIEW.md) records the original artifact, correction and narrow exception. CodeRabbit's partial architecture review raised no open security defect. Synthetic member sessions remain disposable and authenticated views still require a session.
+- **Restart.** [CodeRabbit](https://github.com/MA-Hosni/ClickMenu/pull/103#discussion_r5068593456) and Duo identified the same defect. Replaying exit code 1 or SIGTERM before restart left a listener waiting forever. Recovery and disable-after-link now reject premature death, subscribe before termination, limit shutdown to 20 seconds with bounded escalation and guard concurrent replacement. Startup retains the 90-second readiness bound. Cleanup tolerates an already stopped child. Nine lifecycle cases include an actual Windows process.
+- **Measurement.** [CodeRabbit](https://github.com/MA-Hosni/ClickMenu/pull/103#discussion_r5068593455) correctly identified lost setup failures. Replaying HTTP 503 over local TLS before the transition printed a failure but allowed progress. A pending 503 finishing afterward vanished on the epoch change. Stage 1 recorded 123 successful setup responses. Its original evidence cannot prove completeness at that boundary.
+- **Phase accounting.** The [meter](../../tests/e2e/load-meter.mjs) waits up to 15 seconds for setup traffic to clear and requires HTTP 200. Each API request belongs to its admission phase until completion. Only measured arrivals affect overlap, minute buckets and payment races. The final drain covers SQL reconciliation, ingress closure and admitted work. Aborts, incomplete requests, counts that do not balance and outstanding activity fail acceptance. Each attempted double payment must yield one success and one conflict. The summary independently requires 20 successful settlements and ten conflicts. All scripted operations have coverage minima. The first completion is excluded from warm ranks. Fewer than 20 subsequent completions provide insufficient percentile evidence. Keep functional counts and strict observed latency gates even for sparse successes.
+- **Cart.** The Stage 1 observation was intermittent. Holding the real table lock until two edits queued reproduced a stored five instead of six and two same-dish additions collapsing to one. Diagnostic reads showed the next renderer reading six after another wrote seven, then saving five on decrement. Storage propagation can lag an exclusive lock grant. There is no debounced writer or BroadcastChannel here. React only reflects the resulting draft. This mechanism reproduces the symptom without proving the exact ordering of the original untraced run.
+- **Cart correction.** While holding the existing table lock, publish a short-lived digest of the persisted cart through Web Locks. A sibling with a stale read waits for storage visibility, with a three-second deadline and the existing failure path. The first version exposed two receipt replacement regressions when one tab's clock was paused. Retire superseded markers, order writes independently of expiry and never wait for a renderer's own write. No new persistent store or cart format. This covers overlapping live tabs with Web Locks query support. Abrupt process loss, expired markers, storage denial and suspended devices remain limits. Only completed edits survive navigation. The submitted reservation and exact-once debit still determine the next round.
+
+### Corrected local results
+
+Source `5f3d211`. One isolated production Chrome run with 30 tables, 80 customer contexts and five staff contexts. All 123 setup requests returned 200. Over 900.994 seconds the runner recorded 6,923 measured responses, including 20 overlapping order submissions and ten separate payment races. No new API requests arrived during final reconciliation. All 7,046 admissions completed exactly once. No unexpected response, abort, outstanding request, viewer violation or unreadable viewer response was observed.
+
+| Endpoint and status | Count | First ms | Warm p95 ms | Warm evidence |
+|---|---:|---:|---:|---|
+| `POST /api/dine-in/context 200` | 3706 | 23 | 21 | ≥20 |
+| `POST /api/dine-in/orders 201` | 45 | 60 | 119 | ≥20 |
+| `GET /api/catalog/name 200` | 10 | 36 | 34 | Insufficient |
+| `GET /api/dine-in/tracking 200` | 270 | 78 | 25 | ≥20 |
+| `GET /api/me 200` | 895 | 4 | 10 | ≥20 |
+| `GET /api/admin/dine-in/orders 200` | 895 | 8 | 11 | ≥20 |
+| `GET /api/admin/dine-in/orders/summary 200` | 895 | 8 | 13 | ≥20 |
+| `POST /api/admin/operations 200` | 107 | 28 | 22 | ≥20 |
+| `GET /api/club/session 200` | 8 | 19 | 9 | Insufficient |
+| `GET /api/admin/settlement 200` | 32 | 20 | 17 | ≥20 |
+| `POST /api/admin/settlement 200` | 20 | 36 | 38 | Insufficient |
+| `POST /api/admin/settlement/member 200` | 4 | 18 | 19 | Insufficient |
+| `POST /api/club/wallet 200` | 12 | 23 | 17 | Insufficient |
+| `GET /api/admin/club/analytics 200` | 2 | 22 | 17 | Insufficient |
+| `GET /api/admin/catalog 200` | 2 | 4 | 3 | Insufficient |
+| `POST /api/dine-in/session 200` | 10 | 18 | 14 | Insufficient |
+| `POST /api/admin/settlement 409` | 10 | 33 | 30 | Insufficient |
+
+The highest observed read p95 was 34 ms on a sparse route, or 25 ms among reads with at least 20 warm samples. Highest write p95 was 119 ms. Limits remain strictly below 500 and 1,000 ms. The earlier 76 and 96 ms maxima are observations from another run. No trend is inferred.
+
+SQL matched all 45 accepted IDs and tables across 40 visits. The 20 settlement records match 20 distinct command receipts and 20 assignments released. Closed gross 105,000 millimes equals 86,200 collected in 16 payments plus 10,400 discounts and 8,400 unpaid. Twenty open visits account for 84,000 more, giving 189,000 total. Ten member links (eight automatic, two cashier), four redemptions, four stamps, zero remaining holds. No duplicate payment, reconciliation mismatch, stranded transaction or deadlock. Peak 11 database connections and four sampled lock waiters.
+
+Recovery measured 1,591 ms for restart through exact replay and changed payload refusal. A separate disposable run switched the launch directory on restart to the retained compatible `7a35b4f` build with a different build ID (1,678 ms). Both preserved the original receipt, rejected changed payloads, returned 503 on database outage and verified a local dump restored into an independent database. Each restored 11 orders, 44 command receipts and eight migration records.
+
+Fresh checks passed on Windows. Two clean installs kept the lock digest below. TypeScript, ESLint, 716 unit tests, 36 focused checks, eight focused cart cases, 546 Chrome checkout cases including all original 542, 84 cross-engine workflows, production build, smoke 5/5 and health 1/1 passed. Full and production audits returned zero known vulnerabilities. PostgreSQL schema, transactions, dine-in and tracking recovery passed. Service runs covered guest, automatic, disable after cashier link, accounting, concurrent reward replacement, fully discounted interrupted recovery and commercial journeys. The Linux-only interactive CLI remains a remote check. The first schema invocation inherited the build ingress mode, which ignored the development test header and left a fixture without a cookie after limiter saturation. Use a fresh shell for database suites, separate from the build block. No limiter or test expectation changed.
+
+Separate pressure diagnostics each returned 3,351 tracking and 791 context responses, all HTTP 200 with no Retry-After. The first run peaked at 615 ms tracking and 422 ms context wave p95. One of 45 tracking waves exceeded 500 ms at 567.628 s (first response 551 ms, median 584 ms). Adjacent tracking waves were 333 and 289 ms. An unchanged isolated repeat peaked at 343 and 425 ms respectively. The transient slowdown is unexplained. Keep this as an owner monitoring item. These are per-wave observations including first responses, separate from the sustained warm endpoint gates.
+
 ## Findings and priorities
 
 | Priority | Observation and disposition |

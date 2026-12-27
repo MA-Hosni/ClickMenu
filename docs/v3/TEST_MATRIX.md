@@ -1,5 +1,14 @@
 # Acceptance and regression matrix
 
+M09-B corrective gates are recorded in the [rehearsal](OPERATIONAL_READINESS.md#corrective-rehearsal).
+
+| Scope | Failure the gate must catch |
+|---|---|
+| [Report enforcement](../SECURITY_REVIEW.md) | A new commit, changed extract, line, ID, severity or rule cannot inherit the synthetic documentation exception. |
+| [Server](../../tests/e2e/server-lifecycle.test.mjs) | Premature exit, signal, concurrent restart, timeout, abort, failed launch or listener leak. Exercise real recovery and cashier disable after linking. |
+| [Ingress](../../tests/e2e/ingress.test.mjs) and [meter](../../tests/e2e/load-meter.test.mjs) | Early and late 503 over local TLS, 500, unexpected 409, abort, missing endpoint, single sample, mixed timing, lost completion and persistent traffic. Check each paired settlement outcome and SQL receipts. |
+| [Checkout](../../tests/browser/checkout-recovery.spec.mjs) | Hold the actual table lock until both edits queue. Verify same and different lines, opposing steps, stale first read, completed increments, cancelled queued navigation, foreground restoration, accepted-order debit, recovery and successor ownership. Keep original F2 quantities. |
+
 M09-B adds independent production-build `--capacity`, `--recovery` and `--pressure` invocations of `npm run test:e2e:visit --`. Keep `--commercial` separate. Require measured overlap, endpoint budgets, durable identities, receipts, turnover and outage recovery in the [operational matrix](OPERATIONAL_READINESS.md). Repeat after affected changes. Hosted capacity and physical devices remain owner gates.
 
 See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless specifically covered below. U = node:test deterministic domain tests, P = disposable PostgreSQL 17 real constraints and independent connections, B = isolated Playwright, S = local transport and clock simulation, O = owner/device gate. Apply [approved decisions](DECISIONS.md). Only the existing-tier percentage edit policy awaits review. Test both linked paths and an unlinked V2 control for each applicable financial row.
