@@ -44,6 +44,18 @@ export async function pressure(pool, config) {
     }
     const a = await login("a"),
       b = await login("b")
+    const { isolation } = await import("./report-isolation.mjs")
+    await isolation({
+      readReport,
+      q,
+      block,
+      login,
+      a,
+      b,
+      sessionCookie,
+      sha256,
+      tx,
+    })
     const read = (cookie = b, signal = new AbortController().signal) =>
       readReport(cookie, "127.0.0.1", new URLSearchParams("period=all"), signal)
     const freeze = () => block.query("begin;select pg_advisory_xact_lock(808,15)")
@@ -70,7 +82,9 @@ export async function pressure(pool, config) {
     )
     await assert.rejects(read(invalid), { status: 429 })
     await read(b)
-    await q("update rate_limits set window_start=window_start+120000,count=90 where key like 'report-ip:%'")
+    await q(
+      "update rate_limits set window_start=window_start+120000,count=90 where key like 'report-ip:%'"
+    )
     await assert.rejects(read(a), { status: 429 })
     await q("delete from rate_limits where key like 'report-ip:%'")
     await freeze()
@@ -100,28 +114,49 @@ export async function pressure(pool, config) {
     await release()
     await first
     assert.equal((await q("select from payments where id='pressure'")).rowCount, 1)
+    const keys = [
+      "report-device:" + (await sha256("b")),
+      "report-ip:" + (await sha256("127.0.0.1")),
+    ]
+    await q("update rate_limits set window_start=window_start+120000,count=0 where key=any($1)", [
+      keys,
+    ])
+    const charged = async (expected) => {
+      const { rows } = await q("select count from rate_limits where key=any($1)", [keys])
+      assert.deepEqual(
+        rows.map((row) => row.count),
+        [expected, expected]
+      )
+    }
     await freeze()
     const ctrl = new AbortController()
     const aborted = assert.rejects(read(b, ctrl.signal))
     await observe()
     ctrl.abort()
+    await assert.rejects(read(), { status: 429 })
+    await charged(1)
     await release()
     await aborted
+    await charged(1)
     await block.query("begin;lock table report_barrier in access exclusive mode")
     await assert.rejects(read(), (e) => e.cause?.code === "55P03" || e.code === "55P03")
+    await charged(2)
     await release()
     await read()
     await freeze()
     const before = performance.now()
     await assert.rejects(read(), (e) => e.cause?.code === "57014")
+    await charged(4)
     console.log("M08 statement deadline ms", performance.now() - before)
     await release()
     await read()
     await block.query("begin;select pg_advisory_xact_lock(808,14)")
     await assert.rejects(read(), { status: 429 })
+    await charged(6)
     await release()
     await q("alter view campaigns rename to interrupted_campaigns")
     await assert.rejects(read(), (e) => e.cause?.code === "42P01")
+    await charged(7)
     await q("alter view interrupted_campaigns rename to campaigns")
     await read()
     // Occupy every local checkout, then release only after the admission deadline.
@@ -137,16 +172,22 @@ export async function pressure(pool, config) {
     try {
       await arrived.promise
       const began = performance.now()
-      await assert.rejects(read(), { status: 503 })
+      const checkouts = [read(), read()].map((request) => assert.rejects(request, { status: 503 }))
+      await assert.rejects(read(), { status: 429 })
+      await Promise.all(checkouts)
       console.log("M08 checkout deadline ms", performance.now() - began)
+      assert.equal(globalThis.__clickMenuReportBusy, false)
+      assert.equal(globalThis.__clickMenuReportChecks, 2)
       await assert.rejects(read(), { status: 429 })
     } finally {
       resume.resolve()
       await Promise.all(holders)
     }
     const stop = performance.now() + 3000
-    while (globalThis.__clickMenuReportBusy && performance.now() < stop)
+    while (globalThis.__clickMenuReportChecks && performance.now() < stop)
       await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(globalThis.__clickMenuReportChecks, 0)
+    await charged(8)
     await read()
     await q(
       "update rate_limits set window_start=window_start+120000,count=999 where key like 'report-device:%'"
