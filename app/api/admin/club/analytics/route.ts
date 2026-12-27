@@ -1,19 +1,21 @@
-import { withDatabaseTransaction } from "@/db/transaction"
-import { authorizeStaff } from "@/features/admin/auth/staff"
-import { analytics } from "@/features/admin/operations/analytics"
+import { clientIp } from "@/lib/client-ip"
+import { readReport } from "@/features/admin/operations/report-admission"
 import { jsonResponse, requireSecureTransport } from "@/lib/api-security"
 import { operationError } from "../../operation-error"
 
 export async function GET(request: Request) {
   try {
     requireSecureTransport(request)
-    const result = await withDatabaseTransaction(async (tx) => {
-      const { expiresAt } = await authorizeStaff(tx, request.headers.get("cookie"))
-      const data = await analytics(tx, new URL(request.url).searchParams)
-      return { data, expiresAt }
-    })
+    const result = await readReport(
+      request.headers.get("cookie"),
+      clientIp(request),
+      new URL(request.url).searchParams,
+      request.signal
+    )
     return jsonResponse(result, 200, { "Cache-Control": "private, no-store" })
   } catch (error) {
-    return operationError(error)
+    const response = operationError(error)
+    response.headers.set("Cache-Control", "private, no-store")
+    return response
   }
 }

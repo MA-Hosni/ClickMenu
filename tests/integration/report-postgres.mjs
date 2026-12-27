@@ -118,6 +118,13 @@ export async function checkReport(config) {
         discount: 12000,
       })
     )
+    const cohort = await report("custom&from=2024-03-01&to=2024-03-01")
+    assert.deepEqual(
+      [manual(cohort).issued, manual(cohort).redeemed, manual(cohort).cost],
+      [2, 1, 0]
+    )
+    const usage = await report("custom&from=2024-03-03&to=2024-03-03")
+    assert.deepEqual([manual(usage).issued, manual(usage).uses, manual(usage).cost], [0, 1, 12000])
     const closed = await report(march)
     assert.deepEqual(
       [closed.money.free, closed.money.average, manual(closed).cost, manual(closed).rate],
@@ -158,7 +165,68 @@ export async function checkReport(config) {
       assert.equal(manual(result).issued, 2)
       assert.equal(result.zone, "Europe/Paris")
     }
+    await q("update members set created_at=$1,updated_at=$1 where id='n'", [
+      Date.parse("2024-03-01T00:00Z"),
+    ])
+    const past = await report(period)
+    assert.deepEqual(
+      [
+        past.people.registered,
+        past.people.joined,
+        past.money.linked,
+        past.tiers.reduce((s, t) => s + t.members, 0),
+      ],
+      [2, 0, 0, 2]
+    )
+    assert.equal(past.people.never, 1)
+    assert.equal(past.tiers.find((t) => t.rank === 1)?.members ?? 0, 0)
+    const publication = Date.parse("2024-05-01T09:00Z")
+    const delivered = Date.parse("2024-05-03T09:00Z")
+    await q(
+      `insert into campaigns(id,created_at,revision,name,content,reward,state,zone,due,cutoff)
+      values('may',$1,1,'May lunch','{}','credit','published','Europe/Paris',$2,$1)`,
+      [publication, delivered]
+    )
+    await q(
+      `insert into mail_jobs(id,created_at,member_id,purpose,campaign,due,language,status,attempts,updated_at)
+      values('may-job',$1,'n','campaign','may',$2,'fr','sent',2,$2)`,
+      [publication, delivered]
+    )
+    const {
+      rows: [gift],
+    } = await q(
+      "select issue_gift('n','credit','campaign','may','2024-05-03T09:00Z','Europe/Paris') id"
+    )
+    await q(
+      sale("may-lunch", 23200, "2024-05-04T10:00Z", {
+        member: "n",
+        award: gift.id,
+        discount: 15000,
+        zone: "Europe/Paris",
+      })
+    )
+    const published = await report("custom&from=2024-05-01&to=2024-05-01")
+    const [campaign] = published.campaigns
+    assert.deepEqual(
+      [
+        campaign.audience,
+        campaign.accepted,
+        campaign.attempts,
+        campaign.issued,
+        campaign.redeemed,
+        campaign.cost,
+        published.money.discount,
+      ],
+      [1, 1, 2, 1, 1, 15000, 0]
+    )
+    const spent = await report("custom&from=2024-05-04&to=2024-05-04")
+    assert.deepEqual(
+      [spent.campaigns.length, spent.money.discount, spent.money.linked],
+      [0, 15000, 8200]
+    )
+    assert.equal((await report(period)).people.never, 0)
     console.log("PASS DST 23/25 hour days")
+    await (await import("./report-admission.mjs")).pressure(pool, config)
     console.log(
       "PASS empty, leap midnight, concurrent payment, restorations, expiry, History and compensation"
     )
