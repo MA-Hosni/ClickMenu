@@ -133,9 +133,9 @@ const labels = {
   when: ["Start at", "Début", "وقت البدء"],
   review: ["Review and send", "Vérifier et envoyer", "مراجعة وإرسال"],
   timing: [
-    "Confirmation fixes the audience. Send now queues the campaign. Delivery requires a running worker. Campaigns and tests share up to 25 attempts per 24 hours, so delivery can take several days.",
-    "La confirmation fixe la liste des destinataires. « Envoyer maintenant » met la campagne en attente. Le service d’envoi doit être actif. Les campagnes et les tests se partagent un maximum de 25 tentatives par tranche de 24 heures. L’envoi peut prendre plusieurs jours.",
-    "تُعتمد قائمة المستلمين عند التأكيد. يضيف «إرسال الآن» الحملة إلى قائمة الانتظار. يتطلّب الإرسال تشغيل خدمة البريد. تتشارك الحملات والاختبارات حدًّا أقصى يبلغ 25 محاولة كل 24 ساعة، لذا قد يستغرق الإرسال عدة أيام.",
+    "Confirmation fixes the audience. Send now queues the campaign. Delivery requires a running worker. Campaigns and tests share up to 25 attempts. The allowance resets 24 hours after the first slot is reserved. Delivery can take several days.",
+    "La confirmation fixe la liste des destinataires. « Envoyer maintenant » met la campagne en attente. Le service d’envoi doit être actif. Les campagnes et les tests se partagent un maximum de 25 tentatives. Le quota se renouvelle 24 heures après la réservation du premier envoi. L’envoi peut prendre plusieurs jours.",
+    "تُعتمد قائمة المستلمين عند التأكيد. يضيف «إرسال الآن» الحملة إلى قائمة الانتظار. يتطلّب الإرسال تشغيل خدمة البريد. تتشارك الحملات والاختبارات حدًّا أقصى يبلغ 25 محاولة. تتجدد الحصة بعد 24 ساعة من حجز أول إرسال. قد يستغرق الإرسال عدة أيام.",
   ],
   testHint: [
     "Tests use a sample name and never issue rewards.",
