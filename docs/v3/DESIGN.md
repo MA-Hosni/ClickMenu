@@ -107,3 +107,9 @@ Use the six local navigation choices inside the shared admin layout. Start on Se
 ## M07 campaign experience
 
 Use Club → Campaigns. Choose a blank draft or a holiday invitation, an audience and optional artwork and reward. Switch EN, FR and AR independently of the administrator locale. The sandboxed preview uses sample names, inline data and the same escaped email structure as delivery. Real artwork uses a content ID. Review values, validity and estimated audience before confirmation. Scheduled means a local start boundary. Ready means eligible for a later worker. Accepted means SMTP acceptance only. Check the actual inbox separately with images off, long names and Arabic content. On small displays the preview follows the fields. Physical phone, assistive technology and mail-client acceptance remain owner checks.
+
+## M08 Club Overview
+
+Show linked collections first, then trends, restaurant reconciliation, retention, tiers, stamps, grants and campaigns. Provide named section jumps, keyboard chart controls and tabular values. Keep current membership distinct from period results across English, French and RTL Arabic. See [reporting](REPORTING.md) for empty values and time labels.
+
+Show the signed absolute difference alongside the baseline. Explicitly distinguish current membership from past activity. Use inclusive date ranges on chart inspection and in the table. Keep six Club tabs in balanced rows on narrow screens and give French labels a wider two-column layout on the smallest phones. Preserve section focus and safe-area clearance.

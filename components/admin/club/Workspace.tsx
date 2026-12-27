@@ -9,6 +9,7 @@ import type { Query } from "./view"
 import { Button } from "@/components/ui/button"
 import ClubSettings from "./ClubSettings"
 import Campaigns from "./Campaigns"
+import Overview from "./Overview"
 import { Editors } from "./Editors"
 import { Directory, Profile, History } from "./Customers"
 import s from "./workspace.module.css"
@@ -47,6 +48,7 @@ function ClubAdmin() {
     return true
   }
   useEffect(() => {
+    if (query.section === "overview") return
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
     fetch("/api/admin/club", {
@@ -219,7 +221,9 @@ function ClubAdmin() {
             {links(["summary", "visits", "history", "gift", "birthday", "mail"], query.member)}
           </>
         )}
-        {area === "campaigns" && data ? (
+        {area === "overview" ? (
+          <Overview language={uiLanguage} expire={expire} />
+        ) : area === "campaigns" && data ? (
           <Campaigns data={data} dirty={dirty} pendingRef={pending} unresolvedRef={unresolvedRef} expire={()=>expire(true)} />
         ) : (
           <>
@@ -257,21 +261,6 @@ function ClubAdmin() {
                   if (form) dirty.current.add(form)
                 }}
               >
-                {area === "overview" && (
-                  <>
-                    <h2>
-                      {w("total")} · {data.config.total}
-                    </h2>
-                    <p>
-                      {w("stamp")} ·{" "}
-                      {data.offers.find((v) => v.id === data.config.reward && v.enabled)?.labels?.[
-                        uiLanguage
-                      ] ?? w("off")}{" "}
-                      {data.config.goal}
-                    </p>
-                    {links(["customers", "loyalty", "rewards"])}
-                  </>
-                )}
                 {query.section === "customers" && <Directory data={data} {...view} />}
                 {query.member && <Profile data={data} {...view} />}
                 {query.section === "history" && <History data={data} {...view} />}

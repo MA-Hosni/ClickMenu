@@ -432,6 +432,9 @@ try {
       await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");
       await rehearse(database);
     }
+    await admin.query("CREATE DATABASE reporting_test TEMPLATE template0");
+    const { checkReport } = await import("./report-postgres.mjs");
+    await checkReport(connection("reporting_test"));
     await admin.query("CREATE DATABASE admin_test TEMPLATE template0");
     const { testAdmin } = await import("./admin-foundations.mjs");
     await testAdmin(connection("admin_test"), join(root, "chrome"));

@@ -234,6 +234,8 @@ export async function withDatabaseTransaction<Result>(
 }
 
 export async function closePostgresTransactionPool(): Promise<void> {
+  // The runner captures its pool. A subsequent checkout must use the new pool.
+  runPostgresTransaction = undefined;
   const globals = globalThis as TransactionGlobals;
   await closePool({
     get pool() { return globals.__clickMenuPostgresTransactionPool; },

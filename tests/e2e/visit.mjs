@@ -75,6 +75,13 @@ export async function visit({
   }
   let customer = await open()
   const staff = await open(true)
+  async function checkOverview(tender,discount) {
+    const res=await staff.request.get(baseURL+"/api/admin/club/analytics?period=all",{headers:{"X-ClickMenu-Report":"1"}})
+    assert.equal(res.status(),200)
+    const {data}=await res.json()
+    assert.deepEqual([data.money.gross,data.money.tender,data.money.discount],[23200,tender,discount])
+    console.log("PASS M08 History reconciliation",tender,discount)
+  }
   await realtime?.monitor(staff)
   const go = async (page, url) => {
     await page.goto(url, { waitUntil: "domcontentloaded" })
@@ -419,6 +426,10 @@ export async function visit({
     await staff.locator("[data-visit]").click()
     await expect(dialog(staff)).toContainText(campaignIssued ? "Offer" : process.argv.some(flag=>["--remove","--unpaid"].includes(flag)) ? "23.200" : ["--direct", "--voucher", "--later","--mutate"].some(flag => process.argv.includes(flag)) ? "Gift" : "Birthday gift")
     await shot(staff,"reward-history")
+    if (!third && !process.argv.some(k=>["--mutate","--unpaid","--cycle"].includes(k))) {
+      const cost=process.argv.includes("--remove")?0:process.argv.includes("--voucher")?23200:process.argv.includes("--direct")?3480:process.argv.includes("--later")?4200:6800
+      await checkOverview(23200-cost,cost)
+    }
     if(campaignIssued)assert.equal((await pool.query("select from visit_settlements s join issued_rewards r on r.id=s.award where r.origin='campaign' and r.reward<>'c' and live_award(r.id)='spent'")).rowCount,1)
     if(process.argv.includes("--admin-issued")){
       await go(staff,"/admin/club")
@@ -473,6 +484,7 @@ export async function visit({
   assert.ok((await record.getAttribute("data-visit")) === original)
   await expect(record.locator("bdi").first()).toHaveText("5")
   await shot(staff, "13-history")
+  await checkOverview(23200,0)
   await record.click()
   await expect(dialog(staff)).toContainText("Olives")
   const receipt = async () => {

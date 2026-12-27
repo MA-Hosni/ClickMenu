@@ -163,3 +163,7 @@ Append [20261226210212_communications](../../drizzle/20261226210212_communicatio
 Campaigns reference immutable reward versions and private campaign_media. Jobs add a campaign FK, unique campaign/member pair, due time, priority, lease token and partial queue index. A job doubles as the frozen recipient record. Existing member and challenge constraints remain distinct. Issued campaign rewards use the campaign ID as source in the original per-member origin uniqueness constraint. No bulk member list, SMTP body, attachment bytes or provider response is added to receipts. Existing tier and stamp intents remain eligible for review before activation. Pre-upgrade manual gifts and birthday notices are not mass backfilled.
 
 Campaign artwork uses the separate campaigns/ object prefix. Only validated still images up to 3,000,000 bytes enter decoding. Re-encode JPEG up to 1200 pixels per side and 900,000 bytes. A draft or published reference protects the ready object. The worker marks up to three unreferenced rows older than 24 hours retiring under lock, rechecks references and retries failed deletes. Missing storage falls back to readable copy. Never run a blanket bucket cleanup.
+
+## M08 reporting reads
+
+[Reporting](REPORTING.md) reuses the eight-migration ledger and existing indexes. Closure evidence, compensation entries and campaign recipient records remain authoritative. No rollup table, backfill or migration is required.

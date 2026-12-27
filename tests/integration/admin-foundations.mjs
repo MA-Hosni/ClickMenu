@@ -338,6 +338,7 @@ export async function testAdmin(config, profile) {
     const checkExpiredReset = await checkOwnership(query, d, profile, await signIn("Counter", next), config)
     const { checkAdministration } = await import("./club-admin.mjs")
     await checkAdministration(query,d)
+    if (process.env.M08_BENCH === "1") await (await import("./report-benchmark.mjs")).benchmark()
     await query("UPDATE sessions SET created_at=created_at-43200000")
     await checkExpiredReset()
     assert.equal((await call("grant", d, grant)).status, 401)
