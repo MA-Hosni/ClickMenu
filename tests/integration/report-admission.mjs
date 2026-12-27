@@ -21,10 +21,18 @@ export async function pressure(pool, config) {
   const block = await pool.connect()
   const q = (s, a) => pool.query(s, a)
   try {
-    // A test-only view blocks report planning without locking the tables used by settlement triggers.
-    await q(
-      "alter table campaigns rename to published_campaigns; create table report_barrier (id int); create view campaigns as select c.* from published_campaigns c left join report_barrier on true"
-    )
+    // Only the test function suspends lock_timeout. The caller retains both
+    // production deadlines, including the lock limit on report_barrier.
+    await q(`alter table campaigns rename to published_campaigns;
+ create table report_barrier (id int);
+ create function await_report_key() returns boolean language plpgsql volatile
+ set lock_timeout = '0' as $$
+ begin
+ perform pg_advisory_xact_lock(808,15);
+ return false;
+ end $$;
+ create view campaigns as select c.* from published_campaigns c left join report_barrier on true
+ union all select (null::published_campaigns).* where await_report_key()`)
     await q("insert into admin_credentials(id,password_hash) values(1,'fixture')")
     async function login(id) {
       const token = randomBytes(32).toString("hex")
@@ -38,8 +46,7 @@ export async function pressure(pool, config) {
       b = await login("b")
     const read = (cookie = b, signal = new AbortController().signal) =>
       readReport(cookie, "127.0.0.1", new URLSearchParams("period=all"), signal)
-    const freeze = async () =>
-      block.query("begin;lock table report_barrier in access exclusive mode")
+    const freeze = () => block.query("begin;select pg_advisory_xact_lock(808,15)")
     const release = () => block.query("rollback")
     const observe = async () => {
       const stop = performance.now() + 3000
@@ -47,7 +54,7 @@ export async function pressure(pool, config) {
         if (
           (
             await q(
-              "select from pg_locks where relation='report_barrier'::regclass and not granted"
+              "select from pg_locks where locktype='advisory' and classid=808 and objid=15 and not granted"
             )
           ).rowCount
         )
@@ -56,10 +63,22 @@ export async function pressure(pool, config) {
       assert.fail("expected a blocked report")
     }
     await assert.rejects(read(null), { status: 401 })
+    const invalid = sessionCookie(randomBytes(32).toString("hex"), true)
+    await assert.rejects(read(invalid), { status: 401 })
+    await q(
+      "update rate_limits set window_start=window_start+120000,count=90 where key like 'report-%'"
+    )
+    await assert.rejects(read(invalid), { status: 429 })
+    await read(b)
+    await q("update rate_limits set window_start=window_start+120000,count=90 where key like 'report-ip:%'")
+    await assert.rejects(read(a), { status: 429 })
+    await q("delete from rate_limits where key like 'report-ip:%'")
     await freeze()
     const first = assert.rejects(read(a), { status: 401 })
     first.catch(() => {})
     await observe()
+    // Simulate settlement scheduling that outlasts the production lock deadline.
+    await q("select pg_sleep(0.85)")
     const burst = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => read(i % 2 ? a : b)))
     assert.ok(burst.every((v) => v.status === "rejected" && v.reason.status === 429))
     const start = performance.now()
@@ -88,29 +107,15 @@ export async function pressure(pool, config) {
     ctrl.abort()
     await release()
     await aborted
-    await freeze()
+    await block.query("begin;lock table report_barrier in access exclusive mode")
     await assert.rejects(read(), (e) => e.cause?.code === "55P03" || e.code === "55P03")
     await release()
     await read()
-    // Exercise the actual statement deadline. Only this disposable view waits
-    // for the test advisory key. Disable lock_timeout inside that function so the
-    // statement deadline, rather than the separate lock deadline, interrupts it.
-    await q(`create function await_report_key() returns boolean language plpgsql volatile as $$
- begin
- perform set_config('lock_timeout','0',true);
- perform pg_advisory_xact_lock(808,15);
- return true;
- end $$;
- create or replace view campaigns as select c.* from published_campaigns c left join report_barrier on true
- union all select (null::published_campaigns).* where await_report_key()`)
-    await block.query("begin;select pg_advisory_xact_lock(808,15)")
+    await freeze()
     const before = performance.now()
     await assert.rejects(read(), (e) => e.cause?.code === "57014")
     console.log("M08 statement deadline ms", performance.now() - before)
     await release()
-    await q(
-      "create or replace view campaigns as select c.* from published_campaigns c left join report_barrier on true"
-    )
     await read()
     await block.query("begin;select pg_advisory_xact_lock(808,14)")
     await assert.rejects(read(), { status: 429 })

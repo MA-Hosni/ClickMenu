@@ -72,15 +72,18 @@ export async function readReport(
     const admission = await transaction(
       signal,
       async (tx) => {
-        const ipWait = await charge(tx, "report-ip:" + (await sha256(ip)), 90)
-        if (ipWait) return { wait: ipWait }
+        const address = await sha256(ip)
         let staff
         try {
           staff = await authorizeStaff(tx, cookie)
         } catch (error) {
-          if (error instanceof ApiError && error.status === 401) return { error }
-          throw error
+          if (!(error instanceof ApiError && error.status === 401)) throw error
+          // Failed sessions must not spend the restaurant's authenticated allowance.
+          const wait = await charge(tx, "report-invalid:" + address, 90)
+          return wait ? { wait } : { error }
         }
+        const ipWait = await charge(tx, "report-ip:" + address, 90)
+        if (ipWait) return { wait: ipWait }
         const wait = await charge(tx, "report-device:" + (await sha256(staff.deviceId)), 30)
         return { wait, staff }
       },
