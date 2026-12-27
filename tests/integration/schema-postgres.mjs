@@ -99,7 +99,8 @@ async function rehearse(database) {
     assert.match(directories[4] ?? "", /^\d{14}_rewards$/);
     assert.equal(directories[5],"20261226104952_reward_targets");
     assert.equal(directories[6],"20261226153705_club_administration");
-    assert.equal(directories.length,7);
+    assert.equal(directories[7],"20261226210212_communications");
+    assert.equal(directories.length,8);
     assert.deepEqual(directories.slice(0,4), ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members", "20261225184611_settlement_loyalty"]);
     assert.match(directories[3], /^\d{14}_settlement_loyalty$/);
     if (database === "incompatible") {
@@ -166,7 +167,7 @@ async function rehearse(database) {
       await scalar(
         "SELECT count(*)::int AS value FROM pg_tables WHERE schemaname='public'"
       ),
-      database === "upgrade" ? 28 : 51
+      database === "upgrade" ? 28 : 53
     );
     const bindings = (await query(`SELECT proname, count(*)::int AS n, bool_and(tgenabled='O') enabled,
       bool_and(tgdeferrable AND tginitdeferred) deferred FROM pg_trigger JOIN pg_proc ON pg_proc.oid=tgfoid
@@ -181,7 +182,9 @@ async function rehearse(database) {
         { proname:"pin_reward_target", n:1, enabled:true, deferred:false },
         { proname:"pin_visit_policy", n:1, enabled:true, deferred:false },
         { proname:"preserve_history", n:31, enabled:true, deferred:false },
+        { proname:"protect_campaign", n:1, enabled:true, deferred:false },
         { proname:"prove_settlement", n:2, enabled:true, deferred:true },
+        { proname:"queue_club_mail", n:2, enabled:true, deferred:false },
         { proname:"release_reward", n:3, enabled:true, deferred:false },
         { proname:"retire_reward_target", n:1, enabled:true, deferred:false },
         { proname:"validate_schedule", n:1, enabled:true, deferred:false },
@@ -300,8 +303,21 @@ async function rehearse(database) {
       assert.throws(()=>cli(database),/migrate failed/);
       assert.equal(await scalar("SELECT count(*)::int AS value FROM information_schema.columns WHERE table_name='club_settings' AND column_name='brand'"),0);
       await query("ALTER TABLE tier_versions RENAME COLUMN presentation TO failed_presentation");
+      cpSync(join("drizzle",directories[6]),join(root,"v2",directories[6]),{recursive:true});
+      await migrate(db,{...config,migrationsFolder:join(root,"v2")});
+      await query("INSERT INTO mail_jobs(id,member_id,purpose,language,status,attempts,created_at,updated_at) VALUES('upgrade-pending','prior','welcome','en','queued',0,1,1) ON CONFLICT DO NOTHING");
+      const pending = await scalar("SELECT count(*)::int AS value FROM mail_jobs WHERE status='queued'");
+      assert.ok(pending>0);
+      await query("ALTER TABLE mail_jobs ADD COLUMN lease text");
+      assert.throws(()=>cli(database),/migrate failed/);
+      assert.equal(await scalar("SELECT to_regclass('campaigns') AS value"),null);
+      await query("ALTER TABLE mail_jobs RENAME COLUMN lease TO failed_lease");
       cli(database);
       cli(database);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM mail_jobs WHERE status='queued'"),pending);
+      await query("ALTER TABLE issued_rewards DISABLE TRIGGER notify_gift");
+      assert.throws(()=>cli(database),/target refused/);
+      await query("ALTER TABLE issued_rewards ENABLE TRIGGER notify_gift");
       assert.deepEqual(await snapshot(), before);
       assert.equal(await scalar("SELECT count(*)::int AS value FROM members WHERE id='prior'"), 1);
       assert.equal(await scalar("SELECT count(*)::int AS value FROM visit_members"), 1);

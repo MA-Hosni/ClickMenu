@@ -10,11 +10,18 @@ import { charge } from "../members/limits"
 import { OTP_LIFETIME } from "../members/security"
 import { sender } from "./smtp"
 import { template } from "./templates"
+import {block} from "./budget"
+import {clubLink} from "./campaign"
+import {clubSettings} from "../../db/schema"
 
 export const deliverOtp: DeliverOtp = async ({ email, language, purpose }) => {
   const send = sender()
   const render = template(purpose, language, await readPublicRestaurantName())
-  return async code => (await send(email, render(code))) === "sent" ? "sent" : "failed"
+  return async code => {
+    const outcome=await send(email,render(code))
+    if(outcome==="blocked")await withDatabaseTransaction(block)
+    return outcome==="sent"?"sent":"failed"
+  }
 }
 
 // Claim one committed event. Only this invocation can retry an explicit 4xx.
@@ -31,7 +38,8 @@ export async function welcome(memberId?: string) {
       .orderBy(mailJobs.createdAt, mailJobs.id).limit(1).for("update", { of: mailJobs, skipLocked: true })
     if (!row) return
     const email = emailIdentity(row.email).email
-    const letter = template("welcome", row.language, brand, row.name)()
+    const [club]=await tx.select({brand:clubSettings.brand}).from(clubSettings).limit(1)
+    const letter = template("welcome", row.language, club?.brand||brand, row.name,clubLink(process.env.SITE_URL))()
     const claimedAt = Date.now()
     if (!await charge(tx, "welcome", "smtp", claimedAt)) return
     await tx.update(mailJobs).set({ status: "sending", attempts: 1, updatedAt: claimedAt })
@@ -45,6 +53,7 @@ export async function welcome(memberId?: string) {
     if (Date.now() >= claimedAt + OTP_LIFETIME) break
     const result = await send(job.email, job.letter)
     const retry = result === "transient" && attempt === 1
+    if(result==="blocked")await withDatabaseTransaction(block)
     if (retry) await delay(1000)
     claimedAt = Date.now()
     const [updated] = await withDatabaseTransaction(tx => tx.update(mailJobs).set({
@@ -54,6 +63,11 @@ export async function welcome(memberId?: string) {
     }).where(and(eq(mailJobs.id, job.id), eq(mailJobs.status, "sending"), eq(mailJobs.attempts, attempt)))
       .returning({ id: mailJobs.id }))
     if (!updated || !retry) break
+    if(!await withDatabaseTransaction(tx=>charge(tx,"welcome","smtp",Date.now()))) {
+      await withDatabaseTransaction(tx=>tx.update(mailJobs).set({status:"failed",failure:"delivery",attempts:1})
+        .where(and(eq(mailJobs.id,job.id),eq(mailJobs.status,"sending"),eq(mailJobs.attempts,2))))
+      break
+    }
   }
   return true
 }

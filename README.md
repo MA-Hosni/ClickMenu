@@ -62,3 +62,7 @@ Customer routes are `/`, `/menu`, `/t/[token]`, and `/track/[orderId]`. Only `/t
 ## Deployment
 
 Build with `npm run build` and serve the result with `npm run start` in a supported Node.js 26 environment (`.nvmrc` and the package engine specify 26 / `>=26 <27`). Configure PostgreSQL, server-only recovery keys, and private S3-compatible object storage for image workflows. Apply reviewed migrations and provision the administrator through the CLI. The hosted deployment uses Vercel. Apply and verify Neon migrations separately from the application build. See [deployment and operations](docs/DEPLOYMENT_AND_RUNBOOK.md).
+
+### Club communications
+
+The Club workspace includes private campaign drafts, audience estimates, email previews and protected queued delivery. Production notifications and marketing require separate [owner activation](docs/DEPLOYMENT_AND_RUNBOOK.md#m07-communications). See [M07 architecture](docs/v3/ARCHITECTURE.md#m07-delivery-and-campaigns) and [local verification](docs/v3/TEST_MATRIX.md#m07-local-verification).

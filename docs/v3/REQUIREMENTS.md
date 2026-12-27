@@ -53,3 +53,7 @@ An accepted order protects its selection through expiry and logout. A cashier ma
 ## M06 operating boundaries
 
 D9 keeps six destinations under Club. Settings remains the entry point for existing QR links. Customer profiles own personal overrides, audited civil-date corrections, individual gifts and the replacement of an unusable retired gift. Rewards owns definitions, the global birthday window and issuance history. Loyalty owns stamp qualification and tier schedules. D5 allows setting a new rank's initial percentage. Changing an existing rate still needs an owner decision. D6 compensates financial reversals through the existing ledger. No independent manual spend, stamp balance or rank edit is defined.
+
+## M07 delivery boundary
+
+R13 uses one editor for announcements, invitations, targeted offers and optional versioned gifts. Publication fixes membership before any later schedule. A recipient claim starts gift validity, even if the email subsequently fails. Membership verification alone grants no marketing permission. Keep delivery off pending the [D8 release checks](DECISIONS.md) and [owner runbook](../DEPLOYMENT_AND_RUNBOOK.md#m07-communications). D5 rate editing remains deferred. M08 owns comprehensive reconciliation and M09 owns release readiness.

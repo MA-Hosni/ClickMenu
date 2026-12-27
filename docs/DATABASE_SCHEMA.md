@@ -152,3 +152,7 @@ Compare the ledger with the known release's migration history. Review scheduled 
 ## M06 Club administration
 
 The [seventh increment](../drizzle/20261226153705_club_administration/migration.sql) adds three optional fields to existing tables. See [CRM definitions and audit semantics](v3/DATABASE.md#m06-administration). No receipt, loyalty entry, open visit, issued award or previous SQL file changes. Read the [cutover](DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration) before deployment.
+
+## M07 operational data
+
+[Migration eight](v3/DATABASE.md#m07-communications) adds campaigns, private artwork metadata, recipient uniqueness, queue leases and due-job indexing. The existing payout, loyalty, notice and reward evidence remains authoritative. Review [release and rollback](DEPLOYMENT_AND_RUNBOOK.md#m07-communications) before rollout.

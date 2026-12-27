@@ -1,4 +1,20 @@
-# Start here | ClickMenu V3-M06
+# Start here | ClickMenu V3-M07
+
+M06 merged at df65afa207c467bd81d56de39491786b78576005. Its migration is installed per owner. Work continues on feat/v3-m07-communications-campaigns from synchronized main. Earlier M06 instructions below are historical.
+
+M07-A adds [bounded notification delivery](ARCHITECTURE.md#m07-delivery-and-campaigns). M07-B adds the protected campaign editor, frozen recipients, private artwork, tests, scheduling and results. [Migration eight](DATABASE.md#m07-communications) is local only. Keep notifications, marketing and the new schedule off. Check [operating limits](../DEPLOYMENT_AND_RUNBOOK.md#m07-communications) and [verification](TEST_MATRIX.md#m07-local-verification). D5 remains deferred. M08 and M09 are separate.
+
+After Stage 1 use the delivery report for draft links, evidence and exact head. On explicit continuation inspect both draft heads, CI, Vercel, all five security reports, mandatory enforcement, native comparison and reviewer findings. Compare against the owner baseline of 45 Semgrep, 15 Advanced, eight dependency, zero secret findings and zero mandatory blockers. Reproduce material findings, correct on this branch and stop after one initial inspection on any new publication. Owner alone merges.
+
+## M07 Stage 2 review of b9c471a
+
+[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/52013793266) passed both jobs. GitLab [branch](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250680277) and [MR](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250683242) passed. Vercel ignored the deployment. No Duo review or MR discussions appeared. See [security dispositions](../SECURITY_REVIEW.md#m07-review-of-b9c471a).
+
+[CodeRabbit](https://github.com/MA-Hosni/ClickMenu/pull/99#pullrequestreview-6517337703) identified four reproducible inline failures and a disabled-mail cleanup gap. Club now guards uncertain commands until the original key resolves. Birthday paging locks only selected rows. Refused connections can retry and stalled artwork falls back after three seconds. Authorized maintenance also cleans abandoned artwork with delivery disabled. The runbook separates login and campaign smoke checks, documents mandatory maintenance for Send now and describes manual pre-claim exclusions. No automatic opt-out list. Keep marketing disabled.
+
+Local corrective verification passed TypeScript, lint, 685 unit tests, 16 focused tests, audit, production build, disposable schema and Club campaign E2E. Browser evidence precedes a ref-only rename and equivalent storage cleanup simplification. Schema includes post-freeze exclusion, OTP protection, uncertain SMTP and grant checks. Windows skips interactive Linux CLI. Retain Stage 1 evidence for unrelated journeys. Next inspect the corrective head on both drafts and repeat report comparison before owner acceptance.
+
+## Historical M06 notes
 
 ## M06 Stage 2 review of 8768e03
 

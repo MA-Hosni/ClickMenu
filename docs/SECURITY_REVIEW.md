@@ -1,3 +1,9 @@
+# M07 review of b9c471a
+
+The [GitLab MR comparison](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/99/reports/security-scan) adds three Medium findings. Both Semgrep reports contain the same 48 IDs and severities. In features/communications/campaign.ts the control character class at line 31 scans at most 4,000 characters. The anchored local minute pattern at line 78 has only fixed widths. Neither permits variable nested backtracking. The selector in tests/e2e/campaigns.mjs:161 interpolated only constant EN, FR and AR codes. It now uses literal patterns. All three are false positives for denial of service.
+
+Advanced SAST (15) and dependency scanning (eight, two High and six Medium) match prior downloaded IDs and severities. High findings remain on uri-js 4.4.1 and open 8.4.2. Both secret jobs reported zero. Mandatory enforcement replay passed both pipelines with zero blockers. No exceptions changed.
+
 # M06 review of 4a6527b
 
 [MR pipeline 3250091928](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250091928) and [branch pipeline 3250091172](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250091172) produced the same 45 Semgrep IDs (8 High, 36 Medium, 1 Low). Both ran 177 rules on 461 files with no reported rule timeouts. Both repository secret scans and the inherited secret scan returned zero findings.

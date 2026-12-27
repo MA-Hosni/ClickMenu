@@ -250,7 +250,7 @@ export function createMemberAuth(options: Options = {}) {
       await tx.execute(sql`DELETE FROM member_sessions WHERE token_digest IN
         (SELECT token_digest FROM member_sessions WHERE expires_at <= ${now}
          ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED)`)
-      await tx.execute(sql`UPDATE mail_jobs SET status='failed', failure='interrupted', updated_at=${now}
+      await tx.execute(sql`UPDATE mail_jobs SET status='failed', failure='interrupted', lease=null, updated_at=${now}
         WHERE id IN (SELECT id FROM mail_jobs WHERE status='sending' AND updated_at <= ${now - OTP_LIFETIME}
           ORDER BY updated_at LIMIT 100 FOR UPDATE SKIP LOCKED)`)
     })

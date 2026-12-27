@@ -104,3 +104,9 @@ These are not Vercel inputs. OS values are inherited when present. Runner values
 ## Unused inputs
 
 No startup authorization variables remain. NEXT_PUBLIC_SENTRY_DSN is unused. The build publishes only the validated public DSN and release. Neon Realtime variables have no consumer. Ably is the optional transport and polling remains available. Staff use `clickmenu:restaurant:<namespace>:staff` across trusted runtimes with the same Ably app and database. Assign independent namespaces and scoped credentials to independent databases. Never expose commercial credentials to untrusted previews or QA. See [the cutover procedure](DEPLOYMENT_AND_RUNBOOK.md#staff-realtime-cutover).
+
+## M07 mail switches
+
+Keep CLUB_NOTIFICATIONS and CLUB_MARKETING unset. Only the literal values `enabled` and `approved` respectively opt the Vercel Production worker into Club notifications and marketing. Marketing also requires notifications. These flags do not turn on membership, the schedule or the M01 Gmail transport. Leave capture unset on hosted deployments. In local development or tests only, CLUB_SMTP_CAPTURE_PORT selects loopback instead of Gmail. Never combine it with deployment metadata. Use SITE_URL for the welcome link and as a fallback for the saved public URL. Only a credential-free HTTPS origin contributes to the /club link.
+
+CRON_SECRET also authenticates the separate GET /api/maintenance/communications. Follow [the release checklist](DEPLOYMENT_AND_RUNBOOK.md#m07-communications) before adding a schedule.

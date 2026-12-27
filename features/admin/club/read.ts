@@ -211,7 +211,10 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
     section === "mail"
       ? (
           await tx.execute<{ created_at: string; purpose: string; status: string }>(
-            sql`select created_at,purpose,case when failure='interrupted' then 'uncertain' else status end status from mail_jobs where member_id=${who} order by created_at desc,id limit 21 offset ${offset}`
+            sql`select created_at,case when purpose='gift' then 'giftNotice' else purpose end purpose,case
+              when status='queued' and attempts>0 then 'retrying'
+              when status='queued' and due>floor(extract(epoch from statement_timestamp())*1000) then 'planned'
+              when failure='interrupted' then 'uncertain' else status end status from mail_jobs where member_id=${who} order by created_at desc,id limit 21 offset ${offset}`
           )
         ).rows
       : []
@@ -276,7 +279,7 @@ export function readClub(cookie: string | null, b: Input) {
         sql`select rank,bps,threshold,presentation from tier_versions where policy=(select policy from club_settings) order by rank`
       )
     ).rows
-    const offers = ["history", "loyalty", "birthday", "rewards", "gift", "overview"].includes(section)
+    const offers = ["history", "loyalty", "birthday", "rewards", "gift", "overview", "campaigns"].includes(section)
       ? (
           await tx.execute<Offer>(sql`with versions as (select v.*,d.enabled,coalesce(x.retired,v.target is not null) retired,
  row_number() over(partition by v.definition order by v.version desc)=1 as latest

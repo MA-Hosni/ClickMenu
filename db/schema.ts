@@ -855,13 +855,26 @@ export const memberSessions = pgTable("member_sessions", {
   rule("member_session_valid", "token_digest ~ '^[0-9a-f]{64}$' AND expires_at > created_at AND (revoked_at IS NULL OR revoked_at >= created_at)"),
 ]);
 
+export const campaignMedia = pgTable("campaign_media", {
+  ...record(), ready: boolean("ready").notNull().default(false), retiring: boolean("retiring").notNull().default(false),
+});
+export const campaigns = pgTable("campaigns", {
+  ...record(), revision: integer("revision").notNull(), name: required("name"), content: jsonb("content").notNull(),
+  artwork: text("artwork").references(()=>campaignMedia.id), reward: text("reward").references(()=>rewardVersions.id),
+  state: required("state"), zone: required("zone"), due: ms("due"), cutoff: ms("cutoff"),
+}, t => [
+  index("campaign_directory").on(t.createdAt,t.id),
+  rule("campaign_state", "revision>0 AND state IN ('draft','published','paused','canceled') AND ((state='draft' AND due IS NULL AND cutoff IS NULL) OR (state<>'draft' AND due IS NOT NULL AND cutoff IS NOT NULL AND due>=cutoff))"),
+]);
 export const mailJobs = pgTable("mail_jobs", {
   ...record(),
   memberId: text("member_id").references(() => members.id),
   challengeId: text("challenge_id").references(() => memberChallenges.id).unique(),
-  purpose: required("purpose").$type<ChallengePurpose | "welcome" | "tier" | "stamp">(),
+  purpose: required("purpose").$type<ChallengePurpose | "welcome" | "tier" | "stamp" | "gift" | "birthday" | "campaign">(),
+  campaign: text("campaign").references(()=>campaigns.id),
+  due: amount("due").default(0), lease: text("lease"), priority: integer("priority").notNull().default(1),
   language: required("language").$type<MemberLanguage>(),
-  status: required("status").$type<"queued" | "sending" | "sent" | "failed">(),
+  status: required("status").$type<"queued" | "sending" | "sent" | "failed" | "skipped" | "canceled">(),
   attempts: integer("attempts").notNull(),
   updatedAt: amount("updated_at"),
   failure: text("failure").$type<"delivery" | "interrupted">(),
@@ -869,10 +882,13 @@ export const mailJobs = pgTable("mail_jobs", {
   uniqueIndex("mail_welcome_once").on(t.memberId).where(sql`${t.purpose} = 'welcome'`),
   index("mail_member_history").on(t.memberId, t.createdAt),
   index("mail_sending").on(t.updatedAt).where(sql`${t.status} = 'sending'`),
-  rule("mail_recipient", "(purpose IN ('welcome','tier','stamp') AND member_id IS NOT NULL AND challenge_id IS NULL) OR " +
+  unique("campaign_member_once").on(t.campaign,t.memberId),
+  index("mail_due").on(t.priority,t.due,t.id).where(sql`${t.status} = 'queued'`),
+  rule("mail_campaign", "(purpose='campaign')=(campaign IS NOT NULL) AND attempts>=0 AND (lease IS NULL OR status='sending')"),
+  rule("mail_recipient", "(purpose IN ('welcome','tier','stamp','gift','birthday','campaign') AND member_id IS NOT NULL AND challenge_id IS NULL) OR " +
     "(purpose IN ('register','login') AND challenge_id IS NOT NULL AND status <> 'queued')"),
   rule("mail_delivery", "language IN ('en','fr','ar') AND updated_at >= created_at AND " +
-    "((status = 'queued' AND attempts = 0) OR (status IN ('sending','sent','failed') AND attempts > 0)) AND " +
+    "((status = 'queued' AND (attempts = 0 OR (purpose IN ('campaign','tier','gift','stamp','birthday') AND attempts BETWEEN 1 AND 2))) OR (status IN ('sending','sent','failed') AND attempts > 0) OR (status IN ('canceled','skipped') AND purpose IN ('campaign','tier','stamp','gift','birthday'))) AND " +
     "(status = 'failed') = (failure IS NOT NULL) AND (failure IS NULL OR failure IN ('delivery','interrupted'))"),
 ]);
 

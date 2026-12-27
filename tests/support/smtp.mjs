@@ -2,6 +2,12 @@ import assert from "node:assert/strict"
 import { createServer } from "node:net"
 import { once } from "node:events"
 
+const controls = new Map()
+export function nextReply(port,reply) {
+  const queue = controls.get(port)
+  assert.ok(queue)
+  queue.push(reply)
+}
 // One loopback-only SMTP sink. Keep synthetic MIME in this process only.
 export async function capture() {
   const messages = []
@@ -36,7 +42,10 @@ export async function capture() {
   })
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
-  return { messages, replies, port: String(server.address().port), close() {
+  const port=String(server.address().port)
+  controls.set(port,replies)
+  return { messages, replies, port, close() {
+    controls.delete(port)
     for (const socket of sockets) socket.destroy()
     server.close()
   } }

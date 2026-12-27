@@ -39,6 +39,8 @@ async function compatible() {
   for (const { name } of installed.slice(1)) {
     const { deltas } = JSON.parse(readFileSync(`drizzle/${name}/snapshot.json`, "utf8"))
     for (const { op, row, key } of deltas) {
+      if (name === "20261226210212_communications" && op === "alter" &&
+          ["mail_recipient","mail_delivery"].some(check => key === "checks\u0000" + JSON.stringify(["public","mail_jobs",check]))) continue
       // M04 extends the existing named recipient check with two member-only intents.
       if (name === "20261225184611_settlement_loyalty" && op === "alter" &&
           key === 'checks\u0000["public","mail_jobs","mail_recipient"]') continue
@@ -117,6 +119,14 @@ async function compatible() {
       WHERE table_schema='public' AND (table_name,column_name,data_type) IN
       (('activity_events','club_change','jsonb'),('club_settings','brand','text'),('tier_versions','presentation','jsonb'))`)
     if (!club.intact) return false
+  }
+  if (installed.some(row => row.name === "20261226210212_communications")) {
+    const [mail] = await rows(`SELECT count(*)=3 AS intact FROM pg_trigger
+      WHERE tgenabled='O' AND NOT tgisinternal AND
+      ((tgname='notify_gift' AND tgrelid='public.issued_rewards'::regclass AND tgfoid='public.queue_club_mail()'::regprocedure)
+      OR (tgname='notify_birthday' AND tgrelid='public.birthday_notices'::regclass AND tgfoid='public.queue_club_mail()'::regprocedure)
+      OR (tgname='freeze_campaign' AND tgrelid='public.campaigns'::regclass AND tgfoid='public.protect_campaign()'::regprocedure))`)
+    if (!mail.intact) return false
   }
   return Object.values(state).every(value => value === true)
 }

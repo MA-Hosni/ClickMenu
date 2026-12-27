@@ -8,6 +8,7 @@ import type { ClubData } from "@/features/admin/club/read"
 import type { Query } from "./view"
 import { Button } from "@/components/ui/button"
 import ClubSettings from "./ClubSettings"
+import Campaigns from "./Campaigns"
 import { Editors } from "./Editors"
 import { Directory, Profile, History } from "./Customers"
 import s from "./workspace.module.css"
@@ -28,12 +29,13 @@ function ClubAdmin() {
   const dirty = useRef(new Set<HTMLFormElement>())
   const [unconfirmed, setUnconfirmed] = useState<{ key: string; body: string }>()
   const pending = useRef(false)
+  const unresolvedRef = useRef(false)
   const [expired, expire] = useState(false)
   const area = query.member ? "customers" : query.section === "history" ? "rewards" : query.section
   const page = Number(query.page ?? 0)
   function go(q: Query, force = false) {
     if (!force) {
-      if (pending.current || unconfirmed) return false
+      if (pending.current || unresolvedRef.current || unconfirmed) return false
       if (dirty.current.size && !window.confirm(w("discard"))) return false
     }
     dirty.current.clear()
@@ -79,14 +81,14 @@ function ClubAdmin() {
   }, [query])
   useEffect(() => {
     function leave(e: BeforeUnloadEvent) {
-      if (pending.current || unconfirmed || dirty.current.size) {
+      if (pending.current || unresolvedRef.current || unconfirmed || dirty.current.size) {
         e.preventDefault()
         e.returnValue = true
       }
     }
     function click(e: MouseEvent) {
       if (!(e.target instanceof Element) || !e.target.closest("a[href]")) return
-      if (pending.current || unconfirmed || (dirty.current.size && !window.confirm(w("discard")))) {
+      if (pending.current || unresolvedRef.current || unconfirmed || (dirty.current.size && !window.confirm(w("discard")))) {
         e.preventDefault()
         e.stopPropagation()
       }
@@ -217,8 +219,8 @@ function ClubAdmin() {
             {links(["summary", "visits", "history", "gift", "birthday", "mail"], query.member)}
           </>
         )}
-        {area === "campaigns" ? (
-          <p>{w("soon")}</p>
+        {area === "campaigns" && data ? (
+          <Campaigns data={data} dirty={dirty} pendingRef={pending} unresolvedRef={unresolvedRef} expire={()=>expire(true)} />
         ) : (
           <>
             {message && (

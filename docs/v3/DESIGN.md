@@ -103,3 +103,7 @@ Keep the selector collapsed by default with the number of distinct applicable aw
 ## M06 Club workspace
 
 Use the six local navigation choices inside the shared admin layout. Start on Settings to preserve direct QR access. The customer list switches from four columns to stacked contact and financial information on phones. Additional filters are disclosed on demand. The profile separates visits, rewards, gifts, birthday and mail. Tier previews use the customer card artwork. Draft rewards use an illustrative two-unit quote with payable extras. Save and issuance require confirmation. Language follows the dashboard independently of the customer language. Campaigns explains the later release.
+
+## M07 campaign experience
+
+Use Club → Campaigns. Choose a blank draft or a holiday invitation, an audience and optional artwork and reward. Switch EN, FR and AR independently of the administrator locale. The sandboxed preview uses sample names, inline data and the same escaped email structure as delivery. Real artwork uses a content ID. Review values, validity and estimated audience before confirmation. Scheduled means a local start boundary. Ready means eligible for a later worker. Accepted means SMTP acceptance only. Check the actual inbox separately with images off, long names and Arabic content. On small displays the preview follows the fields. Physical phone, assistive technology and mail-client acceptance remain owner checks.

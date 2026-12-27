@@ -9,7 +9,7 @@ export async function checkAdministration(query, cookie) {
   const read = (section, params = {}) => readClub(cookie, { section, ...params })
   await assert.rejects(readClub(null, { section: "customers" }), { status: 401 })
   await query(`insert into members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
- select 'crm'||i,1,'crm+'||i||'@test','crm+'||i||'@test','ليلى','123','2000-02-29','ar','ZZZ'||translate(lpad(i::text,5,'0'),'01','AB'),1 from generate_series(1,10000)i`)
+ select 'crm'||i,1,'crm+'||i||'@example.test','crm+'||i||'@example.test','ليلى','123','2000-02-29','ar','ZZZ'||translate(lpad(i::text,5,'0'),'01','AB'),1 from generate_series(1,10000)i`)
   for (let i = 0; i < 10; i++) {
     await query(
       Array.from({ length: 10 }, (_, j) =>
@@ -97,6 +97,10 @@ export async function checkAdministration(query, cookie) {
   const before = await read("visits", { member })
   assert.equal(before.detail.card.goal, 3)
   assert.equal(before.detail.card.credits, 2)
+  const {audience}=load("../../features/communications/audience.ts")
+
+  const closeToGoal=await withDatabaseTransaction(tx=>tx.execute(sql`select from (${audience({segment:"stamps",amount:1},Date.now(),"Africa/Tunis")}) a where id='crm1'`))
+  assert.equal(closeToGoal.rows.length,1)
   assert.equal(before.detail.visits.length, 2)
   assert.equal(before.people[0].spend, "2000")
   await purchase(3)
@@ -144,6 +148,11 @@ export async function checkAdministration(query, cookie) {
   const corrected = await read("birthday", { member })
   assert.equal(corrected.detail.corrections[0].before, "2000-02-29")
   assert.equal(corrected.detail.corrections[0].after, "2004-02-29")
+  // Earn a current, unexpired card under the replacement goal, then disable it.
+  for(let i=0;i<8;i++){
+    const when=new Date(Date.now()-(8-i)*86400000).toISOString()
+    await query(sale("mail-card-"+i,i===7?155000:1000,when,{member:"crm8"}))
+  }
   const disabled = await save("stamps", next.revision, { enabled: false })
   await purchase(4)
   const without = await read("summary", { member })
@@ -223,6 +232,8 @@ export async function checkAdministration(query, cookie) {
   })
   assert.deepEqual(await issued(), birthday)
   const newer = (await read("rewards")).offers.find((o) => o.latest && o.labels?.en === "Treat")
+  const { checkCampaigns }=await import("./campaigns.mjs")
+  await checkCampaigns(query,cookie,newer.id,key)
   await save("availability", changed.revision, { definition: newer.definition, enabled: false })
   assert.deepEqual(await issued(), birthday)
   // Only permanently retired targets qualify. Preserve the old award as evidence.
