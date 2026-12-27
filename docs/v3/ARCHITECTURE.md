@@ -1,5 +1,7 @@
 # V3 architecture and code audit
 
+[M09-B](OPERATIONAL_READINESS.md) keeps the server as the authority. On protected desktop routes the loading shell reserves the expanded sidebar column during the session read. A placeholder supplies no links, identity or privileges. Login keeps its original layout. The production test ingress terminates disposable local TLS and measures API responses without persisting headers, query strings or tracking identifiers. It is never deployed.
+
 Owner-approved direction for extension of the existing Next.js 16.4.6 App Router application. Keep TypeScript, Drizzle RC6 and one PostgreSQL database. Server Components for initial reads, small client components for interactions. Route handlers validate transport, origin, bounded payload, identity and rate limits, then call server-only features. No feature imports app or components. No Redis, external queue, new service or payment gateway.
 
 ## M04 implementation

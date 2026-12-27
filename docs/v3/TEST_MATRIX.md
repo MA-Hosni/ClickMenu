@@ -1,5 +1,7 @@
 # Acceptance and regression matrix
 
+M09-B adds independent production-build `--capacity`, `--recovery` and `--pressure` invocations of `npm run test:e2e:visit --`. Keep `--commercial` separate. Require measured overlap, endpoint budgets, durable identities, receipts, turnover and outage recovery in the [operational matrix](OPERATIONAL_READINESS.md). Repeat after affected changes. Hosted capacity and physical devices remain owner gates.
+
 See [handoff](HANDOFF.md) for execution evidence. Gates remain open unless specifically covered below. U = node:test deterministic domain tests, P = disposable PostgreSQL 17 real constraints and independent connections, B = isolated Playwright, S = local transport and clock simulation, O = owner/device gate. Apply [approved decisions](DECISIONS.md). Only the existing-tier percentage edit policy awaits review. Test both linked paths and an unlinked V2 control for each applicable financial row.
 
 ## M03 coverage

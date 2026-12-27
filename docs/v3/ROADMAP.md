@@ -58,7 +58,7 @@ Stage 1 on feat/v3-m07-communications-campaigns covers A and B. See [verificatio
 
 - Requires all prior exit criteria. Start test harnesses early. No planned schema change. Earlier scheduling estimates predate the three phases.
 - **M09-A · Product acceptance.** Verify integrated customer and restaurant journeys, V2 service, commercial reconciliation, V1–V3, responsive presentation, accessibility, localization, owner visual and device review. Track [candidate evidence](COMMERCIAL_ACCEPTANCE.md) separately from sign-off.
-- **M09-B · Operational readiness, pending.** Review production configuration with permission, performance and load, CI coverage, monitoring and alerts. Document deployment and installation rehearsals, continuity, financial recovery, rollback and owner evidence.
+- **M09-B · Operational readiness, Stage 1.** See the [local rehearsal](OPERATIONAL_READINESS.md) and [service incident card](../DEPLOYMENT_AND_RUNBOOK.md#m09-b-service-incident-card). Remote review and hosted release conditions remain open. M09-C follows separately.
 - **M09-C · Security acceptance, pending.** Audit the whole repository, triage GitLab vulnerabilities, remediate dependencies and confirmed defects, scan including historical secrets under separate authorization, verify fixes and obtain final security acceptance.
 - Accept entire matrix, V1–V3, all V2 installation and release gates and owner sign-off. Verify production configuration only under separate authorization. Stop release on unexplained discrepancy, blocked communication, broken locale or unverified rollback. Preserve last compatible build, pause writes and rehearse restore in isolation.
 

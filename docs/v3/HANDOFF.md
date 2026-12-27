@@ -1,4 +1,12 @@
-# Start here | ClickMenu V3-M09-A
+# Start here | ClickMenu V3-M09-B
+
+## Stage 1 operational rehearsal
+
+Main 7a35b4f merged [M09-A #102](https://github.com/MA-Hosni/ClickMenu/pull/102). The entries below are historical. [Operational readiness](OPERATIONAL_READINESS.md) covers source 4930edc, the protected desktop loading fix, a 900.993 s mixed run with 85 contexts, 6,929 responses, 45 orders, ten rejected double-payment attempts and 86,200 millimes collected. See the separate local ClickMenu-M09-B-review.zip for charts and aggregates. The [operator guide](../DEPLOYMENT_AND_RUNBOOK.md#m09-b-service-incident-card) covers outages and rollback.
+
+Next on explicit owner continuation, match both review heads to both feature branches. Inspect Actions, Preview, the incremental GitLab run and its artifacts, Duo and owner-initiated CodeRabbit. Compare all findings against the M09-A baseline below. Account for the isolated F2 failure in the verification register. The observed Hobby team cannot host commercial service. Keep D5, release and live delivery pending. Only the owner may merge. M09-C has not started.
+
+## M09-A historical evidence
 
 ## Stage 2 review of bde513c
 
