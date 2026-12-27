@@ -3,6 +3,7 @@
 // through the same lock manager, never the selections or table token.
 // Called only inside the exclusive table lock.
 const lease = 3000
+const writers = new Map<string, { marker: string; release: () => void }>()
 
 async function fingerprint(raw: string) {
   const bytes = await crypto.subtle.digest(
@@ -20,12 +21,16 @@ async function latest(key: string) {
     if (!name?.startsWith(prefix)) continue
     const [generation, expires, hash] = name.slice(prefix.length).split(":")
     if (
-      Number(expires) > Date.now() &&
       Number.isSafeInteger(Number(generation)) &&
       Number(generation) > sequence
     ) {
       sequence = Number(generation)
-      expected = hash
+      // Own writes are synchronous. A closed sibling must never resurrect
+      // this renderer's superseded marker, even when its clock was paused.
+      expected =
+        Number(expires) > Date.now() && writers.get(key)?.marker !== name
+          ? hash
+          : ""
     }
   }
   return { prefix, sequence, expected }
@@ -44,8 +49,23 @@ export async function publishCartWrite(key: string, raw: string) {
   await new Promise<void>((resolve, reject) => {
     void navigator.locks
       .request(marker, { mode: "exclusive", ifAvailable: true }, () => {
-        resolve()
-        return new Promise<void>((release) => window.setTimeout(release, lease))
+        writers.get(key)?.release()
+        return new Promise<void>((done) => {
+          const release = () => {
+            window.removeEventListener("storage", changed)
+            clearTimeout(timer)
+            writers.delete(key)
+            done()
+          }
+          const changed = (event: StorageEvent) => {
+            if (event.key === key && localStorage.getItem(key) !== raw)
+              release()
+          }
+          const timer = window.setTimeout(release, lease)
+          writers.set(key, { marker, release })
+          window.addEventListener("storage", changed)
+          resolve()
+        })
       })
       .catch(reject)
   })
