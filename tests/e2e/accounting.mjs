@@ -169,7 +169,7 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
   const reversed=staff.locator('[data-visit="'+second+'"]')
   await expect(reversed).toContainText("Reversed")
   await shot(staff,"m04-outcomes")
-  const result=await staff.request.get(baseURL+"/api/admin/club/analytics?period=all")
+  const result=await staff.request.get(baseURL+"/api/admin/club/analytics?period=all",{headers:{"X-ClickMenu-Report":"1"}})
   assert.equal(result.status(),200)
   const {data:{money:m}}=await result.json()
   console.log("M08 accounting",m)

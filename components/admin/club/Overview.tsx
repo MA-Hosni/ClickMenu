@@ -78,6 +78,7 @@ export default function Overview({ language, expire }: Props) {
     const debounce = setTimeout(
       () =>
         void fetch("/api/admin/club/analytics?" + query, {
+          headers: { "X-ClickMenu-Report": "1" },
           signal: AbortSignal.any([c.signal, AbortSignal.timeout(18000)]),
           cache: "no-store",
         })

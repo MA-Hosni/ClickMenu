@@ -102,7 +102,7 @@ export async function administration(browser, base, pool, password, cookie) {
       assert.equal(denied.status(),401)
       assert.match(denied.headers()["cache-control"],/no-store/)
     }
-    const report = await blocked.request.get(base+"/api/admin/club/analytics?period=all")
+    const report = await blocked.request.get(base+"/api/admin/club/analytics?period=all",{headers:{"X-ClickMenu-Report":"1"}})
     assert.equal(report.status(),401)
     assert.match(report.headers()["cache-control"],/no-store/)
     await blocked.close()
@@ -182,7 +182,7 @@ export async function administration(browser, base, pool, password, cookie) {
   }
   await click("Overview")
   await expect(p.getByText(/Registered members/)).toBeVisible()
-  const bad = await p.request.get(base+"/api/admin/club/analytics?period=today&period=all")
+  const bad = await p.request.get(base+"/api/admin/club/analytics?period=today&period=all",{headers:{"X-ClickMenu-Report":"1"}})
   assert.equal(bad.status(),400)
   await expect(p.locator("[data-report]")).toBeVisible()
   await shot("01-overview")

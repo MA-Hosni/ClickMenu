@@ -71,7 +71,33 @@ export async function explore({ browser, staff, pool, base, id }) {
   const { p, done } = await open(1440, 900, "owner")
   const report = p.locator("[data-report]")
   const endpoint = base + "/api/admin/club/analytics"
-  const response = await p.request.get(endpoint + "?" + pinned)
+  const charges = async () =>
+    (await q("select key,count from rate_limits where key like 'report-%' order by key")).rows
+  const prior = await charges()
+  for (const headers of [
+    {
+      "sec-fetch-site": "cross-site",
+      "sec-fetch-mode": "navigate",
+      "sec-fetch-dest": "document",
+    },
+    { "sec-fetch-site": "cross-site", "x-clickmenu-report": "1" },
+    {
+      "sec-fetch-site": "same-origin",
+      origin: "https://outside.invalid",
+      "x-clickmenu-report": "1",
+    },
+    { "sec-fetch-mode": "navigate", "x-clickmenu-report": "1" },
+    {},
+  ]) {
+    const denied = await p.request.get(endpoint + "?" + pinned, { headers })
+    console.log("report context status", denied.status())
+    assert.equal(denied.status(), 403)
+    assert.match(denied.headers()["cache-control"], /private.*no-store/)
+    assert.deepEqual(await denied.json(), { error: "forbidden" })
+  }
+  assert.deepEqual(await charges(), prior)
+  const headers = { "X-ClickMenu-Report": "1" }
+  const response = await p.request.get(endpoint + "?" + pinned, { headers })
   assert.match(response.headers()["cache-control"], /private.*no-store/)
   const { data } = await response.json()
   assert.ok(!JSON.stringify(data).includes("@example.org"))
@@ -198,7 +224,9 @@ export async function explore({ browser, staff, pool, base, id }) {
   await select("week")
   await shot("11-comparison")
   for (const relative of ["today", "yesterday"]) {
-    const { data: r } = await (await p.request.get(endpoint + "?period=" + relative)).json()
+    const { data: r } = await (
+      await p.request.get(endpoint + "?period=" + relative, { headers })
+    ).json()
     const d = r.from === civil(0) ? 8200 : r.from === civil(1) ? 39148 : 0
     assert.equal(r.money.linked, d)
   }

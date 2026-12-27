@@ -76,7 +76,7 @@ export async function visit({
   let customer = await open()
   const staff = await open(true)
   async function checkOverview(tender,discount) {
-    const res=await staff.request.get(baseURL+"/api/admin/club/analytics?period=all")
+    const res=await staff.request.get(baseURL+"/api/admin/club/analytics?period=all",{headers:{"X-ClickMenu-Report":"1"}})
     assert.equal(res.status(),200)
     const {data}=await res.json()
     assert.deepEqual([data.money.gross,data.money.tender,data.money.discount],[23200,tender,discount])
