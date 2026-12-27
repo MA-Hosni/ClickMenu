@@ -1,4 +1,10 @@
-# Start here | ClickMenu V3-M08
+# Start here | ClickMenu V3-M09-A
+
+M08 merged in [#101](https://github.com/MA-Hosni/ClickMenu/pull/101). Both mains started at 31471a79c7d5eb18fddd4dad9276ddcb86076ccc. Continue on feat/v3-m09a-commercial-product-acceptance. See [commercial acceptance](COMMERCIAL_ACCEPTANCE.md) for the four fixes, reconciliation, browser coverage and outstanding owner checks. The Desktop review ZIP is separate from source.
+
+Stage 1 is a review candidate. Use the delivery report for the exact documentation head, drafts, archive checksum and initial external state. On explicit continuation verify that head across both hosts, review completed Actions, Vercel, incremental GitLab artifacts and enforcement, Duo and owner-triggered CodeRabbit. Investigate new findings before acceptance. Preserve the manual security workflow. Leave D5, operational rehearsal, final security audit and all activation pending. Only the owner may merge.
+
+# Historical record | ClickMenu V3-M08
 
 ## Final focused review of 2bb64de
 
