@@ -21,7 +21,7 @@ export default function AdminShell({
 }) {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
-  const { uiLanguage, user } = useAdmin()
+  const { uiLanguage, user, t } = useAdmin()
   const routeSection = pathname.split("/")[2]
   const section: AdminSection = sections.includes(routeSection as AdminSection)
     ? (routeSection as AdminSection)
@@ -36,6 +36,14 @@ export default function AdminShell({
       lang={uiLanguage}
       dir={uiLanguage === "ar" ? "rtl" : "ltr"}
     >
+      {authenticated && (
+        <a
+          className="fixed top-0 start-4 z-100 -translate-y-full rounded-md bg-admin-surface p-3 font-semibold text-admin-ink focus:top-3 focus:translate-y-0 focus:outline-2 focus:outline-admin-accent print:hidden"
+          href="#admin-content"
+        >
+          {t.skipContent}
+        </a>
+      )}
       {authenticated && (
         <AdminSidebar
           section={routeSection}

@@ -41,6 +41,13 @@ export default function Preview() {
         language={language}
         sections={[{ kind: "stamps", title: labels[3], rows: [], stamps: { goal: 24, count: 12 } }]}
       />
+      {[3, 5, 8, 12, 100].map((goal) => (
+        <MemberSections
+          key={goal}
+          language={language}
+          sections={[{ kind: "stamps", title: labels[1], rows: [], stamps: { goal, count: goal - 1 } }]}
+        />
+      ))}
     </main>
   )
 }

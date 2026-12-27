@@ -4,7 +4,9 @@ import { capture, digits } from "../support/smtp.mjs"
 const expect = base.configure({ timeout: 25000 })
 
 export async function associationFixture(pool, mode, key) {
-  await pool.query(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+  const register = process.argv.includes("--register")
+  if (register) assert.equal(mode, "automatic")
+  else await pool.query(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
     VALUES ('fixture',1,'guest@example.org','guest@example.org','Sam Olive','12345678','2000-01-01','en','ABCDEFGH',1)`)
   const secret = key()
   const sink = await capture()
@@ -20,9 +22,15 @@ export async function associationFixture(pool, mode, key) {
     async login(page, shot) {
       await page.goto("/club", { waitUntil: "domcontentloaded" })
       console.log("Club login")
-      await page.getByText("Sign in", { exact: true }).first().click()
+      if (register) {
+        await page.getByRole("link", { name: "Join the club" }).first().click()
+        await page.locator('[name="fullName"]').fill("Sam Olive")
+        await page.locator('[name="phone"]').fill("12345678")
+        await page.locator('[name="birthday"]').fill("1994-06-11")
+      } else await page.getByText("Sign in", { exact: true }).first().click()
       console.log("Club sign in form")
       await page.locator('[name="email"]').fill("guest@example.org")
+      if (register) await shot(page, "registration")
       await page.locator("form button").click()
       await expect.poll(() => sink.messages.length).toBe(1)
       console.log("Club verification")
@@ -33,6 +41,11 @@ export async function associationFixture(pool, mode, key) {
       await page.locator('[name="code"]').fill(digits(sink.messages[0]))
       await page.locator("form button").click()
       await expect(page.locator("h1")).toContainText("Sam Olive")
+      if (register) {
+        await page.reload()
+        await expect(page.locator("h1")).toContainText("Sam Olive")
+        assert.equal((await pool.query("SELECT FROM members")).rowCount, 1)
+      }
       if (!process.argv.includes("--stamps") && !process.argv.includes("--cycle")) {
         await expect(page.getByText("Membership levels",{exact:true})).toBeVisible()
         await expect(page.getByText("Stamp card",{exact:true})).toHaveCount(0)

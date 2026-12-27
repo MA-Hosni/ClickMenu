@@ -1,4 +1,20 @@
-# Start here | ClickMenu V3-M08
+# Start here | ClickMenu V3-M09-A
+
+## Stage 2 review of bde513c
+
+[PR #102](https://github.com/MA-Hosni/ClickMenu/pull/102) and [MR !101](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/101) remain drafts. Actions 52155586919 and Vercel passed. [Security run 3252972209](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3252972209) covered all five commits. Both artifacts passed inspection. All 47 Semgrep tracking signatures, paths, rules and severities match the reviewed baseline (8 high, 38 medium, 1 low). 46 IDs match exactly. Three added translations moved the admin error matcher from line 1590 to 1593, changing 19e0410 to d4b2d2f. The anchored expressions are unchanged and the [false positive disposition](../SECURITY_REVIEW.md) still applies. Zero secret detections, enforcement blockers or analyzer timeouts. Duo reported no findings. CodeRabbit's partial architecture review reported no open risks.
+
+Both minor CodeRabbit findings reproduced. Commercial mode could dispatch pressure before validating the combination. Reject incompatible modes before allocating fixtures. Campaigns and tests use a fixed window anchored to the first reservation. Correct the three confirmation translations and documentation without changing sender limits. Verify with the runner and campaign regressions, standalone commercial journey and campaign browser rehearsal.
+
+Use the correction report for the new SHA and pipeline IDs. Require fresh remote evidence on that SHA before owner acceptance. The earlier archive shows the original Stage 1 copy. Keep the focused campaign comparison separate.
+
+## Stage 1 baseline
+
+M08 merged in [#101](https://github.com/MA-Hosni/ClickMenu/pull/101). Both mains started at 31471a79c7d5eb18fddd4dad9276ddcb86076ccc. Continue on feat/v3-m09a-commercial-product-acceptance. See [commercial acceptance](COMMERCIAL_ACCEPTANCE.md) for the four fixes, reconciliation, browser coverage and outstanding owner checks. The Desktop review ZIP is separate from source.
+
+Stage 1 is a review candidate. Use the delivery report for the exact documentation head, drafts, archive checksum and initial external state. On explicit continuation verify that head across both hosts, review completed Actions, Vercel, incremental GitLab artifacts and enforcement, Duo and owner-triggered CodeRabbit. Investigate new findings before acceptance. Preserve the manual security workflow. Leave D5, operational rehearsal, final security audit and all activation pending. Only the owner may merge.
+
+# Historical record | ClickMenu V3-M08
 
 ## Final focused review of 2bb64de
 

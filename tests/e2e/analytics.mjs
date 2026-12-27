@@ -30,7 +30,10 @@ export async function explore({ browser, staff, pool, base, id }) {
     [now]
   )
   await q(`insert into loyalty_policies(id,reward,goal) select 'winter',id,3 from reward_versions where kind='fixed' limit 1;
-    insert into tier_versions(id,policy,rank,threshold,bps) select 'winter'||rank,'winter',rank,threshold,bps from tier_versions where policy='initial';
+    insert into tier_versions(id,policy,rank,threshold,bps,presentation)
+    select 'winter'||rank,'winter',rank,threshold,bps,
+      case when rank=1 then '{"names":{"en":"Olive Silver","fr":"Argent Olive","ar":"الزيتون الفضي"},"benefits":{"en":"","fr":"","ar":""},"material":"silver"}'::jsonb end
+    from tier_versions where policy='initial';
     update club_settings set policy='winter',revision=revision+1`)
   let expected = 8200
   for (let i = 1; i <= 28; i++) {
@@ -207,6 +210,8 @@ export async function explore({ browser, staff, pool, base, id }) {
   await shot("04-retention")
   await see(title("Tiers today"))
   await shot("05-ranks")
+  await expect(report.getByRole("meter", { name: "Olive Silver" })).toBeVisible()
+  await expect(report.getByRole("meter", { name: "Rank 0" })).toBeVisible()
   await see(title("Stamp cards"))
   await shot("06-stamps")
   await summary(/^Stamp/).click()
@@ -368,8 +373,10 @@ export async function explore({ browser, staff, pool, base, id }) {
   await expect(report).toContainText(cash(expected))
   await p.locator("header select").selectOption("fr")
   await expect(report).toContainText("Encaissements membres")
+  await expect(report.getByRole("meter", { name: "Argent Olive" })).toBeVisible()
   await shot("15-french")
   await p.locator("header select").selectOption("ar")
+  await expect(report.getByRole("meter", { name: "الزيتون الفضي" })).toBeVisible()
   await expect(p.locator("html")).toHaveAttribute("dir", "rtl")
   await shot("16-arabic")
   await p.emulateMedia({ colorScheme: "dark" })

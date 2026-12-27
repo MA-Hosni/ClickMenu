@@ -54,9 +54,12 @@ Stage 1 on feat/v3-m07-communications-campaigns covers A and B. See [verificatio
 - Requires M04–05 facts and M07 attribution. A adds shared SQL summaries and fixture reconciliation in features/admin/operations/ and tests/integration/. B adds protected analytics routes, localized filters and components/admin/ views. Index only demonstrated slow joins. No duplicated revenue table.
 - Accept C2, F6 and U1. Every R14 count and total must reconcile for the same time window. Disable affected report on discrepancy, preserve core History and underlying facts.
 
-### M09 · Commercial acceptance · Critical · 3–4 days
+### M09 · Commercial acceptance · Critical
 
-- Requires all prior exit criteria. Start test harnesses early. A completes accessibility, responsive and localization fixes in components/, app/globals.css and dictionaries. B records rehearsal, CI coverage, operational alerts, recovery procedure and owner evidence in tests/, .github/workflows/ and docs/. No planned schema change.
+- Requires all prior exit criteria. Start test harnesses early. No planned schema change. Earlier scheduling estimates predate the three phases.
+- **M09-A · Product acceptance.** Verify integrated customer and restaurant journeys, V2 service, commercial reconciliation, V1–V3, responsive presentation, accessibility, localization, owner visual and device review. Track [candidate evidence](COMMERCIAL_ACCEPTANCE.md) separately from sign-off.
+- **M09-B · Operational readiness, pending.** Review production configuration with permission, performance and load, CI coverage, monitoring and alerts. Document deployment and installation rehearsals, continuity, financial recovery, rollback and owner evidence.
+- **M09-C · Security acceptance, pending.** Audit the whole repository, triage GitLab vulnerabilities, remediate dependencies and confirmed defects, scan including historical secrets under separate authorization, verify fixes and obtain final security acceptance.
 - Accept entire matrix, V1–V3, all V2 installation and release gates and owner sign-off. Verify production configuration only under separate authorization. Stop release on unexplained discrepancy, blocked communication, broken locale or unverified rollback. Preserve last compatible build, pause writes and rehearse restore in isolation.
 
 ## Day-by-day coordination target

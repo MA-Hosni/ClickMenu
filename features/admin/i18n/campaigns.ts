@@ -101,7 +101,7 @@ const labels = {
     "Anniversaires à venir",
     "أعياد الميلاد القادمة",
   ],
-  stamps: ["Stamps remaining", "Timbres restants", "الطوابع المتبقية"],
+  stamps: ["Stamps remaining", "Tampons restants", "الأختام المتبقية"],
   spend: [
     "Minimum spend (TND)",
     "Dépenses minimum (TND)",
@@ -133,9 +133,9 @@ const labels = {
   when: ["Start at", "Début", "وقت البدء"],
   review: ["Review and send", "Vérifier et envoyer", "مراجعة وإرسال"],
   timing: [
-    "Recipients are fixed at confirmation. Sending starts on a later worker run and can take several days.",
-    "Les destinataires sont fixés à la confirmation. L’envoi démarre au prochain traitement et peut prendre plusieurs jours.",
-    "يُعتمد الجمهور عند التأكيد. يبدأ الإرسال في دورة لاحقة وقد يستغرق أيامًا.",
+    "Confirmation fixes the audience. Send now queues the campaign. Delivery requires a running worker. Campaigns and tests share up to 25 attempts. The allowance resets 24 hours after the first slot is reserved. Delivery can take several days.",
+    "La confirmation fixe la liste des destinataires. « Envoyer maintenant » met la campagne en attente. Le service d’envoi doit être actif. Les campagnes et les tests se partagent un maximum de 25 tentatives. Le quota se renouvelle 24 heures après la réservation du premier envoi. L’envoi peut prendre plusieurs jours.",
+    "تُعتمد قائمة المستلمين عند التأكيد. يضيف «إرسال الآن» الحملة إلى قائمة الانتظار. يتطلّب الإرسال تشغيل خدمة البريد. تتشارك الحملات والاختبارات حدًّا أقصى يبلغ 25 محاولة. تتجدد الحصة بعد 24 ساعة من حجز أول إرسال. قد يستغرق الإرسال عدة أيام.",
   ],
   testHint: [
     "Tests use a sample name and never issue rewards.",

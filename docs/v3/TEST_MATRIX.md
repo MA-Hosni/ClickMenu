@@ -190,4 +190,14 @@ Run the [request context matrix](../../tests/analytics/request.test.mjs) with np
 
 Follow the [Windows rehearsal and fixture totals](REPORTING.md). Confirm midnight boundaries, uncommitted changes, restoration and compensation, CRM totals, isolated mail retries and cancellation, rapid period changes, session expiry and report recovery. Inspect the separate owner archive for RTL, keyboard and text enlargement. Retain physical-device acceptance as an owner gate.
 
+## M09 exit gates
+
+| Phase | Evidence required |
+| --- | --- |
+| A | [Integrated rehearsal](COMMERCIAL_ACCEPTANCE.md), all preceding product gates, V2 service, V1–V3, four-context service, registration through earning, six card goals, accessible staff navigation, multilingual current tiers, delivery expectations and local mail. Obtain owner visual and physical approval. |
+| B · pending | Authorized environment review, performance under load, monitoring, CI, installation, deployment, pause and resume, financial reconciliation after recovery and tested rollback. |
+| C · pending | Full repository audit, GitLab findings and dependency disposition, security and historical scans, verified corrections and final security review. |
+
+Retain every prior gate and require owner release approval after all three phases.
+
 Stage 2 adds [comparison and civil date regressions](../../tests/analytics/comparisons.test.mjs), [command coverage](../../tests/analytics/guide.test.mjs) and [reporting contention](../../tests/integration/report-admission.mjs). Run the [individual Windows journeys](REPORTING.md#windows-rehearsal-and-recovery) separately. Compare the publication, issue and payment days independently. Test two tabs, persistent throttling, stale responses, keyboard and touch inspection.

@@ -487,24 +487,28 @@ function Results({
             {t("tiers")}
           </h2>
           {!d.tiers.length && <p>{t("empty")}</p>}
-          {d.tiers.map((r) => (
-            <div className={s.rank} key={r.rank}>
-              <div className={s.meta}>
-                <span>
-                  {t("rank")} {num(r.rank)} · {num(r.members)}
-                </span>
-                <span>
-                  {t("promotions")} · {num(r.promotions)}
-                </span>
+          {d.tiers.map((r) => {
+            const rank = t("rank") + " " + num(r.rank)
+            const name = r.names?.[l]?.trim()
+            return (
+              <div className={s.rank} key={r.rank}>
+                <div className={s.meta}>
+                  <span>
+                    <bdi>{name || rank}</bdi> · {num(r.members)}
+                  </span>
+                  <span>
+                    {name && <><bdi>{rank}</bdi> · </>}{t("promotions")} · {num(r.promotions)}
+                  </span>
+                </div>
+                <meter
+                  min="0"
+                  max={p.registered || 1}
+                  value={r.members}
+                  aria-label={name || rank}
+                />
               </div>
-              <meter
-                min="0"
-                max={p.registered || 1}
-                value={r.members}
-                aria-label={t("rank") + " " + r.rank}
-              />
-            </div>
-          ))}
+            )
+          })}
           <h2>{t("stamps")}</h2>
           <dl className={s.rows}>
             {row("goal", a.goal ?? t("off"))}
