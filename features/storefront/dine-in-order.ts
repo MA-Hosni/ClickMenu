@@ -1,5 +1,6 @@
 import type { CartItem, MenuItem, MenuOption } from "../../lib/types";
 import { loadTrackingCapability } from "./order-tracking";
+import { awaitCartWrite, publishCartWrite } from "./cart-handoff";
 import { cartKey } from "../../lib/cart";
 
 const MAX_QUANTITY = 99;
@@ -182,7 +183,10 @@ export async function withDineInTableLock<T>(
 ): Promise<T> {
   if (!lockManager) throw new Error("Cross-tab order coordination is unavailable.");
   const storageId = await deriveTableStorageId(tableToken);
-  return lockManager.request(`tabletap:dine-in-submit:${storageId}`, { mode: "exclusive" }, callback);
+  return lockManager.request(`tabletap:dine-in-submit:${storageId}`, { mode: "exclusive" }, async () => {
+    await awaitCartWrite(`tabletap:dine-in-cart:visit:${storageId}`);
+    return callback();
+  });
 }
 
 export type DineInPayloadResult =
@@ -272,7 +276,9 @@ export async function saveDineInCart(
     // receipt from before the cutover must never debit a newly created draft.
     const reserved = reserve ? await deriveTableStorageId(reserve.idempotencyKey) : saved?.reserved;
     const consumed = saved?.consumed;
-    storage.setItem(key, JSON.stringify(reserved || consumed ? { reserved, consumed, acceptedOrderId: saved?.acceptedOrderId, acceptedAt: saved?.acceptedAt, items: cart } : cart));
+    const next = JSON.stringify(reserved || consumed ? { reserved, consumed, acceptedOrderId: saved?.acceptedOrderId, acceptedAt: saved?.acceptedAt, items: cart } : cart);
+    storage.setItem(key, next);
+    await publishCartWrite(key, next);
     return true;
   } catch {
     return false;
@@ -294,7 +300,9 @@ export async function consumeSubmittedCart(storage: StringStorage, token: string
   const items = restoreDineInCart(Array.isArray(saved) ? saved : saved?.items).map(line => ({
     ...line, quantity: line.quantity - (submitted.find(s => s.key === line.key)?.quantity ?? 0),
   })).filter(line => line.quantity > 0);
-  storage.setItem(key, JSON.stringify({ consumed, acceptedOrderId, acceptedAt, items }));
+  const next = JSON.stringify({ consumed, acceptedOrderId, acceptedAt, items });
+  storage.setItem(key, next);
+  await publishCartWrite(key, next);
 }
 
 // A response was validated and the exact cart debit completed before the tab closed.
