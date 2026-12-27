@@ -4,11 +4,19 @@ Open Club → Overview as the administrator. Use the interval and restaurant tim
 
 ## Reading the report
 
-[GET /api/admin/club/analytics](../../app/api/admin/club/analytics/route.ts) requires secure transport and the staff session. Only the period is remembered within the tab. The private no-store response contains aggregates, timestamps and campaign names. No addresses, visit keys, member identifiers or credentials are needed. After authorization the [report](../../features/admin/operations/analytics.ts) sets a local 12 second statement timeout, reads the restaurant clock and runs **one** parameterized commercial statement. Its snapshot sees committed changes together. A concurrent commit can appear on the next refresh. The clock is sampled immediately before aggregation. No maintenance, dispatch, benefit selection or accounting writes occur.
+[GET /api/admin/club/analytics](../../app/api/admin/club/analytics/route.ts) requires secure transport and the staff session. Only the period is remembered within the tab. The private no-store response contains aggregates, timestamps and campaign names. No addresses, visit keys, member identifiers or credentials are needed. After [admission](../../features/admin/operations/report-admission.ts) the [report](../../features/admin/operations/analytics.ts) sets a 12-second local statement timeout, reads the restaurant clock and runs **one** parameterized commercial statement. Its snapshot sees committed changes together. A concurrent commit can appear on the next refresh. The clock is sampled immediately before aggregation. No maintenance, dispatch, benefit selection or accounting writes occur.
+
+### Admission and access
+
+- The endpoint validates transport, trusted ingress and session cookie shape. One in-flight call per server process may approach the existing transaction pool. This uses at most one local reporting connection at a time out of two in Neon mode or five in postgres mode. No extra pool or background queue. Across processes a nonblocking PostgreSQL transaction advisory lock on (808,14) permits one aggregate at a time in the restaurant database. Other instances can still perform short admissions.
+- The first short transaction charges existing rate_limits windows by hashed IP (90/min) and, after authorization, hashed staff device (30/min). Database time controls minute boundaries. Charges commit before the expensive query, including for a subsequently canceled read. A valid-shaped invalid token consumes only IP allowance. Separate counter namespaces protect other Club commands. Existing expired counter cleanup applies. Thirty per minute permits one intentional view every two seconds. At the initial 368 ms all-time median that is about eleven seconds of SQL per device per minute. Three such devices can share the IP allowance. These are workload budgets, not commercial policy.
+- Each checkout through BEGIN has a two-second caller deadline. A late callback cannot start work. Its process slot remains occupied until rollback and release, so a stuck driver cannot grow an analytics queue. Transaction-local lock waits are capped at 750 ms. Individual authorization statements have two seconds. The 12 seconds applies separately to the report clock and aggregate, not to the entire HTTP request. Browser cancellation suppresses subsequent work and delivery. An already running statement may continue until it finishes or times out. No network-level cancellation or hosted connection guarantee is implied.
+- Use the normal staff credential and active session checks on admission. Release those locks before computing. Reauthorize the same cookie, device and credential version with READ COMMITTED after aggregation. Hold shared authorization locks through the final commit. This final decision orders the read against revocation. A revocation committed during aggregation prevents release. A subsequent revocation uses normal session invalidation. Expiry is checked again before delivery and display.
+- Contention returns private 429 with a one-second retry hint. Counter exhaustion reports remaining window seconds. The dashboard coalesces changes over 150 ms, disables repeated refresh and requires an explicit retry after throttling. No automatic throttle loop. A 401 requires authentication. Unavailable storage, timeout or consistency failure returns a private 503. No failed read substitutes a zero balance.
 
 Use period=today, yesterday, week (7 days), month (30 days), current (month to date), lastMonth (previous calendar month), all or custom. Custom uses inclusive from and to in YYYY-MM-DD order, years from 1000, ending by today. Only page (zero based, up to six digits) is optional. Duplicate and unknown fields fail. Local midnight through the following exclusive midnight uses restaurant_settings.timezone with Africa/Tunis fallback. Timestamp events use these boundaries even on 23 and 25 hour days. Settlements and loyalty entries retain their recorded local dates. Legacy closures use Tunis as in History. Changes to settings do not move settled visits.
 
-New members and linked tender compare with the immediately preceding equal number of calendar days. A partial today compares to a full preceding day. Show absolute change including from zero. All time has no comparator. Trends show sums over at most 30 equal-width groups of civil days (last may be shorter), zero filled from the lower bound or earliest relevant fact. The table and range control expose the same points.
+New members and linked tender compare with the immediately preceding equal number of calendar days. A partial today compares to a full preceding day. Display current minus previous with direction and prior total, including from zero. For example 1,013.846 − 23.000 = +990.846 TND and 301 − 300 = +1. A fall from 54.984 to 16.525 TND displays −38.459 TND. Equal values show zero. No percentage growth is inferred. All time has no comparator. Trends show sums over at most 30 equal-width groups of civil days (last may be shorter), zero filled from the lower bound or earliest relevant fact. The table, pointer and touch selection, range control, accessible value and output use inclusive dates from the bucket start through the earlier of the report end or start + step − 1 civil dates. A 62-day range has twenty three-day groups and a final two-day group. Single dates stay compact.
 
 ## Metric dictionary
 
@@ -27,6 +35,12 @@ New members and linked tender compare with the immediately preceding equal numbe
 | Uses and discount cost | Independent window by closure, even for earlier grants. Use the immutable settlement discount backed by line allocations after caps and payable extras. Exclude reversed settlements. Tier + stamp + birthday + manual + campaign = effective discount = original discount − reversed discounts. Single benefit per bill. Never deduct it again from collections. |
 | Campaigns | Eight publications per page by campaigns.cutoff, newest first. Current cumulative results for those publications. Count frozen mail_jobs once each, sum attempts separately. Queued, sending, provider accepted, delivery failed, interrupted/uncertain and skipped including canceled reconcile to audience. Match campaign source and member to grants, including when mail fails. Rate = currently redeemed / issued or unavailable. Cost sums effective settlements for those grants through refresh. No open, click or conversion inference. |
 
+### Reading a past month
+
+The as-of time for current figures is the printed report snapshot. The selected end date bounds activity. It does not rewind the CRM. A person registered in December contributes to current membership while November is selected and does not count as a November registration. Payments after November can change current active, lapsed and never-paid status without changing November payment counts. A past promotion revoked later is absent from effective progression and current rank. The dashboard does not present a hypothetical rank on the last day of November. Lifetime eligibility and the current card goal also remain independent of the selected window.
+
+A grant issued March 1 and used March 3 is currently redeemed in the March 1 cohort. Its expenditure belongs to March 3. The May fixture publishes May 1, delivers May 3 after two attempts and redeems May 4. May 1 shows one recipient, one accepted message, one grant, one redemption and 15,000 cumulative cost. May 4 shows no new publication, 15,000 effective discount and 8,200 collected.
+
 ## Reconciliation pack
 
 Use matched windows within each isolated fixture. These are independent datasets. Monetary figures are millimes.
@@ -36,7 +50,7 @@ Use matched windows within each isolated fixture. These are independent datasets
 - [Schema cases](../../tests/integration/report-postgres.mjs) cover empty and never paid, one millime across leap midnight, pending payment and reversal commits, rank compensation, manual voucher of 15,000 capped at 12,000, restore, expiry, reuse and History. CRM checks 100 payers at 23,000 on 1 January 2026 and 3,000 qualifying for one repeat member on 1–3 March. A frozen three-stamp card completes once under the successor goal of eight.
 - [Dashboard journey](../../tests/e2e/analytics.mjs) adds 1,200 synthetic registrations and 28 paid bills split 6/6/6/5/5 across five people. Eight completed cards at goal three. Club lunch adds a sixth payer and 8,200 collected today, matching History after 15,000 campaign benefit. Last 30 days show 1,226 registered now, 301 new, 6 active, 1,220 inactive including 1,219 never, five returning, 29 payments, 1,028,846 gross, 1,013,846 linked and qualifying, 34,960 average, 4.83 visits and 1,036,846 lifetime. Previous window has 23,000. Olive has one recipient, two attempts and one grant. Winter has 25 recipients, 24 canceled and one terminal outcome.
 
-## Local plan measurements
+## Local plan measurements at 3d9acab
 
 Windows, disposable PostgreSQL 17, three EXPLAIN ANALYZE BUFFERS samples per interval. [Harness](../../tests/integration/report-benchmark.mjs) shadows financial reads with temporary indexed tables, 100,000 visits over roughly 1,000 days, 200,000 orders, 400,000 line rows, 98,000 payments and every 41st eligible ID reversed alongside the populated CRM and reward fixture. Lines stay outside the aggregation join. The generated sales do not simulate proportional growth of every journal.
 
@@ -51,19 +65,43 @@ Windows, disposable PostgreSQL 17, three EXPLAIN ANALYZE BUFFERS samples per int
 
 These are statement times excluding authorization, transport and rendering. Hash joins, sequential scans, aggregates, indexed lookups and sorts appeared. Lifetime activity still requires historical work even for empty windows. Observed temporary writes reached 2,693 blocks for all time and 1,498 otherwise. No new index justified by these plans. Measure again on representative data if latency or spill increases. No hosted capacity claim.
 
+### Stage 2 local measurements
+
+The same commercial SQL and fixture produced the following medians while local regressions were running. Today 330.021 ms, seven days 322.027 ms, thirty days 324.821 ms, custom 359.019 ms, all 418.203 ms and empty 335.546 ms. Plans still use scans, joins and aggregates with the same observed temporary writes. These samples do not isolate workload noise. The correction limits concurrency without claiming a per-query speedup.
+
+At 3d9acab, five concurrent reads held all five local clients. Both credential and session NOWAIT write probes returned 55P03 and a sixth operation queued. The [new regression](../../tests/integration/report-admission.mjs) blocks only the reporting view. During one blocked report, eight other calls were refused and an independent settlement acquired its client in 5.91 ms and committed in 21.61 ms more. Revocation completed in 3.36 ms. Neither that report nor one racing a credential change returned data. Statement cancellation took 12,013 ms and saturated checkout rejection 2,009 ms. Separate checks cover rollback after lock timeout, client abort, missing relation, cross-instance contention and later recovery.
+
 ## Windows rehearsal and recovery
 
-Run in a clean checkout with Docker and local Chrome, without application credentials. Use a fresh local folder for optional video and PNG output.
+Use Node 26.x, npm, Docker Desktop with Linux containers and local Google Chrome on Windows. Run sequentially in a clean checkout without application credentials. The runners provision disposable PostgreSQL 17 on loopback. Mail goes to a local SMTP sink. Do not supply hosted Neon or Gmail settings. The accounting path returns before reward selection. Each visit command below starts a separate journey. Use a fresh folder for optional video and PNG output.
 
 ```powershell
 npm ci
 npm test
 $env:CLICKMENU_TEST_CHROME='1'
 $env:M08_BENCH='1'
+# Schema, CRM, reward cohorts, pressure, revocation and plans
 npm run test:integration:schema
+# Guest, automatic member and cashier association, each 23,200 collected
+npm run test:e2e:visit
+npm run test:e2e:visit -- --member=automatic
+npm run test:e2e:visit -- --member=cashier
+# Birthday with extras (16,400), cashier percentage (19,720), second-round tea (19,000)
+npm run test:e2e:visit -- --member=automatic --rewards
+npm run test:e2e:visit -- --member=automatic --rewards --direct
+npm run test:e2e:visit -- --member=automatic --rewards --later
+# Explicit removal (23,200), oversized campaign voucher (zero, lost response)
+npm run test:e2e:visit -- --member=automatic --rewards --remove
+npm run test:e2e:visit -- --member=automatic --rewards --voucher --admin-issued --campaign-issued --lost-order
+# History and reversal (150,000 collected)
 npm run test:e2e:visit -- --accounting
+# Club navigation, QR, editing, attribution and reporting
+npm run test:e2e:club
+npm run test:e2e:club -- --administration
 $env:M08_REVIEW_DIR=Join-Path $env:TEMP ('report-'+[guid]::NewGuid())
 npm run test:e2e:club -- --administration --campaigns --analytics
 ```
+
+The browser fixture pins a Tunis date from PostgreSQL before creating lunch and compares identical custom dates in History and Overview. A browser in Los Angeles cannot change the selected civil dates. Today has 8,200 before midnight. After midnight the earlier sale contributes zero to Today and 8,200 to Yesterday. A lunch created after midnight again contributes 8,200 to Today. A delayed response uses its own range. Tests cover year rollover and the 23/25-hour Paris boundaries. No production clock override.
 
 Refresh after a transient failure or correct the dates. Authenticate again on expiry. Changing filters aborts obsolete requests. Returning to a visible tab or passing restaurant midnight refreshes the snapshot. If reconciliation or numeric safety fails, use History independently and investigate redacted server incidents. Do not repair evidence from the dashboard. Rolling back this application change requires no database reversal. Owner gates include remote security, CI, reviews, preview, real devices and restaurant reconciliation.

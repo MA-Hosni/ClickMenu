@@ -111,3 +111,5 @@ Use Club → Campaigns. Choose a blank draft or a holiday invitation, an audienc
 ## M08 Club Overview
 
 Show linked collections first, then trends, restaurant reconciliation, retention, tiers, stamps, grants and campaigns. Provide named section jumps, keyboard chart controls and tabular values. Keep current membership distinct from period results across English, French and RTL Arabic. See [reporting](REPORTING.md) for empty values and time labels.
+
+Show the signed absolute difference alongside the baseline. Explicitly distinguish current membership from past activity. Use inclusive date ranges on chart inspection and in the table. Keep six Club tabs in balanced rows on narrow screens and give French labels a wider two-column layout on the smallest phones. Preserve section focus and safe-area clearance.

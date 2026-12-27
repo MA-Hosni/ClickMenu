@@ -228,3 +228,5 @@ An invocation processes up to five jobs sequentially with a 30-second loop budge
 ## M08 reporting boundary
 
 The [staff report](REPORTING.md) reads commercial facts in one PostgreSQL statement. Its receipt-level totals stay independent of line counts, notification retries and wallet event counts. Overview has its own request lifecycle and can fail independently of campaign editing and History.
+
+[Reporting admission](REPORTING.md#admission-and-access) uses the existing transaction pool, device and ingress counters, a database-wide try-lock and a second authoritative staff check before release. Aggregation holds no staff row locks. Closing a local PostgreSQL pool also clears the transaction runner bound to it.

@@ -187,3 +187,5 @@ The complete checkout run passed 541 of 542. French E5 navigation at 375px timed
 ## M08 local verification
 
 Follow the [Windows rehearsal and fixture totals](REPORTING.md). Confirm midnight boundaries, uncommitted changes, restoration and compensation, CRM totals, isolated mail retries and cancellation, rapid period changes, session expiry and report recovery. Inspect the separate owner archive for RTL, keyboard and text enlargement. Retain physical-device acceptance as an owner gate.
+
+Stage 2 adds [comparison and civil date regressions](../../tests/analytics/comparisons.test.mjs), [command coverage](../../tests/analytics/guide.test.mjs) and [reporting contention](../../tests/integration/report-admission.mjs). Run the [individual Windows journeys](REPORTING.md#windows-rehearsal-and-recovery) separately. Compare the publication, issue and payment days independently. Test two tabs, persistent throttling, stale responses, keyboard and touch inspection.

@@ -1,5 +1,15 @@
 # Start here | ClickMenu V3-M08
 
+## Stage 2 corrections from 3d9acab
+
+Stay on feat/v3-m08-business-analytics, [draft #101](https://github.com/MA-Hosni/ClickMenu/pull/101) and [draft !100](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/100). The original Actions run 52072413521 and security pipeline 3251662493 passed. The incremental report matched 47 existing Semgrep IDs (eight High, 38 Medium, one Low), no enforcement blockers and zero secrets. The web pipeline contained the three repository jobs. No Advanced or dependency result can be inferred.
+
+The [CodeRabbit review](https://github.com/MA-Hosni/ClickMenu/pull/101#pullrequestreview-6520054917) identified unbounded reporting, missing deltas, incomplete reproduction and a moving Today assertion. Owner review identified ambiguous snapshot scope, incomplete chart dates and narrow navigation. See [reporting](REPORTING.md) for corrections, deterministic dates, pressure measurements and separate fixture commands. Membership and rank remain current at refresh. No commercial change or migration. Closing the disposable transaction pool now clears the runner that held it.
+
+Use the corrective delivery report for the exact published head, local suite results and remote IDs. On owner continuation inspect that revision once across Actions, deployment, security artifacts, enforcement and reviewer activity. Compare actual results and keep the separate Desktop corrective archive for physical device review. Leave D5, production activation and M09 untouched. Only the owner may merge.
+
+## Stage 1 at 3d9acab
+
 M07 merged in #99. Both mains began at 0670f180df81570dcdbd0a2c3c8e085f562c92af including the #100 manual GitLab security policy. Continue on feat/v3-m08-business-analytics. The [reporting contract and evidence](REPORTING.md) cover M08-A aggregation and M08-B protected Club Overview. Eight migrations unchanged. D5 remains deferred. Leave M09 and production activation to separate owner instructions.
 
 Stage 1 local source through 0e9462c passed types, lint, 687 unit tests, isolated build, both audits, schema with reporting, Club, administration, campaigns with local SMTP, nine visit variants, smoke and health. The unchanged checkout and supporting integration paths passed earlier in this stage. Linux-only interactive CLI rehearsal remains outside Windows. Review ClickMenu-M08-review.zip on the owner's Desktop. Use the delivery report for draft links and synchronized head.

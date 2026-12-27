@@ -558,3 +558,5 @@ If publication must stop, roll back the application together, leave the additive
 ## M08 reporting operations
 
 No migration, scheduled task or activation is required. For a failed Overview refresh, check staff expiry, restaurant dates and redacted query errors. Continue reconciliation in History. Never replay payments or campaign jobs to repair display values. See [recovery and plan evidence](v3/REPORTING.md).
+
+[Overview admission](v3/REPORTING.md#admission-and-access) may return 429 under contention or exhausted reporting windows. Respect Retry-After and refresh manually. Sign in on 401. On repeated 503 inspect redacted connection, lock and statement failures. A canceled query can still occupy the reporting slot until completion or timeout. Keep History available and never repeat settlement to refresh a report.
