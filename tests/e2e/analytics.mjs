@@ -7,7 +7,13 @@ export async function explore({ browser, staff, pool, base, id }) {
   const dir = process.env.M08_REVIEW_DIR
   if (dir) await mkdir(dir, { recursive: true })
   const q = (query, args) => pool.query(query, args)
-  const now = Date.now()
+  const {
+    rows: [clock],
+  } = await q("select floor(extract(epoch from statement_timestamp())*1000)::bigint as ms")
+  const now = Number(clock.ms)
+  const civil = (i) =>
+    new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Tunis" }).format(now - i * 86400000)
+  const pinned = "period=custom&from=" + civil(29) + "&to=" + civil(0)
   const day = 86400000
   const at = (i) => new Date(now - i * day).toISOString()
   const {
@@ -40,6 +46,7 @@ export async function explore({ browser, staff, pool, base, id }) {
       viewport,
       timezoneId: "America/Los_Angeles",
       reducedMotion: "reduce",
+      hasTouch: true,
       recordVideo: dir ? { dir, size: viewport } : undefined,
     })
     await context.addCookies(staff)
@@ -52,6 +59,10 @@ export async function explore({ browser, staff, pool, base, id }) {
         await video.delete()
       }
     }
+    await p.addInitScript((value) => {
+      if (!sessionStorage.getItem("club-report-period"))
+        sessionStorage.setItem("club-report-period", value)
+    }, pinned)
     await p.goto(base + "/admin/club")
     await p.getByRole("button", { name: "Overview", exact: true }).click()
     await expect(p.locator("[data-report]")).toBeVisible({ timeout: 25000 })
@@ -60,7 +71,7 @@ export async function explore({ browser, staff, pool, base, id }) {
   const { p, done } = await open(1440, 900, "owner")
   const report = p.locator("[data-report]")
   const endpoint = base + "/api/admin/club/analytics"
-  const response = await p.request.get(endpoint + "?period=month")
+  const response = await p.request.get(endpoint + "?" + pinned)
   assert.match(response.headers()["cache-control"], /private.*no-store/)
   const { data } = await response.json()
   assert.ok(!JSON.stringify(data).includes("@example.org"))
@@ -107,7 +118,55 @@ export async function explore({ browser, staff, pool, base, id }) {
   const summary = (name) => report.locator("summary").filter({ hasText: name }).first()
   const cash = (n) => (n / 1000).toLocaleString("en-TN", { minimumFractionDigits: 3 }) + " TND"
   await expect(report).toContainText(cash(expected))
+  await expect(report).toContainText("+990.846 TND")
+  await expect(report).toContainText("+1")
   await shot("01-overview")
+  const custom = async (i, j = i) => {
+    await filter.selectOption("custom")
+    const inputs = p.locator("input[type=date]")
+    await inputs.first().fill(civil(i))
+    await inputs.last().fill(civil(j))
+    await p.getByRole("button", { name: "Apply", exact: true }).click()
+    await expect(report).toBeVisible()
+  }
+  await shot("02-positive")
+  await custom(4)
+  await expect(report).toContainText("−38.459 TND")
+  await expect(report).toContainText("Change · 0")
+  await shot("03-negative-zero")
+  await custom(28)
+  await expect(report).toContainText("+19.541 TND")
+  await shot("04-from-zero")
+  await expect(report).toContainText("reflect today")
+  await shot("05-historical")
+  await see(title("Member activity"))
+  await shot("06-current")
+  await custom(62, 0)
+  await see(title("Over time"))
+  const slider = report.locator("input[type=range]")
+  const checkPoint = async () => {
+    const label = await slider.getAttribute("aria-valuetext")
+    await expect(report.locator("output")).toContainText(label)
+    const i = Number(await slider.inputValue())
+    assert.equal(await report.locator("tbody th").nth(i).textContent(), label.split(" · ")[0])
+  }
+  await slider.press("ArrowLeft")
+  await checkPoint()
+  await shot("07-revenue")
+  await report.getByRole("button", { name: "New members" }).click()
+  await report.locator("[data-selected]").nth(5).tap()
+  await expect(slider).toHaveValue("5")
+  await checkPoint()
+  await shot("08-registrations")
+  await custom(61, 0)
+  await see(title("Over time"))
+  await expect(report).toContainText("Selected days · 2")
+  await checkPoint()
+  await shot("09-partial")
+  await summary(/View figures/).click()
+  await see(summary(/View figures/))
+  await shot("10-table")
+  await custom(29, 0)
   await see(title("Over time"))
   await report.locator("[type=range]").press("ArrowLeft")
   await shot("01-trend")
@@ -138,20 +197,31 @@ export async function explore({ browser, staff, pool, base, id }) {
   await shot("10-attribution")
   await select("week")
   await shot("11-comparison")
-  await select("today")
+  for (const relative of ["today", "yesterday"]) {
+    const { data: r } = await (await p.request.get(endpoint + "?period=" + relative)).json()
+    const d = r.from === civil(0) ? 8200 : r.from === civil(1) ? 39148 : 0
+    assert.equal(r.money.linked, d)
+  }
+  await custom(0)
   await expect(report).toContainText("8.200 TND")
+  await shot("18-midnight-pinned")
   await shot("12-today")
-  const history = await (await p.request.get(base + "/api/admin/history?period=today")).json()
+  const history = await (
+    await p.request.get(base + "/api/admin/history?from=" + civil(0) + "&to=" + civil(0))
+  ).json()
   assert.equal(
     history.sessions.reduce((v, r) => v + r.collected, 0),
     8200
   )
   await p.goto(base + "/admin/history")
+  await p.getByRole("button", { name: "Date range", exact: true }).click()
+  for (const input of await p.locator("input[type=date]").all()) await input.fill(civil(0))
+  await p.getByRole("button", { name: "Apply dates" }).click()
   await expect(p.locator("[data-visit]").first()).toBeVisible({ timeout: 20000 })
-  await shot("12-history")
+  await shot("19-history")
   await p.goto(base + "/admin/club")
   await p.getByRole("button", { name: "Overview", exact: true }).click()
-  await expect(filter).toHaveValue("today")
+  await expect(filter).toHaveValue("custom")
   await filter.selectOption("custom")
   for (const locator of await p.locator("input[type=date]").all()) await locator.fill("1900-01-01")
   await p.getByRole("button", { name: "Apply", exact: true }).click()
@@ -178,6 +248,57 @@ export async function explore({ browser, staff, pool, base, id }) {
   await p.getByRole("button", { name: "Refresh", exact: true }).click()
   await expect(report).toBeVisible()
   await shot("14-restored")
+  // Hold a cross-instance slot and exercise a second tab using the same session.
+  const lock = await pool.connect()
+  const other = await p.context().newPage()
+  try {
+    await lock.query("begin;select pg_advisory_xact_lock(808,14)")
+    await other.goto(base + "/admin/club")
+    await other.getByRole("button", { name: "Overview", exact: true }).click()
+    await expect(other.getByText(/Report busy/)).toBeVisible()
+    await lock.query("rollback")
+    await other.getByRole("button", { name: "Refresh", exact: true }).click()
+    await expect(other.locator("[data-report]")).toBeVisible()
+  } finally {
+    await lock.query("rollback")
+    lock.release()
+    await other.close()
+  }
+  // Preserve a newer window through a minute rollover at the request boundary.
+  await q(
+    "update rate_limits set count=30,window_start=(floor(extract(epoch from statement_timestamp())/60)::bigint+1)*60000 where key like 'report-device:%'"
+  )
+  const denied = p.waitForResponse((r) => r.url().includes("/analytics?") && r.status() === 429)
+  await filter.selectOption("today")
+  const throttled = await denied
+  assert.match(throttled.headers()["cache-control"], /private.*no-store/)
+  assert.ok(Number(throttled.headers()["retry-after"]) > 0)
+  await expect(p.getByText(/Report busy/)).toBeVisible()
+  await expect(p.getByRole("button", { name: "Refresh", exact: true })).toBeDisabled()
+  await shot("17-throttled")
+  await q("delete from rate_limits where key like 'report-device:%'")
+  await p.reload()
+  await p.getByRole("button", { name: "Overview", exact: true }).click()
+  await expect(report).toBeVisible()
+  await shot("17-recovery")
+  let reads = 0
+  const count = (r) => {
+    if (r.url().includes("/analytics?")) reads++
+  }
+  p.on("request", count)
+  const fresh = p.waitForResponse((r) => r.url().includes("/analytics?period=today"))
+  await p.evaluate(() => {
+    const refresh = Array.from(document.querySelectorAll("button")).find(
+      (el) => el.textContent === "Refresh"
+    )
+    for (let i = 0; i < 6; i++) refresh.click()
+    document.dispatchEvent(new Event("visibilitychange"))
+    window.dispatchEvent(new Event("pageshow"))
+  })
+  await fresh
+  await expect(report).toBeVisible()
+  p.off("request", count)
+  assert.equal(reads, 1)
   let unblock, arrived
   const hold = new Promise((resolve) => {
     unblock = resolve
@@ -197,7 +318,7 @@ export async function explore({ browser, staff, pool, base, id }) {
   )
   await filter.selectOption("week")
   await started
-  await select("month")
+  await custom(29, 0)
   unblock()
   await expect(report).toContainText(cash(expected))
   await p.locator("header select").selectOption("fr")
@@ -208,28 +329,65 @@ export async function explore({ browser, staff, pool, base, id }) {
   await shot("16-arabic")
   await p.emulateMedia({ colorScheme: "dark" })
   await expect(p.locator("html")).toHaveClass(/dark/)
-  await shot("17-dark")
+  await shot("15-dark")
   await p.locator("header select").selectOption("en")
   await filter.focus()
   await p.keyboard.press("Tab")
   await shot("19-keyboard")
   await p.locator("html").evaluate((el) => (el.style.fontSize = "200%"))
-  await shot("19-zoom")
+  await shot("16-zoom")
   await p.locator("html").evaluate((el) => (el.style.fontSize = ""))
   await p.emulateMedia({ colorScheme: "light" })
   await p.reload()
   await p.getByRole("button", { name: "Overview", exact: true }).click()
-  await expect(filter).toHaveValue("month")
+  await expect(filter).toHaveValue("custom")
   await expect(report).toContainText(cash(expected))
   await p.setViewportSize({ width: 320, height: 844 })
-  await shot("18-en-320")
+  await shot("11-en-320")
   await p.locator("header select").selectOption("fr")
   await expect(report).toContainText("Encaissements membres")
-  await shot("18-fr-320")
+  await shot("12-fr-320")
   await p.locator("header select").selectOption("en")
   await done()
   const mobile = await open(390, 844, "mobile")
-  await mobile.p.locator("header select").selectOption("ar")
+  for (const lang of ["en", "fr", "ar"]) {
+    await mobile.p.locator("header select").selectOption(lang)
+    await mobile.p.setViewportSize({ width: 320, height: 844 })
+    const nav = mobile.p
+      .locator("nav")
+      .filter({ has: mobile.p.locator("button[aria-current=page]") })
+      .last()
+    await expect(nav.locator("button")).toHaveCount(6)
+    for (const [width, height] of [
+      [360, 800],
+      [375, 844],
+      [390, 844],
+      [430, 932],
+      [768, 1024],
+      [1024, 768],
+      [1440, 900],
+      [844, 390],
+      [320, 844],
+    ]) {
+      await mobile.p.setViewportSize({ width, height })
+      assert.ok(
+        await mobile.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+        lang + " " + width
+      )
+    }
+    assert.ok(
+      await nav
+        .locator("button")
+        .evaluateAll((nodes) =>
+          nodes.every((el) => el.scrollWidth <= el.clientWidth + 1 && el.offsetHeight >= 44)
+        )
+    )
+    await shot("14-navigation-" + lang, mobile.p)
+    const jumps = mobile.p.locator("[data-report] nav")
+    await see(jumps)
+    await shot("14-links-" + lang, mobile.p)
+    await see(nav)
+  }
   await expect(mobile.p.locator("html")).toHaveAttribute("dir", "rtl")
   for (const [width, height] of [
     [320, 844],
@@ -242,7 +400,7 @@ export async function explore({ browser, staff, pool, base, id }) {
     [844, 390],
   ]) {
     await mobile.p.setViewportSize({ width, height })
-    await shot("18-ar-" + width, mobile.p)
+    await shot("13-ar-" + width, mobile.p)
   }
   await mobile.p.setViewportSize({ width: 390, height: 844 })
   await mobile.p
@@ -253,6 +411,13 @@ export async function explore({ browser, staff, pool, base, id }) {
   await shot("20-all-time", mobile.p)
   await see(mobile.p.locator("[data-report] h2").first())
   await shot("20-mobile-chart", mobile.p)
+  await mobile.p.locator("[data-selected]").nth(3).tap()
+  await expect(mobile.p.locator("input[type=range]")).toHaveValue("3")
+  await shot("20-touch", mobile.p)
+  const jump = mobile.p.locator("[data-report] nav button").last()
+  await jump.tap()
+  await expect(mobile.p.locator("#report-campaigns")).toBeFocused()
+  await shot("20-campaign-jump", mobile.p)
   await mobile.p.context().clearCookies()
   await mobile.p
     .locator("select")
