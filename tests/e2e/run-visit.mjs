@@ -25,17 +25,22 @@ const key = () => randomBytes(32).toString("base64")
 const table = randomBytes(32).toString("base64url")
 const password = key()
 const container = "clickmenu-visit-" + randomUUID()
+const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9) ??
+  (process.argv.includes("--accounting") ? "automatic" : undefined)
+const pressure = process.argv.includes("--pressure")
+const capacity = pressure || process.argv.includes("--capacity")
+const commercialMode = process.argv.includes("--commercial")
+if (commercialMode) {
+  assert.ok(!capacity && mode === undefined && !process.argv.includes("--club"),
+    "--commercial requires a separate run")
+}
+if(mode) assert.ok(["automatic","cashier","lookup"].includes(mode) && !capacity)
 const work = await mkdtemp(path.join(root, ".checkout-browser-runtime-"))
 const control = new AbortController()
 const { signal } = control
 const postgres = disposablePostgres(container, signal)
 let server, browser, database, pool, ingress, realtime
 let club, association
-const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9) ??
-  (process.argv.includes("--accounting") ? "automatic" : undefined)
-const pressure = process.argv.includes("--pressure")
-const capacity = pressure || process.argv.includes("--capacity")
-if(mode) assert.ok(["automatic","cashier","lookup"].includes(mode) && !capacity)
 
 async function seed() {
   const dbPassword = key()
@@ -93,7 +98,7 @@ async function seed() {
   dish.options[0].label.en = "Olives"
   dish.options[1].label.en = "Herbs"
   tea.name.en = "Mint tea"
-  if (process.argv.includes("--commercial")) {
+  if (commercialMode) {
     Object.assign(catalog.categories[0].name, { ar: "الفطور", fr: "Petit-déjeuner" })
     Object.assign(dish.name, { ar: "شكشوكة", fr: "Chakchouka" })
     Object.assign(tea.name, { ar: "شاي بالنعناع", fr: "Thé à la menthe" })
@@ -396,8 +401,7 @@ try {
   } else {
     browser = await chromium.launch({ channel: "chrome" })
     signal.throwIfAborted()
-    if (process.argv.includes("--commercial")) {
-      assert.ok(!club && !capacity && !association)
+    if (commercialMode) {
       stage = "commercial acceptance"
       const { commercial } = await import("./commercial.mjs")
       await commercial({ browser, baseURL, pool, table, password })
