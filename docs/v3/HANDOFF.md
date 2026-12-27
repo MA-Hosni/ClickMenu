@@ -1,5 +1,13 @@
 # Start here | ClickMenu V3-M08
 
+## Final focused review of 2bb64de
+
+[CodeRabbit review 6521671866](https://github.com/MA-Hosni/ClickMenu/pull/101#pullrequestreview-6521671866) covered 3000a95 through 2bb64de. Actions 52111296193 and Vercel passed. GitLab 3252298797 matched all 47 existing Semgrep findings with zero blockers, timeouts and detected secrets. This evidence belongs to the starting revision.
+
+Two availability defects were reproduced. A session awaiting revocation occupied the only local report slot. Sixty rejected attempts from one device spent the remainder of the shared IP window. The [corrected lifecycle](REPORTING.md#admission-and-access) bounds preliminary callers, reserves aggregation for verified staff and commits both authenticated charges or neither. A synthetic signed-in navigation request also ran the report, so Overview now supplies explicit request intent and the route rejects conflicting context. No commercial query or schema change.
+
+The local admission, browser and reporting checks are in the [test matrix](TEST_MATRIX.md#m08-local-verification). On explicit owner continuation verify the final delivery SHA against both drafts, Actions, Vercel, the new incremental security artifacts and any further review. Compare reports with 3252298797. Physical checks and owner acceptance remain open. Preserve D5 and the production activation boundary.
+
 ## Follow-up review of 3000a95
 
 Actions 52107801808 passed on the PR merge test, Vercel succeeded and GitLab web pipeline 3252247365 reported the same 47 Semgrep findings, no blockers, no timeouts and no secrets. GitLab reported no new potential vulnerabilities. No Duo review was available.
