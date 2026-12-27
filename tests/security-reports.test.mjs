@@ -3,6 +3,72 @@ import { qrSvg } from "../lib/qr-svg.ts"
 import test from "node:test"
 import reviewed from "../scripts/reviewed-requests.json" with { type: "json" }
 import { summarize } from "../scripts/security-reports.mjs"
+import { readFileSync } from "node:fs"
+
+test("M09-B build example is credential-free and confined to local pg", () => {
+  const doc = readFileSync(
+    new URL("../docs/v3/OPERATIONAL_READINESS.md", import.meta.url),
+    "utf8"
+  )
+  const urls = doc.match(/postgres(?:ql)?:\/\/[^\s'"`]+/gi)
+  assert.ok(urls?.length)
+  for (const value of urls) {
+    const url = new URL(value)
+    assert.ok(
+      url.hostname === "127.0.0.1" &&
+        !url.username &&
+        !url.password &&
+        !url.search
+    )
+  }
+  assert.ok(doc.includes("$env:DATABASE_DRIVER='postgres'"))
+  assert.ok(doc.includes("$env:DATABASE_URL_POOLED=$null"))
+})
+
+test("only the original synthetic M09-B report entry is reviewed", () => {
+  const location = {
+    commit: { sha: "6d0f0319b4aa4d6004b07e637973442ef75e9e25" },
+    file: "docs/v3/OPERATIONAL_READINESS.md",
+    start_line: 215,
+  }
+  const finding = {
+    id: "ca62ff12f7a54ffb9752d27493c5f018633f514969b3af4038a84c69e94c7452",
+    location,
+    severity: "Critical",
+    identifiers: [{ type: "gitleaks_rule_id", value: "Password in URL" }],
+    raw_source_code_extract: [
+      "postgres:",
+      "//placeholder",
+      ":",
+      "placeholder",
+      "@127.0.0.1",
+    ].join(""),
+  }
+  const check = (changes) =>
+    summarize("secret_detection", {
+      scan: {
+        type: "secret_detection",
+        status: "success",
+        analyzer: { id: "secrets" },
+      },
+      vulnerabilities: [{ ...finding, ...changes }],
+    })
+  assert.deepEqual(check({}), { total: 1, blocked: 0 })
+  for (const change of [
+    { id: "different" },
+    { severity: "High" },
+    { raw_source_code_extract: "changed" },
+    { identifiers: [{ type: "other", value: "Password in URL" }] },
+    { identifiers: [{ type: "gitleaks_rule_id", value: "other" }] },
+    ...[
+      { start_line: 214 },
+      { start_line: 216 },
+      { file: "docs/v3/HANDOFF.md" },
+      { commit: { sha: "later" } },
+    ].map((patch) => ({ location: { ...location, ...patch } })),
+  ])
+    assert.equal(check(change).blocked, 1)
+})
 
 test("only the two reviewed historical build placeholders are nonblocking", () => {
   const location = {

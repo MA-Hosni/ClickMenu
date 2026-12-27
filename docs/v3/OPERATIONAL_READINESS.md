@@ -212,8 +212,9 @@ git diff --check 7a35b4f
 Build in a fresh archive in a separate shell with non-routable placeholders. Check each exit status before continuing. Run each load mode alone.
 
 ```powershell
-$env:DATABASE_URL='postgres://placeholder:placeholder@127.0.0.1:5432/clickmenu'
-$env:DATABASE_URL_POOLED=$env:DATABASE_URL
+$env:DATABASE_DRIVER='postgres'
+$env:DATABASE_URL_POOLED=$null
+$env:DATABASE_URL='postgres://127.0.0.1:5432/clickmenu'
 $env:TRUSTED_INGRESS_MODE='vercel'
 $env:TRUSTED_CLIENT_IP_HEADER='x-real-ip'
 $env:SITE_URL='https://example.invalid'
