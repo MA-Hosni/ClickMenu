@@ -133,9 +133,9 @@ const labels = {
   when: ["Start at", "Début", "وقت البدء"],
   review: ["Review and send", "Vérifier et envoyer", "مراجعة وإرسال"],
   timing: [
-    "Recipients are fixed at confirmation. Sending starts on a later worker run and can take several days.",
-    "Les destinataires sont fixés à la confirmation. L’envoi démarre au prochain traitement et peut prendre plusieurs jours.",
-    "يُعتمد الجمهور عند التأكيد. يبدأ الإرسال في دورة لاحقة وقد يستغرق أيامًا.",
+    "Confirmation fixes the audience. Send now queues the campaign. Delivery requires a running worker. Campaigns and tests share up to 25 attempts per 24 hours, so delivery can take several days.",
+    "La confirmation fixe la liste des destinataires. « Envoyer maintenant » met la campagne en attente. Le service d’envoi doit être actif. Les campagnes et les tests se partagent un maximum de 25 tentatives par tranche de 24 heures. L’envoi peut prendre plusieurs jours.",
+    "تُعتمد قائمة المستلمين عند التأكيد. يضيف «إرسال الآن» الحملة إلى قائمة الانتظار. يتطلّب الإرسال تشغيل خدمة البريد. تتشارك الحملات والاختبارات حدًّا أقصى يبلغ 25 محاولة كل 24 ساعة، لذا قد يستغرق الإرسال عدة أيام.",
   ],
   testHint: [
     "Tests use a sample name and never issue rewards.",

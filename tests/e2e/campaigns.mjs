@@ -387,6 +387,7 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   await click("Save draft")
   await shown("Draft saved")
   await shot("17-review")
+  await expect(p.getByText(/25 .*24 hours/)).toBeVisible()
   await click("Send now")
   await shown("Ready for processing")
   await pool.query(

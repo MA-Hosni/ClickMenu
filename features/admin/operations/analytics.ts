@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm"
 import type { DatabaseTransaction } from "../../../db/transaction"
 import { invalid } from "./pagination"
 import { range, checked } from "./report-range"
+import type { LocalizedText } from "../../../lib/types"
 
 type Awards = {
   issued: number
@@ -50,7 +51,7 @@ type Facts = {
     never: number
   }
   series: { day: string; joined: number; revenue: number }[]
-  tiers: { rank: number; members: number; promotions: number }[]
+  tiers: { rank: number; names: LocalizedText | null; members: number; promotions: number }[]
   stamps: {
     earned: number
     removed: number
@@ -200,8 +201,8 @@ with bounds as (
 ), promotions as (
  select rank,count(*) promotions from ranks,dates where created_at<end_ms and (lo is null or created_at>=start_ms) group by rank
 ), tiers as (
- select rank,coalesce(members,0) members,coalesce(promotions,0) promotions
- from (select rank from tier_versions t join club_settings c on c.policy=t.policy) current_ranks
+ select rank,names,coalesce(members,0) members,coalesce(promotions,0) promotions
+ from (select rank,t.presentation->'names' names from tier_versions t join club_settings c on c.policy=t.policy) current_ranks
  full join distribution using(rank) full join promotions using(rank)
 ), events as (
  select award,bool_or(action='void') voided,bool_or(action='expired') expired,
