@@ -102,6 +102,9 @@ export async function administration(browser, base, pool, password, cookie) {
       assert.equal(denied.status(),401)
       assert.match(denied.headers()["cache-control"],/no-store/)
     }
+    const report = await blocked.request.get(base+"/api/admin/club/analytics?period=all")
+    assert.equal(report.status(),401)
+    assert.match(report.headers()["cache-control"],/no-store/)
     await blocked.close()
   }
   async function signIn() {
@@ -179,6 +182,9 @@ export async function administration(browser, base, pool, password, cookie) {
   }
   await click("Overview")
   await expect(p.getByText(/Registered members/)).toBeVisible()
+  const bad = await p.request.get(base+"/api/admin/club/analytics?period=today&period=all")
+  assert.equal(bad.status(),400)
+  await expect(p.locator("[data-report]")).toBeVisible()
   await shot("01-overview")
   await click("Customers")
   await expect(input("q")).toBeVisible()
@@ -235,6 +241,7 @@ export async function administration(browser, base, pool, password, cookie) {
     const {campaignJourney}=await import("./campaigns.mjs")
     await campaignJourney({p,base,pool,id,shot,open})
     await close("campaign-publication")
+    if(process.argv.includes("--analytics")) await (await import("./analytics.mjs")).explore({browser,staff,pool,base,id})
     return
   }
   const select = async (form, k) => form.locator("select").nth(1).selectOption({ label: k })
