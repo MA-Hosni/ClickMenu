@@ -28,7 +28,9 @@ const container = "clickmenu-visit-" + randomUUID()
 const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9) ??
   (process.argv.includes("--accounting") ? "automatic" : undefined)
 const pressure = process.argv.includes("--pressure")
-const capacity = pressure || process.argv.includes("--capacity")
+const recovery = process.argv.includes("--recovery")
+const capacity = pressure || recovery || process.argv.includes("--capacity")
+assert.ok([pressure, recovery, process.argv.includes("--capacity")].filter(Boolean).length <= 1)
 const commercialMode = process.argv.includes("--commercial")
 if (commercialMode) {
   assert.ok(!capacity && mode === undefined && !process.argv.includes("--club"),
@@ -39,7 +41,7 @@ const work = await mkdtemp(path.join(root, ".checkout-browser-runtime-"))
 const control = new AbortController()
 const { signal } = control
 const postgres = disposablePostgres(container, signal)
-let server, browser, database, pool, ingress, realtime
+let restart, server, browser, database, pool, ingress, realtime
 let club, association
 
 async function seed() {
@@ -225,6 +227,7 @@ async function start(url) {
     DATABASE_URL: url,
     ORDER_TRACKING_RECOVERY_KEY: key(),
     TABLE_QR_RECOVERY_KEY: key(),
+    ...(capacity && !pressure && {CLICKMENU_ASSOCIATION_ENABLED:"1", MEMBER_OTP_KEY:key()}),
     // Exercise local mutations with the same public origin and ingress settings as Vercel.
     SITE_URL: pressure ? "https://127.0.0.1" : (ingress?.origin ?? "https://menu.example.invalid"),
     TRUSTED_INGRESS_MODE: capacity ? "proxy-overwrite" : "vercel",
@@ -262,6 +265,12 @@ async function start(url) {
       delete env.CLICKMENU_ASSOCIATION_ENABLED
       await launch(env, port, baseURL)
     }
+  }
+  if (recovery) restart = async () => {
+    const stopped = new Promise(resolve => server.once("exit", resolve))
+    await stopServer()
+    await stopped
+    await launch(env,port,baseURL)
   }
   return launch(env, port, baseURL)
 }
@@ -411,6 +420,7 @@ try {
     } else if (capacity) {
       const { restaurantLoad } = await import("./restaurant-load.mjs")
       await restaurantLoad({
+        recovery, container, restart,
         browser,
         baseURL,
         pool,
@@ -453,7 +463,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:analytics|campaigns|realtime|club(?:-admin|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:diagnostics|operations|restaurant-load|rehearsal|analytics|campaigns|realtime|club(?:-admin|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {
