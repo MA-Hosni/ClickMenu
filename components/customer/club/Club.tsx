@@ -12,6 +12,7 @@ import RestaurantBrand from "../restaurant/RestaurantBrand"
 import { useDeadline } from "./useDeadline"
 import Auth, { type Draft } from "./Auth"
 import Deck from "./Card"
+import { AccountPanel } from "./AccountPanel"
 import { Wallet } from "./Wallet"
 import { MemberSections } from "./Benefits"
 import { formatTndPrice } from "@/lib/money"
@@ -51,6 +52,7 @@ function Portal({
   language,
   generation,
   profile,
+  sync,
   logout,
   busy,
 }: {
@@ -59,6 +61,7 @@ function Portal({
   language: Language
   generation: string
   profile: ClubProfile
+  sync: () => void
   logout: () => void
   busy: boolean
 }) {
@@ -159,7 +162,8 @@ function Portal({
               </div>
             ))}
           </dl>
-          <Button variant="unstyled" disabled={busy} onClick={logout}>
+          <AccountPanel key={generation} generation={generation} language={language} sync={sync} />
+          <Button className="mt-4 underline" variant="unstyled" disabled={busy} onClick={logout}>
             {t.logout}
           </Button>
         </div>
@@ -453,6 +457,7 @@ export default function Club({
             language={language}
             generation={session.generation}
             profile={member}
+            sync={sync}
             logout={logout}
             busy={busy || !!retry}
           />

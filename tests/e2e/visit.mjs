@@ -531,6 +531,17 @@ export async function visit({
   assert.deepEqual((await pool.query("SELECT gross::int,discount::int,tender::int FROM visit_settlements WHERE visit_id=$1",[first[0].visit_id])).rows,
     [{gross:23200,discount:0,tender:23200}])
   assert.deepEqual(bound,association && !lookupPayment?[{visit_id:first[0].visit_id,source:association.mode}]:[])
+  if (association?.mode === "automatic") {
+    const history = await customer.context().newPage()
+    await go(history, "/club")
+    await history.locator("[data-club-visits]").click({ timeout: 10000 })
+    const receipt = history.locator("[data-club-purchase]")
+    await expect(receipt).toHaveCount(1)
+    await expect(receipt).toContainText("Mint tea")
+    await amount(receipt, "23.200")
+    await expect(receipt).not.toContainText("Synthetic private marker")
+    await history.close()
+  }
   step("Retired proof")
   // Stop the old document's context polling before observing the navigation.
   await customer.goto("about:blank")
