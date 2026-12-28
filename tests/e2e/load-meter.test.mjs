@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { meter } from "./load-meter.mjs"
+import { meter, validateRecovery } from "./load-meter.mjs"
 
 const read = "GET /api/me"
 const start = async () => {
@@ -13,11 +13,15 @@ for (const status of [500, 503, 409, "aborted"]) {
   test("reject setup and final reconciliation " + status, async () => {
     const setup = meter()
     setup.record(read)(status)
-    await assert.rejects(setup.begin(), new RegExp(read + " " + status))
+    await assert.rejects(setup.begin(), {
+      message: "Unexpected response " + read + " " + status,
+    })
     const m = await start()
     m.end()
     m.record("POST /api/admin/settlement")(status)
-    await assert.rejects(m.finish(), /Unexpected response/)
+    await assert.rejects(m.finish(), {
+      message: "Unexpected response POST /api/admin/settlement " + status,
+    })
   })
 }
 test("setup and measured ownership, peaks, overlap, race counts and late failures", async () => {
@@ -61,4 +65,43 @@ test("persistent traffic has a deadline", async () => {
   m.record(read)
   m.end()
   await assert.rejects(m.finish(), /deadline/)
+})
+
+test("late setup failure retains its original phase", async () => {
+  const m = meter()
+  const finish = m.record(read)
+  const beginning = m.begin()
+  finish(503)
+  await assert.rejects(beginning, {
+    message: "Unexpected response GET /api/me 503",
+  })
+})
+test("recovery admits only the designated outage, conflict and observed browser cancellations", async () => {
+  const m = await start()
+  const order = "POST /api/dine-in/orders"
+  for (let i = 0; i < 11; i++) m.record(order)(201)
+  m.record(order)(200)
+  m.record(order + " [changed]")(409)
+  m.record("POST /api/dine-in/context [outage]")(503)
+  m.record("GET /api/admin/tables/overview")(200)
+  m.record("GET /api/admin/tables/overview")("aborted")
+  m.end()
+  const { endpoints } = await m.finish()
+  validateRecovery(endpoints, 1)
+  assert.throws(() => validateRecovery(endpoints, 0))
+  for (const key of [
+    "POST /api/dine-in/context 503",
+    order + " 409",
+    read + " 500",
+    read + " aborted",
+    "POST /api/dine-in/context [outage] 500",
+  ]) {
+    assert.throws(
+      () => validateRecovery({ ...endpoints, [key]: { count: 1 } }, 1),
+      { message: "Unexpected response " + key }
+    )
+  }
+  assert.throws(() =>
+    validateRecovery({ ...endpoints, [order + " 201"]: { count: 12 } }, 1)
+  )
 })

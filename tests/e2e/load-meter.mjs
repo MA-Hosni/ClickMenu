@@ -101,6 +101,7 @@ export function meter(timeout = 15000) {
   return {
     record,
     snapshot,
+    waitIdle,
     async begin() {
       assert.equal(phase, setup)
       await waitIdle()
@@ -131,4 +132,27 @@ export function meter(timeout = 15000) {
         console.log(label, JSON.stringify(summary(owner)))
     },
   }
+}
+
+export function validateRecovery(endpoints, cancellations) {
+  const orders = "POST /api/dine-in/orders"
+  const overview = "GET /api/admin/tables/overview"
+  const expected = {
+    [orders + " 201"]: 11,
+    [orders + " 200"]: 1,
+    [orders + " [changed] 409"]: 1,
+    "POST /api/dine-in/context [outage] 503": 1,
+  }
+  for (const [key, value] of Object.entries(endpoints)) {
+    if (Object.hasOwn(expected, key)) continue
+    if (
+      key === overview + " aborted" &&
+      value.count <= cancellations &&
+      endpoints[overview + " 200"]?.count
+    )
+      continue
+    assert.ok(key.endsWith(" 200"), "Unexpected response " + key)
+  }
+  for (const [key, count] of Object.entries(expected))
+    assert.equal(endpoints[key]?.count, count, key)
 }

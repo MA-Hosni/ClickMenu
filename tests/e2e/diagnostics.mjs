@@ -159,6 +159,17 @@ export async function lab({ guests, staff, baseURL, tables, receipt }) {
     "/admin/orders",
     "main li:has-text('Mint tea')"
   )
+  // ServiceGrid cancels superseded overview requests and aborts on unmount.
+  let cancellations = 0
+  const cancelled = (request) => {
+    if (
+      request.method() === "GET" &&
+      new URL(request.url()).pathname === "/api/admin/tables/overview" &&
+      request.failure()?.errorText === "net::ERR_ABORTED"
+    )
+      cancellations++
+  }
+  desktop.on("requestfailed", cancelled)
   await visit(desktop, "tables", "/admin/tables", "[data-service-table]")
   const bill = performance.now()
   const ticket = desktop.waitForResponse(
@@ -181,15 +192,23 @@ export async function lab({ guests, staff, baseURL, tables, receipt }) {
   )
   await visit(desktop, "history", "/admin/history", "main")
   await (await history).finished()
+  desktop.off("requestfailed", cancelled)
   await visit(desktop, "club", "/admin/club", "[name=brand]")
-  for (const tab of ["Customers", "Campaigns", "Overview"]) {
+  // Campaigns first loads the workspace, then its own directory. Leaving
+  // on the workspace response aborts the directory request.
+  for (const [tab, endpoint] of [
+    ["Customers", "/api/admin/club"],
+    ["Campaigns", "/api/admin/club/campaigns"],
+    ["Overview", "/api/admin/club/analytics"],
+  ]) {
     const t = performance.now()
     const done = desktop.waitForResponse(
-      (r) => r.url().includes("/api/admin/club") && r.ok()
+      (r) => new URL(r.url()).pathname === endpoint && r.ok()
     )
     await desktop.getByRole("button", { name: tab, exact: true }).click()
-    await (await done).finished()
+    assert.equal(await (await done).finished(), null)
     if (tab === "Overview") await desktop.locator("[data-report]").waitFor()
     console.log("TAB", tab, Math.round(performance.now() - t))
   }
+  return cancellations
 }

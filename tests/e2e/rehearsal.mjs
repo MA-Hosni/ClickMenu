@@ -10,6 +10,7 @@ export async function rehearse({
   pool,
   container,
   restart,
+  waitIdle,
   staff,
   guests,
   tables,
@@ -62,7 +63,10 @@ export async function rehearse({
   }
   const submit = (quantity) =>
     p.request.post("/api/dine-in/orders", {
-      headers,
+      headers:
+        quantity === 2
+          ? { ...headers, "x-rehearsal-probe": "changed" }
+          : headers,
       data: {
         claim,
         tableToken: tables[20],
@@ -72,7 +76,15 @@ export async function rehearse({
   const first = await submit(1)
   assert.equal(first.status(), 201)
   const receipt = await first.json()
-  await lab({ guests, staff, baseURL, tables, receipt })
+  const cancellations = await lab({ guests, staff, baseURL, tables, receipt })
+  // Keep cookies and API clients but stop background polls before fault injection.
+  await waitIdle()
+  await Promise.all(
+    [...guests, ...staff]
+      .filter(Boolean)
+      .map((page) => page.goto("about:blank"))
+  )
+  await waitIdle()
   await pool.query(`insert into campaigns(id,created_at,revision,name,content,state,zone,due,cutoff)
     values('restore',1,1,'Test','{}','published','Africa/Tunis',1,1);
     insert into mail_jobs(id,member_id,created_at,updated_at,purpose,language,status,attempts,campaign)
@@ -108,7 +120,7 @@ export async function rehearse({
   console.log("RESTART to replay and changed payload refusal ms", elapsed(t))
   const read = () =>
     p.request.post("/api/dine-in/context", {
-      headers: { origin: baseURL },
+      headers: { origin: baseURL, "x-rehearsal-probe": "outage" },
       data: { tableToken: tables[20] },
     })
   // Disable new connections only inside this runner's throwaway PG17 container.
@@ -119,7 +131,7 @@ export async function rehearse({
       "select pg_terminate_backend(pid) from pg_stat_activity where datname='postgres'"
     )
     const unavailable = await read()
-    assert.ok([500, 503].includes(unavailable.status()))
+    assert.equal(unavailable.status(), 503)
     assert.doesNotMatch(
       await unavailable.text(),
       /postgres|password|select |token|claim/i
@@ -219,4 +231,5 @@ export async function rehearse({
       ),
     })
   )
+  return cancellations
 }

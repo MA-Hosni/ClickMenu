@@ -14,7 +14,7 @@ import {
   memberService,
   auditMembers,
 } from "./operations.mjs"
-import { bounded, meter } from "./load-meter.mjs"
+import { bounded, meter, validateRecovery } from "./load-meter.mjs"
 import { command } from "./lifecycle.mjs"
 
 const { hashTableToken } = createRequire(import.meta.url)(
@@ -80,7 +80,13 @@ export async function localIngress(work, port) {
       if (path.startsWith("/api/")) {
         const endpoint =
           req.method + " " + path.replace(/orders\/[^/]+\/tracking/, "tracking")
-        const complete = traffic.record(endpoint)
+        const probe = req.headers["x-rehearsal-probe"]
+        delete req.headers["x-rehearsal-probe"]
+        const complete = traffic.record(
+          probe === "changed" || probe === "outage"
+            ? endpoint + " [" + probe + "]"
+            : endpoint
+        )
         res.once("close", () =>
           complete(
             req.complete && res.writableFinished ? res.statusCode : "aborted"
@@ -356,24 +362,6 @@ export async function restaurantLoad({
         await search.clear()
       }
     }
-    if (recovery) {
-      clearInterval(monitor)
-      await mixed()
-      await browse()
-      const { rehearse } = await import("./rehearsal.mjs")
-      return await rehearse({
-        pool,
-        container,
-        restart,
-        staff,
-        guests,
-        tables,
-        send,
-        scan,
-        baseURL,
-      })
-    }
-    assert.equal(browser.contexts().length, 85)
     const { endpoints: setup } = await ingress.begin()
     console.log("SETUP", JSON.stringify(setup))
     assert.equal(setup["POST /api/auth/login 200"]?.count, 5)
@@ -388,6 +376,34 @@ export async function restaurantLoad({
         setup[endpoint + " 200"]?.count >= 5,
         "Missing setup " + endpoint
       )
+    if (recovery) {
+      clearInterval(monitor)
+      if (sampling) await bounded(sampling)
+      assert.equal(sampleErrors, 0)
+      await mixed()
+      await browse()
+      const { rehearse } = await import("./rehearsal.mjs")
+      const cancellations = await rehearse({
+        waitIdle: ingress.waitIdle,
+        pool,
+        container,
+        restart,
+        staff,
+        guests,
+        tables,
+        send,
+        scan,
+        baseURL,
+      })
+      ingress.end()
+      const result = await ingress.finish()
+      console.log("RECOVERY", JSON.stringify({ ...result, cancellations }))
+      await bounded(Promise.allSettled(inspections))
+      assert.equal(violations, 0)
+      validateRecovery(result.endpoints, cancellations)
+      return
+    }
+    assert.equal(browser.contexts().length, 85)
     peakConnections = locks = peakWait = 0
     previous = cpu()
     const start = (measured = Date.now())
