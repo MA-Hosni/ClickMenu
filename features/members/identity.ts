@@ -45,11 +45,7 @@ export function registration(value: unknown, today: string): Profile {
       Object.getPrototypeOf(value) !== Object.prototype)
     throw new MemberInputError("request")
   const input = value as Record<string, unknown>
-  const fullName = field(input.fullName, "fullName", 120)
-  if (!/\p{L}/u.test(fullName)) throw new MemberInputError("fullName")
-  const phone = field(input.phone, "phone", 32)
-  if (!/^\+?[\p{Nd} ().-]+$/u.test(phone) || !/^\p{Nd}{5,15}$/u.test(phone.replace(/[+ ().-]/g, "")))
-    throw new MemberInputError("phone")
+  const { fullName, phone } = contact(input)
   const birthday = field(input.birthday, "birthday", 10)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthday) || birthday < "0001-01-01" ||
       birthday > today || !Number.isFinite(Date.parse(birthday)) ||
@@ -65,4 +61,13 @@ export function loginIdentity(value: unknown) {
   if (!value || typeof value !== "object" || Object.keys(value).length !== 1 || !Object.hasOwn(value, "email"))
     throw new MemberInputError("request")
   return emailIdentity((value as { email: unknown }).email)
+}
+
+export function contact(input: Record<string, unknown>) {
+  const fullName = field(input.fullName, "fullName", 120)
+  if (!/\p{L}/u.test(fullName)) throw new MemberInputError("fullName")
+  const phone = field(input.phone, "phone", 32)
+  if (!/^\+?[\p{Nd} ().-]+$/u.test(phone) || !/^\p{Nd}{5,15}$/u.test(phone.replace(/[+ ().-]/g, "")))
+    throw new MemberInputError("phone")
+  return { fullName, phone }
 }

@@ -10,6 +10,19 @@ export type Progress = {
 }
 export type ClubProfile = Omit<Profile, "emailKey"> & { code: string; createdAt: number; progress?: Progress }
 export type ClubSession = { member: ClubProfile; generation: string; expiresAt: number; serverTime: number }
+export type Purchase = {
+  closed: string
+  zone: string
+  tender: string
+  reversed: string
+  unresolved: string
+  items: { name: string; quantity: number }[]
+}
+export type AccountRequest = { generation: string } & (
+  | { page?: number }
+  | { revision: number; fullName: string; phone: string }
+)
+export type Account = { revision: number; fullName: string; phone: string; visits: Purchase[]; more: boolean }
 export type ClubResponses = {
   challenge: { challengeId: string; generation: string; lifetimeMs: number; resendMs: number }
   verify: { authenticated: true }

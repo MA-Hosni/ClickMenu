@@ -1,5 +1,7 @@
 # Deployment and operations
 
+Use the [installation and launch checklist](v3/RELEASE_READINESS.md#17-restaurant-installation-and-onboarding) only after owner approval. Check all eight ledger entries, current provider eligibility and hosted restoration. Previous milestone cutover instructions apply to their named source versions only.
+
 ## Authority checks before activation
 
 Repeat the [local C2 gates](v3/SECURITY_ACCEPTANCE.md#c2-verification) in an isolated checkout. Build before running the production recovery fixture. Confirm the owner has reviewed the actual environment scope, canonical origin, proxy address handling, secure cookies, private responses, storage policy, database restore and monitoring redaction before enabling service. Keep communication schedules and real senders off pending explicit approval. Preview must refuse maintenance even with matching authorization. A successful preview build alone does not verify these controls.

@@ -1,4 +1,8 @@
-# Start here | ClickMenu V3-M09-C2
+# Start here | ClickMenu V3-M09-C3
+
+C2 merged via #105 at `18699d5`. Review the [final dossier](RELEASE_READINESS.md) and [security register](SECURITY_ACCEPTANCE.md). On explicit continuation verify the GitHub draft head, completed Actions, Vercel and reviewer findings. No GitLab, history scan, merge, tag, D5 change or activation. The sections below describe earlier stages.
+
+## Historical C2 handoff
 
 C1 merged through GitHub #104 at `5ccbdc3da527f19dfbdd028be861070b8287a6ee`. C2 adds test and documentation changes only. See [local evidence](SECURITY_ACCEPTANCE.md#c2-verification) and [30 responsibilities](SECURITY_ACCEPTANCE.md#responsibility-matrix).
 

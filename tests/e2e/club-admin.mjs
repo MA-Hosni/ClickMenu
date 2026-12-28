@@ -101,6 +101,15 @@ async function checkPrivateAccess(request, base, member) {
   if (member) assert.ok(Array.isArray((await wallet.json()).awards))
   else assert.equal(await wallet.json(), null)
 
+  const account = await request.post(base + "/api/club/account", {
+    headers: { origin: base },
+    data: { generation: profile.generation },
+  })
+  assert.equal(account.status(), member ? 200 : 401)
+  assert.match(account.headers()["cache-control"], /private.*no-store/)
+  if (member) assert.equal((await account.json()).fullName, profile.member.fullName)
+  else assert.equal(await account.json(), null)
+
   const worker = await request.get(base + "/api/maintenance/communications")
   assert.equal(worker.status(), 404)
   assert.match(worker.headers()["cache-control"], /private.*no-store/)

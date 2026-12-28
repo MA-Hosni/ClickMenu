@@ -1,5 +1,7 @@
 # ClickMenu M09-B | Operational readiness
 
+[C3 reconciliation](RELEASE_READINESS.md#11-operational-evidence) retains the final sustained mix below and separates fresh recovery evidence from hosted and new endpoint performance.
+
 ## Final corrective rehearsal
 
 From d021dc6 through a9baf11. The earlier runs below remain historical evidence.

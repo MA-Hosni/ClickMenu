@@ -1,5 +1,9 @@
 # Acceptance and regression matrix
 
+## M09-C3
+
+See [release evidence](RELEASE_READINESS.md#21-verification-and-decision). Run `npm run test:e2e:club` for A5 own name and phone edits, immutable fields and stale revision. Add `-- --administration --campaigns --analytics` for account isolation. Use `npm run test:e2e:visit -- --member=automatic` for closed purchase history. Keep schema and credential-free build environments separate. See [account unit checks](../../tests/features/members/account.test.mjs).
+
 ## M09-C2
 
 Follow the [responsibility matrix](SECURITY_ACCEPTANCE.md#responsibility-matrix). Run `npm test` for the [mocked maintenance gate](../../tests/communications/maintenance.test.mjs). Check no dispatch when configuration is absent, in Preview or with a mismatched synthetic bearer. Confirm one dispatch on success and no worker details on failure.
