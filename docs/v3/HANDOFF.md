@@ -1,4 +1,10 @@
-# Start here | ClickMenu V3-M09-B
+# Start here | ClickMenu V3-M09-C1
+
+M09-B merged through PR 103 at `bd56daf946b0367dc3c4a4328ab8633f9bb6ef74`. The final GitHub quality and PostgreSQL integration jobs passed. The earlier GitLab evidence covers d021dc6 only.
+
+The [C1 assessment](SECURITY_ACCEPTANCE.md) records the tsx patch, narrower report checks, CI isolation, private artifact exclusions and outstanding advisories. On explicit continuation verify the draft head against origin, inspect Actions, Preview and any reviewer findings once. Keep GitLab suspended. No C2, C3, history scan, paid features, activation or merge. Physical acceptance, eligible commercial hosting and D5 remain owner decisions.
+
+## Historical M09-B handoff
 
 ## Final corrections awaiting remote verification
 

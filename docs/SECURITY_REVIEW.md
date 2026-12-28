@@ -1,3 +1,7 @@
+# M09-C1 review of bd56daf
+
+The [C1 assessment](v3/SECURITY_ACCEPTANCE.md) supersedes earlier dependency status. The eight reviewed request digests still match. The checker now rejects non-string versions and changed severity on both early CI placeholders. The last available M09-B scan covered d021dc6 only. No current GitLab comparison is available.
+
 # M09-B historical build example
 
 [Pipeline 3253220799](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3253220799) scanned two commits from merge base `7a35b4f` through `6d0f031`. Semgrep reported 47 findings and zero blockers. [Secrets job 19343586233](https://gitlab.com/clickmenu-group/ClickMenu/-/jobs/19343586233) found one Critical Password in URL. [Enforcement](https://gitlab.com/clickmenu-group/ClickMenu/-/jobs/19343586234) correctly failed under the old policy. Duo's malformed URL diagnosis came from redaction. The committed source and private extract agree on a synthetic loopback build value. The extract SHA-256 matches the previously verified CI examples in b367246. No actual credential was identified.
