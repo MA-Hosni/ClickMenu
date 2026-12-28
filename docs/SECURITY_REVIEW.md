@@ -1,3 +1,7 @@
+# M09-C3 review of 18699d5
+
+Two Club request sources changed. [C3 rationale](v3/SECURITY_ACCEPTANCE.md) records the exact fingerprint updates and unchanged enforcement. [Release gates](v3/RELEASE_READINESS.md) include the remaining upstream risks. No current GitLab scan.
+
 # M09-C2 contract review of 5ccbdc3
 
 PR #104 merged C1 at `5ccbdc3da527f19dfbdd028be861070b8287a6ee`. The [C2 evidence](v3/SECURITY_ACCEPTANCE.md#responsibility-matrix) adds coverage for session separation, private responses and maintenance admission. It leaves the C1 advisory decisions, synthetic exceptions and request digests unchanged. GitLab remains suspended. No new scanner comparison or historical scan was performed.
