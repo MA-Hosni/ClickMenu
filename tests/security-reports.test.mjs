@@ -101,6 +101,7 @@ test("only the two reviewed historical build placeholders are nonblocking", () =
     { commit: { sha: "new" } },
   ])
     assert.equal(check({ location: { ...location, ...change } }), 1)
+  assert.equal(check({ severity: "High" }), 1)
   assert.equal(check({ identifiers: [] }), 1)
   assert.equal(check({ raw_source_code_extract: "different" }), 1)
 })
@@ -247,6 +248,8 @@ test("required files, optional reports, duplicate analyzers and safe error outpu
     files.set(mandatory, JSON.stringify(source([{ ...medium, ...invalid }])))
     assert.equal(run()[0], false)
   }
+  files.set(mandatory, JSON.stringify({ ...source(), version: ["15.2.4"] }))
+  assert.equal(run()[0], false)
   files.set(mandatory, valid)
   const optional = "gl-advanced-sast-report.json"
   files.set(optional, JSON.stringify(source()))
