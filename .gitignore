@@ -47,3 +47,17 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# Local security exports and database backups
+gl-*-report.json
+*.sarif
+*.sarif.json
+*.dump
+*.backup
+*.bak
+*.sql.gz
+backup*.sql
+*.backup.sql
+dump*.sql
+*.dump.sql
+/backups/
