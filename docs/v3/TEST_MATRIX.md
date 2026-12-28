@@ -1,5 +1,11 @@
 # Acceptance and regression matrix
 
+## M09-C2
+
+Follow the [responsibility matrix](SECURITY_ACCEPTANCE.md#responsibility-matrix). Run `npm test` for the [mocked maintenance gate](../../tests/communications/maintenance.test.mjs). Check no dispatch when configuration is absent, in Preview or with a mismatched synthetic bearer. Confirm one dispatch on success and no worker details on failure.
+
+Run `npm run test:e2e:club -- --administration --campaigns --analytics` for the [browser contexts](../../tests/e2e/club-admin.mjs). Check that an authenticated member can read the private profile and wallet in the same context that receives generic staff denials. Anonymous and staff-only contexts receive an empty profile and no wallet. All three receive an empty private maintenance refusal. The separate worker fixture covers authorized local delivery.
+
 ## M09-C1
 
 Run [security maintenance](../../tests/scripts/security-maintenance.test.mjs) and [report enforcement](../../tests/security-reports.test.mjs) after a clean install. Verify the actual loader and lock match, local backup and export exclusions, credential-free CI, report schema types and exception identity. Keep the [acceptance matrix](SECURITY_ACCEPTANCE.md#verification) separate from historical scans.

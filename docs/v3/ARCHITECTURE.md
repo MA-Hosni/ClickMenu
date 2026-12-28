@@ -1,5 +1,11 @@
 # V3 architecture and code audit
 
+## Independent authorities
+
+A browser can hold more than one capability. Each handler must evaluate the one required for its action. A verified member may load a profile and wallet. Association with an order still depends on the current visit and checkout or a confirmed cashier action. Table entry resolves context, the ordering device proves ownership and an individual receipt supports private tracking. Closing a visit releases the seat without transferring the earlier party's authority.
+
+Staff reads and commands require an active administrator session. The reporting intent header does not establish identity. A staff session does not select a member wallet. The communications worker admits a separately configured bearer outside Preview and returns empty private errors. See the [C2 responsibility matrix](SECURITY_ACCEPTANCE.md#responsibility-matrix) for controls and proof by action.
+
 ## Registered cart and receipt boundaries
 
 The table Web Lock serializes edits and submissions. A marker carries only a generation, expiry and digest in the lock manager. The writer obtains it before the synchronous storage commit. A denied, late or missing grant cannot execute a deferred edit. Recheck the original bytes at the commit, retire a failed attempt and release a superseded marker only after success. The commit result is final even if the marker request later rejects. A three-second lease bridges live renderer lag. It cannot restore cleared storage or provide a durable signal after the writer exits.

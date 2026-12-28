@@ -1,5 +1,9 @@
 # Deployment and operations
 
+## Authority checks before activation
+
+Repeat the [local C2 gates](v3/SECURITY_ACCEPTANCE.md#c2-verification) in an isolated checkout. Build before running the production recovery fixture. Confirm the owner has reviewed the actual environment scope, canonical origin, proxy address handling, secure cookies, private responses, storage policy, database restore and monitoring redaction before enabling service. Keep communication schedules and real senders off pending explicit approval. Preview must refuse maintenance even with matching authorization. A successful preview build alone does not verify these controls.
+
 ## Security maintenance before release
 
 Use a clean checkout and Node 26. Run `npm ci`, `npm ls --all`, `npm outdated`, `npm audit`, `npm audit --omit=dev` and the [C1 gates](v3/SECURITY_ACCEPTANCE.md#verification). Use the [credential-free build](v3/OPERATIONAL_READINESS.md#reproduction-and-verification) in an isolated shell without provider credentials. Keep private reports, backups and diagnostics outside the checkout. Never paste them into a PR. Route suspected exposure privately to the owner for containment. GitLab operations are suspended pending owner authorization.

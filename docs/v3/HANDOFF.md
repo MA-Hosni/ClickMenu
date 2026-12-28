@@ -1,4 +1,10 @@
-# Start here | ClickMenu V3-M09-C1
+# Start here | ClickMenu V3-M09-C2
+
+C1 merged through GitHub #104 at `5ccbdc3da527f19dfbdd028be861070b8287a6ee`. C2 adds test and documentation changes only. See [local evidence](SECURITY_ACCEPTANCE.md#c2-verification) and [30 responsibilities](SECURITY_ACCEPTANCE.md#responsibility-matrix).
+
+On explicit continuation compare the draft head with origin and inspect completed GitHub Actions, Preview and reviewer feedback for that revision. Reproduce any reported contract failure locally before changing behavior. Preserve C1 exceptions, upstream limitations and installation policy. GitLab remains suspended. No C3, historical scan, merge, activation or D5 decision in this pass.
+
+## Historical C1 handoff
 
 M09-B merged through PR 103 at `bd56daf946b0367dc3c4a4328ab8633f9bb6ef74`. The final GitHub quality and PostgreSQL integration jobs passed. The earlier GitLab evidence covers d021dc6 only.
 

@@ -1,5 +1,9 @@
 # Security verification
 
+## Local authority checks
+
+Use the [C2 matrix](v3/SECURITY_ACCEPTANCE.md#responsibility-matrix) before changing a session, private response or worker route. Exercise a live member and a separate staff context. Check the returned data and cache policy in addition to status. Use only local fixtures for dispatch and SMTP.
+
 See the [M09-C1 assessment](v3/SECURITY_ACCEPTANCE.md) for current dependency decisions. GitLab operations are suspended by the owner. The procedures below apply only after access and authorization return. Historical scanning requires separate approval.
 
 Use the [GitLab runbook](GITLAB_CI.md) and [review register](SECURITY_REVIEW.md). Keep reports private. Share counts and redacted rule references only. Report suspected exposure privately to the owner for containment and credential rotation. Never test credentials, rewrite history or paste report excerpts into reviews.

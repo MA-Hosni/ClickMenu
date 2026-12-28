@@ -1,3 +1,119 @@
+# M09-C2 defensive architecture and security assurance
+
+GitHub merged C1 through PR #104 at `5ccbdc3da527f19dfbdd028be861070b8287a6ee`. The C2 test revision is `aaca04b92cbf67030ce82800e694b9284cd5844a`. Only documentation follows it. Application, configuration, dependency and migration sources are identical to the merge. The [C1 record](#m09-c1-security-findings-and-dependency-maintenance) below retains its original scope and dates.
+
+This review follows documented contracts through normal local interfaces, synthetic identities, disposable PostgreSQL 17, loopback SMTP and simulated providers. The new assertions passed against the existing behavior. No application defect was reproduced. There was no production testing, historical scan or hosted acceptance.
+
+## Which authority applies
+
+- Anonymous visitors see the public projection. A table viewer receives context. First successful checkout establishes ordering authority. A private receipt independently supports tracking even after turnover.
+- A member can read their profile and wallet. Association does not authorize staff reads or transfer table authority. OTP consumption, session expiry and logout are enforced server-side. Logout applies to the identified generation so delayed completion cannot erase a replacement cookie.
+- A current administrator can read CRM, campaign and financial data. Staff credentials alone produce an anonymous member response and no wallet. Browser sign-in cannot dispatch maintenance.
+- Scheduled communication work requires separate configuration and authorization outside Preview. Tests replace dispatch with a call counter and separately exercise the real local worker. No schedule was created.
+
+## Responsibility matrix
+
+Requirement codes refer to [commercial requirements](REQUIREMENTS.md), [test cases](TEST_MATRIX.md), [V2 engineering](../v2/ENGINEERING.md), [operations](OPERATIONAL_READINESS.md) and [configuration](../ENVIRONMENT.md). Module names are relative to `features/` unless a root is shown. U means unit tests, P means PostgreSQL integration, B means checkout browser tests, E means Club E2E and V means a visit fixture listed below. A retained case ran locally unless marked historical. A pass applies to the cited behavior only. The limit column identifies what that result cannot establish.
+
+| Responsibility | Requirement | Module | Allow | Deny | Control | Existing coverage | Gap or retained proof | Limit | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1. Public menu | R2, L1 | catalog/public-catalog | Read saved public menu | No private draft or table identity from menu parameters | Public projection and separate entry route | U public-restaurant-name, P catalog-review-postgres, V guest | Retain projection and navigation tests | Owner verifies live content | Pass |
+| 2. QR table entry | L1, V2 table context | app/t, tables/table-operations | Resolve active registered table | No ownership from scanning or rotated code | Stored token hash and current table state | P ownership, V guest, B checkout | Retain active and retired proof cases | Printed QR placement | Pass |
+| 3. Dine-in ownership | L1–L4, V2 ownership | orders/ownership | First successful checkout claims a visit | Viewer or member alone cannot control tickets | Locked seat, generation and device proof | P ownership, rounds, V guest | Retain competing checkout and clean turnover | Shared physical device custody | Pass |
+| 4. Order submission | V2 intake, L2 | orders/order-service, order-domain | Accept available items at saved prices | Reject invalid or stale order, no partial write | Catalog lock, domain validation and replay key | P dine-in-orders-postgres, ownership, B checkout | Retain rollback and lost acknowledgement | Hosted connection behavior | Pass |
+| 5. Repeated ordering | L2, F1 | orders/session, order-persistence | Same owner adds a separate kitchen round | No old claim on successor party | Visit-bound proof, independent tickets and release | P rounds, settlement, V guest | Retain multi-round settlement and reclaim | Physical table turnover | Pass |
+| 6. Private tracking | V2 tracking, L1 | orders/order-tracking-api, tracking-token-recovery | Receipt holder recovers own ticket | No tracking from membership or table view | Ticket-scoped token and protected retry recovery | P tracking-recovery-postgres, U watch-tracking, V guest | Retain retired proof and original receipt cases | Device and receipt custody | Pass |
+| 7. Cart recovery | M09-B registered cart | components/customer/ordering, storefront/cart-handoff | Reconcile accepted receipt, retain added units | No submission before durable intent or duplicate replay | Web Locks, persisted marker, exact request and receipt | U cart-handoff, B checkout-recovery, V barriers | Retain delayed visibility, marker failure, tabs and interrupted Order again | Browser storage availability | Pass |
+| 8. Admin authentication | V2 staff, A4 | admin/auth/staff, session | Current device session authorizes staff | Reject expired, replaced or revoked session | Singleton credential version, token digest, device and absolute lifetime | U auth, password-auth, P admin-foundations | Add staff-only context for private access in E | Interactive CLI on Linux | Pass |
+| 9. Admin operations | R15, A4, F1 | admin/operations/commands, app/api/admin | Staff perform bounded audited commands | No guest or member administration, no stale replay | Session check in transaction, revision and command identity | P operations, admin-foundations, E club-admin | Add exact rejection bodies in E | Single shared staff model | Pass |
+| 10. Member registration | R1, A1–A2 | members/auth, identity | Verify challenge and create one member | No expired or duplicate consumption | Normalization, challenge state and unique account | P members, club, E club | Retain concurrent registration and welcome checks | Mailbox delivery outside capture | Pass |
+| 11. Member login | R1, A2–A3 | members/http, security | Verify current challenge for an independent session | No expired, superseded or exhausted challenge | Attempt and resend limits, session digest and absolute expiry | P members, U members/club, E club-admin | Add active profile and wallet before staff denials | No hosted inbox check | Pass |
+| 12. Logout and revocation | R3, A3 | members/http, members/auth | Revoke matching generation and hide private UI | Late response cannot clear successor session | Generation-bound revocation and authoritative session read | P members, E club-logout | Retain overlap, delay, interruption and successor checks | Offline devices need reconciliation | Pass |
+| 13. Visit membership | R4, L2, L4 | orders/visit-member | Associate verified ordering member once | No competing replacement or inherited identity | Locked current account and visit | P visit-member, V automatic, disable | Retain seven races and switch behavior | Activation remains separate | Pass |
+| 14. Cashier association | R4, L3–L4 | loyalty/cashier-member | Staff confirm masked match | No unconfirmed or conflicting assignment | Server match, confirmation and revision | P visit-member, V cashier, ack | Retain replay and masked preview | Cashier identity procedure | Pass |
+| 15. Settlement | R10, F1–F5 | orders/settlement | Commit exact bill, receipt, closure and release | No second collection, fabricated zero payment or silent debt | Locked revisions, integer allocations and atomic replay | P settlement, transactions-postgres, V barriers, unpaid | Retain ten rollback stages and unpaid evidence | Physical tender reconciliation | Pass |
+| 16. Reversal | F6, R9 | orders/settlement, loyalty/accounting | Compensate original in full once | No partial or duplicate compensation | Immutable allocations, linked signed entries and replay | P settlement, loyalty, V accounting | Retain reversal race and restoration | Cash handling outside system | Pass |
+| 17. Loyalty earning | R5, R9, S1–S3 | loyalty/accounting, drizzle | Earn under eligible local date and frozen card rules | No retroactive credit or earned rank loss | Versioned goals, spend ledger, signed deficit and high-water rank | P loyalty, V register, accounting | Retain optional goals, validity and deficit repayment | D5 deferred | Pass |
+| 18. Reward reservations | R6–R7, R2–R3 cases | loyalty/wallet, wallet-http | Member reserves one eligible award | No concurrent use or lost prior choice on failed replacement | Account and seat checks, atomic hold, protected submission | P loyalty, U rewards, V race | Add private wallet boundary in E | Device connectivity | Pass |
+| 19. Reward redemption | R6–R7, R10 | loyalty/quote, orders/settlement | Apply one benefit or explicitly none | No stacking or excess tender discount | Server repricing, protected selection, single consumption | P loyalty, V direct, later, remove | Retain five kinds by four origins and cashier substitution | Staff selection stays direct | Pass |
+| 20. Birthday issuance | R8, B1 | communications/worker, drizzle | Issue eligible local annual award | No duplicate grant under concurrent work | Annual identity, local date policy and deduplicated intent | P loyalty, campaigns, V race | Retain leap dates, override and uniqueness | Scheduling disabled unless approved | Pass |
+| 21. Customer CRM | R11, A4 | admin/club/read | Staff read directory and profile | No customer list to anonymous or member sessions | Staff check, bounded read and private response | P club-admin, E club-admin | Add active member precondition and exact denial body | Staff device custody | Pass |
+| 22. Manual gifts | R6, R11 | admin/club/write | Staff acknowledge prior gift and grant intentionally | No duplicate on lost response or stale edit | Acknowledgement, revision and idempotent command | P club-admin, E club-admin, V issued | Retain replay and one-grant database check | Intentional repeats remain possible | Pass |
+| 23. Campaign administration | R13, R15 | communications/admin, audience | Staff freeze allowed audience and dispatch once | No member listing, duplicate award or excluded recipient under procedure | Staff authorization, snapshots, reservations and deduplication | P campaigns, E campaigns | Add exact private campaign refusal for live member | Marketing authorization and exclusions | Pass |
+| 24. Email delivery | R12, E1–E4 | communications/smtp, member-mail, worker | Send eligible localized events within budget | No uncertain OTP retry or test delivery to Gmail | Loopback gate, eligibility recheck, leases, bounded retry and quarantine | U delivery, P club, campaigns | Retain escaping, transient and uncertain outcomes | Provider acceptance and sender approval | Pass |
+| 25. Reporting | R14, F6 | admin/operations/report-admission, analytics | Staff reconcile bounded report with History | No member totals or navigation reads | Intent, ingress, admission, transaction and private response | U analytics/request, P report-admission, report-postgres, E analytics | Add exact private analytics refusal in E | Hosted latency and scale | Pass |
+| 26. Realtime reconciliation | V2 staff, M09-B recovery | realtime/ably, outbox, reconcile | Staff receive scoped invalidation then reload facts | No private profile broadcast or tracking via staff access | Scoped grant, minimal outbox, polling and reconnect | U realtime, P admin-foundations, V realtime | Retain mocked disconnect and reconnection | Provider configuration untested | Pass |
+| 27. Scheduled maintenance | R12–R13, deployment | app/api/maintenance/communications, communications/worker | Configured worker runs bounded maintenance | No Preview, browser-session or unconfigured dispatch | Bearer comparison, environment guard and private empty errors | P campaigns, E campaigns | Add U maintenance dispatch counts and E cookie denials | Owner schedule and secret provisioning | Pass |
+| 28. Image lifecycle | V2 images, R13 | catalog/images, communications/artwork | Staff upload validated media, clean eligible objects | No unsupported upload or removal of protected history | Bounded validation, scoped storage and reference checks | U image-routes, s3-storage, P image-lifecycle-postgres | Retain transfer, cleanup and history checks | Live bucket policy | Pass |
+| 29. Monitoring | M09-B operations, environment | lib/monitoring/privacy, report | Send normalized diagnostic metadata if enabled | No raw customer payload or transport failure propagation | Route normalization, allowlist, deduplication and guarded transport | U monitoring, V recoveryBuilt | Retain redaction and failure checks | Hosted sink disabled here | Pass |
+| 30. Deployment | C1, environment, V2 ingress | lib/api-security, db, .github/workflows/ci.yml | Use validated ingress, isolated build and selected driver | Reject insecure transport, origin mismatch and mixed drivers | Secure cookies, header policy, server-only settings and CI placeholders | U security-maintenance, security-reports, trusted-ingress, HTTPS and build | Retain exception and build safeguards | Verify actual hosting and restore | Pass |
+
+## What changed
+
+[Club administration](../../tests/e2e/club-admin.mjs) already exercised denied requests. An inactive member cookie could give the same denial. The test now proves profile and wallet access in the same browser context, verifies the exact generic staff errors and checks the anonymous and staff-only views. It checks private caching and empty maintenance refusals in all three contexts.
+
+[Maintenance admission](../../tests/communications/maintenance.test.mjs) covers absent configuration, Preview with matching authorization, mismatched authorization, successful dispatch and a thrown worker error. It verifies dispatch counts, private cache policy and empty error responses without contacting any provider.
+
+## Financial reconciliation
+
+The [visit](../../tests/e2e/visit.mjs) and [reward](../../tests/e2e/rewards.mjs) fixtures compare integer millimes with PostgreSQL. For reward closure the database assertions include the payment count, receipt, release, holds and redemption. An unpaid close preserves unresolved debt. It is distinct from a fully discounted bill. Reversal preserves original allocations and records compensation.
+
+| Scenario | Visit gate | Gross | Discount | Tender | Payments |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Guest | guest | 23200 | 0 | 23200 | 1 |
+| Automatic association | automatic | 23200 | 0 | 23200 | 1 |
+| Cashier association | cashier | 23200 | 0 | 23200 | 1 |
+| Birthday dish | race | 23200 | 6800 | 16400 | 1 |
+| Cashier percentage | direct | 23200 | 3480 | 19720 | 1 |
+| Round-two tea | later | 23200 | 4200 | 19000 | 1 |
+| Oversized voucher | barriers | 23200 | 23200 | 0 | 0 |
+| Explicit no benefit | remove | 23200 | 0 | 23200 | 1 |
+
+## C2 verification
+
+Windows, Node 26.13.1, npm 12.2.3 and Docker Engine 29.10.2. Initial free space was 72.28 GB. Clean tracked archives kept developer environment files out of browser and production rehearsals. The checkout archive used the merge source. Its only differences from the test revision in the checked source set were the two unrelated C2 test files. The build and journey copies matched both additions before running the changed Club cases. The full unit and focused suites ran at the test revision.
+
+| Local gate | Fresh evidence |
+| --- | --- |
+| Installation | Three clean installs, dependency tree intact, identical lockfile SHA-256 `9084B5692CC002DEEA23428A2573FF86BEB83027CBC2417946E52CAF00391E5C` |
+| Static and unit | TypeScript and ESLint passed. 729 unit tests and 73 focused checks passed with no skips. Focused checks overlap the unit total and include report validation, maintenance, mocked synchronization, monitoring, ingress policy and realtime. |
+| Transport and runtime | Two HTTPS tests, production build with private map check, five smoke cases and one isolated health case passed. |
+| Schema | 71 PASS markers including drift, member authentication, local SMTP, seven association races, 20 reward combinations, birthdays, CRM, campaigns, financial rollback, compensation and reporting. Interactive admin CLI skipped on Windows. All eight migration hashes match C1. |
+| Other PostgreSQL checks | Tracking 34, transactions 5, dine-in 37, catalog review 10 and image lifecycle 14 assertions passed. |
+| Recovery | First launch failed before readiness because the isolated checkout lacked a production build. After building, the production recovery run passed with ten member visits. Mock realtime passed disconnect polling and reconnection. |
+| Browser | 549 checkout and 84 cross-engine cases passed. Club, administration, campaigns and analytics passed including the new context checks. Existing smooth-scroll warnings observed. |
+| Visits | All visit variants below passed after the build prerequisite for recovery. Separate Arabic commercial journey settled 7,400 millimes. |
+
+The following keys identify arguments after `npm run test:e2e:visit --`. Run recovery after the isolated build. Use the [commercial guide](COMMERCIAL_ACCEPTANCE.md) and [operations rehearsal](OPERATIONAL_READINESS.md) for fixture setup.
+
+| V key | Arguments |
+| --- | --- |
+| guest | No arguments |
+| automatic | `--member=automatic` |
+| disable | `--member=cashier --disable-after-link` |
+| accounting | `--accounting` |
+| race | `--member=automatic --rewards --race --tabs --catalog` |
+| barriers | `--member=automatic --rewards --voucher --lost-order --interrupt --barriers` |
+| commercial | `--commercial` |
+| recoveryBuilt | `--recovery` |
+| realtime | `--realtime` |
+| cashier | `--member=cashier` |
+| direct | `--member=automatic --rewards --direct` |
+| later | `--member=automatic --rewards --later` |
+| remove | `--member=automatic --rewards --remove` |
+| register | `--member=automatic --register --stamps` |
+| ack | `--member=cashier --acknowledged` |
+| unpaid | `--member=automatic --rewards --unpaid` |
+| issued | `--member=automatic --rewards --voucher --admin-issued --campaign-issued --lost-order` |
+
+The sustained capacity baseline remains previous M09-B evidence. No measured application path or runtime dependency changed. Browser automation does not establish physical or visual sign-off.
+
+## Release conditions
+
+GitHub CI retains contents-read permission, locked installs, a credential-free loopback build, HTTPS checks, production audit and PostgreSQL jobs. The lockfile, tsx 4.23.16, reviewed request list and historical synthetic exceptions are unchanged. Both npm audits returned zero. The C1 register still tracks seven rows for six distinct remaining CVEs. ESLint 9.39.5 is deprecated and the esbuild postinstall remains blocked. No script was approved.
+
+GitLab remains suspended. No current GitLab evidence is available. Review Actions, Preview and reviewer findings for the published commit on explicit continuation. C3 remains separate for final verification, residual risk decisions and owner disposition. Historical scanning requires separate authorization. Keep D5 deferred. Hosted restore, commercial hosting eligibility, actual ingress and cookie settings, storage, monitoring, provider separation, sending permissions, recipient exclusions, physical service and device acceptance remain owner gates. No activation or complete V3 acceptance is implied.
+
 # M09-C1 security findings and dependency maintenance
 
 Base `bd56daf946b0367dc3c4a4328ab8633f9bb6ef74` on GitHub main, merged [M09-B](https://github.com/MA-Hosni/ClickMenu/pull/103). [Actions 52249448354](https://github.com/MA-Hosni/ClickMenu/actions/runs/52249448354) passed quality and PostgreSQL integration on the predecessor. C1 assesses existing evidence and defensive controls only. GitLab access remains suspended. No new GitLab evidence, hosted testing or history scan.
