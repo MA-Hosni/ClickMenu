@@ -1,5 +1,17 @@
 # ClickMenu M09-B | Operational readiness
 
+## Final corrective rehearsal
+
+From d021dc6 through a9baf11. The earlier runs below remain historical evidence.
+
+- **Cart and receipt.** Five focused cases reproduced persistence or recovery failures. A denied marker left 5 persisted while the tab reported an unsaved change. The corrected writer acquires its marker first, checks the snapshot and commits synchronously. Rejection before commit now keeps 4 saved and 5 visible locally. A subsequent successful increment saves 6. A late lock error cannot undo a reservation or debit. [Operation boundaries](ARCHITECTURE.md#registered-cart-and-receipt-boundaries) separate exact replay and tracking from the verified cart reads required for writes. Browser storage loss, terminated renderers and expired leases still constrain recovery.
+- **Test portability.** Default discovery included two real TLS checks. Both failed with external OpenSSL discovery denied. Both now run under `npm run test:integration:ingress` in CI. Normal and simulated missing-executable unit runs each passed 725 cases. Both explicit integration cases passed and failed with installation instructions when the executable was hidden. The meter now compares exact errors for fixed synthetic statuses. No scanner policy changes.
+- **Recovery.** An injected setup 503 previously passed. The corrected runner rejected it with 59 setup admissions and no measured traffic. Both modes drain setup before measuring. Pause background pages before faults. Only the local ingress recognizes the tagged changed-body 409 and context outage 503 and strips the tags. Require 11 creations, one exact replay, clean final drain and a successful overview if Chrome reports cancelled overview requests during table navigation. Waiting for the Campaigns directory fixed an unrelated abort caught during rollback.
+- **Fresh restart and compatible rollback.** Restart had 58 setup and 186 measured responses. Replacement with the 7a35b4f bundle had 71 and 189. Both matched two overview cancellations, retained the original receipt, recovered from database outage and restored matching inventories with eight migration records and 23,200 collected. Restore took 1,808 and 1,542 ms respectively.
+- **Fresh sustained workload.** 30 tables, 80 customer and five staff contexts, 900.996 seconds, 123 setup, 6,927 measured and zero drain admissions. All 7,050 completed. Twenty overlapping submissions and ten payment races. Worst observed warm read p95 57 ms and write p95 93 ms. Nine groups below 20 warm observations remain descriptive. Zero deadlocks, viewer violations, unexpected failures or reconciliation errors. 45 orders across 40 visits and 16 payments. Closed gross 105,000 equals 86,200 collected plus 10,400 discounts and 8,400 unpaid. Open 84,000 brings the total to 189,000 millimes.
+- **Commercial checks.** Guest, automatic, cashier, disabled association and explicit removal each settled at 23,200. Birthday 16,400, staff percentage 19,720, round-two tea 19,000 and interrupted voucher zero with no payment. The documented percentage fixture signs in automatically before staff selection. Combining cashier-only association with its initial wallet check failed because the customer was anonymous. Separate cashier and percentage journeys passed.
+- **Local validation.** Clean installs, TypeScript, lint, 45 focused checks, schema, tracking, transactions, orders, accounting, commercial, production build, smoke, health and both dependency audits passed. Windows skipped the Linux interactive CLI. Disk exhaustion interrupted testing. After cleanup and local Docker restart the affected journeys passed. Checkout 548 plus one focused pass and workflows 81 plus three recovered Chromium cases give 549 and 84 distinct passes. No timeout or assertion changes. Historical pressure variability including the 615 ms wave remains unresolved. No new hosted evidence.
+
 Stage 1 local evidence, 27 December 2026. Single restaurant, synthetic service only. Base `7a35b4f4fac35b90997332a12b06f86924ca9f57` merged [M09-A](https://github.com/MA-Hosni/ClickMenu/pull/102). Tested application and instrumentation `4930edcb9d14e47eac0210ec3c157b44eb2c4927` on `feat/v3-m09b-operational-readiness`. Documentation follows that revision. The capacity run used the same application and load path before a recovery-only diagnostic added explicit settlement timing. See [commercial acceptance](COMMERCIAL_ACCEPTANCE.md), [targets](../v2/ENGINEERING.md) and [operator guide](../DEPLOYMENT_AND_RUNBOOK.md#m09-b-service-incident-card).
 
 The local sustained service and financial gates passed. Hosted commercial use remains blocked. This evidence does not grant product sign-off, security acceptance or activation.
@@ -220,6 +232,7 @@ npm ci
 npx tsc --noEmit
 npm run lint
 npm test
+npm run test:integration:ingress
 node --import ./tests/support/next-server-only.mjs --test tests/security-reports.test.mjs tests/dual-remote.test.mjs tests/e2e/operations.test.mjs
 npm audit
 npm audit --omit=dev

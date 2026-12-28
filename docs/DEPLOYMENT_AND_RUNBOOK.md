@@ -2,6 +2,10 @@
 
 ## M09-B service incident card
 
+If a diner sees an unsaved cart, preserve the tab and restore coordination before reconciling with the saved cart. Keep the private receipt link. For a lost response, use the same-order retry and verify the ticket with staff before placing anything new. Clearing site storage can destroy recovery evidence.
+
+Run `npm test` with the locked Node installation and Git. Run `npm run test:integration:ingress` separately on Windows or Linux with OpenSSL on an absolute PATH entry or in the default Git for Windows installation. This required CI check uses a temporary local certificate. Keep TLS verification enabled. Follow the [local rehearsal](v3/OPERATIONAL_READINESS.md#reproduction-and-verification) for restart and recovery. Reject unexpected setup responses before injecting faults.
+
 During a local rehearsal, stop on any unexpected setup, measured or drain response. Compare admitted and completed requests, verify zero active at close and inspect the [phase and recovery evidence](v3/OPERATIONAL_READINESS.md#corrective-rehearsal). Treat an exited server before a planned restart as a failed rehearsal. Preserve the last known receipt and replay only the original request. A missing cart update on one screen is never proof of a failed order. Confirm the order and current bill before reordering.
 
 Keep this with the cashier. Nominate one person to record table number, ticket number, time and amount. Never photograph private links, codes or customer records. When a result is unclear, stop taking the same action on other devices. Use [the local rehearsal and release checklist](v3/OPERATIONAL_READINESS.md) before resuming.

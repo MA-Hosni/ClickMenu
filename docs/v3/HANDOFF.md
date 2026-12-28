@@ -1,5 +1,11 @@
 # Start here | ClickMenu V3-M09-B
 
+## Final corrections awaiting remote verification
+
+[Final rehearsal](OPERATIONAL_READINESS.md#final-corrective-rehearsal) covers d021dc6 through a9baf11 on the existing draft reviews. Marker acquisition precedes persistence. Pending evidence survives unavailable coordination. Real TLS has an explicit required CI step. Recovery validates setup, fault scope and drain. Exact error matching replaces the test-only dynamic expression. Local evidence in ClickMenu-M09-B-final-review.zip supplements both prior archives.
+
+Next on explicit continuation, verify both review heads, Actions, Vercel, any GitLab pipeline and reviewer feedback. The last pipeline on d021dc6 needed 197 runner seconds. Three remaining minutes would be insufficient. Keep final security comparison pending until compute permits it. No additional review request, merge, D5 decision, hosting activation or M09-C. Owner review still includes pressure variance, sparse samples, physical service, commercial hosting and recovery arrangements.
+
 ## Stage 2 corrective evidence
 
 Existing [PR 103](https://github.com/MA-Hosni/ClickMenu/pull/103) and [MR 102](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/102). From 6d0f031 through tested source 5f3d211, corrected synthetic build URL handling, server restart, API phase accounting and a reproduced stale cross-tab cart read. See [corrective rehearsal](OPERATIONAL_READINESS.md#corrective-rehearsal), [security replay](../SECURITY_REVIEW.md) and separate local ClickMenu-M09-B-corrective-review.zip. 716 unit, 546 checkout and 84 workflow tests passed. 900.994 seconds, 123 setup and 6,923 measured responses, zero drain admissions, ten rejected duplicate payments and full ledger reconciliation. One isolated tracking pressure wave exceeded target. An unchanged repeat did not reproduce it.
