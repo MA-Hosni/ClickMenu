@@ -36,8 +36,8 @@ jobs:
         run: npm run test:integration:ingress
       - name: Production build
         env:
-          DATABASE_URL: postgres://placeholder:placeholder@127.0.0.1:5432/clickmenu
-          DATABASE_URL_POOLED: postgres://placeholder:placeholder@127.0.0.1:5432/clickmenu
+          DATABASE_DRIVER: postgres
+          DATABASE_URL: postgres://127.0.0.1:5432/clickmenu
           TRUSTED_INGRESS_MODE: vercel
           TRUSTED_CLIENT_IP_HEADER: x-real-ip
           SITE_URL: https://example.invalid

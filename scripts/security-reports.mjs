@@ -40,6 +40,7 @@ function reviewedPlaceholder({
   raw_source_code_extract,
 }) {
   return (
+    severity === "Critical" &&
     ((location?.commit?.sha === "b3672461514518177e93049746a885a60561ba5b" &&
       location.file === ".gitlab-ci.yml" &&
       [50, 51].includes(location.start_line)) ||
@@ -47,7 +48,6 @@ function reviewedPlaceholder({
       (location?.commit?.sha === "6d0f0319b4aa4d6004b07e637973442ef75e9e25" &&
         location.file === "docs/v3/OPERATIONAL_READINESS.md" &&
         location.start_line === 215 &&
-        severity === "Critical" &&
         id ===
           "ca62ff12f7a54ffb9752d27493c5f018633f514969b3af4038a84c69e94c7452")) &&
     identifiers?.[0]?.type === "gitleaks_rule_id" &&
@@ -109,7 +109,8 @@ export function verify(read, log = console.log) {
       const report = JSON.parse(content)
       phase = "unsupported version or wrong analyzer"
       if (
-        !/^15\.\d+\.\d+$/.test(report?.version) ||
+        typeof report?.version !== "string" ||
+        !/^15\.\d+\.\d+$/.test(report.version) ||
         report.scan?.analyzer?.id !== analyzer
       )
         throw new Error()

@@ -1,5 +1,7 @@
 # Security verification
 
+See the [M09-C1 assessment](v3/SECURITY_ACCEPTANCE.md) for current dependency decisions. GitLab operations are suspended by the owner. The procedures below apply only after access and authorization return. Historical scanning requires separate approval.
+
 Use the [GitLab runbook](GITLAB_CI.md) and [review register](SECURITY_REVIEW.md). Keep reports private. Share counts and redacted rule references only. Report suspected exposure privately to the owner for containment and credential rotation. Never test credentials, rewrite history or paste report excerpts into reviews.
 
 ## Full source and incremental checks
@@ -16,6 +18,6 @@ For each acceptance candidate start the manual branch scan described in the GitL
 
 The repository job fetches only the standard Semgrep and secret detection artifacts via explicit needs. Inherited Advanced SAST, dependency scanning and profile secrets are manual review inputs. Their job names can change and both SAST jobs use the same output name, as do both secret jobs. Download each into its own private directory. Use step 3 for optional Advanced verification. Never substitute a profile report for a required one. If a profile disappears after trial expiry, record unavailable coverage, retain both required gates and run npm audits. Do not carry forward a previous clean result.
 
-Unreviewed High and Critical SAST findings block regardless of confidence. The eight reviewed browser, fixture and publisher matches require Semgrep, the exact rule, severity, ID, path, line and LF-normalized file digest. Recheck callers, origin construction and redirects if behavior changes anywhere. Never refresh hashes automatically. The two historical secret matches additionally require the reviewed extract fingerprint. Every other secret blocks. Keep all matches visible. Do not dismiss provider records in bulk.
+Unreviewed High and Critical SAST findings block regardless of confidence. The eight reviewed browser, fixture and publisher matches require Semgrep, the exact rule, severity, ID, path, line and LF-normalized file digest. Recheck callers, origin construction and redirects if behavior changes anywhere. Never refresh hashes automatically. The three historical synthetic matches require the reviewed commit, path, line, Critical severity, rule and extract fingerprint. The M09-B entry also requires its finding ID. Every other secret blocks. Keep all matches visible. Do not dismiss provider records in bulk.
 
 The project profiles supply Advanced SAST, dependency analysis and an additional secret scan during the trial. A default-branch pipeline is required for authoritative project-wide comparisons and continuous inventory. After trial expiry retain quality, PostgreSQL, standard SAST, secret detection, the report gate and npm production audit. Verify the first post-trial graph. Do not enable paid usage. GitLab Duo review is separate from scans and depends on eligibility, credit limits and draft status.

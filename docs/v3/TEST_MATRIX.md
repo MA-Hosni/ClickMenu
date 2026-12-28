@@ -1,5 +1,9 @@
 # Acceptance and regression matrix
 
+## M09-C1
+
+Run [security maintenance](../../tests/scripts/security-maintenance.test.mjs) and [report enforcement](../../tests/security-reports.test.mjs) after a clean install. Verify the actual loader and lock match, local backup and export exclusions, credential-free CI, report schema types and exception identity. Keep the [acceptance matrix](SECURITY_ACCEPTANCE.md#verification) separate from historical scans.
+
 M09-B corrective gates are recorded in the [rehearsal](OPERATIONAL_READINESS.md#corrective-rehearsal).
 
 | Scope | Failure the gate must catch |
