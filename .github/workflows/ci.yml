@@ -32,6 +32,8 @@ jobs:
         run: npx eslint .
       - name: Unit tests
         run: npm test
+      - name: HTTPS ingress integration
+        run: npm run test:integration:ingress
       - name: Production build
         env:
           DATABASE_URL: postgres://placeholder:placeholder@127.0.0.1:5432/clickmenu
