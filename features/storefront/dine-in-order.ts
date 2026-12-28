@@ -1,6 +1,6 @@
 import type { CartItem, MenuItem, MenuOption } from "../../lib/types";
 import { loadTrackingCapability } from "./order-tracking";
-import { awaitCartWrite, publishCartWrite } from "./cart-handoff";
+import { awaitCartWrite, commitCartWrite } from "./cart-handoff";
 import { cartKey } from "../../lib/cart";
 
 const MAX_QUANTITY = 99;
@@ -183,10 +183,8 @@ export async function withDineInTableLock<T>(
 ): Promise<T> {
   if (!lockManager) throw new Error("Cross-tab order coordination is unavailable.");
   const storageId = await deriveTableStorageId(tableToken);
-  return lockManager.request(`tabletap:dine-in-submit:${storageId}`, { mode: "exclusive" }, async () => {
-    await awaitCartWrite(`tabletap:dine-in-cart:visit:${storageId}`);
-    return callback();
-  });
+  // Pending inspection and exact replay do not depend on cart visibility.
+  return lockManager.request(`tabletap:dine-in-submit:${storageId}`, { mode: "exclusive" }, callback);
 }
 
 export type DineInPayloadResult =
@@ -250,7 +248,9 @@ export async function rememberDineInOrderInSession(
 
 // A failed read must not be mistaken for an empty cart by a subsequent edit.
 export async function readCartSnapshot(storage: StringStorage, tableToken: string) {
-  const raw = storage.getItem(await tableCartStorageKey(tableToken));
+  const key = await tableCartStorageKey(tableToken);
+  await awaitCartWrite(key);
+  const raw = storage.getItem(key);
   let saved;
   try { saved = JSON.parse(raw || "[]"); } catch { return { raw, items: [] }; }
   return { raw, items: restoreDineInCart(Array.isArray(saved) ? saved : saved?.items) };
@@ -266,10 +266,12 @@ export async function loadDineInCart(storage: StringStorage, tableToken: string)
 
 export async function saveDineInCart(
   storage: StringStorage, tableToken: string, cart: CartItem[], reserve?: PendingDineInSubmission,
+  expected?: string | null,
 ): Promise<boolean> {
   try {
     const key = await tableCartStorageKey(tableToken);
     const raw = storage.getItem(key);
+    if (expected !== undefined && expected !== raw) return false;
     let saved;
     try { saved = JSON.parse(raw || "null"); } catch { /* Replace malformed cart data. */ }
     // Only a fresh checkout binds this namespace to an operation. A pending
@@ -277,8 +279,10 @@ export async function saveDineInCart(
     const reserved = reserve ? await deriveTableStorageId(reserve.idempotencyKey) : saved?.reserved;
     const consumed = saved?.consumed;
     const next = JSON.stringify(reserved || consumed ? { reserved, consumed, acceptedOrderId: saved?.acceptedOrderId, acceptedAt: saved?.acceptedAt, items: cart } : cart);
-    storage.setItem(key, next);
-    await publishCartWrite(key, next);
+    await commitCartWrite(key, next, () => {
+      if (storage.getItem(key) !== raw) throw Error("Cart changed before save");
+      storage.setItem(key, next);
+    });
     return true;
   } catch {
     return false;
@@ -289,20 +293,26 @@ export async function saveDineInCart(
 // it consumed atomically. Replaying an unacknowledged receipt cannot subtract twice.
 export async function consumeSubmittedCart(storage: StringStorage, token: string, operation: PendingDineInSubmission, acceptedOrderId?: string, acceptedAt?: number) {
   const key = await tableCartStorageKey(token);
+  const consumed = await deriveTableStorageId(operation.idempotencyKey);
+  // A positive debit record needs no mutation, even if the cart channel is down.
+  const prior = storage.getItem(key);
+  try { if (JSON.parse(prior || "null")?.consumed === consumed) return; } catch { /* Verify before deciding below. */ }
+  await awaitCartWrite(key);
   const raw = storage.getItem(key);
   let saved;
   // As in readCartSnapshot, malformed JSON has no orderable selections.
   // A storage access exception, in contrast, must block release of the slot.
   try { saved = JSON.parse(raw || "[]"); } catch { return; }
-  const consumed = await deriveTableStorageId(operation.idempotencyKey);
   if (saved?.reserved !== consumed || saved.consumed === consumed) return;
   const submitted = cartFromDineInPayload(operation.payload);
   const items = restoreDineInCart(Array.isArray(saved) ? saved : saved?.items).map(line => ({
     ...line, quantity: line.quantity - (submitted.find(s => s.key === line.key)?.quantity ?? 0),
   })).filter(line => line.quantity > 0);
   const next = JSON.stringify({ consumed, acceptedOrderId, acceptedAt, items });
-  storage.setItem(key, next);
-  await publishCartWrite(key, next);
+  await commitCartWrite(key, next, () => {
+    if (storage.getItem(key) !== raw) throw Error("Cart changed before debit");
+    storage.setItem(key, next);
+  });
 }
 
 // A response was validated and the exact cart debit completed before the tab closed.
@@ -311,7 +321,9 @@ export async function recoverAcceptedOrder(
   storage: StringStorage, token: string, operation: PendingDineInSubmission,
   fallback: TerminalDineInFallbackStorage | null = getTerminalDineInFallbackStorage(),
 ) {
-  const { raw } = await readCartSnapshot(storage, token);
+  // Positive proof of an existing debit is useful even without a new marker.
+  // An absent proof leaves the original operation available for exact retry.
+  const raw = storage.getItem(await tableCartStorageKey(token));
   let saved;
   try { saved = JSON.parse(raw || "null"); } catch { return null; }
   const id = saved?.acceptedOrderId;

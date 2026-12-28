@@ -36,43 +36,76 @@ async function latest(key: string) {
   return { prefix, sequence, expected }
 }
 
-export async function publishCartWrite(key: string, raw: string) {
-  if (typeof window === "undefined" || !navigator.locks?.query) return
+// Acquire the visibility marker BEFORE committing. Only the synchronous
+// storage write determines success once the lease is installed. Never let a
+// delayed grant write after the exclusive table operation has returned.
+export async function commitCartWrite(
+  key: string,
+  raw: string,
+  commit: () => void
+) {
+  if (typeof window === "undefined") return commit()
   const { prefix, sequence } = await latest(key)
-  const marker =
-    prefix +
-    (sequence + 1) +
-    ":" +
-    (Date.now() + lease) +
-    ":" +
-    (await fingerprint(raw))
+  const hash = await fingerprint(raw)
+  const expires = Date.now() + lease
+  const marker = prefix + (sequence + 1) + ":" + expires + ":" + hash
   await new Promise<void>((resolve, reject) => {
-    void navigator.locks
-      .request(marker, { mode: "exclusive", ifAvailable: true }, () => {
-        writers.get(key)?.release()
-        return new Promise<void>((done) => {
-          const release = () => {
+    let pending = true
+    const fail = (error: unknown) => {
+      if (!pending) return
+      pending = false
+      clearTimeout(deadline)
+      reject(error)
+    }
+    const deadline = window.setTimeout(
+      () => fail(Error("Cart marker timed out")),
+      lease
+    )
+    try {
+      void navigator.locks
+        .request(marker, { mode: "exclusive", ifAvailable: true }, (lock) => {
+          if (!pending) return
+          if (!lock || Date.now() >= expires)
+            return fail(Error("Cart marker unavailable"))
+          let release!: () => void
+          const held = new Promise<void>((done) => {
+            release = done
+          })
+          const retire = () => {
             window.removeEventListener("storage", changed)
             clearTimeout(timer)
-            writers.delete(key)
-            done()
+            if (writers.get(key)?.marker === marker) writers.delete(key)
+            release()
           }
           const changed = (event: StorageEvent) => {
-            if (event.key === key && localStorage.getItem(key) !== raw)
-              release()
+            if (event.key === key && localStorage.getItem(key) !== raw) retire()
           }
-          const timer = window.setTimeout(release, lease)
-          writers.set(key, { marker, release })
+          const timer = window.setTimeout(retire, lease)
           window.addEventListener("storage", changed)
+          const previous = writers.get(key)
+          try {
+            commit()
+          } catch (error) {
+            retire()
+            fail(error)
+            return
+          }
+          pending = false
+          clearTimeout(deadline)
           resolve()
+          previous?.release()
+          writers.set(key, { marker, release: retire })
+          return held
         })
-      })
-      .catch(reject)
+        .catch(fail)
+    } catch (error) {
+      fail(error)
+    }
   })
 }
 
 export async function awaitCartWrite(key: string) {
-  if (typeof window === "undefined" || !navigator.locks?.query) return
+  if (typeof window === "undefined") return
   const { expected } = await latest(key)
   if (!expected) return
   const matches = async () =>

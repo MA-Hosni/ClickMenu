@@ -8058,6 +8058,89 @@ for (const different of [false, true]) {
   })
 }
 
+test("M09-B final marker rejection cannot commit an unreported draft", async ({ isolated }) => {
+  const { page, dialog, cart, submit } = await cartFixture(isolated, pair)
+  await page.evaluate(() => {
+    const request = navigator.locks.request.bind(navigator.locks)
+    navigator.locks.request = (name, ...args) => {
+      if (name.startsWith("cm-cart-write:") && !window.allowMarker)
+        return Promise.reject(Error("marker unavailable"))
+      return request(name, ...args)
+    }
+  })
+  const inc = dialog.getByRole("button", { name: /Increase/ }).first()
+  await inc.click()
+  await expect(dialog.locator("output").first()).toHaveText("5")
+  await expect(submit).toBeDisabled()
+  assert.equal((await cart())[0].quantity, 4)
+  await page.evaluate(() => { window.allowMarker = true })
+  await inc.click()
+  await expect.poll(async () => (await cart())[0].quantity).toBe(6)
+  await expect(dialog.locator("output").first()).toHaveText("6")
+  await expect(submit).toBeEnabled()
+  isolated.assertIsolated()
+})
+
+test("M09-B final exact retry remains accessible while marker queries fail", async ({ isolated }) => {
+  const first = await newPage(isolated)
+  await openCheckout(first, { addItem: true })
+  await first.evaluate(() => {
+    const send = window.fetch
+    window.fetch = async (...args) => {
+      const response = await send(...args)
+      if (response.url.endsWith("/browser-test/order-mock") && response.status === 201)
+        throw new TypeError("lost response")
+      return response
+    }
+  })
+  await first.getByRole("button", { name: "Place dine-in order" }).click()
+  const retry = page => page.getByRole("button", { name: "Retry the same order" })
+  await expect(retry(first)).toBeEnabled()
+  const frozen = await readPrimary(first, tokenA)
+  const key = "tabletap:dine-in-cart:visit:" + await scopedId(first, tokenA)
+  const cart = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key)
+  assert.ok((await cart(first)).reserved)
+  await first.close()
+  await isolated.context.addInitScript(() => {
+    const query = navigator.locks.query.bind(navigator.locks)
+    navigator.locks.query = () => window.restoreMarker ? query() : Promise.reject(Error("query interrupted"))
+  })
+  const next = await newPage(isolated)
+  await expect(next.getByTestId("pending-state")).toHaveText("retryable")
+  await openCheckout(next)
+  await retry(next).click()
+  const ack = next.getByRole("button", { name: "I saved the tracking link" })
+  await expect(ack).toBeVisible()
+  await expect(next.locator("a[href^='/track/']").first()).toBeVisible()
+  await ack.click()
+  await assertLockReleased(next, tokenA)
+  assert.deepEqual(await readPrimary(next, tokenA), frozen)
+  assert.equal((await cart(next)).items[0].quantity, 1)
+  await next.evaluate(() => { window.restoreMarker = true })
+  await ack.click()
+  await expect(next.getByTestId("pending-state")).toHaveText("completed")
+  assert.deepEqual((await cart(next)).items, [])
+  assert.ok((await cart(next)).consumed)
+  assert.equal(isolated.requests.length, 2)
+  assert.ok(isolated.requests.every(r => r.key === frozen.idempotencyKey && r.body === frozen.payloadJson))
+  assert.equal((await readPrimary(next, tokenA)).orderId, firstOrderId)
+  isolated.assertIsolated()
+})
+
+test("M09-B final concurrent removal and step cannot resurrect a removed line", async ({ isolated }) => {
+  const a = await cartFixture(isolated, pair)
+  const b = await discovery(isolated, "en", 375, 820, "normal", "/browser-test/discovery")
+  await expect(b.page.locator("header button").first()).toContainText("6")
+  await b.page.locator("header button").first().click()
+  await queuedCartEdits(a.page, [
+    a.dialog.getByRole("button", { name: /Remove ·/ }).first(),
+    b.dialog.getByRole("button", { name: /Increase/ }).first(),
+  ])
+  for (const tab of [a,b]) await expect(tab.dialog.locator("output")).toHaveText(["2"])
+  assert.deepEqual(await a.cart(), [pair[1]])
+  isolated.assertIsolated()
+})
+
 test("M09-B queued increment waits for the preceding storage write", async ({ isolated }) => {
   const a = await cartFixture(isolated, pair)
   const b = await discovery(isolated, "en", 375, 820, "normal", "/browser-test/discovery")
