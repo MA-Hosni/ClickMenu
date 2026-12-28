@@ -84,26 +84,53 @@ export async function issueVoucher(browser, base, password, pool) {
   await p.context().close()
   console.log("PASS issued a voucher through staff UI with lost acknowledgement")
 }
+async function checkPrivateAccess(request, base, member) {
+  const session = await request.get(base + "/api/club/session")
+  assert.equal(session.status(), 200)
+  assert.match(session.headers()["cache-control"], /private.*no-store/)
+  const profile = await session.json()
+  if (member) assert.equal(profile.member.email, "club@example.org")
+  else assert.deepEqual(profile, { member: null })
+
+  const wallet = await request.post(base + "/api/club/wallet", {
+    headers: { origin: base },
+    data: { generation: profile.generation },
+  })
+  assert.equal(wallet.status(), member ? 200 : 401)
+  assert.match(wallet.headers()["cache-control"], /private.*no-store/)
+  if (member) assert.ok(Array.isArray((await wallet.json()).awards))
+  else assert.equal(await wallet.json(), null)
+
+  const worker = await request.get(base + "/api/maintenance/communications")
+  assert.equal(worker.status(), 404)
+  assert.match(worker.headers()["cache-control"], /private.*no-store/)
+  assert.equal(await worker.text(), "")
+}
+
 export async function administration(browser, base, pool, password, cookie) {
   const dir = process.env.M06_REVIEW_DIR
   if (dir) await mkdir(dir, { recursive: true })
   for (const cookies of [[], [cookie]]) {
     const blocked = await browser.newContext()
     await blocked.addCookies(cookies)
+    await checkPrivateAccess(blocked.request, base, cookies.length > 0)
     const response = await blocked.request.post(base + "/api/admin/club", {
       headers: { origin: base },
       data: { action: "read", section: "customers" },
     })
     assert.equal(response.status(), 401)
+    assert.deepEqual(await response.json(), { error: "authentication_required" })
     assert.match(response.headers()["cache-control"], /no-store/)
     assert.ok(!(await response.text()).includes("Élise"))
     if(process.argv.includes("--campaigns")){
       const denied=await blocked.request.post(base+"/api/admin/club/campaigns",{headers:{origin:base},data:{action:"list"}})
       assert.equal(denied.status(),401)
+      assert.deepEqual(await denied.json(), { error: "authentication_required" })
       assert.match(denied.headers()["cache-control"],/no-store/)
     }
     const report = await blocked.request.get(base+"/api/admin/club/analytics?period=all",{headers:{"X-ClickMenu-Report":"1"}})
     assert.equal(report.status(),401)
+    assert.deepEqual(await report.json(), { error: "authentication_required" })
     assert.match(report.headers()["cache-control"],/no-store/)
     await blocked.close()
   }
@@ -113,6 +140,7 @@ export async function administration(browser, base, pool, password, cookie) {
     await login.locator("input[type=password]").fill(password)
     await login.getByRole("button", { name: "Sign in" }).click()
     await expect(login.locator("#admin-nav")).toBeVisible()
+    await checkPrivateAccess(login.request, base, false)
     const cookies = await login.context().cookies()
     await login.context().close()
     return cookies

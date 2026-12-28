@@ -1,3 +1,7 @@
+# M09-C2 contract review of 5ccbdc3
+
+PR #104 merged C1 at `5ccbdc3da527f19dfbdd028be861070b8287a6ee`. The [C2 evidence](v3/SECURITY_ACCEPTANCE.md#responsibility-matrix) adds coverage for session separation, private responses and maintenance admission. It leaves the C1 advisory decisions, synthetic exceptions and request digests unchanged. GitLab remains suspended. No new scanner comparison or historical scan was performed.
+
 # M09-C1 review of bd56daf
 
 The [C1 assessment](v3/SECURITY_ACCEPTANCE.md) supersedes earlier dependency status. The eight reviewed request digests still match. The checker now rejects non-string versions and changed severity on both early CI placeholders. The last available M09-B scan covered d021dc6 only. No current GitLab comparison is available.
