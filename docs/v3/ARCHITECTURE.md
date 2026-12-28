@@ -1,5 +1,18 @@
 # V3 architecture and code audit
 
+## Registered cart and receipt boundaries
+
+The table Web Lock serializes edits and submissions. A marker carries only a generation, expiry and digest in the lock manager. The writer obtains it before the synchronous storage commit. A denied, late or missing grant cannot execute a deferred edit. Recheck the original bytes at the commit, retire a failed attempt and release a superseded marker only after success. The commit result is final even if the marker request later rejects. A three-second lease bridges live renderer lag. It cannot restore cleared storage or provide a durable signal after the writer exits.
+
+| Operation | Required evidence |
+|---|---|
+| Read, add, step, remove, restore, reserve or start checkout | Match any current sibling fingerprint. A failed read has no base for merging a draft. Reconcile visible selections before reserving. Store the exact pending key and payload before sending. A reservation alone cannot send or block later edits. |
+| Inspect pending, replay, recover tracking | Under the table lock inspect the original pending evidence and matching receipt independently of cart freshness. Reuse the exact body, key and proof. The server decides ownership. |
+| Debit and acknowledge | A matching consumed identifier proves the debit. Otherwise verify visibility and reread before subtracting only reserved quantities. Persist remaining items and the debit together. Keep pending evidence while required tracking or reconciliation is incomplete. |
+| Order again and turnover | Finish recovery before rotating authority. The private tracking capability survives separately. A retired proof cannot authorize a fresh order. |
+
+[M09-B](OPERATIONAL_READINESS.md) keeps the server as the authority. On protected desktop routes the loading shell reserves the expanded sidebar column during the session read. A placeholder supplies no links, identity or privileges. Login keeps its original layout. The production test ingress terminates disposable local TLS and measures API responses without persisting headers, query strings or tracking identifiers. It is never deployed.
+
 Owner-approved direction for extension of the existing Next.js 16.4.6 App Router application. Keep TypeScript, Drizzle RC6 and one PostgreSQL database. Server Components for initial reads, small client components for interactions. Route handlers validate transport, origin, bounded payload, identity and rate limits, then call server-only features. No feature imports app or components. No Redis, external queue, new service or payment gateway.
 
 ## M04 implementation

@@ -1,5 +1,33 @@
 # Deployment and operations
 
+## M09-B service incident card
+
+If a diner sees an unsaved cart, preserve the tab and restore coordination before reconciling with the saved cart. Keep the private receipt link. For a lost response, use the same-order retry and verify the ticket with staff before placing anything new. Clearing site storage can destroy recovery evidence.
+
+Run `npm test` with the locked Node installation and Git. Run `npm run test:integration:ingress` separately on Windows or Linux with OpenSSL on an absolute PATH entry or in the default Git for Windows installation. This required CI check uses a temporary local certificate. Keep TLS verification enabled. Follow the [local rehearsal](v3/OPERATIONAL_READINESS.md#reproduction-and-verification) for restart and recovery. Reject unexpected setup responses before injecting faults.
+
+During a local rehearsal, stop on any unexpected setup, measured or drain response. Compare admitted and completed requests, verify zero active at close and inspect the [phase and recovery evidence](v3/OPERATIONAL_READINESS.md#corrective-rehearsal). Treat an exited server before a planned restart as a failed rehearsal. Preserve the last known receipt and replay only the original request. A missing cart update on one screen is never proof of a failed order. Confirm the order and current bill before reordering.
+
+Keep this with the cashier. Nominate one person to record table number, ticket number, time and amount. Never photograph private links, codes or customer records. When a result is unclear, stop taking the same action on other devices. Use [the local rehearsal and release checklist](v3/OPERATIONAL_READINESS.md) before resuming.
+
+| Symptom | What the shift lead does |
+|---|---|
+| Customers cannot order | Check intake, table registration, saved availability and price review. Check Orders before re-entering anything. Have the customer keep the original tab and use the same retry only. Move new work to a numbered paper list if service is uncertain. |
+| Kitchen missed an order | Check Orders, refresh, compare the table and ticket with the kitchen list. Call out the existing ticket once. Mark it on paper and have the cook read it back. Never create a replacement ticket to make a notification happen. |
+| Payment acknowledgement missing | Keep the table occupied. One cashier checks terminal or cash, the current bill, then closed History and the receipt. Retry only the original saved command if the application offers reconciliation. Never charge twice, reset ownership or reverse by guesswork. Escalate disagreement before releasing the table. |
+| Internet down | Pause digital intake if reachable. Use numbered slips for new orders and a single paper payment register. Keep devices and tabs unchanged. When online, reconcile each slip against tickets, receipts and the till before entering missing work. Two staff check the total. |
+| Database unavailable | Stop mutations and switch to paper. Have the technical owner compare liveness with protected database health and check connectivity, pool pressure and provider status. A live process alone proves nothing about writes. Verify read access and reconcile pending actions before reopening. |
+| Realtime stops | Keep Orders visible and online. Check the last sync time and refresh manually. Confirm a known ticket appears. Use kitchen callouts during fallback and escalate if the timestamp stalls. |
+| Club email fails | Check sender status and available budget. Let the customer use the latest code privately after cooldown. Continue guest service. Do not ask for a code, promise retroactive credit or repeatedly submit mail. |
+| Campaign stops | Check scheduled time, cancellation, consent, queue age and sender block. Pause further sends. Have the owner inspect the maintenance result and uncertain attempts. Never relaunch a campaign to clear a backlog. |
+| Dashboard slows | Close duplicate reports and use a short period. Keep one Orders window visible. Compare service and report latency separately. Escalate persistent delays with time and screen name only. |
+| Deployment fails | Keep the last working deployment serving if safe. Freeze changes. Verify the release, server configuration and ledger, then use the rollback procedure below. |
+| Rollback needed | Stop writes and workers, keep recovery keys stable and account for every pending command. The technical owner must confirm both reader and writer compatibility. Switch only to an approved compatible build. Check known tickets and receipts, then reconcile the paper list before resuming. |
+
+### Recovery boundary
+
+The owner controls any hosted action. Record the last known good build and database point, preserve current records and secure an authorized backup before changing anything. Restore to a separate empty target with workers and outbound mail off. Compare ledger hashes, counts and line totals, outstanding balances, payment and reversal records, open assignments, loyalty and campaign attempts. Preserve post-backup commands. A historical backup cannot replace more recent sales. If records disagree, leave intake paused and escalate for forward repair. Never downgrade a ledger, reopen settled tables by hand or mix a legacy writer with a newer schema.
+
 ## M05 rewards
 
 Owner cutover only. Back up and verify the four-row M04 ledger, hashes, open visits and outstanding commands. Drain ordering, settlement and catalog writers. Reconcile legacy targeted grants and orders lacking base/category evidence before relying on dish eligibility. Run the guarded `npm run db:migrate` on the verified target before deploying M05. Preserve both SQL files with LF endings.
@@ -188,7 +216,7 @@ For a fresh install use a **new dedicated PostgreSQL 17 database** with an empty
 
 1. Stop writers. Run one migrator at a time from the locked checkout. Require CONNECT, USAGE and CREATE on public, permission to create the ledger schema if required by Drizzle, PL/pgSQL access, and ownership or equivalent rights for DDL, indexes, constraints, triggers, functions, sequences and seed DML. Use a trusted search path with public current. Keep intake and external providers off.
 2. Use the selected driver's direct DATABASE_URL with `npm run db:migrate`. The repository config checks the target before migration. The check is a separate connection. Prevent concurrent DDL and target changes. Do not use push, custom configs, manual ledger edits or unguarded SQL. Programmatic test migrations are for newly created disposable databases only.
-3. Verify one entry each for `20261218191950_commercial_baseline` then `20261224204816_member_foundation` in public.__drizzle_migrations, matching their committed LF SQL SHA-256 hashes. Repeat the command and check unchanged ledger, [baseline inventory](v2/M06_H4.md) and [four additions](v3/DATABASE.md#m01-a-implementation). Before first setup only, confirm one empty catalog (id 1, revision zero, prices unreviewed), no restaurant settings or image capacity rows, four functions and 17 enabled application triggers. Stop on any mismatch, partial install or refusal. Investigate before retrying.
+3. Check all eight entries in public.__drizzle_migrations in [ledger order](v3/OPERATIONAL_READINESS.md#installation-and-recovery). Compare each stored hash with the LF migration.sql SHA-256. Repeat the command and verify the ledger and financial evidence are unchanged. The [baseline inventory](v2/M06_H4.md) describes the first migration only. Use the [V3 increments](v3/DATABASE.md) and schema rehearsal for the current footprint. Stop on any mismatch, partial install or refusal.
 4. Bootstrap the administrator, configure stable recovery keys, save and review the catalog, register tables and verify the paused state using the [owner procedure](#m06-c-owner-procedure-for-ordering). Verify protected access and both History sources. Enabling intake is a separate decision.
 5. For later releases append reviewed migrations and snapshots, rehearse against a populated disposable copy, verify the ledger prefix and backup recovery. Update footprint checks alongside any deliberate replacement. Never rewrite installed SQL. Before launch, revert code only with its matching database. The pinned five-stage source at `60471f521a7e04e12dfa48ab5a6fdbe3d4f75d87` can recreate the former environment on another empty target. Never downgrade a ledger or reset a live database.
 

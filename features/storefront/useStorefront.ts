@@ -43,7 +43,7 @@ export function useStorefront(
   const [cartState, setCartState] = useState<ScopedCartState>({ scope: "", items: [] });
   const local = useRef<{
     scope: string;
-    draft: { items: CartItem[]; base: string | null } | null;
+    draft: { items: CartItem[]; base: string | null | undefined } | null;
   }>({ scope: cartScope, draft: null });
   useEffect(() => {
     local.current = { scope: cartScope, draft: null };
@@ -157,9 +157,9 @@ export function useStorefront(
       const discard = action === "restore" && !!snapshot;
       const items = discard ? snapshot.items : change(draft?.items ?? snapshot?.items ?? cart);
       const saved = discard || (!!snapshot && !conflict && !!storage &&
-        await saveDineInCart(storage, dineInTableToken, items));
+        await saveDineInCart(storage, dineInTableToken, items, undefined, snapshot.raw));
       if (local.current.scope !== cartScope) return;
-      local.current.draft = saved ? null : { items, base: draft ? draft.base : snapshot?.raw ?? null };
+      local.current.draft = saved ? null : { items, base: draft ? draft.base : snapshot?.raw };
       setCartState(current => current.scope === cartScope
         ? { scope: cartScope, items, problem: saved ? undefined : conflict ? "changed" : "unsaved" }
         : current);

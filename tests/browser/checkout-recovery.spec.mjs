@@ -8025,6 +8025,189 @@ for (const [lang, notice] of [
   })
 }
 
+// Demonstrate contention at the actual read-modify-write boundary. A pair
+// of concurrent Playwright clicks alone does not prove both handlers ran.
+async function queuedCartEdits(holder, actions) {
+  const name = "tabletap:dine-in-submit:" + await scopedId(holder, tokenA)
+  const release = await waitUntilLockHeld(holder, tokenA)
+  try {
+    await Promise.all(actions.map(button => button.click()))
+    await expect.poll(() => holder.evaluate(async name =>
+      (await navigator.locks.query()).pending.filter(lock => lock.name === name).length, name
+    )).toBe(actions.length)
+  } finally {
+    await release()
+  }
+  await assertLockReleased(holder, tokenA)
+}
+
+for (const different of [false, true]) {
+  test("M09-B queued storefront additions different=" + different, async ({ isolated }) => {
+    const a = await discovery(isolated)
+    const b = await discovery(isolated)
+    const key = "tabletap:dine-in-cart:visit:" + await scopedId(a.page, tokenA)
+    const add = (tab, name) => tab.items.getByRole("button", { name, exact: true })
+    await queuedCartEdits(a.page, [add(a, "Add Avocado toast"), add(b, different ? "Add Iced latte" : "Add Avocado toast")])
+    for (const {page} of [a,b]) {
+      await page.bringToFront()
+      await expect(page.locator("header button").first()).toContainText("2")
+      const lines = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), key)
+      assert.deepEqual(lines.map(x => [x.itemId, x.quantity]).sort(), different ? [["coffee", 1], ["toast", 1]] : [["toast", 2]])
+    }
+    isolated.assertIsolated()
+  })
+}
+
+test("M09-B final marker rejection cannot commit an unreported draft", async ({ isolated }) => {
+  const { page, dialog, cart, submit } = await cartFixture(isolated, pair)
+  await page.evaluate(() => {
+    const request = navigator.locks.request.bind(navigator.locks)
+    navigator.locks.request = (name, ...args) => {
+      if (name.startsWith("cm-cart-write:") && !window.allowMarker)
+        return Promise.reject(Error("marker unavailable"))
+      return request(name, ...args)
+    }
+  })
+  const inc = dialog.getByRole("button", { name: /Increase/ }).first()
+  await inc.click()
+  await expect(dialog.locator("output").first()).toHaveText("5")
+  await expect(submit).toBeDisabled()
+  assert.equal((await cart())[0].quantity, 4)
+  await page.evaluate(() => { window.allowMarker = true })
+  await inc.click()
+  await expect.poll(async () => (await cart())[0].quantity).toBe(6)
+  await expect(dialog.locator("output").first()).toHaveText("6")
+  await expect(submit).toBeEnabled()
+  isolated.assertIsolated()
+})
+
+test("M09-B final exact retry remains accessible while marker queries fail", async ({ isolated }) => {
+  const first = await newPage(isolated)
+  await openCheckout(first, { addItem: true })
+  await first.evaluate(() => {
+    const send = window.fetch
+    window.fetch = async (...args) => {
+      const response = await send(...args)
+      if (response.url.endsWith("/browser-test/order-mock") && response.status === 201)
+        throw new TypeError("lost response")
+      return response
+    }
+  })
+  await first.getByRole("button", { name: "Place dine-in order" }).click()
+  const retry = page => page.getByRole("button", { name: "Retry the same order" })
+  await expect(retry(first)).toBeEnabled()
+  const frozen = await readPrimary(first, tokenA)
+  const key = "tabletap:dine-in-cart:visit:" + await scopedId(first, tokenA)
+  const cart = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key)
+  assert.ok((await cart(first)).reserved)
+  await first.close()
+  await isolated.context.addInitScript(() => {
+    const query = navigator.locks.query.bind(navigator.locks)
+    navigator.locks.query = () => window.restoreMarker ? query() : Promise.reject(Error("query interrupted"))
+  })
+  const next = await newPage(isolated)
+  await expect(next.getByTestId("pending-state")).toHaveText("retryable")
+  await openCheckout(next)
+  await retry(next).click()
+  const ack = next.getByRole("button", { name: "I saved the tracking link" })
+  await expect(ack).toBeVisible()
+  await expect(next.locator("a[href^='/track/']").first()).toBeVisible()
+  await ack.click()
+  await assertLockReleased(next, tokenA)
+  assert.deepEqual(await readPrimary(next, tokenA), frozen)
+  assert.equal((await cart(next)).items[0].quantity, 1)
+  await next.evaluate(() => { window.restoreMarker = true })
+  await ack.click()
+  await expect(next.getByTestId("pending-state")).toHaveText("completed")
+  assert.deepEqual((await cart(next)).items, [])
+  assert.ok((await cart(next)).consumed)
+  assert.equal(isolated.requests.length, 2)
+  assert.ok(isolated.requests.every(r => r.key === frozen.idempotencyKey && r.body === frozen.payloadJson))
+  assert.equal((await readPrimary(next, tokenA)).orderId, firstOrderId)
+  isolated.assertIsolated()
+})
+
+test("M09-B final concurrent removal and step cannot resurrect a removed line", async ({ isolated }) => {
+  const a = await cartFixture(isolated, pair)
+  const b = await discovery(isolated, "en", 375, 820, "normal", "/browser-test/discovery")
+  await expect(b.page.locator("header button").first()).toContainText("6")
+  await b.page.locator("header button").first().click()
+  await queuedCartEdits(a.page, [
+    a.dialog.getByRole("button", { name: /Remove ·/ }).first(),
+    b.dialog.getByRole("button", { name: /Increase/ }).first(),
+  ])
+  for (const tab of [a,b]) await expect(tab.dialog.locator("output")).toHaveText(["2"])
+  assert.deepEqual(await a.cart(), [pair[1]])
+  isolated.assertIsolated()
+})
+
+test("M09-B queued increment waits for the preceding storage write", async ({ isolated }) => {
+  const a = await cartFixture(isolated, pair)
+  const b = await discovery(isolated, "en", 375, 820, "normal", "/browser-test/discovery")
+  await expect(b.page.locator("header button").first()).toContainText("6")
+  await b.page.locator("header button").first().click()
+  const inc = tab => tab.dialog.getByRole("button", {name: /Increase/}).first()
+  const release = await waitUntilLockHeld(a.page, tokenA)
+  try {
+    await observeQueuedExclusiveTableLock(a.page, tokenA)
+    await inc(a).click()
+    await a.page.evaluate(() => window.__waitForQueuedTableLock())
+    // Replay Chrome's stale first read after the next lock grant.
+    await b.page.evaluate(lines => {
+      const read = Storage.prototype.getItem
+      Storage.prototype.getItem = function (key) {
+        if (key.startsWith("tabletap:dine-in-cart:visit:")) {
+          Storage.prototype.getItem = read
+          window.__staleRead = true
+          return JSON.stringify(lines)
+        }
+        return read.call(this, key)
+      }
+    }, pair)
+    await inc(b).click()
+    await expect.poll(() => b.page.evaluate(async () =>
+      (await navigator.locks.query()).pending.filter(l => l.name.startsWith("tabletap:dine-in-submit:")).length
+    )).toBe(2)
+  } finally {
+    await release()
+  }
+  await assertLockReleased(a.page, tokenA)
+  assert.ok(await b.page.evaluate(() => window.__staleRead))
+  for (const tab of [a,b]) await expect(tab.dialog.locator("output").first()).toHaveText("6")
+  assert.equal((await a.cart())[0].quantity, 6)
+  isolated.assertIsolated()
+})
+
+test("M09-B queued cross-tab steps converge after foreground and reload", async ({ isolated }) => {
+  const a = await cartFixture(isolated, pair)
+  const b = await discovery(isolated, "en", 375, 820, "normal", "/browser-test/discovery")
+  await expect(b.page.locator("header button").first()).toContainText("6")
+  await b.page.locator("header button").first().click()
+  const step = (tab, name) => tab.dialog.getByRole("button", { name }).first()
+  for (const other of [/Increase/, /Decrease/]) {
+    await queuedCartEdits(a.page, [step(a, /Increase/), step(b, other)])
+    assert.equal((await a.cart())[0].quantity, 6)
+    for (const tab of [a, b]) {
+      await tab.page.bringToFront()
+      await expect(tab.dialog.locator("output").first()).toHaveText("6")
+    }
+  }
+  const release = await waitUntilLockHeld(b.page, tokenA)
+  try {
+    await observeQueuedExclusiveTableLock(a.page, tokenA)
+    await step(a, /Increase/).click()
+    await a.page.evaluate(() => window.__waitForQueuedTableLock())
+    await a.page.reload()
+  } finally {
+    await release()
+  }
+  await assertLockReleased(b.page, tokenA)
+  // A navigated-away, still queued edit never acquired the lock.
+  assert.equal((await a.cart())[0].quantity, 6)
+  await expect(a.page.locator("header button").first()).toContainText("8")
+  isolated.assertIsolated()
+})
+
 test("F2 review concurrent edits and conflicting failed removal", async ({ isolated }) => {
   const { page, dialog, cart, submit } = await cartFixture(isolated, pair)
   const other = await discovery(isolated, "en", 375, 820, "normal", "/browser-test/discovery")

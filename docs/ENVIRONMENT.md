@@ -1,5 +1,7 @@
 # Environment reference
 
+For [M09-B rehearsals](v3/OPERATIONAL_READINESS.md), use a clean archive without environment files. Do not reuse application connection strings, hosted secrets or the normal development command. The runner selects loopback PostgreSQL, local keys and temporary synthetic member sessions. Keep hosted association and sending off. The deployment plan, maintenance schedule and account eligibility need independent owner verification.
+
 Use Node 26. Set the Vercel application values in a private root `.env` and run `npm run dev`. Shared credentials give local writes access to the same records, credentials and objects. Generated QR links still use SITE_URL. Local development checks the browser request origin and uses a shared loopback throttle when platform ingress is configured. Production builds served by `npm run start` enforce production HTTPS, exact origins and trusted ingress even on a laptop.
 
 ## Membership association

@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url"
 import { chromium, expect } from "@playwright/test"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
-import { command, disposablePostgres, visitDatabase } from "./lifecycle.mjs"
+import { LifecycleError, replacement, stopChild } from "./server-lifecycle.mjs"
+import { disposablePostgres, visitDatabase } from "./lifecycle.mjs"
 import "../support/register-types.mjs"
 import { createTestCatalog } from "../support/catalog-fixture.mjs"
 import { visit } from "./visit.mjs"
@@ -28,7 +29,9 @@ const container = "clickmenu-visit-" + randomUUID()
 const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9) ??
   (process.argv.includes("--accounting") ? "automatic" : undefined)
 const pressure = process.argv.includes("--pressure")
-const capacity = pressure || process.argv.includes("--capacity")
+const recovery = process.argv.includes("--recovery")
+const capacity = pressure || recovery || process.argv.includes("--capacity")
+assert.ok([pressure, recovery, process.argv.includes("--capacity")].filter(Boolean).length <= 1)
 const commercialMode = process.argv.includes("--commercial")
 if (commercialMode) {
   assert.ok(!capacity && mode === undefined && !process.argv.includes("--club"),
@@ -39,7 +42,7 @@ const work = await mkdtemp(path.join(root, ".checkout-browser-runtime-"))
 const control = new AbortController()
 const { signal } = control
 const postgres = disposablePostgres(container, signal)
-let server, browser, database, pool, ingress, realtime
+let restart, server, browser, database, pool, ingress, realtime
 let club, association
 
 async function seed() {
@@ -150,22 +153,6 @@ async function seed() {
   return url
 }
 
-async function stopServer() {
-  if (!server?.pid || server.exitCode !== null || server.signalCode !== null)
-    return
-  try {
-    if (process.platform === "win32")
-      await command(
-        "taskkill.exe",
-        ["/PID", String(server.pid), "/T", "/F"],
-        15000
-      )
-    else process.kill(-server.pid, "SIGTERM")
-  } catch (error) {
-    server.kill("SIGKILL")
-    throw error
-  }
-}
 
 async function start(url) {
   if (capacity) {
@@ -225,6 +212,7 @@ async function start(url) {
     DATABASE_URL: url,
     ORDER_TRACKING_RECOVERY_KEY: key(),
     TABLE_QR_RECOVERY_KEY: key(),
+    ...(capacity && !pressure && {CLICKMENU_ASSOCIATION_ENABLED:"1", MEMBER_OTP_KEY:key()}),
     // Exercise local mutations with the same public origin and ingress settings as Vercel.
     SITE_URL: pressure ? "https://127.0.0.1" : (ingress?.origin ?? "https://menu.example.invalid"),
     TRUSTED_INGRESS_MODE: capacity ? "proxy-overwrite" : "vercel",
@@ -254,15 +242,12 @@ async function start(url) {
   assert.equal(env.DATABASE_URL_POOLED, undefined)
   if (process.argv.includes("--disable-after-link")) {
     assert.ok(mode === "cashier" && !realtime && !process.argv.includes("--acknowledged"))
-    association.disable = async () => {
-      assert.ok(server.pid && server.exitCode === null && server.signalCode === null)
-      const stopped = new Promise(resolve => server.once("exit", resolve))
-      await stopServer()
-      await stopped
+    association.disable = replacement(() => server, signal, async () => {
       delete env.CLICKMENU_ASSOCIATION_ENABLED
       await launch(env, port, baseURL)
-    }
+    })
   }
+  if (recovery) restart = replacement(() => server, signal, () => launch(env, port, baseURL))
   return launch(env, port, baseURL)
 }
 
@@ -293,8 +278,9 @@ async function launch(env, port, baseURL) {
   await expect
     .poll(
       async () => {
-        if (failed || server.exitCode !== null || signal.aborted)
-          throw Error("Server stopped")
+        signal.throwIfAborted()
+        if (failed || server.exitCode !== null || server.signalCode !== null)
+          throw new LifecycleError("Server stopped during launch: " + (server.signalCode ?? server.exitCode ?? "spawn error"))
         try {
           return (
             await fetch(baseURL + "/api/health/live", {
@@ -411,6 +397,7 @@ try {
     } else if (capacity) {
       const { restaurantLoad } = await import("./restaurant-load.mjs")
       await restaurantLoad({
+        recovery, container, restart,
         browser,
         baseURL,
         pool,
@@ -447,13 +434,13 @@ try {
 } catch (error) {
   console.error(
     "Visit failed during",
-    stage,
+    stage, error instanceof LifecycleError ? error.message : "",
     signal.aborted && signal.reason?.name === "AbortError"
       ? "Interrupted"
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:analytics|campaigns|realtime|club(?:-admin|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:diagnostics|operations|restaurant-load|rehearsal|analytics|campaigns|realtime|club(?:-admin|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {
@@ -467,7 +454,7 @@ try {
   }
   await cleanup("browser", () => browser?.close())
   await cleanup("ingress", () => ingress?.close())
-  await cleanup("application server", stopServer)
+  await cleanup("application server", () => stopChild(server))
   await cleanup("realtime fixture", () => realtime?.close())
   await cleanup("membership capture", () => association?.close())
   await cleanup("Club capture", () => club?.close())

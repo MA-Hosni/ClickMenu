@@ -1,5 +1,7 @@
 # Commercial acceptance | M09-A
 
+Merged in [#102](https://github.com/MA-Hosni/ClickMenu/pull/102). See [M09-B](OPERATIONAL_READINESS.md) for financial rechecks, the mixed restaurant workload, service incident procedures and the commercial hosting restriction. M09-A amounts remain separate service fixtures.
+
 Review candidate for one restaurant, beginning at 31471a7 after #101. The [requirements](REQUIREMENTS.md), [decisions](DECISIONS.md), [design](DESIGN.md) and [test matrix](TEST_MATRIX.md) remain authoritative. The workflow below combines independent test cases with real service runs. Each fixture resets its own data. No single customer accumulates all these results.
 
 ## Product inventory

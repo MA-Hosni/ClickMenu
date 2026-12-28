@@ -1,4 +1,24 @@
-# Start here | ClickMenu V3-M09-A
+# Start here | ClickMenu V3-M09-B
+
+## Final corrections awaiting remote verification
+
+[Final rehearsal](OPERATIONAL_READINESS.md#final-corrective-rehearsal) covers d021dc6 through a9baf11 on the existing draft reviews. Marker acquisition precedes persistence. Pending evidence survives unavailable coordination. Real TLS has an explicit required CI step. Recovery validates setup, fault scope and drain. Exact error matching replaces the test-only dynamic expression. Local evidence in ClickMenu-M09-B-final-review.zip supplements both prior archives.
+
+Next on explicit continuation, verify both review heads, Actions, Vercel, any GitLab pipeline and reviewer feedback. The last pipeline on d021dc6 needed 197 runner seconds. Three remaining minutes would be insufficient. Keep final security comparison pending until compute permits it. No additional review request, merge, D5 decision, hosting activation or M09-C. Owner review still includes pressure variance, sparse samples, physical service, commercial hosting and recovery arrangements.
+
+## Stage 2 corrective evidence
+
+Existing [PR 103](https://github.com/MA-Hosni/ClickMenu/pull/103) and [MR 102](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/102). From 6d0f031 through tested source 5f3d211, corrected synthetic build URL handling, server restart, API phase accounting and a reproduced stale cross-tab cart read. See [corrective rehearsal](OPERATIONAL_READINESS.md#corrective-rehearsal), [security replay](../SECURITY_REVIEW.md) and separate local ClickMenu-M09-B-corrective-review.zip. 716 unit, 546 checkout and 84 workflow tests passed. 900.994 seconds, 123 setup and 6,923 measured responses, zero drain admissions, ten rejected duplicate payments and full ledger reconciliation. One isolated tracking pressure wave exceeded target. An unchanged repeat did not reproduce it.
+
+Next on explicit continuation, verify the final review heads against both branches. Inspect Actions, Vercel, the incremental security jobs, both raw reports, mandatory enforcement and any new reviewer feedback. Hold acceptance pending remote verification. Review pressure variability, sparse timings, commercial hosting, real devices, backup and monitoring separately. D5 remains pending. Owner merge only. No M09-C or activation.
+
+## Stage 1 operational rehearsal
+
+Main 7a35b4f merged [M09-A #102](https://github.com/MA-Hosni/ClickMenu/pull/102). The entries below are historical. [Operational readiness](OPERATIONAL_READINESS.md) covers source 4930edc, the protected desktop loading fix, a 900.993 s mixed run with 85 contexts, 6,929 responses, 45 orders, ten rejected double-payment attempts and 86,200 millimes collected. See the separate local ClickMenu-M09-B-review.zip for charts and aggregates. The [operator guide](../DEPLOYMENT_AND_RUNBOOK.md#m09-b-service-incident-card) covers outages and rollback.
+
+Next on explicit owner continuation, match both review heads to both feature branches. Inspect Actions, Preview, the incremental GitLab run and its artifacts, Duo and owner-initiated CodeRabbit. Compare all findings against the M09-A baseline below. Account for the isolated F2 failure in the verification register. The observed Hobby team cannot host commercial service. Keep D5, release and live delivery pending. Only the owner may merge. M09-C has not started.
+
+## M09-A historical evidence
 
 ## Stage 2 review of bde513c
 

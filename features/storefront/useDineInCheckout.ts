@@ -16,6 +16,7 @@ import {
   createPendingDineInSubmission,
   getDineInStorage,
   loadDineInCart,
+  readCartSnapshot,
   consumeSubmittedCart,
   recoverAcceptedOrder,
   isRegisteredTableToken,
@@ -657,7 +658,7 @@ export function useDineInCheckout({
           applyStorageState(tableToken, { kind: "unknown", reason: "unavailable" }, false);
           return;
         }
-        const latest = await loadDineInCart(storage, tableToken);
+        const { items: latest, raw } = await readCartSnapshot(storage, tableToken);
         const selections = (lines: CartItem[]) => JSON.stringify(lines.map(line => [line.key, line.quantity]));
         if (selections(latest) !== selections(cart)) {
           setCart(latest);
@@ -678,7 +679,7 @@ export function useDineInCheckout({
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "storage" } }));
           return;
         }
-        if (!await saveDineInCart(storage, tableToken, latest, operation) ||
+        if (!await saveDineInCart(storage, tableToken, latest, operation, raw) ||
             !await savePendingDineInSubmission(storage, tableToken, operation)) {
           applyStorageState(tableToken, { kind: "unknown", reason: "unavailable" }, false);
           return;

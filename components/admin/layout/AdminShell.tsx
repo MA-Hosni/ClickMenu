@@ -21,21 +21,23 @@ export default function AdminShell({
 }) {
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
-  const { uiLanguage, user, t } = useAdmin()
+  const { uiLanguage, user, loading, t } = useAdmin()
   const routeSection = pathname.split("/")[2]
   const section: AdminSection = sections.includes(routeSection as AdminSection)
     ? (routeSection as AdminSection)
     : "menu"
 
   const authenticated = user && routeSection !== "login"
+  const reserveSidebar = loading && !user && routeSection !== "login"
   return (
     <div
       className="admin-shell min-h-screen bg-admin-paper text-admin-ink font-sans text-[0.875rem] leading-normal"
-      data-sidebar={authenticated ? (collapsed ? "rail" : "expanded") : undefined}
+      data-sidebar={authenticated || reserveSidebar ? (collapsed ? "rail" : "expanded") : undefined}
       data-admin-root
       lang={uiLanguage}
       dir={uiLanguage === "ar" ? "rtl" : "ltr"}
     >
+      {reserveSidebar && <div aria-hidden="true" className="hidden lg:block" />}
       {authenticated && (
         <a
           className="fixed top-0 start-4 z-100 -translate-y-full rounded-md bg-admin-surface p-3 font-semibold text-admin-ink focus:top-3 focus:translate-y-0 focus:outline-2 focus:outline-admin-accent print:hidden"
