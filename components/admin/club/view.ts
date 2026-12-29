@@ -16,7 +16,7 @@ export type View = {
   query: Query
   go: (q: Query) => void
   save: (body: Record<string, unknown>, summary?: string) => void
-  switchEditor: () => boolean
+  switchEditor: (leave: () => void) => void
 }
 export function values(e: FormEvent<HTMLFormElement>) {
   e.preventDefault()

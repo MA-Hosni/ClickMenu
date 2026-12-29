@@ -8,6 +8,9 @@ import { clubBodyLimit } from "@/features/admin/club/terms"
 import type { ClubData } from "@/features/admin/club/read"
 import type { Query } from "./view"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import { rewardText } from "@/features/admin/i18n/reward-library"
+import { Issuance } from "./rewards/History"
 import ClubSettings from "./ClubSettings"
 import Campaigns from "./Campaigns"
 import Overview from "./Overview"
@@ -59,6 +62,8 @@ function ClubAdmin() {
   const [busy, setBusy] = useState(false)
   const dirty = useRef(new Set<HTMLFormElement>())
   const [unconfirmed, setUnconfirmed] = useState<{ key: string; body: string }>()
+  const [discard,setDiscard] = useState<{leave:()=>void}>()
+  const [review,setReview] = useState<{body:string; summary:string}>()
   const position = useRef(0)
   const pending = useRef(false)
   const unresolvedRef = useRef(false)
@@ -77,6 +82,8 @@ function ClubAdmin() {
       recordSection(target, position.current + 1)
       position.current += 1
     }
+    setReview(undefined)
+    setDiscard(undefined)
     dirty.current.clear()
     setUnconfirmed(undefined)
     setData(undefined)
@@ -164,12 +171,13 @@ function ClubAdmin() {
     }
   }, [w, unconfirmed])
   async function save(input: Record<string, unknown>, summary?: string) {
+    const consequential = input.action === "availability" || (input.action === "reward" && !!input.definition)
     if (
       !data ||
       pending.current ||
       unconfirmed ||
       (input.action === "availability" && dirty.current.size && !window.confirm(w("discard"))) ||
-      !window.confirm([summary, w("confirm")].filter(Boolean).join("\n"))
+      (!consequential && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
     )
       return
     const body = JSON.stringify({
@@ -182,6 +190,10 @@ function ClubAdmin() {
     })
     if (new TextEncoder().encode(body).length > clubBodyLimit(input.action)) {
       setMessage("oversized")
+      return
+    }
+    if (consequential && summary) {
+      setReview({body,summary})
       return
     }
     await send({ body, key: createDineInIdempotencyKey() })
@@ -211,6 +223,7 @@ function ClubAdmin() {
         return
       }
       go(query, true)
+      if(area==="rewards")document.getElementById("admin-content")?.scrollIntoView({block:"start"})
       setMessage("saved")
     } catch {
       // The transaction may have committed. Only replay its original bytes and key.
@@ -253,11 +266,11 @@ function ClubAdmin() {
       previous: n === 1 ? [...previous, query.cursor] : previous.slice(0, -1),
     })
   }
-  function switchEditor() {
+  function switchEditor(leave:()=>void) {
+    if(pending.current||unconfirmed)return
     const reward = [...dirty.current].find((form) => form.dataset.edit === "reward")
-    if (reward && !window.confirm(w("discard"))) return false
-    if (reward) dirty.current.delete(reward)
-    return true
+    if (!reward) return leave()
+    setDiscard({leave:()=>{dirty.current.delete(reward);setDiscard(undefined);leave()}})
   }
   const view = { query, go, save, switchEditor }
   const list =
@@ -272,6 +285,27 @@ function ClubAdmin() {
             : undefined
   return (
     <section className="w-full min-w-0">
+      {discard && <Dialog open onOpenChange={open=>{if(!open)setDiscard(undefined)}}>
+        <DialogContent dir={uiLanguage==="ar"?"rtl":"ltr"} className="max-w-[min(28rem,calc(100%-2rem))] gap-5 p-6" showCloseButton={false}>
+          <DialogTitle>{w("discard")}</DialogTitle>
+          <DialogDescription>{rewardText(uiLanguage)("leave")}</DialogDescription>
+          <DialogFooter><Button variant="outline" onClick={()=>setDiscard(undefined)}>{rewardText(uiLanguage)("cancel")}</Button>
+          <Button onClick={discard.leave}>{rewardText(uiLanguage)("discard")}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>}
+      {review && <Dialog open onOpenChange={(open)=>{if(!open)setReview(undefined)}}>
+        <DialogContent dir={uiLanguage==="ar"?"rtl":"ltr"} className="max-w-[min(30rem,calc(100%-2rem))] gap-5 p-6" showCloseButton={false}>
+          <DialogTitle>{review.summary.split("\n")[0]}</DialogTitle>
+          <DialogDescription className="whitespace-pre-line leading-relaxed">{review.summary.split("\n").slice(1).join("\n\n")}</DialogDescription>
+          <DialogFooter>
+            <Button variant="outline" onClick={()=>setReview(undefined)}>{rewardText(uiLanguage)("cancel")}</Button>
+            <Button onClick={()=>{
+              setReview(undefined)
+              void send({body:review.body,key:createDineInIdempotencyKey()})
+            }}>{review.summary.split("\n")[0]}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>}
       <div className={s.work}>
         <div className={s.heading}>
           <h1>{t.club.title}</h1>
@@ -319,7 +353,7 @@ function ClubAdmin() {
         ) : (
           <>
             {message && (
-              <div role="status" className={s.notice}>
+              <div role="status" className={s.notice} style={area==="rewards"&&message==="saved"?{position:"static"}:undefined}>
                 {w(message)} {message === "stale" && catalogDirty && w("catalog")}{" "}
                 {unconfirmed ? (
                   <Button variant="unstyled" onClick={() => void send(unconfirmed)}>
@@ -356,7 +390,7 @@ function ClubAdmin() {
               >
                 {query.section === "customers" && <Directory data={data} {...view} />}
                 {query.member && <Profile data={data} {...view} />}
-                {query.section === "history" && <History data={data} {...view} />}
+                {query.section === "history" && (query.member ? <History data={data} {...view} /> : <Issuance data={data} {...view} />)}
                 <Editors data={data} {...view} />
                 {list && (page > 0 || list.length > 20 || data.next) && (
                   <div className={s.actions}>
