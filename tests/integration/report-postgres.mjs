@@ -207,6 +207,8 @@ export async function checkReport(config) {
     )
     const published = await report("custom&from=2024-05-01&to=2024-05-01")
     const [campaign] = published.campaigns
+    assert.equal(campaign.publishedOn, "2024-05-01")
+    assert.ok(!("id" in campaign) && !("cutoff" in campaign))
     assert.deepEqual(
       [
         campaign.audience,

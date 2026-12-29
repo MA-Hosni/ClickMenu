@@ -64,6 +64,7 @@ type Facts = {
   campaigns: (Pick<Awards, "issued" | "redeemed" | "cost" | "rate"> & {
     name: string
     state: string
+    publishedOn: string
     audience: number
     attempts: number
     pending: number
@@ -270,6 +271,8 @@ select jsonb_build_object(
  'cycles',(select count(*) from grants where issued and origin='stamp'),
  'deficits',(select count(*) from grants where issued and deficit)),
  'awards',(select jsonb_agg(to_jsonb(a)||jsonb_build_object('rate',round(10000.0*redeemed/nullif(issued,0)))) from awards a),
- 'campaigns',coalesce((select jsonb_agg(to_jsonb(c)-'id'-'cutoff'||jsonb_build_object('rate',round(10000.0*redeemed/nullif(issued,0))) order by cutoff desc,id) from delivery c),'[]')
+ 'campaigns',coalesce((select jsonb_agg(to_jsonb(c)-'id'-'cutoff'||jsonb_build_object(
+   'publishedOn',(to_timestamp(c.cutoff/1000.0) at time zone dates.zone)::date,
+   'rate',round(10000.0*redeemed/nullif(issued,0))) order by cutoff desc,id) from delivery c),'[]')
 ) report from money,credits,people,dates,scale`
 }

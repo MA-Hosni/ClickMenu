@@ -14,7 +14,7 @@
   align-items: end;
 }
 .controls {
-  margin-block: 1.25rem;
+  margin: 0 0 1rem;
 }
 .controls label {
   flex: 0 1 12rem;
@@ -30,54 +30,20 @@
   color: var(--admin-muted);
   gap: 0.25rem;
 }
-.head,
-.costs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 1.2rem;
-  padding-block: 1.25rem;
-  margin-block: 0.8rem;
-  border-block: 1px solid var(--admin-line);
-}
-.head dt,
-.costs dt,
-.rows dt {
-  font-size: 0.9rem;
-  color: var(--admin-muted);
-}
-.head dd,
-.costs dd {
-  font-size: 1.3rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.head dd small {
-  font-weight: 400;
-  letter-spacing: normal;
-}
-.head div:first-child dd:first-of-type {
-  color: var(--admin-accent);
-  font-size: 1.55rem;
-}
 .split {
   display: grid;
   gap: 1rem;
   margin-block: 1.2rem;
-  align-items: start;
+  align-items: stretch;
 }
 .split section {
   min-width: 0;
 }
 .report .split section > h2:first-child,
-.report .split h3 {
+.report .split > section > h3:first-child {
   margin-top: 0;
 }
-.chart {
-  padding: 1.15rem;
-  background: var(--admin-surface);
-  border-radius: 1rem;
-  border: 1px solid var(--admin-line);
-}
+
 .jump {
   display: flex;
   flex-wrap: wrap;
@@ -150,33 +116,7 @@
 }
 .switcher button[aria-pressed="true"] {
   background: var(--admin-accent);
-  color: var(--admin-surface);
-}
-.plot {
-  display: flex;
-  height: 10rem;
-  margin-block: 0.3rem;
-  border-block: 1px solid var(--admin-line);
-  align-items: end;
-}
-.plot div {
-  height: 100%;
-  display: flex;
-  align-items: end;
-  justify-content: center;
-  flex: 1;
-}
-.plot i {
-  background: var(--admin-accent);
-  opacity: 0.65;
-  width: min(80%, 3rem);
-  border-radius: 0.2rem 0.2rem 0 0;
-}
-.plot [data-selected="true"] {
-  background: color-mix(in srgb, var(--admin-accent) 9%, transparent);
-}
-.plot [data-selected="true"] i {
-  opacity: 1;
+  color: var(--admin-on-accent);
 }
 .report .chart input[type="range"] {
   border: none;
@@ -223,55 +163,291 @@
   text-underline-offset: 0.2em;
   color: var(--admin-accent);
 }
-@container (min-width:42rem) {
+
+.report .controls h2 {
+  margin: 0;
+  margin-block-end: 0.45rem;
+  margin-inline-end: auto;
+}
+.controls label span,
+.head dt {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.skeleton {
+  height: 10rem;
+  border-radius: 0.875rem;
+  margin-block: 1rem;
+  background: var(--admin-skeleton);
+}
+.head,
+.costs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.head > div,
+.split > section,
+.welcome,
+.panel {
+  border: 1px solid var(--admin-line);
+  border-radius: 0.875rem;
+  padding: clamp(1rem, 1.6cqw, 1.5rem);
+  background: var(--admin-surface);
+}
+.head dt,
+.costs dt {
+  color: var(--admin-muted);
+  font-weight: 550;
+  font-size: 0.91rem;
+}
+.head dt {
+  justify-content: space-between;
+}
+.head svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+.head dd:first-of-type,
+.costs dd {
+  font-weight: 650;
+  font-size: clamp(1.4rem, 2cqw, 2.1rem);
+  margin-block: 0.3rem;
+  line-height: 1.3;
+}
+.head > div:first-child {
+  background: var(--admin-paper);
+}
+.head .delta small {
+  color: var(--admin-accent);
+}
+.costs {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+.costs dd {
+  font-size: 1.15rem;
+}
+
+@container (min-width: 53rem) {
   .split {
-    grid-template-columns: 1.2fr 1fr;
-    gap: 2rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .head {
-    grid-template-columns: 1.35fr 1fr 1fr 1fr;
-  }
-  .costs {
-    grid-template-columns: repeat(3, 1fr);
+  .split:has(.chart) {
+    grid-template-columns: minmax(0, 1.9fr) minmax(18rem, 1fr);
   }
 }
-@container (max-width:26rem) {
-  .head,
-  .costs {
+@container (max-width: 57rem) {
+  .head {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.8rem;
   }
-  .head dd,
-  .costs dd,
-  .head div:first-child dd:first-of-type {
-    font-size: 1rem;
+}
+@container (max-width: 35rem) {
+  .report .controls h2 {
+    flex-basis: 100%;
   }
-  .head div:first-child,
-  .head div:nth-child(2),
-  .head div:last-child {
+  .controls label {
+    flex: 1 1 9rem;
+  }
+  .head {
+    gap: 0.6rem;
+  }
+  .head > div:first-child {
     grid-column: 1/-1;
   }
-  .head div:last-child {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
+  .head > div:last-child {
+    grid-column: 1/-1;
+  }
+  .head > div {
+    padding: 0.8rem;
+  }
+  .head svg {
+    display: none;
+  }
+  .head dd:first-of-type {
+    font-size: 1.19rem;
   }
   .jump {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 0.75rem;
+    gap: 0 0.4rem;
   }
   .jump button {
     text-align: start;
     white-space: normal;
   }
-  .head div:first-child dd:first-of-type {
-    font-size: 1.5rem;
+}
+@container (max-width: 21rem) {
+  .head {
+    grid-template-columns: 1fr;
   }
-  .chart {
-    padding: 0.8rem;
+  .head > div {
+    padding: 1rem;
   }
-  .controls label {
-    flex: 1 1 10rem;
+}
+
+.chart {
+  align-self: start;
+}
+.plot {
+  height: clamp(11rem, 20cqw, 18rem);
+  position: relative;
+  display: flex;
+  margin-block: 0.5rem;
+  background: repeating-linear-gradient(to bottom, var(--admin-line) 0 1px, transparent 1px 25%);
+  border-bottom: 1px solid var(--admin-control);
+}
+.plot [data-selected] {
+  flex: 1;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  cursor: crosshair;
+}
+.plot i {
+  display: block;
+  width: min(76%, 3rem);
+  border-radius: 0.25rem 0.25rem 0 0;
+  background: var(--admin-accent);
+  opacity: 0.68;
+}
+.plot [data-selected="true"] {
+  background: var(--admin-active);
+}
+.plot [data-selected="true"] i {
+  opacity: 1;
+}
+.tip {
+  pointer-events: none;
+  position: absolute;
+  top: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  width: max-content;
+  max-width: 95%;
+  font-size: 0.84rem;
+  border-radius: 0.55rem;
+  color: var(--admin-on-ink);
+  background: var(--admin-ink);
+}
+.tip strong {
+  display: block;
+  font-size: 1rem;
+  text-align: start;
+}
+.report .panel h2 {
+  margin-top: 0;
+}
+.rewardSummary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 1rem;
+  background: var(--admin-paper);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  margin-block: 1rem;
+}
+.rewardSummary dt {
+  color: var(--admin-muted);
+}
+.rewardSummary dd {
+  font-weight: 650;
+  font-size: 1.3rem;
+}
+.report .campaign {
+  padding: 0.4rem 0;
+}
+
+.chart .switcher button {
+  white-space: normal;
+}
+
+.report .welcome {
+  padding: clamp(1.25rem, 3cqw, 2.5rem);
+  margin-top: 1.25rem;
+  background: var(--admin-paper);
+}
+
+.report .welcome h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.45rem;
+}
+.welcome p {
+  max-width: 56ch;
+}
+.welcome > div,
+.report .scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.welcome > div {
+  margin-top: 1.25rem;
+}
+.welcome button,
+.scope button {
+  white-space: normal;
+  height: auto;
+  padding: 0.65rem 1rem;
+}
+.report .scope {
+  margin-block: 0.75rem;
+}
+
+.rewardSummary svg {
+  display: none;
+}
+.report .campaign summary {
+  display: grid;
+  align-items: center;
+  gap: 1rem;
+  grid-template-columns: minmax(10rem, 1.5fr) repeat(3, minmax(0, 1fr)) auto;
+  color: var(--admin-ink);
+}
+.campaign summary::-webkit-details-marker {
+  display: none;
+}
+.campaign summary:hover {
+  background: var(--admin-paper);
+}
+.campaign summary small {
+  font-weight: 400;
+}
+.campaign[open] summary svg {
+  transform: rotate(180deg);
+}
+@container (max-width:48rem) {
+  .report .campaign summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .campaign summary svg {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .campaign summary span:first-child {
+    grid-column: 1/-1;
+    grid-row: 1;
+    padding-inline-end: 1.75rem;
+  }
+}
+.report button[data-slot="button"] {
+  border-radius: 0.55rem;
+}
+
+@container (min-width: 60rem) {
+  .report .welcome {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 1fr auto;
+    gap: 0 2rem;
+  }
+  .welcome > div {
+    grid-column: 2;
+    grid-row: 1/3;
+    margin: 0;
   }
 }
