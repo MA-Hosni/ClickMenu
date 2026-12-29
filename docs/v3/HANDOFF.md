@@ -1,4 +1,32 @@
-# Start here | ClickMenu V3-M09-C3
+# Start here | ClickMenu UX-02
+
+## UX-02 final review | Club dialogs and menu focus
+
+The owner visually approved the local Club refinements after `c18d586`. The registration and sign-in dialogs, localized instructions, theme-aware buttons, login hover and desktop overflow fix are preserved. Both forms retain scrolling on constrained screens. Visual approval does not change the starter reward terms or guarantee a free meal.
+
+The focused-dish regression recorded below is resolved. At 375×812 the 96px sticky header covered a focused button at 32–76px. The previous overlap check started below the header. Menu focus now accounts for both pinned elements when their combined height increases. Pinning thresholds are unchanged. The regression also checks that the header stays sticky and the toolbar sits below it.
+
+Local checks on the final application source
+
+- TypeScript, ESLint, 740 unit tests, 45 focused authentication tests, two HTTPS ingress tests, production build with private map checks and production audit (zero vulnerabilities) passed.
+- Club polish, administration and full authentication E2E passed using disposable data and captured email. Two earlier runs stopped at preview navigation and admin navigation respectively. The full suite passed in a clean copy without changing timeouts or assertions.
+- Disposable PostgreSQL 17 tracking recovery, transactions, dine-in orders, catalog review, image lifecycle and schema suites passed. Chrome verified HttpOnly login and session lifecycle. The Windows runner skips the interactive Linux admin CLI.
+- Both sticky-focus scenarios passed twice. The complete checkout browser suite passed all 549 tests in 22.9 minutes, including the previously failing pinning case.
+
+Next on explicit owner continuation, verify Actions and deployment for the exact GitHub draft head and review any outstanding findings. Physical-device and assistive technology acceptance remain separate. No GitLab, hosted database changes, new migrations, commercial changes, merge or UX-03.
+
+## Historical UX-02 Stage 3 | Public Club and TND display
+
+Starting head `f8ee03630cf3e6dd27d50d6594e1719a913f1d2d`, draft [#108](https://github.com/MA-Hosni/ClickMenu/pull/108). Earlier evidence is historical.
+
+- One warm surface, local typography, responsive invitations, keyboard focus restoration, sample stamp animation, reversible level progress, independent tier captions, milestone rail and FAQ in English, French and Arabic RTL. Display removes only zero millimes, including campaigns. No new migration, dependency, workflow or financial rule.
+- **Owner decision pending.** “Collect 10 stamps to your free meal” is starter marketing. A pending card requires its first published prize. No guaranteed free meal is granted. Published offers take precedence and unavailable offers are suppressed.
+- Local passes include typecheck, lint, 740 unit tests, production build, audit (zero vulnerabilities), disposable PostgreSQL 17 schema and loyalty integration, Club, polish, Club administration, accounting, tier-only, voucher settlement and capped rewards. The Windows schema runner omits the Linux interactive admin CLI.
+- Checkout ran twice. The later run passed 544/549. Four failures passed in focused reruns after correcting exact amount assertions and checking actual ellipsis bounds with the accessible name. Six focused cases passed including all three home languages and cross-tab convergence. **One unresolved baseline failure** reproduces separately on the starting and current revisions. Batch D loses visibility of an already focused dish after resizing from 375×220 to 375×812. Preserve UX-01 sticky behavior and track separately. No all-green checkout claim.
+- Chrome review covered 320–1920px, localized layouts, dark mode, CSS zoom, reverse scroll, reduced motion and admin changes. Desktop archive `ClickMenu-UX02-polish-review.zip` holds 34 screenshots, six recordings and a guide. Physical phones, assistive technology, native zoom and owner visual acceptance remain open.
+- Next on explicit owner continuation, check the exact draft head, Actions, Vercel and review findings. No merge, hosted database work, GitLab or UX-03.
+
+## Historical V3-M09-C3
 
 C2 merged via #105 at `18699d5`. Review the [final dossier](RELEASE_READINESS.md) and [security register](SECURITY_ACCEPTANCE.md). On explicit continuation verify the GitHub draft head, completed Actions, Vercel and reviewer findings. No GitLab, history scan, merge, tag, D5 change or activation. The sections below describe earlier stages.
 

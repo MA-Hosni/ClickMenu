@@ -23,7 +23,7 @@ export async function checkReport(config) {
  ('n',1,'n@test','n@test','Other','123','2000-01-01','en','BCDEFGHJ',1)`)
     const none = await report()
     assert.equal(none.people.never, 2)
-    assert.equal(none.stamps.goal, null)
+    assert.equal(none.stamps.goal, 10)
     const period = "custom&from=2024-02-29&to=2024-02-29"
     await pool.query(sale("early", 149999, "2024-02-28T22:59:59Z"))
     const other = await pool.connect()

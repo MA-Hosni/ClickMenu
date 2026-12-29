@@ -55,6 +55,10 @@ async function createBrowserSession(browser) {
     await route.continue();
   });
   await context.route(baseURL + "/api/catalog/name", route => route.fulfill({ json: { name: "ClickMenu" } }));
+  await context.route(baseURL + "/api/club/session", route => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({ json: { member: null } });
+  });
   await context.route(baseURL + "/api/dine-in/context", route => {
     if (route.request().method() !== "POST") return route.fallback();
     return route.fulfill({ json: { state: "available", orderingEnabled: true, claim: "a".repeat(64) } });
@@ -5107,9 +5111,9 @@ test("E3 historical snapshots, exclusions, private reason, reversal and detail r
   await expect(page.getByText(/Party left/)).toHaveCount(0)
   for (const [i, method, amount] of [
     [0, "Cash", "42.500"],
-    [1, "Left unpaid", "68.000"],
+    [1, "Left unpaid", /Final amount\s*68 TND/],
     [2, "Card", "35.750"],
-    [3, "Zero balance", "0.000"],
+    [3, "Zero balance", /(?<![\d.])0 TND/],
     [4, "Card", "21.900"],
     [5, "Other", "15.125"],
   ]) {
@@ -5124,9 +5128,9 @@ test("E3 historical snapshots, exclusions, private reason, reversal and detail r
     await expect(sheet.locator("button")).toHaveCount(i === 0 ? 3 : 1)
     if (i === 1 || i === 3) await expect(sheet).not.toContainText("Paid at")
     else await expect(sheet).toContainText("Paid at")
-    if (i === 1 || i === 4) await expect(sheet).toContainText(/Net collected\s*0\.000/)
+    if (i === 1 || i === 4) await expect(sheet).toContainText(/Net collected\s*0 TND/)
     if (i === 1) {
-      await expect(sheet).toContainText(/Outstanding\s*68\.000/)
+      await expect(sheet).toContainText(/Outstanding\s*68 TND/)
       await expect(sheet).toContainText("Party left")
       assert.ok(
         !(await page.evaluate(() =>
@@ -5625,7 +5629,7 @@ for (const [language, width] of [
     await expect(sheet.getByText(/Harissa maison/)).toBeVisible()
     await expect(sheet.getByText(note)).toBeVisible()
     await expect(sheet).toContainText(/21[.,]900/)
-    await expect(sheet.locator(".money").filter({ hasText: /^0[.,]000/ })).toHaveCount(2)
+    await expect(sheet.locator(".money").filter({ hasText: /^0 TND$/ })).toHaveCount(2)
     assert.ok(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth))
     await page.keyboard.press("Escape")
     await expect(sheet).toHaveCount(0)
@@ -6915,12 +6919,12 @@ for (const lang of ["en", "fr", "ar"]) {
     const buttons = dialog.getByRole("button")
     const total = buttons.last().locator(".money")
     const amount = (value) => value.replace(".", lang === "en" ? "." : ",") + " TND"
-    await expect(items.first().locator(".money")).toHaveText(amount("12.000"))
+    await expect(items.first().locator(".money")).toHaveText(amount("12"))
     await opener.press("Enter")
     await expect(dialog).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr")
     await expect(buttons.nth(1)).toBeDisabled()
     await boxes.last().check()
-    await expect(total).toHaveText(amount("12.000"))
+    await expect(total).toHaveText(amount("12"))
     await workflowShot(page, "options")
     await page.keyboard.press("Escape")
     await expect(opener).toBeFocused()
@@ -7037,7 +7041,7 @@ test("F1 single category and upper quantity bound", async ({ isolated }) => {
 test("F1 failed image and long unbroken name", async ({ isolated }) => {
   const { page, items } = await discovery(isolated, "fr", 320, 720, "stress")
   await expect(items.first().locator(".photo-fallback")).toBeVisible()
-  await expect(items.first().locator(".money")).toContainText(",000 TND")
+  await expect(items.first().locator(".money")).toHaveText("1 000 TND")
   await noPageOverflow(page)
   isolated.assertIsolated()
 })
@@ -7373,7 +7377,7 @@ test("F2 rapid updates affect only the chosen configuration and submit exact lin
   const rows = dialog.locator("article"),
     first = rows.first(),
     second = rows.nth(1)
-  await expect(first).toContainText("57.000")
+  await expect(first.locator(".money").first()).toHaveText("57 TND")
   await expect(second).toContainText("25.500")
   await expect(dialog).toContainText("82.500")
   const change = (line, name) => line.getByRole("button", { name })
@@ -8389,14 +8393,14 @@ for (const [lang, width, height] of [
     await fit()
     await dialog.locator("nav button").last().click()
     const money = dialog.locator("section .money")
-    await expect(money.first()).toHaveText(lang === "en" ? "75.000 TND" : "75,000 TND")
+    await expect(money.first()).toHaveText("75 TND")
     if (width === 375) {
       for (const el of [money.first(), money.nth(1), dialog.locator("section button").first()]) {
         const box = await el.boundingBox()
         assert.ok(box.y > 0 && box.y + box.height < height)
       }
     }
-    await expect(money.nth(1)).toHaveText(lang === "en" ? "37.000 TND" : "37,000 TND")
+    await expect(money.nth(1)).toHaveText("37 TND")
     await expect(dialog.locator("article button")).toHaveCount(0)
     await fit()
     if (width === 320) {
@@ -8419,7 +8423,7 @@ test("F3 request survives close, uncertain retry, concurrent activation and navi
   const { page, dialog } = await visitPage(isolated, v)
   const bill = visitButton(page, "Bill")
   await bill.click()
-  await expect(dialog.locator(".money").first()).toHaveText("0.000 TND")
+  await expect(dialog.locator(".money").first()).toHaveText("0 TND")
   let release
   const held = new Promise((resolve) => (release = resolve))
   v.command = async (r) => {
@@ -8505,7 +8509,7 @@ test("F3 pagination failure hides unsafe data and restores the requested page", 
   await expect(dialog.locator("article")).toHaveCount(2)
   await expect(dialog.locator("article").first()).toContainText("Order 11")
   await expect(dialog.getByText("Not included in the bill")).toHaveCount(2)
-  await expect(dialog.locator(".money").first()).toHaveText("75.000 TND")
+  await expect(dialog.locator(".money").first()).toHaveText("75 TND")
   v.rounds.push({ ...v.rounds[1], number: 13 })
   v.accepted += 12500
   await visitButton(dialog, "Refresh status").click()
@@ -8533,7 +8537,7 @@ test("F3 viewer keeps a local draft, can read the bill directly and has no priva
   const reads = v.reads.length
   await bill.click()
   await expect(dialog.getByRole("heading", { name: "Bill", exact: true })).toHaveCount(1)
-  await expect(dialog.getByText("75.000 TND")).toBeVisible()
+  await expect(dialog.getByText("75 TND")).toBeVisible()
   for (const name of ["Bill", "Orders"]) {
     await visitButton(dialog, name).click()
     await expect(dialog.locator("nav button")).toHaveCount(2)
@@ -8811,10 +8815,10 @@ for (const outcome of ["cancelled", "confirmed", "pending", "unavailable"]) {
     await expect(page.getByRole("navigation")).toHaveCount(1)
     await bill()
     await expect(dialog.locator(".money").first()).toHaveText(
-      outcome === "confirmed" ? "99.500 TND" : "75.000 TND"
+      outcome === "confirmed" ? "99.500 TND" : "75 TND"
     )
     await expect(dialog.locator(".money").nth(1)).toHaveText(
-      v.pending === 37000 ? "37.000 TND" : "12.500 TND"
+      v.pending === 37000 ? "37 TND" : "12.500 TND"
     )
     await orders()
     await refresh.click()
@@ -10325,7 +10329,7 @@ for (const [lang, free] of [["en", "Free"], ["fr", "Gratuit"], ["ar", "مجان�
     await add.click()
     await page.locator("button.fixed").click()
     await expect(dialog.locator(".money").filter({ hasText: free }).first()).toBeVisible()
-    await expect(dialog).toContainText(lang === "en" ? "0.000 TND" : "0,000 TND")
+    await expect(dialog).toContainText("0 TND")
     isolated.assertIsolated()
   })
 
@@ -10382,6 +10386,7 @@ test("Batch D preserves focus across short landscape and sticky reflow", async (
 
 test("Batch D keeps an already focused dish visible when pinning", { tag: "@workflow" }, async ({ isolated }) => {
   const { page, items, rail } = await discovery(isolated, "en", 375, 220, "maximum")
+  const header = page.locator("[data-restaurant-header]")
   const bar = rail.locator("../..")
   const add = items.nth(60).locator("button").last()
   await expect(bar).toHaveCSS("position", "static")
@@ -10390,7 +10395,9 @@ test("Batch D keeps an already focused dish visible when pinning", { tag: "@work
   await expect(add).toBeFocused()
   await expect(add).toBeInViewport({ ratio: 1 })
   await page.setViewportSize({ width: 375, height: 812 })
+  await expect(header).toHaveCSS("position", "sticky")
   await expect(bar).toHaveCSS("position", "sticky")
+  await expect.poll(async () => (await bar.boundingBox()).y >= await header.evaluate(el => el.getBoundingClientRect().bottom)).toBe(true)
   await expect.poll(async () => (await add.boundingBox()).y >= await bar.evaluate(el => el.getBoundingClientRect().bottom)).toBe(true)
   await expect(add).toBeFocused()
   await expect(add).toBeInViewport({ ratio: 1 })
@@ -10444,7 +10451,7 @@ for (const mode of ["single", "sold-out", "no-photos", "empty-menu"]) {
     await page.route("**/api/catalog", route => route.fulfill({ json: catalog }))
     await expect(items).toHaveCount(catalog.items.length)
     if (mode === "single") {
-      await expect(items.locator(".money")).toHaveText("12.000 TND")
+      await expect(items.locator(".money")).toHaveText("12 TND")
       await expect(items.locator("button").first()).toBeEnabled()
       await items.locator("img").evaluate(img => {
         const decode = img.decode.bind(img)

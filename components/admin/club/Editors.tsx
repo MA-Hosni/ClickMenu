@@ -322,7 +322,7 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
       ]
         .filter(Boolean)
         .join(" · ")
-    : ""
+    : stamps && active && !selected ? goal + " " + w("stamps") + " · " + w("pendingPrize") : ""
   return (
     <form
       data-edit=""
@@ -362,8 +362,8 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
         {active && (
           <label>
             {w("reward")}
-            <select required value={selected} onChange={(e) => select(e.target.value)}>
-              <option value="">{w("choose")}</option>
+            <select required={!stamps} value={selected} onChange={(e) => select(e.target.value)}>
+              <option value="">{stamps ? ({en:"Choose later",fr:"Choisir plus tard",ar:"اختيار لاحقًا"})[l] : w("choose")}</option>
               {offer && (!offer.latest || !offer.enabled || offer.retired) && (
                 <option disabled value={offer.id}>
                   {offer.labels?.[l]} · {w(offer.enabled ? "edit" : "off")}
@@ -418,7 +418,7 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
       {(active || choice === "inherit") && (
         <div className={s.preview} aria-live="polite">
           {summary || (choice === "inherit" ? w("off") : w("choose"))}
-          {stamps && offer && (
+          {stamps && (
             <p>
               {w("minimum")} · <bdi>{windowDraft.minimum ?? major(config.minimum)}</bdi> · {w("daily")}{" "}
               <bdi>{windowDraft.daily ?? config.daily}</bdi>
@@ -427,9 +427,9 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
         </div>
       )}
       {windowSummary()}
-      {active && !offers.some((o) => o.latest && o.enabled && !o.retired) && <p>{w("needReward")}</p>}
+      {active && !stamps && !offers.some((o) => o.latest && o.enabled && !o.retired) && <p>{w("needReward")}</p>}
       {!gift && <p>{w(stamps ? "frozen" : "reminders")}</p>}
-      <Button type="submit" disabled={active && (!offer?.latest || !offer.enabled || offer.retired)}>
+      <Button type="submit" disabled={active && !(stamps && !selected) && (!offer?.latest || !offer.enabled || offer.retired)}>
         {w(gift ? "gift" : "publish")}
       </Button>
     </form>

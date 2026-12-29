@@ -286,7 +286,7 @@ export function registerAcceptance({
     const v = visitFixture()
     const { page, dialog } = await visitPage(isolated, v)
     await page.locator("nav.fixed button").last().press("Enter")
-    await expect(dialog.locator("section .money").first()).toHaveText("75.000 TND")
+    await expect(dialog.locator("section .money").first()).toHaveText("75 TND")
     await dialog.getByRole("button", { name: "Request bill" }).press("Enter")
     await expect(dialog.getByText(/Bill requested/)).toBeVisible()
     assert.equal(v.commands.length, 1)

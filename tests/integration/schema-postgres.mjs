@@ -100,7 +100,8 @@ async function rehearse(database) {
     assert.equal(directories[5],"20261226104952_reward_targets");
     assert.equal(directories[6],"20261226153705_club_administration");
     assert.equal(directories[7],"20261226210212_communications");
-    assert.equal(directories.length,8);
+    assert.equal(directories[8],"20261229080000_club_points");
+    assert.equal(directories.length,9);
     assert.deepEqual(directories.slice(0,4), ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members", "20261225184611_settlement_loyalty"]);
     assert.match(directories[3], /^\d{14}_settlement_loyalty$/);
     if (database === "incompatible") {
@@ -150,7 +151,7 @@ async function rehearse(database) {
       cli(database);
       await query("BEGIN");
       await query("INSERT INTO table_visits(id,created_at,last_activity_at) VALUES ('pin',1,1)");
-      assert.equal(await scalar("SELECT count(*)::int AS value FROM visit_policies WHERE visit_id='pin' AND policy='initial'"),1);
+      assert.equal(await scalar("SELECT count(*)::int AS value FROM visit_policies WHERE visit_id='pin' AND policy='club:starter'"),1);
       await query("ROLLBACK");
       console.log("PASS opening_policy binding, timing, event, scope and snapshot");
     } else {
@@ -177,6 +178,7 @@ async function rehearse(database) {
         { proname:"check_grant", n:1, enabled:true, deferred:false },
         { proname:"compensate_payment", n:1, enabled:true, deferred:false },
         { proname:"earn_visit", n:1, enabled:true, deferred:false },
+        { proname:"fulfill_stamp_promises", n:1, enabled:true, deferred:false },
         { proname:"guard_close", n:7, enabled:true, deferred:false },
         { proname:"hold_transition", n:1, enabled:true, deferred:false },
         { proname:"pin_reward_target", n:1, enabled:true, deferred:false },
@@ -185,6 +187,7 @@ async function rehearse(database) {
         { proname:"protect_campaign", n:1, enabled:true, deferred:false },
         { proname:"prove_settlement", n:2, enabled:true, deferred:true },
         { proname:"queue_club_mail", n:2, enabled:true, deferred:false },
+        { proname:"reconcile_points", n:1, enabled:true, deferred:false },
         { proname:"release_reward", n:3, enabled:true, deferred:false },
         { proname:"retire_reward_target", n:1, enabled:true, deferred:false },
         { proname:"validate_schedule", n:1, enabled:true, deferred:false },
@@ -427,6 +430,10 @@ try {
     await admin.query("CREATE DATABASE birthday_test TEMPLATE template0");
     await checkLoyalty(connection("birthday_test"));
     await checkLoyalty(connection("optional_test"));
+    await admin.query("CREATE DATABASE publish_first TEMPLATE template0");
+    await checkLoyalty(connection("publish_first"));
+    await admin.query("CREATE DATABASE reverse_first TEMPLATE template0");
+    await checkLoyalty(connection("reverse_first"));
     await checkLoyalty(connection("loyalty_test"));
     for (const database of ["first_run", "second_run", "incompatible", "upgrade"]) {
       await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");

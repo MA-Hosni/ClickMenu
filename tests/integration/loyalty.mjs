@@ -137,7 +137,8 @@ async function optionalStamps(pool, q, row, reverse) {
   await raceCredits(pool,q,row,"off",["offA","offB"].map(id=>pay(id,1,"2027-01-13")))
   await reverse("p4","2027-01-14")
   assert.deepEqual(await totals(),{spend:150960,stamps:0,cards:0,rank:1})
-  for (const name of ["issued_rewards","reward_events","mail_jobs WHERE purpose='stamp'"])
+  assert.equal((await row("SELECT count(*)::int n FROM issued_rewards WHERE origin='points'")).n,2)
+  for (const name of ["issued_rewards WHERE origin<>'points'","reward_events","mail_jobs WHERE purpose='stamp'"])
     assert.equal((await row("SELECT count(*)::int n FROM "+name)).n,0)
 
   const version = async (goal,days) => {
@@ -149,7 +150,7 @@ async function optionalStamps(pool, q, row, reverse) {
   }
   const publish = goal => q(`UPDATE club_settings SET policy='${goal?"goal"+goal:"initial"}',revision=revision+1`)
   for (const [goal,days] of [[3,1],[5,7],[8,14],[10,30],[12,45]]) await version(goal,days)
-  for (const values of ["NULL,'goal3'","0,'goal3'","-1,'goal3'","3,NULL","3,'missing'"])
+  for (const values of ["NULL,'goal3'","0,'goal3'","-1,'goal3'","3,'missing'"])
     await assert.rejects(q("INSERT INTO loyalty_policies(id,goal,reward) VALUES ('bad',"+values+")"),e=>["23514","23503"].includes(e.code))
   await assert.rejects(q("INSERT INTO reward_versions(id,definition,version,kind,value) VALUES ('bad','bad',1,'fixed',5)"),{code:"23502"})
   await assert.rejects(q("INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('bad','bad',1,'fixed',5,0)"),{code:"23514"})
@@ -161,7 +162,7 @@ async function optionalStamps(pool, q, row, reverse) {
   await q("INSERT INTO visit_tables"+old[1].replace("FROM club_settings","FROM visit_policies WHERE visit_id='old'"))
   assert.deepEqual(await totals(),{spend:150961,stamps:0,cards:0,rank:1})
   let date=Date.parse("2027-01-15T23:00:00Z"), cycle=0
-  const awards = async () => (await row("SELECT count(*)::int n FROM issued_rewards WHERE member_id='off'")).n
+  const awards = async () => (await row("SELECT count(*)::int n FROM issued_rewards WHERE member_id='off' AND origin='stamp'")).n
   for (const [goal,days] of [[3,1],[8,14],[5,7],[10,30],[12,45]]) {
     if (goal!==3 && goal!==8) await publish(goal)
     for(let i=1;i<=goal;i++) {
@@ -258,8 +259,14 @@ export async function checkLoyalty(config, prefix) {
       return
     }
     await migrate(db, { migrationsFolder:"./drizzle", migrationsSchema:"public" })
+    if (config.database==="publish_first" || config.database==="reverse_first")
+      return await raceFirstPrize(pool, config.database==="publish_first")
     if (config.database==="birthday_test") return await checkBirthday(pool)
-    if (config.database==="optional_test") return await optionalStamps(pool,q,row,reverse)
+    if (config.database==="optional_test") {
+      await starterBenefits(pool)
+      await q("UPDATE club_settings SET policy='initial',revision=revision+1")
+      return await optionalStamps(pool,q,row,reverse)
+    }
     await q(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
       VALUES ('m',1,'m@test','m@test','Fixture','123','2000-01-01','en','ABCDEFGH',1),
       ('n',1,'n@test','n@test','Other','123','2000-01-01','en','BCDEFGHJ',1);
@@ -294,12 +301,12 @@ export async function checkLoyalty(config, prefix) {
     }
     await q(sale("ten",1,"2027-01-10"))
     assert.equal((await row("SELECT expires_at FROM issued_rewards WHERE visit_id='ten'")).expires_at,String(Date.parse("2027-02-08T23:00Z")))
-    assert.equal((await row("SELECT count(*)::int n FROM issued_rewards")).n,1)
+    assert.equal((await row("SELECT count(*)::int n FROM issued_rewards WHERE origin='stamp'")).n,1)
     await q(sale("eleven",1,"2027-01-11"))
     assert.equal((await balance()).stamps,10)
     await q(sale("twelve",1000,"2027-01-12"))
     await q(sale("thirteen",1000,"2027-01-13"))
-    assert.equal((await row("SELECT count(*)::int n FROM issued_rewards")).n,2)
+    assert.equal((await row("SELECT count(*)::int n FROM issued_rewards WHERE origin='stamp'")).n,2)
     await reverse("day3")
     assert.equal((await row("SELECT action FROM reward_events")).action,"void")
     await q(sale("again",1,"2027-01-14"))
@@ -312,7 +319,7 @@ export async function checkLoyalty(config, prefix) {
     await reverse("twelve","2027-01-16")
     assert.equal((await row("SELECT action FROM reward_events WHERE visit_id='twelve'")).action,"deficit")
     await q(sale("offset",1000,"2027-01-17"))
-    assert.equal((await row("SELECT count(*)::int n FROM issued_rewards")).n,3)
+    assert.equal((await row("SELECT count(*)::int n FROM issued_rewards WHERE origin='stamp'")).n,3)
     const original = await row("SELECT * FROM issued_rewards WHERE id='"+spent+"'")
     await reverse("use","2027-01-18")
     assert.equal((await row("SELECT live_award('"+spent+"') state")).state,"available")
@@ -320,7 +327,7 @@ export async function checkLoyalty(config, prefix) {
     assert.deepEqual(await row("SELECT * FROM issued_rewards WHERE id='"+spent+"'"),original)
     assert.deepEqual(await row(`SELECT count(*)::int actions FROM reward_events WHERE award='${spent}' AND action='restore'`),{actions:1})
     assert.deepEqual(await row(`SELECT sum(spend)::int spend,sum(stamps)::int stamps FROM loyalty_entries WHERE visit_id='use'`),{spend:0,stamps:0})
-    assert.equal((await row("SELECT count(*)::int n FROM issued_rewards")).n,3)
+    assert.equal((await row("SELECT count(*)::int n FROM issued_rewards WHERE origin='stamp'")).n,3)
     const gift = (await row("SELECT id FROM issued_rewards WHERE visit_id='again'")).id
     assert.equal((await row("SELECT live_award(id) state FROM issued_rewards WHERE visit_id='ten'")).state,"void")
     await q(sale("use2",15001,"2027-01-18",{award:gift,discount:15000}))
@@ -334,7 +341,7 @@ export async function checkLoyalty(config, prefix) {
     assert.equal((await row("SELECT member_rank('n') rank")).rank,0)
     await raceCredits(pool,q,row,"n",["east","west"].map(id=>sale(id,25000,"2027-01-20T05:00:00Z",other)))
     assert.deepEqual(await row(`SELECT count(*)::int visits,sum(spend)::int spend,sum(stamps)::int stamps,member_rank('n') rank,
-      (SELECT count(*)::int FROM issued_rewards WHERE member_id='n') awards,
+      (SELECT count(*)::int FROM issued_rewards WHERE member_id='n' AND origin='stamp') awards,
       (SELECT count(*)::int FROM tier_events WHERE member_id='n') upgrades FROM loyalty_entries WHERE member_id='n'`),
       {visits:3,spend:200000,stamps:2,rank:1,awards:1,upgrades:1})
     await q(sale("silver",1000,"2027-01-21",{...other,tier:"silverb",discount:50}))
@@ -541,4 +548,95 @@ async function protectedSubmission(q) {
     assert.equal((await q("SELECT * FROM reward_selections WHERE token='"+id+"'")).length,3)
   }
   console.log("PASS cancelled and rejected release, protected expiry and single-use evidence")
+}
+
+async function starterBenefits(pool) {
+  const client = await pool.connect()
+  const run = async (sql) => (await client.query(sql)).rows
+  const grants = () => run("SELECT source, live_award(id) state,expires_at FROM issued_rewards WHERE origin='points' ORDER BY source")
+  const pay = (id, n, date) => run(sale(id,n,date,{member:"starter"}))
+  try {
+    await run("BEGIN")
+    await run(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+      VALUES ('starter',1,'start@test','start@test','Starter','123','2000-01-01','en','ABCDEFFF',1)`)
+    const points = async () => (await run("select club_points('starter')::int n"))[0].n
+    assert.equal(await points(),250)
+    await pay("near",49999,"2027-01-01")
+    assert.equal(await points(),499)
+    assert.deepEqual(await grants(),[])
+    await pay("cross",1,"2027-01-02")
+    assert.equal(await points(),500)
+    assert.deepEqual(await grants(),[{source:"points:500",state:"available",expires_at:String(Date.parse("2027-01-31T23:00Z"))}])
+    await pay("golden",100000,"2027-01-03")
+    assert.equal(await points(),1000)
+    const both=await grants()
+    assert.equal(both.length,2)
+    await run(`INSERT INTO payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
+      SELECT id,id,1800000000000,device_id,'undo',amount_millimes,'fixture' FROM payments WHERE id='golden'`)
+    assert.equal((await grants())[0].state,"void")
+    await pay("againPoints",100000,"2027-01-16")
+    assert.deepEqual(await grants(),both)
+    for(let i=17;i<=23;i++) await pay("stamp"+i,1,"2027-01-"+i)
+    assert.equal((await run("SELECT sum(stamps)::int total FROM loyalty_entries"))[0].total,10)
+    assert.deepEqual(await run("SELECT id FROM issued_rewards WHERE origin='stamp'"),[])
+    await run(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('later','later',1,'fixed',7000,7);
+      INSERT INTO loyalty_policies(id,reward,goal) VALUES ('chosen','later',3);
+      INSERT INTO tier_versions(id,policy,rank,threshold,bps)
+        SELECT id||'chosen','chosen',rank,threshold,bps FROM tier_versions WHERE policy='initial';
+      UPDATE club_settings SET policy='chosen',revision=revision+1;
+      UPDATE club_settings SET revision=revision+1`)
+    assert.deepEqual(await run("SELECT reward,card FROM issued_rewards WHERE origin='stamp'"),[{reward:"later",card:1}])
+    assert.deepEqual(await grants(),both)
+  } finally {
+    await client.query("ROLLBACK")
+    client.release()
+  }
+}
+
+// Each ordering starts with a fresh database and exactly one completed, unpriced card.
+async function raceFirstPrize(pool, publishFirst) {
+  await pool.query(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+    VALUES ('m',1,'m@test','m@test','Fixture','123','2000-01-01','en','ABCDEFGH',1);
+    INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('prize','prize',1,'fixed',7000,7);
+    INSERT INTO loyalty_policies(id,reward,goal) VALUES ('chosen','prize',3);
+    INSERT INTO tier_versions(id,policy,rank,threshold,bps)
+      SELECT id||'chosen','chosen',rank,threshold,bps FROM tier_versions WHERE policy='initial'`)
+  for (let day=1;day<=10;day++)
+    await pool.query(sale("day"+day,1,"2027-01-"+String(day).padStart(2,"0")))
+  const snapshot = async () => (await pool.query(`SELECT
+    (SELECT sum(stamps)::int FROM loyalty_entries WHERE member_id='m' AND card=1) AS stamps,
+    (SELECT array_agg(live_award(id) ORDER BY generation) FROM issued_rewards
+      WHERE member_id='m' AND card=1) AS awards`)).rows[0]
+  assert.deepEqual(await snapshot(), {stamps:10, awards:null})
+
+  const publish = "UPDATE club_settings SET policy='chosen',revision=revision+1 WHERE id=1"
+  const reverse = `INSERT INTO payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
+    SELECT id,id,greatest(created_at+1,(extract(epoch from clock_timestamp())*1000)::bigint),
+      device_id,'undo',amount_millimes,'fixture' FROM payments WHERE id='day10'`
+  const first = await pool.connect()
+  let waiting, committed = false
+  try {
+    await first.query("BEGIN")
+    await first.query(publishFirst ? publish : reverse)
+    const second = await pool.connect()
+    // Observe rejection immediately even if the assertion fails before cleanup.
+    waiting = second.query(publishFirst ? reverse : publish)
+      .then(() => null, error => error).finally(() => second.release())
+    const deadline = Date.now()+5000
+    while (!(await first.query("SELECT pg_backend_pid()=ANY(pg_blocking_pids($1)) AS blocked",
+      [second.processID])).rows[0].blocked) {
+      assert.ok(Date.now()<deadline, "second transaction must wait for first-prize reconciliation")
+    }
+    await first.query("COMMIT")
+    committed = true
+    const failure = await waiting
+    if (failure) throw failure
+  } finally {
+    try { if (!committed) await first.query("ROLLBACK") } finally { first.release() }
+    await waiting
+  }
+  assert.deepEqual(await snapshot(), {stamps:9, awards:publishFirst ? ["void"] : null})
+  await pool.query(sale("refill",1,"2027-01-12"))
+  assert.deepEqual(await snapshot(), {stamps:10, awards:publishFirst ? ["void","available"] : ["available"]})
+  console.log("PASS first stamp prize versus reversal", publishFirst ? "publication first" : "reversal first")
 }

@@ -145,7 +145,7 @@ export async function explore({ browser, staff, pool, base, id }) {
   }
   const title = (name) => report.getByRole("heading", { name }).first()
   const summary = (name) => report.locator("summary").filter({ hasText: name }).first()
-  const cash = (n) => (n / 1000).toLocaleString("en-TN", { minimumFractionDigits: 3 }) + " TND"
+  const cash = (n) => (n / 1000).toLocaleString("en-TN", { minimumFractionDigits: n % 1000 ? 3 : 0 }) + " TND"
   await expect(report).toContainText(cash(expected))
   await expect(report).toContainText("+990.846 TND")
   await expect(report).toContainText("+1")

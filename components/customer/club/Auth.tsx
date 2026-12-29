@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { X } from "lucide-react"
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { Input } from "@/components/ui/input"
 import { club } from "@/features/storefront/i18n/club"
 import type { Language } from "@/lib/types"
@@ -66,7 +66,8 @@ export default function Auth({
     )
     setError(null)
   }
-  useEffect(() => {
+  // Close before DOM removal so the browser can restore the invoking link.
+  useLayoutEffect(() => {
     const el = dialog.current!
     el.showModal()
     return () => el.close()
@@ -138,12 +139,14 @@ export default function Auth({
     }
   }
 
+  const examples = { fullName: t.nameExample, email: "nour@example.com", phone: "+216 12 345 678", birthday: undefined }
   const [local, domain] = details.email.trim().split("@")
   return (
     <dialog
       ref={dialog}
       className={s.dialog}
       aria-labelledby="auth-title"
+      aria-describedby="auth-hint"
       onCancel={(e) => {
         e.preventDefault()
         if (!busy) close()
@@ -154,10 +157,13 @@ export default function Auth({
       </Button>
       <h2 id="auth-title">{title}</h2>
       <div className={s.dialogBody}>
+        {!challenge && (
+          <p id="auth-hint" className={s.hint}>{join ? t.registerHint : t.loginHint}</p>
+        )}
         <form noValidate onSubmit={submit} aria-busy={busy}>
           {challenge ? (
             <>
-              <p>
+              <p id="auth-hint" className={s.hint}>
                 {t.sent}{" "}
                 <bdi dir="ltr">
                   {local[0]}•••@{domain}
@@ -193,6 +199,7 @@ export default function Auth({
                   <Input
                     id={"club-" + key}
                     name={key}
+                    placeholder={examples[key]}
                     required
                     type={fields[key][0]}
                     autoComplete={fields[key][1]}
@@ -221,6 +228,7 @@ export default function Auth({
           </Button>
         </form>
         <div className={s.actions}>
+          {!challenge && <span>{join ? t.memberPrompt : t.newPrompt}</span>}
           {challenge && (
             <Button variant="unstyled" disabled={busy || !!cooldown} onClick={() => submit()}>
               {t.resend}

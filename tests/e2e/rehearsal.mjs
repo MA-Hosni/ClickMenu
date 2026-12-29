@@ -207,7 +207,7 @@ export async function rehearse({
   assert.ok(before === (await inventory("restored")))
   assert.equal(
     await sql("restored", "select count(*) from __drizzle_migrations"),
-    "8"
+    "9"
   )
   assert.equal(
     await sql("restored", "select sum(amount_millimes) from payments"),

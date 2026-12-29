@@ -202,8 +202,8 @@ describe("normalized dine-in order detail", () => {
   it("formats integer millimes correctly as TND with decimal point", () => {
     assert.equal(formatDineInTotal(47498, "en"), "47.498 TND");
     assert.equal(formatDineInTotal(500, "en"), "0.500 TND");
-    assert.equal(formatDineInTotal(7000, "en"), "7.000 TND");
-    assert.equal(formatDineInTotal(0, "en"), "0.000 TND");
+    assert.equal(formatDineInTotal(7000, "en"), "7 TND");
+    assert.equal(formatDineInTotal(0, "en"), "0 TND");
     assert.equal(formatDineInTotal(999999, "en"), "999.999 TND");
 
     assert.equal(formatDineInTotal(47498, "fr"), "47,498 TND");

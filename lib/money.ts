@@ -29,6 +29,7 @@ export function formatMinorUnits(
   const remainder = absoluteAmount % scale;
   const formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const wholeText = `${amount < 0 ? "-" : ""}${formatter.format(whole)}`;
+  if (!remainder) return wholeText;
   const fractionDigits = 3;
   const decimal = new Intl.NumberFormat(locale)
     .formatToParts(1.1)

@@ -31,7 +31,7 @@ async function portalMatrix(page,pool,shot,go,baseURL) {
     await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr")
     await expect(page.locator("html")).toHaveClass(dark?/dark/:/light/)
     const heading=page.getByRole("heading",{name:headings[locale],exact:true})
-    await expect(page.locator("main")).toContainText(/150[.,]000/)
+    await expect(page.locator("main bdi").filter({hasText:/^150 TND$/})).toHaveCount(1)
     await expect(heading).toHaveCount(goal?1:0)
     if (goal) {
       const value=page.getByText("0 / "+goal,{exact:true})
@@ -40,7 +40,7 @@ async function portalMatrix(page,pool,shot,go,baseURL) {
       await value.evaluate(el=>el.closest("section").scrollIntoView({block:"center",behavior:"instant"}))
     } else {
       await expect(page.locator("main progress,main section p bdi[aria-hidden]")).toHaveCount(0)
-      await page.locator("main section").filter({hasText:/150[.,]000/}).first().scrollIntoViewIfNeeded()
+      await page.locator("main section").filter({has:page.locator("bdi",{hasText:/^150 TND$/})}).first().scrollIntoViewIfNeeded()
     }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     await shot(page,"policy-"+(goal??"off")+"-"+locale+"-"+width)
@@ -68,6 +68,12 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
     await face.scrollIntoViewIfNeeded()
     await shot(customer,"card-"+name)
   }
+  // Check the fresh installation before explicitly choosing the no-stamps policy.
+  await customer.context().addCookies([{name:"clickmenu-language",value:"en",url:baseURL}])
+  await go(customer,"/club")
+  await expect(customer.getByRole("heading",{name:"Stamp card",exact:true})).toBeVisible()
+  await expect(customer.getByText("0 / 10",{exact:true})).toBeVisible()
+  await pool.query("UPDATE club_settings SET policy='initial',revision=revision+1 WHERE id=1")
   if (tierOnly) {
     await card("ivory","Member","en",390,"member")
     await customer.route("**/api/club/session",async route=>{
@@ -148,7 +154,7 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
   const second=await open("Courtyard",20000)
   await staff.setViewportSize({width:390,height:844})
   await sheet.getByRole("checkbox").check()
-  await expect(sheet).toContainText("19.000")
+  await expect(sheet).toContainText(/(?<![\d.])19 TND/)
   await shot(staff,"m04-mobile-tier")
   await close(second,"Cash","paid",19000)
   await staff.setViewportSize({width:1280,height:900})

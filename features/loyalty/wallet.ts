@@ -11,7 +11,7 @@ import { cartEvidence, rewardQuote, type Reward } from "./quote"
 
 export type Award = Reward & {
   id: string
-  origin: "birthday" | "stamp" | "manual" | "campaign"
+  origin: "birthday" | "stamp" | "manual" | "campaign" | "points"
   starts: number
   expires: number
   zone: string

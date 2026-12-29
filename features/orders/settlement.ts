@@ -43,7 +43,7 @@ export async function reviewSettlement(tx: DatabaseTransaction, tableId: string,
 export type ClosedRow = {
   visitId: string; closedAt: string; tableId: string; label: string; outcome: "paid" | "zero" | "unpaid"
   kind: "paid" | "unpaid" | "zero" | "rejected" | "discounted"
-  rewardOrigin: "stamp" | "birthday" | "manual" | "campaign" | null
+  rewardOrigin: "stamp" | "birthday" | "manual" | "campaign" | "points" | null
   gross: string; discount: string; tender: string; reversed: string; zone: string
   method: string | null; paidAt: string | null; outstanding: string; collected: string; finalAmount: string
 }

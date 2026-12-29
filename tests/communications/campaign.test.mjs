@@ -2,10 +2,19 @@ import test from "node:test"
 import "../support/register-types.mjs"
 import assert from "node:assert/strict"
 import { createRequire } from "node:module"
-const { parseDraft, schedule, render, nextState } = createRequire(
+const { parseDraft, schedule, render, nextState, terms } = createRequire(
   import.meta.url
 )("../../features/communications/campaign.ts")
 const copy = { en: "Lunch", fr: "Déjeuner", ar: "الغداء" }
+test("campaign reward amounts use the same precision as checkout", () => {
+  const offer = { kind: "fixed", labels: copy, value: "10000", minimum: "10500", maximum: "10000", days: 7 }
+  for (const language of ["en", "fr", "ar"]) {
+    const lines = terms(language, offer, "Africa/Tunis").split("\n")
+    assert.equal(lines[1], "10 TND")
+    assert.ok(lines[2].endsWith(language === "en" ? "10.500 TND" : "10,500 TND"))
+    assert.ok(lines[3].endsWith(" 10 TND"))
+  }
+})
 test("campaigns and tests explain when the shared allowance resets", () => {
   const { campaignLabel } = createRequire(import.meta.url)("../../features/admin/i18n/campaigns.ts")
   assert.match(campaignLabel("en")("timing"), /25 attempts.*24 hours after the first slot is reserved/)

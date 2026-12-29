@@ -18,7 +18,7 @@ export function audience(d: Draft, now: number, zone: string) {
  cross join lateral (select make_date(extract(year from ${today})::int+y,extract(month from m.birthday)::int,1) b) dates
  where least(b+extract(day from m.birthday)::int-1,(b+interval '1 month')::date-1) between ${today} and ${today}+${n}::int-1)`,
     stamps: sql`exists(select from open_card(m.id,(select policy from club_settings)) c join loyalty_policies p on p.id=c.terms
- where not c.deficit and p.goal-c.credits=${n} and stamp_offer(m.id,c.seq,p.reward))`,
+ where not c.deficit and p.goal-c.credits=${n} and (p.reward is null or stamp_offer(m.id,c.seq,p.reward)))`,
     spend: sql`coalesce(t.spend,0)>=${n}`,
     near: sql`(select min(threshold) from tier_versions where policy=(select policy from club_settings)
  and rank>member_rank(m.id))-coalesce(t.spend,0) between 1 and ${n}`,

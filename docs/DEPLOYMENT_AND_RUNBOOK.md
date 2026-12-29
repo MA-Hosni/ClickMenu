@@ -600,3 +600,11 @@ For a reporting 403, reopen the current dashboard and check that the proxy prese
 No migration, scheduled task or activation is required. For a failed Overview refresh, check staff expiry, restaurant dates and redacted query errors. Continue reconciliation in History. Never replay payments or campaign jobs to repair display values. See [recovery and plan evidence](v3/REPORTING.md).
 
 [Overview admission](v3/REPORTING.md#admission-and-access) may return 429 under contention or exhausted reporting windows. Respect Retry-After and refresh manually. Sign in on 401. On repeated 503 inspect redacted connection, lock and statement failures. A canceled query can still occupy the reporting slot until completion or timeout. Keep History available and never repeat settlement to refresh a report.
+
+## UX-02 Club migration window
+
+Schedule a maintenance window for migration nine, `20261229080000_club_points`. Replacing the checks on `loyalty_policies` and `issued_rewards` takes PostgreSQL `ACCESS EXCLUSIVE` locks. They block ordinary reads as well as writes. Plan for both locks to remain through the voucher backfill until the migration transaction commits. Determine the window using a representative isolated rehearsal with the deployment migrator. Hosted lock waits and backfill duration have not been measured.
+
+1. Announce temporary unavailability of Club, member profiles, wallets, reward selection, affected checkout and staff operations. Pause maintenance workers and place all application instances serving these paths in maintenance mode. Drain in-flight reads and writes before starting.
+2. Verify the target and the eight-entry ledger, then run the guarded migration with compatible application releases ready. If blocked or interrupted, keep maintenance active, inspect blockers and verify the ledger and transaction outcome before retrying.
+3. After commit, verify the ninth entry and the earning, compensation, points and prize-publication triggers. Start compatible instances with traffic still restricted. Confirm member and wallet reads, the published stamp status and settlement readiness before reopening affected routes and resuming workers. Preserve previously issued rewards on rollback.

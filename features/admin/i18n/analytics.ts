@@ -119,6 +119,7 @@ const copy = {
   stamp: ["Stamp", "Tampon", "الأختام"],
   birthday: ["Birthday", "Anniversaire", "عيد الميلاد"],
   manual: ["Manual", "Manuelle", "يدوية"],
+  points: ["Points", "Points", "النقاط"],
   campaign: ["Campaign", "Campagne", "الحملة"],
   rewards: ["Rewards", "Récompenses", "المكافآت"],
   fixed: ["Voucher", "Bon", "قسيمة"],

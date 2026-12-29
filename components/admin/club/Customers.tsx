@@ -199,7 +199,7 @@ export function Profile({ data, query }: View) {
               <bdi>
                 {card.credits} / {card.goal}
               </bdi>{" "}
-              · {card.labels?.[l]} · {w("days")} {card.days}
+              · {card.days ? <>{card.labels?.[l]} · {w("days")} {card.days}</> : w("pendingPrize")}
             </strong>
             <p>
               {w("minimum")} · {money(card.minimum)} · {w("daily")} {card.daily}

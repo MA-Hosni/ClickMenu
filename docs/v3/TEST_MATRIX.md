@@ -228,3 +228,9 @@ Follow the [Windows rehearsal and fixture totals](REPORTING.md). Confirm midnigh
 Retain every prior gate and require owner release approval after all three phases.
 
 Stage 2 adds [comparison and civil date regressions](../../tests/analytics/comparisons.test.mjs), [command coverage](../../tests/analytics/guide.test.mjs) and [reporting contention](../../tests/integration/report-admission.mjs). Run the [individual Windows journeys](REPORTING.md#windows-rehearsal-and-recovery) separately. Compare the publication, issue and payment days independently. Test two tabs, persistent throttling, stale responses, keyboard and touch inspection.
+
+## UX-02 public Club
+
+Run `npm run test:e2e:club -- --polish` with disposable PostgreSQL and local Chrome. Set `CLUB_POLISH_DIR` to a fresh directory outside Git for optional screenshots and timed recordings. Test the published projection, changed thresholds, extra zero-rate tier, frozen versus current terms, unavailable rewards, all prize kinds, 3–20 positions and a million-stamp goal. Check 320, 360, 375, 390, 430, 768, 1024, 1280, 1440 and 1920px in EN, FR and Arabic RTL, reverse scrolling, 150% CSS zoom, reduced motion and focus after both closing links.
+
+Run the standard Club and administration suites separately. Administration publishes two goals and reopens the public page after each save. The existing customer retains the started card. Repeat the accounting journey with and without `--tier-only`, reward settlement, checkout and the schema rehearsal. Use `tests/loyalty/club-display.test.mjs` for exact whole and fractional TND displays. Physical device and assistive technology acceptance remain separate.

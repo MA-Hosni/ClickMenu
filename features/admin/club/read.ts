@@ -137,7 +137,7 @@ export async function customers(tx: Tx, b: Input, who: string | null, zone: stri
  and (${month}::int is null or extract(month from m.birthday)=${month})
  and (${rank}::int is null or member_rank(m.id)=${rank})
  and coalesce(t.spend,0)>=${spend}
- and (${count}::int is null or exists(select from open_card(m.id,(select policy from club_settings)) c join loyalty_policies p on p.id=c.terms where c.credits>=${count} and stamp_offer(m.id,c.seq,p.reward)))
+ and (${count}::int is null or exists(select from open_card(m.id,(select policy from club_settings)) c join loyalty_policies p on p.id=c.terms where c.credits>=${count} and p.goal is not null and (p.reward is null or stamp_offer(m.id,c.seq,p.reward))))
  and (not ${b.available === true} or exists(select from issued_rewards a join reward_versions w on a.reward=w.id left join reward_targets x on x.reward=w.id
  where a.member_id=m.id and live_award(a.id)='available' and a.expires_at>${now} and coalesce(a.starts,0)<=${now}
  and (w.target is null or x.retired=false) and not exists(select from reward_holds h where h.award=a.id and (h.visit_id is not null or h.lease_end>${now}))))
@@ -194,11 +194,11 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
       goal: number
       minimum: string
       daily: number
-      labels: LocalizedText
-      days: number
+      labels: LocalizedText | null
+      days: number | null
       deficit: boolean
     }>(sql`select c.credits,c.deficit,p.goal,p.minimum,p.daily,r.labels,r.days from club_settings a
- cross join lateral open_card(${who},a.policy)c join loyalty_policies p on p.id=c.terms join reward_versions r on r.id=p.reward where stamp_offer(${who},c.seq,p.reward)`)
+ cross join lateral open_card(${who},a.policy)c join loyalty_policies p on p.id=c.terms left join reward_versions r on r.id=coalesce(p.reward,(select reward from loyalty_policies where id='promise:'||p.id)) where p.goal is not null and (p.reward is null or stamp_offer(${who},c.seq,p.reward))`)
   ).rows[0]
   const frequent = (
     await tx.execute<{

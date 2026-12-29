@@ -917,7 +917,7 @@ export const loyaltyPolicies = pgTable("loyalty_policies", {
   daily: integer("daily").notNull().default(1),
   minimum: amount("minimum").default(1),
   reward: text("reward").references(() => rewardVersions.id),
-}, () => [rule("stamp_terms", "daily>0 AND minimum>=0 AND (goal IS NULL)=(reward IS NULL) AND (goal IS NULL OR goal>0)")]);
+}, () => [rule("stamp_terms", "daily>0 AND minimum>=0 AND (goal IS NOT NULL OR reward IS NULL) AND (goal IS NULL OR goal>0)")]);
 
 const policy = () => required("policy").references(() => loyaltyPolicies.id);
 export const tierVersions = pgTable("tier_versions", {
@@ -1003,7 +1003,7 @@ export const issuedRewards = pgTable("issued_rewards", {
   unique().on(t.memberId,t.origin,t.source), unique().on(t.memberId,t.year),
   index("wallet_member").on(t.memberId,t.expiresAt),
   rule("grant_origin", "(origin='stamp' AND num_nonnulls(visit_id,card,generation)=3 AND num_nonnulls(source,starts,zone,birthday_year)=0) OR " +
-    "(origin IN ('manual','campaign','birthday') AND num_nonnulls(visit_id,card,generation)=0 AND num_nonnulls(source,starts,zone)=3 AND length(source)>0 AND starts<expires_at AND (origin='birthday')=(birthday_year IS NOT NULL))"),
+    "(origin IN ('manual','campaign','birthday','points') AND num_nonnulls(visit_id,card,generation)=0 AND num_nonnulls(source,starts,zone)=3 AND length(source)>0 AND starts<expires_at AND (origin='birthday')=(birthday_year IS NOT NULL))"),
   rule("grant_valid", "generation>0 AND card>0 AND expires_at>created_at")]);
 
 export const rewardEvents = pgTable("reward_events", {

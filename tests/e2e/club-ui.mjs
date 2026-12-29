@@ -5,7 +5,7 @@ import { digits } from "../support/smtp.mjs"
 import { races } from "./club-races.mjs"
 import { privateView, progress, shortForm } from "./club-presentation.mjs"
 
-const widths = [320, 360, 375, 390, 430, 768, 1024, 1440]
+const widths = [320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920]
 const languages = ["en", "fr", "ar"]
 
 export async function verifyClubUI(browser, baseURL, pool, table, sink) {
@@ -91,7 +91,11 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   if (dir) await fetch(baseURL + "/club").then(response => response.text())
   const desktop = await open(1440, true)
   await desktop.goto(baseURL + "/club")
-  await expect(desktop.locator("h1")).toHaveText("A place at our table.")
+  await expect(desktop.locator("h1")).toHaveText("Eat well. Get rewarded.")
+  await expect(desktop.getByText("What you get, and when")).toBeVisible()
+  await expect(desktop.locator("main")).toContainText("5 TND voucher at 500 points")
+  await expect(desktop.locator("main")).toContainText("A payment reversal can lower it")
+  await expect(desktop.locator("main")).not.toContainText("Everything in")
   if (dir) {
     // Sample the actual CSS fan at a known point even on a slow dev server.
     await desktop.locator("[data-material]").evaluateAll((cards) => {
@@ -108,7 +112,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
       }
     })
   }
-  const face = desktop.locator('[data-material="ivory"]')
+  const face = desktop.locator('[data-deck] [data-material="ivory"]')
   await expect(face).toBeVisible()
   await face.hover()
   await desktop.mouse.move(1170, 420, { steps: 25 })
@@ -156,6 +160,12 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await matrix(landing, "hero")
   for (const lang of languages) {
     await landing.locator("header select").selectOption(lang)
+    if (lang === "fr") {
+      await expect(landing.locator("main")).toContainText("0,001 TND")
+      await expect(landing.locator("main")).toContainText("150 TND")
+      await expect(landing.locator("main")).toContainText("L’annulation d’un paiement")
+    }
+    if (lang === "ar") await expect(landing.locator("main")).toContainText("إلغاء دفعة")
     await landing.locator('a[href="#join"]').first().click()
     const modal = landing.locator("dialog[open]")
     await expect(modal.locator("input")).toHaveCount(4)
@@ -199,7 +209,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await expect(landing.locator("html")).toHaveClass(/dark/)
   await landing.setViewportSize({ width: 390, height: 844 })
   await landing.evaluate(() => scrollTo({ top: 0, behavior: "instant" }))
-  await expect(landing.locator('[data-material="ivory"]')).toBeInViewport()
+  await expect(landing.locator('[data-deck] [data-material="ivory"]')).toBeInViewport()
   await shot(landing, "dark-reduced")
   assert.equal(await landing.locator("main").evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
   await landing.locator('a[href="#join"]').first().tap()
@@ -329,7 +339,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await shot(p, "menu")
   await p.locator('a[href="/club"]').click()
   const join = p.getByRole("link", { name: "Join the club" }).first()
-  await p.locator('[data-material="ivory"]').tap()
+  await p.locator('[data-deck] [data-material="ivory"]').tap()
   await shot(p, "touch", true)
   await join.click()
   await expect(p.locator("dialog[open]")).toBeVisible()
@@ -402,7 +412,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
     .context()
     .addCookies([{ name: "tabletap_session", value: "isolated-staff-cookie", url: baseURL }])
   await page.goto(baseURL + "/club")
-  await page.getByText("Sign in", { exact: true }).first().click()
+  await page.getByRole("link", { name: /^log in$/i }).first().click()
   await page.locator('[name="email"]').fill(details.email)
   const send = () => page.locator("form button").click()
   const reset = () => pool.query("UPDATE rate_limits SET window_start=0 WHERE key LIKE 'club:resend:%'")

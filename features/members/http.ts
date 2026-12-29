@@ -60,9 +60,11 @@ export function clubHandler(action: Action, schedule: Schedule) {
           fullName: members.fullName, email: members.email, phone: members.phone,
           birthday: members.birthday, language: members.language, code: members.code, createdAt: members.createdAt,
           progress: sql<{
-            brand:Progress["brand"]; presentation:Progress["presentation"]; rank:number; bps:number; spend:string; next:string|null; stamps:Progress["stamps"]
+            brand:Progress["brand"]; presentation:Progress["presentation"]; rank:number; bps:number; spend:string; points:number|null; next:string|null; stamps:Progress["stamps"]
           } | null>`(SELECT to_jsonb(progression) FROM (SELECT t.rank,t.bps,a.brand,t.presentation,
-          CASE WHEN stamp_offer(${active.memberId},c.seq,p.reward) THEN jsonb_build_object(
+          CASE WHEN EXISTS(SELECT FROM reward_versions WHERE id='points:1000') THEN
+            (SELECT 250 + floor(coalesce(sum(spend),0)/200) FROM loyalty_entries WHERE member_id=${active.memberId}) END AS points,
+          CASE WHEN p.goal IS NOT NULL AND (p.reward IS NULL OR stamp_offer(${active.memberId},c.seq,p.reward)) THEN jsonb_build_object(
             'count',c.credits,'goal',p.goal,'deficit',c.deficit) END AS stamps,
           (SELECT coalesce(sum(spend),0)::text FROM loyalty_entries WHERE member_id=${active.memberId}) AS spend,
           (SELECT min(threshold)::text FROM tier_versions WHERE policy=t.policy AND rank>t.rank) AS next
@@ -76,7 +78,7 @@ export function clubHandler(action: Action, schedule: Schedule) {
         if (progress) {
           const spend = Number(progress.spend), next = progress.next === null ? null : Number(progress.next)
           if (!Number.isSafeInteger(spend) || (next !== null && !Number.isSafeInteger(next))) throw new RangeError()
-          available = { ...progress, spend, next, brand:progress.brand??undefined,presentation:progress.presentation??undefined }
+          available = { ...progress, points:progress.points ?? undefined, spend, next, brand:progress.brand??undefined,presentation:progress.presentation??undefined }
         }
         return reply({
           member: { ...profile, progress: available },
