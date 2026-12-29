@@ -1,4 +1,16 @@
 const words = {
+  firstReward: ["No custom rewards yet. Add one to offer a discount or a dish.", "Aucune récompense personnalisée. Ajoutez une remise ou un plat.", "لا توجد مكافآت مخصّصة بعد. أضف خصمًا أو طبقًا."],
+  overviewIntro: ["See how your membership program is performing.", "Suivez les résultats de votre programme de fidélité.", "تابع أداء برنامج الولاء."],
+  customersIntro: ["Find a member and review their visits and rewards.", "Retrouvez un membre, ses visites et ses récompenses.", "ابحث عن عضو وراجع زياراته ومكافآته."],
+  loyaltyIntro: ["Set stamp goals and membership levels.", "Définissez les objectifs de tampons et les niveaux du Club.", "حدّد أهداف الأختام ومستويات العضوية."],
+  rewardsIntro: ["Manage the rewards members can use.", "Gérez les récompenses proposées aux membres.", "أدر المكافآت المتاحة للأعضاء."],
+  campaignsIntro: ["Plan offers and follow your email campaigns.", "Planifiez vos offres et suivez vos campagnes par e-mail.", "خطّط للعروض وتابع حملات البريد الإلكتروني."],
+  settingsIntro: ["Set your Club name and invite customers with a link or QR code.", "Nommez votre Club et invitez vos clients par lien ou code QR.", "اختر اسم النادي وادعُ عملاءك عبر رابط أو رمز QR."],
+  openClub: ["Open Club", "Ouvrir le Club", "فتح النادي"],
+  identity: ["Club identity", "Identité du Club", "هوية النادي"],
+  identityHelp: ["Leave this blank to use the restaurant name on member cards.", "Laissez ce champ vide pour afficher le nom du restaurant sur les cartes.", "اترك الحقل فارغًا لاستخدام اسم المطعم على بطاقات الأعضاء."],
+  inviteHelp: ["Share this link online or print the invitation for your counter and tables.", "Partagez ce lien en ligne ou imprimez l’invitation pour le comptoir et les tables.", "شارك الرابط أو اطبع الدعوة وضعها على الطاولات أو عند الصندوق."],
+  expiredSession: ["Session expired. Sign in again to continue.", "Session expirée. Reconnectez-vous pour continuer.", "انتهت الجلسة. سجّل الدخول مجددًا للمتابعة."],
   clear: ["Clear filters", "Effacer les filtres", "مسح الفلاتر"],
   needReward: [
     "Create or activate a reward under Rewards first.",
