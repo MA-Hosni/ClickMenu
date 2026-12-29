@@ -524,7 +524,7 @@ export async function visit({
   ).toBeVisible()
   const bound = (await pool.query("SELECT visit_id,source FROM visit_members")).rows
   const {rows:credits} = await pool.query("SELECT spend::int,stamps FROM loyalty_entries WHERE visit_id=$1",[first[0].visit_id])
-  const stamps = process.argv.includes("--stamps") ? 1 : 0
+  const stamps = 1
   assert.deepEqual(credits,bound.length?[{spend:23200,stamps}]:[])
   assert.equal((await pool.query("SELECT FROM issued_rewards")).rowCount,0)
   assert.equal((await pool.query("SELECT FROM loyalty_entries WHERE card IS NOT NULL")).rowCount,bound.length*stamps)
@@ -641,9 +641,9 @@ export async function visit({
     await expect(customer.getByText("Lifetime qualifying spend")).toBeVisible()
     await expect(customer.locator("main")).toContainText("23.200")
     await expect(customer.getByText("Stamp card",{exact:true})).toHaveCount(stamps)
-    if(stamps) await expect(customer.getByText("1 / 5",{exact:true})).toBeVisible()
+    if(stamps) await expect(customer.getByText(process.argv.includes("--stamps") ? "1 / 5" : "1 / 10",{exact:true})).toBeVisible()
     await customer.getByText("Lifetime qualifying spend").scrollIntoViewIfNeeded()
-    await shot(customer,stamps?"member-five":"member-no-stamps")
+    await shot(customer,process.argv.includes("--stamps")?"member-five":"member-ten")
   }
   if (realtime && process.argv.includes("--expiry")) {
     step("Staff grant lifetime")

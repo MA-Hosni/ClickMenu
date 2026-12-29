@@ -84,6 +84,8 @@ const words = {
   spent: ["Redeemed", "Utilisée", "مستخدمة"],
   void: ["Revoked", "Révoquée", "ملغاة"],
   manual: ["Manual gift", "Cadeau manuel", "هدية يدوية"],
+  pendingPrize: ["Reward to be chosen", "Cadeau à choisir", "المكافأة لم تُحدّد بعد"],
+  points: ["Points", "Points", "النقاط"],
   campaign: ["Campaign", "Campagne", "حملة"],
   stamp: ["Stamp card", "Carte à tampons", "بطاقة الأختام"],
   retrying: ["Retry scheduled","Nouvel essai prévu","تمت جدولة إعادة المحاولة"],

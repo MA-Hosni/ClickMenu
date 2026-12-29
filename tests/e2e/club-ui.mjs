@@ -91,7 +91,9 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   if (dir) await fetch(baseURL + "/club").then(response => response.text())
   const desktop = await open(1440, true)
   await desktop.goto(baseURL + "/club")
-  await expect(desktop.locator("h1")).toHaveText("A place at our table.")
+  await expect(desktop.locator("h1")).toHaveText("Eat well. Get rewarded.")
+  await expect(desktop.getByText("What you get, and when")).toBeVisible()
+  await expect(desktop.locator("main")).toContainText("5 TND voucher at 500 points")
   if (dir) {
     // Sample the actual CSS fan at a known point even on a slow dev server.
     await desktop.locator("[data-material]").evaluateAll((cards) => {
@@ -108,7 +110,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
       }
     })
   }
-  const face = desktop.locator('[data-material="ivory"]')
+  const face = desktop.locator('[data-deck] [data-material="ivory"]')
   await expect(face).toBeVisible()
   await face.hover()
   await desktop.mouse.move(1170, 420, { steps: 25 })
@@ -199,7 +201,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await expect(landing.locator("html")).toHaveClass(/dark/)
   await landing.setViewportSize({ width: 390, height: 844 })
   await landing.evaluate(() => scrollTo({ top: 0, behavior: "instant" }))
-  await expect(landing.locator('[data-material="ivory"]')).toBeInViewport()
+  await expect(landing.locator('[data-deck] [data-material="ivory"]')).toBeInViewport()
   await shot(landing, "dark-reduced")
   assert.equal(await landing.locator("main").evaluate((el) => el.getAnimations({ subtree: true }).length), 0)
   await landing.locator('a[href="#join"]').first().tap()
@@ -329,7 +331,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await shot(p, "menu")
   await p.locator('a[href="/club"]').click()
   const join = p.getByRole("link", { name: "Join the club" }).first()
-  await p.locator('[data-material="ivory"]').tap()
+  await p.locator('[data-deck] [data-material="ivory"]').tap()
   await shot(p, "touch", true)
   await join.click()
   await expect(p.locator("dialog[open]")).toBeVisible()

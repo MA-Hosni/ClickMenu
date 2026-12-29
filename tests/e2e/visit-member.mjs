@@ -48,8 +48,8 @@ export async function associationFixture(pool, mode, key) {
       }
       if (!process.argv.includes("--stamps") && !process.argv.includes("--cycle")) {
         await expect(page.getByText("Membership levels",{exact:true})).toBeVisible()
-        await expect(page.getByText("Stamp card",{exact:true})).toHaveCount(0)
-        await expect(page.getByText("0 / 10",{exact:true})).toHaveCount(0)
+        await expect(page.getByText("Stamp card",{exact:true})).toBeVisible()
+        await expect(page.getByText("0 / 10",{exact:true})).toBeVisible()
       }
       await shot(page, "member-card")
     },

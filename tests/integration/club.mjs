@@ -276,7 +276,7 @@ async function browserLogin(handler, login, drain, messages) {
 }
 
 async function checkProgress(query, read, { progress, ...profile }) {
-  assert.deepEqual(progress,{rank:0,bps:0,spend:0,next:150000,stamps:null})
+  assert.deepEqual(progress,{rank:0,bps:0,spend:0,points:250,next:150000,stamps:{goal:10,count:0,deficit:false}})
   const { rows: [settings] } = await query("DELETE FROM club_settings WHERE id=1 RETURNING policy,revision")
   try {
     const result = await read()

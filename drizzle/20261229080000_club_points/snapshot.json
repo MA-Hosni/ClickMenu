@@ -1,0 +1,83 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "3dfc1341-8804-484d-af17-c6d8bc3084bc",
+  "prevIds": [
+    "a7cbd82f-b187-4406-9c2e-cdb25dc0a26d"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "loyalty_policies"
+      ],
+      "writes": [
+        "s|ck|public.loyalty_policies.stamp_terms"
+      ],
+      "reads": [
+        "n|tbl|public.loyalty_policies",
+        "n|sch|public",
+        "n|col|public.loyalty_policies.daily",
+        "n|col|public.loyalty_policies.minimum",
+        "n|col|public.loyalty_policies.goal",
+        "n|col|public.loyalty_policies.reward",
+        "e|col|public.loyalty_policies.daily",
+        "e|col|public.loyalty_policies.minimum",
+        "e|col|public.loyalty_policies.goal",
+        "e|col|public.loyalty_policies.reward"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "issued_rewards"
+      ],
+      "writes": [
+        "s|ck|public.issued_rewards.grant_origin"
+      ],
+      "reads": [
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.issued_rewards.origin",
+        "n|col|public.issued_rewards.visit_id",
+        "n|col|public.issued_rewards.card",
+        "n|col|public.issued_rewards.generation",
+        "n|col|public.issued_rewards.source",
+        "n|col|public.issued_rewards.starts",
+        "n|col|public.issued_rewards.zone",
+        "n|col|public.issued_rewards.birthday_year",
+        "n|col|public.issued_rewards.expires_at",
+        "e|col|public.issued_rewards.origin",
+        "e|col|public.issued_rewards.visit_id",
+        "e|col|public.issued_rewards.card",
+        "e|col|public.issued_rewards.generation",
+        "e|col|public.issued_rewards.source",
+        "e|col|public.issued_rewards.starts",
+        "e|col|public.issued_rewards.zone",
+        "e|col|public.issued_rewards.birthday_year",
+        "e|col|public.issued_rewards.expires_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"loyalty_policies\",\"stamp_terms\"]",
+      "set": {
+        "value": "daily>0 AND minimum>=0 AND (goal IS NOT NULL OR reward IS NULL) AND (goal IS NULL OR goal>0)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"issued_rewards\",\"grant_origin\"]",
+      "set": {
+        "value": "(origin='stamp' AND num_nonnulls(visit_id,card,generation)=3 AND num_nonnulls(source,starts,zone,birthday_year)=0) OR (origin IN ('manual','campaign','birthday','points') AND num_nonnulls(visit_id,card,generation)=0 AND num_nonnulls(source,starts,zone)=3 AND length(source)>0 AND starts<expires_at AND (origin='birthday')=(birthday_year IS NOT NULL))"
+      }
+    }
+  ]
+}

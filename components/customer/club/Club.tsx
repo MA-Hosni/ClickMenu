@@ -11,6 +11,9 @@ import type { Language } from "@/lib/types"
 import RestaurantBrand from "../restaurant/RestaurantBrand"
 import { useDeadline } from "./useDeadline"
 import Auth, { type Draft } from "./Auth"
+import Levels from "./Levels"
+import { benefits } from "@/features/storefront/i18n/benefits"
+import type { PublicProgram } from "@/features/loyalty/public-program"
 import Deck from "./Card"
 import { AccountPanel } from "./AccountPanel"
 import { Wallet } from "./Wallet"
@@ -130,6 +133,7 @@ function Portal({
       {progress && <MemberSections language={language} sections={[
         { kind:"lifetime", title:t.tiers, rows:[
           {id:"rank", label:t.member, value:tier},
+          ...(progress.points === undefined ? [] : [{id:"points", label:benefits[language].points, value:progress.points}]),
           ...(progress.presentation?.benefits[language]?[{id:"benefit",label:t.tiers,value:progress.presentation.benefits[language]}]:[]),
           {id:"discount", label:t.rate, value:<bdi>{progress.bps/100}%</bdi>},
           {id:"earned", label:t.earned, value:<bdi>{formatTndPrice(progress.spend,language)}</bdi>},
@@ -176,13 +180,16 @@ export default function Club({
   name,
   timeZone,
   checkSession,
+  program,
 }: {
   name: string
   timeZone: string
   checkSession: boolean
+  program?: PublicProgram | null
 }) {
   const [language, choose] = useLocale("storefront")
   const t = club[language]
+  const b = benefits[language]
   const [session, setSession] = useState<(ClubSession & { alarm: number }) | null | undefined>(checkSession ? undefined : null)
   const member = session && session.member
   const [failure, setFailure] = useState<"unavailable" | "changed" | "uncertain" | "pending" | "limited" | null>(null)
@@ -462,27 +469,21 @@ export default function Club({
             busy={busy || !!retry}
           />
         ) : (
-          <>
+          <div className={s.landing}>
             <div className={s.hero}>
-              <h1>{t.title}</h1>
-              <Deck name={name} language={language} />
+              <h1>{program ? b.headline : t.title}</h1>
+              <Deck name={program?.brand || name} language={language} />
               <div className={s.tools}>
-                <p>{t.intro}</p>
+                <p>{program ? program.maxBps ? <>{b.intro} <bdi>{program.maxBps/100}%</bdi> {b.off}</> : b.earn : t.intro}</p>
                 {actions}
                 <small>{t.note}</small>
               </div>
             </div>
-            <section className={s.section}>
-              <h2>{t.how}</h2>
-              <ol>
-                {t.steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-            </section>
+            {program && <Levels program={program} name={program.brand || name} language={language} />}
             <section className={s.section}>
               <h2>{t.faq}</h2>
               <div>
+                {program && <details><summary>{b.question}</summary><p>{b.answer}</p></details>}
                 {t.questions.map(([q, a]) => (
                   <details key={q}>
                     <summary>{q}</summary>
@@ -495,7 +496,7 @@ export default function Club({
               <h2>{t.invitation}</h2>
               {actions}
             </section>
-          </>
+          </div>
         )}
         {mode && member === null && (
           <Auth

@@ -19,7 +19,7 @@ const periods = [
   "all",
   "custom",
 ] as const
-const origins = ["stamp", "birthday", "manual", "campaign"] as const
+const origins = ["stamp", "birthday", "manual", "campaign", "points"] as const
 const kinds = ["percent", "fixed", "dish", "category", "choice"] as const
 const storage = "club-report-period"
 type Props = { language: Language; expire: (value: boolean) => void }

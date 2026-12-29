@@ -101,7 +101,7 @@ async function publish(tx: Tx, b: Input, current: string, menu: Catalog) {
     const terms = b.enabled
       ? {
           goal: positive(b.goal),
-          reward: await selected(tx, b.reward, menu),
+          reward: b.reward === "" ? null : await selected(tx, b.reward, menu),
           minimum: amount(b.minimum),
           daily: positive(b.daily),
         }

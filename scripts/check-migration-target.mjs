@@ -39,6 +39,9 @@ async function compatible() {
   for (const { name } of installed.slice(1)) {
     const { deltas } = JSON.parse(readFileSync(`drizzle/${name}/snapshot.json`, "utf8"))
     for (const { op, row, key } of deltas) {
+      if (name === "20261229080000_club_points" && op === "alter" &&
+          ['checks\u0000["public","loyalty_policies","stamp_terms"]',
+           'checks\u0000["public","issued_rewards","grant_origin"]'].includes(key)) continue
       if (name === "20261226210212_communications" && op === "alter" &&
           ["mail_recipient","mail_delivery"].some(check => key === "checks\u0000" + JSON.stringify(["public","mail_jobs",check]))) continue
       // M04 extends the existing named recipient check with two member-only intents.
@@ -127,6 +130,13 @@ async function compatible() {
       OR (tgname='notify_birthday' AND tgrelid='public.birthday_notices'::regclass AND tgfoid='public.queue_club_mail()'::regprocedure)
       OR (tgname='freeze_campaign' AND tgrelid='public.campaigns'::regclass AND tgfoid='public.protect_campaign()'::regprocedure))`)
     if (!mail.intact) return false
+  }
+  if (installed.some(row => row.name === "20261229080000_club_points")) {
+    const [points] = await rows(`SELECT count(*)=2 AND to_regprocedure('public.club_points(text)') IS NOT NULL AS intact
+      FROM pg_trigger WHERE tgenabled='O' AND (
+        (tgrelid='public.loyalty_entries'::regclass AND tgname='points_credit' AND tgtype=5 AND tgfoid='public.reconcile_points()'::regprocedure)
+        OR (tgrelid='public.club_settings'::regclass AND tgname='complete_promises' AND tgtype=17 AND tgfoid='public.fulfill_stamp_promises()'::regprocedure))`)
+    if (!points.intact) return false
   }
   return Object.values(state).every(value => value === true)
 }

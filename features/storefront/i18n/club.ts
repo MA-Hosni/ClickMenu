@@ -7,12 +7,6 @@ const en = {
   join: "Join the club",
   login: "Sign in",
   note: "No password. Just a code by email.",
-  how: "Your card, in three steps",
-  steps: [
-    "Tell us your name, email, phone and birthday.",
-    "Enter the six digits we email you.",
-    "Open your digital card to find your member code.",
-  ],
   faq: "Good to know",
   questions: [
     ["Do I need an app?", "No. Open this page in your browser to find your card."],
@@ -98,12 +92,6 @@ export const club = {
     join: "Rejoindre le Club",
     login: "Se connecter",
     note: "Un code par e-mail suffit, sans mot de passe.",
-    how: "Votre carte en trois étapes",
-    steps: [
-      "Indiquez votre nom, votre e-mail, votre téléphone et votre date de naissance.",
-      "Saisissez les six chiffres reçus par e-mail.",
-      "Retrouvez votre code de membre sur votre carte numérique.",
-    ],
     faq: "Bon à savoir",
     questions: [
       [
@@ -192,12 +180,6 @@ export const club = {
     join: "انضم إلى النادي",
     login: "تسجيل الدخول",
     note: "رمز عبر البريد الإلكتروني فقط، بلا كلمة مرور.",
-    how: "بطاقتك في ثلاث خطوات",
-    steps: [
-      "أدخل اسمك وبريدك الإلكتروني ورقم هاتفك وتاريخ ميلادك.",
-      "أدخل الأرقام الستة التي تصلك عبر البريد الإلكتروني.",
-      "افتح بطاقتك الرقمية للاطّلاع على رمز عضويتك.",
-    ],
     faq: "أسئلة شائعة",
     questions: [
       ["هل أحتاج إلى تطبيق؟", "لا، افتح هذه الصفحة في المتصفح لتجد بطاقتك."],

@@ -213,7 +213,7 @@ with bounds as (
  select a.id,a.origin,a.source,w.kind,a.member_id,
  a.created_at<end_ms and (lo is null or a.created_at>=start_ms) issued,
  e.restored,e.deficit,
- case when e.voided then 'void' when e.expired then 'expired' when e.spent then 'spent'
+ case when e.voided or (a.origin='points' and live_award(a.id)='void') then 'void' when e.expired then 'expired' when e.spent then 'spent'
  when h.visit_id is not null then 'held' when w.target is not null and coalesce(x.retired,true) then 'target'
  when a.expires_at<=ms then 'expired' when h.award is not null then 'held'
  when a.starts>ms then 'upcoming' else 'available' end state,
