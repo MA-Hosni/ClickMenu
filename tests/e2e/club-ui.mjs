@@ -5,7 +5,7 @@ import { digits } from "../support/smtp.mjs"
 import { races } from "./club-races.mjs"
 import { privateView, progress, shortForm } from "./club-presentation.mjs"
 
-const widths = [320, 360, 375, 390, 430, 768, 1024, 1440]
+const widths = [320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920]
 const languages = ["en", "fr", "ar"]
 
 export async function verifyClubUI(browser, baseURL, pool, table, sink) {
@@ -162,7 +162,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
     await landing.locator("header select").selectOption(lang)
     if (lang === "fr") {
       await expect(landing.locator("main")).toContainText("0,001 TND")
-      await expect(landing.locator("main")).toContainText("150,000 TND")
+      await expect(landing.locator("main")).toContainText("150 TND")
       await expect(landing.locator("main")).toContainText("L’annulation d’un paiement")
     }
     if (lang === "ar") await expect(landing.locator("main")).toContainText("إلغاء دفعة")
@@ -412,7 +412,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
     .context()
     .addCookies([{ name: "tabletap_session", value: "isolated-staff-cookie", url: baseURL }])
   await page.goto(baseURL + "/club")
-  await page.getByText("Sign in", { exact: true }).first().click()
+  await page.getByRole("link", { name: /^log in$/i }).first().click()
   await page.locator('[name="email"]').fill(details.email)
   const send = () => page.locator("form button").click()
   const reset = () => pool.query("UPDATE rate_limits SET window_start=0 WHERE key LIKE 'club:resend:%'")

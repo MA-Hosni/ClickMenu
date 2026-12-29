@@ -27,7 +27,7 @@ export async function associationFixture(pool, mode, key) {
         await page.locator('[name="fullName"]').fill("Sam Olive")
         await page.locator('[name="phone"]').fill("12345678")
         await page.locator('[name="birthday"]').fill("1994-06-11")
-      } else await page.getByText("Sign in", { exact: true }).first().click()
+      } else await page.getByRole("link", { name: /^log in$/i }).first().click()
       console.log("Club sign in form")
       await page.locator('[name="email"]').fill("guest@example.org")
       if (register) await shot(page, "registration")

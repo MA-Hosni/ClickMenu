@@ -30,3 +30,10 @@ test("timeline reflects changed thresholds, additional and removed tiers", () =>
   assert.equal(publicProgram({...terms,levels:levels.slice(0,2)}).maxBps,500)
   assert.equal(publicProgram(terms).maxBps,1000)
 })
+
+test("targeted offers never fall back to a pending free meal when a name is missing", () => {
+  for (const kind of ["dish","category"]) {
+    assert.equal(publicProgram({...terms,kind}).stamps, null)
+    assert.equal(publicProgram({...terms,kind,names:{en:"Tea",ar:"شاي",fr:""}}).stamps, null)
+  }
+})
