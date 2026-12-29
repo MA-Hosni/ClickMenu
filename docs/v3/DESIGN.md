@@ -8,7 +8,7 @@ Use the administrator language for the sign and keep the destination identical i
 
 ## M02-A browser implementation
 
-[Club](../../components/customer/club/Club.tsx) serves the invitation, three steps, native FAQ disclosures and final invitation in EN, FR and AR. The first viewport stays stacked through tablet widths. At 1024px the heading, actions and artwork occupy separate grid tracks. Club uses the storefront fonts, theme, olive branch and locale. The two rear materials are anonymous samples with no implied entitlements.
+[Club](../../components/customer/club/Club.tsx) serves the invitation, published stamp offer, levels, native FAQ disclosures and final invitation in EN, FR and AR. The first viewport stays stacked through tablet widths. At 1024px the heading, actions and artwork occupy separate grid tracks. Club uses the storefront fonts, theme, olive branch and locale. The two rear materials are anonymous samples with no implied entitlements.
 
 [Card](../../components/customer/club/Card.tsx) renders live text over a brushed finish, engraved plate contours and the restaurant seal. The [local styles](../../components/customer/club/club.module.css) combine a one-shot fan and highlight with a bounded four-degree tilt. Pointer updates share one pending frame. Touch preserves native scroll. Reduced motion shows a static front card. The cashier button opens an opaque fullscreen native dialog with a stationary LTR code and no contact details. A name above 26 Unicode code points gets a shorter visible greeting. The complete name stays in the accessible heading, profile and cashier view. The physical face uses at most two lines for the member name.
 
@@ -41,18 +41,15 @@ Use the restaurant's own mark as a small embossed seal. Echo the seal as an ink 
 
 ### Public /club
 
-M02-A describes joining, email verification and finding the card. Introduce cashier linking and items 2–7 below only as the corresponding operations and administrator-published benefits become available. Registration earns no stamp. Only an eligible paid visit advances the card, with redemption from the next eligible visit after completion.
+The [public Club](UX-02.md) uses a continuous warm paper surface and a dark counterpart. Use the local DM Sans face, natural Arabic shaping without tracking, and the existing metallic card deck. The invitation uses 52px actions with a directional hover fill, compact bonus and email hints, and the same links at the end of the page. Closing the dialog restores the invoking link.
 
-1. **Invitation.** Lead with the restaurant identity and a card composition. Suggested headline “A place at our table” with a short statement of the actual program, prominent join, returning login and email-code explanation. Preview conveys tier materials without inventing a member, identification code or balance.
-2. **Join, earn, redeem.** A short three-step reading sequence connects verified registration to paid visits and later use. Explain cashier linking before payment.
-3. **Tiers.** Present each configured tier's material, threshold, permanent benefit and description in reading order. Use an ordered list with an understated progress edge. Never imply a preview is earned.
-4. **Stamps.** A labeled demonstration lets visitors advance and reset a sample card using the active goal, qualification, limit and award. Show the last impression, then explain use on a subsequent visit. No writes to membership state.
-5. **Birthday.** Give the actual global gift and local validity their own generous section. Respect disabled policy, and keep personal overrides private.
-6. **Comparison.** Use a semantic table with row and column headers. On narrow layouts use equivalent benefit-by-benefit lists or an accessible contained scroller with visible cues. No page-wide horizontal scroll.
-7. **Questions.** Keyboard-operated disclosures explain qualifying payments, expiration, exclusions and one benefit per bill from current policy. Keep content available without animation.
-8. **Invitation repeated.** Return to registration and login without trapping scroll or losing the visitor's locale.
+The illustrative stamp card follows the current published goal. The timeline measures the first and last node centers and fills to 62% of viewport height, reversing on upward scroll. Each reached node and its card share that cutoff. Resize observations keep translated rows connected. The horizontal points rail shows the welcome balance and both voucher thresholds. These illustrations do not represent personal progress. Reduced motion displays the complete schedule without transitions.
 
-Render from a single safe published program projection. Never hardcode prices, thresholds, counts or gift values. Provide a retry on configuration failure. No public exposure of private overrides, emails or campaign recipients.
+Native disclosures cover eligibility, caps, expiry, reversals, one benefit per bill and signing in. A missing program leaves the invitation and sign-in help available without benefit claims. See the [browser matrix](TEST_MATRIX.md#ux-02-public-club).
+
+Registration earns no stamp. Only eligible paid visits advance the card, with redemption on a later eligible visit. Keep personal overrides, email addresses and campaign recipients private. Retry a failed program read by reloading.
+
+The separate birthday and comparison design guidance still applies when those sections are available. Give the actual global gift and local validity their own section and respect disabled policy. Use semantic row and column headers for comparisons with an accessible contained scroller or equivalent lists on narrow screens.
 
 ### Personal /club
 
