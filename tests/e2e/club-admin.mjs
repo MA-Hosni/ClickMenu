@@ -3,12 +3,25 @@ import { randomBytes } from "node:crypto"
 import assert from "node:assert/strict"
 import { mkdir } from "node:fs/promises"
 import { sale } from "../integration/loyalty.mjs"
+async function language(p,k){
+ await p.locator('[data-edit="reward"]').getByRole("button",{name: {en:/English/,fr:/Français/,ar:/العربية/}[k]}).click()
+}
 export async function issueVoucher(browser, base, password, pool) {
-  const p = await browser.newPage()
+  let p = await browser.newPage()
   await p.goto(base + "/admin/login")
   await p.locator("input[type=password]").fill(password)
   await p.getByRole("button", { name: "Sign in" }).click()
   await expect(p.locator("#admin-nav")).toBeVisible()
+  const dir=process.env.REWARD_JOURNEY_DIR
+  if(dir){
+    const staff=await p.context().cookies()
+    await p.context().close()
+    const viewport={width:1440,height:960}
+    const context=await browser.newContext({viewport,recordVideo:{dir,size:viewport}})
+    await context.addCookies(staff)
+    p=await context.newPage()
+    p.setDefaultTimeout(30000)
+  }
   await p.goto(base + "/admin/club")
   p.on("dialog", (d) => d.accept())
   await expect(p.locator("[name=brand]")).toBeVisible()
@@ -18,16 +31,17 @@ export async function issueVoucher(browser, base, password, pool) {
   }
   const field = (k) => p.locator("[name=" + k + "]").first()
   await button("Rewards")
-  await button("Add reward")
+  await button("Create reward")
+  await p.locator('[name=kind][value=fixed]').check()
   for (const [k, v] of [
     ["en", "House voucher"],
     ["fr", "Bon maison"],
     ["ar", "قسيمة المطعم"],
   ])
-    await field("name" + k).fill(v)
-  await field("kind").selectOption("fixed")
-  await field("value").fill("30")
+    {await language(p,k);await field("name" + k).fill(v)}
+  await field("value").fill(process.argv.includes("--library") ? "5" : "30")
   await field("days").fill("10")
+  if(dir)await p.waitForTimeout(2000)
   await p.locator("form[data-edit]").first().locator("button[type=submit]").click()
   await expect(p.getByText("Changes saved", { exact: true })).toBeVisible()
   if(process.argv.includes("--campaign-issued")){
@@ -62,6 +76,7 @@ export async function issueVoucher(browser, base, password, pool) {
     }
     await route.continue()
   })
+  if(dir)await p.waitForTimeout(2000)
   await buttonSubmit.click()
   await expect(p.getByText(/Unable to verify/)).toBeVisible()
   await expect(buttonSubmit).toBeDisabled()
@@ -81,7 +96,10 @@ export async function issueVoucher(browser, base, password, pool) {
     ).rowCount,
     1
   )
+  if(dir)await p.waitForTimeout(2000)
+  const video=p.video()
   await p.context().close()
+  if(video&&dir){await video.saveAs(dir+"/05a-issue.webm");await video.delete()}
   console.log("PASS issued a voucher through staff UI with lost acknowledgement")
 }
 async function checkPrivateAccess(request, base, member) {
@@ -155,6 +173,10 @@ export async function administration(browser, base, pool, password, cookie) {
     return cookies
   }
   let staff = await signIn()
+  if(process.argv.includes("--library")){
+    const {reviewRewards}=await import("./reward-review.mjs")
+    return reviewRewards(browser,base,pool,staff)
+  }
   const {
     rows: [{ id }],
   } = await pool.query("select id from members where email='club@example.org'")
@@ -258,15 +280,15 @@ export async function administration(browser, base, pool, password, cookie) {
   p = await open()
   await click("Rewards")
   for (const k of ["dish", "category", "choice", "percent", "fixed"]) {
-    await click("Add reward")
+    await click("Create reward")
+    await p.locator('[name=kind][value='+k+']').check()
     for (const [l, v] of [
       ["en", "Olive"],
       ["ar", "زيتون"],
       ["fr", "Olive"],
     ])
-      await fill("name" + l, v + " " + k)
-    await input("kind").selectOption(k)
-    if (k === "dish" || k === "category") await input("target").selectOption({ index: 1 })
+      {await language(p,l);await fill("name" + l, v + " " + k)}
+    if (k === "dish" || k === "category") await input("target").check()
     if (k === "percent" || k === "fixed") await fill("value", "15")
     await fill("days", "14")
     await shot("14-" + k)
@@ -294,11 +316,17 @@ export async function administration(browser, base, pool, password, cookie) {
     dialogs.push(d.message())
     return d.message() === "Discard unsaved changes?" ? d.accept() : d.dismiss()
   })
-  await click("Add reward")
+  await click("Create reward")
   await expect(input("following")).toHaveValue("7")
   assert.equal(dialogs.length, 0)
-  await click("Withdraw")
-  assert.equal(dialogs.length, 2)
+  await click("Cancel")
+  await p.locator("[data-actions]").first().click()
+  await click("Archive reward")
+  assert.deepEqual(dialogs, ["Discard unsaved changes?"])
+  const archive=p.getByRole("dialog")
+  await expect(archive).toContainText("Started cards")
+  await archive.getByRole("button",{name:"Cancel"}).click()
+  await expect(archive).toHaveCount(0)
   await expect(input("following")).toHaveValue("7")
   dialogs.length = 0
   await click("Loyalty")
@@ -409,10 +437,10 @@ export async function administration(browser, base, pool, password, cookie) {
   await expect(p.locator("#profile-name")).toHaveValue("Draft restaurant")
   await p.locator('#admin-nav a[href$="/club"]').click()
   await click("Rewards")
-  await click("Add reward")
-  for (const k of ["en", "fr", "ar"]) await fill("name" + k, "Catalog")
-  await input("kind").selectOption("dish")
-  await input("target").selectOption({ index: 1 })
+  await click("Create reward")
+  for (const k of ["en", "fr", "ar"]) {await language(p,k);await fill("name" + k, "Catalog")}
+  await p.locator('[name=kind][value=dish]').check()
+  await input("target").check()
   await fill("days", "3")
   const changed = await p.request.post(base + "/api/admin/operations", {
     headers: { origin: base, "idempotency-key": randomBytes(32).toString("base64url") },

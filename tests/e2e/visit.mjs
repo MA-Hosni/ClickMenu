@@ -98,6 +98,7 @@ export async function visit({
         requestAnimationFrame(() => requestAnimationFrame(r))
       )
     })
+    if(capture&&process.argv.includes("--library"))await page.waitForTimeout(1500)
     await page.screenshot({
       path: path.join(output, name + ".jpg"),
       animations: "disabled",
@@ -424,10 +425,10 @@ export async function visit({
     }
     await go(staff,"/admin/history")
     await staff.locator("[data-visit]").click()
-    await expect(dialog(staff)).toContainText(campaignIssued ? "Offer" : process.argv.some(flag=>["--remove","--unpaid"].includes(flag)) ? "23.200" : ["--direct", "--voucher", "--later","--mutate"].some(flag => process.argv.includes(flag)) ? "Gift" : "Birthday gift")
+    await expect(dialog(staff)).toContainText(campaignIssued ? "Offer" : process.argv.some(flag=>["--remove","--unpaid"].includes(flag)) ? "23.200" : ["--library", "--direct", "--voucher", "--later","--mutate"].some(flag => process.argv.includes(flag)) ? "Gift" : "Birthday gift")
     await shot(staff,"reward-history")
     if (!third && !process.argv.some(k=>["--mutate","--unpaid","--cycle"].includes(k))) {
-      const cost=process.argv.includes("--remove")?0:process.argv.includes("--voucher")?23200:process.argv.includes("--direct")?3480:process.argv.includes("--later")?4200:6800
+      const cost=process.argv.includes("--library")?5000:process.argv.includes("--remove")?0:process.argv.includes("--voucher")?23200:process.argv.includes("--direct")?3480:process.argv.includes("--later")?4200:6800
       await checkOverview(23200-cost,cost)
     }
     if(campaignIssued)assert.equal((await pool.query("select from visit_settlements s join issued_rewards r on r.id=s.award where r.origin='campaign' and r.reward<>'c' and live_award(r.id)='spent'")).rowCount,1)
@@ -436,9 +437,26 @@ export async function visit({
       await staff.getByRole("button",{name:"Customers",exact:true}).click()
       await staff.getByText("Sam Olive",{exact:true}).click()
       await staff.getByRole("button",{name:"Visits",exact:true}).click()
-      await expect(staff.getByText(/Fully discounted/)).toBeVisible()
+      if(process.argv.includes("--library")) await expect(staff.getByText("18.200 TND",{exact:true}).first()).toBeVisible()
+      else await expect(staff.getByText(/Fully discounted/)).toBeVisible()
       await expect(staff.getByText("23.200 TND").first()).toBeVisible()
       await shot(staff,"crm-redeemed")
+      await staff.getByRole("button",{name:"Rewards",exact:true}).click()
+      await staff.getByRole("button",{name:"Issuance history"}).click()
+      await expect(staff.locator("tbody tr").filter({hasText:"House voucher"}).filter({hasText:"Redeemed"})).toHaveCount(1)
+      await shot(staff,"reward-library-redeemed")
+      if(process.argv.includes("--library")){
+        const reversal=await pool.query(`insert into payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
+          select id,id,$1,device_id,'reverse-library',amount_millimes,'fixture' from payments returning amount_millimes`,[Date.now()])
+        assert.deepEqual(reversal.rows.map(r=>Number(r.amount_millimes)),[18200])
+        await staff.reload()
+        await staff.getByRole("button",{name:"Issuance history"}).click()
+        const restored=staff.locator("tbody tr").filter({hasText:"House voucher"})
+        await expect(restored).toHaveCount(1)
+        await expect(restored).toContainText("Restored after reversal")
+        await expect(restored).toContainText("Available rewards")
+        await shot(staff,"reward-library-restored")
+      }
     }
     const successor=await open()
     await go(successor,entry)
