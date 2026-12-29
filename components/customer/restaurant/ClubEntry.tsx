@@ -31,6 +31,7 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
     async function refresh() {
       if (document.hidden) return hide()
       const id = ++version
+      const started = Date.now()
       const result = await request("session", undefined)
       if (id !== version) return
       if (!result.ok || !result.data.member) return hide()
@@ -40,10 +41,12 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
         if (localStorage.getItem("cm-club-pending-logout") === generation ||
             localStorage.getItem("cm-club-pending-logout:" + generation)) return hide()
       } catch { /* The session endpoint remains authoritative. */ }
-      if (!generation || !(expiresAt > serverTime)) return hide()
+      // As in Club, charge the full round trip against the server's remaining lifetime.
+      const remaining = expiresAt - serverTime - Math.max(0, Date.now() - started)
+      if (!generation || !(remaining > 0)) return hide()
       clearTimeout(alarm)
       setSignedIn(true)
-      alarm = window.setTimeout(hide, Math.min(expiresAt - serverTime, 2147483647))
+      alarm = window.setTimeout(hide, Math.min(remaining, 2147483647))
     }
     function resume(event: PageTransitionEvent) {
       if (event.persisted) void refresh()

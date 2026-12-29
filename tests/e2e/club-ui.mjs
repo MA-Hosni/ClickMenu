@@ -234,6 +234,33 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await landing.context().close()
   console.log("PASS public Club, keyboard FAQ, reduced motion, test-only tiers and stamps")
 
+  // Start signed in so the assertion cannot pass on the initial guest render.
+  const delayed = await open(390)
+  try {
+    const start = Date.now()
+    await delayed.clock.setFixedTime(start)
+    let late = false
+    await delayed.route("**/api/club/session", async (route) => {
+      if (late) await delayed.clock.setFixedTime(start + 45000)
+      await route.fulfill({
+        json: {
+          member: {}, generation: "g".repeat(43), serverTime: start,
+          expiresAt: start + (late ? 30000 : 120000),
+        },
+      })
+    })
+    await delayed.goto(baseURL + "/menu")
+    const entry = delayed.locator("[data-club-entry]")
+    await expect(entry.locator("svg")).toBeVisible()
+    late = true
+    await delayed.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+    })
+    await expect(entry).toHaveText("Join the club", { timeout: 5000 })
+  } finally {
+    await delayed.context().close()
+  }
+
   for (const [locale, expected, dir] of [
     ["fr-TN", "fr", "ltr"], ["ar-TN", "ar", "rtl"], ["de-DE", "en", "ltr"],
   ]) {
