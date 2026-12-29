@@ -47,6 +47,7 @@ type Offer = {
   retired: boolean
 }
 type Grant = {
+ restored:boolean
   replaceable: boolean
   replaced: boolean
   target_name: LocalizedText | null
@@ -149,10 +150,15 @@ export async function customers(tx: Tx, b: Input, who: string | null, zone: stri
     next: people.length > pageSize ? { id: end.id, scope, value: end[sort] } : null,
   }
 }
-async function history(tx: Tx, who: string | null, state: string, offset: number) {
+async function history(tx: Tx, who: string | null, state: string, offset: number, input: Input = {}, zone="Africa/Tunis") {
+  const q=field(input.q??"",100,true)
+  const definition=field(input.definition??"",120,true)
+  const origin=field(input.origin??"",20,true)
+  const day=input.day?civil(input.day):null
   const now = Date.now()
   return (
     await tx.execute<Grant>(sql`select * from (select a.id,
+ exists(select from reward_events e where e.award=a.id and e.action='restore') restored,
  exists(select from issued_rewards z where z.member_id=a.member_id and z.origin='manual' and z.source='replacement:'||a.id) replaced,
  (x.retired and a.origin<>'stamp' and a.starts<=${now} and a.expires_at>${now} and live_award(a.id)='available' and h.award is null) replaceable,x.name target_name,coalesce(a.starts,a.created_at) starts,m.full_name,a.origin,a.created_at,a.expires_at,v.labels,v.kind,v.value,v.extras,v.minimum,v.maximum,
  coalesce(h.visit_id,(select e.visit_id from reward_events e where e.award=a.id order by e.created_at desc,e.id limit 1),a.visit_id) visit,
@@ -161,7 +167,12 @@ async function history(tx: Tx, who: string | null, state: string, offset: number
  when a.expires_at<=${now} then 'expired' when a.starts>${now} then 'upcoming' else 'available' end state
  from issued_rewards a join members m on m.id=a.member_id join reward_versions v on v.id=a.reward
  left join reward_targets x on x.reward=v.id left join reward_holds h on h.award=a.id and (h.visit_id is not null or h.lease_end>${now})
- where (${who}::text is null or a.member_id=${who})) grants where (${state}='' or state=${state})
+ where (${who}::text is null or a.member_id=${who})
+ and (${definition}='' or v.definition=${definition})
+ and (${origin}='' or a.origin=${origin})
+ and (${q}='' or strpos(lower(m.full_name),lower(${q}))>0)
+ and (${day}::date is null or (to_timestamp(a.created_at/1000.0) at time zone ${zone})::date=${day}::date)
+ ) grants where (${state}='' or state=${state} or (${state}='restored' and restored))
  order by created_at desc,id limit 21 offset ${offset}`)
   ).rows
 }
@@ -287,6 +298,28 @@ export function readClub(cookie: string | null, b: Input) {
  select * from versions where latest or id=${config.reward} or id in (select reward from birthday_policies where member_id is null or member_id=${who}) order by definition,version desc`)
         ).rows
       : []
+    const usage = section==="rewards" ? (await tx.execute<{
+      definition:string
+      stamp:boolean
+      birthday:boolean
+      campaign:boolean
+      earlier:boolean
+      issued:string
+      manual:string
+    }>(sql`with versions as (
+      select v.id,v.definition,coalesce(v.id=${config.reward},false) as stamp,
+       exists(select from birthday_policies b where b.reward=v.id) as birthday,
+       exists(select from campaigns c where c.reward=v.id and c.state in ('published','paused')) as campaign,
+       v.version<max(v.version) over(partition by v.definition) as earlier
+      from reward_versions v join reward_definitions d on d.id=v.definition
+    ), counts as (
+      select reward,count(*) issued,count(*) filter(where origin='manual') manual
+      from issued_rewards group by reward
+    )
+    select definition,bool_or(stamp) stamp,bool_or(birthday) birthday,bool_or(campaign) campaign,
+      bool_or(earlier and (stamp or birthday or campaign)) earlier,
+      coalesce(sum(issued),0)::text issued,coalesce(sum(manual),0)::text manual
+    from versions left join counts on reward=id group by definition`)).rows : []
     const policies =
       section === "birthday" || section === "rewards"
         ? (
@@ -305,11 +338,11 @@ export function readClub(cookie: string | null, b: Input) {
       section === "summary" && who
         ? await history(tx, who, "available", 0)
         : section === "history"
-          ? await history(tx, who, field(b.state ?? "", 20, true), offset)
+          ? await history(tx, who, field(b.state ?? "", 20, true), offset,b,config.zone)
           : []
     const lastGift = who && section === "gift" ? await lastStaffGift(tx, who) : null
     const { expiresAt } = await authorizeStaff(tx, cookie)
-    return { config, tiers, offers, policies, people, next, detail, grants, lastGift, expiresAt }
+    return { config, tiers, offers, usage, policies, people, next, detail, grants, lastGift, expiresAt }
   })
 }
 export type ClubData = Awaited<ReturnType<typeof readClub>>

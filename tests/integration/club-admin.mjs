@@ -93,6 +93,10 @@ export async function checkAdministration(query, cookie) {
     names,
     description: names,
   }
+  await assert.rejects(save("reward", first.config.revision, {...voucher,names:{...names,ar:" "}}),{status:400})
+  await assert.rejects(save("reward", first.config.revision, {...voucher,kind:"dish",target:"missing-item"}),{status:409})
+  await assert.rejects(save("reward", first.config.revision, {...voucher,kind:"percent",value:"100.01"}),{status:400})
+  assert.equal((await read("rewards")).config.revision,first.config.revision)
   const race = await Promise.allSettled([
     save("reward", first.config.revision, voucher),
     save("reward", first.config.revision, voucher),
@@ -254,10 +258,24 @@ export async function checkAdministration(query, cookie) {
   })
   assert.deepEqual(await issued(), birthday)
   const newer = (await read("rewards")).offers.find((o) => o.latest && o.labels?.en === "Treat")
+  const library = await read("rewards")
+  const usage = library.usage.find(u=>u.definition===newer.definition)
+  assert.ok(Number(usage.issued)>0 && usage.earlier)
+  const filtered = await read("history",{definition:newer.definition,origin:"birthday"})
+  assert.ok(filtered.grants.length && filtered.grants.every(g=>g.origin==="birthday"&&g.value==="10000"))
+  assert.equal((await read("history",{q:"Nobody-matches-this-reward"})).grants.length,0)
+  await assert.rejects(read("history",{day:"2026-02-30"}),{status:400})
   const { checkCampaigns }=await import("./campaigns.mjs")
   await checkCampaigns(query,cookie,newer.id,key)
   await save("availability", changed.revision, { definition: newer.definition, enabled: false })
   assert.deepEqual(await issued(), birthday)
+  const archived = (await read("rewards")).config.revision
+  await assert.rejects(save("gift",archived,{member,memberRevision:"7",reward:newer.id,previousGift}),{status:409})
+  const restore = {...voucher,definition:newer.definition,value:"20"}
+  const results = await Promise.allSettled([save("reward",archived,restore),save("reward",archived,restore)])
+  assert.equal(results.filter(r=>r.status==="fulfilled").length,1)
+  assert.deepEqual(await issued(),birthday)
+  assert.ok((await read("rewards")).offers.some(o=>o.latest&&o.enabled&&o.definition===newer.definition&&o.id!==newer.id))
   // Only permanently retired targets qualify. Preserve the old award as evidence.
   await query(`update restaurant_catalogs set payload=jsonb_set(payload::jsonb,'{items}', '[{"id":"lost","name":{"en":"Original"},"available":true}]')::text;
    insert into reward_versions(id,definition,version,kind,target,days) values ('lost','lost',1,'dish','lost',2);

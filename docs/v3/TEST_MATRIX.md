@@ -1,5 +1,12 @@
 # Acceptance and regression matrix
 
+## UX-03B1 | Reward library
+
+- [Draft checks](../../tests/features/reward-library.test.mjs) cover type transitions, precision and duplication. [PostgreSQL](../../tests/integration/club-admin.mjs) checks invalid targets, names and rates, races, earlier bindings and preserved grants with `npm run test:integration:schema`.
+- Use `npm run test:e2e:club -- --administration --library` for [the library journey](../../tests/e2e/reward-review.mjs). Set REWARD_REVIEW_DIR to a fresh private directory outside Git to record. Check keyboard and guarded history, all five kinds, the calculator, review dialogs, archive, restore, history filters and the 20-row boundary. Repeat without --library for existing editor and replacement workflows.
+- Run `npm run test:e2e:visit -- --member=automatic --rewards --admin-issued --library` for the 5 TND voucher. Verify one grant through a lost acknowledgement, customer selection, 23.200 gross, 18.200 paid, redeemed history and restoration after an isolated payment reversal. Use --record and REWARD_JOURNEY_DIR only with synthetic fixtures. Review captures for privacy before sharing.
+- Keep the [existing financial scenarios](REPORTING.md), administration campaign and customer Club suites. The examples use real quotes. A local example never reserves an award.
+
 ## UX-03A | Club administration
 
 - Run `npm run test:e2e:club -- --workspace` for usable desktop width, section URL, invalid dates, empty setup, reload and guarded Back/Forward. Set `CLUB_WORKSPACE_DIR` to a new private directory outside Git for the optional disposable fixture, campaign pagination, ten widths, screenshots and video.

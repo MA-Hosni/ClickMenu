@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { expect as base } from "@playwright/test"
 const expect = base.configure({ timeout: 30000 })
 
+const library=process.argv.includes("--library")
 export async function seedRewards(pool) {
   if (process.argv.includes("--caps") || process.argv.includes("--large")) {
     await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days,extras,maximum,labels)
@@ -67,6 +68,13 @@ export async function portal(page, shot, go, baseURL) {
     await expect(wallet.locator("details[open]")).toHaveCount(1)
     await wallet.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }))
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    if(library&&l==="en"){
+      const actual=wallet.locator("details").filter({hasText:"House voucher"})
+      if(!await actual.evaluate(el=>el.open))await actual.locator("summary").click()
+      await expect(actual).toContainText("5 TND")
+      await actual.evaluate(el=>el.scrollIntoView({block:"center"}))
+      await shot(page,"issued-"+width)
+    }
     await shot(page, "wallet-" + l + "-" + width)
   }
 }
@@ -259,7 +267,7 @@ export async function select(page, shot, pool, recordVideoPage, entry) {
   }
   for (const [label, name] of [
     [/Apply.*15%/, "percent"],
-    [/Apply.*\b30 TND/, "voucher"],
+    [library?/Apply.*\b5 TND/:/Apply.*\b30 TND/, "voucher"],
     [/Apply.*One dish from/, "category"],
     [/Apply.*Any one dish/, "choice"],
     [process.argv.includes("--mutate") ? /Apply.*Any one dish.*Shakshuka/ : /Apply.*Birthday/, "birthday"],
@@ -338,6 +346,13 @@ export async function select(page, shot, pool, recordVideoPage, entry) {
     }
   }
   await expect(page.getByText(/After reward/).first()).toContainText("12.200")
+  if(library){
+    await page.getByRole("button",{name:/^Change$/}).first().click()
+    await page.getByRole("button",{name:/Apply.*\b5 TND/}).first().click()
+    await expect(page.locator("[data-selected-reward]")).toContainText("5 TND")
+    await expect(page.getByText(/After reward/).first()).toContainText("14 TND")
+    await shot(page,"library-selection")
+  }
   if (process.argv.includes("--visual")) {
     for (const [language, width] of [
       ["ar", 320],
@@ -372,7 +387,7 @@ export async function redeem(staff, pool, shot, click) {
   const later = process.argv.includes("--later")
   const sole = process.argv.includes("--sole")
   await expect(sheet).toContainText(
-    sole ? /(?<![\d.])0 TND/ : later ? (gross === 27400 ? "23.200" : /(?<![\d.])19 TND/) : "16.400"
+    library ? "18.200" : sole ? /(?<![\d.])0 TND/ : later ? (gross === 27400 ? "23.200" : /(?<![\d.])19 TND/) : "16.400"
   )
   await shot(staff, "review-customer")
   const remove = process.argv.includes("--remove")
@@ -442,7 +457,7 @@ export async function redeem(staff, pool, shot, click) {
   await click(staff, "Retry confirmation")
   await expect(sheet).toContainText("Session closed")
   await shot(staff, "reward-closed")
-  const tender = unpaid ? 0 : remove ? 23200 : free ? 0 : direct ? 19720 : later ? gross - 4200 : 16400
+  const tender = library ? 18200 : unpaid ? 0 : remove ? 23200 : free ? 0 : direct ? 19720 : later ? gross - 4200 : 16400
   assert.deepEqual(
     (
       await pool.query(`SELECT kind,unresolved::int,gross::int,discount::int,tender::int,
@@ -465,7 +480,7 @@ export async function redeem(staff, pool, shot, click) {
         uses: +(!unpaid && !remove),
         releases: 1,
         receipts: 1,
-        units: +(!unpaid && !remove && !free && !direct),
+        units: +(!unpaid && !remove && !free && !direct && !library),
       },
     ]
   )

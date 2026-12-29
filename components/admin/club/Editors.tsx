@@ -4,14 +4,13 @@ import { Card } from "@/components/customer/club/Card"
 import type { Language, LocalizedText } from "@/lib/types"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
 import { club } from "@/features/storefront/i18n/club"
-import { rewardQuote, type Reward } from "@/features/loyalty/quote"
+import { Library } from "./rewards/Library"
 import { formatMajorUnitsInput } from "@/lib/money"
-import { amount, appearance } from "@/features/admin/club/terms"
+import { appearance } from "@/features/admin/club/terms"
 import { useDisplay } from "./Customers"
 import { type View, values } from "./view"
 import s from "./workspace.module.css"
 
-type Offer = View["data"]["offers"][number]
 const languages = ["en", "fr", "ar"] as const
 function localized(b: Record<string, string>, prefix: string) {
   return { en: b[prefix + "en"], fr: b[prefix + "fr"], ar: b[prefix + "ar"] }
@@ -72,165 +71,6 @@ function Input({
         pattern={integer ? "[0-9]+" : "[0-9]+([.,][0-9]{1,3})?"}
       />
     </label>
-  )
-}
-function RewardEditor({ view, offer }: { view: View; offer?: Offer }) {
-  const { w, l, saved, money } = useDisplay(view.data)
-  const [kind, setKind] = useState(offer?.kind ?? "")
-  const [filter, search] = useState("")
-  const [draft, setDraft] = useState<Record<string, string>>({})
-  const items =
-    kind === "dish"
-      ? saved.items.filter((i) => i.available)
-      : saved.categories.filter((c) => saved.items.some((i) => i.available && i.category === c.id))
-  const amountKind = kind === "percent" || kind === "fixed"
-  const initialValue = offer?.value ? Number(offer.value) / (kind === "fixed" ? 1000 : 100) : undefined
-  function preview() {
-    try {
-      if (!kind) return null
-      const value = amountKind
-        ? amount(draft.value ?? String(initialValue), kind === "fixed" ? 3 : 2)
-        : null
-      if (kind === "percent" && Number(value) > 10000) return null
-      const target = draft.target ?? offer?.target ?? null
-      if (!amountKind && kind !== "choice" && !target) return null
-      const result = rewardQuote(
-        [
-          {
-            id: "one",
-            product: kind === "dish" ? target : "example",
-            category: target,
-            quantity: 2,
-            unit: 12000,
-            extras: 2000,
-          },
-        ],
-        {
-          kind: kind as Reward["kind"],
-          value,
-          target,
-          extras: draft.kind ? !!draft.extras : !!offer?.extras,
-          min: amount(draft.minimum ?? (major(offer?.minimum) || "0")),
-          max: draft.maximum
-            ? amount(draft.maximum)
-            : draft.maximum === undefined && offer?.maximum
-              ? Number(offer.maximum)
-              : undefined,
-        },
-        amountKind ? undefined : "one"
-      )
-      return (
-        <div className={s.preview}>
-          {w("preview")}
-          <p>
-            {w("discount")} · {money(result?.discount ?? 0)} · {w("net")} ·{" "}
-            {money(result?.net ?? 24000)}
-          </p>
-        </div>
-      )
-    } catch {
-      return null
-    }
-  }
-  return (
-    <form
-      data-edit="reward"
-      onChange={(e) =>
-        setDraft(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>)
-      }
-      onSubmit={(e) => {
-        const b = values(e)
-        view.save(
-          {
-            action: "reward",
-            definition: offer?.definition,
-            names: localized(b, "name"),
-            description: localized(b, "description"),
-            kind,
-            value: b.value,
-            enabled: !!b.enabled,
-            extras: !!b.extras,
-            target: b.target,
-            minimum: b.minimum,
-            maximum: b.maximum,
-            days: b.days,
-          },
-          b["name" + l] + " · " + w(kind as Word)
-        )
-      }}
-    >
-      <h3>{w("draft")}</h3>
-      <Translations l={l} prefix="name" label="name" defaults={offer?.labels} />
-      <Translations
-        l={l}
-        prefix="description"
-        label="description"
-        defaults={offer?.labels?.description}
-      />
-      <div className={s.grid}>
-        <label>
-          {w("kind")}
-          <select name="kind" required value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="">{w("choose")}</option>
-            {(["percent", "fixed", "dish", "category", "choice"] as const).map((k) => (
-              <option key={k} value={k}>
-                {w(k)}
-              </option>
-            ))}
-          </select>
-        </label>
-        {amountKind && (
-          <Input
-            key={kind}
-            label={w(kind === "fixed" ? "fixed" : "rate")}
-            name="value"
-            value={offer?.kind === kind ? initialValue : undefined}
-          />
-        )}
-        {(kind === "dish" || kind === "category") && (
-          <>
-            <label>
-              {w("filterItems")}
-              <input type="search" value={filter} onChange={(e) => search(e.target.value)} />
-            </label>
-            <label>
-              {w(kind)}
-              <select
-                name="target"
-                key={kind}
-                required
-                defaultValue={offer?.retired ? "" : (offer?.target ?? "")}
-              >
-                <option value="">{w("choose")}</option>
-                {items
-                  .filter((i) => i.name[l].toLowerCase().includes(filter.toLowerCase()))
-                  .map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.name[l]} {"price" in i ? money(Number(i.price)) : ""}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          </>
-        )}
-        <Input label={w("days")} integer name="days" value={offer?.days} />
-        <Input label={w("minimum")} name="minimum" value={major(offer?.minimum ?? "0")} />
-        <Input label={w("maximum")} name="maximum" optional value={major(offer?.maximum)} />
-        {kind && !amountKind && (
-          <label>
-            <input type="checkbox" name="extras" defaultChecked={offer?.extras} />
-            {w("extras")}
-          </label>
-        )}
-        <label>
-          <input type="checkbox" name="enabled" defaultChecked={offer?.enabled ?? true} />
-          {w("enabled")}
-        </label>
-      </div>
-      {preview()}
-      <p>{w("issued")}</p>
-      <Button type="submit">{w("publish")}</Button>
-    </form>
   )
 }
 function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday" | "override" }) {
@@ -543,10 +383,9 @@ function Tiers({ view }: { view: View }) {
   )
 }
 export function Editors(view: View) {
-  const { data, query, go, save } = view
+  const { data, query, save } = view
   const { w, l, saved, date, money } = useDisplay(data)
   const [reviewedGift, setReviewedGift] = useState<string>()
-  const [edit, setEdit] = useState("")
   switch (query.section) {
     case "settings":
       return (
@@ -646,61 +485,7 @@ export function Editors(view: View) {
         </>
       )
     case "rewards":
-      return (
-        <>
-          <div className={s.actions}>
-            <Button
-              onClick={() => {
-                if (edit !== "new" && view.switchEditor()) setEdit("new")
-              }}
-            >
-              {w("add")}
-            </Button>
-            <Button variant="outline" onClick={() => go({ section: "history" })}>
-              {w("history")}
-            </Button>
-          </div>
-          {!data.offers.some(v => v.latest) && !edit && <p>{w("firstReward")}</p>}
-          {edit === "new" && <RewardEditor view={view} />}
-          {data.offers
-            .filter((v) => v.latest)
-            .map((v) => (
-              <article key={v.id}>
-                <strong>
-                  {v.labels?.[l]} · {w(v.kind as Word)}
-                </strong>
-                <p>
-                  {w(v.retired ? "target" : v.enabled ? "enabled" : "off")} · {w("days")} {v.days}
-                </p>
-                <div className={s.actions}>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      if (edit !== v.id && view.switchEditor()) setEdit(v.id)
-                    }}
-                  >
-                    {w("edit")}
-                  </Button>
-                  {v.enabled && (
-                    <Button
-                      variant="ghost"
-                      onClick={() =>
-                        save(
-                          { action: "availability", definition: v.definition, enabled: false },
-                          w("issued")
-                        )
-                      }
-                    >
-                      {w("withdraw")}
-                    </Button>
-                  )}
-                </div>
-                {edit === v.id && <RewardEditor view={view} offer={v} />}
-              </article>
-            ))}
-          <Terms view={view} mode="birthday" />
-        </>
-      )
+      return <Library view={view} birthday={<Terms view={view} mode="birthday" />} />
     default:
       return null
   }

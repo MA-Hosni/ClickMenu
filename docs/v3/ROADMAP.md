@@ -1,5 +1,14 @@
 # V3 delivery roadmap
 
+## UX-03B | Approved sequence
+
+- **B1** covers reusable rewards, the guided editor, wallet preview, usage and issuance history. Keep existing birthday, stamp, campaign and manual gift workflows.
+- **B2** will address configurable points and milestones, retroactive eligibility and stamp configuration.
+- **B3** will address level management, member protections and card appearance.
+- **C** retains CRM, birthdays, gifting and campaign redesign. **D** retains final cross-workspace acceptance.
+
+See [owner decisions](DECISIONS.md). Only B1 is in this delivery.
+
 See [confirmed merge history and release gates](RELEASE_READINESS.md). Original estimates and acceptance plans below are historical.
 
 **Revised estimate 25–40 focused engineer-days** versus the original 26–40. Direct cashier redemption and shared components reduce integration work. Premium design and real Gmail validation absorb much of that saving. The estimates include automated tests, localization and review, excluding provider waits and owner availability. Seven days remains the commercial target. No additional contributors are assumed. A solo seven-day delivery of all gates is not credible.

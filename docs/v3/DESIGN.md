@@ -1,5 +1,15 @@
 # ClickMenu Club | Customer experience and visual acceptance
 
+## UX-03B1 | Rewards
+
+Open Club → Rewards. [Library](../../components/admin/club/rewards/Library.tsx) lists the latest terms per definition, groups actual program references and counts grants across all versions. Archived rewards remain searchable. Details link to issuance history. Global birthday controls remain below the library.
+
+[Creator](../../components/admin/club/rewards/Creator.tsx) keeps a local draft. Presets and duplicates require explicit creation. All three names are mandatory. Changing type clears value, target and conditions. Use saved menu items only. A minimum on a dish applies to one eligible unit. [Preview](../../components/admin/club/rewards/Preview.tsx) follows the selected language and uses the checkout quote for a sample bill or the first matching menu item without extras. It invents no expiry date or member.
+
+Editing publishes a new immutable version. Earlier gifts, selections and policy bindings keep their terms. Re-select and publish the new terms in each relevant program. Archive disables new selections and can interrupt unissued benefits. Started cards keep their promises. Restore explicitly publishes a new version after target validation and enables the definition. Existing linked programs may resume their original awards. Skipped deliveries are not replayed.
+
+[Issuance history](../../components/admin/club/rewards/History.tsx) filters by customer name, definition, source, state and restaurant-local issue date in private requests. Pages contain 20 rows. A restoration event is shown alongside current state, including a later redemption. Member-specific replacement remains in the customer profile. See [test matrix](TEST_MATRIX.md).
+
 ## UX-03A | Club administration
 
 [Workspace](../../components/admin/club/Workspace.tsx) fills the admin shell within its existing gutters. Keep six labeled sections in order — Overview, Customers, Loyalty, Rewards, Campaigns and Settings. Use the selected button state, icon and text together. Wrap to three or two columns as available space shrinks. Only the section goes into history. Preserve unrelated URL parameters, guard unsaved work and keep member, search and draft data private. Bare or unknown routes retain Settings for direct invitation access.
