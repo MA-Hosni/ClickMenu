@@ -52,7 +52,7 @@ An accepted order protects its selection through expiry and logout. A cashier ma
 
 ## M06 operating boundaries
 
-D9 keeps six destinations under Club. Settings remains the entry point for existing QR links. Customer profiles own personal overrides, audited civil-date corrections, individual gifts and the replacement of an unusable retired gift. Rewards owns definitions, the global birthday window and issuance history. Loyalty owns stamp qualification and tier schedules. D5 allows setting a new rank's initial percentage. Changing an existing rate still needs an owner decision. D6 compensates financial reversals through the existing ledger. No independent manual spend, stamp balance or rank edit is defined.
+D9 keeps six destinations under Club. Settings remains the entry point for existing QR links. Customer profiles own personal overrides, audited civil-date corrections, individual gifts and the replacement of an unusable retired gift. Rewards owns definitions, the global birthday window and issuance history. Loyalty owns stamp qualification and tier schedules. D5 allows setting a new rank's initial percentage. Changes to existing rates are approved for UX-03B3 under the [member protections](DECISIONS.md) and remain unavailable in B1. D6 compensates financial reversals through the existing ledger. No independent manual spend, stamp balance or rank edit is defined.
 
 ## M07 delivery boundary
 

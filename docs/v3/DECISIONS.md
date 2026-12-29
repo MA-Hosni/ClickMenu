@@ -1,10 +1,21 @@
 # V3 decision record | Final owner amendments
 
+## UX-03B | Owner decisions
+
+1. UX-03B2 will default to 250 welcome points and five points per eligible TND. A member earns each milestone automatically once. Start with 5 TND at 500 and 10 TND at 1,000, valid for 30 restaurant-local calendar days. Allow additional milestones. Preserve balances and apply welcome changes only to new registrations.
+2. Before publishing a new milestone, show how many existing members qualify and let the owner choose retroactive eligibility.
+3. Start stamp cards at ten stamps. Allow earning without a prize, preserve completed pending cards and fulfill them when an applicable prize is published. Support all five reward types and honor started cards.
+4. UX-03B3 will allow renaming, adding and archiving eligible levels, editing thresholds and percentages and sorting automatically by threshold. Keep a mandatory starting level. Protect earned discounts and ranks against reductions and higher thresholds. Grant applicable increases and promote newly eligible members at lower thresholds.
+5. UX-03B3 will offer curated card finishes and custom colors.
+6. UX-03B1 delivers one reusable reward library. Preserve terms on issued gifts.
+7. Keep one benefit per bill. Future recommendations should surface the most valuable eligible benefit while retaining customer and cashier choice.
+8. Preview locally and require explicit publication. Explain the consequences before consequential actions.
+
 D1–D9 supersede the first M00 proposals. [Requirements](REQUIREMENTS.md) define the product. The owner approves the modular application, feature boundaries, existing order authority, additive migrations, immutable snapshots, discounted settlement, append-only loyalty accounting and transaction/replay design in principle. Tables, routes, motion parameters and tuning in the engineering documents remain implementation choices subject to repository constraints.
 
-## Initial completion offer
+## Historical initial completion offer
 
-The restaurant may run membership, association, spending and permanent tier discounts indefinitely without stamps. Enabling association requires separate explicit approval. Each stamp offer needs an explicit goal, reward and validity. Ten stamps, 30 local dates, voucher amounts and the 100% tier fixture are synthetic acceptance data. D5 percentage editing remains undecided. Full configuration UI belongs to M06.
+The restaurant may run membership, association, spending and permanent tier discounts indefinitely without stamps. Enabling association requires separate explicit approval. Each stamp offer needs an explicit goal, reward and validity. Ten stamps, 30 local dates, voucher amounts and the 100% tier fixture are synthetic acceptance data. The later UX-03B decisions above supersede the original deferral of percentage editing and the initial prize requirement.
 
 ## Binding decisions
 

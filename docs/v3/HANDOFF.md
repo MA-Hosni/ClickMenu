@@ -1,6 +1,18 @@
-# Start here | ClickMenu UX-03A
+# Start here | ClickMenu UX-03B1
 
-## Club administration | Owner review pending
+## Reward library | Owner review pending
+
+Base `54d65d9` includes #109. Review `/admin/club?section=rewards`. See [design](DESIGN.md), [owner decisions](DECISIONS.md), [roadmap](ROADMAP.md) and [test commands](TEST_MATRIX.md). Existing staff commands publish immutable versions. Restoring publishes a fresh version and enables the definition, which can allow existing programs to issue their original terms again. No migration or customer UI change.
+
+The isolated 5 TND staff voucher journey preserved a single grant across a lost acknowledgement. Checkout reconciled 23.200 gross to 18.200 tender. A fixture reversal restored the grant in history. The six reference settlements, campaign recovery, capped extras and PostgreSQL grant matrix passed. The interactive CLI requires Linux and was skipped on Windows.
+
+Final application checks passed TypeScript, ESLint, 742 unit tests, production build, schema rehearsal including drift, administration, campaigns, analytics, workspace, reward library and the voucher journey. The isolated checkout suite passed 549/549 on unchanged checkout paths. Earlier unchanged-path evidence includes customer Club, security, health, smoke and settlement scenarios. A second-round tea sign-in timed out once and passed on unchanged retry. Cause unconfirmed. Clean locked installs preserved the lockfile. Production dependency audit found no vulnerabilities.
+
+Review `ClickMenu-UX03B1-review.zip` on the owner's desktop. It contains 67 screenshots, 11 playback and seek checked clips and a guide. Synthetic data only. Chrome emulation covered ten widths, French, English, Arabic RTL, both themes, reduced motion, a constrained height and 150% CSS zoom. Screen readers, native zoom, physical keyboards and restaurant acceptance remain unverified.
+
+Next, the owner reviews the draft and requests Stage 2 for the published revision. Keep GitLab suspended. No automatic merge. Leave configurable points, stamp configuration and protected level changes for B2 and B3.
+
+## Previous delivery | UX-03A merged in #109
 
 Based on GitHub main `62d3e0b` after #108. Open `/admin/club?section=overview` for the report or `/admin/club` for Settings. At 1920px the expanded workspace measured 1622px, previously 1024px. See [design](DESIGN.md), [reporting](REPORTING.md) and [regressions](TEST_MATRIX.md). The only reporting payload addition is the local publication date. Customer UX, commercial rules, migrations and hosted data are unchanged.
 
@@ -8,7 +20,7 @@ Local checks passed on the feature sources. TypeScript, ESLint, 740 unit tests, 
 
 Desktop archive `ClickMenu-UX03A-review.zip` contains 53 screens and seven playback-checked recordings. Reviewed 320–1920px, English, French, Arabic RTL, both themes and keyboard states. Print media and clipboard are simulated. Physical scans, printing, assistive technology and restaurant acceptance remain open.
 
-Next, the owner reviews the draft and archive and requests remote validation. Keep GitLab suspended. Reserve points, stamps, tiers, rewards and previews for UX-03B. Reserve CRM, birthday settings, gifts and campaigns for UX-03C. UX-03D covers final cross-workspace acceptance.
+The owner merged this phase. Subsequent scope follows the updated roadmap.
 
 ## Previous delivery | UX-02
 
