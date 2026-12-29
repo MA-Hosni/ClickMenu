@@ -1,5 +1,7 @@
 # Club Overview | R14
 
+Campaign summaries include `publishedOn`, the calendar date of the existing publication cutoff in the report timezone. Omit the internal ID and raw cutoff. Filtering, ordering, eight-row pages and attribution remain unchanged.
+
 Open Club → Overview as the administrator. Use the interval and restaurant timezone printed above the figures when comparing reports. The restaurant may have sales without members. Member association alone establishes no incremental revenue.
 
 ## Reading the report

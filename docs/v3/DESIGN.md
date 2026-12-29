@@ -1,5 +1,15 @@
 # ClickMenu Club | Customer experience and visual acceptance
 
+## UX-03A | Club administration
+
+[Workspace](../../components/admin/club/Workspace.tsx) fills the admin shell within its existing gutters. Keep six labeled sections in order — Overview, Customers, Loyalty, Rewards, Campaigns and Settings. Use the selected button state, icon and text together. Wrap to three or two columns as available space shrinks. Only the section goes into history. Preserve unrelated URL parameters, guard unsaved work and keep member, search and draft data private. Bare or unknown routes retain Settings for direct invitation access.
+
+[Overview](../../components/admin/club/Overview.tsx) leads with the restaurant period, member collections, new members, paying members and average per positive linked visit. Show absolute changes only for the first two when comparable. Keep current tier shares and 30-day activity distinct from period totals. Use [report definitions](REPORTING.md) for money, cohort rates and reversals. Offer the QR and loyalty setup first when empty, with guest finances still accessible. Explain the first payment separately. Never substitute zero for failed data or an undefined ratio.
+
+Use shared buttons, restrained semantic surfaces, aligned numeric values and labeled sections. Metric pairs a value with optional context and prior value. Keep chart values accessible by keyboard and table. Respect the interface locale, logical direction, visible focus and reduced motion. Reflow detail grids with available width, including when the sidebar collapses.
+
+[Settings](../../components/admin/club/ClubSettings.tsx) groups the existing Club name editor with the saved membership address and invitation. Use one destination for opening, copying, SVG download and print. Missing configuration leads to the restaurant profile. Keep draft, conflict and uncertain-save safeguards. Preserve the black-on-white QR and its quiet zone in both themes.
+
 R16 is a commercial release gate beginning in M02. The owner requires a premium restaurant card, a coherent public and personal experience, accessibility and visual verification. The following reference evidence informs original implementation choices. Exact dimensions, motion timings and composition are engineering recommendations to validate in-browser.
 
 ## M02-B counter invitation
