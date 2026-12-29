@@ -113,6 +113,58 @@ END $$;
 
 
 --> statement-breakpoint
+CREATE OR REPLACE FUNCTION compensate_payment() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+ s visit_settlements%ROWTYPE; e loyalty_entries%ROWTYPE; r issued_rewards%ROWTYPE;
+ correction text:=gen_random_uuid(); balance numeric; adjustment text;
+BEGIN
+ SELECT * INTO s FROM visit_settlements WHERE payment_id=NEW.payment_id;
+ IF s.member_id IS NULL THEN RETURN NULL; END IF;
+ PERFORM id FROM members WHERE id=s.member_id FOR NO KEY UPDATE;
+ -- Match earn_visit's member-then-settings order. First-prize publication
+ -- must see this reversal or finish granting before we inspect the card.
+ PERFORM id FROM club_settings WHERE id=1 FOR SHARE;
+ SELECT * INTO STRICT e FROM loyalty_entries WHERE visit_id=s.visit_id AND original IS NULL;
+ IF NEW.created_at<s.created_at THEN RAISE EXCEPTION 'invalid reversal date' USING ERRCODE='23514'; END IF;
+ INSERT INTO loyalty_entries(id,created_at,visit_id,member_id,policy,local_date,spend,stamps,card,reversal,original,day_count)
+   VALUES (correction,NEW.created_at,e.visit_id,e.member_id,e.policy,e.local_date,-e.spend,-e.stamps,e.card,NEW.id,e.id,
+     (SELECT sum(stamps)-e.stamps FROM loyalty_entries WHERE member_id=e.member_id AND local_date=e.local_date));
+ SELECT sum(spend) INTO balance FROM loyalty_entries WHERE member_id=e.member_id;
+ INSERT INTO tier_events(id,created_at,member_id,entry,tier,revoked)
+   SELECT gen_random_uuid(),NEW.created_at,e.member_id,correction,q.tier,q.id
+   FROM tier_events q JOIN tier_versions t ON q.tier=t.id
+   WHERE q.member_id=e.member_id AND q.revoked IS NULL AND t.threshold>balance
+     AND NOT EXISTS (SELECT FROM tier_events x WHERE x.revoked=q.id);
+ UPDATE mail_jobs SET status='failed',failure='interrupted',attempts=1,updated_at=NEW.created_at
+   WHERE status='queued' AND purpose='tier' AND id IN
+   (SELECT q.entry FROM tier_events x JOIN tier_events q ON q.id=x.revoked WHERE x.entry=correction);
+ SELECT * INTO r FROM issued_rewards WHERE member_id=e.member_id AND card=e.card AND live_award(id)<>'void'
+   ORDER BY generation DESC LIMIT 1 FOR UPDATE;
+ IF FOUND THEN
+   adjustment:=CASE WHEN live_award(r.id)='spent' THEN 'deficit' ELSE 'void' END;
+   INSERT INTO reward_events(id,created_at,award,visit_id,action) VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
+   UPDATE mail_jobs SET status='failed',failure='interrupted',attempts=1,updated_at=NEW.created_at
+     WHERE id=r.id AND status='queued' AND purpose='stamp';
+ END IF;
+ IF s.award IS NOT NULL THEN
+   SELECT * INTO STRICT r FROM issued_rewards WHERE id=s.award FOR UPDATE;
+   IF r.origin<>'stamp' THEN
+     adjustment:=CASE WHEN NEW.created_at<r.expires_at THEN 'restore' ELSE 'expired' END;
+   ELSE
+   -- The grant identifies its original card and frozen policy. Historical
+   -- deficits may already have been repaid, including on a later schedule.
+   SELECT CASE WHEN (SELECT sum(stamps) FROM loyalty_entries
+       WHERE member_id=r.member_id AND card=r.card) < p.goal THEN 'void'
+     WHEN NEW.created_at<r.expires_at THEN 'restore' ELSE 'expired' END
+     INTO STRICT adjustment FROM loyalty_entries origin JOIN loyalty_policies p ON p.id=origin.policy
+     WHERE origin.visit_id=r.visit_id AND origin.original IS NULL;
+   END IF;
+   INSERT INTO reward_events(id,created_at,award,visit_id,action) VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
+ END IF;
+ RETURN NULL;
+END $$;
+
+--> statement-breakpoint
 -- A promise row binds a previously unspecified prize exactly once, without mutating card history.
 CREATE FUNCTION fulfill_stamp_promises() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE terms text; tz text; instant timestamptz:=clock_timestamp(); moment bigint:=floor(extract(epoch FROM instant)*1000);

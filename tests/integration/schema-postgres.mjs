@@ -430,6 +430,10 @@ try {
     await admin.query("CREATE DATABASE birthday_test TEMPLATE template0");
     await checkLoyalty(connection("birthday_test"));
     await checkLoyalty(connection("optional_test"));
+    await admin.query("CREATE DATABASE publish_first TEMPLATE template0");
+    await checkLoyalty(connection("publish_first"));
+    await admin.query("CREATE DATABASE reverse_first TEMPLATE template0");
+    await checkLoyalty(connection("reverse_first"));
     await checkLoyalty(connection("loyalty_test"));
     for (const database of ["first_run", "second_run", "incompatible", "upgrade"]) {
       await admin.query("CREATE DATABASE " + database + " TEMPLATE template0");

@@ -259,6 +259,8 @@ export async function checkLoyalty(config, prefix) {
       return
     }
     await migrate(db, { migrationsFolder:"./drizzle", migrationsSchema:"public" })
+    if (config.database==="publish_first" || config.database==="reverse_first")
+      return await raceFirstPrize(pool, config.database==="publish_first")
     if (config.database==="birthday_test") return await checkBirthday(pool)
     if (config.database==="optional_test") {
       await starterBenefits(pool)
@@ -589,4 +591,52 @@ async function starterBenefits(pool) {
     await client.query("ROLLBACK")
     client.release()
   }
+}
+
+// Each ordering starts with a fresh database and exactly one completed, unpriced card.
+async function raceFirstPrize(pool, publishFirst) {
+  await pool.query(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+    VALUES ('m',1,'m@test','m@test','Fixture','123','2000-01-01','en','ABCDEFGH',1);
+    INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES ('prize','prize',1,'fixed',7000,7);
+    INSERT INTO loyalty_policies(id,reward,goal) VALUES ('chosen','prize',3);
+    INSERT INTO tier_versions(id,policy,rank,threshold,bps)
+      SELECT id||'chosen','chosen',rank,threshold,bps FROM tier_versions WHERE policy='initial'`)
+  for (let day=1;day<=10;day++)
+    await pool.query(sale("day"+day,1,"2027-01-"+String(day).padStart(2,"0")))
+  const snapshot = async () => (await pool.query(`SELECT
+    (SELECT sum(stamps)::int FROM loyalty_entries WHERE member_id='m' AND card=1) AS stamps,
+    (SELECT array_agg(live_award(id) ORDER BY generation) FROM issued_rewards
+      WHERE member_id='m' AND card=1) AS awards`)).rows[0]
+  assert.deepEqual(await snapshot(), {stamps:10, awards:null})
+
+  const publish = "UPDATE club_settings SET policy='chosen',revision=revision+1 WHERE id=1"
+  const reverse = `INSERT INTO payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
+    SELECT id,id,greatest(created_at+1,(extract(epoch from clock_timestamp())*1000)::bigint),
+      device_id,'undo',amount_millimes,'fixture' FROM payments WHERE id='day10'`
+  const first = await pool.connect()
+  let waiting, committed = false
+  try {
+    await first.query("BEGIN")
+    await first.query(publishFirst ? publish : reverse)
+    const second = await pool.connect()
+    // Observe rejection immediately even if the assertion fails before cleanup.
+    waiting = second.query(publishFirst ? reverse : publish)
+      .then(() => null, error => error).finally(() => second.release())
+    const deadline = Date.now()+5000
+    while (!(await first.query("SELECT pg_backend_pid()=ANY(pg_blocking_pids($1)) AS blocked",
+      [second.processID])).rows[0].blocked) {
+      assert.ok(Date.now()<deadline, "second transaction must wait for first-prize reconciliation")
+    }
+    await first.query("COMMIT")
+    committed = true
+    const failure = await waiting
+    if (failure) throw failure
+  } finally {
+    try { if (!committed) await first.query("ROLLBACK") } finally { first.release() }
+    await waiting
+  }
+  assert.deepEqual(await snapshot(), {stamps:9, awards:publishFirst ? ["void"] : null})
+  await pool.query(sale("refill",1,"2027-01-12"))
+  assert.deepEqual(await snapshot(), {stamps:10, awards:publishFirst ? ["void","available"] : ["available"]})
+  console.log("PASS first stamp prize versus reversal", publishFirst ? "publication first" : "reversal first")
 }

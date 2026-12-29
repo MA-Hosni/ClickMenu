@@ -68,6 +68,12 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
     await face.scrollIntoViewIfNeeded()
     await shot(customer,"card-"+name)
   }
+  // Check the fresh installation before explicitly choosing the no-stamps policy.
+  await customer.context().addCookies([{name:"clickmenu-language",value:"en",url:baseURL}])
+  await go(customer,"/club")
+  await expect(customer.getByRole("heading",{name:"Stamp card",exact:true})).toBeVisible()
+  await expect(customer.getByText("0 / 10",{exact:true})).toBeVisible()
+  await pool.query("UPDATE club_settings SET policy='initial',revision=revision+1 WHERE id=1")
   if (tierOnly) {
     await card("ivory","Member","en",390,"member")
     await customer.route("**/api/club/session",async route=>{

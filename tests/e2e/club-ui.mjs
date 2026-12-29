@@ -94,6 +94,8 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await expect(desktop.locator("h1")).toHaveText("Eat well. Get rewarded.")
   await expect(desktop.getByText("What you get, and when")).toBeVisible()
   await expect(desktop.locator("main")).toContainText("5 TND voucher at 500 points")
+  await expect(desktop.locator("main")).toContainText("A payment reversal can lower it")
+  await expect(desktop.locator("main")).not.toContainText("Everything in")
   if (dir) {
     // Sample the actual CSS fan at a known point even on a slow dev server.
     await desktop.locator("[data-material]").evaluateAll((cards) => {
@@ -158,6 +160,12 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await matrix(landing, "hero")
   for (const lang of languages) {
     await landing.locator("header select").selectOption(lang)
+    if (lang === "fr") {
+      await expect(landing.locator("main")).toContainText("0,001 TND")
+      await expect(landing.locator("main")).toContainText("150,000 TND")
+      await expect(landing.locator("main")).toContainText("L’annulation d’un paiement")
+    }
+    if (lang === "ar") await expect(landing.locator("main")).toContainText("إلغاء دفعة")
     await landing.locator('a[href="#join"]').first().click()
     const modal = landing.locator("dialog[open]")
     await expect(modal.locator("input")).toHaveCount(4)
