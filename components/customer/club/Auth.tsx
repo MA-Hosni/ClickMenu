@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { X } from "lucide-react"
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { Input } from "@/components/ui/input"
 import { club } from "@/features/storefront/i18n/club"
 import type { Language } from "@/lib/types"
@@ -66,7 +66,8 @@ export default function Auth({
     )
     setError(null)
   }
-  useEffect(() => {
+  // Close before DOM removal so the browser can restore the invoking link.
+  useLayoutEffect(() => {
     const el = dialog.current!
     el.showModal()
     return () => el.close()

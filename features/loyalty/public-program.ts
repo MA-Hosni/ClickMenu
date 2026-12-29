@@ -13,14 +13,32 @@ export type PublishedTerms = {
   kind: string | null
   value: string | null
   days: number | null
+  maximum: string | null
+  redemption: string | null
+  extras: boolean | null
 }
 
 export function publicProgram(terms: PublishedTerms) {
   const { brand, levels, goal, enabled, kind, value, names, daily, minimum, days } = terms
   const maxBps = levels.reduce((max, level) => Math.max(max, level.bps), 0)
-  const stamps = goal && enabled
-    ? { goal, kind, names, value: Number(value), daily, minimum: Number(minimum), days }
-    : null
+  // Only an unassigned prize may use the starter headline.
+  const identified =
+    (kind !== "dish" && kind !== "category") || (names?.en?.trim() && names.fr?.trim() && names.ar?.trim())
+  const stamps =
+    goal && enabled && identified
+      ? {
+          goal,
+          kind,
+          names,
+          value: Number(value),
+          daily,
+          minimum: Number(minimum),
+          days,
+          maximum: Number(terms.maximum || 0),
+          redemption: Number(terms.redemption || 0),
+          extras: terms.extras,
+        }
+      : null
   return { brand, levels, maxBps, stamps }
 }
 export type PublicProgram = ReturnType<typeof publicProgram>

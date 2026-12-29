@@ -11,14 +11,14 @@ import type { Language } from "@/lib/types"
 import RestaurantBrand from "../restaurant/RestaurantBrand"
 import { useDeadline } from "./useDeadline"
 import Auth, { type Draft } from "./Auth"
-import Levels from "./Levels"
+import Levels, { stampHeadline } from "./Levels"
 import { benefits } from "@/features/storefront/i18n/benefits"
 import type { PublicProgram } from "@/features/loyalty/public-program"
 import Deck from "./Card"
 import { AccountPanel } from "./AccountPanel"
 import { Wallet } from "./Wallet"
 import { MemberSections } from "./Benefits"
-import { formatTndPrice } from "@/lib/money"
+import { formatTndPrice, formatMinorUnits } from "@/lib/money"
 import { request } from "./api"
 import s from "./club.module.css"
 
@@ -190,6 +190,7 @@ export default function Club({
   const [language, choose] = useLocale("storefront")
   const t = club[language]
   const b = benefits[language]
+  const stamps = program?.stamps
   const [session, setSession] = useState<(ClubSession & { alarm: number }) | null | undefined>(checkSession ? undefined : null)
   const member = session && session.member
   const [failure, setFailure] = useState<"unavailable" | "changed" | "uncertain" | "pending" | "limited" | null>(null)
@@ -402,7 +403,7 @@ export default function Club({
           }
         }}
       >
-        {t.login}
+        {b.login}
       </a>
     </div>
   )
@@ -474,16 +475,66 @@ export default function Club({
               <h1>{program ? b.headline : t.title}</h1>
               <Deck name={program?.brand || name} language={language} />
               <div className={s.tools}>
-                <p>{program ? program.maxBps ? <>{b.intro} <bdi>{program.maxBps/100}%</bdi> {b.off}</> : b.earn : t.intro}</p>
+                <p>{program ? b.intro : t.intro}</p>
                 {actions}
-                <small>{t.note}</small>
+                {program && <small>{b.bonus}</small>}
+                <small>{b.code}</small>
               </div>
             </div>
             {program && <Levels program={program} name={program.brand || name} language={language} />}
             <section className={s.section}>
               <h2>{t.faq}</h2>
               <div>
-                {program && <details><summary>{b.question}</summary><p>{b.answer}</p></details>}
+                {program && (
+                  <>
+                    {b.faq.map(([q, a]) => (
+                      <details key={q}>
+                        <summary>{q}</summary>
+                        <p>{a}</p>
+                      </details>
+                    ))}
+                    <details>
+                      <summary>{b.question}</summary>
+                      <p>{b.answer}</p>
+                    </details>
+                    {stamps && (
+                      <>
+                        <details>
+                          <summary>{b.stampQuestion}</summary>
+                          <p>{b.rule(formatMinorUnits(stamps.minimum, language), stamps.daily)}</p>
+                        </details>
+                        <details id="stamp-terms">
+                          <summary>{b.prizeQuestion}</summary>
+                          {stamps.kind && <p>{stampHeadline(stamps, language)}</p>}
+                          <p>{b.frozen}</p>
+                          {stamps.maximum > 0 && (
+                            <p>
+                              {b.cap} · <bdi>{formatTndPrice(stamps.maximum, language)}</bdi>{" "}
+                              {stamps.names?.[language]}
+                            </p>
+                          )}
+                          {stamps.redemption > 0 && (
+                            <p>
+                              {b.min} · <bdi>{formatTndPrice(stamps.redemption, language)}</bdi>
+                            </p>
+                          )}
+                          {stamps.kind &&
+                            ["dish", "category", "choice"].includes(stamps.kind) &&
+                            !stamps.extras && <p>{b.excludes}</p>}
+                          {stamps.days && (
+                            <p>
+                              {b.days} · {stamps.days}
+                            </p>
+                          )}
+                        </details>
+                      </>
+                    )}
+                    <details>
+                      <summary>{b.tierQuestion}</summary>
+                      <p>{b.lead}</p>
+                    </details>
+                  </>
+                )}
                 {t.questions.map(([q, a]) => (
                   <details key={q}>
                     <summary>{q}</summary>
@@ -492,8 +543,9 @@ export default function Club({
                 ))}
               </div>
             </section>
-            <section className={s.section}>
-              <h2>{t.invitation}</h2>
+            <section className={s.closing}>
+              <h2>{program ? b.closing : t.invitation}</h2>
+              {program && <p>{b.invitation}</p>}
               {actions}
             </section>
           </div>
