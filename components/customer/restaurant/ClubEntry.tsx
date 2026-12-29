@@ -1,0 +1,88 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { CircleUserRound } from "lucide-react"
+import type { Language } from "@/lib/types"
+import { request } from "../club/api"
+import { copy } from "@/features/storefront/i18n/copy"
+
+const labels = {
+  en: ["Join the club", "My profile"],
+  fr: ["Rejoindre le Club", "Mon profil"],
+  ar: ["انضم إلى النادي", "ملفي الشخصي"],
+}
+
+export function ClubEntry({ language, table }: { language: Language; table: boolean }) {
+  const [signedIn, setSignedIn] = useState(false)
+  useEffect(() => {
+    // Retain only the status, never display or persist the profile here.
+    let version = 0
+    let alarm: number | undefined
+    const pending = new Set<string>()
+    let channel: BroadcastChannel | undefined
+    try {
+      channel = new BroadcastChannel("cm-club")
+    } catch { /* Fall back to storage and visibility events. */ }
+    function hide() {
+      version++
+      clearTimeout(alarm)
+      setSignedIn(false)
+    }
+    async function refresh() {
+      if (document.hidden) return hide()
+      const id = ++version
+      const result = await request("session", undefined)
+      if (id !== version) return
+      if (!result.ok || !result.data.member) return hide()
+      const { generation, expiresAt, serverTime } = result.data
+      if (pending.has(generation)) return hide()
+      try {
+        if (localStorage.getItem("cm-club-pending-logout") === generation ||
+            localStorage.getItem("cm-club-pending-logout:" + generation)) return hide()
+      } catch { /* The session endpoint remains authoritative. */ }
+      if (!generation || !(expiresAt > serverTime)) return hide()
+      clearTimeout(alarm)
+      setSignedIn(true)
+      alarm = window.setTimeout(hide, Math.min(expiresAt - serverTime, 2147483647))
+    }
+    function resume(event: PageTransitionEvent) {
+      if (event.persisted) void refresh()
+    }
+    function storage(event: StorageEvent) {
+      if (!event.key?.startsWith("cm-club-pending-logout")) return
+      if (event.newValue) hide()
+      else void refresh()
+    }
+    if (channel) channel.onmessage = ({ data }) => {
+      if (typeof data?.logout === "string") {
+        pending.add(data.logout)
+        hide()
+      } else if (data === "refresh") void refresh()
+    }
+    window.addEventListener("storage", storage)
+    window.addEventListener("pagehide", hide)
+    window.addEventListener("pageshow", resume)
+    document.addEventListener("visibilitychange", refresh)
+    void refresh()
+    return () => {
+      version++
+      clearTimeout(alarm)
+      channel?.close()
+      window.removeEventListener("storage", storage)
+      window.removeEventListener("pagehide", hide)
+      window.removeEventListener("pageshow", resume)
+      document.removeEventListener("visibilitychange", refresh)
+    }
+  }, [])
+  const [join, profile] = labels[language]
+  return (
+    <a href={table ? "/club#table" : "/club"} target={table ? "_blank" : undefined}
+      rel="noreferrer" data-club-entry=""
+      className={signedIn
+        ? "inline-grid size-11 place-items-center rounded-full bg-primary-tint text-primary hover:ring-1"
+        : "inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground hover:brightness-110 sm:px-5"}>
+      {signedIn ? <><CircleUserRound aria-hidden size={24} /><span className="sr-only">{profile}</span></> : join}
+      {table && <span className="sr-only">{copy[language].newTab}</span>}
+    </a>
+  )
+}

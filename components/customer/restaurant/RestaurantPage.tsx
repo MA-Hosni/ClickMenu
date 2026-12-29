@@ -100,6 +100,7 @@ export default function RestaurantPage({
     <>
       {dineInMode && <title>{`${storefront.t.menu} · ${restaurantName}`}</title>}
       <RestaurantHeader
+        table={dineInMode}
         restaurantName={restaurantName}
         language={storefront.language}
         itemCount={cartQuantity}
