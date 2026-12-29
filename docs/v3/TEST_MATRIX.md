@@ -1,5 +1,11 @@
 # Acceptance and regression matrix
 
+## UX-03A | Club administration
+
+- Run `npm run test:e2e:club -- --workspace` for usable desktop width, section URL, invalid dates, empty setup, reload and guarded Back/Forward. Set `CLUB_WORKSPACE_DIR` to a new private directory outside Git for the optional disposable fixture, campaign pagination, ten widths, screenshots and video.
+- Run `npm run test:e2e:club -- --administration` and repeat with `--campaigns --analytics` for editor access, sessions, report controls, resilience and localized data. Use `npm run test:integration:schema` for financial reconciliation and campaign dates.
+- Run `npm run test:e2e:club` with `CLUB_QR_REVIEW_DIR` outside Git. Pass that directory to [the decoder](../../tests/e2e/decode-club-qr.py). Check saved destinations, delayed copies, retry paths and print separately from physical scanning. See [handoff](HANDOFF.md) for remaining acceptance.
+
 ## M09-C3
 
 See [release evidence](RELEASE_READINESS.md#21-verification-and-decision). Run `npm run test:e2e:club` for A5 own name and phone edits, immutable fields and stale revision. Add `-- --administration --campaigns --analytics` for account isolation. Use `npm run test:e2e:visit -- --member=automatic` for closed purchase history. Keep schema and credential-free build environments separate. See [account unit checks](../../tests/features/members/account.test.mjs).

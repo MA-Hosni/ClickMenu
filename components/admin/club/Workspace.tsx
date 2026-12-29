@@ -1,5 +1,6 @@
 "use client"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { Award, Gift, LayoutDashboard, Megaphone, Settings2, Users } from "lucide-react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { useAdmin } from "@/features/admin/AdminProvider"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
 import { createDineInIdempotencyKey } from "@/features/storefront/dine-in-order"
@@ -14,7 +15,36 @@ import { Editors } from "./Editors"
 import { Directory, Profile, History } from "./Customers"
 import s from "./workspace.module.css"
 
-const areas: Word[] = ["overview", "customers", "loyalty", "rewards", "campaigns", "settings"]
+const areas = ["overview", "customers", "loyalty", "rewards", "campaigns", "settings"] as const
+type Area = (typeof areas)[number]
+const icons = {
+  overview: LayoutDashboard,
+  customers: Users,
+  loyalty: Award,
+  rewards: Gift,
+  campaigns: Megaphone,
+  settings: Settings2,
+}
+
+function currentSection() {
+  if (typeof window === "undefined") return "settings"
+  const key = new URLSearchParams(window.location.search).get("section")
+  return areas.find((k) => k === key) ?? "settings"
+}
+
+function sectionPosition(): number {
+  // Prefer the browser's index across reloads, with a section counter for older browsers.
+  const navigation = (window as Window & { navigation?: { currentEntry?: { index: number } } })
+    .navigation
+  const index = navigation?.currentEntry?.index ?? window.history.state?.clubPosition
+  return Number.isSafeInteger(index) ? index : 0
+}
+
+function recordSection(section: Area, index: number) {
+  const url = new URL(window.location.href)
+  url.searchParams.set("section", section)
+  window.history.pushState({ clubPosition: index }, "", url)
+}
 export default function Workspace() {
   const { user, loading } = useAdmin()
   return user && !loading ? <ClubAdmin /> : null
@@ -23,21 +53,29 @@ function ClubAdmin() {
   const { uiLanguage, t, saved, reload, dirty: catalogDirty } = useAdmin()
   const w = useMemo(() => dictionary(uiLanguage), [uiLanguage])
   const directory = useRef<Query>({ section: "customers" })
-  const [query, setQuery] = useState<Query>({ section: "settings" })
+  const [query, setQuery] = useState<Query>(() => ({ section: currentSection() }))
   const [data, setData] = useState<ClubData>()
   const [message, setMessage] = useState<Word>()
   const [busy, setBusy] = useState(false)
   const dirty = useRef(new Set<HTMLFormElement>())
   const [unconfirmed, setUnconfirmed] = useState<{ key: string; body: string }>()
+  const position = useRef(0)
   const pending = useRef(false)
   const unresolvedRef = useRef(false)
   const [expired, expire] = useState(false)
   const area = query.member ? "customers" : query.section === "history" ? "rewards" : query.section
   const page = Number(query.page ?? 0)
-  function go(q: Query, force = false) {
+  const selected = areas.find((k) => k === area) ?? "settings"
+  function go(q: Query, force = false, restoring = false) {
     if (!force) {
       if (pending.current || unresolvedRef.current || unconfirmed) return false
       if (dirty.current.size && !window.confirm(w("discard"))) return false
+    }
+    // Only public section names enter history. Member details and search stay in memory.
+    const target = areas.find((k) => k === q.section)
+    if (!restoring && target && target !== selected) {
+      recordSection(target, position.current + 1)
+      position.current += 1
     }
     dirty.current.clear()
     setUnconfirmed(undefined)
@@ -47,6 +85,24 @@ function ClubAdmin() {
     setQuery({ ...q })
     return true
   }
+  const restore = useEffectEvent(() => {
+    if (location.pathname !== "/admin/club") return
+    const section = currentSection()
+    const destination = sectionPosition()
+    if (section !== selected && !go({ section }, false, true)) {
+      // popstate already moved the browser. Undo that traversal without truncating Forward.
+      const delta = position.current - destination
+      if (delta) window.history.go(delta)
+      return
+    }
+    position.current = destination
+  })
+  useEffect(() => {
+    position.current = sectionPosition()
+    const pop = () => restore()
+    window.addEventListener("popstate", pop)
+    return () => window.removeEventListener("popstate", pop)
+  }, [])
   useEffect(() => {
     if (query.section === "overview") return
     const controller = new AbortController()
@@ -90,7 +146,12 @@ function ClubAdmin() {
     }
     function click(e: MouseEvent) {
       if (!(e.target instanceof Element) || !e.target.closest("a[href]")) return
-      if (pending.current || unresolvedRef.current || unconfirmed || (dirty.current.size && !window.confirm(w("discard")))) {
+      if (
+        pending.current ||
+        unresolvedRef.current ||
+        unconfirmed ||
+        (dirty.current.size && !window.confirm(w("discard")))
+      ) {
         e.preventDefault()
         e.stopPropagation()
       }
@@ -142,8 +203,7 @@ function ClubAdmin() {
         return
       }
       if (!r.ok) {
-        if (r.status >= 500 || r.status === 408 || (unconfirmed && r.status === 429))
-          throw Error()
+        if (r.status >= 500 || r.status === 408 || (unconfirmed && r.status === 429)) throw Error()
         setUnconfirmed(undefined)
         if (r.status === 409) setMessage("stale")
         else if (r.status === 413) setMessage("oversized")
@@ -161,7 +221,12 @@ function ClubAdmin() {
       setBusy(false)
     }
   }
-  if (expired) return <Button onClick={() => location.reload()}>{w("retry")}</Button>
+  if (expired)
+    return (
+      <div role="alert">
+        {w("expiredSession")} <Button onClick={() => location.reload()}>{w("retry")}</Button>
+      </div>
+    )
   const links = (keys: Word[], member?: string) => (
     <nav className={s.links}>
       {keys.map((k) => (
@@ -206,10 +271,30 @@ function ClubAdmin() {
             ? data?.people
             : undefined
   return (
-    <section className="mx-auto max-w-5xl">
+    <section className="w-full min-w-0">
       <div className={s.work}>
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">{t.club.title}</h1>
-        {links(areas)}
+        <div className={s.heading}>
+          <h1>{t.club.title}</h1>
+          <p>{w(`${selected}Intro`)}</p>
+        </div>
+        <nav className={s.sections} aria-label={t.club.title}>
+          {areas.map((k) => {
+            const Icon = icons[k]
+            return (
+              <Button
+                key={k}
+                variant="unstyled"
+                aria-current={selected === k ? "page" : undefined}
+                onClick={() =>
+                  go(k === "customers" && query.member ? directory.current : { section: k })
+                }
+              >
+                <Icon size={17} aria-hidden />
+                {w(k)}
+              </Button>
+            )
+          })}
+        </nav>
         {query.member && data && (
           <>
             <h2>
@@ -222,9 +307,15 @@ function ClubAdmin() {
           </>
         )}
         {area === "overview" ? (
-          <Overview language={uiLanguage} expire={expire} />
+          <Overview language={uiLanguage} expire={expire} open={(section) => go({ section })} />
         ) : area === "campaigns" && data ? (
-          <Campaigns data={data} dirty={dirty} pendingRef={pending} unresolvedRef={unresolvedRef} expire={()=>expire(true)} />
+          <Campaigns
+            data={data}
+            dirty={dirty}
+            pendingRef={pending}
+            unresolvedRef={unresolvedRef}
+            expire={() => expire(true)}
+          />
         ) : (
           <>
             {message && (
@@ -234,15 +325,17 @@ function ClubAdmin() {
                   <Button variant="unstyled" onClick={() => void send(unconfirmed)}>
                     {w("replay")}
                   </Button>
-                ) : message !== "saved" && (
-                  <Button
-                    variant="unstyled"
-                    onClick={() => {
-                      if (go(query) && message === "stale" && !catalogDirty) void reload()
-                    }}
-                  >
-                    {w("retry")}
-                  </Button>
+                ) : (
+                  message !== "saved" && (
+                    <Button
+                      variant="unstyled"
+                      onClick={() => {
+                        if (go(query) && message === "stale" && !catalogDirty) void reload()
+                      }}
+                    >
+                      {w("retry")}
+                    </Button>
+                  )
                 )}
               </div>
             )}

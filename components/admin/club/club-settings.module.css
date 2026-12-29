@@ -1,23 +1,22 @@
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(19rem, 44%);
-  align-items: center;
-  gap: clamp(1.5rem, 4vw, 4rem);
-  padding-block: 2rem;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 42%);
+  align-items: start;
+  gap: 1.25rem;
 }
 .preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   min-height: 24rem;
-  padding: clamp(1rem, 2vw, 2rem);
+  padding: clamp(0.75rem, 1.75cqw, 2rem);
   background: var(--admin-paper);
   border-radius: 1rem;
 }
 .sign {
   width: min(100%, 23rem);
   min-width: 0;
-  padding: 8% 6%;
+  padding: 1.75rem 1.35rem;
   text-align: center;
   color: #193c30;
   background: #fcf9f0;
@@ -57,13 +56,13 @@
   margin-top: 0.75rem;
   font-size: 0.8em;
 }
-@media screen and (max-width: 719px) {
+@container (max-width: 41rem) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    padding-block: 1.5rem;
+    gap: 1rem;
   }
   .preview {
-    grid-row: 1;
+    padding: 0.75rem;
   }
 }
 @media print {
@@ -103,4 +102,79 @@
   .sign > bdi:last-child {
     font-size: 10pt;
   }
+}
+
+.settings {
+  container-type: inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tools,
+.missing {
+  padding: clamp(1rem, 2cqw, 2rem);
+  border: 1px solid var(--admin-line);
+  border-radius: 0.875rem;
+  min-width: 0;
+}
+.missing {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
+  background: var(--admin-paper);
+}
+.destination,
+.feedback,
+.feedback a,
+.domain {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.destination {
+  padding: 0.5rem;
+  padding-inline-start: 1rem;
+  border-radius: 0.7rem;
+  background: var(--admin-paper);
+  border: 1px solid var(--admin-line);
+  flex-wrap: wrap;
+}
+.destination button {
+  max-width: 100%;
+  background: var(--admin-surface);
+}
+.feedback {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+}
+.feedback a {
+  font-weight: 600;
+  color: var(--admin-accent);
+  min-height: 44px;
+}
+.feedback a:hover {
+  text-decoration: underline;
+}
+.help {
+  border-top: 1px solid var(--admin-line);
+  padding-top: 1.5rem;
+  margin: 1rem 0;
+  max-width: 65ch;
+}
+.domain {
+  margin-top: 1.25rem;
+  color: var(--admin-muted);
+  align-items: baseline;
+}
+.domain svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 0.15rem;
+}
+.settings :is(button, a):focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 3px;
+}
+.settings button {
+  max-width: 100%;
 }

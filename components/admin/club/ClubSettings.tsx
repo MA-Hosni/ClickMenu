@@ -2,30 +2,31 @@
 
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
-import { Copy, Download, Printer, QrCode } from "lucide-react"
+import { Check, Copy, Download, ExternalLink, Info, Printer, QrCode } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAdmin } from "@/features/admin/AdminProvider"
+import { dictionary } from "@/features/admin/i18n/administration"
 import { membershipUrl } from "@/features/admin/membership-url"
 import { downloadQrSvg, qrSvg } from "@/lib/qr-svg"
 import { CatalogFeedback } from "../layout/AdminPageContent"
 import styles from "./club-settings.module.css"
 
 export default function ClubSettings() {
-  const { user, loading, saved, catalogUnavailable, saveUncertain, saving, conflict, dirty, t } = useAdmin()
+  const { user, loading, saved, catalogUnavailable, saveUncertain, saving, conflict, dirty, t } =
+    useAdmin()
   if (loading || !user) return null
   const copy = t.club
   const { name, publicUrl } = saved.settings
   const url = membershipUrl(publicUrl)
   const blocked = catalogUnavailable || conflict || !!saveUncertain
   return (
-    <section className="mx-auto max-w-5xl">
-
+    <section className={styles.settings}>
       {dirty && <p className="mt-4 text-admin-muted">{t.unsaved}</p>}
       {blocked && <CatalogFeedback restaurant />}
       {saving && <p role="status">{t.saving}</p>}
       {!saving && !blocked && url && <MembershipQr key={url} url={url} name={name} />}
       {!saving && !saveUncertain && (!url || blocked) && (
-        <div className="mt-8 max-w-lg space-y-4">
+        <div className={styles.missing}>
           <QrCode aria-hidden className="text-admin-accent" />
           <h2 className="font-sans text-xl font-semibold">{copy.heading}</h2>
           {!conflict && <p>{copy.missing}</p>}
@@ -43,7 +44,8 @@ export default function ClubSettings() {
 
 // A new destination resets feedback. A submitted clipboard write can still finish.
 function MembershipQr({ url, name }: { url: string; name: string }) {
-  const { t } = useAdmin()
+  const { t, uiLanguage } = useAdmin()
+  const w = dictionary(uiLanguage)
   const copy = t.club
   const [attempt, setAttempt] = useState(0)
   const [svg, setSvg] = useState<string | null>(null)
@@ -84,11 +86,13 @@ function MembershipQr({ url, name }: { url: string; name: string }) {
 
   return (
     <div className={styles.workspace}>
-      <div className="min-w-0">
-        <h2 className="font-sans text-xl font-semibold tracking-tight sm:text-2xl">{copy.heading}</h2>
-        <p className="mt-3 max-w-md text-base leading-relaxed text-admin-muted">{copy.intro}</p>
-        <h3 className="mt-6 mb-2 font-semibold">{copy.link}</h3>
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-admin-line p-2 ps-4">
+      <div className={styles.tools}>
+        <h2 className="font-sans text-xl font-semibold tracking-tight">{copy.heading}</h2>
+        <p className="mt-2 max-w-prose leading-relaxed text-admin-muted">{copy.intro}</p>
+        <h3 id="membership-label" className="mt-6 mb-2 font-semibold">
+          {copy.link}
+        </h3>
+        <div className={styles.destination} role="group" aria-labelledby="membership-label">
           <bdi
             dir="ltr"
             id="membership-url"
@@ -110,13 +114,22 @@ function MembershipQr({ url, name }: { url: string; name: string }) {
               }
             }}
           >
-            <Copy />
+            {feedback === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
             {copy.copy}
           </Button>
         </div>
-        <p role="status" className="min-h-8 pt-1 text-admin-accent">
-          {feedback && copy[feedback]}
-        </p>
+        <div className={styles.feedback}>
+          <a href={url} target="_blank" rel="noopener noreferrer">
+            {w("openClub")} <ExternalLink size={15} aria-hidden />
+          </a>
+          <p
+            role="status"
+            className={feedback && feedback !== "copied" ? "text-admin-error" : "text-admin-accent"}
+          >
+            {feedback && copy[feedback]}
+          </p>
+        </div>
+        <p className={styles.help}>{w("inviteHelp")}</p>
         <div className="flex flex-wrap gap-3">
           <Button
             variant="unstyled"
@@ -145,7 +158,10 @@ function MembershipQr({ url, name }: { url: string; name: string }) {
             {copy.download}
           </Button>
         </div>
-        <p className="mt-4 text-sm text-admin-muted">{copy.domain}</p>
+        <p className={styles.domain}>
+          <Info size={16} aria-hidden />
+          {copy.domain}
+        </p>
       </div>
       <div className={styles.preview}>
         {svg === null ? (

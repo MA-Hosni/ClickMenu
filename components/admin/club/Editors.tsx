@@ -550,11 +550,13 @@ export function Editors(view: View) {
   switch (query.section) {
     case "settings":
       return (
-        <form data-edit="" className={s.grid} onSubmit={(e) => save({ action: "brand", ...values(e) })}>
+        <form data-edit="" className={s.identity} onSubmit={(e) => save({ action: "brand", ...values(e) })}>
+          <div><h2>{w("identity")}</h2><p id="brand-help">{w("identityHelp")}</p></div>
           <label>
             {w("brand")}
             <input
               name="brand"
+              aria-describedby="brand-help"
               maxLength={64}
               defaultValue={data.config.brand ?? ""}
               placeholder={saved.settings.name}
@@ -658,6 +660,7 @@ export function Editors(view: View) {
               {w("history")}
             </Button>
           </div>
+          {!data.offers.some(v => v.latest) && !edit && <p>{w("firstReward")}</p>}
           {edit === "new" && <RewardEditor view={view} />}
           {data.offers
             .filter((v) => v.latest)

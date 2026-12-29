@@ -1,4 +1,16 @@
-# Start here | ClickMenu UX-02
+# Start here | ClickMenu UX-03A
+
+## Club administration | Owner review pending
+
+Based on GitHub main `62d3e0b` after #108. Open `/admin/club?section=overview` for the report or `/admin/club` for Settings. At 1920px the expanded workspace measured 1622px, previously 1024px. See [design](DESIGN.md), [reporting](REPORTING.md) and [regressions](TEST_MATRIX.md). The only reporting payload addition is the local publication date. Customer UX, commercial rules, migrations and hosted data are unchanged.
+
+Local checks passed on the feature sources. TypeScript, ESLint, 740 unit tests, 13 focused security checks, build and production audit (zero known vulnerabilities). Disposable PostgreSQL schema, reporting and Chrome authentication passed. The interactive CLI requires Linux and was skipped on Windows. Club, workspace, administration, campaigns, analytics, 20 focused checkout cases, one health check, five smoke tests and 13 optical QR checks passed.
+
+Desktop archive `ClickMenu-UX03A-review.zip` contains 53 screens and seven playback-checked recordings. Reviewed 320–1920px, English, French, Arabic RTL, both themes and keyboard states. Print media and clipboard are simulated. Physical scans, printing, assistive technology and restaurant acceptance remain open.
+
+Next, the owner reviews the draft and archive and requests remote validation. Keep GitLab suspended. Reserve points, stamps, tiers, rewards and previews for UX-03B. Reserve CRM, birthday settings, gifts and campaigns for UX-03C. UX-03D covers final cross-workspace acceptance.
+
+## Previous delivery | UX-02
 
 ## UX-02 final review | Club dialogs and menu focus
 

@@ -391,6 +391,10 @@ try {
       stage = "commercial acceptance"
       const { commercial } = await import("./commercial.mjs")
       await commercial({ browser, baseURL, pool, table, password })
+    } else if (club && process.argv.includes("--workspace")) {
+      stage = "Club workspace"
+      const { workspace } = await import("./club-workspace.mjs")
+      await workspace(browser, baseURL, pool, password)
     } else if (club && process.argv.includes("--polish")) {
       stage = "Public Club presentation"
       const { clubLanding } = await import("./club-landing.mjs")
@@ -444,7 +448,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:diagnostics|operations|restaurant-load|rehearsal|analytics|campaigns|realtime|club(?:-admin|-landing|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:diagnostics|operations|restaurant-load|rehearsal|analytics|campaigns|realtime|club(?:-admin|-workspace|-landing|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

@@ -67,6 +67,7 @@ export async function membershipQr(browser, base, pool, password, cookie) {
         return el.firstElementChild.outerHTML
       }, expected)
     )
+    if (dir) await svg.scrollIntoViewIfNeeded()
     await shot(page, desktop ? "02-desktop" : "03-mobile")
     if (!desktop) {
       await button(page, "Copy link").evaluate((el) =>
@@ -153,6 +154,7 @@ export async function membershipQr(browser, base, pool, password, cookie) {
   await page.context().addCookies(staff)
   await page.goto(route)
   await expect(page.locator(qr)).toBeVisible()
+  if (dir) await page.locator(qr).scrollIntoViewIfNeeded()
   await shot(page, "04-tablet")
   for (const [lang, label] of [
     ["en", "12-invitation"],
@@ -163,6 +165,7 @@ export async function membershipQr(browser, base, pool, password, cookie) {
     await expect(page.locator("[data-admin-root]")).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr")
     await expect(page.locator("#membership-url")).toHaveAttribute("dir", "ltr")
     await page.evaluate(() => document.fonts.ready)
+    if (dir) await page.locator(qr).scrollIntoViewIfNeeded()
     if (lang !== "en") await shot(page, lang === "fr" ? "05-french" : "06-arabic")
     await page.emulateMedia({ media: "print" })
     await expect(page.locator(qr)).toBeVisible()
@@ -177,6 +180,7 @@ export async function membershipQr(browser, base, pool, password, cookie) {
   await page.locator("header select").selectOption("en")
   await page.emulateMedia({ colorScheme: "dark" })
   await expect(page.locator("html")).toHaveClass(/dark/)
+  if (dir) await page.locator(qr).scrollIntoViewIfNeeded()
   await shot(page, "07-dark")
   await page.emulateMedia({ colorScheme: "light" })
   if (dir) {
