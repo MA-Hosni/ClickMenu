@@ -10386,6 +10386,7 @@ test("Batch D preserves focus across short landscape and sticky reflow", async (
 
 test("Batch D keeps an already focused dish visible when pinning", { tag: "@workflow" }, async ({ isolated }) => {
   const { page, items, rail } = await discovery(isolated, "en", 375, 220, "maximum")
+  const header = page.locator("[data-restaurant-header]")
   const bar = rail.locator("../..")
   const add = items.nth(60).locator("button").last()
   await expect(bar).toHaveCSS("position", "static")
@@ -10394,7 +10395,9 @@ test("Batch D keeps an already focused dish visible when pinning", { tag: "@work
   await expect(add).toBeFocused()
   await expect(add).toBeInViewport({ ratio: 1 })
   await page.setViewportSize({ width: 375, height: 812 })
+  await expect(header).toHaveCSS("position", "sticky")
   await expect(bar).toHaveCSS("position", "sticky")
+  await expect.poll(async () => (await bar.boundingBox()).y >= await header.evaluate(el => el.getBoundingClientRect().bottom)).toBe(true)
   await expect.poll(async () => (await add.boundingBox()).y >= await bar.evaluate(el => el.getBoundingClientRect().bottom)).toBe(true)
   await expect(add).toBeFocused()
   await expect(add).toBeInViewport({ ratio: 1 })

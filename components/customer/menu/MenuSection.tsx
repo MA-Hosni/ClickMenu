@@ -59,7 +59,7 @@ export default function MenuSection({
     const viewport = window.visualViewport;
     const header = document.querySelector<HTMLElement>("[data-restaurant-header]");
     const html = document.documentElement;
-    let pinnedHeight = 0;
+    let previousInset = 0;
     function measure() {
       const height = bar.offsetHeight;
       // Leave room for dishes and the cart on short, zoomed or keyboard-sized screens.
@@ -74,15 +74,17 @@ export default function MenuSection({
       const focused = document.activeElement;
       if (wasPinned && !pin && focused && bar.contains(focused))
         focused.scrollIntoView({ block: "nearest", behavior: "instant" });
-      const previousHeight = pinnedHeight;
-      pinnedHeight = pin ? height : 0;
+      const pinnedHeight = pin ? height : 0;
+      const inset = offset + pinnedHeight;
       section.style.setProperty("--menu-offset", (pinnedHeight + 8) + "px");
-      if (pin && height !== previousHeight && focused && results.current?.contains(focused)) {
+      if (inset > previousInset && focused && results.current?.contains(focused)) {
+        // The dish can be entirely behind the header, above the pinned toolbar.
         const control = focused.getBoundingClientRect();
-        const bounds = bar.getBoundingClientRect();
-        if (control.bottom > bounds.top && control.top < bounds.bottom)
+        const bottom = pin ? bar.getBoundingClientRect().bottom : offset;
+        if (control.bottom > 0 && control.top < bottom)
           focused.scrollIntoView({ block: "start", behavior: "instant" });
       }
+      previousInset = inset;
     }
     const observer = new ResizeObserver(measure);
     if (header) observer.observe(header, { box: "border-box" });
