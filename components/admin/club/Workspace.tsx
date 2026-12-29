@@ -32,10 +32,18 @@ function currentSection() {
   return areas.find((k) => k === key) ?? "settings"
 }
 
-function recordSection(section: Area) {
+function sectionPosition(): number {
+  // Prefer the browser's index across reloads, with a section counter for older browsers.
+  const navigation = (window as Window & { navigation?: { currentEntry?: { index: number } } })
+    .navigation
+  const index = navigation?.currentEntry?.index ?? window.history.state?.clubPosition
+  return Number.isSafeInteger(index) ? index : 0
+}
+
+function recordSection(section: Area, index: number) {
   const url = new URL(window.location.href)
   url.searchParams.set("section", section)
-  window.history.pushState(null, "", url)
+  window.history.pushState({ clubPosition: index }, "", url)
 }
 export default function Workspace() {
   const { user, loading } = useAdmin()
@@ -51,6 +59,7 @@ function ClubAdmin() {
   const [busy, setBusy] = useState(false)
   const dirty = useRef(new Set<HTMLFormElement>())
   const [unconfirmed, setUnconfirmed] = useState<{ key: string; body: string }>()
+  const position = useRef(0)
   const pending = useRef(false)
   const unresolvedRef = useRef(false)
   const [expired, expire] = useState(false)
@@ -64,7 +73,10 @@ function ClubAdmin() {
     }
     // Only public section names enter history. Member details and search stay in memory.
     const target = areas.find((k) => k === q.section)
-    if (!restoring && target && target !== selected) recordSection(target)
+    if (!restoring && target && target !== selected) {
+      recordSection(target, position.current + 1)
+      position.current += 1
+    }
     dirty.current.clear()
     setUnconfirmed(undefined)
     setData(undefined)
@@ -76,9 +88,17 @@ function ClubAdmin() {
   const restore = useEffectEvent(() => {
     if (location.pathname !== "/admin/club") return
     const section = currentSection()
-    if (section !== selected && !go({ section }, false, true)) recordSection(selected)
+    const destination = sectionPosition()
+    if (section !== selected && !go({ section }, false, true)) {
+      // popstate already moved the browser. Undo that traversal without truncating Forward.
+      const delta = position.current - destination
+      if (delta) window.history.go(delta)
+      return
+    }
+    position.current = destination
   })
   useEffect(() => {
+    position.current = sectionPosition()
     const pop = () => restore()
     window.addEventListener("popstate", pop)
     return () => window.removeEventListener("popstate", pop)

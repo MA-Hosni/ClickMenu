@@ -24,17 +24,32 @@ export async function workspace(browser, base, pool, password) {
   await expect(p.locator("[name=brand]")).toBeVisible()
   assert.equal(new URL(p.url()).searchParams.get("source"), "review")
   assert.equal(new URL(p.url()).searchParams.get("section"), "settings")
+  // Keep a real Forward destination beyond the draft, including across reload.
+  await main.getByRole("button", { name: "Rewards", exact: true }).click()
+  await expect(p).toHaveURL(/section=rewards/)
+  await p.goBack()
+  await expect(p.locator("[name=brand]")).toBeVisible()
   await p.reload()
   await p.locator("[name=brand]").fill("Unsaved")
   p.once("dialog", (d) => d.dismiss())
   await p.goBack()
   await expect(p.locator("[name=brand]")).toHaveValue("Unsaved")
   await expect(p).toHaveURL(/section=settings/)
+  p.once("dialog", (d) => d.dismiss())
+  await p.goForward()
+  await expect(p).toHaveURL(/section=settings/)
+  await expect(p.locator("[name=brand]")).toHaveValue("Unsaved")
   p.once("dialog", (d) => d.accept())
   await p.goBack()
   await expect(p.locator("[data-report]")).toBeVisible()
   await p.goForward()
   await expect(p.locator("[data-club-qr] svg")).toBeVisible()
+  await p.goForward()
+  await expect(p).toHaveURL(/section=rewards/)
+  await expect(main.getByRole("button", { name: "Rewards", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  )
   const staff = await p.context().cookies()
   await p.context().close()
   if (process.env.CLUB_WORKSPACE_DIR) {
