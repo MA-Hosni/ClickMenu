@@ -234,6 +234,44 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await landing.context().close()
   console.log("PASS public Club, keyboard FAQ, reduced motion, test-only tiers and stamps")
 
+  // Observe the icon at the retry, before a definitive anonymous response.
+  // Use a separate context because the deliberate 429 logs a browser error.
+  const limited = await browser.newContext({ locale: "en-US" })
+  try {
+    const menu = await limited.newPage()
+    const entry = menu.locator("[data-club-entry]")
+    let limitedAt = 0
+    let throttle = false
+    let retryDelay = 0
+    let preserved = false
+    await menu.route("**/api/club/session", async (route) => {
+      if (!throttle) {
+        const now = Date.now()
+        return route.fulfill({
+          json: { member: {}, generation: "s".repeat(43), serverTime: now, expiresAt: now + 60000 },
+        })
+      }
+      if (!limitedAt) {
+        limitedAt = Date.now()
+        return route.fulfill({ status: 429, headers: { "Retry-After": "3" }, json: {} })
+      }
+      retryDelay = Date.now() - limitedAt
+      preserved = await entry.locator("svg").isVisible()
+      return route.fulfill({ json: { member: null } })
+    })
+    await menu.goto(baseURL + "/menu")
+    await expect(entry.locator("svg")).toBeVisible()
+    throttle = true
+    await menu.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+    })
+    await expect(entry).toHaveText("Join the club", { timeout: 10000 })
+    assert.ok(retryDelay >= 3000, "Club refresh must honor Retry-After")
+    assert.ok(preserved, "A temporary 429 must preserve the confirmed icon until reconciliation")
+  } finally {
+    await limited.close()
+  }
+
   // Start signed in so the assertion cannot pass on the initial guest render.
   const delayed = await open(390)
   try {

@@ -18,23 +18,56 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
     // Retain only the status, never display or persist the profile here.
     let version = 0
     let alarm: number | undefined
+    let expires = 0
+    let retryTimer: number | undefined
+    let attempts = 0
+    let retryAfter = 0
     const pending = new Set<string>()
     let channel: BroadcastChannel | undefined
     try {
       channel = new BroadcastChannel("cm-club")
     } catch { /* Fall back to storage and visibility events. */ }
-    function hide() {
+    function pause() {
       version++
+      clearTimeout(retryTimer)
+    }
+    function hide() {
+      pause()
+      expires = 0
+      attempts = 0
       clearTimeout(alarm)
       setSignedIn(false)
     }
+    function schedule(delay: number) {
+      if (expires && Date.now() + delay >= expires) return
+      retryTimer = window.setTimeout(refresh, Math.min(delay, 2147483647))
+    }
     async function refresh() {
-      if (document.hidden) return hide()
+      if (document.hidden) return pause()
+      clearTimeout(retryTimer)
+      if (expires && Date.now() >= expires) hide()
+      const wait = retryAfter - Date.now()
+      if (wait > 0) return schedule(wait)
       const id = ++version
       const started = Date.now()
       const result = await request("session", undefined)
       if (id !== version) return
-      if (!result.ok || !result.data.member) return hide()
+      if (!result.ok) {
+        // A failed read cannot grant, revoke or extend the last verified session.
+        if (result.status !== undefined && result.status !== 408 &&
+            result.status !== 429 && result.status < 500) return hide()
+        if (expires && Date.now() >= expires) return hide()
+        const delay = Math.max(0, result.retry ?? 0) * 1000
+        retryAfter = Date.now() + delay
+        if (attempts < 3) {
+          schedule(Math.max(delay, 2000 * 2 ** attempts))
+          attempts++
+        }
+        return
+      }
+      attempts = 0
+      retryAfter = 0
+      if (!result.data.member) return hide()
       const { generation, expiresAt, serverTime } = result.data
       if (pending.has(generation)) return hide()
       try {
@@ -45,6 +78,7 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
       const remaining = expiresAt - serverTime - Math.max(0, Date.now() - started)
       if (!generation || !(remaining > 0)) return hide()
       clearTimeout(alarm)
+      expires = started + (expiresAt - serverTime)
       setSignedIn(true)
       alarm = window.setTimeout(hide, Math.min(remaining, 2147483647))
     }
@@ -68,7 +102,7 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
     document.addEventListener("visibilitychange", refresh)
     void refresh()
     return () => {
-      version++
+      pause()
       clearTimeout(alarm)
       channel?.close()
       window.removeEventListener("storage", storage)
