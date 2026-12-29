@@ -10,7 +10,7 @@ export async function seedRewards(pool) {
     await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days) VALUES
       ('p','p',1,'percent',1500,7),('f','f',1,'fixed',1000,7);
       INSERT INTO issued_rewards(id,member_id,reward,created_at,starts,expires_at,zone,origin,source)
-      SELECT id,'fixture',id,1,1,4102444800000,'Africa/Tunis','manual',id FROM reward_versions`)
+      SELECT id,'fixture',id,1,1,4102444800000,'Africa/Tunis','manual',id FROM reward_versions WHERE id IN ('p','f') OR id LIKE 'cap%'`)
     return
   }
   if (process.argv.includes("--sole")) {
@@ -27,7 +27,7 @@ export async function seedRewards(pool) {
     INSERT INTO birthday_policies(id,reward,prior,following) VALUES ('global','d',1,1)`)
   await pool.query(`INSERT INTO issued_rewards(id,member_id,reward,created_at,starts,expires_at,zone,origin,source)
       SELECT id,'fixture',id,1,extract(epoch FROM now()-interval '1 day')*1000,extract(epoch FROM now()+interval '5 days')*1000,'Africa/Tunis',
-        CASE WHEN id='c' THEN 'campaign' ELSE 'manual' END,id FROM reward_versions WHERE id<>'d' AND (id<>'f' OR NOT $1)`,[process.argv.includes('--admin-issued')])
+        CASE WHEN id='c' THEN 'campaign' ELSE 'manual' END,id FROM reward_versions WHERE id IN ('p','f','c','a') AND (id<>'f' OR NOT $1)`,[process.argv.includes('--admin-issued')])
   if (process.argv.includes("--visual")) {
     await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days,labels)
       VALUES ('long','long',1,'fixed',987654321,2,'{"en":"Café Olive • عرض خاص ٢٠٢٦ • Un cadeau de la maison","ar":"هدية خاصة لأعضاء النادي • Café Olive ١٢٣٤٥٦٧٨٩ • ضيافة المطعم","fr":"Offre exceptionnelle pour les membres du club • الزيتون ٢٠٢٦"}');
@@ -253,13 +253,13 @@ export async function select(page, shot, pool, recordVideoPage, entry) {
   await expect(page.getByRole("button", { name: /Apply/ })).toHaveCount(0)
   if (process.argv.includes("--sole")) {
     await page.getByRole("button", { name: /Choose reward/ }).click()
-    await page.getByRole("button", { name: /Apply.*30.000/ }).click()
-    await expect(page.locator("[data-selected-reward]")).toContainText("19.000")
+    await page.getByRole("button", { name: /Apply.*\b30 TND/ }).click()
+    await expect(page.locator("[data-selected-reward]")).toContainText(/(?<![\d.])19 TND/)
     return
   }
   for (const [label, name] of [
     [/Apply.*15%/, "percent"],
-    [/Apply.*30.000/, "voucher"],
+    [/Apply.*\b30 TND/, "voucher"],
     [/Apply.*One dish from/, "category"],
     [/Apply.*Any one dish/, "choice"],
     [process.argv.includes("--mutate") ? /Apply.*Any one dish.*Shakshuka/ : /Apply.*Birthday/, "birthday"],
@@ -302,7 +302,7 @@ export async function select(page, shot, pool, recordVideoPage, entry) {
     if (name === "percent") await page.unroute("**/api/club/wallet")
     if (name === "birthday") {
       const row = page.locator("[data-reward-line]")
-      for (const amount of ["6.800", "1.200", "8.000"]) await expect(row).toContainText(amount)
+      for (const amount of ["6.800", "1.200", /(?<![\d.])8 TND/]) await expect(row).toContainText(amount)
     }
     await chosen.scrollIntoViewIfNeeded()
     await shot(page, "cart-" + name)
@@ -372,7 +372,7 @@ export async function redeem(staff, pool, shot, click) {
   const later = process.argv.includes("--later")
   const sole = process.argv.includes("--sole")
   await expect(sheet).toContainText(
-    sole ? "0.000" : later ? (gross === 27400 ? "23.200" : "19.000") : "16.400"
+    sole ? /(?<![\d.])0 TND/ : later ? (gross === 27400 ? "23.200" : /(?<![\d.])19 TND/) : "16.400"
   )
   await shot(staff, "review-customer")
   const remove = process.argv.includes("--remove")
@@ -392,7 +392,7 @@ export async function redeem(staff, pool, shot, click) {
       assert.ok(await rows.evaluateAll(labels=>labels.every(label=>label.scrollHeight<=label.clientHeight+1)))
       await expect(sheet.getByRole("radio",{name:/House voucher/})).toHaveCount(1)
     }
-    await sheet.getByRole("radio", { name: free ? /30.000/ : /15%/ }).check()
+    await sheet.getByRole("radio", { name: free ? /\b30 TND/ : /15%/ }).check()
     await shot(staff, "staff-alternative")
   }
   const unpaid = process.argv.includes("--unpaid")
@@ -648,7 +648,7 @@ export async function focusedCart({customer:page,staff,pool,shot,click,entry,go,
   if (!large) {
     await expect(wallet).toContainText("Choose reward")
     await shot(page,"compact")
-    for (const [cap, extras, net] of [[100,"1.000","2.900"],[500,"1.000","2.500"],[1000,"1.000","2.000"],[1200,"0.800","1.800"],[1500,"0.500","1.500"],[2000,"0.500","1.500"]]) {
+    for (const [cap, extras, net] of [[100,"1 TND","2.900"],[500,"1 TND","2.500"],[1000,"1 TND","2 TND"],[1200,"0.800","1.800"],[1500,"0.500","1.500"],[2000,"0.500","1.500"]]) {
       await choose(new RegExp("Cap "+cap+"\\b"))
       await expect(row.locator("strong")).toContainText(net)
       const value = row.getByText("Payable extras").locator("bdi")
@@ -675,7 +675,7 @@ export async function focusedCart({customer:page,staff,pool,shot,click,entry,go,
   }
   await choose(/15%/)
   await shot(page,"large-percent")
-  await choose(/1\.000/)
+  await choose(/\b1 TND/)
   await shot(page,"large-replaced")
   const result=page.waitForResponse(r=>r.url().endsWith("/api/dine-in/orders"))
   await click(page,"Place dine-in order")

@@ -161,7 +161,7 @@ export async function visit({
   await tea(customer)
   step("Cart")
   await click(customer, /View order/)
-  await amount(dialog(customer), "19.000")
+  await amount(dialog(customer), "19")
   await shot(customer, "04-cart")
   if (rewards && !process.argv.includes("--later")) await rewards.select(customer,shot,pool,recordVideoPage,entry)
   step("Order")
@@ -248,7 +248,7 @@ export async function visit({
     .getByRole("listitem")
     .filter({ hasText: "Shakshuka" })
     .first()
-  for (const text of ["Olives", "Mint tea", "19.000 TND"])
+  for (const text of ["Olives", "Mint tea", "19 TND"])
     await expect(ticket).toContainText(text)
   await expect(ticket).toContainText("Table 5")
   await amount(ticket, "14.800")
@@ -263,7 +263,7 @@ export async function visit({
   await go(customer, entry)
   await click(customer, "Orders")
   await expect(dialog(customer)).toContainText("Order complete")
-  await amount(dialog(customer), "19.000")
+  await amount(dialog(customer), "19")
   await shot(customer, "08-status")
   step("Second order")
   await customer.keyboard.press("Escape")
@@ -273,7 +273,7 @@ export async function visit({
   if (rewards && process.argv.includes("--later")) {
     await click(customer,/Choose reward/)
     await customer.getByRole("button", { name: /Apply.*Any one dish/ }).click()
-    await expect(dialog(customer).getByText(/After reward/).first()).toContainText("0.000")
+    await expect(dialog(customer).getByText(/After reward/).first()).toContainText(/(?<![\d.])0 TND/)
   }
   await shot(customer, "09-second")
   const received = await realtime?.nextTicket(staff, first[0].visit_id)
@@ -495,7 +495,7 @@ export async function visit({
       "Paid",
       "Card",
       "Closed",
-      "0.000 TND",
+      /(?<![\d.])0 TND/,
       "14.800 TND",
     ])
       await expect(dialog(staff)).toContainText(text)

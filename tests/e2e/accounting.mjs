@@ -31,7 +31,7 @@ async function portalMatrix(page,pool,shot,go,baseURL) {
     await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr")
     await expect(page.locator("html")).toHaveClass(dark?/dark/:/light/)
     const heading=page.getByRole("heading",{name:headings[locale],exact:true})
-    await expect(page.locator("main")).toContainText(/150[.,]000/)
+    await expect(page.locator("main bdi").filter({hasText:/^150 TND$/})).toHaveCount(1)
     await expect(heading).toHaveCount(goal?1:0)
     if (goal) {
       const value=page.getByText("0 / "+goal,{exact:true})
@@ -40,7 +40,7 @@ async function portalMatrix(page,pool,shot,go,baseURL) {
       await value.evaluate(el=>el.closest("section").scrollIntoView({block:"center",behavior:"instant"}))
     } else {
       await expect(page.locator("main progress,main section p bdi[aria-hidden]")).toHaveCount(0)
-      await page.locator("main section").filter({hasText:/150[.,]000/}).first().scrollIntoViewIfNeeded()
+      await page.locator("main section").filter({has:page.locator("bdi",{hasText:/^150 TND$/})}).first().scrollIntoViewIfNeeded()
     }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     await shot(page,"policy-"+(goal??"off")+"-"+locale+"-"+width)
@@ -154,7 +154,7 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
   const second=await open("Courtyard",20000)
   await staff.setViewportSize({width:390,height:844})
   await sheet.getByRole("checkbox").check()
-  await expect(sheet).toContainText("19.000")
+  await expect(sheet).toContainText(/(?<![\d.])19 TND/)
   await shot(staff,"m04-mobile-tier")
   await close(second,"Cash","paid",19000)
   await staff.setViewportSize({width:1280,height:900})

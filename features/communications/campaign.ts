@@ -1,3 +1,4 @@
+import { formatTndPrice } from "../../lib/money"
 import type { Language as Lang, LocalizedText } from "../../lib/types"
 import { invalid } from "../admin/club/terms"
 
@@ -184,12 +185,7 @@ export function terms(
   target?: string
 ) {
   const w = (en: string, fr: string, ar: string) => words(l, en, fr, ar)
-  const money = (n: string) =>
-    new Intl.NumberFormat(l + "-TN", {
-      style: "currency",
-      currency: "TND",
-      minimumFractionDigits: 3,
-    }).format(Number(n) / 1000)
+  const money = (n: string) => formatTndPrice(Number(n), l)
   const date = (n: number) =>
     new Intl.DateTimeFormat(l, { dateStyle: "medium", timeZone: zone }).format(
       n

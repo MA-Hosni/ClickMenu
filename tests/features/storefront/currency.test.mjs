@@ -26,8 +26,8 @@ describe("currency-free fixed-scale prices", () => {
     assert.equal(formatMajorUnitsInput(75_000), "75");
     assert.equal(formatMajorUnitsInput(15_000), "15");
     assert.equal(formatMajorUnitsInput(7_500), "7.500");
-    assert.equal(formatMinorUnits(75_000, "en"), "75.000");
-    assert.equal(formatMinorUnits(15_000, "en"), "15.000");
+    assert.equal(formatMinorUnits(75_000, "en"), "75");
+    assert.equal(formatMinorUnits(15_000, "en"), "15");
     assert.equal(formatMinorUnits(7_500, "en"), "7.500");
 
     const item = createTestCatalog().items[0];
@@ -38,9 +38,9 @@ describe("currency-free fixed-scale prices", () => {
   });
 
   it("centralizes TND display with unchanged millime precision", () => {
-    assert.equal(formatTndPrice(0), "0.000 TND");
+    assert.equal(formatTndPrice(0), "0 TND");
     assert.equal(formatTndPrice(1), "0.001 TND");
-    assert.equal(formatTndPrice(1_000), "1.000 TND");
+    assert.equal(formatTndPrice(1_000), "1 TND");
     assert.equal(formatTndPrice(12_345), "12.345 TND");
   });
 

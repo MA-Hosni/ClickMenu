@@ -113,20 +113,32 @@ async function heroGeometry(page) {
     }
     const captions = [...hero.lastElementChild.querySelectorAll("span")]
     const fragments = captions.flatMap(rects)
-    const boxes = [...images, cta, document.querySelector("header a"), hero.querySelector("h1")].map((e) =>
+    const brand = document.querySelector("header a")
+    const label = brand.querySelector("span")
+    const title = label.getBoundingClientRect()
+    const link = brand.getBoundingClientRect()
+    const style = getComputedStyle(label)
+    // A DOM Range includes invisible glyphs beyond a painted ellipsis.
+    const clipped = label.scrollWidth > label.clientWidth
+    const safeTruncation =
+      style.overflowX === "hidden" && style.whiteSpace === "nowrap" &&
+      style.textOverflow === "ellipsis" && brand.getAttribute("aria-label")?.includes(label.textContent) &&
+      title.width > 0 && title.height > 0 && title.left >= link.left && title.right <= link.right &&
+      title.top >= link.top && title.bottom <= link.bottom
+    const boxes = [...images, cta, brand, hero.querySelector("h1")].map((e) =>
       e.getBoundingClientRect()
     )
     boxes.push(
       ...rects(hero.querySelector("h1")),
       ...rects(cta),
-      ...rects(document.querySelector("header a span"))
+      ...(clipped ? [title] : rects(label))
     )
     const lines = [...hero.querySelectorAll(".photo-fallback span")]
     const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
     return {
       doc: document.documentElement.scrollWidth,
       width: innerWidth,
-      inside: [...boxes, ...fragments].every((b) => b.left >= -0.5 && b.right <= innerWidth + 0.5),
+      inside: (!clipped || safeTruncation) && [...boxes, ...fragments].every((b) => b.left >= -0.5 && b.right <= innerWidth + 0.5),
       loaded: images.every((e) => e.tagName !== "IMG" || e.naturalWidth > 0),
       line: lines.map((el) => parseFloat(getComputedStyle(el).lineHeight)),
       overprint: lines.some((el) =>
@@ -181,7 +193,7 @@ export function registerResilience({
     await dialog.getByRole("button", { name: /Increase/ }).click()
     await expect(dialog.locator("output")).toHaveText("2")
     await page.keyboard.press("Escape")
-    await expect(button).toContainText("13.000 TND")
+    await expect(button).toContainText("13 TND")
     await size(page, phones[1], 1)
     await button.press("Enter")
     await dialog.getByRole("button", { name: /Remove/ }).click()
