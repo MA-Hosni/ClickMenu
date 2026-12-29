@@ -115,9 +115,6 @@
 .club .primary:hover {
   background: var(--primary-strong);
 }
-.actions a:not(.primary):hover {
-  text-decoration: underline;
-}
 .club button:disabled {
   opacity: 0.65;
   cursor: wait;
@@ -256,10 +253,12 @@
   margin: auto;
   background: var(--background);
   color: var(--foreground);
-  width: min(94%, 29rem);
+  width: min(calc(100% - 1.5rem), 27rem);
   max-height: calc(100dvh - 1.5rem);
-  padding: clamp(1.25rem, 5vw, 2.25rem);
-  border-radius: 1.25rem;
+  padding: clamp(1.125rem, 5vw, 1.75rem);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: 0 24px 72px var(--shadow-color);
   overscroll-behavior: contain;
 }
 .dialog[open] {
@@ -276,13 +275,23 @@
   padding: 0.4rem;
 }
 .dialog::backdrop {
-  background: rgb(13 22 16 / 0.62);
+  background: rgb(13 22 16 / 0.48);
+  backdrop-filter: blur(5px);
 }
-.dialog h2 {
+.club .dialog h2 {
   flex: none;
-  font-size: clamp(1.875rem, 9vw, 2.25rem);
+  font: 650 1.45rem/1.25 var(--font-body);
+  letter-spacing: -0.025em;
   padding-inline-end: 2.5rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.4rem;
+}
+.dialog .hint {
+  color: var(--muted-foreground);
+  font-size: 0.91rem;
+  line-height: 1.5;
+  margin-bottom: 1.35rem;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .club .close {
   position: absolute;
@@ -294,35 +303,45 @@
 }
 .dialog label {
   display: block;
-  margin-top: 0.85rem;
-  font-size: 0.925rem;
-  font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 600;
 }
-.dialog form > div:first-child label {
-  margin-top: 0;
+.dialog form > div + div:has(label) {
+  margin-top: 1.05rem;
 }
 .dialog input {
   display: block;
   min-width: 0;
   width: 100%;
+  min-height: 44px;
   font-size: 1rem;
-  margin-top: 0.35rem;
-  background: var(--card);
-  padding: 0.65rem;
-  border-radius: 0.6rem;
-  border: 1px solid color-mix(in srgb, var(--foreground) 54%, var(--background));
-  min-height: 46px;
+  font-weight: 400;
+  margin-top: 0.4rem;
+  padding: 0.55rem 0.8rem;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--background) 45%, var(--primary-foreground));
+  border: 1px solid color-mix(in srgb, var(--input) 55%, var(--background));
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-color) 42%, transparent);
+  transition: border-color var(--dur-quick), box-shadow var(--dur-quick);
+}
+.dialog input::placeholder {
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
+  opacity: 0.85;
 }
 .dialog input[aria-invalid="true"] {
   border-color: var(--destructive);
 }
 .dialog input:focus {
-  outline: 2px solid var(--primary);
-  border-color: transparent;
-  outline-offset: 0;
+  border-color: var(--primary);
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
 }
 .dialog input[aria-invalid="true"]:focus {
-  outline-color: var(--destructive);
+  border-color: var(--destructive);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--destructive) 20%, transparent);
 }
 .dialog .otp {
   --slot: calc(1ch + 0.72em);
@@ -344,12 +363,27 @@
 }
 .dialog .primary {
   width: 100%;
-  margin-top: 1.25rem;
+  margin-top: 1.4rem;
+  border-radius: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 .dialog .actions {
-  margin-block: 0.5rem 0;
-  color: var(--primary);
+  margin: 0.65rem 0 0;
+  gap: 0.15rem 0.35rem;
+  color: var(--muted-foreground);
   font-size: 0.9rem;
+}
+.dialog .actions button {
+  min-height: 44px;
+  padding: 0 0.25rem;
+  border-radius: 0.4rem;
+  color: var(--primary);
+  font-weight: 650;
+}
+.dialog .actions button:hover {
+  background: transparent;
+  color: var(--primary-strong);
 }
 .club [role="alert"] {
   color: var(--destructive);
@@ -369,9 +403,8 @@
   .dialog {
     padding-block: 1rem;
   }
-  .dialog h2 {
-    font-size: 1.6rem;
-    margin-bottom: 0.75rem;
+  .club .dialog h2 {
+    font-size: 1.25rem;
   }
 }
 :global(html):has(.club dialog[open]) {
@@ -801,14 +834,14 @@
   min-height: 3.25rem;
   min-width: min(100%, 7.3rem);
   max-width: 100%;
-  border: 1px solid #c6c5c6;
+  border: 1px solid color-mix(in srgb, var(--primary) 42%, var(--background));
   border-radius: 0.5rem;
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.12em;
   font-weight: 530;
-  background: white;
-  color: #151515;
+  background: var(--background);
+  color: var(--primary);
   text-decoration: none;
   isolation: isolate;
   position: relative;
@@ -822,22 +855,17 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: #151515;
+  background: var(--primary);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.3s cubic-bezier(0.22, 0.7, 0.3, 1);
 }
 .landing .actions .primary {
   min-width: min(100%, 12.625rem);
-  background: var(--foreground);
-  color: var(--background);
-  border-color: var(--foreground);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
   font-weight: 650;
-}
-:global(.dark) .landing .actions a:not(.primary) {
-  background: #262322;
-  color: white;
-  border-color: #777;
 }
 .club:lang(ar) .landing .actions a {
   letter-spacing: normal;
@@ -853,19 +881,13 @@
 .landing .actions a:dir(rtl)::before {
   transform-origin: right;
 }
-:global(.dark) .landing .actions a:not(.primary)::before {
-  background: var(--foreground);
-}
 @media (hover: hover) {
   .landing .actions a:hover {
-    color: white;
+    color: var(--primary-foreground);
   }
   .landing .actions .primary:hover {
-    color: var(--foreground);
-    background: var(--foreground);
-  }
-  :global(.dark) .landing .actions a:not(.primary):hover {
-    color: var(--background);
+    color: var(--primary);
+    background: var(--primary);
   }
   .landing .actions a:hover::before {
     transform: scaleX(1);

@@ -63,8 +63,24 @@ export async function clubLanding(browser, base, pool) {
   const rest = await primary.boundingBox()
   assert.equal(rest.height, 52)
   assert.ok(rest.width > (await p.locator('a[href="#login"]').first().boundingBox()).width)
+  const theme = await primary.evaluate((el) => {
+    const probe = document.createElement("span")
+    el.append(probe)
+    probe.style.color = "var(--primary)"
+    const fill = getComputedStyle(probe).color
+    probe.style.color = "var(--primary-foreground)"
+    const ink = getComputedStyle(probe).color
+    probe.remove()
+    return { fill, ink }
+  })
+  await expect(primary).toHaveCSS("background-color", theme.fill)
+  const login = p.locator('a[href="#login"]').first()
+  await login.hover()
+  await expect(login).toHaveCSS("text-decoration-line", "none")
+  await expect(login).toHaveCSS("color", theme.ink)
+  assert.equal(await login.evaluate(el => getComputedStyle(el, "::before").backgroundColor), theme.fill)
   await primary.hover()
-  await expect(primary).toHaveCSS("color", "rgb(20, 19, 19)")
+  await expect(primary).toHaveCSS("color", theme.fill)
   await p.mouse.down()
   await expect(primary).not.toHaveCSS("transform", "none")
   await p.mouse.move(1, 1)
@@ -84,6 +100,10 @@ export async function clubLanding(browser, base, pool) {
     await expect(link).toBeFocused()
     await p.keyboard.press("Enter")
     await expect(p.locator("dialog[open] input")).toHaveCount(hash === "join" ? 4 : 1)
+    await expect(p.getByRole("dialog")).toHaveAccessibleDescription(/.+/)
+    const body = p.locator("dialog[open] form").locator("..")
+    await expect.poll(() => body.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0)
+    await expect(p.locator('dialog input[name="email"]')).toHaveAttribute("placeholder", /@/)
     await p.keyboard.press("Escape")
     await expect(p.locator("dialog[open]")).toHaveCount(0)
     await expect(link).toBeFocused()
