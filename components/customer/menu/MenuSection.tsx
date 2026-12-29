@@ -6,7 +6,7 @@ import { rewards } from "@/features/storefront/i18n/rewards";
 import { Button } from "@/components/ui/button";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Clock3, IdCard, Search, Utensils } from "lucide-react";
+import { Clock3, Search, Utensils } from "lucide-react";
 import { cn } from "cn";
 import type { Catalog, Category, Language, MenuItem } from "../../../lib/types";
 import { pickText } from "../../../lib/text";
@@ -57,11 +57,18 @@ export default function MenuSection({
     const bar = toolbar.current!;
     const section = bar.closest("section")!;
     const viewport = window.visualViewport;
+    const header = document.querySelector<HTMLElement>("[data-restaurant-header]");
+    const html = document.documentElement;
     let pinnedHeight = 0;
     function measure() {
       const height = bar.offsetHeight;
       // Leave room for dishes and the cart on short, zoomed or keyboard-sized screens.
-      const pin = height < (viewport?.height ?? innerHeight) * 0.45;
+      const available = viewport?.height ?? innerHeight;
+      const headerHeight = header?.offsetHeight ?? 0;
+      const offset = headerHeight <= available * 0.32 ? headerHeight : 0;
+      if (header) header.style.position = offset ? "sticky" : "static";
+      html.style.setProperty("--restaurant-offset", offset + "px");
+      const pin = height + offset < available * 0.45;
       const wasPinned = bar.classList.contains("sticky");
       bar.classList.toggle("sticky", pin);
       const focused = document.activeElement;
@@ -78,17 +85,21 @@ export default function MenuSection({
       }
     }
     const observer = new ResizeObserver(measure);
+    if (header) observer.observe(header, { box: "border-box" });
     observer.observe(bar, { box: "border-box" });
     viewport?.addEventListener("resize", measure);
     return () => {
       observer.disconnect();
+      html.style.removeProperty("--restaurant-offset");
+      header?.style.removeProperty("position");
       viewport?.removeEventListener("resize", measure);
     };
   }, []);
 
   function showResults() {
     const anchor = filterStart.current;
-    if (anchor && anchor.getBoundingClientRect().top < -1)
+    const bar = toolbar.current;
+    if (anchor && bar && anchor.getBoundingClientRect().top < bar.getBoundingClientRect().top - 1)
       anchor.scrollIntoView({ block: "start", behavior: "instant" });
   }
   const firstCategoryRef = useRef<HTMLButtonElement>(null);
@@ -178,11 +189,6 @@ export default function MenuSection({
             {t.fresh}
           </h2>
         )}
-        <a href={dineInMode ? "/club#table" : "/club"} target={dineInMode ? "_blank" : undefined}
-          rel="noreferrer" className="ms-auto inline-flex items-center gap-2 min-h-11 text-sm font-medium text-primary hover:underline">
-          <IdCard size={18} aria-hidden />{t.club}
-          {dineInMode && <span className="sr-only">{t.newTab}</span>}
-        </a>
         {catalog.settings.hours && (
           <a href="#visit" className="inline-flex items-center min-h-11 gap-2 text-sm hover:underline">
             <Clock3 size={16} />
@@ -211,7 +217,7 @@ export default function MenuSection({
         <p>{menuOnly ? t.menuHowTo : t.menuIntro}</p>
       )}
       <div ref={filterStart} aria-hidden="true" />
-      <div ref={toolbar} className="top-0 z-5 grid gap-2 bg-background pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:pb-5 print:static">
+      <div ref={toolbar} className="top-[var(--restaurant-offset,0px)] z-5 grid gap-2 bg-background pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:pb-5 print:static">
         {offers.length>0 && <div className="flex flex-wrap items-center gap-2">
           {offers.map(r=><Button variant="unstyled" key={r.id} type="button" aria-pressed={active===r.id}
             onClick={()=>setActive(active===r.id ? "" : r.id)}

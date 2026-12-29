@@ -1,7 +1,7 @@
 import "./globals.css"
 import { cookies, headers } from "next/headers"
 import { LocaleProvider } from "@/lib/use-locale"
-import { localeCookies, localeDirection, parseLanguage } from "@/lib/locale"
+import { browserLanguage, localeCookies, localeDirection, parseLanguage } from "@/lib/locale"
 import type { Metadata } from "next"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Analytics } from "@vercel/analytics/next"
@@ -23,7 +23,8 @@ export default async function RootLayout({
     admin: parseLanguage(cookieStore.get(localeCookies.admin)?.value),
   }
   const surface = requestHeaders.get("x-clickmenu-locale-surface") === "admin" ? "admin" : "storefront"
-  const language = initial[surface] ?? "en"
+  const fallback = browserLanguage(requestHeaders.get("accept-language"))
+  const language = initial[surface] ?? fallback
   return (
     <html
       lang={language}
@@ -32,7 +33,7 @@ export default async function RootLayout({
       className="antialiased font-sans"
     >
       <body>
-        <LocaleProvider initial={initial}><ThemeProvider>{children}</ThemeProvider></LocaleProvider>
+        <LocaleProvider initial={initial} fallback={fallback}><ThemeProvider>{children}</ThemeProvider></LocaleProvider>
         <Analytics />
         <SpeedInsights />
       </body>

@@ -7,8 +7,10 @@ import type { Language } from "./types";
 
 const LocaleContext = createContext<{
   preferences: LocalePreferences;
+  fallback: Language;
   chooseLanguage: (surface: LocaleSurface, language: Language) => void;
 }>({
+  fallback: "en",
   preferences: { storefront: null, admin: null },
   chooseLanguage: () => {},
 });
@@ -19,10 +21,10 @@ function savePreference(surface: LocaleSurface, language: Language) {
   try { localStorage.setItem(localeKeys[surface], language); } catch {}
 }
 
-export function LocaleProvider({ initial, children }: { initial: LocalePreferences; children: ReactNode }) {
+export function LocaleProvider({ initial, fallback, children }: { initial: LocalePreferences; fallback: Language; children: ReactNode }) {
   const [preferences, setPreferences] = useState(initial);
   const pathname = usePathname();
-  const language = preferences[localeSurface(pathname)] ?? "en";
+  const language = preferences[localeSurface(pathname)] ?? fallback;
 
   const chooseLanguage = useCallback((surface: LocaleSurface, value: Language) => {
     savePreference(surface, value);
@@ -46,11 +48,11 @@ export function LocaleProvider({ initial, children }: { initial: LocalePreferenc
     document.documentElement.dir = localeDirection(language);
   }, [language]);
 
-  return createElement(LocaleContext.Provider, { value: { preferences, chooseLanguage } }, children);
+  return createElement(LocaleContext.Provider, { value: { preferences, fallback, chooseLanguage } }, children);
 }
 
 export function useLocale(surface: LocaleSurface) {
-  const { preferences, chooseLanguage } = useContext(LocaleContext);
+  const { preferences, fallback, chooseLanguage } = useContext(LocaleContext);
   const selectLanguage = useCallback((language: Language) => chooseLanguage(surface, language), [chooseLanguage, surface]);
-  return [preferences[surface] ?? "en", selectLanguage] as const;
+  return [preferences[surface] ?? fallback, selectLanguage] as const;
 }

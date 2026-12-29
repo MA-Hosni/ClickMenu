@@ -234,9 +234,98 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await landing.context().close()
   console.log("PASS public Club, keyboard FAQ, reduced motion, test-only tiers and stamps")
 
+  // Observe the icon at the retry, before a definitive anonymous response.
+  // Use a separate context because the deliberate 429 logs a browser error.
+  const limited = await browser.newContext({ locale: "en-US" })
+  try {
+    const menu = await limited.newPage()
+    const entry = menu.locator("[data-club-entry]")
+    let limitedAt = 0
+    let throttle = false
+    let retryDelay = 0
+    let preserved = false
+    await menu.route("**/api/club/session", async (route) => {
+      if (!throttle) {
+        const now = Date.now()
+        return route.fulfill({
+          json: { member: {}, generation: "s".repeat(43), serverTime: now, expiresAt: now + 60000 },
+        })
+      }
+      if (!limitedAt) {
+        limitedAt = Date.now()
+        return route.fulfill({ status: 429, headers: { "Retry-After": "3" }, json: {} })
+      }
+      retryDelay = Date.now() - limitedAt
+      preserved = await entry.locator("svg").isVisible()
+      return route.fulfill({ json: { member: null } })
+    })
+    await menu.goto(baseURL + "/menu")
+    await expect(entry.locator("svg")).toBeVisible()
+    throttle = true
+    await menu.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+    })
+    await expect(entry).toHaveText("Join the club", { timeout: 10000 })
+    assert.ok(retryDelay >= 3000, "Club refresh must honor Retry-After")
+    assert.ok(preserved, "A temporary 429 must preserve the confirmed icon until reconciliation")
+  } finally {
+    await limited.close()
+  }
+
+  // Start signed in so the assertion cannot pass on the initial guest render.
+  const delayed = await open(390)
+  try {
+    const start = Date.now()
+    await delayed.clock.setFixedTime(start)
+    let late = false
+    await delayed.route("**/api/club/session", async (route) => {
+      if (late) await delayed.clock.setFixedTime(start + 45000)
+      await route.fulfill({
+        json: {
+          member: {}, generation: "g".repeat(43), serverTime: start,
+          expiresAt: start + (late ? 30000 : 120000),
+        },
+      })
+    })
+    await delayed.goto(baseURL + "/menu")
+    const entry = delayed.locator("[data-club-entry]")
+    await expect(entry.locator("svg")).toBeVisible()
+    late = true
+    await delayed.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+    })
+    await expect(entry).toHaveText("Join the club", { timeout: 5000 })
+  } finally {
+    await delayed.context().close()
+  }
+
+  for (const [locale, expected, dir] of [
+    ["fr-TN", "fr", "ltr"], ["ar-TN", "ar", "rtl"], ["de-DE", "en", "ltr"],
+  ]) {
+    const context = await browser.newContext({ locale, viewport: { width: 320, height: 740 } })
+    try {
+      const menuPage = await context.newPage()
+      await menuPage.goto(baseURL + "/menu")
+      const root = menuPage.locator("html")
+      const header = menuPage.locator("[data-restaurant-header]")
+      await expect(root).toHaveAttribute("lang", expected)
+      await expect(root).toHaveAttribute("dir", dir)
+      await expect(header.locator("select")).toHaveValue(expected)
+      await expect(header.locator("[data-club-entry]")).toBeVisible()
+      await menuPage.evaluate(() => scrollTo({ top: 400, behavior: "instant" }))
+      await expect(header).toBeInViewport()
+      await header.locator("select").selectOption(expected === "fr" ? "ar" : "fr")
+      await menuPage.reload()
+      await expect(root).toHaveAttribute("lang", expected === "fr" ? "ar" : "fr")
+    } finally {
+      await context.close()
+    }
+  }
+
   const p = await open(390, true)
   await p.goto(baseURL + "/menu")
-  await expect(p.locator('a[href="/club"]')).toBeVisible()
+  await expect(p.locator('header a[href="/club"]')).toHaveText("Join the club")
+  await expect(p.locator("[data-restaurant-header]")).toHaveCSS("position", "sticky")
   await shot(p, "menu")
   await p.locator('a[href="/club"]').click()
   const join = p.getByRole("link", { name: "Join the club" }).first()
@@ -430,6 +519,13 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await page.setViewportSize({ width: 768, height: 390 })
   await layout(page)
   await pool.query("UPDATE members SET full_name=$1 WHERE email=$2", [details.fullName, details.email])
+  const menuTab = await page.context().newPage()
+  await menuTab.goto(baseURL + "/menu")
+  const entry = menuTab.locator("header [data-club-entry]")
+  await expect(entry.locator("svg")).toBeVisible()
+  await expect(entry).not.toContainText(details.fullName)
+  await expect(entry).not.toContainText(details.email)
+  await menuTab.close()
   const tab = await page.context().newPage()
   await tab.goto(baseURL + "/club")
   await expect(tab.locator("h1")).toContainText(details.fullName)
@@ -487,7 +583,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   const french = await open(360)
   await french.context().addCookies([{ name: "clickmenu-language", value: "fr", url: baseURL }])
   await french.goto(baseURL + "/menu")
-  await french.getByText("Le Club", { exact: true }).click()
+  await french.getByText("Rejoindre le Club", { exact: true }).click()
   await expect(french.locator("html")).toHaveAttribute("lang", "fr")
   await french.locator('a[href="#join"]').first().click()
   for (const [name, value] of Object.entries({ ...details, email: "fr@example.org" }))
