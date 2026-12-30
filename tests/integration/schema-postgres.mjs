@@ -130,6 +130,10 @@ async function rehearse(database) {
       await query("create or replace function level_schedule_changed(previous text,proposed jsonb) returns boolean language sql stable as 'select false'")
       assert.throws(() => cli(database), /target refused/)
       await query(original)
+      const held = await scalar("select pg_get_functiondef('held_level(text,text,bigint)'::regprocedure) as value")
+      await query(held.replace("LIMIT 1", "LIMIT 0"))
+      assert.throws(() => cli(database), /target refused/)
+      await query(held)
       await query("ALTER TABLE table_visits DISABLE TRIGGER opening_policy");
       assert.throws(() => cli(database), /target refused/);
       await query("ALTER TABLE table_visits ENABLE TRIGGER opening_policy");
@@ -453,6 +457,9 @@ try {
     await admin.query("CREATE DATABASE levels_test TEMPLATE template0")
     const {checkLevels}=await import("./levels.mjs")
     await checkLevels(connection("levels_test"),ten)
+    await admin.query("CREATE DATABASE outgoing_test TEMPLATE template0")
+    const {checkOutgoing}=await import("./outgoing-levels.mjs")
+    await checkOutgoing(connection("outgoing_test"),ten)
     const nine=join(root,"before-designer");
     for (const name of readdirSync("drizzle").sort().slice(0,9))
       cpSync(join("drizzle",name),join(nine,name),{recursive:true});

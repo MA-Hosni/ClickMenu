@@ -48,7 +48,8 @@ export async function publicationMail(query, read, save, key) {
       const id = key()
       const apply = () =>
         save("tiers", revision, { tiers, impact: levelReview.token }, id)
-      const result = await apply()
+      const [result, duplicate] = await Promise.all([apply(), apply()])
+      assert.deepEqual(duplicate, result)
       assert.deepEqual(await apply(), result)
       return result.revision
     }
@@ -108,6 +109,32 @@ export async function publicationMail(query, read, save, key) {
         if (other !== l) assert.ok(!body.includes("Guest " + other))
     }
     assert.ok((await jobs()).every((j) => j.status === "sent"))
+    // The worker can see a committed queued job while the reversal transaction
+    // already owns its member. It must skip the lock and never dispatch it.
+    await query(`insert into members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+      values ('undo',1,'undo@example.org','undo@example.org','Fixture','123','1990-02-01','en','ACDEFGHD',1)`)
+    await query(sale("pendingMail", 120000, "2026-02-02", { member: "undo" }))
+    await query(
+      "update mail_jobs set due=4102444800000 where status='queued' and purpose<>'tier'"
+    )
+    const load = createRequire(import.meta.url)
+    const { withDatabaseTransaction } = load("../../db/transaction.ts")
+    const { sql } = load("drizzle-orm")
+    await withDatabaseTransaction(async (tx) => {
+      await tx.execute(sql`insert into payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
+        select id,id,created_at+1,device_id,'cancel-mail',amount_millimes,'fixture' from payments where id='pendingMail'`)
+      assert.equal((await runMail(1)).processed, 0)
+    })
+    assert.equal((await runMail()).processed, 0)
+    assert.deepEqual(
+      (
+        await query(
+          "select status from mail_jobs where member_id='undo' and purpose='tier'"
+        )
+      ).rows,
+      [{ status: "failed" }]
+    )
+    assert.equal(sink.messages.length, 3)
     console.log(
       "PASS six publication events, three local notices, protected 12%, EN FR AR, replay, transient retry and duplicate dispatch"
     )
