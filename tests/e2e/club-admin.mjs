@@ -173,6 +173,10 @@ export async function administration(browser, base, pool, password, cookie) {
     return cookies
   }
   let staff = await signIn()
+  if(process.argv.includes("--designer")){
+    const {designer}=await import("./designer.mjs")
+    return designer(browser,base,pool,staff,cookie)
+  }
   if(process.argv.includes("--library")){
     const {reviewRewards}=await import("./reward-review.mjs")
     return reviewRewards(browser,base,pool,staff)
@@ -215,7 +219,9 @@ export async function administration(browser, base, pool, password, cookie) {
     const response = p.waitForResponse(
       (r) => r.url().endsWith("/api/admin/club") && r.request().postDataJSON().action !== "read"
     )
+    const program=await form.getAttribute("data-edit")==="program"
     await form.locator("button[type=submit]").click()
+    if(program)await p.getByRole("button",{name:"Publish changes"}).click()
     const r = await response
     console.log("command", r.request().postDataJSON().action, r.status())
     assert.ok(r.ok())
@@ -334,8 +340,8 @@ export async function administration(browser, base, pool, password, cookie) {
   await close("rewards-and-birthday")
   p = await open()
   await click("Loyalty")
-  await editor(0).locator("select").first().selectOption("enabled")
-  await select(editor(0), "Olive dish · Specific dish")
+  await click("Choose reward")
+  await p.getByRole("dialog").getByRole("button",{name:/Olive dish/}).click()
   const previewGoal = async goal => {
     await p.goto(base + "/club")
     await expect(p.locator("[data-stamps] span")).toHaveCount(goal)
@@ -362,12 +368,13 @@ export async function administration(browser, base, pool, password, cookie) {
   await submit(editor(0))
   await previewGoal(8)
   await expect(input("goal")).toHaveValue("8")
+  await click("Membership levels")
   await p.locator("summary").nth(1).click()
   await p.locator('[name="1threshold"]').fill("200")
   await shot("11-tiers")
   await p.locator('[name="1color"]').fill("#d3dcec")
   await shot("12-card")
-  await submit(editor(1))
+  await submit(editor(0))
   await close("stamps-and-tiers")
   p = await open()
   await click("Customers")
@@ -494,8 +501,9 @@ export async function administration(browser, base, pool, password, cookie) {
   await shot("29-constrained")
   await p.locator("header select").selectOption("ar")
   await p.setViewportSize({ width: 320, height: 720 })
-  await editor(0).locator("select").first().selectOption("off")
+  await editor(0).getByRole("switch").first().click()
   await editor(0).locator("button[type=submit]").click()
+  await p.getByRole("button",{name:"نشر التغييرات"}).click()
   await expect(p.getByText("تم الحفظ", { exact: true })).toBeVisible()
   await shot("26-arabic-stamps")
   const post = (data) => p.request.post(base + "/api/admin/club", {
