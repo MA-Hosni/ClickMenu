@@ -10,6 +10,7 @@ import type { ClubData } from "@/features/admin/club/read"
 import type { Query } from "./view"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import {occasionText} from "@/features/admin/i18n/occasions"
 import {programText} from "@/features/admin/i18n/program"
 import { rewardText } from "@/features/admin/i18n/reward-library"
 import { Issuance } from "./rewards/History"
@@ -91,11 +92,17 @@ function ClubAdmin() {
   const [changed,setChanged]=useState(false)
   const page = Number(query.page ?? 0)
   const selected = areas.find((k) => k === area) ?? "settings"
+  const occasion = query.section==="birthday"||query.section==="gift"||query.section==="rewards"
+  const label=occasionText(uiLanguage)
   function go(q: Query, force = false, restoring = false) {
     if (!force) {
       if (pending.current || unresolvedRef.current || unconfirmed) return false
-      if(changed&&!restoring){
-        setDiscard({leave:()=>go(q,true)})
+      if(changed&&(!restoring||occasion)){
+        const delta=sectionPosition()-position.current
+        setDiscard({leave:()=>{
+          if(restoring&&delta){setDiscard(undefined);setChanged(false);window.history.go(delta)}
+          else go(q,true)
+        }})
         return false
       }
       if ((changed||dirty.current.size) && !window.confirm(w("discard"))) return false
@@ -207,6 +214,10 @@ function ClubAdmin() {
     }
     function click(e: MouseEvent) {
       if (!(e.target instanceof Element) || !e.target.closest("a[href]")) return
+      if(changed&&occasion&&!pending.current&&!unconfirmed){
+        const link=e.target.closest<HTMLAnchorElement>("a[href]")
+        if(link){e.preventDefault();e.stopPropagation();setDiscard({leave:()=>{setChanged(false);setDiscard(undefined);requestAnimationFrame(()=>link.click())}});return}
+      }
       if (
         pending.current ||
         unresolvedRef.current ||
@@ -223,15 +234,22 @@ function ClubAdmin() {
       window.removeEventListener("beforeunload", leave)
       document.removeEventListener("click", click, true)
     }
-  }, [w, unconfirmed,changed])
+  }, [w, unconfirmed,changed,occasion])
   async function save(input: Record<string, unknown>, summary?: string) {
+    if(changed&&query.section==="rewards"&&input.action!=="birthday"){
+      setDiscard({leave:()=>{setDiscard(undefined);void saveConfirmed(input,summary)}})
+      return
+    }
+    return saveConfirmed(input,summary)
+  }
+  async function saveConfirmed(input:Record<string,unknown>,summary?:string){
     const consequential = input.action === "availability" || (input.action === "reward" && !!input.definition)
     if (
       !data ||
       pending.current ||
       unconfirmed || refreshRevision ||
       (input.action === "availability" && dirty.current.size && !window.confirm(w("discard"))) ||
-      (!consequential && input.action !== "tiers" && input.action !== "stamps" && input.action !== "points" && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
+      (!consequential && !["birthday","override","correct","gift"].includes(String(input.action)) && input.action !== "tiers" && input.action !== "stamps" && input.action !== "points" && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
     )
       return
     const body = JSON.stringify({
@@ -332,7 +350,13 @@ function ClubAdmin() {
         document.getElementById("admin-content")?.scrollIntoView({block:"start"})
         await refreshCreated(revision,controller)
         return
-      } else go(query, true)
+      }
+      const action=JSON.parse(command.body).action
+      if(action==="gift"){
+        const result=await r.json()
+        if(result.resourceId!==query.member||!/^\d+$/.test(result.revision))throw Error()
+        go({...query,receipt:result.revision},true)
+      }else go(action==="correct"?{section:"birthday",member:query.member}:query,true)
       if(area==="rewards"||area==="loyalty")document.getElementById("admin-content")?.scrollIntoView({block:"start"})
       setMessage("saved")
     } catch {
@@ -347,7 +371,7 @@ function ClubAdmin() {
   if (expired)
     return (
       <div role="alert">
-        {w("expiredSession")} <Button onClick={() => location.reload()}>{w("retry")}</Button>
+        {w("expiredSession")} {query.section==="gift"&&w("giftRecovery")} <Button onClick={() => location.reload()}>{w("retry")}</Button>
       </div>
     )
   function navigate(n: number) {
@@ -383,7 +407,7 @@ function ClubAdmin() {
       {discard && <Dialog open onOpenChange={open=>{if(!open)setDiscard(undefined)}}>
         <DialogContent dir={uiLanguage==="ar"?"rtl":"ltr"} className="max-w-[min(28rem,calc(100%-2rem))] gap-5 p-6" showCloseButton={false}>
           <DialogTitle>{w("discard")}</DialogTitle>
-          <DialogDescription>{changed&&!creating?programText(uiLanguage)("leave"):rewardText(uiLanguage)("leave")}</DialogDescription>
+          <DialogDescription>{changed&&occasion?label("leave"):changed&&!creating?programText(uiLanguage)("leave"):rewardText(uiLanguage)("leave")}</DialogDescription>
           <DialogFooter><Button variant="outline" onClick={()=>setDiscard(undefined)}>{rewardText(uiLanguage)("cancel")}</Button>
           <Button onClick={discard.leave}>{rewardText(uiLanguage)("discard")}</Button></DialogFooter>
         </DialogContent>
@@ -449,9 +473,9 @@ function ClubAdmin() {
             )}
             {message && (
               <div role="status" className={s.notice} style={(area==="rewards"||area==="loyalty")&&message==="saved"?{position:"static"}:undefined}>
-                {w(message)} {message === "stale" && catalogDirty && w("catalog")}{" "}
+                {w(message)} {unconfirmed&&query.section==="gift"&&label("check")} {message === "stale" && catalogDirty && w("catalog")}{" "}
                 {unconfirmed ? (
-                  <Button variant="unstyled" onClick={() => void send(unconfirmed)}>
+                  <Button variant="unstyled" disabled={busy} onClick={() => void send(unconfirmed)}>
                     {w("replay")}
                   </Button>
                 ) : (
