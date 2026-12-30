@@ -2,6 +2,8 @@
 
 ## UX-03B3 | Membership designer
 
+The employee can leave while the impact calculation runs. Returning to a card starts a fresh review. A delayed result cannot open a dialog or replace the new review. The existing card grid, editor, simulator, focus return and localized confirmation labels are retained.
+
 The former editor put names, rates, HEX and thresholds behind disclosures. The library now leads with cards, spend, permanent benefit and current holders. Three columns show the initial progression together. A narrow viewport stacks cards. Editing isolates one level and one language. The preview uses the customer card and a masked synthetic identifier. The mobile jump links keep the same draft mounted.
 
 Ivory, silver and obsidian preserve the existing card construction. Graphite, champagne, rose, emerald, sapphire, burgundy and custom colors use layered highlights and fine grain. For custom surfaces, luminance selects black or white lettering. Light surfaces lighten and dark surfaces darken behind the text. The existing seal and line work remain. The marketing stack uses the first, second and last available levels, while the timeline includes every active level.

@@ -1,5 +1,7 @@
 # M09-C3 final local review
 
+Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
+
 See the [release dossier](RELEASE_READINESS.md) for current gates. PR #105 merged C2 at `18699d5e116f6a07292c954d80b8d674e9a23635`. The records below preserve their original revision scope. The matrix now links the checked modules and test files. [Review 5074003572](https://github.com/MA-Hosni/ClickMenu/pull/105#discussion_r5074003572) correctly identified row 14. Cashier confirmation belongs to orders. Visit labels refer to the argument table below. Monitoring privacy evidence comes from the monitoring tests, not a hosted transport exercise.
 
 C3 reproduced two missing portal actions. Existing presentation read the session and wallet only. Name layout tests wrote directly to PostgreSQL. The new [account handler](../../features/members/account.ts) resolves the member from the locked current session, checks generation and origin, bounds input and applies the existing contact rules with revision matching. Only name and phone may change. [The panel](../../components/customer/club/AccountPanel.tsx) displays closed purchases ten at a time with settled amounts, reversals and unpaid balances. No table credentials, IDs, notes or live bill are returned. Offset pages can shift if another visit closes while browsing. Reopen history for the latest view.

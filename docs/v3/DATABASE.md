@@ -2,6 +2,10 @@
 
 ## UX-03B3 | Level evidence
 
+The pending eleventh migration adds nullable tier_events.schedule_revision. New events record the active settings revision. Resolve higher revisions first, then time and earned rank. Older null revisions retain their original ordering. Schedule edits preserve keys even when two archived cards share a threshold. A commercial publication derives eligible members from one ledger snapshot, writes conditional grants and records each crossed level. Only the highest new event per member supplies a tier mail job, in the same transaction. Its publication-prefixed event ID is the job primary key. A supporting credit is never its message identifier.
+
+Payment jobs retain the credit identifier and timestamp join. Compensation targets the corresponding origin and interrupts queued notices for revoked events. At claim the worker checks member, unrevoked qualification and current identity, suppressing superseded cards. It renders the earned label in the saved language and the effective rate at claim. Sending remains outside the transaction. An ambiguous provider acknowledgement can never prove exactly-once receipt.
+
 [Increment 11](../../drizzle/20261230124101_membership_levels/migration.sql) maps every historical position to a legacy key. Before this migration the application only appended ranks. A new identity receives a server UUID. The policy and level pair is unique. The active-only threshold index allows an archived level to share a threshold. Rank is local to a schedule.
 
 The latest valid event resolves through its level key into the requested policy. Simultaneous advancements use the original event rank for tie breaking. The effective rate is the best applicable version across the current card, valid earning events and grants. A grant references its immutable source and original qualification, except for unconditional starting benefits. Compensation appends a revocation and removes the dependent grant from reads. The original receipt remains intact.

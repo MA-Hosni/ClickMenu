@@ -6,8 +6,8 @@
 
 1. Verify the environment, backup and restore procedure, a matching ten-entry commercial ledger and preserved historical SQL. Rehearse a populated clone. Never run the baseline against an existing installation.
 2. Quiesce application traffic and workers, drain in-flight settlements and record current policy, open visits, spend, active qualifications, rewards and point balances. Keep the prior binary and backup.
-3. Run the guarded `npm run db:migrate` only with explicit owner authorization. Check `20261230124101_membership_levels` SHA-256 `4b27b96de6b0aecbd17d459eb76ebfe1c03441c30922da25818e81048bb19879`, eleven ledger entries and the repeat check. Reconcile the recorded values and legacy keys.
-4. Deploy the compatible application before reopening traffic. Check a pinned visit, a successor, a protected rate, archive visibility, settlement proof and CRM totals on the clone.
+3. Run the guarded `npm run db:migrate` only with explicit owner authorization. Check `20261230124101_membership_levels` SHA-256 `30d83aaf1c1e655fc7abd42d872f16728864b2ffcafc128d7012a998a8e65343`, eleven ledger entries and the repeat check. Reconcile the recorded values and legacy keys.
+4. Verify the publication, compensation and rate functions with the repeat guard. Preserve pending payment notices. Deploy the compatible worker and application before reopening traffic. Check a pinned visit, a successor, a protected rate, archive visibility, settlement proof and CRM totals on the clone.
 5. On transaction failure verify the original ledger before retry. If cutover fails before new writes, keep traffic stopped and use the verified pre-cutover restore with the old binary. Once new writes exist, preserve them, pause affected paths and roll forward. Never erase grants, reverse migrations by hand or downgrade a live writer.
 
 ## UX-03B2 | Required coordinated migration

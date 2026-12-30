@@ -1,5 +1,15 @@
 # Start here | ClickMenu UX-03B3
 
+## Stage 2 corrections
+
+[Draft #112](https://github.com/MA-Hosni/ClickMenu/pull/112) started this pass at 7ca4705. Both jobs in [CI 304](https://github.com/MA-Hosni/ClickMenu/actions/runs/52758180356) passed there. The prior deployment was ignored. All five findings in [the review](https://github.com/MA-Hosni/ClickMenu/pull/112#pullrequestreview-6561375644) were confirmed. Editor request ownership, reporting and D5 wording, commercial impact and upgrade notices are corrected. The [regression evidence](TEST_MATRIX.md#ux-03b3--corrective-evidence) covers the local reproduction, upgrade and delivery checks.
+
+Use the [updated cutover](../DEPLOYMENT_AND_RUNBOOK.md#ux-03b3--cutover) before any owner merge. Pending increment 11 changed in place. Reject its earlier development hash. No hosted migration, live email or GitLab contact. Local review uses port 3214 and a separate private corrective ZIP. Corrective evidence SHA-256 `953e3fc7d715ad4744082a2b3244a63fc35928a4b91c1de13248cf6b106c115d` covers 73 verified entries, including 41 screenshots and 15 playback and seek checked recordings. The cashier recording uses the internal authenticated reversal command between the paid and reversed History views. There is no reversal button. Real devices, hosted recovery and remote validation remain outstanding.
+
+Next on explicit owner continuation verify the corrected GitHub head, Actions, available security evidence, deployment status and any new review comments. Keep the draft open. Never merge, enable auto-merge or initiate review.
+
+## Stage 1 archive
+
 Base `39c93f03d29929cfeaa1184014c96ef371eead00` is the owner merge of #111. Branch `feat/ux-03b3-membership-card-designer` contains database foundation bb0db49, protected benefits 4503f4f and application 7c8b901. GitHub only. GitLab remains suspended. The [approved D5 decision](DECISIONS.md#d5-protected-discounts) supersedes historical deferrals below. UX-03C and UX-03D remain separate.
 
 **Deployment gate.** The [coordinated eleventh migration](../DEPLOYMENT_AND_RUNBOOK.md#ux-03b3--cutover) is required before an owner merge that ships the new runtime. No hosted operations performed. Existing migration files are unchanged. Preserve ledger bytes, grants and original settlement evidence.

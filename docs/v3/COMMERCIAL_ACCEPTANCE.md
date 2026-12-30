@@ -1,5 +1,7 @@
 # Commercial acceptance | M09-A
 
+Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
+
 ## UX-03B3 | Protected member acceptance
 
 The [database fixture](../../tests/integration/levels.mjs) proves the following for a fully eligible 23,200 millime bill.
@@ -142,5 +144,5 @@ Fresh in this pass, 1e0e19d is the application and test checkpoint. Type checkin
 
 - [ ] Extract ClickMenu-M09-A-review.zip and open START.html. Review sections 01–30, ten edited walks, before/after pairs and the receipt totals with local staff. Check EN, FR and AR and saved branding.
 - [ ] Try actual iOS and Android, tablet and service desktop, rotation, software keyboards, zoom, touch, reduced motion, screen readers and keyboard-only order to settlement. Verify camera scans, printed QR size and contrast, inbox rendering and interrupted service with two physical phones.
-- [ ] Review remote results, dispositions and product acceptance separately. The owner controls merging and the outstanding D5 decision.
+- [ ] Review remote results, dispositions and product acceptance separately. The owner controls merging. The earlier D5 question was settled in UX-03B3.
 - [ ] Keep [M09-B and M09-C](ROADMAP.md) open. Require authorized installation, load, monitoring, continuity and rollback rehearsal, then repository audit, vulnerability triage, remediation and security acceptance before release.

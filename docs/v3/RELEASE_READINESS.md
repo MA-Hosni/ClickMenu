@@ -1,5 +1,7 @@
 # ClickMenu V3 release readiness
 
+Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
+
 ## 1. Executive assessment
 
 **GO for owner review. NO-GO for commercial service.** The single-restaurant candidate is ready for review after two portal corrections. The last documented host plan excludes this commercial use. Hosted restoration, physical service, sender permission and release authority remain open. Do not enable ordering or delivery on the strength of a preview.

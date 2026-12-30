@@ -35,7 +35,7 @@ The restaurant may run membership, association, spending and permanent tier disc
 
 ## D5 protected discounts
 
-The owner approved editing existing percentages. A rate increase applies to every current holder on subsequent visits, even if the member never opens Club during that publication. At 5% → 8% → 3%, Alice retains 8% and Bob newly qualifying receives 3%. An advance to a 6% level leaves Alice at 8%. The protection relies on valid qualifying payments. A reversal that invalidates the original promotion removes the dependent benefit. Independently earned rates remain valid. A threshold increase alone never revokes a promotion. Lower thresholds, new levels and restorations qualify members at publication. Archived cards remain available to their holders.
+The owner approved editing existing percentages. A rate increase applies to every current holder on subsequent visits, even if the member never opens Club during that publication. At 5% → 8% → 3%, Alice retains 8% and Bob newly qualifying receives 3%. An advance to a 6% level leaves Alice at 8%. A subsequent valid 12% benefit raises the effective rate to 12%. Open visits retain pinned terms and historical receipts stay immutable. The protection relies on valid qualifying payments. A reversal that invalidates the original promotion removes the dependent benefit. Independently earned rates remain valid. A threshold increase alone never revokes a promotion. Lower thresholds, new levels and restorations qualify members at publication. Archived cards remain available to their holders.
 
 ## Engineering and operational boundaries
 

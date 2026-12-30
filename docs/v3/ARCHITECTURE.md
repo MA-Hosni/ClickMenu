@@ -2,6 +2,10 @@
 
 ## UX-03B3 | Membership publication
 
+Each review request belongs to one editor session. Opening, editing or closing clears confirmation and cancels the previous request. Unmount detaches it. Only the owner may act on a response, expire the view or clear its busy state, even after body decoding. The server still rechecks revision and impact under lock.
+
+The shared level_schedule_changed function compares identity, position, threshold, basis points and archive state. Names, translations, benefits, finishes, colors and stamp-only copies leave eligibility untouched. Legacy eligible holders without a matching event stay on their current card until a qualifying payment or a changed commercial schedule reconciles them. No migration backfill is authorized. A rate edit alone creates no upgrade notice unless reconciliation actually advances the member.
+
 [Membership](../../components/admin/club/loyalty/Membership.tsx) reuses the workspace history guard, session handling and receipt replay. The authenticated read accepts a compact schedule for [impact calculation](../../features/admin/club/level-impact.ts). The public request budget stays at 8 KiB for reads and 128 KiB for the full tiers command. A 32-level editor ceiling bounds new schedules. Existing larger schedules retain their identities. Legacy configurations above the request budget need separate operational review.
 
 The server checks the entire identity set, assigns keys to additions and derives order. It recomputes the digest of proposed numeric terms and per-member outcomes under the exclusive settings lock. Counts overlap, so the review never sums them. The transaction writes a new policy and immutable versions. PostgreSQL grants increases and promotes qualifying holders in the same commit. Stamp publications clone keys and archive flags. Points publication leaves the schedule untouched. See [database rules](DATABASE.md#ux-03b3--level-evidence).

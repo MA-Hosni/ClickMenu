@@ -1,6 +1,26 @@
 # Acceptance and regression matrix
 
+## UX-03B3 | Corrective evidence
+
+At 7ca4705, releasing the original Silver response after leaving the editor displayed a Gold confirmation. The [controlled browser regression](../../tests/e2e/level-review.mjs) holds continuations even after cancellation and exercises late success, failure, 401, timeout, retries, repeat submission, history traversal, unmount, active expiry and normal publication.
+
+The [populated PostgreSQL fixture](../../tests/integration/levels.mjs) reproduces the old 75,000 millime discrepancy after a pre-upgrade threshold reduction. A rename predicted one promotion and committed zero. Inserting a qualifying Bronze level promoted Bob with zero mail jobs. The corrected results are zero and zero on rename, one promotion and one notice on insertion. Separate checks cover translations, benefits, material, color, identical terms, archive retention, reordered distribution, financial reversal and rollback. The [mail fixture](../../tests/integration/level-mail.mjs) crosses two levels for each of three members, verifies exact command replay, raises the rate to 12%, lowers it to 3% and checks three protected localized loopback messages with temporary failure, retry and competing workers.
+
+Local PostgreSQL 17 sample in milliseconds. One in five members had a qualifying payment and one in ten advanced. Publication timing includes the trigger. The intent column separately repeats the insertion on equivalent rows inside the rolled-back test transaction. CRM is one directory page. Stage 1 had sparse activity and two-page CRM measurements.
+
+| Members | Impact | Appearance | Changed terms without promotion | With promotions | Intent insertion | CRM |
+|---|---:|---:|---:|---:|---:|---:|
+| 100 | 3.51 | 1.64 | 2.48 | 3.78 | 0.87 | 2.58 |
+| 1,000 | 7.69 | 1.12 | 3.04 | 7.03 | 2.35 | 4.02 |
+| 10,000 | 85.44 | 1.58 | 11.07 | 67.52 | 33.19 | 155.52 |
+
+Final local gates for application and regression commits through 2316489 included 754 passing unit tests, reviewed-request identities, ESLint, type checking, a clean-copy production build with loopback CI configuration and both dependency audits. The full checkout run passed 548 of 549 in 25 minutes. One browser navigation to /staff/tables timed out before any settlement action. All three access-change variants then passed in a separate run without changes. Club customer, administration, workspace, polish, loyalty designer, library, campaigns, commercial, smoke and health passed. Earlier library and Club timeouts occurred on navigation while suites overlapped. Health initially refused a live checkout runtime directory and passed after cleanup. The Linux interactive password CLI remains a CI gate on this Windows host.
+
+The final PostgreSQL run covered populated upgrades, function tampering refusal, repeated invocation, drift, seven association races and all 25 combinations of five reward kinds and five origins. The local cashier recorded 23,200 gross, 1,856 discount and 21,344 tender. The authorized internal reversal and exact replay left one reversal and zero remaining qualifying spend from that visit. In a separate local HTTP check, an intervening payment and full reversal moved predicted promotions from zero to one and back to zero. Both older confirmations returned 409. Nine synthetic publications matched predicted and committed promotion, increase, protected and retention counts. No hosted or physical-device verification.
+
 ## UX-03B3 | Local evidence
+
+Historical Stage 1 results follow.
 
 - [Domain checks](../../tests/loyalty/levels.test.mjs) cover stable insertion, starting identity, archive conflicts, HEX and ink, request limits and integer settlement outcomes.
 - [PostgreSQL rehearsal](../../tests/integration/levels.mjs) uses a populated ten-migration prefix with a custom level. It forces an eleventh-migration collision, checks rollback, retries and repeats. It proves the pinned 5% visit, 8% protection, new 3% qualification, under-discount rejection, archived progression, reversal, preserved receipt, repayment and payment/publication and reversal/publication barriers.
