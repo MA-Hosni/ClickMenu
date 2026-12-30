@@ -185,22 +185,23 @@ export async function checkAdministration(query, cookie) {
   assert.equal(without.detail.card, undefined)
   assert.equal(without.people[0].spend, "4000")
   const tiers = without.tiers.map((t) => ({
-    rank: t.rank,
+    level:t.level,archived:false,rank: t.rank,
     names,
     benefits: names,
     material: "ivory",
     color: "",
-    rate: String(t.bps / 100),
+    rate: t.rank===1?"8":String(t.bps / 100),
     threshold: String(Number(t.threshold) / 1000),
   }))
-  tiers.push({ ...tiers[0], threshold: "700", rate: "14", rank: tiers.length })
+  tiers.push({ ...tiers[0],level:null, threshold: "700", rate: "14", rank: tiers.length })
+  const levelToken=(await read("loyalty",{levelPreview:tiers})).levelReview.token
   await assert.rejects(
-    save("tiers", disabled.revision, {
+    save("tiers", disabled.revision, {impact:levelToken,
       tiers: tiers.map((t, i) => (i === 1 ? { ...t, rate: "99" } : t)),
     }),
-    { status: 400 }
+    { status: 409 }
   )
-  const published = await save("tiers", disabled.revision, { tiers })
+  const published = await save("tiers", disabled.revision, { tiers,impact:levelToken })
   assert.equal((await read("loyalty")).tiers.at(-1).bps, 1400)
   const today = without.config.today
   const global = await save("birthday", published.revision, {
@@ -400,4 +401,6 @@ export async function checkAdministration(query, cookie) {
   console.log("PASS withdrawn references, reactivation, retained version, stale publication, retired dish and category, no reward")
   console.log("PASS authoritative impact drift, future crossing, frozen grant threshold, publication replay")
   console.log("PASS CRM, frozen terms, replay, audit and publication race")
+  const { publicationMail } = await import("./level-mail.mjs")
+  await publicationMail(query, read, save, key)
 }

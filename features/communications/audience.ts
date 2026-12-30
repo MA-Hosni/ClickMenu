@@ -1,3 +1,4 @@
+import {heldLevels} from "../loyalty/held-levels"
 import { sql } from "drizzle-orm"
 import type { Draft } from "./campaign"
 
@@ -10,7 +11,7 @@ export function audience(d: Draft, now: number, zone: string) {
   const predicates = {
     all: sql`true`,
     new: sql`m.created_at>=${since}`,
-    tier: sql`member_rank(m.id)=${n}`,
+    tier: sql`coalesce(held.rank,0)=${n}`,
     inactive: sql`m.created_at<${since} and not exists(select from visit_settlements s where s.member_id=m.id
  and s.kind in ('paid','discounted','zero') and s.created_at>=${since}
  and not exists(select from payment_reversals r where r.payment_id=s.payment_id))`,
@@ -21,11 +22,12 @@ export function audience(d: Draft, now: number, zone: string) {
  where not c.deficit and p.goal-c.credits=${n} and (p.reward is null or stamp_offer(m.id,c.seq,p.reward)))`,
     spend: sql`coalesce(t.spend,0)>=${n}`,
     near: sql`(select min(threshold) from tier_versions where policy=(select policy from club_settings)
- and rank>member_rank(m.id))-coalesce(t.spend,0) between 1 and ${n}`,
+ and not archived and rank>coalesce(held.rank,0))-coalesce(t.spend,0) between 1 and ${n}`,
   }
   const spending =
     d.segment === "near" || d.segment === "spend"
       ? sql`left join (select member_id,sum(spend) spend from loyalty_entries group by member_id)t on t.member_id=m.id`
       : sql``
-  return sql`select m.id,m.language,m.full_name from members m ${spending} where m.created_at<=${now} and ${predicates[d.segment]}`
+  const levels=d.segment==="near"||d.segment==="tier"?sql`left join (${heldLevels}) held on held.member_id=m.id`:sql``
+  return sql`select m.id,m.language,m.full_name from members m ${levels} ${spending} where m.created_at<=${now} and ${predicates[d.segment]}`
 }

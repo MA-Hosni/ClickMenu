@@ -2,13 +2,13 @@
 
 ## UX-03B | Owner decisions
 
-B2 implements registration-time credit, prospective rates, configurable milestones and stamp cards. The implementation uses one point per millime as the maximum rate and caps explicit catch-up at 5,000 grants per publication. These are implementation bounds. D5 protections and level editing remain B3.
+B2 implements registration-time credit, prospective rates, configurable milestones and stamp cards. The implementation uses one point per millime as the maximum rate and caps explicit catch-up at 5,000 grants per publication. These are implementation bounds. B3 implements the approved D5 protection below.
 
 1. UX-03B2 defaults to 250 welcome points and five points per eligible TND. A member earns each milestone automatically once. Start with 5 TND at 500 and 10 TND at 1,000, valid for 30 restaurant-local calendar days. Allow additional milestones. Preserve balances and apply welcome changes only to new registrations.
 2. Before publishing a new milestone, show how many existing members qualify and let the owner choose retroactive eligibility.
 3. Start stamp cards at ten stamps. Allow earning without a prize, preserve completed pending cards and fulfill them when an applicable prize is published. Support all five reward types and honor started cards.
-4. UX-03B3 will allow renaming, adding and archiving eligible levels, editing thresholds and percentages and sorting automatically by threshold. Keep a mandatory starting level. Protect earned discounts and ranks against reductions and higher thresholds. Grant applicable increases and promote newly eligible members at lower thresholds.
-5. UX-03B3 will offer curated card finishes and custom colors.
+4. UX-03B3 allows renaming, adding and archiving eligible levels, editing thresholds and percentages and sorting automatically by threshold. Keep a mandatory starting level. Protect earned discounts and ranks against reductions and higher thresholds. Grant applicable increases and promote newly eligible members at lower thresholds.
+5. UX-03B3 offers curated card finishes and custom colors.
 6. UX-03B1 delivers one reusable reward library. Preserve terms on issued gifts.
 7. Keep one benefit per bill. Future recommendations should surface the most valuable eligible benefit while retaining customer and cashier choice.
 8. Preview locally and require explicit publication. Explain the consequences before consequential actions.
@@ -33,9 +33,9 @@ The restaurant may run membership, association, spending and permanent tier disc
 | D8 Delivery | Real Nodemailer Gmail SMTP from M01. One configurable account suffices. Prioritize authentication. Automated tests isolated, real smoke owner-triggered only. Campaign activation is separate. |
 | D9 Navigation | Add Club alongside all V2 sections with Overview, Customers, Loyalty, Rewards, Campaigns and Settings. See [ownership map](REQUIREMENTS.md#club-administration). |
 
-## Only open commercial rule
+## D5 protected discounts
 
-**Editing an existing tier's percentage.** Recommend one current percentage per stable tier for everyone holding it, effective on subsequent visits after publication. Keep existing visits on their opening schedule and closed bills on their applied version. If Silver changes from 5% to 6%, an existing Silver member receives 6% on their next visit even if a higher threshold was published too. This preserves rank without individual rate contracts. Obtain owner review before implementing that edit policy only. M01 and fixed initial rates can proceed after the owner merges #89.
+The owner approved editing existing percentages. A rate increase applies to every current holder on subsequent visits, even if the member never opens Club during that publication. At 5% → 8% → 3%, Alice retains 8% and Bob newly qualifying receives 3%. An advance to a 6% level leaves Alice at 8%. A subsequent valid 12% benefit raises the effective rate to 12%. Open visits retain pinned terms and historical receipts stay immutable. The protection relies on valid qualifying payments. A reversal that invalidates the original promotion removes the dependent benefit. Independently earned rates remain valid. A threshold increase alone never revokes a promotion. Lower thresholds, new levels and restorations qualify members at publication. Archived cards remain available to their holders.
 
 ## Engineering and operational boundaries
 

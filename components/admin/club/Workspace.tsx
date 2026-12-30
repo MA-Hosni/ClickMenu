@@ -197,7 +197,7 @@ function ClubAdmin() {
       pending.current ||
       unconfirmed || refreshRevision ||
       (input.action === "availability" && dirty.current.size && !window.confirm(w("discard"))) ||
-      (!consequential && input.action !== "stamps" && input.action !== "points" && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
+      (!consequential && input.action !== "tiers" && input.action !== "stamps" && input.action !== "points" && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
     )
       return
     const body = JSON.stringify({

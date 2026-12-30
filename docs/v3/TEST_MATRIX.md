@@ -1,5 +1,62 @@
 # Acceptance and regression matrix
 
+## Outgoing membership benefits
+
+Stage 3 reproduced [the review finding](https://github.com/MA-Hosni/ClickMenu/pull/112#discussion_r5100476680) on `2b6106a`. Both paths produced Gold at 600 effective basis points after restoration of Silver at 800. After the database correction the preview counted only one of two protected Gold holders. Comparing protection with the destination offer reconciles both.
+
+Run `npm run test:integration:schema` on disposable PostgreSQL 17. The [outgoing benefit fixture](../../tests/integration/outgoing-levels.mjs) upgrades a populated ten-entry database. Its two members pay 160,000 then 400,000 millimes. Raise Silver to 8%, reduce Gold to 6%, reverse the second payment, then pay again for one member and lower Gold to 155,000 for the other. Each new Gold holder keeps 8% through the original Silver event. A 23,200 bill must reject a 1,392 discount and settle at 1,856 off with 21,344 tender. Reversals leave the receipt unchanged.
+
+| Cases | Evidence and expectations |
+| --- | --- |
+| 1–7 | Ordinary qualification, equal, lower and higher destination rates, zero and positive starting rates, one notice for multiple levels |
+| 8–19 | [Policy changes](../../tests/integration/levels.mjs), 5% to 8% to 3% without payment, new and retained rates, threshold moves, insertion, combined changes, appearance, equivalent terms and stamp copies |
+| 20–30 | Original and replacement qualification IDs, compensation, duplicate reversal refusal, repeated payment cycles, partial spend reduction, independent protection and legitimate loss |
+| 31–40 | Archive, restoration, rename, reorder, tied timestamps, separate histories, direct advancement, base fallback and 32 cards with 29 simultaneous promotions |
+
+Independent connections wait on observed locks for payment, publication and compensation. The [mail regression](../../tests/integration/level-mail.mjs) submits concurrent duplicate commands, checks replay and runs the worker while a compensation holds the member lock. An already dispatched message cannot be recalled.
+
+### Stage 3 local measurements
+
+Paired PostgreSQL 17 samples in milliseconds, Stage 2 → Stage 3. One in five members paid. One in ten advanced. A second payment, administrative rate change and reversal then restored Silver before the outgoing protection measurement. At 10,000 members Stage 2 recorded zero outgoing grants and Stage 3 recorded 1,000. The notification probe times an equivalent insert separately. Rate lookup uses one fixed candidate per member.
+
+| Members | Appearance | Commercial without promotion | Promotion including mail | Restored promotion | Intent insert | Impact | Rate lookup |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 | 2.05 → 3.16 | 2.54 → 5.00 | 3.37 → 5.41 | 3.05 → 3.34 | 1.09 → 1.79 | 4.39 → 3.96 | 2.47 → 3.09 |
+| 1,000 | 1.23 → 2.14 | 2.85 → 4.09 | 6.76 → 8.67 | 8.16 → 12.44 | 2.51 → 4.51 | 9.06 → 9.92 | 21.38 → 16.59 |
+| 10,000 | 0.91 → 1.27 | 8.37 → 7.11 | 39.34 → 40.26 | 57.81 → 83.25 | 16.96 → 16.34 | 76.52 → 112.20 | 119.91 → 162.38 |
+
+These are local observations under variable load. Repeated 10,000-member impact medians over five runs were 83.93 → 61.04 ms. Both plans scanned members once with 193 shared buffer hits and zero temporary writes. No new index was added.
+
+## UX-03B3 | Corrective evidence
+
+At 7ca4705, releasing the original Silver response after leaving the editor displayed a Gold confirmation. The [controlled browser regression](../../tests/e2e/level-review.mjs) holds continuations even after cancellation and exercises late success, failure, 401, timeout, retries, repeat submission, history traversal, unmount, active expiry and normal publication.
+
+The [populated PostgreSQL fixture](../../tests/integration/levels.mjs) reproduces the old 75,000 millime discrepancy after a pre-upgrade threshold reduction. A rename predicted one promotion and committed zero. Inserting a qualifying Bronze level promoted Bob with zero mail jobs. The corrected results are zero and zero on rename, one promotion and one notice on insertion. Separate checks cover translations, benefits, material, color, identical terms, archive retention, reordered distribution, financial reversal and rollback. The [mail fixture](../../tests/integration/level-mail.mjs) crosses two levels for each of three members, verifies exact command replay, raises the rate to 12%, lowers it to 3% and checks three protected localized loopback messages with temporary failure, retry and competing workers.
+
+Local PostgreSQL 17 sample in milliseconds. One in five members had a qualifying payment and one in ten advanced. Publication timing includes the trigger. The intent column separately repeats the insertion on equivalent rows inside the rolled-back test transaction. CRM is one directory page. Stage 1 had sparse activity and two-page CRM measurements.
+
+| Members | Impact | Appearance | Changed terms without promotion | With promotions | Intent insertion | CRM |
+|---|---:|---:|---:|---:|---:|---:|
+| 100 | 3.51 | 1.64 | 2.48 | 3.78 | 0.87 | 2.58 |
+| 1,000 | 7.69 | 1.12 | 3.04 | 7.03 | 2.35 | 4.02 |
+| 10,000 | 85.44 | 1.58 | 11.07 | 67.52 | 33.19 | 155.52 |
+
+Final local gates for application and regression commits through 2316489 included 754 passing unit tests, reviewed-request identities, ESLint, type checking, a clean-copy production build with loopback CI configuration and both dependency audits. The full checkout run passed 548 of 549 in 25 minutes. One browser navigation to /staff/tables timed out before any settlement action. All three access-change variants then passed in a separate run without changes. Club customer, administration, workspace, polish, loyalty designer, library, campaigns, commercial, smoke and health passed. Earlier library and Club timeouts occurred on navigation while suites overlapped. Health initially refused a live checkout runtime directory and passed after cleanup. The Linux interactive password CLI remains a CI gate on this Windows host.
+
+The final PostgreSQL run covered populated upgrades, function tampering refusal, repeated invocation, drift, seven association races and all 25 combinations of five reward kinds and five origins. The local cashier recorded 23,200 gross, 1,856 discount and 21,344 tender. The authorized internal reversal and exact replay left one reversal and zero remaining qualifying spend from that visit. In a separate local HTTP check, an intervening payment and full reversal moved predicted promotions from zero to one and back to zero. Both older confirmations returned 409. Nine synthetic publications matched predicted and committed promotion, increase, protected and retention counts. No hosted or physical-device verification.
+
+## UX-03B3 | Local evidence
+
+Historical Stage 1 results follow.
+
+- [Domain checks](../../tests/loyalty/levels.test.mjs) cover stable insertion, starting identity, archive conflicts, HEX and ink, request limits and integer settlement outcomes.
+- [PostgreSQL rehearsal](../../tests/integration/levels.mjs) uses a populated ten-migration prefix with a custom level. It forces an eleventh-migration collision, checks rollback, retries and repeats. It proves the pinned 5% visit, 8% protection, new 3% qualification, under-discount rejection, archived progression, reversal, preserved receipt, repayment and payment/publication and reversal/publication barriers.
+- [Admin E2E](../../tests/e2e/club-admin.mjs) checks real publication, full multilingual payloads, duplicate thresholds, keyboard focus restoration and simulated Bronze savings. The security regression covers the reviewed loopback browser request in tests/integration/club.mjs. Only its expected progress shape changed.
+- PostgreSQL 17 local sample for 102, 1,002 and 10,002 members measured impact at 3, 11 and 126 ms. Direct per-member rank aggregation took 14, 193 and 1,675 ms. The combined threshold/rate publish at 10,002 took 41 ms. Most synthetic members had no ledger. These measurements do not predict hosted performance. Bulk CRM, impact and campaign reads resolve events set-wise. Two 10,000-member directory pages measured 53 ms in a separate run.
+- Final application revision 7c8b901 passed 753 unit tests including request-boundary checks, clean-copy typecheck and production build, ESLint excluding ignored local artifacts, the PostgreSQL 17 schema suite, application health and local SMTP. The last run measured a 61 ms impact preview at 10,002 members and 26 ms for the combined change. The queued tier mail regression first observed 5% after the 8% publication. The corrected worker preserves the earning label and resolves the effective rate at delivery.
+- Earlier working snapshots passed 549 checkout browser cases, five smoke cases, tracking recovery, transactions, ordering, catalog review, image lifecycle, ingress, Club authentication, administration, workspace, rewards, stamps, points, campaigns and the commercial journey. The public landing assertion now verifies the visible hero bonus and the separate FAQ answer. Repeating the campaign journey passed after an initial navigation timeout and an editor preview failure under concurrent local load. No production timeout or assertion was relaxed. Firefox and WebKit exercised editor, simulation and public timeline paths. The full browser matrix was not repeated after the mail-only fix.
+- Physical device rendering, exhaustive user scenario coverage, production performance, hosted schema and remote validation remain owner gates.
+
 ## UX-03B2 | Corrective pass
 
 Reproduce with disposable PostgreSQL 17 and Chrome. Baseline `c2edeba`, [review](https://github.com/MA-Hosni/ClickMenu/pull/111#pullrequestreview-6555894567). A and B failed locally before correction. C–H were traced through the actual validators, reads and presentation paths. The new tests also exposed a missing reactivation check and reproduced the unrestricted dish claim.

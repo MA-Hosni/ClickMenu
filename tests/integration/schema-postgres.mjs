@@ -102,7 +102,8 @@ async function rehearse(database) {
     assert.equal(directories[7],"20261226210212_communications");
     assert.equal(directories[8],"20261229080000_club_points");
     assert.equal(directories[9],"20261229205943_points_program");
-    assert.equal(directories.length,10);
+    assert.equal(directories[10],"20261230124101_membership_levels");
+    assert.equal(directories.length,11);
     assert.deepEqual(directories.slice(0,4), ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members", "20261225184611_settlement_loyalty"]);
     assert.match(directories[3], /^\d{14}_settlement_loyalty$/);
     if (database === "incompatible") {
@@ -125,6 +126,14 @@ async function rehearse(database) {
     } else if (database === "first_run") {
       cli(database);
       cli(database);
+      const original = await scalar("select pg_get_functiondef('level_schedule_changed(text,jsonb)'::regprocedure) as value")
+      await query("create or replace function level_schedule_changed(previous text,proposed jsonb) returns boolean language sql stable as 'select false'")
+      assert.throws(() => cli(database), /target refused/)
+      await query(original)
+      const held = await scalar("select pg_get_functiondef('held_level(text,text,bigint)'::regprocedure) as value")
+      await query(held.replace("LIMIT 1", "LIMIT 0"))
+      assert.throws(() => cli(database), /target refused/)
+      await query(held)
       await query("ALTER TABLE table_visits DISABLE TRIGGER opening_policy");
       assert.throws(() => cli(database), /target refused/);
       await query("ALTER TABLE table_visits ENABLE TRIGGER opening_policy");
@@ -169,24 +178,27 @@ async function rehearse(database) {
       await scalar(
         "SELECT count(*)::int AS value FROM pg_tables WHERE schemaname='public'"
       ),
-      database === "upgrade" ? 28 : 58
+      database === "upgrade" ? 28 : 59
     );
     const bindings = (await query(`SELECT proname, count(*)::int AS n, bool_and(tgenabled='O') enabled,
       bool_and(tgdeferrable AND tginitdeferred) deferred FROM pg_trigger JOIN pg_proc ON pg_proc.oid=tgfoid
       WHERE NOT tgisinternal AND pronamespace='public'::regnamespace GROUP BY proname ORDER BY proname`)).rows;
     assert.deepEqual(bindings, [
       ...(database === "upgrade" ? [{ proname:"preserve_history", n:10, enabled:true, deferred:false }] : [
+        { proname:"assign_level", n:1, enabled:true, deferred:false },
         { proname:"check_grant", n:1, enabled:true, deferred:false },
         { proname:"compensate_payment", n:1, enabled:true, deferred:false },
         { proname:"earn_visit", n:1, enabled:true, deferred:false },
         { proname:"fulfill_stamp_promises", n:1, enabled:true, deferred:false },
         { proname:"guard_close", n:7, enabled:true, deferred:false },
         { proname:"hold_transition", n:1, enabled:true, deferred:false },
+        { proname:"pin_level_rate", n:1, enabled:true, deferred:false },
         { proname:"pin_reward_target", n:1, enabled:true, deferred:false },
         { proname:"pin_visit_policy", n:1, enabled:true, deferred:false },
-        { proname:"preserve_history", n:36, enabled:true, deferred:false },
+        { proname:"preserve_history", n:38, enabled:true, deferred:false },
         { proname:"protect_campaign", n:1, enabled:true, deferred:false },
         { proname:"prove_settlement", n:2, enabled:true, deferred:true },
+        { proname:"publish_levels", n:1, enabled:true, deferred:false },
         { proname:"queue_club_mail", n:2, enabled:true, deferred:false },
         { proname:"reconcile_points", n:1, enabled:true, deferred:false },
         { proname:"register_points", n:1, enabled:true, deferred:false },
@@ -439,6 +451,15 @@ try {
       cpSync(join("drizzle",name),join(prefix,name),{recursive:true});
     }
     await checkLoyalty(connection("legacy_test"),prefix);
+    const ten=join(root,"before-levels")
+    for(const name of readdirSync("drizzle").sort().slice(0,10))
+      cpSync(join("drizzle",name),join(ten,name),{recursive:true})
+    await admin.query("CREATE DATABASE levels_test TEMPLATE template0")
+    const {checkLevels}=await import("./levels.mjs")
+    await checkLevels(connection("levels_test"),ten)
+    await admin.query("CREATE DATABASE outgoing_test TEMPLATE template0")
+    const {checkOutgoing}=await import("./outgoing-levels.mjs")
+    await checkOutgoing(connection("outgoing_test"),ten)
     const nine=join(root,"before-designer");
     for (const name of readdirSync("drizzle").sort().slice(0,9))
       cpSync(join("drizzle",name),join(nine,name),{recursive:true});

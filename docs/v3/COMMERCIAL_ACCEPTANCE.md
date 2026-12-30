@@ -1,5 +1,19 @@
 # Commercial acceptance | M09-A
 
+Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
+
+## UX-03B3 | Protected member acceptance
+
+The [database fixture](../../tests/integration/levels.mjs) proves the following for a fully eligible 23,200 millime bill.
+
+| Situation | Discount | Tender |
+| --- | ---: | ---: |
+| Visit opened before increase at 5% | 1,160 | 22,040 |
+| Existing holder at protected 8% | 1,856 | 21,344 |
+| New qualification at 3% | 696 | 22,504 |
+
+An attempted 696 discount on the protected bill fails. The persisted protected rate source survives reversal of the earning payment. After correction, requalification uses the current schedule. The 12.5% example has a separate quote regression at 2,900 discount and 20,300 net. Distinguish quote assertions from full cashier and customer journeys. See [local checks](TEST_MATRIX.md#ux-03b3--local-evidence).
+
 [C3 release review](RELEASE_READINESS.md) adds the missing R1 name and phone edits and R3 private purchase history. M09-A layout evidence alone did not prove these actions. Physical acceptance remains open.
 
 Merged in [#102](https://github.com/MA-Hosni/ClickMenu/pull/102). See [M09-B](OPERATIONAL_READINESS.md) for financial rechecks, the mixed restaurant workload, service incident procedures and the commercial hosting restriction. M09-A amounts remain separate service fixtures.
@@ -130,5 +144,5 @@ Fresh in this pass, 1e0e19d is the application and test checkpoint. Type checkin
 
 - [ ] Extract ClickMenu-M09-A-review.zip and open START.html. Review sections 01–30, ten edited walks, before/after pairs and the receipt totals with local staff. Check EN, FR and AR and saved branding.
 - [ ] Try actual iOS and Android, tablet and service desktop, rotation, software keyboards, zoom, touch, reduced motion, screen readers and keyboard-only order to settlement. Verify camera scans, printed QR size and contrast, inbox rendering and interrupted service with two physical phones.
-- [ ] Review remote results, dispositions and product acceptance separately. The owner controls merging and the outstanding D5 decision.
+- [ ] Review remote results, dispositions and product acceptance separately. The owner controls merging. The earlier D5 question was settled in UX-03B3.
 - [ ] Keep [M09-B and M09-C](ROADMAP.md) open. Require authorized installation, load, monitoring, continuity and rollback rehearsal, then repository audit, vulnerability triage, remediation and security acceptance before release.

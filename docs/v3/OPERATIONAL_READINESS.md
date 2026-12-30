@@ -1,5 +1,7 @@
 # ClickMenu M09-B | Operational readiness
 
+Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
+
 [C3 reconciliation](RELEASE_READINESS.md#11-operational-evidence) retains the final sustained mix below and separates fresh recovery evidence from hosted and new endpoint performance.
 
 ## Final corrective rehearsal

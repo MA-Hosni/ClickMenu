@@ -144,7 +144,7 @@ export default function Levels({
       <section className={s.levels}>
         <small>{b.levels}</small>
         <h2>{b.title}</h2>
-        <p>{b.qualify}</p>
+        <p>{b.qualify}{program.maxBps>0&&<> {b.cap} · <bdi>{formatPercent(program.maxBps,language)}</bdi></>}</p>
         <div className={s.track} ref={track}>
           <div aria-hidden data-rail className={s.rail} />
           {levels.map(({ rank, threshold, bps, presentation }, i) => (

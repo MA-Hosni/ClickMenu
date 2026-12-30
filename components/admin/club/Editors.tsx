@@ -2,52 +2,13 @@ import { formatPercent } from "@/features/storefront/i18n/benefits"
 import { Designer } from "./loyalty/Designer"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/customer/club/Card"
-import type { Language, LocalizedText } from "@/lib/types"
-import { dictionary, type Word } from "@/features/admin/i18n/administration"
-import { club } from "@/features/storefront/i18n/club"
+import {Membership} from "./loyalty/Membership"
+import type {Word} from "@/features/admin/i18n/administration"
 import { Library } from "./rewards/Library"
-import { formatMajorUnitsInput } from "@/lib/money"
-import { appearance } from "@/features/admin/club/terms"
 import { useDisplay } from "./Customers"
 import { type View, values } from "./view"
 import s from "./workspace.module.css"
 
-const languages = ["en", "fr", "ar"] as const
-function localized(b: Record<string, string>, prefix: string) {
-  return { en: b[prefix + "en"], fr: b[prefix + "fr"], ar: b[prefix + "ar"] }
-}
-function Translations({
-  l,
-  prefix,
-  label,
-  defaults,
-}: {
-  l: Language
-  prefix: string
-  label: "name" | "description" | "benefit"
-  defaults?: LocalizedText
-}) {
-  return (
-    <div className={s.grid}>
-      {languages.map((k) => (
-        <label key={k}>
-          {dictionary(l)(label)} · {new Intl.DisplayNames(l, { type: "language" }).of(k)}
-          <input
-            dir={k === "ar" ? "rtl" : "ltr"}
-            name={prefix + k}
-            required={label === "name"}
-            maxLength={label === "name" ? 64 : 240}
-            defaultValue={defaults?.[k]}
-          />
-        </label>
-      ))}
-    </div>
-  )
-}
-function major(n: string | null | undefined) {
-  return n == null ? "" : formatMajorUnitsInput(Number(n))
-}
 function Input({
   label,
   name,
@@ -245,113 +206,6 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "birthday" | "overri
     </form>
   )
 }
-function Tiers({ view }: { view: View }) {
-  const { data } = view
-  const { w, l, saved, tier, money } = useDisplay(data)
-  const [add, setAdd] = useState(false)
-  const [draft, setDraft] = useState<Record<string, string>>({})
-  const rows = add
-    ? [...data.tiers, { rank: data.tiers.length, bps: null, threshold: null, presentation: null }]
-    : data.tiers
-  function read(b: Record<string, string>, rank: number) {
-    return {
-      rank,
-      names: localized(b, rank + "name"),
-      benefits: localized(b, rank + "benefit"),
-      material: b[rank + "material"],
-      color: b[rank + "color"],
-      threshold: b[rank + "threshold"],
-      rate: b[rank + "rate"],
-    }
-  }
-  return (
-    <form
-      data-edit=""
-      onChange={(e) =>
-        setDraft(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>)
-      }
-      onSubmit={(e) => {
-        const b = values(e)
-        view.save({ action: "tiers", tiers: rows.map((t) => read(b, t.rank)) }, w("permanent"))
-      }}
-    >
-      <h2>{w("tiers")}</h2>
-      <p>{w("permanent")}</p>
-      {rows.map(({ rank: i, bps, threshold, presentation: p }) => {
-        const base = ["member", "silver", "gold"][i] as "member" | "silver" | "gold"
-        const defaults = p?.names ?? { en: club.en[base], fr: club.fr[base], ar: club.ar[base] }
-        const material = p?.material ?? (i === 2 ? "obsidian" : i === 1 ? "silver" : "ivory")
-        const current = read(draft, i)
-        let finish = p ?? { material }
-        try {
-          finish = appearance({ ...current, material: current.material as typeof material })
-        } catch {}
-        return (
-          <details key={i} open={bps === null ? true : undefined}>
-            <summary>
-              {tier(i) ?? w("addTier")}{" "}
-              {bps !== null && " · " + money(threshold) + " · " + formatPercent(bps, l)}
-            </summary>
-            <Translations l={l} label="name" prefix={i + "name"} defaults={defaults} />
-            <Translations l={l} label="benefit" prefix={i + "benefit"} defaults={p?.benefits} />
-            <div className={s.grid}>
-              <label>
-                {w("threshold")}
-                <input
-                  name={i + "threshold"}
-                  required
-                  readOnly={!i}
-                  inputMode="decimal"
-                  defaultValue={major(threshold)}
-                />
-              </label>
-              <label>
-                {w("rate")}
-                <input
-                  required
-                  name={i + "rate"}
-                  readOnly={bps !== null}
-                  inputMode="decimal"
-                  defaultValue={bps === null ? "" : bps / 100}
-                />
-              </label>
-              <label>
-                {w("appearance")}
-                <select name={i + "material"} defaultValue={material}>
-                  {(["ivory", "silver", "obsidian"] as const).map((k) => (
-                    <option key={k} value={k}>
-                      {w(k)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {w("color")}
-                <input name={i + "color"} pattern="#[a-fA-F0-9]{6}" defaultValue={p?.color ?? ""} />
-              </label>
-            </div>
-            <div className={s.card}>
-              <Card
-                name={data.config.brand || saved.settings.name}
-                language={l}
-                tier={current.names[l] || tier(i)}
-                finish={finish}
-              />
-            </div>
-          </details>
-        )
-      })}
-      <div className={s.actions}>
-        {!add && (
-          <Button type="button" variant="outline" onClick={() => setAdd(true)}>
-            {w("addTier")}
-          </Button>
-        )}
-        <Button type="submit">{w("publish")}</Button>
-      </div>
-    </form>
-  )
-}
 export function Editors(view: View) {
   const { data, query, save } = view
   const { w, l, saved, date, money } = useDisplay(data)
@@ -374,7 +228,7 @@ export function Editors(view: View) {
           <Button type="submit">{w("publish")}</Button>
         </form>
       )
-    case "loyalty": return <Designer view={view} levels={<Tiers view={view}/>}/>
+    case "loyalty": return <Designer view={view} levels={<Membership key={data.config.revision} view={view}/>}/>
     case "gift": {
       const last = data.lastGift
       return (

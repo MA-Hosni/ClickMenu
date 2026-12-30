@@ -1,0 +1,600 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dadd3442-f045-4957-abca-7b4ba046c431",
+  "prevIds": [
+    "af451e0c-0dc9-4fcd-8765-89a460a78ca9"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "level_grants"
+      ],
+      "writes": [
+        "s|tbl|public.level_grants",
+        "n|tbl|public.level_grants",
+        "e|tbl|public.level_grants",
+        "n|rel|public.level_grants",
+        "n|type|public.level_grants",
+        "n|rel|public.level_grants_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "tier_versions"
+      ],
+      "writes": [
+        "s|uq|public.tier_versions.tier_versions_policy_threshold_unique",
+        "n|uq|public.tier_versions.tier_versions_policy_threshold_unique",
+        "e|uq|public.tier_versions.tier_versions_policy_threshold_unique",
+        "n|con|public.tier_versions.tier_versions_policy_threshold_unique",
+        "n|rel|public.tier_versions_policy_threshold_unique"
+      ],
+      "reads": [
+        "n|tbl|public.tier_versions",
+        "n|sch|public",
+        "e|col|public.tier_versions.policy",
+        "e|col|public.tier_versions.threshold"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.tier_versions.policy.threshold"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tier_versions",
+        "level"
+      ],
+      "writes": [
+        "s|col|public.tier_versions.level",
+        "n|col|public.tier_versions.level",
+        "e|col|public.tier_versions.level"
+      ],
+      "reads": [
+        "n|tbl|public.tier_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tier_versions",
+        "archived"
+      ],
+      "writes": [
+        "s|col|public.tier_versions.archived",
+        "n|col|public.tier_versions.archived",
+        "e|col|public.tier_versions.archived"
+      ],
+      "reads": [
+        "n|tbl|public.tier_versions",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tier_events",
+        "schedule_revision"
+      ],
+      "writes": [
+        "s|col|public.tier_events.schedule_revision",
+        "n|col|public.tier_events.schedule_revision",
+        "e|col|public.tier_events.schedule_revision"
+      ],
+      "reads": [
+        "n|tbl|public.tier_events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "visit_settlements",
+        "rate_source"
+      ],
+      "writes": [
+        "s|col|public.visit_settlements.rate_source",
+        "n|col|public.visit_settlements.rate_source",
+        "e|col|public.visit_settlements.rate_source"
+      ],
+      "reads": [
+        "n|tbl|public.visit_settlements",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "tier_versions"
+      ],
+      "writes": [
+        "s|uq|public.tier_versions.tier_versions_policy_level_unique",
+        "n|uq|public.tier_versions.tier_versions_policy_level_unique",
+        "e|uq|public.tier_versions.tier_versions_policy_level_unique",
+        "n|con|public.tier_versions.tier_versions_policy_level_unique",
+        "n|rel|public.tier_versions_policy_level_unique"
+      ],
+      "reads": [
+        "n|tbl|public.tier_versions",
+        "n|sch|public",
+        "n|col|public.tier_versions.policy",
+        "n|col|public.tier_versions.level"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "level_grants",
+        "level_grants_member"
+      ],
+      "writes": [
+        "s|idx|public.level_grants_member",
+        "n|idx|public.level_grants_member",
+        "e|idx|public.level_grants_member",
+        "n|rel|public.level_grants_member"
+      ],
+      "reads": [
+        "n|tbl|public.level_grants",
+        "n|sch|public",
+        "n|col|public.level_grants.member_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tier_versions",
+        "active_level_threshold"
+      ],
+      "writes": [
+        "s|idx|public.active_level_threshold",
+        "n|idx|public.active_level_threshold",
+        "e|idx|public.active_level_threshold",
+        "n|rel|public.active_level_threshold"
+      ],
+      "reads": [
+        "n|tbl|public.tier_versions",
+        "n|sch|public",
+        "n|col|public.tier_versions.policy",
+        "n|col|public.tier_versions.threshold"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "level_grants"
+      ],
+      "writes": [
+        "s|fk|public.level_grants.level_grants_member_id_members_id_fkey",
+        "n|fk|public.level_grants.level_grants_member_id_members_id_fkey",
+        "e|fk|public.level_grants.level_grants_member_id_members_id_fkey",
+        "n|con|public.level_grants.level_grants_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.level_grants",
+        "n|sch|public",
+        "n|tbl|public.members",
+        "n|sch|public",
+        "n|col|public.level_grants.member_id",
+        "n|col|public.members.id",
+        "e|uniqueness|public.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "level_grants"
+      ],
+      "writes": [
+        "s|fk|public.level_grants.level_grants_source_tier_versions_id_fkey",
+        "n|fk|public.level_grants.level_grants_source_tier_versions_id_fkey",
+        "e|fk|public.level_grants.level_grants_source_tier_versions_id_fkey",
+        "n|con|public.level_grants.level_grants_source_tier_versions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.level_grants",
+        "n|sch|public",
+        "n|tbl|public.tier_versions",
+        "n|sch|public",
+        "n|col|public.level_grants.source",
+        "n|col|public.tier_versions.id",
+        "e|uniqueness|public.tier_versions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "level_grants"
+      ],
+      "writes": [
+        "s|fk|public.level_grants.level_grants_qualification_tier_events_id_fkey",
+        "n|fk|public.level_grants.level_grants_qualification_tier_events_id_fkey",
+        "e|fk|public.level_grants.level_grants_qualification_tier_events_id_fkey",
+        "n|con|public.level_grants.level_grants_qualification_tier_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.level_grants",
+        "n|sch|public",
+        "n|tbl|public.tier_events",
+        "n|sch|public",
+        "n|col|public.level_grants.qualification",
+        "n|col|public.tier_events.id",
+        "e|uniqueness|public.tier_events.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "visit_settlements"
+      ],
+      "writes": [
+        "s|fk|public.visit_settlements.visit_settlements_rate_source_tier_versions_id_fkey",
+        "n|fk|public.visit_settlements.visit_settlements_rate_source_tier_versions_id_fkey",
+        "e|fk|public.visit_settlements.visit_settlements_rate_source_tier_versions_id_fkey",
+        "n|con|public.visit_settlements.visit_settlements_rate_source_tier_versions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.visit_settlements",
+        "n|sch|public",
+        "n|tbl|public.tier_versions",
+        "n|sch|public",
+        "n|col|public.visit_settlements.rate_source",
+        "n|col|public.tier_versions.id",
+        "e|uniqueness|public.tier_versions.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "level_grants",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "level_grants",
+        "name": "id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "level_grants",
+        "name": "created_at",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "level_grants",
+        "name": "member_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "level_grants",
+        "name": "source",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "level_grants",
+        "name": "qualification",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "level",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "archived",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "schedule_revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "rate_source",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "level_grants",
+        "name": "level_grants_member",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "member_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "active_level_threshold",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "policy",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "threshold",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "not archived",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "level_grants",
+        "name": "level_grants_member_id_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "level_grants",
+        "name": "level_grants_source_tier_versions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "source"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tier_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "level_grants",
+        "name": "level_grants_qualification_tier_events_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "qualification"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tier_events",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "visit_settlements",
+        "name": "visit_settlements_rate_source_tier_versions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "rate_source"
+        ],
+        "schemaTo": "public",
+        "tableTo": "tier_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "level_grants",
+        "name": "level_grants_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_versions",
+        "name": "tier_versions_policy_level_unique",
+        "nameExplicit": false,
+        "columns": [
+          "policy",
+          "level"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"tier_versions\",\"tier_versions_policy_threshold_unique\"]"
+    }
+  ]
+}

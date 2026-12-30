@@ -134,7 +134,7 @@ function Portal({
       </dialog>
       {progress && <MemberSections language={language} sections={[
         { kind:"lifetime", title:t.tiers, rows:[
-          {id:"rank", label:t.member, value:tier},
+          {id:"rank", label:progress.archived?t.retained:t.member, value:tier},
           ...(progress.points === undefined ? [] : [{id:"points", label:benefits[language].points, value:progress.points}]),
           ...(progress.points !== undefined && recovery ? [{
             id: "reactivation",
@@ -483,7 +483,9 @@ export default function Club({
           <div className={s.landing}>
             <div className={s.hero}>
               <h1>{program ? b.headline : t.title}</h1>
-              <Deck name={program?.brand || name} language={language} />
+              <Deck name={program?.brand || name} language={language}
+              finish={program?.levels[0]?.presentation??undefined}
+              stack={program?.levels.slice(1).filter((_,i,rest)=>i===0||i===rest.length-1).reverse().map(v=>v.presentation??{material:v.rank===1?"silver":"obsidian"})} />
               <div className={s.tools}>
                 <p>{program ? b.intro : t.intro}</p>
                 {actions}

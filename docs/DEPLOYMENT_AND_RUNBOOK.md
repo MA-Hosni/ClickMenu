@@ -1,5 +1,15 @@
 # Deployment and operations
 
+## UX-03B3 | Cutover
+
+**Migration required before merging into the production deployment branch.** The owner must arrange a coordinated maintenance window. No hosted migration was performed. The new runtime requires migration 11. Older readers and publishers cannot safely interpret grants, inserted positions or archives.
+
+1. Verify the environment, backup and restore procedure, a matching ten-entry commercial ledger and preserved historical SQL. Rehearse a populated clone. Never run the baseline against an existing installation.
+2. Quiesce application traffic and workers, drain in-flight settlements and record current policy, open visits, spend, active qualifications, rewards and point balances. Keep the prior binary and backup.
+3. Run the guarded `npm run db:migrate` only with explicit owner authorization. Check `20261230124101_membership_levels` SHA-256 `1dae2a3dda8c70b21c4ddbd4da095ea09bc58251706a762ffbedf6fe62b2a359`, eleven ledger entries and the repeat check. Reconcile the recorded values and legacy keys. Stop if an earlier development copy of 11 is present. Never edit the ledger to accept it.
+4. Verify the publication, compensation, held-level and rate functions with the repeat guard. Preserve pending payment notices. Deploy the compatible worker and application before reopening traffic. Check a pinned visit, a successor, archive visibility, settlement proof and CRM totals on the clone. Exercise [both requalification paths](v3/TEST_MATRIX.md#outgoing-membership-benefits) and verify that reversing the supporting payment removes the protected benefit.
+5. On transaction failure verify the original ledger before retry. If cutover fails before new writes, keep traffic stopped and use the verified pre-cutover restore with the old binary. Once new writes exist, preserve them, pause affected paths and roll forward. Never erase grants, reverse migrations by hand or downgrade a live writer.
+
 ## UX-03B2 | Required coordinated migration
 
 Do not merge into an automatically deploying branch until the owner has arranged the migration and compatible release. The new application expects the tenth migration. No hosted operation is part of local acceptance.

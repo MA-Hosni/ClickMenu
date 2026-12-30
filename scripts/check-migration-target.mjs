@@ -49,6 +49,12 @@ async function compatible() {
           key === 'checks\u0000["public","mail_jobs","mail_recipient"]') continue
       if (name === "20261226103822_rewards" && op === "alter" &&
           ["visit_id","card","generation"].some(column => key === "columns\u0000" + JSON.stringify(["public","issued_rewards",column]))) continue
+      if(name==="20261230124101_membership_levels" && op==="drop" && key==='uniques\u0000["public","tier_versions","tier_versions_policy_threshold_unique"]'){
+        const i=ddl.findIndex(r=>r.table==="tier_versions"&&r.name==="tier_versions_policy_threshold_unique")
+        if(i<0)return false
+        ddl.splice(i,1)
+        continue
+      }
       if (op !== "create") return false
       ddl.push(row)
     }
@@ -144,6 +150,23 @@ async function compatible() {
           'points_registrations'::regclass,'points_unlocks'::regclass) AND tgtype=27 AND tgfoid='preserve_history()'::regprocedure))`)
       if (!rules.intact) return false
     }
+  }
+  if(installed.some(row=>row.name==="20261230124101_membership_levels")){
+    const [levels]=await rows(`SELECT count(*)=5 AS intact FROM pg_trigger WHERE tgenabled='O' AND (
+      (tgrelid='club_settings'::regclass AND tgname='promote_levels' AND tgtype=17 AND tgfoid='publish_levels()'::regprocedure)
+      OR (tgrelid='visit_settlements'::regclass AND tgname='pin_level_rate' AND tgtype=7 AND tgfoid='pin_level_rate()'::regprocedure)
+      OR (tgrelid='tier_versions'::regclass AND tgname='level_key' AND tgtype=7 AND tgfoid='assign_level()'::regprocedure)
+      OR (tgrelid='level_grants'::regclass AND tgtype in (7,27) AND tgfoid='preserve_history()'::regprocedure))`)
+    if(!levels.intact)return false
+    const definitions = await rows(`select proname,prosrc from pg_proc
+      where oid in ('public.level_schedule_changed(text,jsonb)'::regprocedure,
+        'public.publish_levels()'::regprocedure,'public.compensate_payment()'::regprocedure,
+        'public.earn_visit()'::regprocedure,'public.level_rank(text,text,bigint)'::regprocedure,
+        'public.held_level(text,text,bigint)'::regprocedure,
+        'public.level_rate(text,text,bigint)'::regprocedure)`)
+    const source = readFileSync("drizzle/20261230124101_membership_levels/migration.sql","utf8")
+    if (definitions.length !== 7 || definitions.some(({proname,prosrc}) =>
+      source.split("FUNCTION " + proname + "(")[1]?.split("$$")[1] !== prosrc)) return false
   }
   return Object.values(state).every(value => value === true)
 }

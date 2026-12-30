@@ -1,5 +1,9 @@
 # Database schema
 
+## UX-03B3 | Membership levels
+
+Migration 11 adds tier_versions.level, tier_versions.archived, level_grants and visit_settlements.rate_source. The active threshold index replaces the old all-version threshold constraint. A version retains its presentation, threshold, rank and basis points. See [evidence and reversal rules](v3/DATABASE.md#ux-03b3--level-evidence) and [deployment](DEPLOYMENT_AND_RUNBOOK.md#ux-03b3--cutover).
+
 ## UX-03B2 | Points evidence
 
 [Increment ten](../drizzle/20261229205943_points_program/migration.sql) adds five append-only tables. Each row of `points_programs` holds an earning snapshot. Its immutable `points_steps` map stable milestones to thresholds and reward versions, with a partial unique index on active thresholds. `points_registrations` binds the first membership insert to a program. `points_credits` links every signed entry to the version that priced it. `points_unlocks` maps a points grant to its historical milestone. See [reconciliation](v3/DATABASE.md) and [deployment](DEPLOYMENT_AND_RUNBOOK.md).
