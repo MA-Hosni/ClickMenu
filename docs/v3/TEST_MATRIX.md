@@ -1,5 +1,12 @@
 # Acceptance and regression matrix
 
+## UX-03B2 | Designer acceptance
+
+- Run `npm test` for exact sample totals, invalid values, identities and localized published offers. Compare the simulation to 250, 350, 500, 750 and 1,000 points at 0, 20, 50, 100 and 150 TND.
+- Run `npm run test:integration:schema` in isolation. Check the ninth-to-tenth [upgrade](../../tests/integration/loyalty.mjs), custom and disabled stamp terms, signed fractions, original-rate reversals, 25 award combinations, grant requalification, collision rollback, CLI retry and drift. The [admin fixture](../../tests/integration/club-admin.mjs) tests stale population, rejected missing choice, inclusion, future crossing and receipt replay.
+- Run `npm run test:e2e:club -- --administration --designer` for the [Chrome walkthrough](../../tests/e2e/designer.mjs). Set `LOYALTY_REVIEW_DIR` to a new private directory outside Git for recordings. It uses an isolated staff session, synthetic membership, settled visits and a reversal. Confirm two pending cards, no side effects before publication, explicit eligibility, a new reward with draft restoration, a private wallet, Arabic layouts and paused programs.
+- Repeat existing administration, customer Club, workspace, library, campaign and analytics suites. Keep the protected accounting and checkout scenarios. Native screen-reader, physical keyboard and provider recovery checks remain separate.
+
 ## UX-03B1 | Reward library
 
 - [Draft checks](../../tests/features/reward-library.test.mjs) cover type transitions, precision and duplication. [PostgreSQL](../../tests/integration/club-admin.mjs) checks invalid targets, names and rates, races, earlier bindings and preserved grants with `npm run test:integration:schema`.

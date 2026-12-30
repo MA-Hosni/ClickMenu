@@ -1,6 +1,16 @@
-# Start here | ClickMenu UX-03B1
+# Start here | ClickMenu UX-03B2
 
-## Reward library | Owner review pending
+## Program designer | Owner review pending
+
+Base `21556a92f554a101e437dfa6db5ec5ea8845ab43` is the owner merge of #110. Open `/admin/club?section=loyalty&program=stamps`, switch to `program=points` or `program=levels`, and reload `/club` after publishing. Use isolated fixtures. Review [commercial decisions](DECISIONS.md), [designer behavior](DESIGN.md), [implementation](ARCHITECTURE.md), [migration](DATABASE.md), [checks](TEST_MATRIX.md) and [cutover](../DEPLOYMENT_AND_RUNBOOK.md). Coordinated hosted migration is required before the new deployment accepts traffic. No hosted operation was performed.
+
+Final application checks include TypeScript, ESLint, 745 unit tests, 22 security checks, two ingress checks, production build using the CI loopback configuration, health, five smoke tests and full and production dependency audits with zero findings. Disposable PostgreSQL 17 verified upgrade from nine increments, initial installation, rollback after collision, retry, drift, trigger checks, rate changes, original-rate reversal, 25 award combinations and explicit enrollment decisions. The interactive Linux admin CLI was skipped on Windows. Final Chrome runs covered the designer, customer Club, administration and reward library. Earlier isolated runs on this branch covered 549 checkout cases, 34 tracking assertions, 37 dine-in assertions, accounting, workspace, campaign analytics, wallet and settlement. The direct cashier discount scenario uses automatic member association before staff selects the benefit.
+
+The private local archive `ClickMenu-UX03B2-review.zip` contains 88 screenshots and 14 Chrome playback and seek checked recordings. SHA-256 `927c1ee4988f84c5ce48fedac42d48c17c2a66aa82d075227070bcd3b049381f`. Browser evidence covers synthetic fixtures, ten widths, three languages, light and dark, reduced motion and CSS enlargement. Physical keyboards, assistive technology, browser-native zoom, recovery of a provider backup and restaurant acceptance remain unverified.
+
+Next, the owner reviews the isolated preview and requests Stage 2 on the synchronized draft head. Check GitHub Actions, security, Vercel and reviewer findings then. Keep GitLab suspended. No automatic merge. Leave membership-level changes and D5 for B3.
+
+## Previous delivery | Reward library merged in #110
 
 Base `54d65d9` includes #109. Review `/admin/club?section=rewards`. See [design](DESIGN.md), [owner decisions](DECISIONS.md), [roadmap](ROADMAP.md) and [test commands](TEST_MATRIX.md). Existing staff commands publish immutable versions. Restoring publishes a fresh version and enables the definition, which can allow existing programs to issue their original terms again. No migration or customer UI change.
 
@@ -10,7 +20,7 @@ Final application checks passed TypeScript, ESLint, 742 unit tests, production b
 
 Review `ClickMenu-UX03B1-review.zip` on the owner's desktop. It contains 67 screenshots, 11 playback and seek checked clips and a guide. Synthetic data only. Chrome emulation covered ten widths, French, English, Arabic RTL, both themes, reduced motion, a constrained height and 150% CSS zoom. Screen readers, native zoom, physical keyboards and restaurant acceptance remain unverified.
 
-Next, the owner reviews the draft and requests Stage 2 for the published revision. Keep GitLab suspended. No automatic merge. Leave configurable points, stamp configuration and protected level changes for B2 and B3.
+The original reward library review is complete. B2 retains those commands and the same customer wallet.
 
 ## Previous delivery | UX-03A merged in #109
 

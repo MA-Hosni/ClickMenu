@@ -1,5 +1,15 @@
 # V3 architecture and code audit
 
+## UX-03B2 | Loyalty
+
+The [designer](../../components/admin/club/loyalty/Designer.tsx) uses Workspace history and its original request replay. Only the section and program enter navigation. A nested reward creation publishes the library definition separately, refreshes the authenticated snapshot and returns to the retained program draft. Losing the page loses unsaved edits. Native traversal and unload protection still apply.
+
+The [program service](../../features/admin/club/program.ts) reads the latest terms and calculates eligibility from PostgreSQL. A read preview returns counts and digests of ordered IDs over the private staff response. Publication compares the same population under lock, including same-size membership changes. A stale receipt or draft requires refresh. A timeout after submission keeps the exact bytes and idempotency key for retry while the page stays open. Existing staff command receipts, authorization and audit remain authoritative.
+
+New, restored and reduced thresholds require a choice for any currently qualified unissued members. Explicit inclusion issues at publication in one set operation capped at 5,000 grants total. Larger inclusions fail closed. Future-only requires a crossing from below, including after a reversal. An above-threshold purchase alone cannot qualify. Renaming or swapping a prize never initiates a catch-up. No scheduled worker is required.
+
+The public Club route reads a request-time snapshot with safe published fields. Reload after publication. The local calculator models a new registration and one sample spend. Stamp visits are on separate restaurant days. Neither calculator writes. [Database contracts](DATABASE.md) govern real balances, fulfillment, holds and reversals.
+
 ## Independent authorities
 
 A browser can hold more than one capability. Each handler must evaluate the one required for its action. A verified member may load a profile and wallet. Association with an order still depends on the current visit and checkout or a confirmed cashier action. Table entry resolves context, the ordering device proves ownership and an individual receipt supports private tracking. Closing a visit releases the seat without transferring the earlier party's authority.

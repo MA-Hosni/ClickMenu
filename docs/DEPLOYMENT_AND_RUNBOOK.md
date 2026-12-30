@@ -1,5 +1,15 @@
 # Deployment and operations
 
+## UX-03B2 | Required coordinated migration
+
+Do not merge into an automatically deploying branch until the owner has arranged the migration and compatible release. The new application expects the tenth migration. No hosted operation is part of local acceptance.
+
+1. Rehearse a populated upgrade from the exact nine-entry ledger. Confirm the [historical SQL](../drizzle/20261229080000_club_points/migration.sql) hashes to `8e63537affd6fa812f5f9aac177b2a28b4d120af4beae73406a4be10168c5856`. Verify [20261229205943_points_program](../drizzle/20261229205943_points_program/migration.sql) has SHA-256 `9bfec1602af626fb0708c9baf0fef3384800e935e3d8e7b7bc1b858e19f2c76d` using LF bytes. Verify the target environment independently. Use the approved direct migration connection only.
+2. Obtain separate owner authorization. Fence traffic, jobs and older writers, drain transactions and establish a tested recovery point. Export protected aggregates for membership, signed spend, fractional remainder, grants by source, expiry, pending cards, settings and settlements.
+3. Run the existing guarded `npm run db:migrate` from the reviewed revision. Stop on any ledger, collision, constraint or trigger mismatch. Confirm the ten names and hashes. Compare registration and credit link counts against members and ledger entries. Compare unlocks against points grants. Every old balance must equal 250 plus the floor of signed cumulative millimes divided by 200. Check original voucher expirations and all financial totals. Repeat the guarded command to verify a no-op.
+4. Deploy the matching application before reopening traffic. Verify health, public terms, a private balance and staff read access. Older applications display fixed rewards and must remain fenced. Verify one controlled operation under the approved acceptance procedure before resuming normal traffic.
+5. A failed transaction rolls back the increment. Diagnose and retry from a known prefix. Before any new writes, a coordinated return to the verified pre-cutover recovery point and matching previous application is possible. After new writes, keep evidence intact and forward-fix under a fence. Never drop the evidence tables or restore an older snapshot over later payments. Rehearsal covers transactional failure and retry. Provider restore and production cutover require separate verification.
+
 Use the [installation and launch checklist](v3/RELEASE_READINESS.md#17-restaurant-installation-and-onboarding) only after owner approval. Check all eight ledger entries, current provider eligibility and hosted restoration. Previous milestone cutover instructions apply to their named source versions only.
 
 ## Authority checks before activation
