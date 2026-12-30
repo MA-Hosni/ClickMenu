@@ -1,4 +1,26 @@
-# Start here | ClickMenu UX-03B3
+# Start here | ClickMenu UX-03C1
+
+## Stage 2 | PR #113 corrective pass
+
+Starting at ec51522, f6b5d0f corrected draft synchronization and empty-page recovery, c99c228 strengthened the stale-read and reservation regressions, and e8f52ae verified immutable issued rewards and corrected authorization and reporting guidance. See [corrective verification](TEST_MATRIX.md#ux-03c1-corrective-verification) for fresh checks, earlier unchanged paths, reproduced failures and remaining limits. Stage 1 evidence follows below.
+
+The isolated local preview on port 3214 has 33 synthetic members. Use Customers to reset Alice, check a pending draft, inspect protected Gold and return from a profile. Compare Inès Ben Ammar and Fares Ben Ahmed. The live hold was released after capture. Use video 03 to see the empty second page and recovery. Desktop ClickMenu-UX03C1-corrective-review.zip contains 27 PNGs and seven playback and seek checked videos. All 49 entries verified. SHA-256 `cd9fa5b45e8912d4b033a4cf28858b2ce264f80c9be0b943ea06fbd93a8f3ccb`. The original archive hash was rechecked unchanged.
+
+Keep the draft open with automatic merging disabled. After the single publication snapshot, wait for explicit owner continuation to verify the new GitHub Actions jobs including Linux coverage, actual Vercel state and CodeRabbit review on the published head. Owner visual acceptance is outstanding. Leave discussions open and do not advance to UX-03C2.
+
+## Customer directory and profile
+
+PR #112 merged at 959029d. The GitHub-only branch `feat/ux-03c1-customer-management` adds private member lookup, protected benefits and settlement details. No schema, dependency, hosted database or delivery changes. See [verification and timings](TEST_MATRIX.md#ux-03c1--customer-records), [design](DESIGN.md#ux-03c1--customer-records) and [metric definitions](REPORTING.md#ux-03c1--reading-a-member-statement).
+
+The final application snapshot matches c6fc7d8. Clean npm ci, TypeScript, ESLint, 754/754 unit tests including security identities, build and private map guard, PostgreSQL 17 schema, migration drift, authentication and loopback SMTP, 25 reward combinations, seven association races, administration including customer management, app health 1/1 and smoke 5/5 passed. Both audits reported zero vulnerabilities on the unchanged dependency tree. The 549/549 checkout run used the earlier isolated export. Customer Club, polish, workspace, designer, reward library, campaign and analytics, accounting and commercial E2Es passed during this implementation before final presentation refinements. The final administration rerun repeated the customer journey.
+
+The first filter regression reproduced ignored level identity. Earlier failures included a raw row button, loading and mail markup incompatible with existing assertions, an app health export without Git metadata and a persistent Chrome context missing the expected state. Shared Button and markup corrections, Git-backed health and an unchanged schema rerun passed. The intermittent Chrome cause remains unconfirmed. No timeout or security exception changed. Linux-only CLI, physical devices, owner acceptance and remote validation remain open.
+
+Private synthetic review on port 3214. The desktop archive ClickMenu-UX03C1-review.zip contains 63 screenshots, 11 playback and seek checked videos, reports and guide. All 83 entries verified. SHA-256 `3e7ec40dee85c904ffdb3d807e33d675d741e2d3c322f280c74d5b78355f5062`.
+
+Next action after the first GitHub snapshot is owner visual review and explicit continuation for Actions, Vercel and review verification. Keep the PR draft and automatic merge disabled. UX-03C2 covers gift and birthday design. UX-03C3 covers campaigns and global communications.
+
+## Previous milestone | UX-03B3
 
 ## Stage 3 final corrections
 

@@ -193,3 +193,7 @@ Campaign artwork uses the separate campaigns/ object prefix. Only validated stil
 ## M08 reporting reads
 
 [Reporting](REPORTING.md) reuses the eight-migration ledger and existing indexes. Closure evidence, compensation entries and campaign recipient records remain authoritative. No rollup table, backfill or migration is required.
+
+## UX-03C1 | Existing schema reads
+
+No schema or migration change. Use migration 11 as published. Directory cursors bind search, dates, spend, stamps, month, available status, level and sort. The name, descending registration time or descending ledger spend has a member ID tie-breaker. Stable level keys resolve against the current schedule under the settings lock. Profile-only contact fields are omitted from directory rows. Summary aggregates use the full member history. Visit and communication reads request one extra row to determine continuation. See [metric definitions](REPORTING.md#ux-03c1--reading-a-member-statement).

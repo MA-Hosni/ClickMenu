@@ -628,3 +628,7 @@ Schedule a maintenance window for migration nine, `20261229080000_club_points`. 
 1. Announce temporary unavailability of Club, member profiles, wallets, reward selection, affected checkout and staff operations. Pause maintenance workers and place all application instances serving these paths in maintenance mode. Drain in-flight reads and writes before starting.
 2. Verify the target and the eight-entry ledger, then run the guarded migration with compatible application releases ready. If blocked or interrupted, keep maintenance active, inspect blockers and verify the ledger and transaction outcome before retrying.
 3. After commit, verify the ninth entry and the earning, compensation, points and prize-publication triggers. Start compatible instances with traffic still restricted. Confirm member and wallet reads, the published stamp status and settlement readiness before reopening affected routes and resuming workers. Preserve previously issued rewards on rollback.
+
+## UX-03C1 | Customer directory verification
+
+Deploy application code with the existing migration 11 ledger. No new environment variable, worker, dependency or migration is required. Use synthetic records in isolation for payment and reward checks. Verify admin-only access at /admin/club?section=customers, public-section reload, earned versus published rates, a reversal and return focus. The prior application can be restored without a schema rollback. Keep private review captures off public hosts.

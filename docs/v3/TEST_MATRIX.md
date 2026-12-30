@@ -334,3 +334,42 @@ Stage 2 adds [comparison and civil date regressions](../../tests/analytics/compa
 Run `npm run test:e2e:club -- --polish` with disposable PostgreSQL and local Chrome. Set `CLUB_POLISH_DIR` to a fresh directory outside Git for optional screenshots and timed recordings. Test the published projection, changed thresholds, extra zero-rate tier, frozen versus current terms, unavailable rewards, all prize kinds, 3–20 positions and a million-stamp goal. Check 320, 360, 375, 390, 430, 768, 1024, 1280, 1440 and 1920px in EN, FR and Arabic RTL, reverse scrolling, 150% CSS zoom, reduced motion and focus after both closing links.
 
 Run the standard Club and administration suites separately. Administration publishes two goals and reopens the public page after each save. The existing customer retains the started card. Repeat the accounting journey with and without `--tier-only`, reward settlement, checkout and the schema rehearsal. Use `tests/loyalty/club-display.test.mjs` for exact whole and fractional TND displays. Physical device and assistive technology acceptance remain separate.
+
+## UX-03C1 | Customer records
+
+Reproduce with the schema suite and npm run test:e2e:club -- --administration. The new journey delays a prior search, cancels and applies filters, selects base rank zero, changes sort, pages, traverses Back and Forward, inspects private state and recovers from 503 and 401 responses. Integration exercises Arabic names, contact and code search, all filter predicates, scoped cursors, absence of directory contact details, points and frozen terms.
+
+An isolated PostgreSQL 17 rehearsal cross-checked 58 linked settlements with closedHistory and customer reads. Each 23,200 millime scenario below used the settlement ledger and immutable line snapshots. Birthday cake and mint tea used choice rewards with a selected unit. The no-benefit fixture used a qualified member with no benefit applied.
+
+| Visit | Discount | Tender |
+| --- | ---: | ---: |
+| Ordinary and no benefit | 0 | 23,200 |
+| Silver 5% | 1,160 | 22,040 |
+| Gold 6% | 1,392 | 21,808 |
+| Protected Gold 8% | 1,856 | 21,344 |
+| Gold 10% | 2,320 | 20,880 |
+| Birthday dish | 6,800 | 16,400 |
+| Manual 15% | 3,480 | 19,720 |
+| Excess voucher | 23,200 | 0 |
+| Second round tea | 4,200 | 19,000 |
+| Unpaid, 23,200 outstanding | 0 | 0 |
+
+The reversed 400,000 payment contributes zero collected. The protected member's five recorded visits yield 604,544 qualifying millimes, four retained payments and a 151,136 average. See [definitions](REPORTING.md#ux-03c1--reading-a-member-statement).
+
+Three warm samples per read on one loopback connection in a rolled-back transaction. Timings include authorization queries and exclude connection setup and HTTP. Small sizes used temporary member subsets, larger ones expanded 33 synthetic profiles with shared names and sparse history. Median directory milliseconds at 0, 1, 20, 21, 100, 1,000 and 10,000 were 5.62, 7.39, 7.38, 5.27, 5.69, 5.72 and 14.16. The last size compared with 17.77 on the base read. Summary increased from 11.65 to 16.34 with two extra queries.
+
+At 10,000, name/email/phone/code/miss took 10.43/10.00/13.41/12.07/10.79 ms. Spend sort, level, combined filters, available and next page took 17.66/11.71/32.13/36.06/14.54 ms. Seven statements per directory read. Visits, rewards and mail took 11.18/14.23/9.39 ms with 12/13/12 statements. EXPLAIN ANALYZE showed sequential member scans and the highest cost for live award filtering. No index change justified by this sample. These measurements do not estimate hosted capacity.
+
+Synthetic Chrome review covered English, French, Arabic RTL, light and dark, reduced motion, keyboard, 150% text and ten widths from 320 to 1920. The empty UI and transient faults used intercepted responses. Physical and owner acceptance remain open.
+
+### UX-03C1 corrective verification
+
+PR #113 started this pass at ec51522. The corrected application is f6b5d0f, with browser coverage in c99c228 and the PostgreSQL version regression in e8f52ae. The final handoff changes documentation only.
+
+- Chrome reproduced Alice remaining beside 20 unfiltered records after Customers navigation and a missing Previous after a live hold reduced 21 available grants to 20. The corrected browser journey clears applied and unsent searches on explicit reset, preserves later typing through pending reads and returns from an empty offset page with the filter intact. Controlled cursor and offset tests included 0, 1, 19, 20, 21, 40, 41 and 63 records. Separate checks covered expiry and rolled-back redemption.
+- A row already visible before release could satisfy the former stale-search assertion. Wait for route completion and observed cancellation, then independently challenge the decoded response after replacement and rendering. Removing only the post-decode abort guard in a disposable copy failed delayedSearch. Restoring the verified source passed. Both administration journeys passed, including the expanded final run.
+- Focused reset, reordered reads, profile switching and page recovery passed 10 consecutive Chrome runs and two each in Firefox and WebKit. The initial burst completed eight before request 181 hit the existing 180/minute quota in run nine. Independent runs were paced below that limit. A repeated fixture key was replaced with a fresh UUID and a duplicate import in the local recording helper was removed. No quota, assertion or CI gate was relaxed.
+- Chrome checked 320, 360, 390, 430, 768, 1024, 1440 and 1920 px, localized layouts, keyboard, dark mode and enlarged text. Controlled response cases supplement live database tests. Coverage is representative across views and engines. Physical devices, formal accessibility certification and owner acceptance remain outstanding.
+- Typing issued zero reads. Submit, clear, Customers reset, filters, Next and Previous from empty each issued one. The SQL read modules match Stage 1 byte for byte, so retain its 10,000-member timings. No fresh benchmark claimed.
+- All 58 synthetic settlement comparisons reconciled with Financial History. Protected 8% on 23,200 millimes yielded 21,344. The separate immutable-version case accepted 5,000 off 23,200 under original terms after replacement and disabling, leaving 18,200 tender. The revised 30,000 minimum excluded that cart.
+- Fresh isolated locked installs, both audits (zero vulnerabilities), TypeScript, lint, 754 unit tests including security and reviewed identities, production build and guard passed. PostgreSQL 17 schema and generation drift, authentication and local SMTP, qualification and reversals, 25 reward combinations and seven association races passed. Club, polish, workspace, designer including points and stamps, library, campaigns and analytics, accounting, commercial, five smoke cases and health passed. All 549 checkout cases passed on the starting export with unchanged checkout paths. Corrected sources were compared with the isolated test copy. All 11 migration files, 11 Git snapshots, schema, manifest and lock match main. Linux interactive CLI and hosted checks require separate verification.

@@ -64,6 +64,14 @@ export async function checkAdministration(query, cookie) {
   assert.equal(empty.money.linked,0)
   const start = performance.now()
   const first = await read("customers", { q: "ليلى" })
+  assert.equal(first.people.length,20)
+  for(const q of ["crm+100@example.test","123","ZZZAABAA","ليلى"]) {
+    const result=await read("customers",{q,level:"legacy:0",month:"2",spend:"0"})
+    assert.ok(result.people.length,q)
+    assert.ok(result.people.every(p=>p.rank===0 && !p.birthday && !p.phone))
+  }
+  assert.equal((await read("customers",{q:"crm+",level:"legacy:2"})).people.length,0)
+  await assert.rejects(read("customers",{level:"missing"}),{status:400})
   const second = await read("customers", { q: "ليلى", cursor: first.next })
   assert.equal(
     new Set([...first.people.slice(0, 20), ...second.people.slice(0, 20)].map((x) => x.id)).size,
@@ -115,6 +123,19 @@ export async function checkAdministration(query, cookie) {
   const before = await read("visits", { member })
   assert.equal(before.detail.card.goal, 3)
   assert.equal(before.detail.card.credits, 2)
+  const matching = {q:"crm+1@", joined:"1970-01-01", last:"2026-03-02", stamps:"2", spend:"2", level:"legacy:0", month:"2"}
+  assert.deepEqual((await read("customers",matching)).people.map(p=>p.id),[member])
+  for(const exclude of [{last:"2026-03-03"},{joined:"1971-01-01"},{stamps:"3"},{spend:"2.001"},{available:true}]){
+    assert.equal((await read("customers",{...matching,...exclude})).people.length,0)
+  }
+  const overview=(await read("summary",{member})).detail
+  assert.equal(overview.card.frozen,true)
+  assert.equal(overview.finances.collected,"2000")
+  assert.equal(overview.finances.paid,2)
+  assert.equal(overview.points.balance,"260")
+  assert.equal(overview.points.welcome,250)
+  assert.equal(before.detail.visits[0].collected,"1000")
+  assert.equal(before.detail.visits[0].items[0].net,"1000")
   const {audience}=load("../../features/communications/audience.ts")
 
   const closeToGoal=await withDatabaseTransaction(tx=>tx.execute(sql`select from (${audience({segment:"stamps",amount:1},Date.now(),"Africa/Tunis")}) a where id='crm1'`))
@@ -136,6 +157,7 @@ export async function checkAdministration(query, cookie) {
   await save("gift", next.revision, cmd, k)
   await save("gift", next.revision, cmd, k)
   await assert.rejects(save("gift", next.revision, { ...cmd, member: "crm2" }, k), { status: 409 })
+  assert.deepEqual((await read("customers",{q:"crm+1@", available:true})).people.map(p=>p.id),[member])
   // A missing history row before commit is not permission to recreate a lost gift.
   const other = "crm2"
   const initial = await read("gift", { member: other })
@@ -403,4 +425,54 @@ export async function checkAdministration(query, cookie) {
   console.log("PASS CRM, frozen terms, replay, audit and publication race")
   const { publicationMail } = await import("./level-mail.mjs")
   await publicationMail(query, read, save, key)
+  await checkIssuedVersion({ query, read, save, voucher, withDatabaseTransaction })
+}
+async function checkIssuedVersion({ query, read, save, voucher, withDatabaseTransaction }) {
+  const { wallet } = load("../../features/loyalty/wallet.ts")
+  const { rewardQuote } = load("../../features/loyalty/quote.ts")
+  const member = "crm9997"
+  const latest = async () => (await read("rewards")).offers.find(o => o.labels.en === "Original terms")
+  const names = { en: "Original terms", fr: "Conditions initiales", ar: "الشروط الأصلية" }
+  const first = await save("reward", (await read("rewards")).config.revision, {
+    ...voucher, names, minimum: "12", value: "5",
+  })
+  const version = await latest()
+  await save("gift", first.revision, { member, memberRevision: "1", reward: version.id })
+  const second = await save("reward", first.revision, {
+    ...voucher, names, definition: version.definition, minimum: "30", value: "8",
+  })
+  const revised = await latest()
+  assert.notEqual(version.id, revised.id)
+  await save("gift", second.revision, { member: "crm9998", memberRevision: "1", reward: revised.id })
+  const awards = id => withDatabaseTransaction(tx => wallet(tx, id))
+  const [original] = await awards(member)
+  const [current] = await awards("crm9998")
+  assert.deepEqual([original.state, original.value, original.min], ["available", 5000, 12000])
+  assert.deepEqual([current.state, current.value, current.min], ["available", 8000, 30000])
+  const cart = [{ id: "line", quantity: 1, unit: 23200, extras: 0 }]
+  assert.equal(rewardQuote(cart, original).discount, 5000)
+  assert.equal(rewardQuote(cart, current), null)
+  const directory = async () => (await read("customers", { q: "crm+9997@", available: true })).people
+  const history = async () => (await read("history", { member })).grants.find(g => g.id === original.id)
+  assert.deepEqual((await directory()).map(p => p.id), [member])
+  const summary = await read("summary", { member })
+  assert.equal(summary.grants[0].id, original.id)
+  assert.equal((await history()).minimum, "12000")
+  await save("availability", second.revision, { definition: version.definition, enabled: false })
+  assert.equal((await history()).state, "available")
+  await query(`insert into reward_holds(award,member_id,token,draft,created_at,lease_end)
+    values ($1,$2,'crm-version-hold','{}',$3,$4)`, [original.id, member, Date.now(), Date.now()+60000])
+  assert.equal((await history()).state, "held")
+  assert.deepEqual(await directory(), [])
+  assert.equal((await read("summary", { member })).grants.length, 0)
+  await query("delete from reward_holds where award=$1", [original.id])
+  await query(sale("original-terms", 23200, new Date().toISOString(), {
+    member, award: original.id, discount: 5000,
+  }))
+  const visit = (await read("visits", { member })).detail.visits[0]
+  assert.deepEqual([visit.discount, visit.tender], ["5000", "18200"])
+  assert.equal((await history()).state, "spent")
+  assert.equal((await awards(member))[0].state, "spent")
+  assert.deepEqual(await directory(), [])
+  console.log("PASS CRM original voucher after revision, withdrawal, reservation, wallet quote and redemption")
 }

@@ -71,3 +71,9 @@ R13 uses one editor for announcements, invitations, targeted offers and optional
 ## M08 R14 acceptance
 
 Use the [metric dictionary and matched fixtures](REPORTING.md) for acceptance. Compare current membership separately from period cash, lifetime eligibility and publication cohorts. Apply the approved D5 rule to edits of existing percentages. Compare the displayed offer, individual protected benefit and settled rate separately.
+
+## UX-03C1 | Customer management
+
+The administrator can submit a name, email, phone or membership code, refine the directory by level, registration and last visit dates, birthday month, spend, applicable stamps and usable grants, then return to the same page. Empty values remove constraints. Zero is valid. Filters combine with AND. Level identity survives rank changes. Registration remains a customer action.
+
+A private profile shows the customer's saved card, rate actually earned, any lower published rate, retained status and next attainable active level. Read-only financial, points, stamps, purchase, reward and communication views accompany the existing gift, replacement and birthday actions. UX-03C2 owns birthday configuration, overrides and gift composition and recovery. UX-03C3 owns campaigns, audiences, scheduling and global communications.

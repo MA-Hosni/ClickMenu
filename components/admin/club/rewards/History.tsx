@@ -91,7 +91,7 @@ export function Issuance({ data, go, query }: View) {
         </div>
       </form>
       {!data.grants.length ? (
-        <p>{w("empty")}</p>
+        !Number(query.page) && <p>{w("empty")}</p>
       ) : (
         <table className={s.history} aria-label={t("history")}>
           <thead>

@@ -31,3 +31,7 @@ The project profiles supply Advanced SAST, dependency analysis and an additional
 ## Membership notices
 
 Publication records a durable upgrade intent with the exact highest qualification. The worker verifies event ownership, validity and current membership before using the saved language and recipient. Existing transport, budgets, retry and uncertain-delivery rules apply. A committed intent does not prove delivery. Keep local SMTP captures, recipient information, credentials and review recordings outside version control.
+
+## UX-03C1 | Customer directory privacy
+
+Use the authenticated Club POST body for customer selection and searches. Never add identity, filter text, member codes or profile links to the URL, browser history payload, persistent browser storage or logs. The directory needs a display email but omits phone, birthday, language and revision. Communication rows are limited to purpose, creation time, delivery state and attempt count. No message body, OTP value or transport error enters the view. Keep private no-store responses, anonymous and member denial, admin session expiry and cross-customer replay tests intact.
