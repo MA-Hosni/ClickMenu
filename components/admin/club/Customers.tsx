@@ -165,6 +165,7 @@ export function Profile({ data, query }: View) {
           </div>
           <div>
             <h2>{tier(p.rank)}</h2>
+            {p.effective!=null&&<p>{data.tiers[p.rank]?.archived?club[l].retained:club[l].rate} · {formatPercent(p.effective,l)}</p>}
             <bdi>{p.phone}</bdi>
             <p>
               {w("birthday")} · <bdi>{p.birthday}</bdi>

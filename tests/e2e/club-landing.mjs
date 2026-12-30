@@ -85,7 +85,9 @@ export async function clubLanding(browser, base, pool) {
   await expect(primary).not.toHaveCSS("transform", "none")
   await p.mouse.move(1, 1)
   await p.mouse.up()
-  await expect(p.getByText("Free · 250 points when you join")).toBeVisible()
+  const welcome = "Free · 250 points when you join"
+  await expect(p.locator("small").filter({hasText:welcome})).toBeVisible()
+  await expect(p.locator("details p").filter({hasText:welcome})).toHaveCount(1)
   await expect(p.getByText("Collect 10 stamps to your free meal")).toBeVisible()
   await expect(p.locator("[data-stamps] span")).toHaveCount(10)
   await expect(p.getByText("Your Silver benefits")).toBeVisible()

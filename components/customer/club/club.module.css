@@ -482,7 +482,7 @@
   margin-left: 18%;
 }
 .card {
-  --metal: #e7d5ab;
+  --metal: #f4edde;
   --ink: #3c321e;
   --angle: 118deg;
   position: absolute;
@@ -523,6 +523,15 @@
     repeating-linear-gradient(88deg, #ffffff06 0 1px, transparent 1px 3px),
     linear-gradient(120deg, #ffffff18, transparent 40%, #ffffff14 80%, transparent), var(--metal);
 }
+.card[data-ink] {
+  background:repeating-linear-gradient(0deg,#ffffff0a 0 1px,transparent 1px 3px),linear-gradient(116deg,#ffffff45,transparent 24%,#ffffff65 41%,transparent 65%,#ffffff28),var(--metal);
+}
+.card[data-ink="#ffffff"] {
+ background:repeating-linear-gradient(0deg,#0001 0 1px,transparent 1px 3px),linear-gradient(116deg,#0006,transparent 24%,#0004 45%,transparent 67%,#0005),var(--metal);
+}
+.card[data-ink="#ffffff"]::after {background:linear-gradient(115deg,transparent 28%,#0003 50%,transparent 70%)}
+.card[data-ink] .rim {mask-image:linear-gradient(100deg,transparent 45%,black)}
+.card .mark span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card::before,
 .card::after {
   content: "";
@@ -661,10 +670,10 @@
 .deck .depth > div[aria-hidden] :is(.mark, .script) {
   display: none;
 }
-.deck [data-material="obsidian"] {
+.deck .depth > div[aria-hidden] .card:first-child {
   --fan: translate(-17%, -31%) rotate(-12deg);
 }
-.deck [data-material="silver"] {
+.deck .depth > div[aria-hidden] .card:last-child {
   --fan: translate(-9%, -16%) rotate(-5deg);
   animation-delay: 50ms;
 }
@@ -924,8 +933,8 @@
   max-width: 12ch;
   font-size: clamp(3.5rem, 5.4vw, 5rem);
 }
-.landing .card[data-material="ivory"] {
-  --metal: #dedbd6;
+.landing .card[data-material="ivory"]:not([data-ink]) {
+  --metal: #f4edde;
   --ink: #302e2d;
 }
 .punch,

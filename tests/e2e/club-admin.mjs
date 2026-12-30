@@ -369,12 +369,34 @@ export async function administration(browser, base, pool, password, cookie) {
   await previewGoal(8)
   await expect(input("goal")).toHaveValue("8")
   await click("Membership levels")
-  await p.locator("summary").nth(1).click()
-  await p.locator('[name="1threshold"]').fill("200")
+  await p.getByRole("button",{name:"Edit",exact:true}).nth(1).click()
+  await p.getByLabel("Lifetime spending · TND").fill("200")
   await shot("11-tiers")
-  await p.locator('[name="1color"]').fill("#d3dcec")
+  await click("Custom color")
+  await p.getByLabel("HEX",{exact:true}).fill("#d3dcec")
   await shot("12-card")
-  await submit(editor(0))
+  await click("Review changes")
+  await click("Publish changes")
+  await expect(btn("Add level")).toBeVisible()
+  await expect(p.getByText("Changes saved",{exact:true})).toBeVisible()
+  const addLevel=btn("Add level")
+  await addLevel.focus()
+  await p.keyboard.press("Enter")
+  await p.getByLabel("Level name",{exact:true}).fill("Bronze")
+  await click("Fill empty translations with this text")
+  const threshold=p.getByLabel("Lifetime spending · TND")
+  await threshold.fill("200")
+  await expect(btn("Review changes")).toBeDisabled()
+  await threshold.fill("75")
+  await p.getByLabel("Permanent discount · %").fill("2.5")
+  await click("Emerald")
+  await click("Try your program")
+  const simulator=p.getByRole("dialog")
+  await expect(simulator).toContainText("Bronze · 2.5%")
+  await expect(simulator).toContainText("1.250 TND")
+  await p.keyboard.press("Escape")
+  await click("Cancel")
+  await expect(addLevel).toBeFocused()
   await close("stamps-and-tiers")
   p = await open()
   await click("Customers")
@@ -514,18 +536,21 @@ export async function administration(browser, base, pool, password, cookie) {
   const { rows: [catalog] } = await pool.query("select revision from restaurant_catalogs")
   const labels = (n) => ({ en: "a".repeat(n), fr: "é".repeat(n), ar: "ت".repeat(n) })
   const schedule = tiers.map((t) => ({
-    rank: t.rank, rate: String(t.bps / 100), threshold: String(Number(t.threshold) / 1000),
+    level:t.level,archived:false,rank: t.rank, rate: String(t.bps / 100), threshold: String(Number(t.threshold) / 1000),
     material: "ivory", color: "", names: labels(64), benefits: labels(240),
   }))
   let revision = config.revision
   while (schedule.length < 7) {
     const rank = schedule.length
-    schedule.push({ ...schedule[0], rank, threshold: String(rank * 1000), rate: "20" })
-    const data = { action: "tiers", revision, confirm: true, catalog: catalog.revision, tiers: schedule }
+    schedule.push({ ...schedule[0],level:null, rank, threshold: String(rank * 1000), rate: "20" })
+    const preview=await (await post({action:"read",section:"loyalty",levelPreview:schedule.map(({level,archived,rate,threshold})=>({level,archived,rate,threshold}))})).json()
+    const data = { action: "tiers", impact:preview.levelReview.token, revision, confirm: true, catalog: catalog.revision, tiers: schedule }
     const response = await post(data)
     console.log("Tier bytes", Buffer.byteLength(JSON.stringify(data)), response.status())
     assert.equal(response.status(), 200)
     revision = (await response.json()).revision
+    const current=await (await post({action:"read",section:"loyalty"})).json()
+    schedule[rank].level=current.tiers[rank].level
   }
   assert.equal((await post({ action: "tiers", padding: "x".repeat(131072) })).status(), 413)
   assert.equal((await post({ action: "read", padding: "x".repeat(8192) })).status(), 413)

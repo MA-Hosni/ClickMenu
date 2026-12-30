@@ -1,28 +1,34 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent } from "react"
+import {metals, inkFor} from "@/features/admin/club/terms"
 import type { ClubProfile } from "@/features/members/contracts"
 import type { Language } from "@/lib/types"
 import { club } from "@/features/storefront/i18n/club"
 import RestaurantBrand from "../restaurant/RestaurantBrand"
 import s from "./club.module.css"
 
-export type Finish = { material: "ivory" | "silver" | "obsidian"; color?: string; ink?: string }
+export type Finish = { material: keyof typeof metals; color?: string; ink?: string }
 
 type Props = {
   name: string
   language: Language
   timeZone?: string
-  profile?: ClubProfile
+  profile?: ClubProfile | Pick<ClubProfile,"code"|"fullName"|"createdAt">
+  stack?:Finish[]
   tier?: string
   finish?: Finish
 }
 
 export function Card({ name, language, timeZone, profile, tier, finish = { material: "ivory" } }: Props) {
   const t = club[language]
+  const custom=finish.color&&/^#[\da-f]{6}$/i.test(finish.color)?finish.color:undefined
+  const color=custom??(!["ivory","silver","obsidian"].includes(finish.material)?metals[finish.material]:undefined)
+  const ink=color?inkFor(color):undefined
   return (
     <div
       className={s.card}
       data-material={finish.material}
-      style={{ "--metal": finish.color, "--ink": finish.ink } as CSSProperties}
+      data-ink={ink}
+      style={{ "--metal": color, "--ink": ink } as CSSProperties}
     >
       <svg className={s.rim} viewBox="0 0 600 380" fill="none" stroke="currentColor" aria-hidden>
         {Array.from({ length: 28 }, (_, i) => (
@@ -107,8 +113,7 @@ export default function Deck(props: Props) {
       <div className={s.depth}>
         {!props.profile && (
           <div aria-hidden>
-            <Card {...props} finish={{ material: "obsidian" }} />
-            <Card {...props} finish={{ material: "silver" }} />
+            {(props.stack??[{material:"obsidian"},{material:"silver"}] as Finish[]).map((finish,i)=><Card key={i} {...props} finish={finish}/>)}
           </div>
         )}
         <Card {...props} />
