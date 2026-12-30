@@ -16,18 +16,10 @@ test("Club accepts variable goals and exact millimes", () => {
 test("civil dates and permanent rates", () => {
   assert.equal(civil("2000-02-29"), "2000-02-29")
   assert.throws(() => civil("2001-02-29"))
-  const old = [0, 500, 1000]
-  const rows = ["0", "150", "500", "700"].map((threshold, rank) => ({
-    rank,
-    threshold,
-    rate: String(rank * 5),
-  }))
-  assert.equal(schedule(rows, old)[3].bps, 1500)
-  for (const patch of [{ rank: 2 }, { threshold: "500" }, { rate: "4" }])
-    assert.throws(() =>
-      schedule(
-        rows.map((r, i) => (i === 1 ? { ...r, ...patch } : r)),
-        old
-      )
-    )
+  const ids=["member","silver","gold"]
+  const rows=["0","150","500","700"].map((threshold,i)=>({level:ids[i]??null,archived:false,threshold,rate:String(i*5)}))
+  assert.equal(schedule(rows,ids)[3].bps,1500)
+  for(const patch of [{level:"gold"},{threshold:"500"},{rate:"100.01"}])
+    assert.throws(()=>schedule(rows.map((r,i)=>i===1?{...r,...patch}:r),ids))
+  assert.equal(schedule(rows.map((r,i)=>i===1?{...r,rate:"4"}:r),ids)[1].bps,400)
 })

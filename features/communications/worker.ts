@@ -80,7 +80,10 @@ async function message(tx: Tx, j: Job, zone: string, now: number) {
       bps: number
       presentation: Presentation
     }>(sql`
- select v.rank,v.bps,v.presentation from tier_events e join tier_versions v on v.id=e.tier
+ select v.rank,rate.bps,v.presentation from tier_events e join tier_versions v on v.id=e.tier
+ join loyalty_entries credit on credit.id=e.entry and credit.created_at=e.created_at
+ join tier_versions held on held.policy=(select policy from club_settings) and held.rank=member_rank(e.member_id)
+ join tier_versions rate on rate.id=level_rate(e.member_id,held.id)
  where e.entry=${j.id} and e.member_id=${j.member_id} and e.revoked is null
  and not exists(select from tier_events x where x.revoked=e.id) order by v.rank desc limit 1`)
     if (!tier) return

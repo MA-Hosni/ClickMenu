@@ -63,7 +63,7 @@ export function clubHandler(action: Action, schedule: Schedule) {
           progress: sql<{
             brand:Progress["brand"]; presentation:Progress["presentation"]; rank:number; bps:number; spend:string; points:number|null; upcoming:Progress["upcoming"]; next:string|null; stamps:Progress["stamps"]
             reactivation: Progress["reactivation"]
-          } | null>`(SELECT to_jsonb(progression) FROM (SELECT t.rank,t.bps,a.brand,t.presentation,
+          } | null>`(SELECT to_jsonb(progression) FROM (SELECT t.rank,rate.bps,t.archived,a.brand,t.presentation,
           club_points(${active.memberId}) AS points,
           (SELECT (${offerSteps(active.memberId)})->0 FROM points_programs
             WHERE revision=(select max(revision) from points_programs) AND active) AS upcoming,
@@ -71,8 +71,9 @@ export function clubHandler(action: Action, schedule: Schedule) {
           CASE WHEN p.goal IS NOT NULL AND (p.reward IS NULL OR stamp_offer(${active.memberId},c.seq,p.reward)) THEN jsonb_build_object(
             'count',c.credits,'goal',p.goal,'deficit',c.deficit) END AS stamps,
           (SELECT coalesce(sum(spend),0)::text FROM loyalty_entries WHERE member_id=${active.memberId}) AS spend,
-          (SELECT min(threshold)::text FROM tier_versions WHERE policy=t.policy AND rank>t.rank) AS next
+          (SELECT min(threshold)::text FROM tier_versions WHERE policy=t.policy AND NOT archived AND rank>t.rank) AS next
           FROM club_settings a JOIN tier_versions t ON t.policy=a.policy AND t.rank=member_rank(${active.memberId})
+          JOIN tier_versions rate ON rate.id=level_rate(${active.memberId},t.id)
           CROSS JOIN LATERAL open_card(${active.memberId},a.policy) c
           JOIN loyalty_policies p ON p.id=c.terms WHERE a.id=1) progression)` }).from(members).where(eq(members.id,active.memberId))
         const serverTime = Date.now()

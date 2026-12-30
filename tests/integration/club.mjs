@@ -276,7 +276,7 @@ async function browserLogin(handler, login, drain, messages) {
 }
 
 async function checkProgress(query, read, { progress, ...profile }) {
-  assert.deepEqual(progress,{rank:0,bps:0,spend:0,points:250,reactivation:null,
+  assert.deepEqual(progress,{archived:false,rank:0,bps:0,spend:0,points:250,reactivation:null,
     upcoming:{threshold:500,days:30,item:{ar:null,en:null,fr:null},kind:"fixed",
       name:{ar:"500 نقطة",en:"500 points",fr:"500 points"},value:5000,extras:false,minimum:0,maximum:null},
     next:150000,stamps:{goal:10,count:0,deficit:false}})

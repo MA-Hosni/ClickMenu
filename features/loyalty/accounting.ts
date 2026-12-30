@@ -29,9 +29,10 @@ export async function priceVisit(tx: Tx, visitId: string) {
   await tx.execute(sql`SELECT m.id FROM members m JOIN visit_members vm ON vm.member_id=m.id
     WHERE vm.visit_id=${visitId} FOR NO KEY UPDATE OF m`)
   const { rows: [terms] } = await tx.execute<{ member: string | null; policy: string; tier: string; bps: number }>(sql`
-    SELECT vm.member_id AS member,p.policy,t.id AS tier,t.bps FROM table_visits v
+    SELECT vm.member_id AS member,p.policy,t.id AS tier,rate.bps FROM table_visits v
     JOIN visit_policies p ON p.visit_id=v.id LEFT JOIN visit_members vm ON vm.visit_id=v.id
-    JOIN tier_versions t ON t.policy=p.policy AND t.rank=member_rank(vm.member_id,v.created_at)
+    JOIN tier_versions t ON t.policy=p.policy AND t.rank=level_rank(vm.member_id,p.policy,v.created_at)
+    JOIN tier_versions rate ON rate.id=level_rate(vm.member_id,t.id,v.created_at)
     WHERE v.id=${visitId}`)
   if (!terms) throw new ApiError("unavailable",503)
   const discounted = quote(items,{kind:"percent",bps:terms.bps})

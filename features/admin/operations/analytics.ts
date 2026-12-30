@@ -193,11 +193,12 @@ with bounds as (
  coalesce(sum(discount) filter(where reversed>0),0) reversed_discount
  from period
 ), ranks as (
- select e.member_id,t.rank,e.created_at from tier_events e join tier_versions t on t.id=e.tier
+ select e.member_id,t.rank,e.created_at,earned.rank original_rank from tier_events e join tier_versions earned on earned.id=e.tier
+ join tier_versions t on t.level=earned.level and t.policy=(select policy from club_settings)
  where e.revoked is null and not exists(select from tier_events x where x.revoked=e.id)
 ), distribution as (
  select rank,count(*) members from (
- select m.id,coalesce(max(r.rank),0) rank from members m left join ranks r on r.member_id=m.id group by m.id
+ select m.id,coalesce(r.rank,0) rank from members m left join (select distinct on (member_id) member_id,rank from ranks order by member_id,created_at desc,original_rank desc) r on m.id=r.member_id
  ) a group by rank
 ), promotions as (
  select rank,count(*) promotions from ranks,dates where created_at<end_ms and (lo is null or created_at>=start_ms) group by rank

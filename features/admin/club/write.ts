@@ -1,4 +1,5 @@
 import "server-only"
+import {levelImpact} from "./level-impact"
 import { publishPoints,pendingCards,pausedStampTerms } from "./program"
 import { randomUUID } from "node:crypto"
 import { sql, eq } from "drizzle-orm"
@@ -119,14 +120,15 @@ async function publish(tx: Tx, b: Input, current: string, menu: Catalog) {
   } else {
     const rows = schedule(
       b.tiers,
-      tiers.map((t) => t.bps)
+      tiers.map((t) => t.level)
     )
+    if((await levelImpact(tx,rows)).token!==b.impact)stale()
     const drafts = b.tiers as Presentation[]
     await tx.insert(loyaltyPolicies).values({ ...old, id: policy })
     await tx
       .insert(tierVersions)
       .values(
-        rows.map((t, i) => ({ ...t, id: randomUUID(), policy, presentation: appearance(drafts[i]) }))
+        rows.map(({index,level,...t}) => ({ ...t, level:level??randomUUID(), id: randomUUID(), policy, presentation: appearance(drafts[index]) }))
       )
   }
   return policy

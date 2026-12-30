@@ -66,7 +66,7 @@ export async function readPublicProgram() {
         )))) as enabled,
       (select jsonb_agg(jsonb_build_object(
          'rank',t.rank,'threshold',t.threshold,'bps',t.bps,'presentation',t.presentation
-       ) order by t.rank) from tier_versions t where t.policy = c.policy) as levels
+       ) order by t.rank) from tier_versions t where t.policy = c.policy and not t.archived) as levels
     from club_settings c join loyalty_policies p on p.id = c.policy
     left join reward_versions r on r.id = p.reward
     left join reward_definitions d on d.id = r.definition
