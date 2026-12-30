@@ -27,6 +27,7 @@ export type Draft = {
 }
 
 export default function Auth({
+  bonus,
   language,
   initial,
   close,
@@ -34,6 +35,7 @@ export default function Auth({
   draft,
   save,
 }: {
+  bonus?:string
   language: Language
   initial: Purpose
   close: () => void
@@ -158,7 +160,7 @@ export default function Auth({
       <h2 id="auth-title">{title}</h2>
       <div className={s.dialogBody}>
         {!challenge && (
-          <p id="auth-hint" className={s.hint}>{join ? t.registerHint : t.loginHint}</p>
+          <p id="auth-hint" className={s.hint}>{join ? [bonus,t.registerHint].filter(Boolean).join(". ") : t.loginHint}</p>
         )}
         <form noValidate onSubmit={submit} aria-busy={busy}>
           {challenge ? (

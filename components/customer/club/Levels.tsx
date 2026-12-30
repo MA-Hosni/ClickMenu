@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from "react"
 import type { PublicProgram } from "@/features/loyalty/public-program"
-import { benefits } from "@/features/storefront/i18n/benefits"
+import { benefits,publishedCopy } from "@/features/storefront/i18n/benefits"
 import { club } from "@/features/storefront/i18n/club"
 import type { Language } from "@/lib/types"
 import { formatMinorUnits, formatTndPrice } from "@/lib/money"
@@ -38,7 +38,7 @@ function useEntrance() {
   return target
 }
 
-function StampCard({ goal, name, label }: { goal: number; name: string; label: string }) {
+export function StampCard({ goal, name, label, earned }: { earned?:number; goal: number; name: string; label: string }) {
   const columns =
     goal <= 5 ? goal : goal % 5 === 0 ? 5 : goal % 4 === 0 ? 4 : Math.ceil(goal / Math.ceil(goal / 5))
   const paper = useEntrance()
@@ -46,12 +46,12 @@ function StampCard({ goal, name, label }: { goal: number; name: string; label: s
     <div ref={paper} data-stamps className={s.paper} aria-hidden>
       <strong>{name}</strong>
       {goal > 24 ? (
-        <bdi>✦ × {goal}</bdi>
+        <bdi>✦ × {earned!==undefined?earned+" / ":""}{goal}</bdi>
       ) : (
         <div style={{ "--columns": columns } as CSSProperties}>
           {Array.from({ length: goal }, (_, i) => (
-            <span key={i} style={{ animationDelay: i * 35 + "ms" }}>
-              {i === goal - 1 ? "✦" : i + 1}
+            <span key={i} data-earned={earned!==undefined&&i<earned||undefined} style={{ animationDelay: i * 35 + "ms" }}>
+              {earned!==undefined&&i<earned?"✓":i === goal - 1 ? "✦" : i + 1}
             </span>
           ))}
         </div>
@@ -72,7 +72,7 @@ export default function Levels({
   language: Language
   name: string
 }) {
-  const b = benefits[language],
+  const b = publishedCopy(language,program.points),
     t = club[language]
   const { levels, stamps } = program
   const milestones = useEntrance()
@@ -171,10 +171,10 @@ export default function Levels({
               <div>
                 <p>{i === 0 ? b.dayOne : b.support(names[i])}</p>
                 <ul>
-                  {i === 0 && (
+                  {i === 0 && program.points && (
                     <>
                       <li>{b.earn}</li>
-                      <li>{b.unlock}</li>
+                      {b.unlock&&<li>{b.unlock}</li>}
                     </>
                   )}
                   {bps > 0 && (
@@ -187,18 +187,10 @@ export default function Levels({
                     {names[i]} · {b.card}
                   </li>
                 </ul>
-                {i === 0 && (
+                {i===0 && program.points && (!!program.points.welcome||!!b.steps.length) && (
                   <div className={s.milestones} ref={milestones}>
-                    <div>
-                      <strong>250</strong>
-                      {b.start}
-                    </div>
-                    <div>
-                      <strong>500</strong>5 {b.voucher}
-                    </div>
-                    <div>
-                      <strong>{language === "fr" ? "1 000" : "1,000"}</strong>10 {b.voucher}
-                    </div>
+                    {!!program.points.welcome&&<div><strong>{program.points.welcome}</strong>{b.start}</div>}
+                    {b.steps.map(step=><div key={step.threshold}><strong>{step.threshold.toLocaleString(language==="fr"?"fr":"en")}</strong>{step.prize}</div>)}
                   </div>
                 )}
               </div>

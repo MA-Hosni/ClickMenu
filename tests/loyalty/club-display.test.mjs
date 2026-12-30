@@ -1,10 +1,12 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { benefits } from "../../features/storefront/i18n/benefits.ts"
+import { createRequire } from "node:module"
+import "../support/register-types.mjs"
+const { publishedCopy } = createRequire(import.meta.url)("../../features/storefront/i18n/benefits.ts")
 import { formatMinorUnits, formatTndPrice, formatMajorUnitsInput } from "../../lib/money.ts"
 
 test("public invitation and stamp headlines follow published terms", () => {
-  const b = benefits.en
+  const b = publishedCopy("en", { welcome: 250, rate: 5, steps: [] })
   assert.equal(b.intro, "Free to join. Earn points on every order and unlock great rewards, for life.")
   assert.equal(b.bonus, "Free · 250 points when you join")
   assert.equal(b.collect(10, null), "Collect 10 stamps to your free meal")
@@ -39,4 +41,27 @@ test("whole dinars and exact millimes across locales", () => {
     }
   }
   assert.equal(formatMajorUnitsInput(10500), "10.500")
+})
+
+test("localised published offers suppress disabled benefits and describe arbitrary milestones", () => {
+  for (const l of ["en", "fr", "ar"]) {
+    for (const size of [0, 1, 2, 3, 5, 10]) {
+      const steps = Array.from({ length: size }, (_, i) => ({
+        threshold: 10 + i,
+        value: 7500,
+        days: 17,
+        kind: "fixed",
+        name: { [l]: "Sample" },
+      }))
+      const b = publishedCopy(l, { welcome: 300, rate: 17, steps })
+      assert.equal(b.steps.length, size)
+      assert.match(b.bonus, /300/)
+      assert.match(b.earn, /17/)
+      assert.doesNotMatch(b.closing, /250/)
+    }
+    const off = publishedCopy(l, null)
+    assert.equal(off.bonus, off.free)
+    assert.equal(off.steps.length, 0)
+    assert.doesNotMatch(JSON.stringify(off.faq), /250|500|0.200/)
+  }
 })
