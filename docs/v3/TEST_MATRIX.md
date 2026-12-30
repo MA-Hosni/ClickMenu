@@ -1,5 +1,32 @@
 # Acceptance and regression matrix
 
+## Outgoing membership benefits
+
+Stage 3 reproduced [the review finding](https://github.com/MA-Hosni/ClickMenu/pull/112#discussion_r5100476680) on `2b6106a`. Both paths produced Gold at 600 effective basis points after restoration of Silver at 800. After the database correction the preview counted only one of two protected Gold holders. Comparing protection with the destination offer reconciles both.
+
+Run `npm run test:integration:schema` on disposable PostgreSQL 17. The [outgoing benefit fixture](../../tests/integration/outgoing-levels.mjs) upgrades a populated ten-entry database. Its two members pay 160,000 then 400,000 millimes. Raise Silver to 8%, reduce Gold to 6%, reverse the second payment, then pay again for one member and lower Gold to 155,000 for the other. Each new Gold holder keeps 8% through the original Silver event. A 23,200 bill must reject a 1,392 discount and settle at 1,856 off with 21,344 tender. Reversals leave the receipt unchanged.
+
+| Cases | Evidence and expectations |
+| --- | --- |
+| 1–7 | Ordinary qualification, equal, lower and higher destination rates, zero and positive starting rates, one notice for multiple levels |
+| 8–19 | [Policy changes](../../tests/integration/levels.mjs), 5% to 8% to 3% without payment, new and retained rates, threshold moves, insertion, combined changes, appearance, equivalent terms and stamp copies |
+| 20–30 | Original and replacement qualification IDs, compensation, duplicate reversal refusal, repeated payment cycles, partial spend reduction, independent protection and legitimate loss |
+| 31–40 | Archive, restoration, rename, reorder, tied timestamps, separate histories, direct advancement, base fallback and 32 cards with 29 simultaneous promotions |
+
+Independent connections wait on observed locks for payment, publication and compensation. The [mail regression](../../tests/integration/level-mail.mjs) submits concurrent duplicate commands, checks replay and runs the worker while a compensation holds the member lock. An already dispatched message cannot be recalled.
+
+### Stage 3 local measurements
+
+Paired PostgreSQL 17 samples in milliseconds, Stage 2 → Stage 3. One in five members paid. One in ten advanced. A second payment, administrative rate change and reversal then restored Silver before the outgoing protection measurement. At 10,000 members Stage 2 recorded zero outgoing grants and Stage 3 recorded 1,000. The notification probe times an equivalent insert separately. Rate lookup uses one fixed candidate per member.
+
+| Members | Appearance | Commercial without promotion | Promotion including mail | Restored promotion | Intent insert | Impact | Rate lookup |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 100 | 2.05 → 3.16 | 2.54 → 5.00 | 3.37 → 5.41 | 3.05 → 3.34 | 1.09 → 1.79 | 4.39 → 3.96 | 2.47 → 3.09 |
+| 1,000 | 1.23 → 2.14 | 2.85 → 4.09 | 6.76 → 8.67 | 8.16 → 12.44 | 2.51 → 4.51 | 9.06 → 9.92 | 21.38 → 16.59 |
+| 10,000 | 0.91 → 1.27 | 8.37 → 7.11 | 39.34 → 40.26 | 57.81 → 83.25 | 16.96 → 16.34 | 76.52 → 112.20 | 119.91 → 162.38 |
+
+These are local observations under variable load. Repeated 10,000-member impact medians over five runs were 83.93 → 61.04 ms. Both plans scanned members once with 193 shared buffer hits and zero temporary writes. No new index was added.
+
 ## UX-03B3 | Corrective evidence
 
 At 7ca4705, releasing the original Silver response after leaving the editor displayed a Gold confirmation. The [controlled browser regression](../../tests/e2e/level-review.mjs) holds continuations even after cancellation and exercises late success, failure, 401, timeout, retries, repeat submission, history traversal, unmount, active expiry and normal publication.

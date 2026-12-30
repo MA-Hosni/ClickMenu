@@ -1,5 +1,15 @@
 # Start here | ClickMenu UX-03B3
 
+## Stage 3 final corrections
+
+[Draft #112](https://github.com/MA-Hosni/ClickMenu/pull/112) started this pass at `2b6106a`. Both [prior jobs](https://github.com/MA-Hosni/ClickMenu/actions/runs/52788006639) passed. Five discussions were resolved. The [remaining finding](https://github.com/MA-Hosni/ClickMenu/pull/112#discussion_r5100476680) reproduced on both promotion paths. Commit `bb8af5c` protects restored Silver at 8% on Gold at 6% and reconciles the protected count. Commit `3b73d6a` adds the [regressions and local measurements](TEST_MATRIX.md#outgoing-membership-benefits). Follow the [pending migration cutover](../DEPLOYMENT_AND_RUNBOOK.md#ux-03b3--cutover) before owner merge.
+
+Local checks passed on isolated source including 754 unit tests, security identities, types, lint, build, audits, PostgreSQL 17, all 25 reward combinations, seven association races and Club and commercial journeys. One full checkout run passed 549/549 including the three access changes. It ran on the initial export using unchanged browser sources. Server changes ran separately in database and application suites. Health passed 1/1. Smoke first passed 4/5 then 5/5. Campaign and repeat schema runs also encountered initial Chrome navigation timeouts and passed unchanged on rerun. The root unit command discovered two extra nested exports and root lint was interrupted. Clean export checks supersede these. Linux interactive CLI, physical acceptance and hosted recovery remain outstanding.
+
+Local owner review uses port 3215. The private final ZIP has 64 verified entries including 26 screenshots and nine playback and seek checked recordings. SHA-256 `c446240ef3cd507f30c8479135520809c3a757fcdafc51e0fe6a5fb76be63e4b`. No live email, hosted migration or GitLab contact.
+
+Next on explicit owner continuation verify the synchronized Stage 3 GitHub head, Actions, available security evidence, deployment and reviewer feedback. Keep the draft open. No automatic merge, manual review request or further UX milestone.
+
 ## Stage 2 corrections
 
 [Draft #112](https://github.com/MA-Hosni/ClickMenu/pull/112) started this pass at 7ca4705. Both jobs in [CI 304](https://github.com/MA-Hosni/ClickMenu/actions/runs/52758180356) passed there. The prior deployment was ignored. All five findings in [the review](https://github.com/MA-Hosni/ClickMenu/pull/112#pullrequestreview-6561375644) were confirmed. Editor request ownership, reporting and D5 wording, commercial impact and upgrade notices are corrected. The [regression evidence](TEST_MATRIX.md#ux-03b3--corrective-evidence) covers the local reproduction, upgrade and delivery checks.
