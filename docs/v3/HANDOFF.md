@@ -1,4 +1,14 @@
-# Start here | ClickMenu UX-03B2
+# Start here | ClickMenu UX-03B3
+
+Base `39c93f03d29929cfeaa1184014c96ef371eead00` is the owner merge of #111. Branch `feat/ux-03b3-membership-card-designer` contains database foundation bb0db49, protected benefits 4503f4f and application 7c8b901. GitHub only. GitLab remains suspended. The [approved D5 decision](DECISIONS.md#d5-protected-discounts) supersedes historical deferrals below. UX-03C and UX-03D remain separate.
+
+**Deployment gate.** The [coordinated eleventh migration](../DEPLOYMENT_AND_RUNBOOK.md#ux-03b3--cutover) is required before an owner merge that ships the new runtime. No hosted operations performed. Existing migration files are unchanged. Preserve ledger bytes, grants and original settlement evidence.
+
+The [test matrix](TEST_MATRIX.md#ux-03b3--local-evidence) distinguishes current and earlier local evidence. The isolated preview is at http://127.0.0.1:3213/admin/club?section=loyalty&program=levels with six active levels, archived Jade, a protected Silver member and an open visit on an earlier policy. Use the private delivery instructions. The local review ZIP contains 101 screenshots, 19 playback and seek checked WebM recordings, database evidence and a guide. SHA-256 `73d8d2e55bd8cb186288cad5eb43a81a37fd0a29964d7da64172b44b2a585ade`. No screenshots or credentials in source.
+
+Next, the owner inspects the draft and manually requests any reviewer. On explicit Stage 2 continuation verify the synchronized PR head, Actions, security, Vercel and reviewer findings. Prioritize financial correction, large schedules and physical mobile review. Never merge or enable automatic merging.
+
+## Historical UX-03B2 handoff
 
 ## Stage 2 corrections | PR #111
 

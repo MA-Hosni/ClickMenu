@@ -4,7 +4,7 @@
 
 - **B1** covers reusable rewards, the guided editor, wallet preview, usage and issuance history. Keep existing birthday, stamp, campaign and manual gift workflows.
 - **B2** delivers configurable points and milestones, retroactive eligibility and stamp configuration.
-- **B3** will address level management, member protections and card appearance.
+- **B3** implements level management, protected percentages and card appearance. Owner acceptance, database cutover and remote checks remain pending.
 - **C** retains CRM, birthdays, gifting and campaign redesign. **D** retains final cross-workspace acceptance.
 
 See [owner decisions](DECISIONS.md). B1 merged in #110. B2 awaits owner acceptance. Keep B3 and later work separate.
@@ -38,7 +38,7 @@ Use one cohesive PR per milestone where practical. Letters below denote commit-s
 
 - Depends on M03, D4–D6 and a shared M05 award interface. Begin invariant tests independently. This owns financial writes.
 - A adds visit_settlements, settlement_lines, deferred proof and History readers in db/, drizzle/, features/orders/{session,settlement}.ts, features/admin/operations/ and components/admin/history/. B adds tier and policy revisions, immutable reward origin/version foundation shared with M05, journal, reversal compensation and accrual in features/loyalty/. C connects exact reviews and recovery to the existing staff command.
-- Preserve earned rank across threshold increases. Hold percentage-edit behavior alone for the [D5 review](DECISIONS.md#only-open-commercial-rule). Accept F1–F6, S1–S3, C2 and V1–V2. Compare every outcome to V2 plus the new free close. Roll back before activation by retaining additive schema. After activation pause mismatched writes, preserve compatible readers and roll forward after totals reconcile.
+- Preserve earned rank across threshold increases. Use the approved [D5 protections](DECISIONS.md#d5-protected-discounts). Accept F1–F6, S1–S3, C2 and V1–V2. Compare every outcome to V2 plus the new free close. Roll back before activation by retaining additive schema. After activation pause mismatched writes, preserve compatible readers and roll forward after totals reconcile.
 
 ### M05 · Single benefit and birthdays · Critical · 4–7 days
 
@@ -48,7 +48,7 @@ Use one cohesive PR per milestone where practical. Letters below denote commit-s
 
 ### M06 · CRM and configuration · High · 3–5 days
 
-Merged on main at df65afa. See the [handoff](HANDOFF.md) and [local checks](TEST_MATRIX.md#m06-local-verification). A covers customer reads, B covers versioned commercial terms and C covers issuance, retired-target replacement, corrections and branding. D5 rate editing stays deferred. M07 owns scheduled delivery and M08 owns comprehensive reporting.
+Merged on main at df65afa. See the [handoff](HANDOFF.md) and [local checks](TEST_MATRIX.md#m06-local-verification). A covers customer reads, B covers versioned commercial terms and C covers issuance, retired-target replacement, corrections and branding. D5 rate editing was deferred at M06. M07 owns scheduled delivery and M08 owns comprehensive reporting.
 
 - Depends on M01, M04–05 read and command contracts. A adds protected directory, detail, paging and email history in app/admin/, app/api/admin/, components/admin/, features/admin/ and [Club navigation](REQUIREMENTS.md#club-administration) with shared branding settings in the new club_settings singleton. B adds versioned editors, overrides, manual issue and audited adjustments via existing commands. Add measured search indexes, reuse existing activity and journal. No second CRM store.
 - Accept C1, A4–A5, B1, S3, R1 and U1 including U1c. Prove stale saves rejected and no financial rewrite. Disable mutation routes, retain read-only support and activate prior terms as a fresh revision if required.

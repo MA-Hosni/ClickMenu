@@ -1,5 +1,13 @@
 # PostgreSQL design and migration history
 
+## UX-03B3 | Level evidence
+
+[Increment 11](../../drizzle/20261230124101_membership_levels/migration.sql) maps every historical position to a legacy key. Before this migration the application only appended ranks. A new identity receives a server UUID. The policy and level pair is unique. The active-only threshold index allows an archived level to share a threshold. Rank is local to a schedule.
+
+The latest valid event resolves through its level key into the requested policy. Simultaneous advancements use the original event rank for tie breaking. The effective rate is the best applicable version across the current card, valid earning events and grants. A grant references its immutable source and original qualification, except for unconditional starting benefits. Compensation appends a revocation and removes the dependent grant from reads. The original receipt remains intact.
+
+An open visit resolves its pinned policy and the event cutoff at opening. Settlement derives rate_source before insertion, verifies the earned identity, then proves the actual integer discount from that version. Historic rows use the original tier when rate_source is null. New spend uses the currently published progression. Positive tenders and reversals take the member lock before the shared settings lock. Publication takes the exclusive settings lock and uses set-based reads. Registration shares the existing settings barrier.
+
 ## UX-03B2 | Reconciliation and compatibility
 
 [20261229205943_points_program](../../drizzle/20261229205943_points_program/migration.sql) follows nine unchanged migrations. Snapshot 0 represents the historical 250 welcome points and five points per eligible TND. Each old entry maps to it, including negative entries. Legacy sources `points:500` and `points:1000` retain their identifiers, thresholds and version references. Backfill binds existing awards without replay, extension or mail. A conflicting source fails the transaction.
@@ -135,7 +143,7 @@ Use a single server instant per successful close after lock acquisition. Resolve
 
 On first qualifying stamp pin the card policy and reward version through completion. New terms start with the next card. Configure positive reward validity explicitly. Count issuance as the first local date and expire at local midnight following the last valid date. Exclude the generating visit, including replay. Protect already-submitted valid holds across expiry. An expired released hold cannot be reused.
 
-Persist earned rank by stable tier key and qualification event, including the historical threshold. On credit retain the higher of valid earned rank and newly reached rank. Apply the new benefit only to subsequent visits. On reversal re-evaluate the affected qualification using the corrected spending and recorded qualifying threshold, retaining any other valid rank. Never recompute all members downward against new thresholds. Store the actually applied rate/version on the close. [D5](DECISIONS.md#only-open-commercial-rule) leaves prospective rate changes for review without per-member rate contracts.
+Persist earned rank by stable tier key and qualification event, including the historical threshold. On credit retain the higher of valid earned rank and newly reached rank. Apply the new benefit only to subsequent visits. On reversal re-evaluate the affected qualification using the corrected spending and recorded qualifying threshold, retaining any other valid rank. Never recompute all members downward against new thresholds. Store the actually applied rate/version on the close. [D5](DECISIONS.md#d5-protected-discounts) protects the applicable earned rate.
 
 In a synthetic example a completed 10-stamp cycle stores its ten earning references and a deterministic award key. If the third payment is reversed after completion, compensate that payment once. With an unused award, void the award and preserve nine effective credits. With a consumed award, leave the later closed bill intact and offset the one missing stamp against future earning under D6. Handle further reversals of the same cycle by its remaining effective count. Preserve a distinct grant generation for any legitimate re-completion. A retry of a prior earning can never create that generation.
 

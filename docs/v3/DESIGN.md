@@ -1,5 +1,19 @@
 # ClickMenu Club | Customer experience and visual acceptance
 
+## UX-03B3 | Membership designer
+
+The former editor put names, rates, HEX and thresholds behind disclosures. The library now leads with cards, spend, permanent benefit and current holders. Three columns show the initial progression together. A narrow viewport stacks cards. Editing isolates one level and one language. The preview uses the customer card and a masked synthetic identifier. The mobile jump links keep the same draft mounted.
+
+Ivory, silver and obsidian preserve the existing card construction. Graphite, champagne, rose, emerald, sapphire, burgundy and custom colors use layered highlights and fine grain. For custom surfaces, luminance selects black or white lettering. Light surfaces lighten and dark surfaces darken behind the text. The existing seal and line work remain. The marketing stack uses the first, second and last available levels, while the timeline includes every active level.
+
+The simulator assumes a new customer moving through the proposed schedule and a fully eligible bill. It uses integer millimes and the settlement quote function. It includes discounts earned on preceding levels and excludes historical personal grants. Publication review uses actual membership outcomes.
+
+### Research record
+
+Reviewed public page text and indexed examples. [shadcn blocks](https://ui.shadcn.com/blocks), [dashboard](https://ui.shadcn.com/blocks/dashboard), [components](https://ui.shadcn.com/docs/components), [Field](https://ui.shadcn.com/docs/components/base/field), [Radio Group](https://ui.shadcn.com/docs/components/base/radio-group) and the [theme builder](https://ui.shadcn.com/themes) informed grouped fields and choices. Also consulted the Base UI pages for input and button groups, badges, tabs, modal and alert dialogs, sheets, drawers, sliders, toggles, selects, comboboxes, popovers, tooltips, menus, separators, progress, empty states, skeletons and tables. The examples URL was unavailable.
+
+[Heaven Club](https://chaseheavenstudio.com/es/pages/heaven-club), [Smile](https://smile.io/vip), [LoyaltyLion](https://loyaltylion.com/features/loyalty-tiers), [Starbucks](https://about.starbucks.com/press/2026/reimagined-starbucks-rewards-loyalty-program-launches-with-new-member-benefits/) and [Square](https://squareup.com/help/us/en/article/8077-create-square-loyalty-tiers) informed the progression and benefit comparison. [N26](https://n26.com/en-de/metal), [Revolut](https://www.revolut.com/metal/), [Amex card review](https://www.pointhacks.com.au/american-express-platinum-metal-card/) and [Apple Wallet](https://developer.apple.com/design/human-interface-guidelines/wallet) informed the material choices and pass hierarchy. [Shopify](https://help.shopify.com/en/manual/customers/customer-segmentation), [Stripe](https://docs.stripe.com/dashboard/search), [Linear](https://linear.app/docs/account-preferences) and [Vercel](https://vercel.com/docs/project-configuration/project-settings) supplied administration references. No third-party artwork was imported.
+
 ## UX-03B2 | Program designer
 
 Open Club → Loyalty, then Stamp cards, Points or Membership levels. A leading column edits rules while the trailing column models a new customer. Narrow screens stack them. The same customer stamp card uses an exact count above 24 marks. Presets leave direct entry available. Each reward picker searches localized descriptions, includes validity and conditions and returns to the unsaved program after creating a reward. The points timeline sorts numerically and separates earning from rewards. Closely spaced thresholds use discrete steps.

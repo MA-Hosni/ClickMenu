@@ -1,5 +1,11 @@
 # Club Overview | R14
 
+## UX-03B3 | Identity and effective rates
+
+Club Overview translates a valid event's original level key into today's schedule before counting promotions. Distribution selects one current holder per member. A rename or a card edit produces no event. Archived keys stay available for historical interpretation. The new customer schedule and near-promotion audience skip archived destinations. Customer detail resolves the effective percentage. History reads settlement rate_source with the legacy tier as fallback. Campaign publication freezes its audience under the existing rules.
+
+The impact preview returns counts and a digest, without member identifiers. A promotion and rate improvement can describe the same person. Read each category independently.
+
 ## UX-03B2 | Attribution
 
 Points milestones remain rewards of origin `points`. Count actual issuance and redemption by frozen grant, never by the current threshold or the simulator. The reward library indicates current points bindings, including older reward versions. Existing revenue and discount attribution is unchanged. A qualifying net settlement, the amount of welcome credit and a grant's face value are different quantities. The simulator does not estimate a monetary cost for a dish or a percentage.

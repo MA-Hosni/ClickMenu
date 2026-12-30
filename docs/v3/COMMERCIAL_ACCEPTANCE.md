@@ -1,5 +1,17 @@
 # Commercial acceptance | M09-A
 
+## UX-03B3 | Protected member acceptance
+
+The [database fixture](../../tests/integration/levels.mjs) proves the following for a fully eligible 23,200 millime bill.
+
+| Situation | Discount | Tender |
+| --- | ---: | ---: |
+| Visit opened before increase at 5% | 1,160 | 22,040 |
+| Existing holder at protected 8% | 1,856 | 21,344 |
+| New qualification at 3% | 696 | 22,504 |
+
+An attempted 696 discount on the protected bill fails. The persisted protected rate source survives reversal of the earning payment. After correction, requalification uses the current schedule. The 12.5% example has a separate quote regression at 2,900 discount and 20,300 net. Distinguish quote assertions from full cashier and customer journeys. See [local checks](TEST_MATRIX.md#ux-03b3--local-evidence).
+
 [C3 release review](RELEASE_READINESS.md) adds the missing R1 name and phone edits and R3 private purchase history. M09-A layout evidence alone did not prove these actions. Physical acceptance remains open.
 
 Merged in [#102](https://github.com/MA-Hosni/ClickMenu/pull/102). See [M09-B](OPERATIONAL_READINESS.md) for financial rechecks, the mixed restaurant workload, service incident procedures and the commercial hosting restriction. M09-A amounts remain separate service fixtures.

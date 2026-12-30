@@ -1,5 +1,9 @@
 # ClickMenu V3 | Commercial scope
 
+## UX-03B3 | Lifetime levels
+
+A restaurant starts with Member, Silver and Gold. Only a zero-spend starting level is mandatory. All names, translated descriptions, finishes and percentages are configurable. Thresholds are exact millimes, unique among active levels. The editor accepts up to two decimal places for a percentage in the range 0–100. Restore an archived identity by resolving any threshold conflict before publishing. A similarly named new level has its own identity. The [approved D5 rule](DECISIONS.md#d5-protected-discounts) governs existing holders. The public schedule excludes archived offers. Members see their own benefit and next active target.
+
 ## UX-03B2 | Published terms
 
 The initial active stamp offer requires ten stamps, one positive qualifying millime and at most one stamp per restaurant day. A custom minimum and daily limit apply to new cards. A started card retains its terms. The introductory free-meal phrase for an unassigned prize is marketing copy. A completed unpriced card remains pending until the first applicable reward is published. No entitlement is fabricated. The confirmation counts waiting cards.
@@ -58,7 +62,7 @@ An accepted order protects its selection through expiry and logout. A cashier ma
 
 ## M06 operating boundaries
 
-D9 keeps six destinations under Club. Settings remains the entry point for existing QR links. Customer profiles own personal overrides, audited civil-date corrections, individual gifts and the replacement of an unusable retired gift. Rewards owns definitions, the global birthday window and issuance history. Loyalty owns stamp qualification, points and tier schedules. D5 allows setting a new rank's initial percentage. Changes to existing rates are approved for UX-03B3 under the [member protections](DECISIONS.md) and remain unavailable in B2. D6 compensates financial reversals through the existing ledger. No independent manual spend, stamp balance or rank edit is defined.
+D9 keeps six destinations under Club. Settings remains the entry point for existing QR links. Customer profiles own personal overrides, audited civil-date corrections, individual gifts and the replacement of an unusable retired gift. Rewards owns definitions, the global birthday window and issuance history. Loyalty owns stamp qualification, points and tier schedules. D5 covers both new and existing rates under the [member protections](DECISIONS.md#d5-protected-discounts). D6 compensates financial reversals through the existing ledger. No independent manual spend, stamp balance or rank edit is defined.
 
 ## M07 delivery boundary
 
