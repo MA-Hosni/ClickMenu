@@ -1,0 +1,228 @@
+.layout,
+.banner,
+.stack,
+.panel,
+.aside,
+.controls,
+.cards {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  align-content: start;
+}
+.layout,
+.banner {
+  margin-block: 1.25rem;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.stack,
+.panel,
+.aside {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+.banner,
+.panel,
+.aside,
+.calendar {
+  border: 1px solid var(--admin-line);
+  padding: clamp(0.85rem, 2cqi, 1.4rem);
+  border-radius: 0.95rem;
+  overflow-wrap: anywhere;
+}
+.banner,
+.aside,
+.calendar {
+  background: var(--admin-paper);
+}
+.layout h3,
+.banner h3 {
+  margin: 0;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+.banner h3 svg,
+.layout h3 svg,
+.aside > svg {
+  color: var(--admin-accent);
+  flex-shrink: 0;
+}
+.banner p,
+.banner small {
+  margin-block-start: 0.35rem;
+}
+.line,
+.modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.layout button,
+.banner button {
+  min-block-size: 2.7rem;
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.layout .modes label,
+.layout label.toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.modes label {
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--admin-line);
+  border-radius: 0.7rem;
+}
+.modes legend {
+  font-weight: 600;
+  margin-block-end: 0.65rem;
+}
+.modes label:has(:checked) {
+  border-color: var(--admin-accent);
+  background: var(--admin-paper);
+}
+.layout .modes input,
+.layout .toggle input {
+  inline-size: 1.1rem;
+  min-height: 0;
+  block-size: 1.1rem;
+  accent-color: var(--admin-accent);
+  flex: none;
+}
+.layout .toggle input {
+  appearance: auto;
+}
+.controls {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  width: 100%;
+  align-items: end;
+}
+.controls select {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0.45rem;
+  min-height: 40px;
+}
+.panel,
+.panel label,
+.calendar,
+.layout input {
+  width: 100%;
+  min-width: 0;
+}
+.calendar {
+  display: grid;
+  gap: 0.45rem;
+}
+.strip {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+.strip > span {
+  font-size: 1.05rem;
+  line-height: 1.3;
+  font-weight: 600;
+  display: grid;
+  text-align: center;
+  border-radius: 0.55rem;
+  min-width: 1.65rem;
+  flex: 1;
+  max-width: 5rem;
+  background: var(--admin-surface);
+  padding: 0.55rem 0.15rem;
+}
+.strip span small {
+  font-size: 0.72rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.strip span[data-birthday="true"],
+.strip span[data-birthday="true"] small {
+  color: var(--admin-on-accent);
+  background: var(--admin-accent);
+}
+.benefit,
+.cards button {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.benefit > span:last-child {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 0.15rem;
+  font-size: 0.9rem;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.55rem;
+  height: 2.55rem;
+  border-radius: 0.75rem;
+  color: var(--admin-accent, var(--primary));
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.benefit small {
+  font-size: 0.81rem;
+}
+.cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.6rem;
+}
+.cards button {
+  border-radius: 0.8rem;
+  border: 1px solid var(--border);
+  padding: 0.95rem;
+  cursor: pointer;
+  justify-content: space-between;
+}
+.cards button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.cards button:enabled:hover,
+.cards button[aria-pressed="true"] {
+  background: var(--muted);
+  border-color: var(--primary);
+}
+.cards button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.record {
+  border-top: 1px solid var(--admin-line);
+  padding-block: 0.65rem;
+}
+.tag {
+  color: var(--admin-accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+@container (min-width:46rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .banner {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
