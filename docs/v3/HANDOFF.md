@@ -1,5 +1,13 @@
 # Start here | ClickMenu UX-03C1
 
+## Stage 2 | PR #113 corrective pass
+
+Starting at ec51522, f6b5d0f corrected draft synchronization and empty-page recovery, c99c228 strengthened the stale-read and reservation regressions, and e8f52ae verified immutable issued rewards and corrected authorization and reporting guidance. See [corrective verification](TEST_MATRIX.md#ux-03c1-corrective-verification) for fresh checks, earlier unchanged paths, reproduced failures and remaining limits. Stage 1 evidence follows below.
+
+The isolated local preview on port 3214 has 33 synthetic members. Use Customers to reset Alice, check a pending draft, inspect protected Gold and return from a profile. Compare Inès Ben Ammar and Fares Ben Ahmed. The live hold was released after capture. Use video 03 to see the empty second page and recovery. Desktop ClickMenu-UX03C1-corrective-review.zip contains 27 PNGs and seven playback and seek checked videos. All 49 entries verified. SHA-256 `cd9fa5b45e8912d4b033a4cf28858b2ce264f80c9be0b943ea06fbd93a8f3ccb`. The original archive hash was rechecked unchanged.
+
+Keep the draft open with automatic merging disabled. After the single publication snapshot, wait for explicit owner continuation to verify the new GitHub Actions jobs including Linux coverage, actual Vercel state and CodeRabbit review on the published head. Owner visual acceptance is outstanding. Leave discussions open and do not advance to UX-03C2.
+
 ## Customer directory and profile
 
 PR #112 merged at 959029d. The GitHub-only branch `feat/ux-03c1-customer-management` adds private member lookup, protected benefits and settlement details. No schema, dependency, hosted database or delivery changes. See [verification and timings](TEST_MATRIX.md#ux-03c1--customer-records), [design](DESIGN.md#ux-03c1--customer-records) and [metric definitions](REPORTING.md#ux-03c1--reading-a-member-statement).
