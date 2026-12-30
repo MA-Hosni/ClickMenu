@@ -25,6 +25,29 @@ export function offerSteps(member?: string) {
   ) offers`
 }
 
+// An unused grant can recover at its original threshold even after the
+// public milestone changes. Never expose grant IDs or extend its lifetime.
+export function reactivationStep(member: string) {
+  return sql`select jsonb_build_object(
+      'threshold',s.threshold,'kind',v.kind,'value',v.value,'maximum',v.maximum,'item',jsonb_build_object('en',y.name->>'en','fr',y.name->>'fr','ar',y.name->>'ar'))
+    from issued_rewards a
+    join points_unlocks u on u.award=a.id
+    join points_steps s on s.program=u.program and s.milestone=u.milestone
+    join reward_versions v on v.id=a.reward
+    left join reward_targets y on y.reward=v.id
+    where a.member_id=${member} and a.origin='points'
+      and s.threshold>club_points(${member})
+      and a.expires_at>extract(epoch from statement_timestamp())*1000
+      and (v.target is null or y.retired=false)
+      and (select active from points_programs order by revision desc limit 1)
+      and not exists (
+        select count(*) from reward_events e where e.award=a.id
+        having bool_or(e.action in ('void','expired'))
+          or count(*) filter(where e.action='redeem') > count(*) filter(where e.action='restore')
+      )
+    order by s.threshold,a.expires_at,a.id limit 1`
+}
+
 // One consistent snapshot. Project only the public offer, never members, drafts or activity details.
 export async function readPublicProgram() {
   const [row] = await getDb().select({ program: sql<PublishedTerms>`to_jsonb(offer)` }).from(sql`(

@@ -70,6 +70,7 @@ function Portal({
 }) {
   const t = club[language]
   const upcoming = profile.progress?.upcoming
+  const recovery = profile.progress?.reactivation
   const [feedback, setFeedback] = useState<"copied" | "manual" | null>(null)
   const cashier = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -135,7 +136,12 @@ function Portal({
         { kind:"lifetime", title:t.tiers, rows:[
           {id:"rank", label:t.member, value:tier},
           ...(progress.points === undefined ? [] : [{id:"points", label:benefits[language].points, value:progress.points}]),
-          ...(progress.points === undefined ? [] : [upcoming
+          ...(progress.points !== undefined && recovery ? [{
+            id: "reactivation",
+            label: rewardLabel(language, recovery.kind, recovery.value, recovery.maximum, recovery.item?.[language]),
+            value: benefits[language].reactivate(recovery.threshold - progress.points),
+          }] : []),
+          ...(progress.points === undefined || (!upcoming && recovery) ? [] : [upcoming
             ? {id:"milestone",label:rewardLabel(language, upcoming.kind, upcoming.value, upcoming.maximum, upcoming.item?.[language]),value:(upcoming.threshold-progress.points)+" "+benefits[language].points}
             : {id:"milestone", label:benefits[language].points, value:{en:"No further rewards to unlock right now",fr:"Aucune autre récompense à débloquer pour le moment",ar:"لا توجد مكافآت إضافية لفتحها حاليًا"}[language]}]),
           ...(progress.presentation?.benefits[language]?[{id:"benefit",label:t.tiers,value:progress.presentation.benefits[language]}]:[]),

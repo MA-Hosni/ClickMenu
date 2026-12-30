@@ -6,6 +6,13 @@ export type ChallengeRequest =
 export type VerifyRequest = { purpose: ChallengeRequest["purpose"]; challengeId: string; code: string }
 export type Progress = {
   points?: number
+  reactivation?: {
+    threshold: number
+    kind: string
+    value: number | null
+    maximum: number | null
+    item: import("../../lib/types").LocalizedText | null
+  } | null
   upcoming?: import("../loyalty/public-program").PublicPoints["steps"][number] | null
   brand?:string|null; presentation?:import("../admin/club/terms").Presentation|null
   rank: number; bps: number; spend: number; next: number | null; stamps: { count: number; goal: number; deficit: boolean } | null

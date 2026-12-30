@@ -32,6 +32,7 @@ export const benefits = {
     join: "when you join",
     spent: "total spend",
     start: "to start",
+    reactivate: (n: number) => `${n.toLocaleString("en-TN")} more ${n === 1 ? "point" : "points"} to reactivate`,
     points: "Points",
     card: "membership card",
     faq: [
@@ -73,6 +74,7 @@ export const benefits = {
     capped: (v: string) => `jusqu’à ${v} TND de réduction`,
     sample: "Carte exemple",
     conditions: "Voir les conditions ci-dessous",
+    reactivate: (n: number) => `Encore ${n.toLocaleString("fr-TN")} ${n === 1 ? "point" : "points"} pour réactiver la récompense`,
     voucher: "TND en bon d’achat",
     qualify: "Vos dépenses éligibles déterminent votre niveau.",
     dayOne: "Vos avantages dès l’inscription",
@@ -141,6 +143,7 @@ export const benefits = {
     join: "عند الانضمام",
     spent: "إجمالي الإنفاق",
     start: "للبداية",
+    reactivate: (n: number) => `النقاط المتبقية لإعادة تفعيل المكافأة: ${n.toLocaleString("ar-TN")}`,
     points: "النقاط",
     card: "بطاقة عضوية",
     faq: [
