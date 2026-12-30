@@ -1,6 +1,14 @@
 # Start here | ClickMenu UX-03B2
 
-## Program designer | Owner review pending
+## Stage 2 corrections | PR #111
+
+The [reviewed revision](https://github.com/MA-Hosni/ClickMenu/commit/c2edeba243b278b9c60e0c2fa8a7be561f3eb416) failed two jobs in [run 52684720333](https://github.com/MA-Hosni/ClickMenu/actions/runs/52684720333). The [corrective matrix](TEST_MATRIX.md#ux-03b2--corrective-pass) covers both jobs, the seven review threads and owner refinements. The private session now reports the next obtainable reward. The public Club retains the published invitation. No hosted changes. The original cutover prerequisite still applies.
+
+The separate local archive `ClickMenu-UX03B2-corrective-review.zip` contains 108 screenshots, 21 playback and seek checked Chrome recordings and a guide. SHA-256 `dbc5e7d620f1b6c289b7f05141373aec3bc7ed5a3e59c35fa2ef309cb22a54c3`. The original archive is unchanged. Port 3212 is the isolated preview. Use the same Loyalty routes below.
+
+Next, the owner reviews the corrections, triggers any further review and requests remote validation of the synchronized draft head. No merge or automatic merge. Keep GitLab suspended and defer D5 and membership redesign.
+
+## Original program designer delivery | Historical evidence
 
 Base `21556a92f554a101e437dfa6db5ec5ea8845ab43` is the owner merge of #110. Open `/admin/club?section=loyalty&program=stamps`, switch to `program=points` or `program=levels`, and reload `/club` after publishing. Use isolated fixtures. Review [commercial decisions](DECISIONS.md), [designer behavior](DESIGN.md), [implementation](ARCHITECTURE.md), [migration](DATABASE.md), [checks](TEST_MATRIX.md) and [cutover](../DEPLOYMENT_AND_RUNBOOK.md). Coordinated hosted migration is required before the new deployment accepts traffic. No hosted operation was performed.
 
