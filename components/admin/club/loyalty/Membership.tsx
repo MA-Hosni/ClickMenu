@@ -1,4 +1,4 @@
-import { useState, useRef } from "react"
+import { useLayoutEffect, useState, useRef } from "react"
 import {
   Plus,
   ArrowLeft,
@@ -69,6 +69,29 @@ function parse(value: string, digits = 3) {
   } catch {
     return -1
   }
+}
+function AmountField({
+  label,
+  value,
+  on,
+}: {
+  label: string
+  value: string
+  on: (v: string) => void
+}) {
+  return (
+    <label>
+      {label} · TND
+      <input
+        inputMode="decimal"
+        dir="ltr"
+        value={value}
+        maxLength={20}
+        aria-invalid={parse(value) < 0}
+        onChange={(e) => on(e.target.value)}
+      />
+    </label>
+  )
 }
 const finishes = Object.keys(metals) as Array<Presentation["material"]>
 export function Membership({ view }: { view: View }) {
@@ -159,7 +182,23 @@ export function Membership({ view }: { view: View }) {
       target?.scrollIntoView({ block: "start" })
     })
   }
+  // Abort saves work. Identity checks also cover an already resolved response.
+  const pending = useRef<AbortController | null>(null)
+  useLayoutEffect(
+    () => () => {
+      pending.current?.abort()
+      pending.current = null
+    },
+    []
+  )
+  function invalidate() {
+    pending.current?.abort()
+    pending.current = null
+    wait(false)
+    confirm(undefined)
+  }
   function open(v: Draft) {
+    invalidate()
     opener.current = document.activeElement?.id ?? ""
     setEditing(v)
     select(l)
@@ -168,6 +207,7 @@ export function Membership({ view }: { view: View }) {
     jump("level-start")
   }
   function close() {
+    invalidate()
     setEditing(undefined)
     setChanged(false)
     fail("")
@@ -177,13 +217,24 @@ export function Membership({ view }: { view: View }) {
   }
   function update(patch: Partial<Draft>) {
     if (!d) return
+    invalidate()
     setEditing({ ...d, ...patch })
     fail("")
     setChanged(true)
   }
   async function check() {
-    if (busy || !d || missing || invalidRate || !validColor || !ordered.length)
+    if (
+      pending.current ||
+      busy ||
+      !d ||
+      missing ||
+      invalidRate ||
+      !validColor ||
+      !ordered.length
+    )
       return
+    const request = new AbortController()
+    pending.current = request
     wait(true)
     fail("")
     try {
@@ -201,37 +252,25 @@ export function Membership({ view }: { view: View }) {
           section: "loyalty",
           levelPreview,
         }),
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(20000)]),
       })
+      if (pending.current !== request) return
       if (res.status === 401) return view.expire()
       if (!res.ok) throw Error()
       const fresh = await res.json()
+      if (pending.current !== request) return
       if (fresh.config.revision !== data.config.revision || !fresh.levelReview)
         throw Error()
       confirm(fresh.levelReview)
     } catch {
-      fail(t.stale)
+      if (pending.current === request) fail(t.stale)
     } finally {
-      wait(false)
+      if (pending.current === request) {
+        pending.current = null
+        wait(false)
+      }
     }
   }
-  const amountField = (
-    label: string,
-    value: string,
-    on: (v: string) => void
-  ) => (
-    <label>
-      {label} · TND
-      <input
-        inputMode="decimal"
-        dir="ltr"
-        value={value}
-        maxLength={20}
-        aria-invalid={parse(value) < 0}
-        onChange={(e) => on(e.target.value)}
-      />
-    </label>
-  )
   const simulator = (
     <Dialog open={sim} onOpenChange={setSim}>
       <DialogContent
@@ -244,7 +283,7 @@ export function Membership({ view }: { view: View }) {
         </DialogTitle>
         <DialogDescription>{t.new}</DialogDescription>
         <div className={s.stack}>
-          {amountField(t.spend, sample, setSample)}
+          <AmountField label={t.spend} value={sample} on={setSample} />
           <div className={s.row}>
             {active.map((a) => (
               <Button
@@ -273,7 +312,7 @@ export function Membership({ view }: { view: View }) {
                     rows[next.index].names[language]
                   : t.top}
               </p>
-              {amountField(t.bill, bill, setBill)}
+              <AmountField label={t.bill} value={bill} on={setBill} />
               {savings(discount)}
             </>
           )}
@@ -502,10 +541,14 @@ export function Membership({ view }: { view: View }) {
                 {base ? (
                   <strong>{t.join}</strong>
                 ) : (
-                  amountField(t.spend, d.threshold, (v) => {
-                    update({ threshold: v })
-                    setSample(v)
-                  })
+                  <AmountField
+                    label={t.spend}
+                    value={d.threshold}
+                    on={(v) => {
+                      update({ threshold: v })
+                      setSample(v)
+                    }}
+                  />
                 )}
                 {!ordered.length && !invalidRate && (
                   <small role="alert">{t.invalid}</small>
@@ -655,7 +698,7 @@ export function Membership({ view }: { view: View }) {
               </label>
             )}
             {d.benefits[language] && <p dir="auto">{d.benefits[language]}</p>}
-            {amountField(t.bill, bill, setBill)}
+            <AmountField label={t.bill} value={bill} on={setBill} />
             {savings(rate)}
             {simulate}
             <Button

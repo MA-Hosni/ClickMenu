@@ -369,6 +369,8 @@ export async function administration(browser, base, pool, password, cookie) {
   await previewGoal(8)
   await expect(input("goal")).toHaveValue("8")
   await click("Membership levels")
+  const { reviewOwnership } = await import("./level-review.mjs")
+  await reviewOwnership(p)
   await p.getByRole("button",{name:"Edit",exact:true}).nth(1).click()
   await p.getByLabel("Lifetime spending · TND").fill("200")
   await shot("11-tiers")
