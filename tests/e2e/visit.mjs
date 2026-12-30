@@ -439,6 +439,7 @@ export async function visit({
       await staff.getByRole("button",{name:"Visits",exact:true}).click()
       if(process.argv.includes("--library")) await expect(staff.getByText("18.200 TND",{exact:true}).first()).toBeVisible()
       else await expect(staff.getByText(/Fully discounted/)).toBeVisible()
+      await staff.locator("main details summary").first().click()
       await expect(staff.getByText("23.200 TND").first()).toBeVisible()
       await shot(staff,"crm-redeemed")
       await staff.getByRole("button",{name:"Rewards",exact:true}).click()
