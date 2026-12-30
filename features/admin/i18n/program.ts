@@ -1,5 +1,141 @@
 import type { Language } from "@/lib/types"
 const copy = {
+  earlier: { en: "Original reward terms", fr: "Conditions d’origine", ar: "الشروط الأصلية للمكافأة" },
+  refreshing: {
+    en: "Reward created. Refreshing the list…",
+    fr: "Récompense créée. Actualisation…",
+    ar: "تم إنشاء المكافأة. جارٍ تحديث القائمة…",
+  },
+  refreshFailed: {
+    en: "The reward was created, but the list couldn’t refresh. Your draft is saved here.",
+    fr: "Récompense créée. Impossible d’actualiser la liste. Votre brouillon est conservé ici.",
+    ar: "تم إنشاء المكافأة وتعذّر تحديث القائمة. مسودتك محفوظة هنا.",
+  },
+  refresh: { en: "Refresh list", fr: "Actualiser la liste", ar: "تحديث القائمة" },
+  prospective: {
+    en: "The new rate applies to future payments. Partial points are saved automatically.",
+    fr: "Le nouveau taux s’applique aux prochains paiements. Les fractions de points sont conservées automatiquement.",
+    ar: "يسري المعدل الجديد على الدفعات المقبلة. تُحفظ أجزاء النقاط تلقائيًا.",
+  },
+  future: {
+    en: "Only reward customers who reach the target later",
+    fr: "Récompenser uniquement les clients qui atteindront le palier plus tard",
+    ar: "مكافأة من يبلغ الهدف لاحقًا فقط",
+  },
+  laterHelp: {
+    en: "Customers already at or above this target must drop below it and reach it again.",
+    fr: "Les clients déjà à ce niveau ou au-delà devront repasser sous le seuil puis l’atteindre à nouveau.",
+    ar: "على من بلغ الهدف أو تجاوزه أن ينخفض رصيده دونه ثم يبلغه مجددًا.",
+  },
+  count: {
+    en: "# customers already qualify",
+    fr: "# clients remplissent déjà les conditions",
+    ar: "عدد العملاء المؤهلين حاليًا هو #",
+  },
+  single: {
+    en: "1 customer already qualifies",
+    fr: "1 client remplit déjà les conditions",
+    ar: "عميل واحد مؤهل حاليًا",
+  },
+  now: {
+    en: "# customers will receive this reward immediately.",
+    fr: "# clients recevront cette récompense immédiatement.",
+    ar: "عدد العملاء الذين سيحصلون على المكافأة فورًا هو #.",
+  },
+  oneNow: {
+    en: "1 customer will receive this reward immediately.",
+    fr: "1 client recevra cette récompense immédiatement.",
+    ar: "سيحصل عميل واحد على المكافأة فورًا.",
+  },
+  preview: { en: "Preview", fr: "Aperçu", ar: "معاينة" },
+  back: { en: "Back to editing", fr: "Revenir aux réglages", ar: "العودة إلى التحرير" },
+  invalid: {
+    en: "Enter a valid bill amount.",
+    fr: "Saisissez un montant valide.",
+    ar: "أدخل مبلغ فاتورة صالحًا.",
+  },
+  positiveError: {
+    en: "Enter a minimum bill greater than zero.",
+    fr: "Saisissez un montant minimum supérieur à zéro.",
+    ar: "أدخل حدًا أدنى أكبر من صفر.",
+  },
+  range: {
+    en: "Enter a whole number from 1 to 2,147,483,647.",
+    fr: "Saisissez un entier entre 1 et 2 147 483 647.",
+    ar: "أدخل عددًا صحيحًا من 1 إلى 2147483647.",
+  },
+  welcomeError: {
+    en: "Enter 0 to 2,147,483,647 whole points.",
+    fr: "Saisissez de 0 à 2 147 483 647 points entiers.",
+    ar: "أدخل عدد نقاط صحيحًا من 0 إلى 2147483647.",
+  },
+  rateError: {
+    en: "Enter between 1 and 1,000 whole points.",
+    fr: "Saisissez entre 1 et 1 000 points entiers.",
+    ar: "أدخل عدد نقاط صحيحًا بين 1 و1000.",
+  },
+  duplicate: {
+    en: "Another milestone already uses this points target.",
+    fr: "Un autre palier utilise déjà ce nombre de points.",
+    ar: "هذا الهدف مستخدم في محطة أخرى.",
+  },
+  missing: {
+    en: "Choose a reward for this milestone.",
+    fr: "Choisissez une récompense pour ce palier.",
+    ar: "اختر مكافأة لهذه المحطة.",
+  },
+  withdrawn: {
+    en: "Unavailable. No new rewards will be issued for this milestone.",
+    fr: "Indisponible. Ce palier ne donnera plus de récompense.",
+    ar: "غير متاحة. لن تصدر مكافآت جديدة لهذه المحطة.",
+  },
+  replace: {
+    en: "This reward is unavailable. Choose another reward.",
+    fr: "Cette récompense est indisponible. Choisissez-en une autre.",
+    ar: "المكافأة غير متاحة. اختر مكافأة أخرى.",
+  },
+  replaceStamp: {
+    en: "This reward is unavailable. Choose another or choose later.",
+    fr: "Récompense indisponible. Choisissez-en une autre ou reportez le choix.",
+    ar: "المكافأة غير متاحة. اختر غيرها أو أجّل الاختيار.",
+  },
+  finish: {
+    en: "Add the milestone to your draft or cancel the edit first.",
+    fr: "Ajoutez le palier au brouillon ou annulez sa modification.",
+    ar: "أضف المحطة إلى المسودة أو ألغِ التعديل أولًا.",
+  },
+  activate: {
+    en: "Activate points before adding or lowering a target.",
+    fr: "Activez les points avant d’ajouter ou d’abaisser un palier.",
+    ar: "فعّل النقاط قبل إضافة هدف أو خفضه.",
+  },
+  decision: {
+    en: "Choose who should receive this reward.",
+    fr: "Choisissez qui recevra cette récompense.",
+    ar: "اختر من يحصل على هذه المكافأة.",
+  },
+  heading: { en: "Review your changes", fr: "Vérifiez vos modifications", ar: "راجع تغييراتك" },
+  impact: {
+    en: "What happens to existing customers?",
+    fr: "Quel impact pour les clients actuels ?",
+    ar: "ما الذي سيتغير للعملاء الحاليين؟",
+  },
+  setting: { en: "Setting", fr: "Réglage", ar: "الإعداد" },
+  current: { en: "Current", fr: "Actuel", ar: "الحالي" },
+  after: { en: "New", fr: "Nouveau", ar: "الجديد" },
+  target: { en: "Points target", fr: "Objectif de points", ar: "هدف النقاط" },
+  prize: { en: "Reward", fr: "Récompense", ar: "المكافأة" },
+  noChange: {
+    en: "Change a setting to review your changes.",
+    fr: "Modifiez un réglage pour le vérifier.",
+    ar: "غيّر أحد الإعدادات لمراجعته.",
+  },
+  unchanged: {
+    en: "Existing balances and rewards keep their value.",
+    fr: "Les soldes et récompenses conservent leur valeur.",
+    ar: "تحتفظ الأرصدة والمكافآت بقيمتها.",
+  },
+  dailyLimit: { en: "Daily stamp limit", fr: "Limite quotidienne de tampons", ar: "الحد اليومي للأختام" },
   leave: {
     en: "Discard this program draft? Published rules will stay the same.",
     fr: "Abandonner ce brouillon ? Les règles publiées resteront les mêmes.",
@@ -72,11 +208,6 @@ const copy = {
     ar: "للمسجلين الجدد فقط. تبقى الأرصدة الحالية محفوظة.",
   },
   rate: { en: "Points per 1 TND spent", fr: "Points par TND dépensé", ar: "النقاط لكل دينار" },
-  prospective: {
-    en: "Future payments only. Fractions carry forward.",
-    fr: "Pour les prochains paiements. Les fractions sont conservées.",
-    ar: "للمدفوعات القادمة فقط. تُحفظ أجزاء النقاط.",
-  },
   milestones: { en: "Automatic rewards", fr: "Récompenses automatiques", ar: "المكافآت التلقائية" },
   add: { en: "Add milestone", fr: "Ajouter un palier", ar: "إضافة محطة" },
   reach: { en: "When customers reach", fr: "Quand le client atteint", ar: "عند بلوغ" },
@@ -102,17 +233,6 @@ const copy = {
     en: "Include existing eligible customers now",
     fr: "Inclure les clients admissibles maintenant",
     ar: "منح المكافأة للمؤهلين الحاليين الآن",
-  },
-  future: {
-    en: "Only on a future crossing from below",
-    fr: "Uniquement lors d’un futur franchissement du seuil",
-    ar: "فقط عند تجاوز الحد لاحقًا من رصيد أقل",
-  },
-  count: { en: "Already eligible", fr: "Déjà admissibles", ar: "المؤهلون حاليًا" },
-  invalid: {
-    en: "Check amounts, distinct positive thresholds and available rewards. The rate must be 1–1,000.",
-    fr: "Vérifiez montants, seuils positifs distincts et récompenses disponibles. Taux de 1 à 1 000.",
-    ar: "تحقق من المبالغ والحدود الموجبة المختلفة والمكافآت المتاحة. المعدل من 1 إلى 1000.",
   },
   archive: { en: "Archive", fr: "Archiver", ar: "أرشفة" },
   restore: { en: "Restore", fr: "Restaurer", ar: "استعادة" },

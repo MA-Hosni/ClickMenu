@@ -1,3 +1,4 @@
+import { formatPercent } from "@/features/storefront/i18n/benefits"
 import { Designer } from "./loyalty/Designer"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -147,7 +148,7 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "birthday" | "overri
         offer.kind === "fixed"
           ? money(offer.value)
           : offer.value
-            ? Number(offer.value) / 100 + "%"
+            ? formatPercent(Number(offer.value), l)
             : "",
         offer.value === null ? (offer.extras ? w("extras") : w("base")) : "",
         Number(offer.minimum) ? w("minimum") + " " + money(offer.minimum) : "",
@@ -289,7 +290,7 @@ function Tiers({ view }: { view: View }) {
           <details key={i} open={bps === null ? true : undefined}>
             <summary>
               {tier(i) ?? w("addTier")}{" "}
-              {bps !== null && " · " + money(threshold) + " · " + bps / 100 + "%"}
+              {bps !== null && " · " + money(threshold) + " · " + formatPercent(bps, l)}
             </summary>
             <Translations l={l} label="name" prefix={i + "name"} defaults={defaults} />
             <Translations l={l} label="benefit" prefix={i + "benefit"} defaults={p?.benefits} />
@@ -384,7 +385,7 @@ export function Editors(view: View) {
               <strong><bdi>{last.labels?.[l] ?? w(last.kind as Word)}</bdi></strong>
               <p>
                 {date(last.created_at)} · {w(last.kind as Word)}{" "}
-                {last.kind === "fixed" ? money(last.value) : last.value ? Number(last.value) / 100 + "%" : ""}
+                {last.kind === "fixed" ? money(last.value) : last.value ? formatPercent(Number(last.value), l) : ""}
               </p>
             </article>
           )}

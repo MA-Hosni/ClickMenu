@@ -1,6 +1,7 @@
 "use client"
 import { Award, Gift, LayoutDashboard, Megaphone, Settings2, Users } from "lucide-react"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+import { validateProgram } from "@/features/loyalty/program"
 import { useAdmin } from "@/features/admin/AdminProvider"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
 import { createDineInIdempotencyKey } from "@/features/storefront/dine-in-order"
@@ -72,6 +73,9 @@ function ClubAdmin() {
   const [discard,setDiscard] = useState<{leave:()=>void}>()
   const [review,setReview] = useState<{body:string; summary:string}>()
   const position = useRef(0)
+  const [refreshRevision, setRefreshRevision] = useState<string>()
+  const refreshController = useRef<AbortController | null>(null)
+  useEffect(() => () => refreshController.current?.abort(), [])
   const pending = useRef(false)
   const unresolvedRef = useRef(false)
   const [expired, expire] = useState(false)
@@ -98,6 +102,7 @@ function ClubAdmin() {
     setReview(undefined)
     setDiscard(undefined)
     setChanged(false)
+    setRefreshRevision(undefined)
     setCreating(false)
     dirty.current.clear()
     setUnconfirmed(undefined)
@@ -190,7 +195,7 @@ function ClubAdmin() {
     if (
       !data ||
       pending.current ||
-      unconfirmed ||
+      unconfirmed || refreshRevision ||
       (input.action === "availability" && dirty.current.size && !window.confirm(w("discard"))) ||
       (!consequential && input.action !== "stamps" && input.action !== "points" && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
     )
@@ -213,11 +218,55 @@ function ClubAdmin() {
     }
     await send({ body, key: createDineInIdempotencyKey() })
   }
+  async function refreshCreated(revision: string, controller: AbortController) {
+    // A receipt is final. Retry only this read, never a new creation command.
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)])
+    try {
+      const response = await fetch("/api/admin/club", {
+        method:"POST", headers:{"content-type":"application/json"}, cache:"no-store",
+        body:JSON.stringify({action:"read",section:"loyalty"}), signal
+      })
+      signal.throwIfAborted()
+      if(response.status===401) return expire(true)
+      if(!response.ok) throw Error()
+      const fresh: ClubData = await response.json()
+      signal.throwIfAborted()
+      if(typeof fresh.config?.revision !== "string" || !validateProgram(fresh.program!) ||
+        !Array.isArray(fresh.offers) || !fresh.offers.every(o=>typeof o?.id==="string" && Number.isInteger(o.days)) ||
+        !Array.isArray(fresh.tiers) || !Number.isFinite(fresh.expiresAt)) throw Error()
+      if(fresh.expiresAt <= Date.now()) return expire(true)
+      if(BigInt(fresh.config.revision)<BigInt(revision)) throw Error()
+      if(fresh.config.revision !== revision) {
+        setMessage("stale")
+        return
+      }
+      setData(previous => previous && {...previous, offers:fresh.offers, config:{...previous.config,revision}})
+      setRefreshRevision(undefined)
+      setMessage("saved")
+    } catch {
+      if(!controller.signal.aborted) setRefreshRevision(revision)
+    }
+  }
+  async function retryRefresh(revision:string) {
+    if(pending.current) return
+    pending.current = true
+    setBusy(true)
+    const controller = new AbortController()
+    refreshController.current = controller
+    try {
+      await refreshCreated(revision,controller)
+    } finally {
+      pending.current=false
+      setBusy(false)
+    }
+  }
   async function send(command: { body: string; key: string }) {
     if (pending.current) return
     pending.current = true
     setBusy(true)
     setMessage(undefined)
+    const controller = new AbortController()
+    refreshController.current = controller
     try {
       const r = await fetch("/api/admin/club", {
         method: "POST",
@@ -238,16 +287,17 @@ function ClubAdmin() {
         return
       }
       if(creating && JSON.parse(command.body).action==="reward"){
-        const receipt=await r.json()
-        const response=await fetch("/api/admin/club",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"read",section:"loyalty"})})
-        if(response.status===401){expire(true);return}
-        if(!response.ok)throw Error()
-        const refreshed:ClubData=await response.json()
-        if(String(receipt.revision)!==String(refreshed.config.revision)){setMessage("stale");setUnconfirmed(undefined);return}
+        const receipt = await r.json()
+        if(controller.signal.aborted) return
+        if(!/^\d+$/.test(String(receipt?.revision))) throw Error()
         dirty.current.clear()
-        setData(refreshed)
         setCreating(false)
         setUnconfirmed(undefined)
+        const revision = String(receipt.revision)
+        setRefreshRevision(revision)
+        document.getElementById("admin-content")?.scrollIntoView({block:"start"})
+        await refreshCreated(revision,controller)
+        return
       } else go(query, true)
       if(area==="rewards"||area==="loyalty")document.getElementById("admin-content")?.scrollIntoView({block:"start"})
       setMessage("saved")
@@ -298,7 +348,7 @@ function ClubAdmin() {
     if (!reward) return leave()
     setDiscard({leave:()=>{dirty.current.delete(reward);setDiscard(undefined);leave()}})
   }
-  const view = { query, go, save, switchEditor,creating,setCreating,changed,setChanged,expire:()=>expire(true) }
+  const view = { query, go, save, switchEditor,creating,setCreating,refreshRequired:!!refreshRevision,changed,setChanged,expire:()=>expire(true) }
   const list =
     query.section === "visits"
       ? data?.detail?.visits
@@ -378,6 +428,14 @@ function ClubAdmin() {
           />
         ) : (
           <>
+            {refreshRevision && !message && (
+              <div role="status" className={s.notice} style={{position:"static"}}>
+                {programText(uiLanguage)(busy?"refreshing":"refreshFailed")}{" "}
+                <Button variant="outline" disabled={busy} onClick={()=>void retryRefresh(refreshRevision)}>
+                  {programText(uiLanguage)("refresh")}
+                </Button>
+              </div>
+            )}
             {message && (
               <div role="status" className={s.notice} style={(area==="rewards"||area==="loyalty")&&message==="saved"?{position:"static"}:undefined}>
                 {w(message)} {message === "stale" && catalogDirty && w("catalog")}{" "}

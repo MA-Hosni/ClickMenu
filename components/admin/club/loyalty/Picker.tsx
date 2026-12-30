@@ -1,3 +1,4 @@
+import { rewardLabel, validity } from "@/features/storefront/i18n/benefits"
 import { useState } from "react"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -33,16 +34,11 @@ export function useRewards(view: View) {
     if (!o) return t("later")
     return [
       o.labels?.[l],
-      o.kind === "fixed"
-        ? money(o.value)
-        : o.kind === "percent"
-          ? Number(o.value) / 100 + "%"
-          : target(o) || w(o.kind as Word),
-      w("days") + " " + o.days,
+      rewardLabel(l, o.kind, Number(o.value), Number(o.maximum), target(o) || w(o.kind as Word)),
+      validity(o.days, l),
       Number(o.minimum) ? w("minimum") + " " + money(o.minimum) : "",
-      o.maximum ? w("maximum") + " " + money(o.maximum) : "",
       o.value === null ? w(o.extras ? "extras" : "base") : "",
-      !available(o) ? w("off") : "",
+      !available(o) ? w("off") : !o.latest ? t("earlier") : "",
     ]
       .filter(Boolean)
       .join(" · ")
@@ -54,11 +50,13 @@ export function Picker({
   value,
   choose,
   later = false,
+  error,
 }: {
   view: View
   value: string
   choose: (id: string) => void
   later?: boolean
+  error?: string
 }) {
   const { get, describe, available, l, t, saved } = useRewards(view)
   const [open, setOpen] = useState<"view" | "pick">()
@@ -78,9 +76,16 @@ export function Picker({
   }
   return (
     <>
+      {error && (
+        <small id="picker-error" role="alert" className={s.problem}>
+          {error}
+        </small>
+      )}
       {selected && <p>{describe(value)}</p>}
       <div className={s.row}>
         <Button
+          aria-invalid={!!error}
+          aria-describedby={error ? "picker-error" : undefined}
           variant="outline"
           onClick={() => {
             search("")
@@ -124,6 +129,7 @@ export function Picker({
                   onChange={(e) => search(e.target.value)}
                 />
                 <Button
+                  disabled={view.refreshRequired}
                   onClick={() => {
                     setOpen(undefined)
                     view.setCreating(true)

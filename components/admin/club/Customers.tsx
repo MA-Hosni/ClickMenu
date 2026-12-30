@@ -1,3 +1,4 @@
+import { formatPercent } from "@/features/storefront/i18n/benefits"
 import { Button } from "@/components/ui/button"
 import { useAdmin } from "@/features/admin/AdminProvider"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
@@ -234,7 +235,7 @@ export function Profile({ data, query }: View) {
               {date(v.created_at, v.zone)} · {w(v.kind as Word)}
             </strong>
             <small>
-              #{v.visit_id.slice(-8)} · {v.labels?.[l] ?? (v.bps ? v.bps / 100 + "%" : "")}
+              #{v.visit_id.slice(-8)} · {v.labels?.[l] ?? (v.bps ? formatPercent(v.bps, l) : "")}
             </small>
             {v.items.map((i, j) => (
               <p key={j}>
@@ -297,7 +298,7 @@ export function History({ data, query, go, save }: View) {
             {g.kind === "fixed"
               ? money(g.value)
               : g.value
-                ? Number(g.value) / 100 + "%"
+                ? formatPercent(Number(g.value), l)
                 : g.extras
                   ? w("extras")
                   : w("base")}{" "}
@@ -343,7 +344,7 @@ export function History({ data, query, go, save }: View) {
                           {o.kind === "fixed"
                             ? money(o.value)
                             : o.kind === "percent"
-                              ? Number(o.value) / 100 + "%"
+                              ? formatPercent(Number(o.value), l)
                               : ""}
                         </option>
                       ))}

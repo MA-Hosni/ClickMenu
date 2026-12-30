@@ -209,3 +209,68 @@
 .page .step[data-archived="true"] b {
   color: var(--admin-muted);
 }
+
+.page .jump {
+  display: none;
+  scroll-margin-block: 10rem;
+}
+.preview {
+  scroll-margin-block-start: 9rem;
+}
+@media (max-width: 1049px) {
+  .page .jump {
+    display: inline-flex;
+  }
+}
+.problem {
+  flex-basis: 100%;
+  color: var(--destructive);
+  font-size: 0.875rem;
+}
+.comparison {
+  width: 100%;
+  table-layout: fixed;
+  text-align: start;
+  font-size: 0.875rem;
+}
+.comparison :is(th, td) {
+  text-align: start;
+  padding: 0.5rem 0.35rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.comparison thead,
+.comparison td:first-of-type,
+.option small {
+  color: var(--muted-foreground);
+}
+.comparison th,
+.comparison td:last-child {
+  font-weight: 550;
+}
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.8rem;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+.option small {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.8125rem;
+}
+.option input {
+  margin-top: 0.2rem;
+  accent-color: var(--primary);
+}
+.option:has(:checked) {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+.option:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

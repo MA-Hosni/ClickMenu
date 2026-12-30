@@ -16,6 +16,7 @@ export type View = {
   query: Query
   go: (q: Query) => void
   save: (body: Record<string, unknown>, summary?: string) => void
+  refreshRequired?:boolean
   creating:boolean
   changed:boolean
   setCreating:(open:boolean)=>void

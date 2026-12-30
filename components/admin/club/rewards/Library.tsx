@@ -1,3 +1,4 @@
+import { formatPercent } from "@/features/storefront/i18n/benefits"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Archive, Copy, Ellipsis, Gift, History, Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -319,7 +320,7 @@ export function Library({ view, birthday }: { view: View; birthday: ReactNode })
                       </h3>
                       <strong>
                         {k === "percent"
-                          ? Number(o.value) / 100 + "%"
+                          ? formatPercent(Number(o.value), l)
                           : k === "fixed"
                             ? money(o.value)
                             : t(k)}

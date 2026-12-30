@@ -6,7 +6,13 @@ import { StampCard } from "@/components/customer/club/Levels"
 import { benefits } from "@/features/storefront/i18n/benefits"
 import { amount } from "@/features/admin/club/terms"
 import { formatMajorUnitsInput, formatMinorUnits } from "@/lib/money"
-import { simulate, validateProgram, type Step, type Program } from "@/features/loyalty/program"
+import {
+  needsSelectionCheck,
+  simulate,
+  validateProgram,
+  type Step,
+  type Program,
+} from "@/features/loyalty/program"
 import type { Impact } from "@/features/admin/club/program"
 import type { View } from "../view"
 import { icons } from "../rewards/Preview"
@@ -43,11 +49,34 @@ function number(v: string, decimal = false) {
 function integer(n: number) {
   return n > 0 && n <= 2147483647
 }
+function invalidField(name: string, error?: string) {
+  return error ? { "aria-invalid": true, "aria-describedby": "problem-" + name } : {}
+}
+function Problem({ name, error }: { name: string; error?: string }) {
+  return error ? (
+    <small role="alert" className={s.problem} id={"problem-" + name}>
+      {error}
+    </small>
+  ) : null
+}
+function jump(id: string) {
+  const el = document.getElementById(id)
+  el?.focus({ preventScroll: true })
+  el?.scrollIntoView({ block: "start", behavior: "instant" })
+}
+function focusProblem() {
+  requestAnimationFrame(() => {
+    const el = document.querySelector<HTMLElement>('form[data-edit="program"] [aria-invalid="true"]')
+    el?.focus({ preventScroll: true })
+    el?.scrollIntoView({ block: "center", behavior: "instant" })
+  })
+}
 function Stepper({
   label,
   name,
   value,
   on,
+  error,
   min = 1,
   max = 2147483647,
 }: {
@@ -55,6 +84,7 @@ function Stepper({
   name: string
   value: string
   on: (s: string) => void
+  error?: string
   min?: number
   max?: number
 }) {
@@ -65,13 +95,14 @@ function Stepper({
         size="icon"
         aria-label={"− " + label}
         disabled={Number(value) <= min}
-        onClick={() => on(String(Math.max(min, Number(value) - 1)))}
+        onClick={() => on(String(Math.max(min, (Number(value) || min) - 1)))}
       >
         <Minus />
       </Button>
       <input
         dir="ltr"
         name={name}
+        {...invalidField(name, error)}
         inputMode="numeric"
         aria-label={label}
         value={value}
@@ -82,10 +113,11 @@ function Stepper({
         size="icon"
         aria-label={"+ " + label}
         disabled={Number(value) >= max}
-        onClick={() => on(String(Math.min(max, Number(value) + 1)))}
+        onClick={() => on(String(Math.min(max, (Number(value) || 0) + 1)))}
       >
         <Plus />
       </Button>
+      <Problem name={name} error={error} />
     </div>
   )
 }
@@ -138,6 +170,8 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
   const [replay, play] = useState(0)
   const [review, confirm] = useState<Impact[]>()
   const [choices, choose] = useState<Record<string, string>>({})
+  const [attempted, attempt] = useState(false)
+  const [editingError, showEditError] = useState(false)
   const [error, fail] = useState("")
   const [working, wait] = useState(false)
   const change =
@@ -152,59 +186,86 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
     d = number(daily),
     min = number(minimum, true),
     bill = number(spend, true)
+  const usable = (id: string) => {
+    const offer = get(id)
+    return !!offer && available(offer)
+  }
+  const blocked = (step: Step) => needsSelectionCheck(original, enabled, step) && !usable(step.reward)
+  const pendingEdit = edit && { ...edit, threshold: number(threshold), active: true }
+  const targetError = !pendingEdit
+    ? undefined
+    : !integer(pendingEdit.threshold)
+      ? t("range")
+      : steps.some((x) => x.active && x.id !== pendingEdit.id && x.threshold === pendingEdit.threshold)
+        ? t("duplicate")
+        : undefined
+  const pickError = !pendingEdit
+    ? undefined
+    : !pendingEdit.reward
+      ? t("missing")
+      : blocked(pendingEdit)
+        ? t("replace")
+        : undefined
+  const issues = {
+    goal: enabled && !integer(n) ? t("range") : undefined,
+    daily: enabled && !integer(d) ? t("range") : undefined,
+    minimum: enabled && min <= 0 ? t("positiveError") : undefined,
+    stamp: enabled && reward && !usable(reward) ? t("replaceStamp") : undefined,
+    welcome: p.welcome !== 0 && !integer(p.welcome) ? t("welcomeError") : undefined,
+    rate: !integer(p.rate) || p.rate > 1000 ? t("rateError") : undefined,
+  }
+  const needsActive =
+    !enabled &&
+    steps.some(
+      (x) =>
+        x.active &&
+        !original.steps.some((old) => old.active && old.id === x.id && old.threshold <= x.threshold)
+    )
   const valid = points
-    ? validateProgram(p) &&
-      !edit &&
-      (enabled ||
-        !steps.some(
-          (s) =>
-            s.active &&
-            !original.steps.some((old) => old.active && old.id === s.id && old.threshold <= s.threshold)
-        )) &&
-      (!enabled ||
-        steps.every((step) => {
-          const o = get(step.reward)
-          return !step.active || (!!o && available(o))
-        }))
-    : !enabled ||
-      (integer(n) && integer(d) && min > 0 && (!reward || (!!get(reward) && available(get(reward)!))))
-  const result = simulate(p, Math.max(0, bill))
-  const earned = enabled && bill >= min ? Math.max(0, Math.min(n, number(progress))) : 0
+    ? validateProgram(p) && !edit && !needsActive && !steps.some(blocked)
+    : !issues.goal && !issues.daily && !issues.minimum && !issues.stamp
+  const visibleSteps = steps.filter((x) => x.active && usable(x.reward))
+  const result = simulate({ ...p, steps: visibleSteps }, Math.max(0, bill))
+  const earned =
+    enabled && min > 0 && integer(n) && bill >= min ? Math.max(0, Math.min(n, number(progress))) : 0
   const current = points ? original.active : !!c.goal
-  const compared = (before: unknown, after: unknown) =>
-    before === after ? String(after) : before + " → " + after
-  const summary = [
-    compared(t(current ? "active" : "paused"), t(enabled ? "active" : "paused")),
-    ...(points
-      ? [
-          t("welcome") + " · " + compared(original.welcome, p.welcome),
-          t("rate") + " · " + compared(original.rate, p.rate),
-          ...steps.flatMap((step) => {
-            const old = original.steps.find((o) => o.id === step.id)
-            const details = (a: Step) =>
-              a.threshold + " · " + describe(a.reward) + " · " + t(a.active ? "active" : "archive")
-            return old && details(old) === details(step)
-              ? []
-              : [compared(old ? details(old) : "+", details(step))]
-          }),
-          t("preserved"),
-        ]
-      : [
-          ...(enabled
-            ? [
-                t("required") + " · " + compared(c.goal ?? "—", n),
-                compared(describe(c.reward ?? ""), describe(reward)),
-                t("minimum") + " · " + compared(money(c.minimum), money(Math.max(0, min))),
-                w("daily") + " · " + compared(c.daily, d),
-              ]
-            : []),
-          t("frozen"),
-          t("due") + " · " + (enabled && reward ? data.pending?.count : 0),
-        ]),
-  ]
+  const rows: string[][] = []
+  function compare(label: string, before: string | number, after: string | number) {
+    if (before !== after) rows.push([label, String(before), String(after)])
+  }
+  const billText = (v: number) => (v === 1 ? t("positive") : money(Math.max(0, v)))
+  compare(t(points ? "points" : "stamps"), t(current ? "active" : "paused"), t(enabled ? "active" : "paused"))
+  if (points) {
+    compare(t("welcome"), original.welcome, p.welcome)
+    compare(t("rate"), original.rate, p.rate)
+    for (const step of steps) {
+      const old = original.steps.find((x) => x.id === step.id)
+      compare(t("target"), old?.threshold ?? "—", step.threshold)
+      if (old?.reward !== step.reward)
+        rows.push([
+          t("prize") + " · " + step.threshold,
+          old ? describe(old.reward) : "—",
+          describe(step.reward),
+        ])
+      if (old)
+        compare(
+          step.threshold + " " + t("points"),
+          t(old.active ? "active" : "archived"),
+          t(step.active ? "active" : "archived")
+        )
+    }
+  } else if (enabled) {
+    compare(t("required"), initial.goal ?? "—", n)
+    if ((initial.reward ?? "") !== reward)
+      rows.push([t("reward"), describe(initial.reward ?? ""), describe(reward)])
+    compare(t("minimum"), billText(Number(initial.minimum)), billText(min))
+    compare(t("dailyLimit"), initial.daily, d)
+  }
   async function check() {
+    if (view.refreshRequired || !rows.length || !changed || working) return
     if (!valid) {
-      fail(t("invalid"))
+      attempt(true)
+      focusProblem()
       return
     }
     choose({})
@@ -247,14 +308,17 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
   }
   function put(step: Step) {
     const next = [...steps.filter((s) => s.id !== step.id), step].sort((a, b) => a.threshold - b.threshold)
-    if (!validateProgram({ ...p, steps: next })) {
-      fail(t("invalid"))
+    if (step.active && (targetError || pickError)) {
+      showEditError(true)
+      focusProblem()
       return
     }
     change(setSteps)(next)
     setEdit(undefined)
   }
   function start(step: Step) {
+    attempt(false)
+    showEditError(false)
     setEdit(step)
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[name="threshold"]')?.focus())
     reach(step.threshold ? String(step.threshold) : "")
@@ -283,8 +347,17 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
           <section>
             <div className={s.bar}>
               <h2>{t(points ? "points" : "stamps")}</h2>
+              <Button
+                id="jump-preview"
+                className={s.jump}
+                variant="outline"
+                onClick={() => jump("loyalty-preview")}
+              >
+                {t("preview")}
+              </Button>
               <Toggle label={t(enabled ? "active" : "paused")} value={enabled} on={change(enable)} />
             </div>
+            {points && needsActive && <p role="alert">{t("activate")}</p>}
             <p>
               {enabled
                 ? t(points ? "pointLead" : "stampLead")
@@ -298,7 +371,13 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
               <section>
                 <h3>{t("required")}</h3>
                 <p>{t("goalHelp")}</p>
-                <Stepper name="goal" label={t("required")} value={goal} on={change(setGoal)} />
+                <Stepper
+                  name="goal"
+                  error={attempted ? issues.goal : undefined}
+                  label={t("required")}
+                  value={goal}
+                  on={change(setGoal)}
+                />
                 <div className={s.row}>
                   {[5, 8, 10, 12, 15, 20].map((x) => (
                     <Button
@@ -315,7 +394,13 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
               <section>
                 <h3>{t("reward")}</h3>
                 {!reward && <p>{t("pending")}</p>}
-                <Picker view={view} value={reward} choose={change(select)} later />
+                <Picker
+                  view={view}
+                  error={attempted ? issues.stamp : undefined}
+                  value={reward}
+                  choose={change(select)}
+                  later
+                />
               </section>
               <section>
                 <Toggle
@@ -333,11 +418,13 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
                     TND{" "}
                     <input
                       name="minimum"
+                      {...invalidField("minimum", attempted ? issues.minimum : undefined)}
                       inputMode="decimal"
                       dir="ltr"
                       value={minimum}
                       onChange={(e) => change(setMin)(e.target.value)}
                     />
+                    <Problem name="minimum" error={attempted ? issues.minimum : undefined} />
                   </label>
                 )}
                 <Toggle
@@ -351,7 +438,13 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
                 {!customLimit ? (
                   <p>{t("once")}</p>
                 ) : (
-                  <Stepper label={w("daily")} name="daily" value={daily} on={change(limit)} />
+                  <Stepper
+                    label={w("daily")}
+                    name="daily"
+                    error={attempted ? issues.daily : undefined}
+                    value={daily}
+                    on={change(limit)}
+                  />
                 )}
                 <p>{t("frozen")}</p>
               </section>
@@ -365,15 +458,29 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
                   on={(x) => change(bonus)(x ? "250" : "0")}
                 />
                 {welcome !== "0" && (
-                  <Stepper min={0} name="welcome" label={t("welcome")} value={welcome} on={change(bonus)} />
+                  <Stepper
+                    min={0}
+                    name="welcome"
+                    error={attempted ? issues.welcome : undefined}
+                    label={t("welcome")}
+                    value={welcome}
+                    on={change(bonus)}
+                  />
                 )}
                 <p>{t("newOnly")}</p>
               </section>
               <section>
                 <h3>{t("rate")}</h3>
-                <Stepper name="rate" label={t("rate")} value={rate} max={1000} on={change(setRate)} />
+                <Stepper
+                  name="rate"
+                  error={attempted ? issues.rate : undefined}
+                  label={t("rate")}
+                  value={rate}
+                  max={1000}
+                  on={change(setRate)}
+                />
                 <p>{t("prospective")}</p>
-                {enabled && p.rate > 0 && (
+                {enabled && !issues.rate && (
                   <div className={s.bar}>
                     {[10, 25, 50].map((x) => (
                       <small key={x}>
@@ -393,8 +500,16 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
                       {step.threshold} {t("points")} · {t(step.active ? "active" : "archived")}
                     </b>
                     <p>{describe(step.reward)}</p>
+                    {step.active && !usable(step.reward) && <p>{t("withdrawn")}</p>}
+                    {attempted && blocked(step) && <Problem name={step.id} error={t("replace")} />}
+
                     <div className={s.row}>
-                      <Button variant="outline" disabled={!enabled || !!edit} onClick={() => start(step)}>
+                      <Button
+                        variant="outline"
+                        {...invalidField(step.id, attempted && blocked(step) ? t("replace") : undefined)}
+                        disabled={!enabled || !!edit}
+                        onClick={() => start(step)}
+                      >
                         {t(step.active ? "edit" : "restore")}
                       </Button>
                       {step.active && (
@@ -419,12 +534,15 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
                       {t("reach")}
                       <input
                         name="threshold"
+                        {...invalidField("threshold", editingError ? targetError : undefined)}
                         inputMode="numeric"
                         value={threshold}
                         onChange={(e) => reach(e.target.value)}
                       />
                     </label>
+                    <Problem name="threshold" error={editingError ? targetError : undefined} />
                     <Picker
+                      error={editingError ? pickError : undefined}
                       view={view}
                       value={edit.reward}
                       choose={(id) => setEdit({ ...edit, reward: id })}
@@ -461,16 +579,46 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
           )}
           {error && <p role="alert">{error}</p>}
           <div className={s.row + " " + s.actions}>
-            <Button type="submit" disabled={!changed || working || !!edit}>
+            <Button
+              type="submit"
+              disabled={
+                view.refreshRequired ||
+                !changed ||
+                working ||
+                !!edit ||
+                !rows.length ||
+                (points && needsActive)
+              }
+            >
               {t(working ? "busy" : "review")}
             </Button>
             <Button variant="ghost" onClick={() => view.go(view.query)}>
               {t("cancel")}
             </Button>
-            {changed && <small>{t("changes")}</small>}
+            <small>
+              {view.refreshRequired
+                ? t("refresh")
+                : edit
+                  ? t("finish")
+                  : !rows.length
+                    ? t("noChange")
+                    : t("changes")}
+            </small>
           </div>
         </form>
-        <aside className={s.preview}>
+        <aside
+          className={s.preview}
+          tabIndex={-1}
+          id="loyalty-preview"
+          aria-label={t("preview")}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && document.getElementById("jump-preview")?.offsetWidth)
+              jump("jump-preview")
+          }}
+        >
+          <Button className={s.jump} variant="outline" onClick={() => jump("jump-preview")}>
+            {t("back")}
+          </Button>
           <div>
             <small>{t("custom")}</small>
             <h2>{t("try")}</h2>
@@ -496,6 +644,8 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
           </label>
           {bill < 0 ? (
             <p role="alert">{t("invalid")}</p>
+          ) : points && (issues.rate || issues.welcome) ? (
+            <p>{issues.welcome || issues.rate}</p>
           ) : points ? (
             <>
               <div className={s.row}>
@@ -523,23 +673,21 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
                 {!result.unlocked.length && <small>{t("none")}</small>}
               </div>
               {enabled &&
-                steps
-                  .filter((a) => a.active)
-                  .map((step) => (
-                    <div className={s.step} key={step.id}>
-                      <b>
-                        {step.threshold} ·{" "}
-                        {result.total >= step.threshold ? (
-                          <>
-                            <Check className="inline" size={16} /> {t("unlocked")}
-                          </>
-                        ) : (
-                          t("points")
-                        )}
-                      </b>
-                      <p>{describe(step.reward)}</p>
-                    </div>
-                  ))}
+                visibleSteps.map((step) => (
+                  <div className={s.step} key={step.id}>
+                    <b>
+                      {step.threshold} ·{" "}
+                      {result.total >= step.threshold ? (
+                        <>
+                          <Check className="inline" size={16} /> {t("unlocked")}
+                        </>
+                      ) : (
+                        t("points")
+                      )}
+                    </b>
+                    <p>{describe(step.reward)}</p>
+                  </div>
+                ))}
             </>
           ) : (
             <>
@@ -555,7 +703,15 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
                 <b>
                   {t("eligible")} · {earned} / {n}
                 </b>
-                <p>{!enabled ? t("stop") : valid ? b.rule(formatMinorUnits(min, l), d) : t("invalid")}</p>
+                <p>
+                  {!enabled
+                    ? t("stop")
+                    : valid
+                      ? min === 1
+                        ? t("positive") + " · " + t("dailyLimit") + " " + d
+                        : b.rule(formatMinorUnits(min, l), d)
+                      : issues.goal || issues.minimum || issues.daily || issues.stamp}
+                </p>
                 {enabled && <p>{reward ? describe(reward) : t("pending")}</p>}
               </div>
             </>
@@ -571,32 +727,69 @@ function Editor({ view, points, original }: { view: View; points: boolean; origi
         >
           <DialogContent
             dir={l === "ar" ? "rtl" : "ltr"}
-            className="max-h-[88dvh] overflow-y-auto p-6 sm:max-w-lg"
+            className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-4 [overflow-wrap:anywhere] sm:max-w-2xl sm:p-6"
           >
-            <DialogTitle>{t("review")}</DialogTitle>
-            <DialogDescription className="leading-relaxed whitespace-pre-line">
-              {summary.join("\n")}
-            </DialogDescription>
-            {review
-              .filter((a) => a.count > 0)
-              .map((row) => (
-                <fieldset key={row.id} className="grid gap-3">
-                  <legend>
-                    {steps.find((a) => a.id === row.id)?.threshold} · {t("count")} · {row.count}
-                  </legend>
-                  {(["include", "future"] as const).map((option) => (
-                    <label key={option} className="flex items-center gap-3 text-sm">
+            <DialogTitle className="pe-7 font-sans text-xl font-semibold tracking-tight">
+              {t("heading")}
+            </DialogTitle>
+            <DialogDescription className="sr-only">{t(points ? "points" : "stamps")}</DialogDescription>
+            <table className={s.comparison}>
+              <thead>
+                <tr>
+                  <th>{t("setting")}</th>
+                  <th>{t("current")}</th>
+                  <th>{t("after")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(([label, old, next], i) => (
+                  <tr key={i}>
+                    <th scope="row">{label}</th>
+                    <td>{old}</td>
+                    <td>{next}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className="grid gap-1 text-sm">
+              <h3 className="font-semibold">{t("impact")}</h3>
+              <p>{t(!points ? "frozen" : enabled ? "unchanged" : "preserved")}</p>
+              {points && enabled && p.rate !== original.rate && <p>{t("prospective")}</p>}
+              {!points && enabled && reward && (
+                <p>
+                  {t("due")} · {data.pending?.count}
+                </p>
+              )}
+            </div>
+            {review.map((row) => (
+              <fieldset key={row.id} className="grid min-w-0 gap-2 text-sm">
+                <legend className="mb-2 font-medium">
+                  {steps.find((a) => a.id === row.id)?.threshold} {t("points")} ·{" "}
+                  {t(row.count === 1 ? "single" : "count").replace("#", String(row.count))}
+                </legend>
+                {row.count > 0 &&
+                  (["include", "future"] as const).map((option) => (
+                    <label key={option} className={s.option}>
                       <input
                         type="radio"
                         name={row.id}
                         checked={choices[row.id] === option}
                         onChange={() => choose({ ...choices, [row.id]: option })}
                       />
-                      {t(option)}
+                      <span>
+                        {t(option)}
+                        <small>
+                          {t(option === "future" ? "laterHelp" : row.count === 1 ? "oneNow" : "now").replace(
+                            "#",
+                            String(row.count)
+                          )}
+                        </small>
+                      </span>
                     </label>
                   ))}
-                </fieldset>
-              ))}
+                {row.count > 0 && !choices[row.id] && <small>{t("decision")}</small>}
+              </fieldset>
+            ))}
             {included > 5000 && <p role="alert">{t("limit")}</p>}
             <DialogFooter>
               <Button variant="outline" onClick={() => confirm(undefined)}>
