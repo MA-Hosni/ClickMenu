@@ -42,13 +42,17 @@ BEGIN
  RETURN NEW;
 END $$;
 --> statement-breakpoint
-CREATE FUNCTION level_rank(who text, schedule text, before_ms bigint DEFAULT NULL) RETURNS integer LANGUAGE sql STABLE AS $$
- SELECT coalesce((SELECT current_level.rank FROM tier_events e
+CREATE FUNCTION held_level(who text, schedule text, before_ms bigint DEFAULT NULL)
+RETURNS TABLE(qualification text, position_rank integer, earned_bps integer) LANGUAGE sql STABLE AS $$
+ SELECT e.id,current_level.rank,earned.bps FROM tier_events e
  JOIN tier_versions earned ON earned.id=e.tier
  JOIN tier_versions current_level ON current_level.policy=schedule AND current_level.level=earned.level
  WHERE e.member_id=who AND e.revoked IS NULL AND (before_ms IS NULL OR e.created_at<before_ms)
  AND NOT EXISTS(SELECT FROM tier_events r WHERE r.revoked=e.id)
- ORDER BY e.schedule_revision DESC NULLS LAST,e.created_at DESC,earned.rank DESC LIMIT 1),0)
+ ORDER BY e.schedule_revision DESC NULLS LAST,e.created_at DESC,earned.rank DESC LIMIT 1
+$$;
+CREATE FUNCTION level_rank(who text, schedule text, before_ms bigint DEFAULT NULL) RETURNS integer LANGUAGE sql STABLE AS $$
+ SELECT coalesce((SELECT position_rank FROM held_level(who,schedule,before_ms)),0)
 $$;
 CREATE OR REPLACE FUNCTION member_rank(who text, before_ms bigint DEFAULT NULL) RETURNS integer LANGUAGE sql STABLE AS $$
  SELECT level_rank(who,(SELECT policy FROM club_settings),before_ms)
@@ -89,11 +93,11 @@ BEGIN
  -- Resolve holders once against the pre-publication events. Both writes see
  -- the same snapshot, including when a rate change accompanies a promotion.
  WITH held AS MATERIALIZED (
- SELECT DISTINCT ON(e.member_id) e.member_id,e.id,v.level FROM tier_events e JOIN tier_versions v ON v.id=e.tier
+ SELECT DISTINCT ON(e.member_id) e.member_id,e.id,v.level,v.bps FROM tier_events e JOIN tier_versions v ON v.id=e.tier
  WHERE e.revoked IS NULL AND NOT EXISTS(SELECT FROM tier_events r WHERE r.revoked=e.id)
  ORDER BY e.member_id,e.schedule_revision DESC NULLS LAST,e.created_at DESC,v.rank DESC
  ), eligible AS MATERIALIZED (
- SELECT totals.member_id,totals.entry,t.id tier,coalesce(current_level.rank,0) previous_rank
+ SELECT totals.member_id,totals.entry,t.id tier
  FROM (SELECT member_id,sum(spend) balance,max(id) FILTER(WHERE original IS NULL) entry FROM loyalty_entries GROUP BY member_id) totals
  LEFT JOIN held h ON h.member_id=totals.member_id
  LEFT JOIN tier_versions current_level ON current_level.policy=NEW.policy AND current_level.level=h.level
@@ -106,7 +110,12 @@ BEGIN
  JOIN tier_versions a ON a.policy=OLD.policy AND a.level=coalesce(q.level,(SELECT level FROM tier_versions WHERE policy=OLD.policy AND rank=0))
  JOIN tier_versions b ON b.policy=NEW.policy AND b.level=a.level
  JOIN tier_versions t ON t.id IN(a.id,b.id)
- WHERE t.bps>0 AND (a.bps<>b.bps OR (t.id=b.id AND m.id IN (SELECT member_id FROM eligible WHERE previous_rank=0)))
+ -- A restored holder can have better terms than the original event.
+ -- Preserve the outgoing version even when its percentage did not change.
+ WHERE t.bps>0 AND (a.bps<>b.bps OR (t.id=a.id AND a.bps>coalesce(q.bps,0)
+ AND m.id IN (SELECT member_id FROM eligible)
+ AND NOT EXISTS(SELECT FROM level_grants g JOIN tier_versions v ON v.id=g.source
+ WHERE g.member_id=m.id AND g.qualification IS NOT DISTINCT FROM q.id AND v.bps>=a.bps)))
  AND NOT EXISTS(SELECT FROM level_grants g WHERE g.member_id=m.id AND g.source=t.id AND g.qualification IS NOT DISTINCT FROM q.id)
  ), promoted AS (
  INSERT INTO tier_events(id,created_at,member_id,entry,tier,schedule_revision)
@@ -201,7 +210,7 @@ CREATE OR REPLACE FUNCTION earn_visit() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
  s visit_settlements%ROWTYPE := NEW;
  c record; p loyalty_policies%ROWTYPE; n int; stamp int; balance numeric;
- credit text:=gen_random_uuid(); issued text; upgraded text; previous int;
+ credit text:=gen_random_uuid(); issued text; upgraded text; previous int; outgoing text; earned_bps int;
 BEGIN
  IF s.member_id IS NULL THEN RETURN NULL; END IF;
  PERFORM id FROM members WHERE id=s.member_id FOR NO KEY UPDATE;
@@ -246,18 +255,22 @@ BEGIN
      FROM reward_versions WHERE id=p.reward;
    IF NOT FOUND THEN RAISE EXCEPTION 'completion terms not configured'; END IF;
  END IF;
- previous:=member_rank(s.member_id);
+ -- Capture the supporting event before inserting one or more higher ranks.
+ SELECT coalesce(h.position_rank,0),h.qualification,coalesce(h.earned_bps,0)
+ INTO STRICT previous,outgoing,earned_bps FROM club_settings settings
+ LEFT JOIN LATERAL held_level(s.member_id,settings.policy) h ON true;
  INSERT INTO tier_events(id,created_at,member_id,entry,tier,schedule_revision)
    SELECT gen_random_uuid(),s.created_at,s.member_id,credit,id,(SELECT revision FROM club_settings) FROM tier_versions
    WHERE policy=(SELECT policy FROM club_settings) AND NOT archived AND rank>previous AND threshold<=balance;
  IF FOUND THEN
    upgraded:=credit;
-   -- Even a paid starting benefit survives advancement into a lower-rate level.
-   IF previous=0 THEN
-     INSERT INTO level_grants(id,created_at,member_id,source)
-     SELECT gen_random_uuid(),s.created_at,s.member_id,t.id
-     FROM tier_versions t JOIN club_settings settings ON t.policy=settings.policy WHERE t.rank=0 AND t.bps>0;
-   END IF;
+   -- Base benefits have no prerequisite. Never transfer another event's effective rate.
+   INSERT INTO level_grants(id,created_at,member_id,source,qualification)
+   SELECT gen_random_uuid(),s.created_at,s.member_id,t.id,outgoing
+   FROM tier_versions t JOIN club_settings settings ON t.policy=settings.policy
+   WHERE t.rank=previous AND t.bps>earned_bps
+   AND NOT EXISTS(SELECT FROM level_grants g JOIN tier_versions v ON v.id=g.source
+   WHERE g.member_id=s.member_id AND g.qualification IS NOT DISTINCT FROM outgoing AND v.bps>=t.bps);
  END IF;
  INSERT INTO mail_jobs(id,created_at,member_id,purpose,language,status,attempts,updated_at)
    SELECT job, s.created_at,m.id,kind,m.language,'queued',0,s.created_at

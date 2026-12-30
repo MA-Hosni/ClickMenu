@@ -162,9 +162,10 @@ async function compatible() {
       where oid in ('public.level_schedule_changed(text,jsonb)'::regprocedure,
         'public.publish_levels()'::regprocedure,'public.compensate_payment()'::regprocedure,
         'public.earn_visit()'::regprocedure,'public.level_rank(text,text,bigint)'::regprocedure,
+        'public.held_level(text,text,bigint)'::regprocedure,
         'public.level_rate(text,text,bigint)'::regprocedure)`)
     const source = readFileSync("drizzle/20261230124101_membership_levels/migration.sql","utf8")
-    if (definitions.length !== 6 || definitions.some(({proname,prosrc}) =>
+    if (definitions.length !== 7 || definitions.some(({proname,prosrc}) =>
       source.split("FUNCTION " + proname + "(")[1]?.split("$$")[1] !== prosrc)) return false
   }
   return Object.values(state).every(value => value === true)

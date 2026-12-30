@@ -43,11 +43,12 @@ export async function levelImpact(
  left join proposed n on change.commercial and not n.archived and n.rank>p.rank and n.threshold<=m.spend
  group by m.id,m.level,m.bps,m.archived,p.rank,p.archived,p.bps
  )
- select count(*) filter(where destination>rank)::int promotions,
- count(*) filter(where offered>bps)::int increases,
- count(*) filter(where offered<bps)::int protected,
- count(*) filter(where retaining and destination=rank)::int retained,
+ select count(*) filter(where destination>o.rank)::int promotions,
+ count(*) filter(where offered>o.bps)::int increases,
+ -- Intermediate and outgoing benefits survive even when the final card offers less.
+ count(*) filter(where greatest(offered,o.bps)>card.bps)::int protected,
+ count(*) filter(where retaining and destination=o.rank)::int retained,
  encode(sha256(convert_to(jsonb_build_array(${JSON.stringify(rows)}::jsonb,jsonb_agg(to_jsonb(o) order by id))::text,'UTF8')),'hex') token
- from outcomes o`)
+ from outcomes o join proposed card on card.rank=o.destination`)
   return result
 }
