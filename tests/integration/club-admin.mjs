@@ -64,6 +64,14 @@ export async function checkAdministration(query, cookie) {
   assert.equal(empty.money.linked,0)
   const start = performance.now()
   const first = await read("customers", { q: "ليلى" })
+  assert.equal(first.people.length,20)
+  for(const q of ["crm+100@example.test","123","ZZZAABAA","ليلى"]) {
+    const result=await read("customers",{q,level:"legacy:0",month:"2",spend:"0"})
+    assert.ok(result.people.length,q)
+    assert.ok(result.people.every(p=>p.rank===0 && !p.birthday && !p.phone))
+  }
+  assert.equal((await read("customers",{q:"crm+",level:"legacy:2"})).people.length,0)
+  await assert.rejects(read("customers",{level:"missing"}),{status:400})
   const second = await read("customers", { q: "ليلى", cursor: first.next })
   assert.equal(
     new Set([...first.people.slice(0, 20), ...second.people.slice(0, 20)].map((x) => x.id)).size,
@@ -115,6 +123,19 @@ export async function checkAdministration(query, cookie) {
   const before = await read("visits", { member })
   assert.equal(before.detail.card.goal, 3)
   assert.equal(before.detail.card.credits, 2)
+  const matching = {q:"crm+1@", joined:"1970-01-01", last:"2026-03-02", stamps:"2", spend:"2", level:"legacy:0", month:"2"}
+  assert.deepEqual((await read("customers",matching)).people.map(p=>p.id),[member])
+  for(const exclude of [{last:"2026-03-03"},{joined:"1971-01-01"},{stamps:"3"},{spend:"2.001"},{available:true}]){
+    assert.equal((await read("customers",{...matching,...exclude})).people.length,0)
+  }
+  const overview=(await read("summary",{member})).detail
+  assert.equal(overview.card.frozen,true)
+  assert.equal(overview.finances.collected,"2000")
+  assert.equal(overview.finances.paid,2)
+  assert.equal(overview.points.balance,"260")
+  assert.equal(overview.points.welcome,250)
+  assert.equal(before.detail.visits[0].collected,"1000")
+  assert.equal(before.detail.visits[0].items[0].net,"1000")
   const {audience}=load("../../features/communications/audience.ts")
 
   const closeToGoal=await withDatabaseTransaction(tx=>tx.execute(sql`select from (${audience({segment:"stamps",amount:1},Date.now(),"Africa/Tunis")}) a where id='crm1'`))
@@ -136,6 +157,7 @@ export async function checkAdministration(query, cookie) {
   await save("gift", next.revision, cmd, k)
   await save("gift", next.revision, cmd, k)
   await assert.rejects(save("gift", next.revision, { ...cmd, member: "crm2" }, k), { status: 409 })
+  assert.deepEqual((await read("customers",{q:"crm+1@", available:true})).people.map(p=>p.id),[member])
   // A missing history row before commit is not permission to recreate a lost gift.
   const other = "crm2"
   const initial = await read("gift", { member: other })

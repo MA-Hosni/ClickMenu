@@ -1,4 +1,5 @@
 import "server-only"
+import {customerSummary} from "./customer-summary"
 import {heldLevels} from "../../loyalty/held-levels"
 import {levelImpact} from "./level-impact"
 import {schedule} from "./terms"
@@ -53,6 +54,9 @@ type Offer = {
   retired: boolean
 }
 type Grant = {
+ zone: string | null
+ redeemed:string|null
+ milestone:number|null
  restored:boolean
   replaceable: boolean
   replaced: boolean
@@ -81,20 +85,25 @@ type Purchase = {
   discount: string
   net: string
   tender: string
+  collected: string
+  unresolved: string
   reversed: string
   bps: number | null
   labels: LocalizedText | null
-  items: { name: string; quantity: number; options: { name: string }[] }[]
+  rewardKind: string | null
+  items: { name: string; quantity: number; net:string;discount:string; options: { name: string }[] }[]
 }
 export type Cursor = { value: string; id: string; scope: string }
 type Input = Record<string, unknown>
 const pageSize = 20
 export async function customers(tx: Tx, b: Input, who: string | null, zone: string) {
   const q = field(b.q ?? "", 160, true)
+  const digits = /^[+()0-9 .-]+$/.test(q) ? q.replace(/\D/g, "") : ""
+  const level = b.level ? field(b.level) : null
   const joined = b.joined ? civil(b.joined) : null,
     last = b.last ? civil(b.last) : null
   const count = b.stamps ? amount(b.stamps, 0) : null
-  const rank = b.rank ? amount(b.rank, 0) : null
+  const rank = b.rank === 0 ? 0 : b.rank ? amount(b.rank, 0) : null
   const month = b.month ? amount(b.month, 0) : null
   const spend = b.spend ? amount(b.spend) : 0
   const now = Date.now()
@@ -106,7 +115,7 @@ export async function customers(tx: Tx, b: Input, who: string | null, zone: stri
     invalid()
   const sort = b.sort === "spend" ? "spend" : b.sort === "name" ? "full_name" : "created_at"
   const scope = await sha256(
-    JSON.stringify([q, joined, last, count, rank, month, spend, b.available === true, sort])
+    JSON.stringify([q, joined, last, count, rank, level, month, spend, b.available === true, sort])
   )
   const cursor = b.cursor as Cursor | undefined
   if (
@@ -134,12 +143,15 @@ export async function customers(tx: Tx, b: Input, who: string | null, zone: stri
  round(avg(s.net) filter(where s.kind in ('paid','discounted','zero') and r.id is null))::text average
  from visit_settlements s left join payment_reversals r on r.payment_id=s.payment_id
  where s.kind<>'rejected' and (${who}::text is null or s.member_id=${who}) group by s.member_id)
- select m.id,m.full_name,m.email,m.phone,m.code,m.birthday::text,m.language,m.created_at::text,m.revision::text,
+ select m.id,m.full_name,m.email,m.code,m.created_at::text,
+ ${who ? sql`m.phone,m.birthday::text,m.language,m.revision::text,`:sql``}
  coalesce(held.rank,0) rank,case when ${who}::text is not null then
  (select bps from tier_versions where id=level_rate(m.id,(select id from tier_versions where policy=(select policy from club_settings) and rank=coalesce(held.rank,0)))) end effective,coalesce(t.spend,0)::text spend,coalesce(v.visits,0) visits,v.latest::text,v.average
  from members m left join (${heldLevels}) held on held.member_id=m.id left join totals t on t.member_id=m.id left join visits v on v.member_id=m.id
  where (${who}::text is null or m.id=${who})
- and strpos(lower(concat_ws(' ',m.full_name,m.email,m.phone,m.code)),lower(${q}))>0
+ and (strpos(lower(concat_ws(' ',m.full_name,m.email,m.phone,m.code)),lower(${q}))>0
+ or (${digits}<>'' and strpos(regexp_replace(m.phone,'[^0-9]','','g'),${digits})>0))
+ and (${level}::text is null or coalesce(held.rank,0)=(select rank from tier_versions where policy=(select policy from club_settings) and level=${level}))
  and (${joined}::date is null or m.created_at>=extract(epoch from (${joined}::date::timestamp at time zone ${zone}))*1000)
  and (${last}::date is null or v.latest>=extract(epoch from (${last}::date::timestamp at time zone ${zone}))*1000)
  and (${month}::int is null or extract(month from m.birthday)=${month})
@@ -165,8 +177,10 @@ async function history(tx: Tx, who: string | null, state: string, offset: number
   const now = Date.now()
   return (
     await tx.execute<Grant>(sql`select * from (select a.id,
+ (select max(e.created_at)::text from reward_events e where e.award=a.id and e.action='redeem') redeemed,
+ (select s.threshold from points_unlocks u join points_steps s using(program,milestone) where u.award=a.id) milestone,
  exists(select from reward_events e where e.award=a.id and e.action='restore') restored,
- exists(select from issued_rewards z where z.member_id=a.member_id and z.origin='manual' and z.source='replacement:'||a.id) replaced,
+ exists(select from issued_rewards z where z.member_id=a.member_id and z.origin='manual' and z.source='replacement:'||a.id) replaced,a.zone,
  (x.retired and a.origin<>'stamp' and a.starts<=${now} and a.expires_at>${now} and live_award(a.id)='available' and h.award is null) replaceable,x.name target_name,coalesce(a.starts,a.created_at) starts,m.full_name,a.origin,a.created_at,a.expires_at,v.labels,v.kind,v.value,v.extras,v.minimum,v.maximum,
  coalesce(h.visit_id,(select e.visit_id from reward_events e where e.award=a.id order by e.created_at desc,e.id limit 1),a.visit_id) visit,
  case when live_award(a.id)<>'available' then live_award(a.id) when h.visit_id is not null then 'held'
@@ -208,6 +222,7 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
       : []
   const card = (
     await tx.execute<{
+      frozen: boolean
       credits: number
       goal: number
       minimum: string
@@ -215,7 +230,7 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
       labels: LocalizedText | null
       days: number | null
       deficit: boolean
-    }>(sql`select c.credits,c.deficit,p.goal,p.minimum,p.daily,r.labels,r.days from club_settings a
+    }>(sql`select c.terms<>a.policy and (c.credits>0 or c.deficit) frozen,c.credits,c.deficit,p.goal,p.minimum,p.daily,r.labels,r.days from club_settings a
  cross join lateral open_card(${who},a.policy)c join loyalty_policies p on p.id=c.terms left join reward_versions r on r.id=coalesce(p.reward,(select reward from loyalty_policies where id='promise:'||p.id)) where p.goal is not null and (p.reward is null or stamp_offer(${who},c.seq,p.reward))`)
   ).rows[0]
   const frequent = (
@@ -228,8 +243,8 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
   const mail =
     section === "mail"
       ? (
-          await tx.execute<{ created_at: string; purpose: string; status: string }>(
-            sql`select created_at,case when purpose='gift' then 'giftNotice' else purpose end purpose,case
+          await tx.execute<{ created_at: string; attempts:number; purpose: string; status: string }>(
+            sql`select created_at,attempts,case when purpose='gift' then 'giftNotice' else purpose end purpose,case
               when status='queued' and attempts>0 then 'retrying'
               when status='queued' and due>floor(extract(epoch from statement_timestamp())*1000) then 'planned'
               when failure='interrupted' then 'uncertain' else status end status from mail_jobs where member_id=${who} order by created_at desc,id limit 21 offset ${offset}`
@@ -239,13 +254,14 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
   const visits =
     section === "visits"
       ? (
-          await tx.execute<Purchase>(sql`select s.visit_id,s.created_at,s.zone,s.kind,s.gross,s.discount,s.net,s.tender,coalesce(r.amount_millimes,0) reversed,t.bps,v.labels,
- coalesce((select jsonb_agg(jsonb_build_object('name',i.product_name_snapshot,'quantity',l.quantity,'options',i.option_snapshots) order by l.line_id) from settlement_lines l join dine_in_order_items i on i.id=l.line_id where l.visit_id=s.visit_id),'[]') items
+          await tx.execute<Purchase>(sql`select s.visit_id,s.created_at,s.zone,s.kind,s.gross,s.discount,s.net,s.unresolved,s.tender,(s.tender-coalesce(r.amount_millimes,0))::text collected,coalesce(r.amount_millimes,0) reversed,t.bps,v.labels,v.kind "rewardKind",
+ coalesce((select jsonb_agg(jsonb_build_object('name',i.product_name_snapshot,'quantity',l.quantity,'net',l.net::text,'discount',l.discount::text,'options',i.option_snapshots) order by l.line_id) from settlement_lines l join dine_in_order_items i on i.id=l.line_id where l.visit_id=s.visit_id),'[]') items
  from visit_settlements s left join tier_versions t on t.id=coalesce(s.rate_source,s.tier) left join payment_reversals r on r.payment_id=s.payment_id left join issued_rewards a on a.id=s.award left join reward_versions v on v.id=a.reward
- where s.member_id=${who} order by s.created_at desc,s.visit_id limit 21 offset ${offset}`)
+ where s.member_id=${who} and s.kind<>'rejected' order by s.created_at desc,s.visit_id limit 21 offset ${offset}`)
         ).rows
       : []
-  return { birthday, corrections, card, frequent, mail, visits }
+  const summary=section==="summary"?await customerSummary(tx,who):null
+  return { ...summary,birthday, corrections, card, frequent, mail, visits }
 }
 // Call only after locking the member. Revision orders receipts even when clocks tie.
 // Include consumed and expired gifts, independently of history filters and pagination.
@@ -301,6 +317,7 @@ export function readClub(cookie: string | null, b: Input) {
         sql`select level,archived,rank,bps,threshold,presentation,coalesce(holders,0) holders from tier_versions left join (select coalesce(h.rank,0) rank,count(*)::int holders from members m left join (${heldLevels}) h on m.id=h.member_id where ${section==="loyalty"} group by 1) counts using(rank) where policy=(select policy from club_settings) order by rank`
       )
     ).rows
+    if(section==="customers" && b.level && !tiers.some(t=>t.level===b.level)) invalid()
     const levelReview=program&&b.levelPreview?await levelImpact(tx,schedule(b.levelPreview,tiers.map(t=>t.level))):null
     const offers = ["history", "loyalty", "birthday", "rewards", "gift", "overview", "campaigns"].includes(section)
       ? (
