@@ -10,11 +10,14 @@ import { useWallet } from "@/features/storefront/useWallet"
 import { rewards } from "@/features/storefront/i18n/rewards"
 import { Button } from "@/components/ui/button"
 
+import { rewardLabel,formatPercent } from "@/features/storefront/i18n/benefits"
+
 function title(a: Award, l: Language) {
+  if(a.max) return rewardLabel(l,a.kind,a.value,a.max,a.targetName?.[l])
   return a.kind === "fixed"
     ? formatTndPrice(a.value!, l)
     : a.kind === "percent"
-      ? a.value! / 100 + "%"
+      ? formatPercent(a.value!,l)
       : rewards[l][a.kind]
 }
 

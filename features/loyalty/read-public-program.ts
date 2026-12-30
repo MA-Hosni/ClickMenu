@@ -3,20 +3,34 @@ import { sql } from "drizzle-orm"
 import { getDb } from "../../db"
 import { publicProgram, type PublishedTerms } from "./public-program"
 
+// The member projection returns only the next obtainable benefit. No member
+// identifiers, award IDs, or redemption history enter either JSON projection.
+export function offerSteps(member?: string) {
+  const eligible = member === undefined ? sql`` : sql`
+    and s.threshold > club_points(${member})
+    and not exists(select from issued_rewards a where a.member_id=${member}
+      and a.origin='points' and a.source=s.milestone)
+    order by s.threshold limit 1`
+  return sql`select jsonb_agg(prize order by threshold) from (
+    select s.threshold,jsonb_build_object('threshold',s.threshold,'days',v.days,'kind',v.kind,
+          'name',jsonb_build_object('en',v.labels->>'en','fr',v.labels->>'fr','ar',v.labels->>'ar'),
+          'item',jsonb_build_object('en',y.name->>'en','fr',y.name->>'fr','ar',y.name->>'ar'),
+          'value',v.value,'minimum',v.minimum,'maximum',v.maximum,'extras',v.extras) as prize
+        from points_offers() s join reward_versions v on v.id=s.reward left join reward_targets y on y.reward=v.id
+        where (v.kind in ('fixed','percent') or exists(
+          select from restaurant_catalogs rc,jsonb_array_elements(rc.payload::jsonb->'items') it
+          where rc.id=1 and it->>'available'='true' and (v.kind='choice'
+           or it->>(case when v.kind='dish' then 'id' else 'category' end)=v.target)))
+    ${eligible}
+  ) offers`
+}
+
 // One consistent snapshot. Project only the public offer, never members, drafts or activity details.
 export async function readPublicProgram() {
   const [row] = await getDb().select({ program: sql<PublishedTerms>`to_jsonb(offer)` }).from(sql`(
     select c.brand, p.goal, p.minimum::text, p.daily,
       (select jsonb_build_object('welcome',pp.welcome,'rate',pp.rate,'steps',coalesce((
-        select jsonb_agg(jsonb_build_object('threshold',s.threshold,'days',v.days,'kind',v.kind,
-          'name',jsonb_build_object('en',v.labels->>'en','fr',v.labels->>'fr','ar',v.labels->>'ar'),
-          'item',jsonb_build_object('en',y.name->>'en','fr',y.name->>'fr','ar',y.name->>'ar'),
-          'value',v.value,'minimum',v.minimum,'maximum',v.maximum,'extras',v.extras) order by s.threshold)
-        from points_offers() s join reward_versions v on v.id=s.reward left join reward_targets y on y.reward=v.id
-        where v.kind in ('fixed','percent') or exists(
-          select from restaurant_catalogs rc,jsonb_array_elements(rc.payload::jsonb->'items') it
-          where rc.id=1 and it->>'available'='true' and (v.kind='choice'
-           or it->>(case when v.kind='dish' then 'id' else 'category' end)=v.target))
+        ${offerSteps()}
       ),'[]')) from points_programs pp where pp.revision=(select max(revision) from points_programs) and pp.active) points,
       r.kind, r.value::text, r.days, r.maximum::text, r.minimum::text as redemption, r.extras,
       jsonb_build_object('en',x.name->>'en','fr',x.name->>'fr','ar',x.name->>'ar') as names,

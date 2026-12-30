@@ -65,3 +65,27 @@ test("localised published offers suppress disabled benefits and describe arbitra
     assert.doesNotMatch(JSON.stringify(off.faq), /250|500|0.200/)
   }
 })
+
+test("capped prizes describe savings and localized percentages", () => {
+  for (const [l, decimal] of [["en","12.5%"],["fr","12,5 %"],["ar","12.5%"]]) {
+    const prize = (kind, value = null, maximum = 5000) => publishedCopy(l, {welcome:250,rate:5,
+      steps:[{kind,value,maximum,name:{[l]:"Gift"},item:{[l]:"Tiramisu"},threshold:500,days:30}]
+    }).steps[0].prize
+    for(const kind of ["choice","dish","category","percent","fixed"]){
+      const description = prize(kind,kind==="percent"?1250:kind==="fixed"?15000:null)
+      assert.match(description,/5 TND|5 دنانير/)
+      assert.doesNotMatch(description,/free|offert|مجان|15 TND/)
+      if(kind==="dish" || kind==="category")assert.match(description,/Tiramisu/)
+    }
+    assert.ok(prize("percent",1250).includes(decimal))
+    for(const [bps,n] of [[10000,"100"],[1255,l==="fr"?"12,55":"12.55"],[1500,"15"]])
+      assert.ok(prize("percent",bps,0).includes(n+(l==="fr"?" %":"%")))
+  }
+})
+
+test("the default stamp minimum is plain language while custom minimums retain millimes", () => {
+  const fr = publishedCopy("fr",null)
+  assert.match(fr.rule("",1),/addition admissible positive/)
+  assert.match(fr.rule(formatMinorUnits(1,"fr"),1),/0,001 TND/)
+  assert.match(fr.rule(formatMinorUnits(15001,"fr"),2),/15,001 TND/)
+})

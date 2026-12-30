@@ -50,7 +50,9 @@ export const benefits = {
     excludes: "Extras are charged separately.",
     days: "Validity in local calendar days",
     rule: (min: string, n: number) =>
-      `Earn one stamp per qualifying paid visit of at least ${min} TND. Daily stamp limit — ${n}.`,
+      !min
+        ? `Earn one stamp for any positive qualifying bill. Daily stamp limit — ${n}.`
+        : `Earn one stamp per qualifying paid visit of at least ${min} TND. Daily stamp limit — ${n}.`,
   },
   fr: {
     headline: "À table. À vous les cadeaux.",
@@ -106,7 +108,9 @@ export const benefits = {
     excludes: "Suppléments non inclus.",
     days: "Validité en jours calendaires locaux",
     rule: (min: string, n: number) =>
-      `Un tampon par visite éligible réglée à partir de ${min} TND. Limite de tampons par jour — ${n}.`,
+      !min
+        ? `Un tampon par addition admissible positive. Limite par jour — ${n}.`
+        : `Un tampon par visite éligible réglée à partir de ${min} TND. Limite de tampons par jour — ${n}.`,
   },
   ar: {
     headline: "استمتع بوجبتك. واربح المكافآت.",
@@ -155,8 +159,51 @@ export const benefits = {
     excludes: "الإضافات غير مشمولة.",
     days: "الصلاحية بالأيام حسب التقويم المحلي",
     rule: (min: string, n: number) =>
-      `تحصل على ختم لكل زيارة مؤهلة تدفع فيها ${min} دينار على الأقل. الحد اليومي للأختام — ${n}.`,
+      !min
+        ? `ختم لكل فاتورة مؤهلة بمبلغ موجب. الحد اليومي — ${n}.`
+        : `تحصل على ختم لكل زيارة مؤهلة تدفع فيها ${min} دينار على الأقل. الحد اليومي للأختام — ${n}.`,
   },
+}
+
+function percentNumber(value: number, l: Language) {
+  return (value / 100).toLocaleString(l === "fr" ? "fr-TN" : "en-TN", { maximumFractionDigits: 2 })
+}
+
+export function formatPercent(value: number, l: Language) {
+  const text = percentNumber(value, l) + (l === "fr" ? " %" : "%")
+  return l === "ar" ? "\u2066" + text + "\u2069" : text
+}
+
+export function validity(days: number, l: Language) {
+  if (l === "ar")
+    return days === 1
+      ? "صالح ليوم واحد"
+      : days === 2
+        ? "صالح ليومين"
+        : "صالح لمدة " + days + (days % 100 >= 3 && days % 100 <= 10 ? " أيام" : " يومًا")
+  return (l === "fr" ? "Valable " + days + " jour" : "Valid for " + days + " day") + (days === 1 ? "" : "s")
+}
+
+export function rewardLabel(
+  l: Language,
+  kind: string,
+  value: number | null,
+  maximum?: number | null,
+  item = ""
+) {
+  const b = benefits[l]
+  if (kind === "fixed") return formatMinorUnits(Math.min(value!, maximum || value!), l) + " " + b.voucher
+  const cap = maximum ? b.capped(formatMinorUnits(maximum, l)) : ""
+  if (kind === "percent")
+    return b.percent(percentNumber(value!, l)) + (cap ? (l === "ar" ? "، " : ", ") + cap : "")
+  if (!cap) return kind === "choice" ? b.choice : kind === "dish" ? b.dish(item) : b.category(item)
+  const subject =
+    kind === "choice"
+      ? { en: "a dish of your choice", fr: "un plat au choix", ar: "طبق من اختيارك" }[l]
+      : kind === "category"
+        ? { en: "one dish from ", fr: "un plat de la catégorie ", ar: "طبق من فئة " }[l] + item
+        : item
+  return cap + { en: " ", fr: " sur ", ar: " على " }[l] + subject
 }
 
 export function publishedCopy(l: Language, p?: PublicPoints | null) {
@@ -184,25 +231,15 @@ export function publishedCopy(l: Language, p?: PublicPoints | null) {
     p?.steps.map((s) => {
       const name = s.name?.[l],
         item = s.item?.[l] || name
-      const prize =
-        s.kind === "fixed"
-          ? formatMinorUnits(s.value, l) + " " + b.voucher
-          : s.kind === "percent"
-            ? b.percent(String(s.value / 100))
-            : s.kind === "dish"
-              ? b.dish(item)
-              : s.kind === "category"
-                ? b.category(item)
-                : b.choice
+      const prize = rewardLabel(l, s.kind, s.value, s.maximum, item)
       return {
         threshold: s.threshold,
         prize,
         details: [
           name,
           prize,
-          b.days + " · " + s.days,
+          validity(s.days, l),
           s.minimum ? b.min + " · " + formatMinorUnits(s.minimum, l) + " TND" : "",
-          s.maximum ? b.cap + " · " + formatMinorUnits(s.maximum, l) + " TND" : "",
           !s.extras && !s.value ? b.excludes : "",
         ]
           .filter(Boolean)

@@ -1,3 +1,4 @@
+import { offerSteps } from "../loyalty/read-public-program"
 import "server-only"
 import { setTimeout as delay } from "node:timers/promises"
 import { eq, sql } from "drizzle-orm"
@@ -60,9 +61,11 @@ export function clubHandler(action: Action, schedule: Schedule) {
           fullName: members.fullName, email: members.email, phone: members.phone,
           birthday: members.birthday, language: members.language, code: members.code, createdAt: members.createdAt,
           progress: sql<{
-            brand:Progress["brand"]; presentation:Progress["presentation"]; rank:number; bps:number; spend:string; points:number|null; next:string|null; stamps:Progress["stamps"]
+            brand:Progress["brand"]; presentation:Progress["presentation"]; rank:number; bps:number; spend:string; points:number|null; upcoming:Progress["upcoming"]; next:string|null; stamps:Progress["stamps"]
           } | null>`(SELECT to_jsonb(progression) FROM (SELECT t.rank,t.bps,a.brand,t.presentation,
           club_points(${active.memberId}) AS points,
+          (SELECT (${offerSteps(active.memberId)})->0 FROM points_programs
+            WHERE revision=(select max(revision) from points_programs) AND active) AS upcoming,
           CASE WHEN p.goal IS NOT NULL AND (p.reward IS NULL OR stamp_offer(${active.memberId},c.seq,p.reward)) THEN jsonb_build_object(
             'count',c.credits,'goal',p.goal,'deficit',c.deficit) END AS stamps,
           (SELECT coalesce(sum(spend),0)::text FROM loyalty_entries WHERE member_id=${active.memberId}) AS spend,

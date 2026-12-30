@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from "react"
 import type { PublicProgram } from "@/features/loyalty/public-program"
-import { benefits,publishedCopy } from "@/features/storefront/i18n/benefits"
+import { benefits,publishedCopy,rewardLabel,formatPercent } from "@/features/storefront/i18n/benefits"
 import { club } from "@/features/storefront/i18n/club"
 import type { Language } from "@/lib/types"
 import { formatMinorUnits, formatTndPrice } from "@/lib/money"
@@ -13,12 +13,9 @@ export function stampHeadline(stamps: Stamps, language: Language) {
   const b = benefits[language]
   const { kind, names, goal, maximum, value } = stamps
   const target = names?.[language]
-  let prize = null
-  if (kind === "fixed") prize = b.fixed(formatMinorUnits(maximum ? Math.min(maximum, value) : value, language))
-  else if (kind === "percent") prize = b.percent((value / 100).toLocaleString(language + "-TN"))
-  else if (maximum) prize = b.capped(formatMinorUnits(maximum, language))
-  else if (kind === "choice") prize = b.choice
-  else if (target) prize = kind === "dish" ? b.dish(target) : b.category(target)
+  const prize = !kind ? null : kind === "fixed"
+    ? b.fixed(formatMinorUnits(maximum ? Math.min(maximum, value) : value, language))
+    : rewardLabel(language,kind,value,maximum,target)
   return b.collect(goal, prize)
 }
 
@@ -179,7 +176,7 @@ export default function Levels({
                   )}
                   {bps > 0 && (
                     <li>
-                      <bdi>{(bps / 100).toLocaleString(language + "-TN")}%</bdi> {b.off}
+                      <bdi>{formatPercent(bps,language)}</bdi> {b.off}
                     </li>
                   )}
                   {presentation?.benefits[language] && <li>{presentation.benefits[language]}</li>}

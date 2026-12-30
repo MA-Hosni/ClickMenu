@@ -12,7 +12,7 @@ import RestaurantBrand from "../restaurant/RestaurantBrand"
 import { useDeadline } from "./useDeadline"
 import Auth, { type Draft } from "./Auth"
 import Levels, { stampHeadline } from "./Levels"
-import { benefits,publishedCopy } from "@/features/storefront/i18n/benefits"
+import { benefits,publishedCopy,rewardLabel,formatPercent,validity } from "@/features/storefront/i18n/benefits"
 import type { PublicProgram } from "@/features/loyalty/public-program"
 import Deck from "./Card"
 import { AccountPanel } from "./AccountPanel"
@@ -50,7 +50,6 @@ function resolveGuard(guards: Map<string, number>, generation: string) {
 }
 
 function Portal({
-  program,
   name,
   timeZone,
   language,
@@ -60,7 +59,6 @@ function Portal({
   logout,
   busy,
 }: {
-  program?:PublicProgram|null
   name: string
   timeZone: string
   language: Language
@@ -71,7 +69,7 @@ function Portal({
   busy: boolean
 }) {
   const t = club[language]
-  const upcoming=publishedCopy(language,program?.points).steps.find(s=>s.threshold>(profile.progress?.points??0))
+  const upcoming = profile.progress?.upcoming
   const [feedback, setFeedback] = useState<"copied" | "manual" | null>(null)
   const cashier = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -137,9 +135,11 @@ function Portal({
         { kind:"lifetime", title:t.tiers, rows:[
           {id:"rank", label:t.member, value:tier},
           ...(progress.points === undefined ? [] : [{id:"points", label:benefits[language].points, value:progress.points}]),
-          ...(upcoming&&progress.points!==undefined?[{id:"milestone",label:upcoming.prize,value:(upcoming.threshold-progress.points)+" "+benefits[language].points}]:[]),
+          ...(progress.points === undefined ? [] : [upcoming
+            ? {id:"milestone",label:rewardLabel(language, upcoming.kind, upcoming.value, upcoming.maximum, upcoming.item?.[language]),value:(upcoming.threshold-progress.points)+" "+benefits[language].points}
+            : {id:"milestone", label:benefits[language].points, value:{en:"No further rewards to unlock right now",fr:"Aucune autre récompense à débloquer pour le moment",ar:"لا توجد مكافآت إضافية لفتحها حاليًا"}[language]}]),
           ...(progress.presentation?.benefits[language]?[{id:"benefit",label:t.tiers,value:progress.presentation.benefits[language]}]:[]),
-          {id:"discount", label:t.rate, value:<bdi>{progress.bps/100}%</bdi>},
+          {id:"discount", label:t.rate, value:<bdi>{formatPercent(progress.bps,language)}</bdi>},
           {id:"earned", label:t.earned, value:<bdi>{formatTndPrice(progress.spend,language)}</bdi>},
           ...(progress.next === null ? [] : [{id:"next", label:t.nextTier, value:<bdi>{formatTndPrice(progress.next,language)}</bdi>}]),
         ]},
@@ -468,7 +468,7 @@ export default function Club({
             timeZone={timeZone}
             language={language}
             generation={session.generation}
-            program={program} profile={member}
+            profile={member}
             sync={sync}
             logout={logout}
             busy={busy || !!retry}
@@ -506,7 +506,7 @@ export default function Club({
                       <>
                         <details>
                           <summary>{b.stampQuestion}</summary>
-                          <p>{b.rule(formatMinorUnits(stamps.minimum, language), stamps.daily)}</p>
+                          <p>{b.rule(stamps.minimum===1?"":formatMinorUnits(stamps.minimum, language), stamps.daily)}</p>
                         </details>
                         <details id="stamp-terms">
                           <summary>{b.prizeQuestion}</summary>
@@ -528,7 +528,7 @@ export default function Club({
                             !stamps.extras && <p>{b.excludes}</p>}
                           {stamps.days && (
                             <p>
-                              {b.days} · {stamps.days}
+                              {validity(stamps.days,language)}
                             </p>
                           )}
                         </details>
