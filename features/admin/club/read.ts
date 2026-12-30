@@ -1,4 +1,6 @@
 import "server-only"
+import { currentProgram, impact, pendingCards } from "./program"
+import type { Program } from "../../loyalty/program"
 import { sha256 } from "../../../lib/crypto"
 import { sql } from "drizzle-orm"
 import { withDatabaseTransaction, type DatabaseTransaction as Tx } from "../../../db/transaction"
@@ -285,6 +287,14 @@ export function readClub(cookie: string | null, b: Input) {
  (clock_timestamp() at time zone coalesce(s.timezone,'Africa/Tunis'))::date::text today,(select count(*) from members) total from club_settings a join loyalty_policies p on p.id=a.policy left join restaurant_settings s on s.id=1 where a.id=1 for share of a`)
     // Lock before reading the override so that it agrees with the member revision.
     if (who) await tx.execute(sql`select id from members where id=${who} for share`)
+    const program=section==="loyalty"?await currentProgram(tx):null
+    const paused=program&&!config.goal?(await tx.execute<{goal:number;minimum:string;daily:number;reward:string|null}>(sql`
+      select p.goal,p.minimum,p.daily,p.reward from activity_events e
+      join loyalty_policies p on p.id=e.club_change->>'before'
+      where e.action='club.stamps' and e.outcome='success' and p.goal is not null
+      order by (e.club_change->>'revision')::bigint desc limit 1`)).rows[0]:undefined
+    const pending=program?await pendingCards(tx):null
+    const audience=program&&b.preview?await impact(tx,b.preview as Program,program):[]
     const tiers = (
       await tx.execute<Tier>(
         sql`select rank,bps,threshold,presentation from tier_versions where policy=(select policy from club_settings) order by rank`
@@ -292,16 +302,18 @@ export function readClub(cookie: string | null, b: Input) {
     ).rows
     const offers = ["history", "loyalty", "birthday", "rewards", "gift", "overview", "campaigns"].includes(section)
       ? (
-          await tx.execute<Offer>(sql`with versions as (select v.*,d.enabled,coalesce(x.retired,v.target is not null) retired,
+          await tx.execute<Offer>(sql`with versions as (select v.*,coalesce(d.enabled,true) enabled,coalesce(x.retired,v.target is not null) retired,
  row_number() over(partition by v.definition order by v.version desc)=1 as latest
- from reward_versions v join reward_definitions d on d.id=v.definition left join reward_targets x on x.reward=v.id)
- select * from versions where latest or id=${config.reward} or id in (select reward from birthday_policies where member_id is null or member_id=${who}) order by definition,version desc`)
+ from reward_versions v left join reward_definitions d on d.id=v.definition left join reward_targets x on x.reward=v.id
+ where d.id is not null or v.id in (select jsonb_array_elements_text(${JSON.stringify(program?.steps.map(s=>s.reward)??[])}::jsonb)))
+ select * from versions where latest or id in (select jsonb_array_elements_text(${JSON.stringify(program?.steps.map(s=>s.reward)??[])}::jsonb)) or id=${paused?.reward??config.reward} or id in (select reward from birthday_policies where member_id is null or member_id=${who}) order by definition,version desc`)
         ).rows
       : []
     const usage = section==="rewards" ? (await tx.execute<{
       definition:string
       stamp:boolean
       birthday:boolean
+      points:boolean
       campaign:boolean
       earlier:boolean
       issued:string
@@ -309,6 +321,7 @@ export function readClub(cookie: string | null, b: Input) {
     }>(sql`with versions as (
       select v.id,v.definition,coalesce(v.id=${config.reward},false) as stamp,
        exists(select from birthday_policies b where b.reward=v.id) as birthday,
+       exists(select from points_steps s where s.reward=v.id and s.program=(select max(revision) from points_programs) and s.active) as points,
        exists(select from campaigns c where c.reward=v.id and c.state in ('published','paused')) as campaign,
        v.version<max(v.version) over(partition by v.definition) as earlier
       from reward_versions v join reward_definitions d on d.id=v.definition
@@ -317,7 +330,7 @@ export function readClub(cookie: string | null, b: Input) {
       from issued_rewards group by reward
     )
     select definition,bool_or(stamp) stamp,bool_or(birthday) birthday,bool_or(campaign) campaign,
-      bool_or(earlier and (stamp or birthday or campaign)) earlier,
+      bool_or(points) points,bool_or(earlier and (stamp or birthday or campaign or points)) earlier,
       coalesce(sum(issued),0)::text issued,coalesce(sum(manual),0)::text manual
     from versions left join counts on reward=id group by definition`)).rows : []
     const policies =
@@ -342,7 +355,7 @@ export function readClub(cookie: string | null, b: Input) {
           : []
     const lastGift = who && section === "gift" ? await lastStaffGift(tx, who) : null
     const { expiresAt } = await authorizeStaff(tx, cookie)
-    return { config, tiers, offers, usage, policies, people, next, detail, grants, lastGift, expiresAt }
+    return { config, program, paused, pending, audience, tiers, offers, usage, policies, people, next, detail, grants, lastGift, expiresAt }
   })
 }
 export type ClubData = Awaited<ReturnType<typeof readClub>>

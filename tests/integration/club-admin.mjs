@@ -306,5 +306,40 @@ export async function checkAdministration(query, cookie) {
     [{ expires_at: original.expires_at }]
   )
   assert.equal((await read("summary", { member })).people[0].spend, "4000")
+  const prior = await read("loyalty")
+  const step = {id:"new:"+crypto.randomUUID(),active:true,threshold:350,reward:"exchange"}
+  const futureStep = {...step,id:"new:"+crypto.randomUUID(),threshold:355}
+  const program={...prior.program,steps:[...prior.program.steps,step,futureStep]}
+  const preview=async()=> (await read("loyalty",{preview:program})).audience
+  const firstPreview=await preview()
+  await query(sale("qualification",22000,"2027-02-02",{member:"crm2"}))
+  const impact=await preview()
+  assert.equal(impact.length,2)
+  assert.equal(impact.find(x=>x.id===step.id).count,firstPreview.find(x=>x.id===step.id).count+1)
+  const choices={[step.id]:"include",[futureStep.id]:"future"}
+  const payload={program,impact,choices}
+  const rev=prior.config.revision
+  await assert.rejects(save("points",rev,{...payload,impact:firstPreview}),{status:409})
+  await assert.rejects(save("points",rev,{...payload,choices:{}}),{status:400})
+  await assert.rejects(save("points",rev,{...payload,program:{...program,steps:[...program.steps,futureStep]}}),{status:400})
+  const publishKey=key()
+  const saved=await save("points",rev,payload,publishKey)
+  assert.deepEqual(await save("points",rev,payload,publishKey),saved)
+  const grants=async()=> (await query("select source,expires_at,live_award(id) state from issued_rewards where member_id='crm2' and origin='points' order by source")).rows
+  const awarded=await grants()
+  assert.equal(awarded.length,1)
+  assert.equal(awarded[0].source,step.id)
+  await query(sale("higher",1000,"2027-02-03",{member:"crm2"}))
+  assert.deepEqual(await grants(),awarded)
+  const edited={...program,steps:program.steps.map(s=>s.id===step.id?{...s,threshold:900}:s)}
+  await save("points",saved.revision,{program:edited,impact:[],choices:{}})
+  assert.deepEqual(await grants(),awarded)
+  await query(`insert into payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
+    select id,id,created_at+1,device_id,'undo-qualified',amount_millimes,'fixture' from payments where id='qualification'`)
+  assert.equal((await grants())[0].state,"void")
+  await query(sale("requalified",22000,"2027-02-04",{member:"crm2"}))
+  assert.equal((await grants()).length,2)
+  assert.deepEqual((await grants()).find(g=>g.source===step.id),awarded[0])
+  console.log("PASS authoritative impact drift, future crossing, frozen grant threshold, publication replay")
   console.log("PASS CRM, frozen terms, replay, audit and publication race")
 }
