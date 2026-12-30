@@ -165,12 +165,21 @@ export async function checkAdministration(query, cookie) {
   const originalKey = key()
   await save("gift", next.revision, attempt, originalKey)
   const fresh = await read("gift", { member: other })
+  assert.equal(fresh.lastGift.delivery,"queued")
+  assert.equal(fresh.lastGift.state,"available")
+  assert.ok(Number(fresh.lastGift.expires_at)>Number(fresh.lastGift.created_at))
   const repeat = { ...attempt, memberRevision: fresh.people[0].revision }
   await assert.rejects(save("gift", next.revision, repeat), { status: 409 })
   await assert.rejects(save("gift", next.revision, attempt), { status: 409 })
   await assert.rejects(save("gift", next.revision, { ...repeat, previousGift: "wrong" }), { status: 409 })
   const additional = { ...repeat, previousGift: fresh.lastGift.id }
-  await save("gift", next.revision, additional)
+  await assert.rejects(save("gift",next.revision,{...additional,expectedDay:"2001-01-01"}),{status:409})
+  const giftRace=await Promise.allSettled([save("gift",next.revision,additional),save("gift",next.revision,additional)])
+  assert.equal(giftRace.filter(r=>r.status==="fulfilled").length,1)
+  assert.equal(giftRace.find(r=>r.status==="rejected").reason.status,409)
+  const recovered=await read("gift",{member:other,receipt:fresh.lastGift.revision})
+  assert.equal(recovered.received.id,fresh.lastGift.id)
+  assert.notEqual(recovered.lastGift.id,fresh.lastGift.id)
   await save("gift", next.revision, attempt, originalKey)
   const updated = await read("gift", { member: other })
   assert.notEqual(updated.lastGift.id, fresh.lastGift.id)
@@ -193,6 +202,10 @@ export async function checkAdministration(query, cookie) {
   assert.equal(after.grants.filter((g) => g.origin === "stamp").length, 1)
   assert.equal(after.people[0].spend, "3000")
   assert.equal((await query("select * from activity_events where action='club.correct'")).rowCount, 1)
+  for(const [birthday,reason] of [["2004-02-29","same"],["2027-02-29","invalid"],["9999-01-01","future"],["2000-02-29","  "],["2000-02-29","x".repeat(501)]]) {
+    const d=await read("birthday",{member})
+    await assert.rejects(async()=>save("correct",next.revision,{member,memberRevision:d.people[0].revision,birthday,reason}),{status:400})
+  }
   const corrected = await read("birthday", { member })
   assert.equal(corrected.detail.corrections[0].before, "2000-02-29")
   assert.equal(corrected.detail.corrections[0].after, "2004-02-29")
@@ -246,6 +259,7 @@ export async function checkAdministration(query, cookie) {
     ).rows
   const birthday = await issued()
   assert.equal(birthday.length, 1)
+  assert.equal((await read("birthday",{member})).detail.annual.find(a=>a.year===Number(today.slice(0,4))).state,"available")
   await save("override", global.revision, { member, memberRevision: "4", mode: "off" })
   // Mirror currentAccount and prepare_birthday on a separate wallet connection.
   await query("begin")

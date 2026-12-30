@@ -169,6 +169,11 @@ export async function customers(tx: Tx, b: Input, who: string | null, zone: stri
     next: people.length > pageSize ? { id: end.id, scope, value: end[sort] } : null,
   }
 }
+function awardState(now:number){
+ return sql`case when live_award(a.id)<>'available' then live_award(a.id) when h.visit_id is not null then 'held'
+ when v.target is not null and coalesce(x.retired,true) then 'target' when h.award is not null and a.expires_at>${now} then 'held'
+ when a.expires_at<=${now} then 'expired' when a.starts>${now} then 'upcoming' else 'available' end`
+}
 async function history(tx: Tx, who: string | null, state: string, offset: number, input: Input = {}, zone="Africa/Tunis") {
   const q=field(input.q??"",100,true)
   const definition=field(input.definition??"",120,true)
@@ -183,9 +188,7 @@ async function history(tx: Tx, who: string | null, state: string, offset: number
  exists(select from issued_rewards z where z.member_id=a.member_id and z.origin='manual' and z.source='replacement:'||a.id) replaced,a.zone,
  (x.retired and a.origin<>'stamp' and a.starts<=${now} and a.expires_at>${now} and live_award(a.id)='available' and h.award is null) replaceable,x.name target_name,coalesce(a.starts,a.created_at) starts,m.full_name,a.origin,a.created_at,a.expires_at,v.labels,v.kind,v.value,v.extras,v.minimum,v.maximum,
  coalesce(h.visit_id,(select e.visit_id from reward_events e where e.award=a.id order by e.created_at desc,e.id limit 1),a.visit_id) visit,
- case when live_award(a.id)<>'available' then live_award(a.id) when h.visit_id is not null then 'held'
- when v.target is not null and coalesce(x.retired,true) then 'target' when h.award is not null and a.expires_at>${now} then 'held'
- when a.expires_at<=${now} then 'expired' when a.starts>${now} then 'upcoming' else 'available' end state
+ ${awardState(now)} state
  from issued_rewards a join members m on m.id=a.member_id join reward_versions v on v.id=a.reward
  left join reward_targets x on x.reward=v.id left join reward_holds h on h.award=a.id and (h.visit_id is not null or h.lease_end>${now})
  where (${who}::text is null or a.member_id=${who})
@@ -208,6 +211,13 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
  where m.id=${who})
  select anniversary::text,exists(select from issued_rewards where member_id=${who} and birthday_year=extract(year from anniversary)) issued
  from dates where anniversary>=${today}::date order by anniversary limit 1`)
+  const now=Date.now()
+  const year=Number(today.slice(0,4))
+  const annual=section==="birthday"?(await tx.execute<{year:number;state:string;labels:Offer["labels"];kind:string;starts:string;expires_at:string;zone:string}>(sql`
+    select a.birthday_year as "year",${awardState(now)} state,v.labels,v.kind,a.starts,a.expires_at,a.zone
+    from issued_rewards a join reward_versions v on v.id=a.reward
+    left join reward_targets x on x.reward=v.id left join reward_holds h on h.award=a.id and (h.visit_id is not null or h.lease_end>${now})
+    where a.member_id=${who} and a.birthday_year between ${year-1} and ${year+1} order by year desc`)).rows:[]
   const corrections =
     section === "birthday"
       ? (
@@ -261,18 +271,23 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
         ).rows
       : []
   const summary=section==="summary"?await customerSummary(tx,who):null
-  return { ...summary,birthday, corrections, card, frequent, mail, visits }
+  return { ...summary,birthday, annual, corrections, card, frequent, mail, visits }
 }
 // Call only after locking the member. Revision orders receipts even when clocks tie.
 // Include consumed and expired gifts, independently of history filters and pagination.
-export async function lastStaffGift(tx: Tx, member: string) {
-  const { rows } = await tx.execute<Pick<Grant, "id" | "created_at" | "labels" | "kind" | "value">>(
-    sql`select a.id,a.created_at,v.labels,v.kind,v.value
+export async function lastStaffGift(tx: Tx, member: string, revision?:string) {
+  const now=Date.now()
+  const { rows } = await tx.execute<Pick<Grant, "id" | "created_at" | "labels" | "kind" | "value" | "expires_at" | "zone" | "minimum" | "maximum" | "extras" | "target_name"> & {revision:string;delivery:string|null;state:string}>(
+    sql`select a.id,a.created_at,v.labels,v.kind,v.value,v.minimum,v.maximum,v.extras,x.name target_name,
+        r.result_revision::text revision,a.zone,a.expires_at,${awardState(now)} state,
+        case when j.failure='interrupted' then 'uncertain' when j.status='queued' and j.attempts>0 then 'retrying' else j.status end delivery
         from issued_rewards a
         join command_receipts r on r.id=a.source and r.operation='club.gift'
           and r.actor_scope='admin:1' and r.resource_id=a.member_id
         join reward_versions v on v.id=a.reward
-        where a.member_id=${member} and a.origin='manual'
+        left join reward_targets x on x.reward=v.id left join reward_holds h on h.award=a.id and (h.visit_id is not null or h.lease_end>${now})
+        left join mail_jobs j on j.id='gift:'||a.id and j.member_id=a.member_id
+        where a.member_id=${member} and a.origin='manual' and (${revision??null}::text is null or r.result_revision::text=${revision??null})
         order by r.result_revision desc limit 1`
   )
   return rows[0] ?? null
@@ -373,8 +388,9 @@ export function readClub(cookie: string | null, b: Input) {
           ? await history(tx, who, field(b.state ?? "", 20, true), offset,b,config.zone)
           : []
     const lastGift = who && section === "gift" ? await lastStaffGift(tx, who) : null
+    const received=lastGift && who && b.receipt ? (b.receipt===lastGift.revision?lastGift:await lastStaffGift(tx,who,field(b.receipt,20))):null
     const { expiresAt } = await authorizeStaff(tx, cookie)
-    return { levelReview,config, program, paused, pending, audience, tiers, offers, usage, policies, people, next, detail, grants, lastGift, expiresAt }
+    return { levelReview,config, program, paused, pending, audience, tiers, offers, usage, policies, people, next, detail, grants, lastGift, received, expiresAt }
   })
 }
 export type ClubData = Awaited<ReturnType<typeof readClub>>
