@@ -17,7 +17,9 @@ import ClubSettings from "./ClubSettings"
 import Campaigns from "./Campaigns"
 import Overview from "./Overview"
 import { Editors } from "./Editors"
-import { Directory, Profile, History } from "./Customers"
+import { History } from "./Customers"
+import { Directory } from "./customers/Directory"
+import { Profile } from "./customers/Profile"
 import s from "./workspace.module.css"
 
 const areas = ["overview", "customers", "loyalty", "rewards", "campaigns", "settings"] as const
@@ -64,8 +66,12 @@ function ClubAdmin() {
   const { uiLanguage, t, saved, reload, dirty: catalogDirty } = useAdmin()
   const w = useMemo(() => dictionary(uiLanguage), [uiLanguage])
   const directory = useRef<Query>({ section: "customers" })
+  const profiles = useRef(new Map<number, Query>())
+  const [returnTo,setReturnTo] = useState<{id:string;scroll:number}>()
+  const request = useRef<AbortController|null>(null)
   const [query, setQuery] = useState<Query>(() => ({ section: currentSection(),program:programKey() }))
   const [data, setData] = useState<ClubData>()
+  const [toolbar, setToolbar] = useState<ClubData>()
   const [message, setMessage] = useState<Word>()
   const [busy, setBusy] = useState(false)
   const dirty = useRef(new Set<HTMLFormElement>())
@@ -94,11 +100,17 @@ function ClubAdmin() {
       if ((changed||dirty.current.size) && !window.confirm(w("discard"))) return false
     }
     // Only public section names enter history. Member details and search stay in memory.
-    const target = areas.find((k) => k === q.section)
-    if (!restoring && target && (target !== selected || (target==="loyalty" && (q.program??"stamps")!==(query.program??"stamps")))) {
+    const target = q.member ? "customers" : areas.find((k) => k === q.section)
+    if (!restoring && target && (target !== selected || (!!q.member !== !!query.member) || (target==="loyalty" && (q.program??"stamps")!==(query.program??"stamps")))) {
+      for(const key of profiles.current.keys()) if(key>position.current) profiles.current.delete(key)
       recordSection(target, position.current + 1,q.program)
       position.current += 1
     }
+    if(q.member) {
+      if(!restoring) profiles.current.set(position.current,q)
+      if(query.section==="customers") setReturnTo({id:q.member,scroll:window.scrollY})
+    } else if(!query.member || target!=="customers") setReturnTo(undefined)
+    request.current?.abort()
     setReview(undefined)
     setDiscard(undefined)
     setChanged(false)
@@ -106,6 +118,7 @@ function ClubAdmin() {
     setCreating(false)
     dirty.current.clear()
     setUnconfirmed(undefined)
+    if(q.section!=="customers") setToolbar(undefined)
     setData(undefined)
     setMessage(undefined)
     if (q.section === "customers") directory.current = q
@@ -116,7 +129,8 @@ function ClubAdmin() {
     if (location.pathname !== "/admin/club") return
     const section = currentSection()
     const destination = sectionPosition()
-    if ((section !== selected || (section==="loyalty"&&programKey()!==(query.program??"stamps"))) && !go({ section,program:programKey() }, false, true)) {
+    const next = section==="customers" ? profiles.current.get(destination)??directory.current : {section,program:programKey()}
+    if ((section !== selected || (section==="customers" && destination!==position.current) || (section==="loyalty"&&programKey()!==(query.program??"stamps"))) && !go(next, false, true)) {
       // popstate already moved the browser. Undo that traversal without truncating Forward.
       const delta = position.current - destination
       if (delta) window.history.go(delta)
@@ -133,6 +147,7 @@ function ClubAdmin() {
   useEffect(() => {
     if (query.section === "overview") return
     const controller = new AbortController()
+    request.current=controller
     let timer: ReturnType<typeof setTimeout>
     fetch("/api/admin/club", {
       method: "POST",
@@ -142,6 +157,7 @@ function ClubAdmin() {
       cache: "no-store",
     })
       .then(async (r) => {
+        if(controller.signal.aborted) return
         if (r.status === 401) {
           expire(true)
           return
@@ -153,6 +169,7 @@ function ClubAdmin() {
           expire(true)
           return
         }
+        if(query.section==="customers") setToolbar({...value,people:[],next:null})
         setData(value)
         timer = setTimeout(() => expire(true), Math.max(0, value.expiresAt - Date.now()))
       })
@@ -164,6 +181,18 @@ function ClubAdmin() {
       clearTimeout(timer)
     }
   }, [query])
+  useEffect(()=>{
+    if(!data) return
+    if(query.member){
+      const heading=document.querySelector<HTMLElement>("[data-profile]")
+      heading?.focus({preventScroll:true})
+      heading?.closest("fieldset")?.scrollIntoView({block:"start",behavior:"instant"})
+    }else if(query.section==="customers"&&returnTo){
+      document.querySelector<HTMLElement>("[data-restore]")?.focus({preventScroll:true})
+      window.scrollTo({top:returnTo.scroll,behavior:"instant"})
+      document.activeElement?.closest("tr")?.scrollIntoView({block:"nearest",behavior:"instant"})
+    }
+  },[data,query,returnTo])
   useEffect(() => {
     function leave(e: BeforeUnloadEvent) {
       if (pending.current || unresolvedRef.current || unconfirmed || changed || dirty.current.size) {
@@ -316,22 +345,6 @@ function ClubAdmin() {
         {w("expiredSession")} <Button onClick={() => location.reload()}>{w("retry")}</Button>
       </div>
     )
-  const links = (keys: Word[], member?: string) => (
-    <nav className={s.links}>
-      {keys.map((k) => (
-        <Button
-          variant="unstyled"
-          key={k}
-          aria-current={(member ? query.section : area) === k ? "page" : undefined}
-          onClick={() =>
-            go(k === "customers" && query.member ? directory.current : { section: k, member })
-          }
-        >
-          {w(k)}
-        </Button>
-      ))}
-    </nav>
-  )
   function navigate(n: number) {
     if (query.section !== "customers") return go({ ...query, page: String(page + n) })
     const previous = query.previous ?? []
@@ -359,6 +372,7 @@ function ClubAdmin() {
           : query.section === "customers"
             ? data?.people
             : undefined
+  const directoryData = query.section === "customers" ? data ?? toolbar : undefined
   return (
     <section className="w-full min-w-0">
       {discard && <Dialog open onOpenChange={open=>{if(!open)setDiscard(undefined)}}>
@@ -405,17 +419,7 @@ function ClubAdmin() {
             )
           })}
         </nav>
-        {query.member && data && (
-          <>
-            <h2>
-              <bdi>{data.people[0].full_name}</bdi>
-            </h2>
-            <p>
-              <bdi>{data.people[0].email}</bdi> · <bdi>{data.people[0].code}</bdi>
-            </p>
-            {links(["summary", "visits", "history", "gift", "birthday", "mail"], query.member)}
-          </>
-        )}
+        {query.member&&!data&&<Button variant="outline" onClick={()=>go(directory.current)}>{w("customers")}</Button>}
         {area === "overview" ? (
           <Overview language={uiLanguage} expire={expire} open={(section) => go({ section })} />
         ) : area === "campaigns" && data ? (
@@ -457,9 +461,10 @@ function ClubAdmin() {
                 )}
               </div>
             )}
-            {!data && !message && <p role="status">{w("loading")}</p>}
-            {data && (
+            {!data && !directoryData && !message && <><p role="status">{w("loading")}</p>{area==="customers"&&<div className="mt-4 h-64 rounded-xl bg-muted motion-safe:animate-pulse" />}</>}
+            {(data || directoryData) && (
               <fieldset
+                className="scroll-mt-24"
                 disabled={busy || !!unconfirmed}
                 onSubmitCapture={(e) => {
                   if ([...dirty.current].some((f) => f !== e.target) && !window.confirm(w("discard"))) {
@@ -472,12 +477,14 @@ function ClubAdmin() {
                   if (form && form.dataset.edit!=="program") dirty.current.add(form)
                 }}
               >
-                {query.section === "customers" && <Directory data={data} {...view} />}
-                {query.member && <Profile data={data} {...view} />}
+                {directoryData && <Directory waiting={!data} failed={!!message} restore={returnTo?.id} data={directoryData} {...view} />}
+                {data && <>
+                {query.member && <Profile back={()=>go(directory.current)} data={data} {...view} />}
                 {query.section === "history" && (query.member ? <History data={data} {...view} /> : <Issuance data={data} {...view} />)}
                 <Editors data={data} {...view} />
-                {list && (page > 0 || list.length > 20 || data.next) && (
+                {list && list.length > 0 && (page > 0 || list.length > 20 || data.next) && (
                   <div className={s.actions}>
+                    <span dir="ltr">{page * 20 + 1}–{page * 20 + Math.min(list.length,20)}</span>
                     {[-1, 1].map((n) => (
                       <Button
                         key={n}
@@ -490,6 +497,7 @@ function ClubAdmin() {
                     ))}
                   </div>
                 )}
+                </>}
               </fieldset>
             )}
           </>
