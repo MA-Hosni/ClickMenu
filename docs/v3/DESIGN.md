@@ -165,3 +165,7 @@ Design references and decisions
 - [HubSpot activities](https://knowledge.hubspot.com/records/manually-log-activities-on-records) and [Vercel navigation](https://vercel.com/changelog/dashboard-navigation-redesign-rollout) informed scoped histories and predictable return navigation. These were public references only.
 
 The first review exposed stacked copy icons, tall narrow controls and excess spacing. The next review prioritized available benefits on phones, kept the search field alive during reads and exposed separate payment totals. Mixed-direction search needed physical space for the clear button even when the typed script opposes the page direction.
+
+### UX-03C1 corrective review
+
+An unsent draft survives pending reads and filter changes. Selecting Customers from the directory resets the field even when only a draft exists. The explicit clear action keeps filters. On returning from a profile the submitted search is restored. In an empty later page, the shared pager announces the empty state, omits the numeric range, keeps Previous available and disables Next. This applies both to directory cursors and to member purchases, email, rewards and the library issuance log. First-page empty messages remain specific to each view.

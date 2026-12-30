@@ -425,4 +425,54 @@ export async function checkAdministration(query, cookie) {
   console.log("PASS CRM, frozen terms, replay, audit and publication race")
   const { publicationMail } = await import("./level-mail.mjs")
   await publicationMail(query, read, save, key)
+  await checkIssuedVersion({ query, read, save, voucher, withDatabaseTransaction })
+}
+async function checkIssuedVersion({ query, read, save, voucher, withDatabaseTransaction }) {
+  const { wallet } = load("../../features/loyalty/wallet.ts")
+  const { rewardQuote } = load("../../features/loyalty/quote.ts")
+  const member = "crm9997"
+  const latest = async () => (await read("rewards")).offers.find(o => o.labels.en === "Original terms")
+  const names = { en: "Original terms", fr: "Conditions initiales", ar: "الشروط الأصلية" }
+  const first = await save("reward", (await read("rewards")).config.revision, {
+    ...voucher, names, minimum: "12", value: "5",
+  })
+  const version = await latest()
+  await save("gift", first.revision, { member, memberRevision: "1", reward: version.id })
+  const second = await save("reward", first.revision, {
+    ...voucher, names, definition: version.definition, minimum: "30", value: "8",
+  })
+  const revised = await latest()
+  assert.notEqual(version.id, revised.id)
+  await save("gift", second.revision, { member: "crm9998", memberRevision: "1", reward: revised.id })
+  const awards = id => withDatabaseTransaction(tx => wallet(tx, id))
+  const [original] = await awards(member)
+  const [current] = await awards("crm9998")
+  assert.deepEqual([original.state, original.value, original.min], ["available", 5000, 12000])
+  assert.deepEqual([current.state, current.value, current.min], ["available", 8000, 30000])
+  const cart = [{ id: "line", quantity: 1, unit: 23200, extras: 0 }]
+  assert.equal(rewardQuote(cart, original).discount, 5000)
+  assert.equal(rewardQuote(cart, current), null)
+  const directory = async () => (await read("customers", { q: "crm+9997@", available: true })).people
+  const history = async () => (await read("history", { member })).grants.find(g => g.id === original.id)
+  assert.deepEqual((await directory()).map(p => p.id), [member])
+  const summary = await read("summary", { member })
+  assert.equal(summary.grants[0].id, original.id)
+  assert.equal((await history()).minimum, "12000")
+  await save("availability", second.revision, { definition: version.definition, enabled: false })
+  assert.equal((await history()).state, "available")
+  await query(`insert into reward_holds(award,member_id,token,draft,created_at,lease_end)
+    values ($1,$2,'crm-version-hold','{}',$3,$4)`, [original.id, member, Date.now(), Date.now()+60000])
+  assert.equal((await history()).state, "held")
+  assert.deepEqual(await directory(), [])
+  assert.equal((await read("summary", { member })).grants.length, 0)
+  await query("delete from reward_holds where award=$1", [original.id])
+  await query(sale("original-terms", 23200, new Date().toISOString(), {
+    member, award: original.id, discount: 5000,
+  }))
+  const visit = (await read("visits", { member })).detail.visits[0]
+  assert.deepEqual([visit.discount, visit.tender], ["5000", "18200"])
+  assert.equal((await history()).state, "spent")
+  assert.equal((await awards(member))[0].state, "spent")
+  assert.deepEqual(await directory(), [])
+  console.log("PASS CRM original voucher after revision, withdrawal, reservation, wallet quote and redemption")
 }
