@@ -27,15 +27,16 @@ export function Directory({
   data,
   query,
   go,
+  text,
+  setText,
   restore,
   waiting,
   failed,
-}: { restore?: string; waiting: boolean; failed: boolean } & View) {
+}: { text: string; setText: (text: string) => void; restore?: string; waiting: boolean; failed: boolean } & View) {
   const { w, l, tier, money } = useDisplay(data),
     t = customerText(l)
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
-  const [text, setText] = useState(query.q ?? "")
   const val = (key: string) => String(query[key] ?? "")
   const active = filters.filter((k) => query[k] !== false && val(k) !== "")
   const apply = (patch: Record<string, unknown>) =>
@@ -68,11 +69,17 @@ export function Directory({
         <h2>{w("customers")}</h2>
         <span>{Number(data.config.total).toLocaleString(l)}</span>
       </div>
+      <span role="status" className="sr-only">
+        {!waiting && data.people.length > 0 && !hasPage && !data.next
+          ? w("customers") + " · " + data.people.length.toLocaleString(l)
+          : ""}
+      </span>
       <div className={s.toolbar}>
         <form
           role="search"
           onSubmit={(e) => {
             e.preventDefault()
+            setText(text.trim())
             apply({ q: text.trim() })
           }}
         >
@@ -330,7 +337,7 @@ export function Directory({
           </tbody>
         </table>
       ) : (
-        <div className={s.empty}>
+        hasPage ? null : <div role="status" className={s.empty}>
           <Users size={28} />
           <p>
             {!Number(data.config.total)
@@ -344,18 +351,14 @@ export function Directory({
             onClick={() =>
               !Number(data.config.total)
                 ? go({ section: "settings" })
-                : hasPage
-                  ? apply({})
-                  : query.q
+                : query.q
                     ? (setText(""), apply({ q: "" }))
                     : reset()
             }
           >
             {!Number(data.config.total)
               ? w("settings")
-              : hasPage
-                ? t("firstPage")
-                : query.q
+              : query.q
                   ? t("clearSearch")
                   : w("clear")}
           </Button>

@@ -68,7 +68,7 @@ export function History({ data, query, go, save }: View) {
           </select>
         </label>
       </div>
-      {!data.grants.length && <p>{w("empty")}</p>}
+      {!Number(query.page) && !data.grants.length && <p>{w("empty")}</p>}
       {data.grants.slice(0, 20).map((g) => (
         <article className={c.grant} key={g.id}>
           <div>

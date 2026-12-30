@@ -71,6 +71,7 @@ const words = {
   all: ["All", "Tous", "الكل"],
   next: ["Next", "Suivant", "التالي"],
   previous: ["Previous", "Précédent", "السابق"],
+  emptyPage: ["No more results on this page.", "Il n’y a plus de résultats sur cette page.", "لا توجد نتائج أخرى في هذه الصفحة."],
   empty: ["No results", "Aucun résultat", "لا توجد نتائج"],
   summary: ["Summary", "Résumé", "الملخص"],
   visits: ["Visits", "Visites", "الزيارات"],

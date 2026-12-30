@@ -380,7 +380,7 @@ export function Profile({
       )}
       {query.section === "visits" && d && (
         <div className={s.list}>
-          {!d.visits.length && <p>{w("empty")}</p>}
+          {!Number(query.page) && !d.visits.length && <p>{w("empty")}</p>}
           {d.visits.slice(0, 20).map((v) => (
             <details key={v.visit_id}>
               <summary>
@@ -435,7 +435,7 @@ export function Profile({
       )}
       {query.section === "mail" && d && (
         <div className={s.list}>
-          {!d.mail.length && <p>{t("noMail")}</p>}
+          {!Number(query.page) && !d.mail.length && <p>{t("noMail")}</p>}
           {d.mail.slice(0, 20).map((m, i) => (
             <div key={i} className={s.entry}>
               <strong>

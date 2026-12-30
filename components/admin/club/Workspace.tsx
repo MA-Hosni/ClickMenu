@@ -65,6 +65,7 @@ export default function Workspace() {
 function ClubAdmin() {
   const { uiLanguage, t, saved, reload, dirty: catalogDirty } = useAdmin()
   const w = useMemo(() => dictionary(uiLanguage), [uiLanguage])
+  const [searchDraft, setSearchDraft] = useState("")
   const directory = useRef<Query>({ section: "customers" })
   const profiles = useRef(new Map<number, Query>())
   const [returnTo,setReturnTo] = useState<{id:string;scroll:number}>()
@@ -121,7 +122,11 @@ function ClubAdmin() {
     if(q.section!=="customers") setToolbar(undefined)
     setData(undefined)
     setMessage(undefined)
-    if (q.section === "customers") directory.current = q
+    if (q.section === "customers") {
+      // Returning from a profile restores the submitted search, never a pending edit.
+      if (query.section !== "customers") setSearchDraft(q.q ?? "")
+      directory.current = q
+    } else setSearchDraft("")
     setQuery({ ...q })
     return true
   }
@@ -409,9 +414,11 @@ function ClubAdmin() {
                 key={k}
                 variant="unstyled"
                 aria-current={selected === k ? "page" : undefined}
-                onClick={() =>
-                  go(k === "customers" && query.member ? directory.current : { section: k })
-                }
+                onClick={() => {
+                  const reset = k === "customers" && query.section === "customers"
+                  if (go(k === "customers" && query.member ? directory.current : { section: k }) && reset)
+                    setSearchDraft("")
+                }}
               >
                 <Icon size={17} aria-hidden />
                 {w(k)}
@@ -477,19 +484,23 @@ function ClubAdmin() {
                   if (form && form.dataset.edit!=="program") dirty.current.add(form)
                 }}
               >
-                {directoryData && <Directory waiting={!data} failed={!!message} restore={returnTo?.id} data={directoryData} {...view} />}
+                {directoryData && <Directory text={searchDraft} setText={setSearchDraft} waiting={!data} failed={!!message} restore={returnTo?.id} data={directoryData} {...view} />}
                 {data && <>
                 {query.member && <Profile back={()=>go(directory.current)} data={data} {...view} />}
                 {query.section === "history" && (query.member ? <History data={data} {...view} /> : <Issuance data={data} {...view} />)}
                 <Editors data={data} {...view} />
-                {list && list.length > 0 && (page > 0 || list.length > 20 || data.next) && (
+                {list && (page > 0 || list.length > 20 || data.next) && (
                   <div className={s.actions}>
-                    <span dir="ltr">{page * 20 + 1}–{page * 20 + Math.min(list.length,20)}</span>
+                    {list.length > 0 ? (
+                      <span dir="ltr" role="status">{page * 20 + 1}–{page * 20 + Math.min(list.length,20)}</span>
+                    ) : (
+                      <span role="status">{w("emptyPage")}</span>
+                    )}
                     {[-1, 1].map((n) => (
                       <Button
                         key={n}
                         variant="outline"
-                        disabled={n < 0 ? !page : list.length <= 20 && !data.next}
+                        disabled={n < 0 ? !page : !list.length || (list.length <= 20 && !data.next)}
                         onClick={() => navigate(n)}
                       >
                         {w(n < 0 ? "previous" : "next")}
