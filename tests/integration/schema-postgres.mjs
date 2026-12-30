@@ -126,6 +126,10 @@ async function rehearse(database) {
     } else if (database === "first_run") {
       cli(database);
       cli(database);
+      const original = await scalar("select pg_get_functiondef('level_schedule_changed(text,jsonb)'::regprocedure) as value")
+      await query("create or replace function level_schedule_changed(previous text,proposed jsonb) returns boolean language sql stable as 'select false'")
+      assert.throws(() => cli(database), /target refused/)
+      await query(original)
       await query("ALTER TABLE table_visits DISABLE TRIGGER opening_policy");
       assert.throws(() => cli(database), /target refused/);
       await query("ALTER TABLE table_visits ENABLE TRIGGER opening_policy");

@@ -401,4 +401,6 @@ export async function checkAdministration(query, cookie) {
   console.log("PASS withdrawn references, reactivation, retained version, stale publication, retired dish and category, no reward")
   console.log("PASS authoritative impact drift, future crossing, frozen grant threshold, publication replay")
   console.log("PASS CRM, frozen terms, replay, audit and publication race")
+  const { publicationMail } = await import("./level-mail.mjs")
+  await publicationMail(query, read, save, key)
 }
