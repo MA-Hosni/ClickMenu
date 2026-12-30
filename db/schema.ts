@@ -924,8 +924,9 @@ export const tierVersions = pgTable("tier_versions", {
   id: required("id").primaryKey(), policy: policy(),
   rank: integer("rank").notNull(), threshold: amount("threshold"), bps: integer("bps").notNull(),
   presentation: jsonb("presentation"),
+  level: required("level"), archived:boolean("archived").notNull().default(false),
 }, t => [
-  unique().on(t.policy, t.rank), unique().on(t.policy, t.threshold),
+  unique().on(t.policy, t.rank), unique().on(t.policy,t.level), uniqueIndex("active_level_threshold").on(t.policy,t.threshold).where(sql`not archived`),
   rule("tier_terms", "threshold>=0 AND rank>=0 AND (rank=0)=(threshold=0) AND bps BETWEEN 0 AND 10000"),
 ]);
 
@@ -949,6 +950,7 @@ export const visitSettlements = pgTable("visit_settlements", {
   kind: required("kind"), createdAt: amount("created_at"),
   zone: required("zone"), localDate: date("local_date").notNull(),
   policy: policy(), tier: text("tier").references(() => tierVersions.id),
+  rateSource: text("rate_source").references(() => tierVersions.id),
   award: text("award"), tender: amount("tender"), unresolved: amount("unresolved"), ...totals(),
 }, t => [
   foreignKey({ columns: [t.visitId,t.memberId], foreignColumns: [visitMembers.visitId,visitMembers.memberId] }),
@@ -991,6 +993,11 @@ export const tierEvents = pgTable("tier_events", {
   ...record(), memberId: recipient(), entry: required("entry").references(() => loyaltyEntries.id),
   tier: required("tier").references(() => tierVersions.id), revoked: text("revoked").unique(),
 }, t => [unique().on(t.entry,t.tier), index("member_rank").on(t.memberId)]);
+
+export const levelGrants = pgTable("level_grants", {
+  ...record(), memberId:recipient(), source:required("source").references(()=>tierVersions.id),
+  qualification:text("qualification").references(()=>tierEvents.id)
+},t=>[index("level_grants_member").on(t.memberId)]);
 
 export const issuedRewards = pgTable("issued_rewards", {
   ...record(), memberId: recipient(), visitId: text("visit_id").unique().references(() => visitSettlements.visitId),
