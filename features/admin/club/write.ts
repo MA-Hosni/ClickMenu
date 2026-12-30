@@ -1,4 +1,5 @@
 import "server-only"
+import { publishPoints,pendingCards,pausedStampTerms } from "./program"
 import { randomUUID } from "node:crypto"
 import { sql, eq } from "drizzle-orm"
 import {
@@ -33,7 +34,7 @@ function target(menu: Catalog, kind: string, id: string) {
   if (!menu?.items.some((i) => i.available && (kind === "dish" ? i.id === id : i.category === id)))
     stale()
 }
-async function selected(tx: Tx, id: unknown, menu: Catalog) {
+async function selected(tx: Tx, id: unknown, menu: Catalog, retained = false) {
   const {
     rows: [v],
   } = await tx.execute<{
@@ -42,9 +43,10 @@ async function selected(tx: Tx, id: unknown, menu: Catalog) {
   }>(sql`select v.kind,v.target from reward_versions v
  join reward_definitions d on d.id=v.definition and d.enabled left join reward_targets x on x.reward=v.id
  where v.id=${field(id)} and (v.target is null or x.retired=false)
- and not exists(select from reward_versions z where z.definition=v.definition and z.version>v.version)`)
+ and (${retained} or not exists(select from reward_versions z where z.definition=v.definition and z.version>v.version))`)
   if (!v) stale()
   if (v.target) target(menu, v.kind, v.target)
+  if (v.kind==="choice"&&!menu?.items.some(i=>i.available)) stale()
   return id as string
 }
 async function reward(tx: Tx, b: Input, menu: Catalog) {
@@ -98,10 +100,15 @@ async function publish(tx: Tx, b: Input, current: string, menu: Catalog) {
   const policy = randomUUID()
   if (b.action === "stamps") {
     if (typeof b.enabled !== "boolean") invalid()
+    if(b.enabled && b.reward){
+      const pending=await pendingCards(tx)
+      if((pending.count||b.pending!==undefined)&&pending.token!==b.pending)stale()
+    }
+    const retained = b.enabled && !old.goal ? (await pausedStampTerms(tx))?.reward : old.reward
     const terms = b.enabled
       ? {
           goal: positive(b.goal),
-          reward: b.reward === "" ? null : await selected(tx, b.reward, menu),
+          reward: b.reward === "" ? null : await selected(tx, b.reward, menu, b.reward === retained),
           minimum: amount(b.minimum),
           daily: positive(b.daily),
         }
@@ -188,6 +195,7 @@ export function change(cookie: string | null, key: string | null, b: Input) {
       "reward",
       "availability",
       "stamps",
+      "points",
       "tiers",
       "birthday",
       "override",
@@ -273,6 +281,7 @@ export function change(cookie: string | null, key: string | null, b: Input) {
         )
       } else {
         if (action === "reward" || action === "availability") resourceId = await reward(tx, b, menu)
+        else if(action==="points") clubChange=await publishPoints(tx,b,revision,zone,(id,retained)=>selected(tx,id,menu,retained))
         else if (action === "birthday") clubChange = await birthday(tx, b, null, menu)
         else if (action === "brand") brand = field(b.brand, 64, true) || null
         else resourceId = policy = await publish(tx, b, policy, menu)

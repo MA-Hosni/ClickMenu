@@ -1163,6 +1163,7 @@
   margin: 3rem 0.5rem 0;
   font-size: 0.8rem;
 }
+.milestones { grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr));row-gap:2rem;overflow-wrap:anywhere }
 .milestones div {
   position: relative;
   padding: 1.3rem 0.25rem 0 0;

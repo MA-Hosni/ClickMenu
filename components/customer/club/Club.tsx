@@ -12,7 +12,7 @@ import RestaurantBrand from "../restaurant/RestaurantBrand"
 import { useDeadline } from "./useDeadline"
 import Auth, { type Draft } from "./Auth"
 import Levels, { stampHeadline } from "./Levels"
-import { benefits } from "@/features/storefront/i18n/benefits"
+import { benefits,publishedCopy,rewardLabel,formatPercent,validity } from "@/features/storefront/i18n/benefits"
 import type { PublicProgram } from "@/features/loyalty/public-program"
 import Deck from "./Card"
 import { AccountPanel } from "./AccountPanel"
@@ -69,6 +69,8 @@ function Portal({
   busy: boolean
 }) {
   const t = club[language]
+  const upcoming = profile.progress?.upcoming
+  const recovery = profile.progress?.reactivation
   const [feedback, setFeedback] = useState<"copied" | "manual" | null>(null)
   const cashier = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -134,8 +136,16 @@ function Portal({
         { kind:"lifetime", title:t.tiers, rows:[
           {id:"rank", label:t.member, value:tier},
           ...(progress.points === undefined ? [] : [{id:"points", label:benefits[language].points, value:progress.points}]),
+          ...(progress.points !== undefined && recovery ? [{
+            id: "reactivation",
+            label: rewardLabel(language, recovery.kind, recovery.value, recovery.maximum, recovery.item?.[language]),
+            value: benefits[language].reactivate(recovery.threshold - progress.points),
+          }] : []),
+          ...(progress.points === undefined || (!upcoming && recovery) ? [] : [upcoming
+            ? {id:"milestone",label:rewardLabel(language, upcoming.kind, upcoming.value, upcoming.maximum, upcoming.item?.[language]),value:(upcoming.threshold-progress.points)+" "+benefits[language].points}
+            : {id:"milestone", label:benefits[language].points, value:{en:"No further rewards to unlock right now",fr:"Aucune autre récompense à débloquer pour le moment",ar:"لا توجد مكافآت إضافية لفتحها حاليًا"}[language]}]),
           ...(progress.presentation?.benefits[language]?[{id:"benefit",label:t.tiers,value:progress.presentation.benefits[language]}]:[]),
-          {id:"discount", label:t.rate, value:<bdi>{progress.bps/100}%</bdi>},
+          {id:"discount", label:t.rate, value:<bdi>{formatPercent(progress.bps,language)}</bdi>},
           {id:"earned", label:t.earned, value:<bdi>{formatTndPrice(progress.spend,language)}</bdi>},
           ...(progress.next === null ? [] : [{id:"next", label:t.nextTier, value:<bdi>{formatTndPrice(progress.next,language)}</bdi>}]),
         ]},
@@ -189,7 +199,7 @@ export default function Club({
 }) {
   const [language, choose] = useLocale("storefront")
   const t = club[language]
-  const b = benefits[language]
+  const b = publishedCopy(language,program?.points)
   const stamps = program?.stamps
   const [session, setSession] = useState<(ClubSession & { alarm: number }) | null | undefined>(checkSession ? undefined : null)
   const member = session && session.member
@@ -203,7 +213,7 @@ export default function Club({
   const expected = useRef<string | null>(null)
   const expireDraft = useCallback(() => {
     setDraft((previous) => ({ ...previous, current: undefined }))
-  }, [])
+  }, [setDraft])
   useDeadline(draft.current?.expires ?? 0, expireDraft)
   const [busy, setBusy] = useState(false)
   const [mode, setMode] = useState<"register" | "login" | null>(null)
@@ -290,7 +300,7 @@ export default function Club({
       }
       return true
     },
-    [closeAuth, conceal]
+    [closeAuth, conceal,setDraft]
   )
   const sync = useCallback(() => {
     setSession((current) => (current === null ? null : undefined))
@@ -493,15 +503,16 @@ export default function Club({
                         <p>{a}</p>
                       </details>
                     ))}
-                    <details>
+                    {!!b.steps.length&&<details>
                       <summary>{b.question}</summary>
                       <p>{b.answer}</p>
-                    </details>
+                      {b.steps.map(s=><p key={s.threshold}>{s.threshold} · {s.details}</p>)}
+                    </details>}
                     {stamps && (
                       <>
                         <details>
                           <summary>{b.stampQuestion}</summary>
-                          <p>{b.rule(formatMinorUnits(stamps.minimum, language), stamps.daily)}</p>
+                          <p>{b.rule(stamps.minimum===1?"":formatMinorUnits(stamps.minimum, language), stamps.daily)}</p>
                         </details>
                         <details id="stamp-terms">
                           <summary>{b.prizeQuestion}</summary>
@@ -523,7 +534,7 @@ export default function Club({
                             !stamps.extras && <p>{b.excludes}</p>}
                           {stamps.days && (
                             <p>
-                              {b.days} · {stamps.days}
+                              {validity(stamps.days,language)}
                             </p>
                           )}
                         </details>
@@ -551,7 +562,7 @@ export default function Club({
           </div>
         )}
         {mode && member === null && (
-          <Auth
+          <Auth bonus={program?.points?.welcome?b.bonus:undefined}
             key={mode}
             language={language}
             initial={mode}

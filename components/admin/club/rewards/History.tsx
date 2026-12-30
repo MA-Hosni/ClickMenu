@@ -1,3 +1,4 @@
+import { formatPercent } from "@/features/storefront/i18n/benefits"
 import { Button } from "@/components/ui/button"
 import { rewardText } from "@/features/admin/i18n/reward-library"
 import type { Word } from "@/features/admin/i18n/administration"
@@ -117,7 +118,7 @@ export function Issuance({ data, go, query }: View) {
                     {g.kind === "fixed" ? (
                       money(g.value)
                     ) : g.value ? (
-                      Number(g.value) / 100 + "%"
+                      formatPercent(Number(g.value), l)
                     ) : (
                       <>
                         {g.target_name?.[l]} {w(g.extras ? "extras" : "base")}

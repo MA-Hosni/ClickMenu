@@ -306,5 +306,98 @@ export async function checkAdministration(query, cookie) {
     [{ expires_at: original.expires_at }]
   )
   assert.equal((await read("summary", { member })).people[0].spend, "4000")
+  const prior = await read("loyalty")
+  const step = {id:"new:"+crypto.randomUUID(),active:true,threshold:350,reward:"exchange"}
+  const futureStep = {...step,id:"new:"+crypto.randomUUID(),threshold:355}
+  const program={...prior.program,steps:[...prior.program.steps,step,futureStep]}
+  const preview=async()=> (await read("loyalty",{preview:program})).audience
+  const firstPreview=await preview()
+  await query(sale("qualification",22000,"2027-02-02",{member:"crm2"}))
+  const impact=await preview()
+  assert.equal(impact.length,2)
+  assert.equal(impact.find(x=>x.id===step.id).count,firstPreview.find(x=>x.id===step.id).count+1)
+  const choices={[step.id]:"include",[futureStep.id]:"future"}
+  const payload={program,impact,choices}
+  const rev=prior.config.revision
+  await assert.rejects(save("points",rev,{...payload,impact:firstPreview}),{status:409})
+  await assert.rejects(save("points",rev,{...payload,choices:{}}),{status:400})
+  await assert.rejects(save("points",rev,{...payload,program:{...program,steps:[...program.steps,futureStep]}}),{status:400})
+  const publishKey=key()
+  const saved=await save("points",rev,payload,publishKey)
+  assert.deepEqual(await save("points",rev,payload,publishKey),saved)
+  const grants=async()=> (await query("select source,expires_at,live_award(id) state from issued_rewards where member_id='crm2' and origin='points' order by source")).rows
+  const awarded=await grants()
+  assert.equal(awarded.length,1)
+  assert.equal(awarded[0].source,step.id)
+  await query(sale("higher",1000,"2027-02-03",{member:"crm2"}))
+  assert.deepEqual(await grants(),awarded)
+  const edited={...program,steps:program.steps.map(s=>s.id===step.id?{...s,threshold:900}:s)}
+  await save("points",saved.revision,{program:edited,impact:[],choices:{}})
+  assert.deepEqual(await grants(),awarded)
+  await query(`insert into payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
+    select id,id,created_at+1,device_id,'undo-qualified',amount_millimes,'fixture' from payments where id='qualification'`)
+  assert.equal((await grants())[0].state,"void")
+  await query(sale("requalified",22000,"2027-02-04",{member:"crm2"}))
+  assert.equal((await grants()).length,2)
+  assert.deepEqual((await grants()).find(g=>g.source===step.id),awarded[0])
+  const update = async (patch) => {
+    const {program,config}=await read("loyalty")
+    return save("points",config.revision,{program:{...program,...patch},impact:[],choices:{}})
+  }
+  await query("update reward_definitions set enabled=false where id='exchange'")
+  await update({welcome:270})
+  await update({rate:6})
+  await assert.rejects(update({steps:edited.steps.map(s=>s.id===step.id?{...s,threshold:901}:s)}),{status:409})
+  await update({active:false})
+  await assert.rejects(update({active:true}),{status:409})
+  await query("update reward_definitions set enabled=true where id='exchange'")
+  await update({active:true})
+  const stamps = async (id) => {
+    const {config,pending}=await read("loyalty")
+    return save("stamps",config.revision,id?{...stamp("8"),reward:id,pending:pending.token}:{enabled:false})
+  }
+  await stamps("exchange")
+  await stamps()
+  await query("insert into reward_versions(id,definition,version,kind,value,days) values ('exchange2','exchange',2,'fixed',3000,30)")
+  assert.equal((await read("loyalty")).paused.reward,"exchange")
+  await stamps("exchange")
+  await stamps()
+  await stamps("exchange2")
+  await stamps()
+  await assert.rejects(stamps("exchange"),{status:409})
+  await query("update reward_definitions set enabled=false where id='exchange'")
+  await assert.rejects(stamps("exchange2"),{status:409})
+  // Restoring a catalog ID cannot revive a retired immutable target.
+  for (const kind of ["dish","category"]) {
+    const id = "paused-" + kind
+    const payload = JSON.stringify({
+      items: [{ id, category:id, name:names, available:true }],
+      categories: [{id, name:names}],
+    })
+    const catalogFixture = value => query("update restaurant_catalogs set payload=$1 where id=1",[value])
+    await catalogFixture(payload)
+    await query("insert into reward_definitions values($1,true)",[id])
+    await query("insert into reward_versions(id,definition,version,kind,target,days) values($1,$1,1,$2,$1,30)",[id,kind])
+    await stamps(id)
+    const current = await read("loyalty")
+    await assert.rejects(save("stamps",current.config.revision,{enabled:false,catalog:catalog+1}),{status:409})
+    await stamps()
+    await assert.rejects(save("stamps",current.config.revision,{enabled:false}),{status:409})
+    await catalogFixture('{"items":[],"categories":[]}')
+    await catalogFixture(payload)
+    assert.equal((await read("loyalty")).paused.reward,id)
+    await assert.rejects(stamps(id),{status:409})
+  }
+  const blank = async () => {
+    const {config}=await read("loyalty")
+    await save("stamps",config.revision,{...stamp("8"),reward:""})
+  }
+  await blank()
+  await stamps()
+  assert.equal((await read("loyalty")).paused.reward,null)
+  await blank()
+  assert.deepEqual((await grants()).find(g=>g.source===step.id),awarded[0])
+  console.log("PASS withdrawn references, reactivation, retained version, stale publication, retired dish and category, no reward")
+  console.log("PASS authoritative impact drift, future crossing, frozen grant threshold, publication replay")
   console.log("PASS CRM, frozen terms, replay, audit and publication race")
 }

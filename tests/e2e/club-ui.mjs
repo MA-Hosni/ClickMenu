@@ -161,7 +161,8 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   for (const lang of languages) {
     await landing.locator("header select").selectOption(lang)
     if (lang === "fr") {
-      await expect(landing.locator("main")).toContainText("0,001 TND")
+      await expect(landing.locator("main")).toContainText("Un tampon par addition admissible positive. Limite par jour — 1.")
+      await expect(landing.locator("main")).not.toContainText("0,001 TND")
       await expect(landing.locator("main")).toContainText("150 TND")
       await expect(landing.locator("main")).toContainText("L’annulation d’un paiement")
     }

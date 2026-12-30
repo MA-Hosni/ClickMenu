@@ -206,7 +206,7 @@ try {
   const directory = path.join(projectRoot, "drizzle");
   for (const name of readdirSync(directory).sort()) {
     const sql = readFileSync(path.join(directory, name, "migration.sql"), "utf8");
-    assertCommand(psql(sql), `Executing migration ${name}`);
+    assertCommand(psql(`BEGIN;\n${sql}\nCOMMIT;`), `Executing migration ${name}`);
   }
   assertCommand(psql(`
     INSERT INTO restaurant_tables (id, label, qr_token_hash, created_at, updated_at)

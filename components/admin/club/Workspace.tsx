@@ -1,6 +1,7 @@
 "use client"
 import { Award, Gift, LayoutDashboard, Megaphone, Settings2, Users } from "lucide-react"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+import { validateProgram } from "@/features/loyalty/program"
 import { useAdmin } from "@/features/admin/AdminProvider"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
 import { createDineInIdempotencyKey } from "@/features/storefront/dine-in-order"
@@ -9,6 +10,7 @@ import type { ClubData } from "@/features/admin/club/read"
 import type { Query } from "./view"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import {programText} from "@/features/admin/i18n/program"
 import { rewardText } from "@/features/admin/i18n/reward-library"
 import { Issuance } from "./rewards/History"
 import ClubSettings from "./ClubSettings"
@@ -43,9 +45,15 @@ function sectionPosition(): number {
   return Number.isSafeInteger(index) ? index : 0
 }
 
-function recordSection(section: Area, index: number) {
+function programKey(){
+  const p=typeof location==="undefined"?null:new URLSearchParams(location.search).get("program")
+  return p==="points"||p==="levels"?p:"stamps"
+}
+function recordSection(section: Area, index: number,program:unknown) {
   const url = new URL(window.location.href)
   url.searchParams.set("section", section)
+  if(section==="loyalty")url.searchParams.set("program",String(program??"stamps"))
+  else url.searchParams.delete("program")
   window.history.pushState({ clubPosition: index }, "", url)
 }
 export default function Workspace() {
@@ -56,7 +64,7 @@ function ClubAdmin() {
   const { uiLanguage, t, saved, reload, dirty: catalogDirty } = useAdmin()
   const w = useMemo(() => dictionary(uiLanguage), [uiLanguage])
   const directory = useRef<Query>({ section: "customers" })
-  const [query, setQuery] = useState<Query>(() => ({ section: currentSection() }))
+  const [query, setQuery] = useState<Query>(() => ({ section: currentSection(),program:programKey() }))
   const [data, setData] = useState<ClubData>()
   const [message, setMessage] = useState<Word>()
   const [busy, setBusy] = useState(false)
@@ -65,25 +73,37 @@ function ClubAdmin() {
   const [discard,setDiscard] = useState<{leave:()=>void}>()
   const [review,setReview] = useState<{body:string; summary:string}>()
   const position = useRef(0)
+  const [refreshRevision, setRefreshRevision] = useState<string>()
+  const refreshController = useRef<AbortController | null>(null)
+  useEffect(() => () => refreshController.current?.abort(), [])
   const pending = useRef(false)
   const unresolvedRef = useRef(false)
   const [expired, expire] = useState(false)
   const area = query.member ? "customers" : query.section === "history" ? "rewards" : query.section
+  const [creating,setCreating]=useState(false)
+  const [changed,setChanged]=useState(false)
   const page = Number(query.page ?? 0)
   const selected = areas.find((k) => k === area) ?? "settings"
   function go(q: Query, force = false, restoring = false) {
     if (!force) {
       if (pending.current || unresolvedRef.current || unconfirmed) return false
-      if (dirty.current.size && !window.confirm(w("discard"))) return false
+      if(changed&&!restoring){
+        setDiscard({leave:()=>go(q,true)})
+        return false
+      }
+      if ((changed||dirty.current.size) && !window.confirm(w("discard"))) return false
     }
     // Only public section names enter history. Member details and search stay in memory.
     const target = areas.find((k) => k === q.section)
-    if (!restoring && target && target !== selected) {
-      recordSection(target, position.current + 1)
+    if (!restoring && target && (target !== selected || (target==="loyalty" && (q.program??"stamps")!==(query.program??"stamps")))) {
+      recordSection(target, position.current + 1,q.program)
       position.current += 1
     }
     setReview(undefined)
     setDiscard(undefined)
+    setChanged(false)
+    setRefreshRevision(undefined)
+    setCreating(false)
     dirty.current.clear()
     setUnconfirmed(undefined)
     setData(undefined)
@@ -96,7 +116,7 @@ function ClubAdmin() {
     if (location.pathname !== "/admin/club") return
     const section = currentSection()
     const destination = sectionPosition()
-    if (section !== selected && !go({ section }, false, true)) {
+    if ((section !== selected || (section==="loyalty"&&programKey()!==(query.program??"stamps"))) && !go({ section,program:programKey() }, false, true)) {
       // popstate already moved the browser. Undo that traversal without truncating Forward.
       const delta = position.current - destination
       if (delta) window.history.go(delta)
@@ -146,7 +166,7 @@ function ClubAdmin() {
   }, [query])
   useEffect(() => {
     function leave(e: BeforeUnloadEvent) {
-      if (pending.current || unresolvedRef.current || unconfirmed || dirty.current.size) {
+      if (pending.current || unresolvedRef.current || unconfirmed || changed || dirty.current.size) {
         e.preventDefault()
         e.returnValue = true
       }
@@ -157,7 +177,7 @@ function ClubAdmin() {
         pending.current ||
         unresolvedRef.current ||
         unconfirmed ||
-        (dirty.current.size && !window.confirm(w("discard")))
+        ((changed||dirty.current.size) && !window.confirm(w("discard")))
       ) {
         e.preventDefault()
         e.stopPropagation()
@@ -169,15 +189,15 @@ function ClubAdmin() {
       window.removeEventListener("beforeunload", leave)
       document.removeEventListener("click", click, true)
     }
-  }, [w, unconfirmed])
+  }, [w, unconfirmed,changed])
   async function save(input: Record<string, unknown>, summary?: string) {
     const consequential = input.action === "availability" || (input.action === "reward" && !!input.definition)
     if (
       !data ||
       pending.current ||
-      unconfirmed ||
+      unconfirmed || refreshRevision ||
       (input.action === "availability" && dirty.current.size && !window.confirm(w("discard"))) ||
-      (!consequential && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
+      (!consequential && input.action !== "stamps" && input.action !== "points" && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
     )
       return
     const body = JSON.stringify({
@@ -198,11 +218,55 @@ function ClubAdmin() {
     }
     await send({ body, key: createDineInIdempotencyKey() })
   }
+  async function refreshCreated(revision: string, controller: AbortController) {
+    // A receipt is final. Retry only this read, never a new creation command.
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)])
+    try {
+      const response = await fetch("/api/admin/club", {
+        method:"POST", headers:{"content-type":"application/json"}, cache:"no-store",
+        body:JSON.stringify({action:"read",section:"loyalty"}), signal
+      })
+      signal.throwIfAborted()
+      if(response.status===401) return expire(true)
+      if(!response.ok) throw Error()
+      const fresh: ClubData = await response.json()
+      signal.throwIfAborted()
+      if(typeof fresh.config?.revision !== "string" || !validateProgram(fresh.program!) ||
+        !Array.isArray(fresh.offers) || !fresh.offers.every(o=>typeof o?.id==="string" && Number.isInteger(o.days)) ||
+        !Array.isArray(fresh.tiers) || !Number.isFinite(fresh.expiresAt)) throw Error()
+      if(fresh.expiresAt <= Date.now()) return expire(true)
+      if(BigInt(fresh.config.revision)<BigInt(revision)) throw Error()
+      if(fresh.config.revision !== revision) {
+        setMessage("stale")
+        return
+      }
+      setData(previous => previous && {...previous, offers:fresh.offers, config:{...previous.config,revision}})
+      setRefreshRevision(undefined)
+      setMessage("saved")
+    } catch {
+      if(!controller.signal.aborted) setRefreshRevision(revision)
+    }
+  }
+  async function retryRefresh(revision:string) {
+    if(pending.current) return
+    pending.current = true
+    setBusy(true)
+    const controller = new AbortController()
+    refreshController.current = controller
+    try {
+      await refreshCreated(revision,controller)
+    } finally {
+      pending.current=false
+      setBusy(false)
+    }
+  }
   async function send(command: { body: string; key: string }) {
     if (pending.current) return
     pending.current = true
     setBusy(true)
     setMessage(undefined)
+    const controller = new AbortController()
+    refreshController.current = controller
     try {
       const r = await fetch("/api/admin/club", {
         method: "POST",
@@ -222,8 +286,20 @@ function ClubAdmin() {
         else setMessage(r.status === 400 ? "invalid" : "error")
         return
       }
-      go(query, true)
-      if(area==="rewards")document.getElementById("admin-content")?.scrollIntoView({block:"start"})
+      if(creating && JSON.parse(command.body).action==="reward"){
+        const receipt = await r.json()
+        if(controller.signal.aborted) return
+        if(!/^\d+$/.test(String(receipt?.revision))) throw Error()
+        dirty.current.clear()
+        setCreating(false)
+        setUnconfirmed(undefined)
+        const revision = String(receipt.revision)
+        setRefreshRevision(revision)
+        document.getElementById("admin-content")?.scrollIntoView({block:"start"})
+        await refreshCreated(revision,controller)
+        return
+      } else go(query, true)
+      if(area==="rewards"||area==="loyalty")document.getElementById("admin-content")?.scrollIntoView({block:"start"})
       setMessage("saved")
     } catch {
       // The transaction may have committed. Only replay its original bytes and key.
@@ -272,7 +348,7 @@ function ClubAdmin() {
     if (!reward) return leave()
     setDiscard({leave:()=>{dirty.current.delete(reward);setDiscard(undefined);leave()}})
   }
-  const view = { query, go, save, switchEditor }
+  const view = { query, go, save, switchEditor,creating,setCreating,refreshRequired:!!refreshRevision,changed,setChanged,expire:()=>expire(true) }
   const list =
     query.section === "visits"
       ? data?.detail?.visits
@@ -288,7 +364,7 @@ function ClubAdmin() {
       {discard && <Dialog open onOpenChange={open=>{if(!open)setDiscard(undefined)}}>
         <DialogContent dir={uiLanguage==="ar"?"rtl":"ltr"} className="max-w-[min(28rem,calc(100%-2rem))] gap-5 p-6" showCloseButton={false}>
           <DialogTitle>{w("discard")}</DialogTitle>
-          <DialogDescription>{rewardText(uiLanguage)("leave")}</DialogDescription>
+          <DialogDescription>{changed&&!creating?programText(uiLanguage)("leave"):rewardText(uiLanguage)("leave")}</DialogDescription>
           <DialogFooter><Button variant="outline" onClick={()=>setDiscard(undefined)}>{rewardText(uiLanguage)("cancel")}</Button>
           <Button onClick={discard.leave}>{rewardText(uiLanguage)("discard")}</Button></DialogFooter>
         </DialogContent>
@@ -352,8 +428,16 @@ function ClubAdmin() {
           />
         ) : (
           <>
+            {refreshRevision && !message && (
+              <div role="status" className={s.notice} style={{position:"static"}}>
+                {programText(uiLanguage)(busy?"refreshing":"refreshFailed")}{" "}
+                <Button variant="outline" disabled={busy} onClick={()=>void retryRefresh(refreshRevision)}>
+                  {programText(uiLanguage)("refresh")}
+                </Button>
+              </div>
+            )}
             {message && (
-              <div role="status" className={s.notice} style={area==="rewards"&&message==="saved"?{position:"static"}:undefined}>
+              <div role="status" className={s.notice} style={(area==="rewards"||area==="loyalty")&&message==="saved"?{position:"static"}:undefined}>
                 {w(message)} {message === "stale" && catalogDirty && w("catalog")}{" "}
                 {unconfirmed ? (
                   <Button variant="unstyled" onClick={() => void send(unconfirmed)}>
@@ -385,7 +469,7 @@ function ClubAdmin() {
                 }}
                 onChange={(e) => {
                   const form = (e.target as Element).closest<HTMLFormElement>("[data-edit]")
-                  if (form) dirty.current.add(form)
+                  if (form && form.dataset.edit!=="program") dirty.current.add(form)
                 }}
               >
                 {query.section === "customers" && <Directory data={data} {...view} />}

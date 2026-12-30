@@ -1,7 +1,9 @@
+import { formatPercent } from "@/features/storefront/i18n/benefits"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Archive, Copy, Ellipsis, Gift, History, Plus, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { draft, kinds, type Offer, type Kind } from "@/features/admin/club/reward-draft"
+import { programText } from "@/features/admin/i18n/program"
 import { rewardText } from "@/features/admin/i18n/reward-library"
 import { pickText } from "@/lib/text"
 import { useDisplay } from "../Customers"
@@ -88,7 +90,7 @@ export function Library({ view, birthday }: { view: View; birthday: ReactNode })
   function links(o: Offer) {
     const u = usage.get(o.definition)
     return (
-      [u?.stamp && w("stamp"), u?.birthday && w("birthday"), u?.campaign && w("campaign")]
+      [u?.stamp && w("stamp"), u?.points && programText(l)("points"), u?.birthday && w("birthday"), u?.campaign && w("campaign")]
         .filter(Boolean)
         .join(" · ") || t("noLinks")
     )
@@ -318,7 +320,7 @@ export function Library({ view, birthday }: { view: View; birthday: ReactNode })
                       </h3>
                       <strong>
                         {k === "percent"
-                          ? Number(o.value) / 100 + "%"
+                          ? formatPercent(Number(o.value), l)
                           : k === "fixed"
                             ? money(o.value)
                             : t(k)}

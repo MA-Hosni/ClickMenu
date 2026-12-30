@@ -2,7 +2,9 @@
 
 ## UX-03B | Owner decisions
 
-1. UX-03B2 will default to 250 welcome points and five points per eligible TND. A member earns each milestone automatically once. Start with 5 TND at 500 and 10 TND at 1,000, valid for 30 restaurant-local calendar days. Allow additional milestones. Preserve balances and apply welcome changes only to new registrations.
+B2 implements registration-time credit, prospective rates, configurable milestones and stamp cards. The implementation uses one point per millime as the maximum rate and caps explicit catch-up at 5,000 grants per publication. These are implementation bounds. D5 protections and level editing remain B3.
+
+1. UX-03B2 defaults to 250 welcome points and five points per eligible TND. A member earns each milestone automatically once. Start with 5 TND at 500 and 10 TND at 1,000, valid for 30 restaurant-local calendar days. Allow additional milestones. Preserve balances and apply welcome changes only to new registrations.
 2. Before publishing a new milestone, show how many existing members qualify and let the owner choose retroactive eligibility.
 3. Start stamp cards at ten stamps. Allow earning without a prize, preserve completed pending cards and fulfill them when an applicable prize is published. Support all five reward types and honor started cards.
 4. UX-03B3 will allow renaming, adding and archiving eligible levels, editing thresholds and percentages and sorting automatically by threshold. Keep a mandatory starting level. Protect earned discounts and ranks against reductions and higher thresholds. Grant applicable increases and promote newly eligible members at lower thresholds.

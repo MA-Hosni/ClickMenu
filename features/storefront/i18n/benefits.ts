@@ -1,11 +1,13 @@
+import type { PublicPoints } from "../../loyalty/public-program"
+import type { Language } from "../../../lib/types"
+import { formatMinorUnits } from "../../../lib/money"
+
 export const benefits = {
   en: {
     headline: "Eat well. Get rewarded.",
     intro: "Free to join. Earn points on every order and unlock great rewards, for life.",
-    bonus: "Free · 250 points when you join",
     code: "No password. We email you a code.",
     login: "Log in",
-    closing: "Start with 250 points.",
     invitation: "Join free today. Every order moves you closer to your next level.",
     off: "off eligible bills.",
     stamps: "Stamp card",
@@ -29,17 +31,13 @@ export const benefits = {
     free: "Free",
     join: "when you join",
     spent: "total spend",
-    earn: "5 points for every 1 TND you spend",
-    unlock: "Get a 5 TND voucher at 500 points and a 10 TND voucher at 1,000 points.",
     start: "to start",
+    reactivate: (n: number) => `${n.toLocaleString("en-TN")} more ${n === 1 ? "point" : "points"} to reactivate`,
     points: "Points",
     card: "membership card",
     faq: [
-      ["Is joining free?", "Yes. You start with 250 points."],
-      [
-        "How do I earn points?",
-        "Link your card before payment. Each 0.200 TND of qualifying net spend earns a point. Reversals can reduce points and suspend unused vouchers.",
-      ],
+      ["Is joining free?", ""],
+      ["How do I earn points?", ""],
       ["Can I combine rewards?", "Choose one benefit per bill, including any level discount."],
       ["How do I use my card?", "Sign in at the table or show your membership code to staff before paying."],
     ],
@@ -52,20 +50,17 @@ export const benefits = {
     cap: "Maximum saving",
     excludes: "Extras are charged separately.",
     days: "Validity in local calendar days",
-    question: "When do I get my vouchers?",
-    answer:
-      "At 500 points you get a 5 TND voucher. At 1,000 you get a 10 TND voucher. Each is issued once, without spending points, and lasts 30 local calendar days including the day you earn it.",
     rule: (min: string, n: number) =>
-      `Earn one stamp per qualifying paid visit of at least ${min} TND. Daily stamp limit — ${n}.`,
+      !min
+        ? `Earn one stamp for any positive qualifying bill. Daily stamp limit — ${n}.`
+        : `Earn one stamp per qualifying paid visit of at least ${min} TND. Daily stamp limit — ${n}.`,
   },
   fr: {
     headline: "À table. À vous les cadeaux.",
     intro:
       "L’adhésion est gratuite. Cumulez des points à chaque commande et profitez de belles récompenses, à vie.",
-    bonus: "Gratuit · 250 points à l’inscription",
     code: "Sans mot de passe. Recevez un code par e-mail.",
     login: "Se connecter",
-    closing: "Commencez avec 250 points.",
     invitation: "Inscrivez-vous gratuitement. Chaque commande vous rapproche du niveau suivant.",
     off: "de réduction sur les additions éligibles.",
     stamps: "Carte à tampons",
@@ -79,6 +74,7 @@ export const benefits = {
     capped: (v: string) => `jusqu’à ${v} TND de réduction`,
     sample: "Carte exemple",
     conditions: "Voir les conditions ci-dessous",
+    reactivate: (n: number) => `Encore ${n.toLocaleString("fr-TN")} ${n === 1 ? "point" : "points"} pour réactiver la récompense`,
     voucher: "TND en bon d’achat",
     qualify: "Vos dépenses éligibles déterminent votre niveau.",
     dayOne: "Vos avantages dès l’inscription",
@@ -89,19 +85,20 @@ export const benefits = {
     free: "Gratuit",
     join: "à l’inscription",
     spent: "de dépenses cumulées",
-    earn: "5 points par TND dépensé",
-    unlock: "Un bon de 5 TND à 500 points, puis de 10 TND à 1 000 points.",
     start: "au départ",
     points: "Points",
     card: "carte de membre",
     faq: [
-      ["L’inscription est-elle gratuite ?", "Oui, vous commencez avec 250 points."],
+      ["L’inscription est-elle gratuite ?", ""],
+      ["Comment gagner des points ?", ""],
       [
-        "Comment gagner des points ?",
-        "Associez votre carte avant de payer. Chaque tranche de 0,200 TND de dépenses nettes éligibles rapporte un point. Un remboursement peut réduire vos points et suspendre les bons inutilisés.",
+        "Puis-je cumuler les avantages ?",
+        "Un seul avantage par addition, y compris la remise de votre niveau.",
       ],
-      ["Puis-je cumuler les avantages ?", "Un seul avantage par addition, y compris la remise de votre niveau."],
-      ["Comment utiliser ma carte ?", "Connectez-vous à table ou présentez votre code de membre avant de payer."],
+      [
+        "Comment utiliser ma carte ?",
+        "Connectez-vous à table ou présentez votre code de membre avant de payer.",
+      ],
     ],
     tierQuestion: "Comment changer de niveau ? Puis-je redescendre ?",
     stampQuestion: "Comment obtenir des tampons ?",
@@ -112,19 +109,16 @@ export const benefits = {
     cap: "Réduction maximale",
     excludes: "Suppléments non inclus.",
     days: "Validité en jours calendaires locaux",
-    question: "Quand vais-je recevoir mes bons ?",
-    answer:
-      "À 500 points, vous recevez un bon de 5 TND et à 1 000 points, un bon de 10 TND. Chacun est émis une seule fois, sans déduction de points, et reste valable 30 jours calendaires locaux, jour d’émission inclus.",
     rule: (min: string, n: number) =>
-      `Un tampon par visite éligible réglée à partir de ${min} TND. Limite de tampons par jour — ${n}.`,
+      !min
+        ? `Un tampon par addition admissible positive. Limite par jour — ${n}.`
+        : `Un tampon par visite éligible réglée à partir de ${min} TND. Limite de tampons par jour — ${n}.`,
   },
   ar: {
     headline: "استمتع بوجبتك. واربح المكافآت.",
     intro: "انضم مجانًا. اجمع النقاط مع كل طلب واستمتع بمكافآت مميزة مدى الحياة.",
-    bonus: "انضم مجانًا واحصل على 250 نقطة",
     code: "بلا كلمة مرور. نرسل لك رمزًا عبر البريد الإلكتروني.",
     login: "تسجيل الدخول",
-    closing: "ابدأ مع 250 نقطة.",
     invitation: "انضم مجانًا اليوم. كل طلب يقرّبك من المستوى التالي.",
     off: "على الفواتير المؤهلة.",
     stamps: "بطاقة الأختام",
@@ -148,17 +142,13 @@ export const benefits = {
     free: "مجانًا",
     join: "عند الانضمام",
     spent: "إجمالي الإنفاق",
-    earn: "5 نقاط عن كل دينار تنفقه",
-    unlock: "قسيمة بقيمة 5 دنانير عند 500 نقطة وأخرى بقيمة 10 دنانير عند 1,000 نقطة.",
     start: "للبداية",
+    reactivate: (n: number) => `النقاط المتبقية لإعادة تفعيل المكافأة: ${n.toLocaleString("ar-TN")}`,
     points: "النقاط",
     card: "بطاقة عضوية",
     faq: [
-      ["هل الانضمام مجاني؟", "نعم، تبدأ برصيد 250 نقطة."],
-      [
-        "كيف أجمع النقاط؟",
-        "اربط بطاقتك قبل الدفع. تكسب نقطة عن كل 0,200 دينار من صافي الإنفاق المؤهل. قد يؤدي إلغاء دفعة إلى خفض نقاطك وتعليق القسائم غير المستخدمة.",
-      ],
+      ["هل الانضمام مجاني؟", ""],
+      ["كيف أجمع النقاط؟", ""],
       ["هل يمكنني الجمع بين المكافآت؟", "يمكنك اختيار ميزة واحدة لكل فاتورة، بما فيها خصم المستوى."],
       ["كيف أستخدم بطاقتي؟", "سجّل الدخول على الطاولة أو أظهر رمز العضوية للموظف قبل الدفع."],
     ],
@@ -171,10 +161,125 @@ export const benefits = {
     cap: "الحد الأقصى للخصم",
     excludes: "الإضافات غير مشمولة.",
     days: "الصلاحية بالأيام حسب التقويم المحلي",
-    question: "متى أحصل على القسائم؟",
-    answer:
-      "تحصل على قسيمة بقيمة 5 دنانير عند 500 نقطة وأخرى بقيمة 10 دنانير عند 1,000 نقطة. تُصدر كل قسيمة مرة واحدة دون خصم نقاطك، وتسري لمدة 30 يومًا بالتوقيت المحلي تشمل يوم الإصدار.",
     rule: (min: string, n: number) =>
-      `تحصل على ختم لكل زيارة مؤهلة تدفع فيها ${min} دينار على الأقل. الحد اليومي للأختام — ${n}.`,
+      !min
+        ? `ختم لكل فاتورة مؤهلة بمبلغ موجب. الحد اليومي — ${n}.`
+        : `تحصل على ختم لكل زيارة مؤهلة تدفع فيها ${min} دينار على الأقل. الحد اليومي للأختام — ${n}.`,
   },
+}
+
+function percentNumber(value: number, l: Language) {
+  return (value / 100).toLocaleString(l === "fr" ? "fr-TN" : "en-TN", { maximumFractionDigits: 2 })
+}
+
+export function formatPercent(value: number, l: Language) {
+  const text = percentNumber(value, l) + (l === "fr" ? " %" : "%")
+  return l === "ar" ? "\u2066" + text + "\u2069" : text
+}
+
+export function validity(days: number, l: Language) {
+  if (l === "ar")
+    return days === 1
+      ? "صالح ليوم واحد"
+      : days === 2
+        ? "صالح ليومين"
+        : "صالح لمدة " + days + (days % 100 >= 3 && days % 100 <= 10 ? " أيام" : " يومًا")
+  return (l === "fr" ? "Valable " + days + " jour" : "Valid for " + days + " day") + (days === 1 ? "" : "s")
+}
+
+export function rewardLabel(
+  l: Language,
+  kind: string,
+  value: number | null,
+  maximum?: number | null,
+  item = ""
+) {
+  const b = benefits[l]
+  if (kind === "fixed") return formatMinorUnits(Math.min(value!, maximum || value!), l) + " " + b.voucher
+  const cap = maximum ? b.capped(formatMinorUnits(maximum, l)) : ""
+  if (kind === "percent")
+    return b.percent(percentNumber(value!, l)) + (cap ? (l === "ar" ? "، " : ", ") + cap : "")
+  if (!cap) return kind === "choice" ? b.choice : kind === "dish" ? b.dish(item) : b.category(item)
+  const subject =
+    kind === "choice"
+      ? { en: "a dish of your choice", fr: "un plat au choix", ar: "طبق من اختيارك" }[l]
+      : kind === "category"
+        ? { en: "one dish from ", fr: "un plat de la catégorie ", ar: "طبق من فئة " }[l] + item
+        : item
+  return cap + { en: " ", fr: " sur ", ar: " على " }[l] + subject
+}
+
+export function publishedCopy(l: Language, p?: PublicPoints | null) {
+  const b = benefits[l],
+    welcome = p?.welcome || 0,
+    rate = p?.rate
+  const bonus = !welcome
+    ? b.free
+    : {
+        en: `Free · ${welcome} ${welcome === 1 ? "point" : "points"} when you join`,
+        fr: `Gratuit · ${welcome} point${welcome === 1 ? "" : "s"} à l’inscription`,
+        ar: `انضم مجانًا واحصل على ${welcome} نقطة`,
+      }[l]
+  const earn = {
+    en: `${rate} ${rate === 1 ? "point" : "points"} for every 1 TND you spend`,
+    fr: `${rate} point${rate === 1 ? "" : "s"} par TND dépensé`,
+    ar: `${rate} نقطة عن كل دينار تنفقه`,
+  }[l]
+  const guide = {
+    en: "Link your card before payment. Reversals can reduce points and suspend unused rewards.",
+    fr: "Associez votre carte avant de payer. Un remboursement peut réduire vos points et suspendre des récompenses.",
+    ar: "اربط بطاقتك قبل الدفع. قد يؤدي إلغاء الدفعة إلى خفض النقاط وتعليق المكافآت.",
+  }[l]
+  const steps =
+    p?.steps.map((s) => {
+      const name = s.name?.[l],
+        item = s.item?.[l] || name
+      const prize = rewardLabel(l, s.kind, s.value, s.maximum, item)
+      return {
+        threshold: s.threshold,
+        prize,
+        details: [
+          name,
+          prize,
+          validity(s.days, l),
+          s.minimum ? b.min + " · " + formatMinorUnits(s.minimum, l) + " TND" : "",
+          !s.extras && !s.value ? b.excludes : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      }
+    }) ?? []
+  const closing = welcome
+    ? {
+        en: `Start with ${welcome} ${welcome === 1 ? "point" : "points"}.`,
+        fr: `Commencez avec ${welcome} point${welcome === 1 ? "" : "s"}.`,
+        ar: `ابدأ مع ${welcome} نقطة.`,
+      }[l]
+    : b.headline
+  return {
+    ...b,
+    steps,
+    bonus,
+    earn,
+    closing,
+    intro: p ? b.intro : b.qualify,
+    unlock: steps
+      .map((s) =>
+        l === "en"
+          ? s.prize + " at " + s.threshold.toLocaleString("en") + " points"
+          : s.threshold + " · " + s.prize
+      )
+      .join(" / "),
+    question: {
+      en: "When do I earn rewards?",
+      fr: "Quand recevoir mes récompenses ?",
+      ar: "متى أحصل على المكافآت؟",
+    }[l],
+    answer: {
+      en: "Each milestone is awarded once without spending points. Validity includes the day of issue.",
+      fr: "Chaque palier est attribué une seule fois sans déduction. Le jour d’émission compte dans la validité.",
+      ar: "تُمنح كل مكافأة مرة واحدة دون خصم النقاط. تُحتسب الصلاحية من يوم الإصدار.",
+    }[l],
+    faq: [[b.faq[0][0], bonus], ...(p ? [[b.faq[1][0], earn + ". " + guide]] : []), ...b.faq.slice(2)],
+  }
 }

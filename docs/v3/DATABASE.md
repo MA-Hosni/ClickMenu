@@ -1,5 +1,15 @@
 # PostgreSQL design and migration history
 
+## UX-03B2 | Reconciliation and compatibility
+
+[20261229205943_points_program](../../drizzle/20261229205943_points_program/migration.sql) follows nine unchanged migrations. Snapshot 0 represents the historical 250 welcome points and five points per eligible TND. Each old entry maps to it, including negative entries. Legacy sources `points:500` and `points:1000` retain their identifiers, thresholds and version references. Backfill binds existing awards without replay, extension or mail. A conflicting source fails the transaction.
+
+Reconcile with `club_points(member_id)`. Start with the registration version's welcome credit, zero if paused. Sum signed net millimes multiplied by the applicable integer rate across active snapshots. Divide the aggregate by 1,000 and floor once. Each reversal inherits the original entry's version. There is no mutable balance cache. A suspended purchase still contributes to spend and level accounting. Re-enabling never reprices it.
+
+The membership insert and signed credit triggers share-lock the settings row. Settlement and reversal retain their existing member locks first. Program publication takes the exclusive settings lock before calculating eligibility and never obtains an exclusive member lock. A racing payment is serialized on one side of that decision. The current snapshot is the highest published revision. Settings updates for other sections may leave gaps.
+
+The unique grant key is member, origin and milestone ID. A single crossing can issue several rewards. Each immutable unlock identifies the threshold used by `live_award`, even after a milestone is edited or archived. An unused grant below its original threshold becomes unavailable. Regaining the threshold restores its original time window. Redemption, expiry and restoration events continue to take precedence. Previously consumed benefits do not create new debt. Existing stamp deficit accounting remains separate.
+
 ## M04 implementation
 
 [20261225184611_settlement_loyalty](../../drizzle/20261225184611_settlement_loyalty/migration.sql) follows M03. The three earlier SQL files remain unchanged. New visits pin the opening schedule. Existing open visits get the initial schedule. Closed V2 rows have no settlement backfill. club_settings selects a policy independently of restaurant_settings. Publication checks ordered thresholds and a one-step revision advance. The initial offer is unconfigured by owner decision.

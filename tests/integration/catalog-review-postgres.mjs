@@ -96,7 +96,7 @@ try {
     .filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   for (const directory of migrationDirectories) {
     const migrationSql = readFileSync(path.join(projectRoot, "drizzle", directory, "migration.sql"), "utf8");
-    assertCommand(psql(migrationSql), `Executing migration ${directory}`);
+    assertCommand(psql(`BEGIN;\n${migrationSql}\nCOMMIT;`), `Executing migration ${directory}`);
   }
   console.log("PASS setup: complete forward migration chain executed");
 

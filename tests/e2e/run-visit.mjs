@@ -108,6 +108,7 @@ async function seed() {
     Object.assign(dish.options[0].label, { ar: "زيتون", fr: "Olives" })
     Object.assign(dish.options[1].label, { ar: "أعشاب", fr: "Herbes" })
   }
+  if (process.argv.includes("--dish-cap")) dish.price = 15000
   if (process.argv.includes("--caps")) {
     dish.price = 1000
     dish.options[0].price = 500
@@ -448,7 +449,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:diagnostics|operations|restaurant-load|rehearsal|analytics|campaigns|realtime|club(?:-admin|-workspace|-landing|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:designer|diagnostics|operations|restaurant-load|rehearsal|analytics|campaigns|realtime|club(?:-admin|-workspace|-landing|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

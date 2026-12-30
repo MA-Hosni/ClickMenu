@@ -1,5 +1,9 @@
 # Club Overview | R14
 
+## UX-03B2 | Attribution
+
+Points milestones remain rewards of origin `points`. Count actual issuance and redemption by frozen grant, never by the current threshold or the simulator. The reward library indicates current points bindings, including older reward versions. Existing revenue and discount attribution is unchanged. A qualifying net settlement, the amount of welcome credit and a grant's face value are different quantities. The simulator does not estimate a monetary cost for a dish or a percentage.
+
 Campaign summaries include `publishedOn`, the calendar date of the existing publication cutoff in the report timezone. Omit the internal ID and raw cutoff. Filtering, ordering, eight-row pages and attribution remain unchanged.
 
 Open Club → Overview as the administrator. Use the interval and restaurant timezone printed above the figures when comparing reports. The restaurant may have sales without members. Member association alone establishes no incremental revenue.

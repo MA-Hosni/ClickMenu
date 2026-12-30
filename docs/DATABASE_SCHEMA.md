@@ -1,5 +1,9 @@
 # Database schema
 
+## UX-03B2 | Points evidence
+
+[Increment ten](../drizzle/20261229205943_points_program/migration.sql) adds five append-only tables. Each row of `points_programs` holds an earning snapshot. Its immutable `points_steps` map stable milestones to thresholds and reward versions, with a partial unique index on active thresholds. `points_registrations` binds the first membership insert to a program. `points_credits` links every signed entry to the version that priced it. `points_unlocks` maps a points grant to its historical milestone. See [reconciliation](v3/DATABASE.md) and [deployment](DEPLOYMENT_AND_RUNBOOK.md).
+
 ## M05 reward evidence
 
 The [M05 contract](v3/DATABASE.md#m05-implementation) extends the M04 ledger with two increments. Install all six in [release order](DEPLOYMENT_AND_RUNBOOK.md#m05-rewards) before the new readers or writers run. No production reward or birthday policy is seeded.

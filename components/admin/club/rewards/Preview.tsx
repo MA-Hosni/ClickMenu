@@ -1,3 +1,4 @@
+import {rewardLabel,formatPercent} from "@/features/storefront/i18n/benefits"
 import { useState } from "react"
 import { Gift, Percent, Ticket, Utensils, LayoutGrid, ChefHat } from "lucide-react"
 import { terms, type Draft } from "@/features/admin/club/reward-draft"
@@ -69,10 +70,10 @@ export function Preview({ d, menu, l }: { d: Draft; menu: Catalog; l: Language }
           <Gift aria-hidden />
           <strong>
             <bdi>
-              {r?.value
+              {r?.max ? rewardLabel(l,d.kind,r.value,r.max,target?.name[l]) : r?.value
                 ? d.kind === "fixed"
                   ? money(r.value)
-                  : r.value / 100 + "%"
+                  : formatPercent(r.value,l)
                 : d.kind === "fixed" || d.kind === "percent"
                   ? t(d.kind)
                   : a[d.kind]}
