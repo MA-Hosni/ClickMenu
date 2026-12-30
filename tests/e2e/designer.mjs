@@ -10,14 +10,14 @@ async function seedOffers(pool) {
   const dish = JSON.parse(payload).items[0]
   for (const [kind, price, target, en, fr, ar] of [
     ["fixed", 5000, null, "House voucher", "Bon maison", "قسيمة المطعم"],
-    ["percent", 1500, null, "Weekend treat", "Offre week-end", "عرض نهاية الأسبوع"],
+    ["percent", 1250, null, "Weekend treat", "Offre week-end", "عرض نهاية الأسبوع"],
     ["dish", null, dish.id, "Breakfast gift", "Petit-déjeuner offert", "هدية الإفطار"],
     ["category", null, dish.category, "Morning menu", "Menu du matin", "قائمة الصباح"],
     ["choice", null, null, "Chef’s invitation", "Invitation du chef", "دعوة الشيف"],
   ]) {
     await pool.query("insert into reward_definitions values($1,true)", [kind])
     await pool.query(
-      "insert into reward_versions(id,definition,version,kind,value,target,labels,days) values($1,$1,1,$1,$2,$3,$4,30)",
+      "insert into reward_versions(id,definition,version,kind,value,target,labels,days,maximum) values($1,$1,1,$1,$2,$3,$4,30,case when $1='fixed' then null else 5000 end)",
       [kind, price, target, { en, fr, ar }]
     )
   }
@@ -29,7 +29,7 @@ export async function designer(browser, base, pool, staff, cookie) {
   const member = (await pool.query("select id from members where email='club@example.org'")).rows[0].id
   const settle = (id, price, days) =>
     pool.query(sale(id, price, new Date(Date.now() - days * 86400000).toISOString(), { member }))
-  for (let i = 0; i < 22; i++) await settle("day" + i, 5000, 26 - i)
+  for (let i = 0; i < 14; i++) await settle("day" + i, 5000, 26 - i)
   const count = async (origin) =>
     Number(
       (
@@ -82,9 +82,9 @@ export async function designer(browser, base, pool, staff, cookie) {
       .toBeLessThanOrEqual(1)
     console.log("Designer", name)
     if (dir) {
-      await p.waitForTimeout(700)
+      await p.waitForTimeout(300)
       await p.screenshot({ path: dir + "/" + name + ".png", fullPage: !focus, animations: "disabled" })
-      await p.waitForTimeout(1100)
+      await p.waitForTimeout(500)
     }
   }
   const publish = async () => {
@@ -106,9 +106,95 @@ export async function designer(browser, base, pool, staff, cookie) {
     await click((await button("Change reward").count()) ? "Change reward" : "Choose reward")
     await dialog().getByRole("button", { name }).click()
   }
+  async function prepareReward() {
+    await click("Add milestone")
+    await field("threshold").fill("600")
+    await shot("29-new")
+    await click("Choose reward")
+    await shot("30-picker", dialog())
+    await click("Create new reward", dialog())
+    const form = p.locator('[data-edit="reward"]')
+    await field("kind").waitFor({ state: "attached" })
+    await p.locator("[name=kind][value=fixed]").check()
+    await field("value").fill("7")
+    for (const [lang, label, name] of [
+      ["en", /English/, "Club seven"],
+      ["fr", /Français/, "Sept dinars"],
+      ["ar", /العربية/, "سبعة دنانير"],
+    ]) {
+      await form.getByRole("button", { name: label }).click()
+      await field("name" + lang).fill(name)
+    }
+    await shot("31-create")
+    return form
+  }
+  if (process.argv.includes("--refresh-cases")) {
+    for (const scenario of ["newer", "expired", "unmount"]) {
+      await start("points")
+      const form = await prepareReward()
+      let writes = 0
+      await p.route("**/api/admin/club", async (route) => {
+        const action = route.request().postDataJSON().action
+        if (action === "reward") writes++
+        if (action !== "read") return route.continue()
+        if (scenario === "expired") return route.fulfill({ status: 401 })
+        if (scenario === "unmount") return
+        await pool.query("update club_settings set revision=revision+1")
+        return route.continue()
+      })
+      await form.locator("[type=submit]").click()
+      if (scenario === "expired") {
+        await expect(p.getByRole("alert").filter({ hasText: "Session expired" })).toBeVisible()
+        await expect(field("threshold")).toHaveCount(0)
+      } else if (scenario === "newer") {
+        await expect(p.getByText(/Club changed/)).toBeVisible()
+        await expect(field("threshold")).toHaveValue("600")
+        await expect(button("Review changes")).toBeDisabled()
+      } else {
+        await expect(p.getByText(/Reward created. Refreshing/)).toBeVisible()
+      }
+      await end(scenario)
+      assert.equal(writes, 1)
+    }
+    console.log("PASS committed creation with newer revision, expired session and page closure")
+    return
+  }
   await start()
   await shot("44-default")
   await end("00-original-offer")
+  await start("points")
+  await click("Edit")
+  await field("threshold").fill("1000")
+  await click("Add to draft")
+  await expect(field("threshold")).toBeFocused()
+  await shot("A22-duplicate", field("threshold"))
+  await field("threshold").fill("750")
+  await click("Add to draft")
+  await review()
+  await shot("A07-raised", dialog())
+  await publish()
+  await end("A01-threshold")
+  await start(null, 1280, 900, true)
+  const profile = async () => {
+    const response = await p.request.get(base + "/api/club/session")
+    assert.match(response.headers()["cache-control"], /no-store/)
+    return (await response.json()).member.progress
+  }
+  const balance = await profile()
+  assert.equal(balance.points, 600)
+  assert.equal(balance.upcoming.threshold, 1000)
+  assert.equal(balance.upcoming.milestone, undefined)
+  await expect(p.locator("main dl")).toContainText(["400 Points"])
+  await shot("A08-obtainable", p.getByText("400 Points", { exact: true }).first())
+  await end("A02-member")
+  await start("points")
+  await click("Edit")
+  await field("threshold").fill("500")
+  await click("Add to draft")
+  await review()
+  await publish()
+  await end("A03-revert-target")
+  for (let i = 14; i < 22; i++) await settle("day" + i, 5000, 26 - i)
   await start("stamps")
   await shot("02-navigation")
   await shot("03-designer")
@@ -191,26 +277,38 @@ export async function designer(browser, base, pool, staff, cookie) {
   await end("04-simulation")
   await start("points")
   await shot("28-timeline")
-  await click("Add milestone")
-  await field("threshold").fill("600")
-  await shot("29-new")
-  await click("Choose reward")
-  await shot("30-picker", dialog())
-  await click("Create new reward", dialog())
-  const form = p.locator('[data-edit="reward"]')
-  await field("kind").waitFor({ state: "attached" })
-  await p.locator("[name=kind][value=fixed]").check()
-  await field("value").fill("7")
-  for (const [lang, label, name] of [
-    ["en", /English/, "Club seven"],
-    ["fr", /Français/, "Sept dinars"],
-    ["ar", /العربية/, "سبعة دنانير"],
-  ]) {
-    await form.getByRole("button", { name: label }).click()
-    await field("name" + lang).fill(name)
-  }
-  await shot("31-create")
+  const form = await prepareReward()
+  let writes = 0,
+    reads = 0
+  await p.route("**/api/admin/club", async (route) => {
+    const action = route.request().postDataJSON().action
+    if (action === "reward") writes++
+    if (writes && action === "read") {
+      reads++
+      if (reads === 1) return // Simulate a stalled read until the application cancels it.
+      if (reads === 2) return route.abort()
+      if (reads === 3) return route.fulfill({ status: 503 })
+      if (reads === 4) return route.fulfill({ json: {} })
+      if (reads === 5) {
+        const response = await route.fetch()
+        const json = await response.json()
+        json.config.revision = "0"
+        return route.fulfill({ json })
+      }
+    }
+    return route.continue()
+  })
   await form.locator("[type=submit]").click()
+  await expect(p.getByText(/Reward created. Refreshing/)).toBeVisible()
+  await shot("A04-delayed", p.getByText(/Reward created. Refreshing/))
+  const retry = button("Refresh list")
+  await expect(retry).toBeEnabled({ timeout: 25000 })
+  await shot("A04-retry", retry)
+  for (let i = 0; i < 5; i++) await retry.click()
+  await expect(retry).toHaveCount(0)
+  assert.equal(writes, 1)
+  assert.equal(reads, 6)
+  await shot("A05-recovered", field("threshold"))
   await expect(field("threshold")).toHaveValue("600")
   await shot("31-return")
   await choose(/Club seven/)
@@ -219,8 +317,13 @@ export async function designer(browser, base, pool, staff, cookie) {
   await field("rate").fill("10")
   await shot("41-custom")
   await review()
-  await expect(dialog()).toContainText("Already eligible · 1")
+  await expect(dialog()).toContainText("1 customer already qualifies")
+  assert.ok(await dialog().evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
   await shot("35-eligibility", dialog())
+  await p.setViewportSize({ width: 320, height: 620 })
+  assert.ok(await dialog().evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await shot("A24-narrow", dialog().getByRole("radio").last())
+  await p.setViewportSize({ width: 1440, height: 1000 })
   await dialog().getByRole("radio").first().check()
   await shot("36-include", dialog())
   await publish()
@@ -260,12 +363,72 @@ export async function designer(browser, base, pool, staff, cookie) {
   await publish()
   assert.equal(await count("points"), 2)
   await end("07-future-and-archive")
+  await pool.query("update reward_definitions set enabled=false where id='percent'")
+  await start("points")
+  const warning = p.getByText(/No new rewards will/).first()
+  await shot("A01-archived", warning)
+  await field("welcome").fill("301")
+  await review()
+  await publish()
+  await field("rate").fill("11")
+  await review()
+  await publish()
+  await expect(field("rate")).toHaveValue("11")
+  await shot("A02-rate", field("rate"))
+  await warning.locator("..").getByRole("button", { name: "Edit" }).click()
+  await field("threshold").fill("701")
+  await click("Add to draft")
+  await expect(p.getByRole("alert").first()).toContainText("unavailable")
+  await shot("A03-blocked", field("threshold"))
+  await click("Change reward")
+  await expect(dialog().getByText(/Weekend treat/)).toHaveCount(0)
+  await end("A04-withdrawal")
+  await pool.query("update reward_definitions set enabled=true where id='percent'")
+  await start("points")
+  await expect(p.getByText(/No new rewards will/)).toHaveCount(0)
+  await field("rate").fill("10")
+  await field("welcome").fill("300")
+  await review()
+  await publish()
+  await shot("A12-restored", field("rate"))
+  await end("A05-restore")
+  await start()
+  for (const [language, expected] of [
+    ["en", "12.5%"],
+    ["fr", "12,5 %"],
+    ["ar", "12.5%"],
+  ]) {
+    await p.context().addCookies([{ name: "clickmenu-language", value: language, url: base }])
+    await p.reload()
+    const prize = p.getByText(expected, { exact: false }).first()
+    await expect(prize).toBeVisible()
+    await shot("A18-percent-" + language, prize)
+  }
+  await end("A06-caps")
   await start("points", 390, 844)
+  await field("rate").fill("17")
+  await button("Preview").focus()
+  await p.keyboard.press("Enter")
+  await expect(p.locator("#loyalty-preview")).toBeFocused()
+  await expect(field("sample")).toBeInViewport()
+  await field("sample").fill("25")
+  await shot("A27-mobile", field("sample"))
+  await p.keyboard.press("Escape")
+  await expect(button("Preview")).toBeFocused()
+  await expect(field("rate")).toHaveValue("17")
+  await shot("A28-return", field("rate"))
   await p.locator("header select").selectOption("ar")
   await p.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" })
   await expect(p.locator("html")).toHaveClass(/dark/)
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
     await p.setViewportSize({ width, height: width === 768 ? 460 : 900 })
+    if (width === 320) {
+      await click("معاينة")
+      await expect(field("sample")).toBeInViewport()
+      await shot("A29-mobile-rtl", field("sample"))
+      await click("العودة إلى التحرير")
+      await expect(field("rate")).toHaveValue("17")
+    }
     await shot("60-ar-" + width)
   }
   await p.setViewportSize({ width: 1440, height: 900 })
@@ -297,12 +460,15 @@ export async function designer(browser, base, pool, staff, cookie) {
   await settle("lastpay", 20000, 1)
   await p.reload()
   await expect(p.locator("main")).toContainText("1020")
+  assert.equal((await profile()).upcoming, null)
+  await shot("A09-complete", p.getByText(/No further rewards/))
   await shot("68-payment")
   await shot("69-earned", p.locator("[data-wallet]"))
   await pool.query(`insert into payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
  select id,id,created_at+1,device_id,'reverse',amount_millimes,'fixture' from payments where id='lastpay'`)
   await p.reload()
   await expect(p.locator("main")).toContainText("820")
+  assert.equal((await profile()).upcoming, null)
   await shot("70-reversal")
   await end("09-payment")
 
@@ -362,6 +528,28 @@ export async function designer(browser, base, pool, staff, cookie) {
   await expect(p.locator("[data-stamps]")).toHaveCount(0)
   await shot("43-paused")
   await end("11-paused")
+  await pool.query(`insert into reward_versions(id,definition,version,kind,value,days,labels)
+    values ('fixed2','fixed',2,'fixed',8000,30,'{"en":"House eight","fr":"Huit","ar":"ثمانية"}')`)
+  await start("stamps")
+  const toggle = () => p.getByRole("switch").first().click()
+  await toggle()
+  await review()
+  await publish()
+  await expect(p.getByText(/House voucher/).first()).toBeVisible()
+  await expect(p.getByText(/Original reward terms/).first()).toBeVisible()
+  await shot("A10-retained")
+  await toggle()
+  await review()
+  await publish()
+  await toggle()
+  await choose(/House eight/)
+  await review()
+  await shot("A11-new-version", dialog())
+  await publish()
+  await toggle()
+  await review()
+  await publish()
+  await end("A07-resume")
   await pool.query("update reward_definitions set enabled=false where id='fixed'")
   await start("stamps")
   await expect(field("goal")).toHaveValue("8")
@@ -370,7 +558,7 @@ export async function designer(browser, base, pool, staff, cookie) {
   await expect(p.getByRole("alert").last()).toBeVisible()
   await shot("57-withdrawn")
   await click("Change reward")
-  await expect(dialog().getByText(/House voucher/)).toHaveCount(0)
+  await expect(dialog().getByText(/House voucher|House eight/)).toHaveCount(0)
   await end("12-withdrawn")
   console.log("PASS designer, simulation, pending cards, impact, future-only, replay and suspension")
 }

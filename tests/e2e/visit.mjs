@@ -130,7 +130,7 @@ export async function visit({
     await issueVoucher(browser,baseURL,password,pool)
   }
   if(association?.mode==="automatic"&&!campaignIssued) await association.login(customer,shot)
-  const focused = rewards && process.argv.some(flag => ["--caps","--large"].includes(flag))
+  const focused = rewards && process.argv.some(flag => ["--caps","--large","--dish-cap"].includes(flag))
   if (rewards && !focused && !process.argv.includes("--sole")) await rewards.portal(customer,shot,go,baseURL)
   step("Table menu")
   await go(customer, entry)

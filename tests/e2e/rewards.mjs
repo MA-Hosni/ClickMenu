@@ -4,6 +4,13 @@ const expect = base.configure({ timeout: 30000 })
 
 const library=process.argv.includes("--library")
 export async function seedRewards(pool) {
+  if(process.argv.includes("--dish-cap")){
+    await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,days,maximum)
+      VALUES ('limit','limit',1,'choice',30,5000);
+      INSERT INTO issued_rewards(id,member_id,reward,created_at,starts,expires_at,zone,origin,source)
+      VALUES ('limit','fixture','limit',1,1,4102444800000,'Africa/Tunis','manual','limit')`)
+    return
+  }
   if (process.argv.includes("--caps") || process.argv.includes("--large")) {
     await pool.query(`INSERT INTO reward_versions(id,definition,version,kind,value,days,extras,maximum,labels)
       SELECT 'cap'||n,'cap'||n,1,'choice',NULL,7,true,n,jsonb_build_object('en','Cap '||n,'fr','Plafond '||n,'ar','حد '||n)
@@ -639,14 +646,15 @@ export async function interruptRestart(page, expected, shot, click, pool) {
 export async function focusedCart({customer:page,staff,pool,shot,click,entry,go,password,table}) {
   const large = process.argv.includes("--large")
   const { items } = JSON.parse((await pool.query("SELECT payload FROM restaurant_catalogs WHERE id=1")).rows[0].payload)
-  await page.evaluate(async ({items,large,table})=>{
+  const capped = process.argv.includes("--dish-cap")
+  await page.evaluate(async ({items,large,table,capped})=>{
     const bytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(table))
     const id=btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"")
     const cart=(large?items:items.slice(0,1)).map(item=>({
-      itemId:item.id, quantity:large?1:2, optionIds:item.options.slice(0,large?12:1).map(o=>o.id)
+      itemId:item.id, quantity:large||capped?1:2, optionIds:capped?[]:item.options.slice(0,large?12:1).map(o=>o.id)
     }))
     localStorage.setItem("tabletap:dine-in-cart:visit:"+id,JSON.stringify(cart))
-  },{items,large,table})
+  },{items,large,table,capped})
   await go(page,entry)
   await click(page,/View order/)
   const wallet = page.locator("[data-cart-wallet]")
@@ -659,6 +667,14 @@ export async function focusedCart({customer:page,staff,pool,shot,click,entry,go,
     console.log("Wallet bytes",response.request().postDataBuffer().length,"status",response.status())
     assert.equal(response.status(),200)
     await expect(wallet.locator("[data-selected-reward]")).toBeVisible()
+  }
+  if(capped){
+    await choose(/up to 5 TND off a dish of your choice/i)
+    await expect(row.locator("strong")).toContainText("10 TND")
+    await expect(wallet.locator("[data-selected-reward]")).toContainText("5 TND")
+    await row.scrollIntoViewIfNeeded()
+    await shot(page,"dish-limit")
+    return
   }
   if (!large) {
     await expect(wallet).toContainText("Choose reward")
