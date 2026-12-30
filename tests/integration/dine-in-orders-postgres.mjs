@@ -97,8 +97,8 @@ async function runMigrations() {
     assert.ok(migrationDirectories.length > 0, "Committed PostgreSQL migrations must exist.");
     for (const directory of migrationDirectories) {
       const migration = readFileSync(path.join(root, "drizzle", directory, "migration.sql"), "utf8");
-      const statements = migration.split(/^--> statement-breakpoint\s*$/m).map((part) => part.trim()).filter(Boolean);
-      for (const statement of statements) await client.query(statement);
+      // A single pg simple query keeps the entire migration in one implicit transaction.
+      await client.query(migration);
     }
   } finally {
     client.release();

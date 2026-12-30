@@ -39,7 +39,8 @@ async function migrate() {
   const directories = readdirSync(path.join(root, "drizzle"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   for (const directory of directories) {
     const source = readFileSync(path.join(root, "drizzle", directory, "migration.sql"), "utf8");
-    for (const statement of source.split(/^--> statement-breakpoint\s*$/mu).map((part) => part.trim()).filter(Boolean)) await pool.query(statement);
+    // A single pg simple query keeps the entire migration in one implicit transaction.
+    await pool.query(source);
   }
 
 }
