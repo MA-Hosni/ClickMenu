@@ -1,6 +1,18 @@
 export type Step = { id: string; threshold: number; reward: string; active: boolean }
 export type Program = { active: boolean; welcome: number; rate: number; steps: Step[] }
 
+// Only an untouched active reference can survive withdrawal without revalidation.
+export function needsSelectionCheck(old: Program, enabled: boolean, step: Step) {
+  const previous = old.steps.find((s) => s.id === step.id)
+  return (
+    step.active &&
+    ((enabled && !old.active) ||
+      !previous?.active ||
+      previous.reward !== step.reward ||
+      previous.threshold !== step.threshold)
+  )
+}
+
 export function validateProgram(p: Program) {
   const integer = (n: number, min: number) => Number.isInteger(n) && n >= min && n <= 2147483647
   const key = (v: string) => typeof v === "string" && v.length > 0 && v.length <= 128

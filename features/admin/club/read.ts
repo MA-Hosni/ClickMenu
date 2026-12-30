@@ -1,5 +1,5 @@
 import "server-only"
-import { currentProgram, impact, pendingCards } from "./program"
+import { currentProgram, impact, pendingCards, pausedStampTerms } from "./program"
 import type { Program } from "../../loyalty/program"
 import { sha256 } from "../../../lib/crypto"
 import { sql } from "drizzle-orm"
@@ -288,11 +288,7 @@ export function readClub(cookie: string | null, b: Input) {
     // Lock before reading the override so that it agrees with the member revision.
     if (who) await tx.execute(sql`select id from members where id=${who} for share`)
     const program=section==="loyalty"?await currentProgram(tx):null
-    const paused=program&&!config.goal?(await tx.execute<{goal:number;minimum:string;daily:number;reward:string|null}>(sql`
-      select p.goal,p.minimum,p.daily,p.reward from activity_events e
-      join loyalty_policies p on p.id=e.club_change->>'before'
-      where e.action='club.stamps' and e.outcome='success' and p.goal is not null
-      order by (e.club_change->>'revision')::bigint desc limit 1`)).rows[0]:undefined
+    const paused = program && !config.goal ? await pausedStampTerms(tx) : undefined
     const pending=program?await pendingCards(tx):null
     const audience=program&&b.preview?await impact(tx,b.preview as Program,program):[]
     const tiers = (

@@ -1,5 +1,5 @@
 import "server-only"
-import { publishPoints,pendingCards } from "./program"
+import { publishPoints,pendingCards,pausedStampTerms } from "./program"
 import { randomUUID } from "node:crypto"
 import { sql, eq } from "drizzle-orm"
 import {
@@ -104,10 +104,11 @@ async function publish(tx: Tx, b: Input, current: string, menu: Catalog) {
       const pending=await pendingCards(tx)
       if((pending.count||b.pending!==undefined)&&pending.token!==b.pending)stale()
     }
+    const retained = b.enabled && !old.goal ? (await pausedStampTerms(tx))?.reward : old.reward
     const terms = b.enabled
       ? {
           goal: positive(b.goal),
-          reward: b.reward === "" ? null : await selected(tx, b.reward, menu, b.reward===old.reward),
+          reward: b.reward === "" ? null : await selected(tx, b.reward, menu, b.reward === retained),
           minimum: amount(b.minimum),
           daily: positive(b.daily),
         }

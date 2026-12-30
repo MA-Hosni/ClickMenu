@@ -1,7 +1,7 @@
 import "server-only"
 import { sql } from "drizzle-orm"
 import type { DatabaseTransaction as Tx } from "../../../db/transaction"
-import { validateProgram, type Program } from "../../loyalty/program"
+import { needsSelectionCheck, validateProgram, type Program } from "../../loyalty/program"
 import { invalid, stale } from "./terms"
 
 export async function currentProgram(tx: Tx) {
@@ -14,6 +14,16 @@ export async function currentProgram(tx: Tx) {
   ).rows
   if (!p) stale()
   return p as Program
+}
+
+export async function pausedStampTerms(tx: Tx) {
+  return (
+    await tx.execute<{ goal: number; minimum: string; daily: number; reward: string | null }>(sql`
+    select p.goal,p.minimum,p.daily,p.reward from activity_events e
+    join loyalty_policies p on p.id=e.club_change->>'before'
+    where e.action='club.stamps' and e.outcome='success' and p.goal is not null
+    order by (e.club_change->>'revision')::bigint desc limit 1`)
+  ).rows[0]
 }
 
 export async function pendingCards(tx: Tx) {
@@ -85,10 +95,7 @@ export async function publishPoints(
       (!previous || previous.reward !== step.reward || previous.threshold !== step.threshold)
     )
       invalid()
-    if (
-      step.active &&
-      (!previous?.active || previous.reward !== step.reward || previous.threshold !== step.threshold)
-    ) {
+    if (needsSelectionCheck(old, p.active, step)) {
       const retained = previous?.reward === step.reward
       // The two original vouchers have no editable library definition.
       if (!retained || !step.reward.startsWith("points:")) await check(step.reward, retained)
