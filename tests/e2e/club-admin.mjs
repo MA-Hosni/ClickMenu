@@ -500,6 +500,8 @@ export async function administration(browser, base, pool, password, cookie) {
   await editor(0).locator("button[type=submit]").click()
   await expect(p.getByText("Replacement issued")).toBeVisible()
   await shot("19-replacement")
+  const { reservedLastReward } = await import("./customer-reads.mjs")
+  await reservedLastReward(p, pool)
   await close("audited-replacement")
   p = await open(390)
   for (const [lang, tab] of [

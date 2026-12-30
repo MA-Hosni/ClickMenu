@@ -1,3 +1,4 @@
+import { delayedSearch, emptyPage, holdDecoded } from "./customer-reads.mjs"
 import assert from "node:assert/strict"
 import { expect } from "@playwright/test"
 
@@ -11,21 +12,28 @@ export async function customerDirectory(p) {
     await query.fill(text)
     await query.press("Enter")
   }
-  const delayed = Promise.withResolvers()
-  const started = Promise.withResolvers()
-  await p.route(api, async route => {
-    const response = await route.fetch()
-    assert.match(response.headers()["cache-control"], /no-store/)
-    started.resolve()
-    await delayed.promise
-    await route.fulfill({ response })
-  }, { times: 1 })
-  await search("Amal")
-  await started.promise
+  await delayedSearch(p, search, "Amal", "club@example.org", "Élise")
+  await button("Customers").click()
+  await expect(rows).toHaveCount(20)
+  await expect(query).toHaveValue("")
+  const draft = await holdDecoded(p)
   await search("club@example.org")
+  await draft.started()
+  await query.fill("Élise")
+  await draft.finish(false)
   await expect(rows).toHaveCount(1)
-  delayed.resolve()
-  await expect(rows).toContainText("Élise")
+  await expect(query).toHaveValue("Élise")
+  await expect(query).toBeFocused()
+  assert.equal(await query.evaluate(el => el.selectionStart), "Élise".length)
+  const pending = await holdDecoded(p)
+  await search("Amal")
+  await pending.started()
+  await query.fill("Élise")
+  await button("Customers").click()
+  await pending.finish()
+  await expect(query).toHaveValue("")
+  await expect(rows).toHaveCount(20)
+  await emptyPage(p)
   await search("nobody@example.org")
   await expect(p.getByText("No customers match this search.")).toBeVisible()
   await button("Clear search").click()
