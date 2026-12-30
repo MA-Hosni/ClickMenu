@@ -21,6 +21,8 @@ export async function levelImpact(
   }>(sql`
  with proposed as materialized (
  select * from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as p(level text,rank int,bps int,threshold bigint,archived boolean)
+ ), change as materialized (
+ select level_schedule_changed((select policy from club_settings),${JSON.stringify(rows)}::jsonb) commercial
  ), baseline as materialized (
  select m.id, t.level, greatest(t.bps,rate.bps) bps,coalesce(s.spend,0) spend,t.archived
  from members m left join (${heldLevels}) h on h.member_id=m.id
@@ -37,7 +39,8 @@ export async function levelImpact(
  coalesce(max(n.rank),p.rank) destination,p.rank,
  greatest(p.bps,max(n.bps)) offered
  from baseline m join proposed p on p.level=m.level
- left join proposed n on not n.archived and n.rank>p.rank and n.threshold<=m.spend
+ cross join change
+ left join proposed n on change.commercial and not n.archived and n.rank>p.rank and n.threshold<=m.spend
  group by m.id,m.level,m.bps,m.archived,p.rank,p.archived,p.bps
  )
  select count(*) filter(where destination>rank)::int promotions,

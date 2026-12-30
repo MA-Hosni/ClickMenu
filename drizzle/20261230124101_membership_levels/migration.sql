@@ -21,6 +21,9 @@ ALTER TABLE "level_grants" ADD CONSTRAINT "level_grants_source_tier_versions_id_
 ALTER TABLE "level_grants" ADD CONSTRAINT "level_grants_qualification_tier_events_id_fkey" FOREIGN KEY ("qualification") REFERENCES "tier_events"("id");--> statement-breakpoint
 ALTER TABLE "visit_settlements" ADD CONSTRAINT "visit_settlements_rate_source_tier_versions_id_fkey" FOREIGN KEY ("rate_source") REFERENCES "tier_versions"("id");
 --> statement-breakpoint
+-- Earlier events retain their historical timestamp/rank ordering.
+ALTER TABLE "tier_events" ADD COLUMN "schedule_revision" bigint;
+--> statement-breakpoint
 CREATE FUNCTION assign_level() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  NEW.level:=coalesce(NEW.level,'legacy:'||NEW.rank);
@@ -45,7 +48,7 @@ CREATE FUNCTION level_rank(who text, schedule text, before_ms bigint DEFAULT NUL
  JOIN tier_versions current_level ON current_level.policy=schedule AND current_level.level=earned.level
  WHERE e.member_id=who AND e.revoked IS NULL AND (before_ms IS NULL OR e.created_at<before_ms)
  AND NOT EXISTS(SELECT FROM tier_events r WHERE r.revoked=e.id)
- ORDER BY e.created_at DESC,earned.rank DESC LIMIT 1),0)
+ ORDER BY e.schedule_revision DESC NULLS LAST,e.created_at DESC,earned.rank DESC LIMIT 1),0)
 $$;
 CREATE OR REPLACE FUNCTION member_rank(who text, before_ms bigint DEFAULT NULL) RETURNS integer LANGUAGE sql STABLE AS $$
  SELECT level_rank(who,(SELECT policy FROM club_settings),before_ms)
@@ -69,29 +72,50 @@ $$;
 CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON level_grants FOR EACH ROW EXECUTE FUNCTION preserve_history();
 CREATE TRIGGER derived BEFORE INSERT ON level_grants FOR EACH ROW WHEN (pg_trigger_depth()=0) EXECUTE FUNCTION preserve_history();
 --> statement-breakpoint
+-- Both preview and publication compare the same normalized commercial projection.
+-- validate_schedule prevents removal of an existing identity.
+CREATE FUNCTION level_schedule_changed(previous text, proposed jsonb) RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT EXISTS(
+ SELECT rank,level,threshold,bps,archived FROM jsonb_to_recordset(proposed)
+ AS p(rank int,level text,threshold bigint,bps int,archived boolean)
+ EXCEPT SELECT rank,level,threshold,bps,archived FROM tier_versions WHERE policy=previous)
+$$;
+--> statement-breakpoint
 CREATE FUNCTION publish_levels() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE moment bigint:=floor(extract(epoch FROM clock_timestamp())*1000);
 BEGIN
- IF NEW.policy=OLD.policy OR NOT EXISTS(
- SELECT rank,level,threshold,bps,archived FROM tier_versions WHERE policy=NEW.policy EXCEPT
- SELECT rank,level,threshold,bps,archived FROM tier_versions WHERE policy=OLD.policy) THEN RETURN NULL; END IF;
- -- Record both outgoing and incoming rates for holders before applying promotions.
- INSERT INTO level_grants(id,created_at,member_id,source,qualification)
- SELECT gen_random_uuid(),moment,m.id,t.id,q.id FROM members m
- LEFT JOIN (
+ IF NEW.policy=OLD.policy OR NOT level_schedule_changed(OLD.policy,
+ (SELECT jsonb_agg(t) FROM tier_versions t WHERE policy=NEW.policy)) THEN RETURN NULL; END IF;
+ -- Resolve holders once against the pre-publication events. Both writes see
+ -- the same snapshot, including when a rate change accompanies a promotion.
+ WITH held AS MATERIALIZED (
  SELECT DISTINCT ON(e.member_id) e.member_id,e.id,v.level FROM tier_events e JOIN tier_versions v ON v.id=e.tier
  WHERE e.revoked IS NULL AND NOT EXISTS(SELECT FROM tier_events r WHERE r.revoked=e.id)
- ORDER BY e.member_id,e.created_at DESC,v.rank DESC
- ) q ON q.member_id=m.id
+ ORDER BY e.member_id,e.schedule_revision DESC NULLS LAST,e.created_at DESC,v.rank DESC
+ ), eligible AS MATERIALIZED (
+ SELECT totals.member_id,totals.entry,t.id tier,coalesce(current_level.rank,0) previous_rank
+ FROM (SELECT member_id,sum(spend) balance,max(id) FILTER(WHERE original IS NULL) entry FROM loyalty_entries GROUP BY member_id) totals
+ LEFT JOIN held h ON h.member_id=totals.member_id
+ LEFT JOIN tier_versions current_level ON current_level.policy=NEW.policy AND current_level.level=h.level
+ JOIN tier_versions t ON t.policy=NEW.policy AND NOT t.archived AND t.threshold<=totals.balance
+ AND t.rank>coalesce(current_level.rank,0)
+ ), protected AS (
+ INSERT INTO level_grants(id,created_at,member_id,source,qualification)
+ SELECT gen_random_uuid(),moment,m.id,t.id,q.id FROM members m
+ LEFT JOIN held q ON q.member_id=m.id
  JOIN tier_versions a ON a.policy=OLD.policy AND a.level=coalesce(q.level,(SELECT level FROM tier_versions WHERE policy=OLD.policy AND rank=0))
  JOIN tier_versions b ON b.policy=NEW.policy AND b.level=a.level
  JOIN tier_versions t ON t.id IN(a.id,b.id)
- WHERE t.bps>0 AND (a.bps<>b.bps OR a.rank=0);
- INSERT INTO tier_events(id,created_at,member_id,entry,tier)
- SELECT gen_random_uuid(),moment,totals.member_id,totals.entry,t.id
- FROM (SELECT member_id,sum(spend) balance,max(id) FILTER(WHERE original IS NULL) entry FROM loyalty_entries GROUP BY member_id) totals
- JOIN tier_versions t ON t.policy=NEW.policy AND NOT t.archived AND t.threshold<=totals.balance
- AND t.rank>level_rank(totals.member_id,NEW.policy);
+ WHERE t.bps>0 AND (a.bps<>b.bps OR (t.id=b.id AND m.id IN (SELECT member_id FROM eligible WHERE previous_rank=0)))
+ AND NOT EXISTS(SELECT FROM level_grants g WHERE g.member_id=m.id AND g.source=t.id AND g.qualification IS NOT DISTINCT FROM q.id)
+ ), promoted AS (
+ INSERT INTO tier_events(id,created_at,member_id,entry,tier,schedule_revision)
+ SELECT 'publication:'||gen_random_uuid(),moment,member_id,entry,tier,NEW.revision FROM eligible
+ RETURNING id,member_id,tier)
+ INSERT INTO mail_jobs(id,created_at,member_id,purpose,language,status,attempts,updated_at)
+ SELECT DISTINCT ON(p.member_id) p.id,moment,p.member_id,'tier',m.language,'queued',0,moment
+ FROM promoted p JOIN tier_versions v ON v.id=p.tier JOIN members m ON m.id=p.member_id
+ ORDER BY p.member_id,v.rank DESC;
  RETURN NULL;
 END $$;
 CREATE TRIGGER promote_levels AFTER UPDATE OF policy ON club_settings FOR EACH ROW EXECUTE FUNCTION publish_levels();
@@ -223,8 +247,8 @@ BEGIN
    IF NOT FOUND THEN RAISE EXCEPTION 'completion terms not configured'; END IF;
  END IF;
  previous:=member_rank(s.member_id);
- INSERT INTO tier_events(id,created_at,member_id,entry,tier)
-   SELECT gen_random_uuid(),s.created_at,s.member_id,credit,id FROM tier_versions
+ INSERT INTO tier_events(id,created_at,member_id,entry,tier,schedule_revision)
+   SELECT gen_random_uuid(),s.created_at,s.member_id,credit,id,(SELECT revision FROM club_settings) FROM tier_versions
    WHERE policy=(SELECT policy FROM club_settings) AND NOT archived AND rank>previous AND threshold<=balance;
  IF FOUND THEN
    upgraded:=credit;
@@ -239,5 +263,58 @@ BEGIN
    SELECT job, s.created_at,m.id,kind,m.language,'queued',0,s.created_at
    FROM members m CROSS JOIN (VALUES ('tier',upgraded),('stamp',issued)) j(kind,job)
    WHERE m.id=s.member_id AND job IS NOT NULL;
+ RETURN NULL;
+END $$;
+
+--> statement-breakpoint
+-- A publication qualification references a supporting credit but owns its own mail job.
+CREATE OR REPLACE FUNCTION compensate_payment() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+ s visit_settlements%ROWTYPE; e loyalty_entries%ROWTYPE; r issued_rewards%ROWTYPE;
+ correction text:=gen_random_uuid(); balance numeric; adjustment text;
+BEGIN
+ SELECT * INTO s FROM visit_settlements WHERE payment_id=NEW.payment_id;
+ IF s.member_id IS NULL THEN RETURN NULL; END IF;
+ PERFORM id FROM members WHERE id=s.member_id FOR NO KEY UPDATE;
+ -- Match earn_visit's member-then-settings order. First-prize publication
+ -- must see this reversal or finish granting before we inspect the card.
+ PERFORM id FROM club_settings WHERE id=1 FOR SHARE;
+ SELECT * INTO STRICT e FROM loyalty_entries WHERE visit_id=s.visit_id AND original IS NULL;
+ IF NEW.created_at<s.created_at THEN RAISE EXCEPTION 'invalid reversal date' USING ERRCODE='23514'; END IF;
+ INSERT INTO loyalty_entries(id,created_at,visit_id,member_id,policy,local_date,spend,stamps,card,reversal,original,day_count)
+   VALUES (correction,NEW.created_at,e.visit_id,e.member_id,e.policy,e.local_date,-e.spend,-e.stamps,e.card,NEW.id,e.id,
+     (SELECT sum(stamps)-e.stamps FROM loyalty_entries WHERE member_id=e.member_id AND local_date=e.local_date));
+ SELECT sum(spend) INTO balance FROM loyalty_entries WHERE member_id=e.member_id;
+ INSERT INTO tier_events(id,created_at,member_id,entry,tier,revoked)
+   SELECT gen_random_uuid(),NEW.created_at,e.member_id,correction,q.tier,q.id
+   FROM tier_events q JOIN tier_versions t ON q.tier=t.id
+   WHERE q.member_id=e.member_id AND q.revoked IS NULL AND t.threshold>balance
+     AND NOT EXISTS (SELECT FROM tier_events x WHERE x.revoked=q.id);
+ UPDATE mail_jobs SET status='failed',failure='interrupted',attempts=greatest(attempts,1),updated_at=greatest(created_at,NEW.created_at)
+   WHERE status='queued' AND purpose='tier' AND id IN
+   (SELECT CASE WHEN q.id LIKE 'publication:%' THEN q.id ELSE q.entry END FROM tier_events x JOIN tier_events q ON q.id=x.revoked WHERE x.entry=correction);
+ SELECT * INTO r FROM issued_rewards WHERE member_id=e.member_id AND card=e.card AND live_award(id)<>'void'
+   ORDER BY generation DESC LIMIT 1 FOR UPDATE;
+ IF FOUND THEN
+   adjustment:=CASE WHEN live_award(r.id)='spent' THEN 'deficit' ELSE 'void' END;
+   INSERT INTO reward_events(id,created_at,award,visit_id,action) VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
+   UPDATE mail_jobs SET status='failed',failure='interrupted',attempts=1,updated_at=NEW.created_at
+     WHERE id=r.id AND status='queued' AND purpose='stamp';
+ END IF;
+ IF s.award IS NOT NULL THEN
+   SELECT * INTO STRICT r FROM issued_rewards WHERE id=s.award FOR UPDATE;
+   IF r.origin<>'stamp' THEN
+     adjustment:=CASE WHEN NEW.created_at<r.expires_at THEN 'restore' ELSE 'expired' END;
+   ELSE
+   -- The grant identifies its original card and frozen policy. Historical
+   -- deficits may already have been repaid, including on a later schedule.
+   SELECT CASE WHEN (SELECT sum(stamps) FROM loyalty_entries
+       WHERE member_id=r.member_id AND card=r.card) < p.goal THEN 'void'
+     WHEN NEW.created_at<r.expires_at THEN 'restore' ELSE 'expired' END
+     INTO STRICT adjustment FROM loyalty_entries origin JOIN loyalty_policies p ON p.id=origin.policy
+     WHERE origin.visit_id=r.visit_id AND origin.original IS NULL;
+   END IF;
+   INSERT INTO reward_events(id,created_at,award,visit_id,action) VALUES (gen_random_uuid(),NEW.created_at,r.id,e.visit_id,adjustment);
+ END IF;
  RETURN NULL;
 END $$;

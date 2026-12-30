@@ -91,6 +91,24 @@
       "statementTarget": [
         "column",
         "public",
+        "tier_events",
+        "schedule_revision"
+      ],
+      "writes": [
+        "s|col|public.tier_events.schedule_revision",
+        "n|col|public.tier_events.schedule_revision",
+        "e|col|public.tier_events.schedule_revision"
+      ],
+      "reads": [
+        "n|tbl|public.tier_events",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
         "visit_settlements",
         "rate_source"
       ],
@@ -376,6 +394,22 @@
         "notNull": true,
         "dimensions": 0,
         "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tier_events",
+        "name": "schedule_revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
         "generated": null,
         "identity": null,
         "entityType": "columns"

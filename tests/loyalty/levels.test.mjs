@@ -28,6 +28,11 @@ test("stable identities survive reordering, multiple insertions and fractional r
   assert.equal(next[2].level, "silver")
   assert.equal(next[2].bps, 725)
 })
+test("editing a tied archived card does not reorder the schedule", () => {
+  const archived = { threshold: "150", archived: true }
+  const proposed = [rows[0], { ...rows[2], ...archived }, { ...rows[1], ...archived }]
+  assert.deepEqual(schedule(proposed, ids).map(t=>t.level), ids)
+})
 test("closed identity set, mandatory starting level and active threshold uniqueness", () => {
   for (const patch of [
     { level: "fake" },

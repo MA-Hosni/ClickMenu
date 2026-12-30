@@ -88,7 +88,11 @@ export function schedule(input: unknown, existing: string[]) {
   return rows
     .sort(
       (a, b) =>
-        a.threshold - b.threshold || Number(a.archived) - Number(b.archived)
+        a.threshold - b.threshold ||
+        Number(a.archived) - Number(b.archived) ||
+        // An edit appends the draft to the input. Preserve the published
+        // order of archived cards sharing the same threshold.
+        existing.indexOf(a.level ?? "") - existing.indexOf(b.level ?? "")
     )
     .map((r, rank) => ({ ...r, rank }))
 }
@@ -131,7 +135,7 @@ export function appearance(v: Presentation): Presentation {
   )
     invalid()
   const color = field(v.color, 7, true)
-  if (v.color!==color || (color && !/^#[0-9a-f]{6}$/i.test(color))) invalid()
+  if (v.color !== color || (color && !/^#[0-9a-f]{6}$/i.test(color))) invalid()
   if (v.material === "custom" && !color) invalid()
   return {
     names: translated(v.names),

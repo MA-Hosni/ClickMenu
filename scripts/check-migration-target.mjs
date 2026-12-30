@@ -158,6 +158,14 @@ async function compatible() {
       OR (tgrelid='tier_versions'::regclass AND tgname='level_key' AND tgtype=7 AND tgfoid='assign_level()'::regprocedure)
       OR (tgrelid='level_grants'::regclass AND tgtype in (7,27) AND tgfoid='preserve_history()'::regprocedure))`)
     if(!levels.intact)return false
+    const definitions = await rows(`select proname,prosrc from pg_proc
+      where oid in ('public.level_schedule_changed(text,jsonb)'::regprocedure,
+        'public.publish_levels()'::regprocedure,'public.compensate_payment()'::regprocedure,
+        'public.earn_visit()'::regprocedure,'public.level_rank(text,text,bigint)'::regprocedure,
+        'public.level_rate(text,text,bigint)'::regprocedure)`)
+    const source = readFileSync("drizzle/20261230124101_membership_levels/migration.sql","utf8")
+    if (definitions.length !== 6 || definitions.some(({proname,prosrc}) =>
+      source.split("FUNCTION " + proname + "(")[1]?.split("$$")[1] !== prosrc)) return false
   }
   return Object.values(state).every(value => value === true)
 }

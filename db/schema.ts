@@ -990,6 +990,7 @@ export const loyaltyEntries = pgTable("loyalty_entries", {
 ]);
 
 export const tierEvents = pgTable("tier_events", {
+  scheduleRevision: bigint("schedule_revision", {mode:"number"}),
   ...record(), memberId: recipient(), entry: required("entry").references(() => loyaltyEntries.id),
   tier: required("tier").references(() => tierVersions.id), revoked: text("revoked").unique(),
 }, t => [unique().on(t.entry,t.tier), index("member_rank").on(t.memberId)]);
