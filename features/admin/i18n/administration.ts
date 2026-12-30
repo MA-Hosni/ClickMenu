@@ -2,7 +2,7 @@ const words = {
   firstReward: ["No custom rewards yet. Add one to offer a discount or a dish.", "Aucune récompense personnalisée. Ajoutez une remise ou un plat.", "لا توجد مكافآت مخصّصة بعد. أضف خصمًا أو طبقًا."],
   overviewIntro: ["See how your membership program is performing.", "Suivez les résultats de votre programme de fidélité.", "تابع أداء برنامج الولاء."],
   customersIntro: ["Find a member and review their visits and rewards.", "Retrouvez un membre, ses visites et ses récompenses.", "ابحث عن عضو وراجع زياراته ومكافآته."],
-  loyaltyIntro: ["Set stamp goals and membership levels.", "Définissez les objectifs de tampons et les niveaux du Club.", "حدّد أهداف الأختام ومستويات العضوية."],
+  loyaltyIntro: ["Manage stamps, points and membership levels.", "Gérez les tampons, les points et les niveaux du Club.", "أدر الأختام والنقاط ومستويات العضوية."],
   rewardsIntro: ["Manage the rewards members can use.", "Gérez les récompenses proposées aux membres.", "أدر المكافآت المتاحة للأعضاء."],
   campaignsIntro: ["Plan offers and follow your email campaigns.", "Planifiez vos offres et suivez vos campagnes par e-mail.", "خطّط للعروض وتابع حملات البريد الإلكتروني."],
   settingsIntro: ["Set your Club name and invite customers with a link or QR code.", "Nommez votre Club et invitez vos clients par lien ou code QR.", "اختر اسم النادي وادعُ عملاءك عبر رابط أو رمز QR."],

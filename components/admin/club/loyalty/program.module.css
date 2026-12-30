@@ -1,0 +1,211 @@
+.page {
+  --line: var(--admin-line);
+  --ink: var(--admin-accent);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tabs,
+.row,
+.bar,
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+.tabs {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.25rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border-radius: 0.8rem;
+  margin-block: 1rem 1.65rem;
+}
+.tabs button[aria-current] {
+  background: var(--admin-surface);
+  box-shadow: 0 1px 4px #0002;
+  color: var(--ink);
+}
+.page button {
+  max-width: 100%;
+  flex-shrink: 1;
+  min-height: 40px;
+}
+.bar {
+  justify-content: space-between;
+}
+.page h2,
+.page h3 {
+  margin: 0 0 0.25rem;
+}
+.page h2 {
+  font-size: 1.55rem;
+  letter-spacing: -0.025em;
+}
+.page p {
+  font-size: 0.89rem;
+}
+.page form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: block;
+  background: none;
+}
+.grid {
+  display: grid;
+  gap: 2rem;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.grid section {
+  padding-block: 1.3rem;
+  display: grid;
+  gap: 0.7rem;
+  border-bottom: 1px solid var(--line);
+}
+.grid section:first-child {
+  padding-top: 0;
+}
+.grid section:last-child {
+  border: 0;
+}
+.grid .preview {
+  background: color-mix(in srgb, var(--ink) 4%, var(--admin-surface));
+  border: 1px solid var(--line);
+  border-radius: 1.2rem;
+  padding: clamp(1rem, 2vw, 2rem);
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.preview [data-stamps] {
+  margin: 1rem auto;
+  max-width: 22rem;
+}
+.preview [data-stamps] small {
+  color: inherit;
+}
+.preview [data-earned] {
+  background: #fff5df;
+  color: #852329;
+}
+.row input:not([type="checkbox"]),
+.page .numbers input:not([type="checkbox"]) {
+  max-width: 9rem;
+}
+.page .numbers input:not([type="checkbox"]) {
+  text-align: center;
+  max-width: min(10rem, 50%);
+}
+.page .toggle {
+  position: relative;
+  border-radius: 99px;
+  background: var(--admin-line);
+  width: 3rem;
+  height: 1.65rem;
+  min-height: 1.65rem;
+  padding: 0;
+  flex-shrink: 0;
+}
+.toggle:before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0.18rem;
+  top: 0.14rem;
+  background: var(--admin-surface);
+  width: 1.22rem;
+  height: 1.22rem;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0003;
+}
+.page .toggle[aria-checked="true"] {
+  background: var(--ink);
+}
+.toggle[aria-checked="true"]:before {
+  inset-inline-start: auto;
+  inset-inline-end: 0.18rem;
+}
+.step {
+  position: relative;
+  padding: 0 0 1rem 1.5rem;
+  border-inline-start: 1px solid var(--line);
+  margin-inline-start: 0.5rem;
+}
+.step:before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -0.4rem;
+  top: 0.4rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--ink);
+  outline: 4px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.step:dir(rtl) {
+  padding: 0 1.5rem 1rem 0;
+}
+.step:last-child {
+  border-color: transparent;
+}
+.step p {
+  margin-block: 0.25rem;
+}
+.step[data-archived="true"]:before {
+  background: var(--admin-line);
+}
+.box {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: var(--admin-surface);
+}
+.amount {
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.page .actions {
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+}
+@media (min-width: 1050px) {
+  .grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(20rem, 1fr);
+    gap: clamp(2rem, 4vw, 5rem);
+  }
+}
+@media (min-width: 1050px) and (min-height: 850px) {
+  .preview:has([data-stamps]) {
+    position: sticky;
+    top: 1.25rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toggle {
+    transition: background 0.15s ease;
+  }
+}
+
+.page .grid button:not(.toggle) {
+  border-radius: 0.6rem;
+}
+.page .grid button[aria-pressed="false"] {
+  border: 1px solid var(--line);
+  background: var(--admin-surface);
+}
+.page .grid button[aria-pressed="false"]:hover {
+  border-color: var(--ink);
+}
+.page .step .row svg {
+  color: var(--ink);
+}
+.page .step[data-archived="true"] b {
+  color: var(--admin-muted);
+}

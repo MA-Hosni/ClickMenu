@@ -9,6 +9,7 @@ import type { ClubData } from "@/features/admin/club/read"
 import type { Query } from "./view"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import {programText} from "@/features/admin/i18n/program"
 import { rewardText } from "@/features/admin/i18n/reward-library"
 import { Issuance } from "./rewards/History"
 import ClubSettings from "./ClubSettings"
@@ -43,9 +44,15 @@ function sectionPosition(): number {
   return Number.isSafeInteger(index) ? index : 0
 }
 
-function recordSection(section: Area, index: number) {
+function programKey(){
+  const p=typeof location==="undefined"?null:new URLSearchParams(location.search).get("program")
+  return p==="points"||p==="levels"?p:"stamps"
+}
+function recordSection(section: Area, index: number,program:unknown) {
   const url = new URL(window.location.href)
   url.searchParams.set("section", section)
+  if(section==="loyalty")url.searchParams.set("program",String(program??"stamps"))
+  else url.searchParams.delete("program")
   window.history.pushState({ clubPosition: index }, "", url)
 }
 export default function Workspace() {
@@ -56,7 +63,7 @@ function ClubAdmin() {
   const { uiLanguage, t, saved, reload, dirty: catalogDirty } = useAdmin()
   const w = useMemo(() => dictionary(uiLanguage), [uiLanguage])
   const directory = useRef<Query>({ section: "customers" })
-  const [query, setQuery] = useState<Query>(() => ({ section: currentSection() }))
+  const [query, setQuery] = useState<Query>(() => ({ section: currentSection(),program:programKey() }))
   const [data, setData] = useState<ClubData>()
   const [message, setMessage] = useState<Word>()
   const [busy, setBusy] = useState(false)
@@ -69,21 +76,29 @@ function ClubAdmin() {
   const unresolvedRef = useRef(false)
   const [expired, expire] = useState(false)
   const area = query.member ? "customers" : query.section === "history" ? "rewards" : query.section
+  const [creating,setCreating]=useState(false)
+  const [changed,setChanged]=useState(false)
   const page = Number(query.page ?? 0)
   const selected = areas.find((k) => k === area) ?? "settings"
   function go(q: Query, force = false, restoring = false) {
     if (!force) {
       if (pending.current || unresolvedRef.current || unconfirmed) return false
-      if (dirty.current.size && !window.confirm(w("discard"))) return false
+      if(changed&&!restoring){
+        setDiscard({leave:()=>go(q,true)})
+        return false
+      }
+      if ((changed||dirty.current.size) && !window.confirm(w("discard"))) return false
     }
     // Only public section names enter history. Member details and search stay in memory.
     const target = areas.find((k) => k === q.section)
-    if (!restoring && target && target !== selected) {
-      recordSection(target, position.current + 1)
+    if (!restoring && target && (target !== selected || (target==="loyalty" && (q.program??"stamps")!==(query.program??"stamps")))) {
+      recordSection(target, position.current + 1,q.program)
       position.current += 1
     }
     setReview(undefined)
     setDiscard(undefined)
+    setChanged(false)
+    setCreating(false)
     dirty.current.clear()
     setUnconfirmed(undefined)
     setData(undefined)
@@ -96,7 +111,7 @@ function ClubAdmin() {
     if (location.pathname !== "/admin/club") return
     const section = currentSection()
     const destination = sectionPosition()
-    if (section !== selected && !go({ section }, false, true)) {
+    if ((section !== selected || (section==="loyalty"&&programKey()!==(query.program??"stamps"))) && !go({ section,program:programKey() }, false, true)) {
       // popstate already moved the browser. Undo that traversal without truncating Forward.
       const delta = position.current - destination
       if (delta) window.history.go(delta)
@@ -146,7 +161,7 @@ function ClubAdmin() {
   }, [query])
   useEffect(() => {
     function leave(e: BeforeUnloadEvent) {
-      if (pending.current || unresolvedRef.current || unconfirmed || dirty.current.size) {
+      if (pending.current || unresolvedRef.current || unconfirmed || changed || dirty.current.size) {
         e.preventDefault()
         e.returnValue = true
       }
@@ -157,7 +172,7 @@ function ClubAdmin() {
         pending.current ||
         unresolvedRef.current ||
         unconfirmed ||
-        (dirty.current.size && !window.confirm(w("discard")))
+        ((changed||dirty.current.size) && !window.confirm(w("discard")))
       ) {
         e.preventDefault()
         e.stopPropagation()
@@ -169,7 +184,7 @@ function ClubAdmin() {
       window.removeEventListener("beforeunload", leave)
       document.removeEventListener("click", click, true)
     }
-  }, [w, unconfirmed])
+  }, [w, unconfirmed,changed])
   async function save(input: Record<string, unknown>, summary?: string) {
     const consequential = input.action === "availability" || (input.action === "reward" && !!input.definition)
     if (
@@ -177,7 +192,7 @@ function ClubAdmin() {
       pending.current ||
       unconfirmed ||
       (input.action === "availability" && dirty.current.size && !window.confirm(w("discard"))) ||
-      (!consequential && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
+      (!consequential && input.action !== "stamps" && input.action !== "points" && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
     )
       return
     const body = JSON.stringify({
@@ -222,8 +237,19 @@ function ClubAdmin() {
         else setMessage(r.status === 400 ? "invalid" : "error")
         return
       }
-      go(query, true)
-      if(area==="rewards")document.getElementById("admin-content")?.scrollIntoView({block:"start"})
+      if(creating && JSON.parse(command.body).action==="reward"){
+        const receipt=await r.json()
+        const response=await fetch("/api/admin/club",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"read",section:"loyalty"})})
+        if(response.status===401){expire(true);return}
+        if(!response.ok)throw Error()
+        const refreshed:ClubData=await response.json()
+        if(String(receipt.revision)!==String(refreshed.config.revision)){setMessage("stale");setUnconfirmed(undefined);return}
+        dirty.current.clear()
+        setData(refreshed)
+        setCreating(false)
+        setUnconfirmed(undefined)
+      } else go(query, true)
+      if(area==="rewards"||area==="loyalty")document.getElementById("admin-content")?.scrollIntoView({block:"start"})
       setMessage("saved")
     } catch {
       // The transaction may have committed. Only replay its original bytes and key.
@@ -272,7 +298,7 @@ function ClubAdmin() {
     if (!reward) return leave()
     setDiscard({leave:()=>{dirty.current.delete(reward);setDiscard(undefined);leave()}})
   }
-  const view = { query, go, save, switchEditor }
+  const view = { query, go, save, switchEditor,creating,setCreating,changed,setChanged,expire:()=>expire(true) }
   const list =
     query.section === "visits"
       ? data?.detail?.visits
@@ -288,7 +314,7 @@ function ClubAdmin() {
       {discard && <Dialog open onOpenChange={open=>{if(!open)setDiscard(undefined)}}>
         <DialogContent dir={uiLanguage==="ar"?"rtl":"ltr"} className="max-w-[min(28rem,calc(100%-2rem))] gap-5 p-6" showCloseButton={false}>
           <DialogTitle>{w("discard")}</DialogTitle>
-          <DialogDescription>{rewardText(uiLanguage)("leave")}</DialogDescription>
+          <DialogDescription>{changed&&!creating?programText(uiLanguage)("leave"):rewardText(uiLanguage)("leave")}</DialogDescription>
           <DialogFooter><Button variant="outline" onClick={()=>setDiscard(undefined)}>{rewardText(uiLanguage)("cancel")}</Button>
           <Button onClick={discard.leave}>{rewardText(uiLanguage)("discard")}</Button></DialogFooter>
         </DialogContent>
@@ -353,7 +379,7 @@ function ClubAdmin() {
         ) : (
           <>
             {message && (
-              <div role="status" className={s.notice} style={area==="rewards"&&message==="saved"?{position:"static"}:undefined}>
+              <div role="status" className={s.notice} style={(area==="rewards"||area==="loyalty")&&message==="saved"?{position:"static"}:undefined}>
                 {w(message)} {message === "stale" && catalogDirty && w("catalog")}{" "}
                 {unconfirmed ? (
                   <Button variant="unstyled" onClick={() => void send(unconfirmed)}>
@@ -385,7 +411,7 @@ function ClubAdmin() {
                 }}
                 onChange={(e) => {
                   const form = (e.target as Element).closest<HTMLFormElement>("[data-edit]")
-                  if (form) dirty.current.add(form)
+                  if (form && form.dataset.edit!=="program") dirty.current.add(form)
                 }}
               >
                 {query.section === "customers" && <Directory data={data} {...view} />}

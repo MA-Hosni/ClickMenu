@@ -1,3 +1,4 @@
+import { Designer } from "./loyalty/Designer"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/customer/club/Card"
@@ -73,23 +74,18 @@ function Input({
     </label>
   )
 }
-function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday" | "override" }) {
+function Terms({ view, mode }: { view: View; mode: "gift" | "birthday" | "override" }) {
   const { data, save } = view
   const { w, l, money, saved: menu } = useDisplay(data)
   const { config, offers, policies } = data
   const personal = mode === "override"
   const policy = policies.find((p) => (personal ? !!p.member_id : !p.member_id))
   const global = policies.find((p) => !p.member_id)
-  const stamps = mode === "stamps",
-    gift = mode === "gift"
+  const gift = mode === "gift"
   const [choice, choose] = useState(
     gift
       ? "enabled"
-      : stamps
-        ? config.goal
-          ? "enabled"
-          : "off"
-        : !policy && personal
+      : !policy && personal
           ? "inherit"
           : !policy?.reward
             ? "off"
@@ -97,14 +93,14 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
               ? "dates"
               : "relative"
   )
-  const [selected, select] = useState(gift ? "" : ((stamps ? config.reward : policy?.reward) ?? ""))
+  const [selected, select] = useState(gift ? "" : (policy?.reward ?? ""))
   const [windowDraft, setWindow] = useState<Record<string, string>>({})
   const effective = choice === "inherit" ? global : policy
   const anniversary = personal ? data.detail?.birthday.anniversary : config.today
   function windowSummary() {
     if (
       !anniversary ||
-      stamps ||
+
       gift ||
       choice === "off" ||
       (choice === "inherit" && !effective?.reward)
@@ -127,10 +123,9 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
       </p>
     )
   }
-  const [goal, setGoal] = useState(String(config.goal ?? ""))
   const active = choice !== "off" && choice !== "inherit"
   const offer = offers.find((v) => v.id === (choice === "inherit" ? global?.reward : selected))
-  const title = mode === "birthday" ? "global" : mode === "stamps" ? "stamp" : mode
+  const title = mode === "birthday" ? "global" : mode
   const recipient = gift ? data.people[0].full_name + " · " + data.people[0].code : ""
   const end = offer
     ? new Date(Date.parse(config.today) + (offer.days - 1) * 86400000).toISOString().slice(0, 10)
@@ -145,7 +140,6 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
     ? [
         recipient,
         offer.enabled ? "" : w("off"),
-        stamps ? goal + " " + w("stamps") : "",
         offer.labels?.[l],
         offer.labels?.description?.[l],
         w(offer.kind as Word),
@@ -158,11 +152,11 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
         offer.value === null ? (offer.extras ? w("extras") : w("base")) : "",
         Number(offer.minimum) ? w("minimum") + " " + money(offer.minimum) : "",
         offer.maximum ? w("maximum") + " " + money(offer.maximum) : "",
-        gift ? w("expires") + " " + end : stamps ? w("days") + " " + offer.days : "",
+        gift ? w("expires") + " " + end : "",
       ]
         .filter(Boolean)
         .join(" · ")
-    : stamps && active && !selected ? goal + " " + w("stamps") + " · " + w("pendingPrize") : ""
+    : ""
   return (
     <form
       data-edit=""
@@ -186,9 +180,7 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
           <label>
             {w("status")}
             <select value={choice} onChange={(e) => choose(e.target.value)}>
-              {(stamps
-                ? ["off", "enabled"]
-                : personal
+              {(personal
                   ? ["inherit", "off", "relative", "dates"]
                   : ["off", "relative", "dates"]
               ).map((k) => (
@@ -202,8 +194,8 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
         {active && (
           <label>
             {w("reward")}
-            <select required={!stamps} value={selected} onChange={(e) => select(e.target.value)}>
-              <option value="">{stamps ? ({en:"Choose later",fr:"Choisir plus tard",ar:"اختيار لاحقًا"})[l] : w("choose")}</option>
+            <select required value={selected} onChange={(e) => select(e.target.value)}>
+              <option value="">{w("choose")}</option>
               {offer && (!offer.latest || !offer.enabled || offer.retired) && (
                 <option disabled value={offer.id}>
                   {offer.labels?.[l]} · {w(offer.enabled ? "edit" : "off")}
@@ -218,23 +210,6 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
                 ))}
             </select>
           </label>
-        )}
-        {active && stamps && (
-          <>
-            <label>
-              {w("goal")}
-              <input
-                name="goal"
-                type="number"
-                min="1"
-                required
-                value={goal}
-                onChange={(e) => setGoal(e.target.value)}
-              />
-            </label>
-            <Input name="minimum" label={w("minimum")} value={major(config.minimum)} />
-            <Input integer name="daily" label={w("daily")} value={config.daily} />
-          </>
         )}
         {choice === "relative" && (
           <>
@@ -258,18 +233,12 @@ function Terms({ view, mode }: { view: View; mode: "gift" | "stamps" | "birthday
       {(active || choice === "inherit") && (
         <div className={s.preview} aria-live="polite">
           {summary || (choice === "inherit" ? w("off") : w("choose"))}
-          {stamps && (
-            <p>
-              {w("minimum")} · <bdi>{windowDraft.minimum ?? major(config.minimum)}</bdi> · {w("daily")}{" "}
-              <bdi>{windowDraft.daily ?? config.daily}</bdi>
-            </p>
-          )}
         </div>
       )}
       {windowSummary()}
-      {active && !stamps && !offers.some((o) => o.latest && o.enabled && !o.retired) && <p>{w("needReward")}</p>}
-      {!gift && <p>{w(stamps ? "frozen" : "reminders")}</p>}
-      <Button type="submit" disabled={active && !(stamps && !selected) && (!offer?.latest || !offer.enabled || offer.retired)}>
+      {active && !offers.some((o) => o.latest && o.enabled && !o.retired) && <p>{w("needReward")}</p>}
+      {!gift && <p>{w("reminders")}</p>}
+      <Button type="submit" disabled={active && (!offer?.latest || !offer.enabled || offer.retired)}>
         {w(gift ? "gift" : "publish")}
       </Button>
     </form>
@@ -404,13 +373,7 @@ export function Editors(view: View) {
           <Button type="submit">{w("publish")}</Button>
         </form>
       )
-    case "loyalty":
-      return (
-        <>
-          <Terms view={view} mode="stamps" />
-          <Tiers view={view} />
-        </>
-      )
+    case "loyalty": return <Designer view={view} levels={<Tiers view={view}/>}/>
     case "gift": {
       const last = data.lastGift
       return (

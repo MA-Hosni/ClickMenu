@@ -16,6 +16,11 @@ export type View = {
   query: Query
   go: (q: Query) => void
   save: (body: Record<string, unknown>, summary?: string) => void
+  creating:boolean
+  changed:boolean
+  setCreating:(open:boolean)=>void
+  setChanged:(dirty:boolean)=>void
+  expire:()=>void
   switchEditor: (leave: () => void) => void
 }
 export function values(e: FormEvent<HTMLFormElement>) {
