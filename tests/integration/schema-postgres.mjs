@@ -101,7 +101,8 @@ async function rehearse(database) {
     assert.equal(directories[6],"20261226153705_club_administration");
     assert.equal(directories[7],"20261226210212_communications");
     assert.equal(directories[8],"20261229080000_club_points");
-    assert.equal(directories.length,9);
+    assert.equal(directories[9],"20261229205943_points_program");
+    assert.equal(directories.length,10);
     assert.deepEqual(directories.slice(0,4), ["20261218191950_commercial_baseline", "20261224204816_member_foundation", "20261225092600_visit_members", "20261225184611_settlement_loyalty"]);
     assert.match(directories[3], /^\d{14}_settlement_loyalty$/);
     if (database === "incompatible") {
@@ -168,7 +169,7 @@ async function rehearse(database) {
       await scalar(
         "SELECT count(*)::int AS value FROM pg_tables WHERE schemaname='public'"
       ),
-      database === "upgrade" ? 28 : 53
+      database === "upgrade" ? 28 : 58
     );
     const bindings = (await query(`SELECT proname, count(*)::int AS n, bool_and(tgenabled='O') enabled,
       bool_and(tgdeferrable AND tginitdeferred) deferred FROM pg_trigger JOIN pg_proc ON pg_proc.oid=tgfoid
@@ -183,11 +184,12 @@ async function rehearse(database) {
         { proname:"hold_transition", n:1, enabled:true, deferred:false },
         { proname:"pin_reward_target", n:1, enabled:true, deferred:false },
         { proname:"pin_visit_policy", n:1, enabled:true, deferred:false },
-        { proname:"preserve_history", n:31, enabled:true, deferred:false },
+        { proname:"preserve_history", n:36, enabled:true, deferred:false },
         { proname:"protect_campaign", n:1, enabled:true, deferred:false },
         { proname:"prove_settlement", n:2, enabled:true, deferred:true },
         { proname:"queue_club_mail", n:2, enabled:true, deferred:false },
         { proname:"reconcile_points", n:1, enabled:true, deferred:false },
+        { proname:"register_points", n:1, enabled:true, deferred:false },
         { proname:"release_reward", n:3, enabled:true, deferred:false },
         { proname:"retire_reward_target", n:1, enabled:true, deferred:false },
         { proname:"validate_schedule", n:1, enabled:true, deferred:false },
@@ -315,6 +317,16 @@ async function rehearse(database) {
       assert.throws(()=>cli(database),/migrate failed/);
       assert.equal(await scalar("SELECT to_regclass('campaigns') AS value"),null);
       await query("ALTER TABLE mail_jobs RENAME COLUMN lease TO failed_lease");
+      for (const dir of directories.slice(7,9))
+        cpSync(join("drizzle",dir),join(root,"v2",dir),{recursive:true});
+      await migrate(db,{...config,migrationsFolder:join(root,"v2")});
+      const previousPoints = await scalar("select club_points('prior') as value");
+      await query("CREATE TABLE points_steps(collision int)");
+      assert.throws(()=>cli(database),/migrate failed/);
+      assert.equal(await scalar("select to_regclass('points_programs') as value"),null);
+      await query("ALTER TABLE points_steps RENAME TO collision_probe");
+      cli(database);
+      assert.equal(await scalar("select club_points('prior') as value"),previousPoints);
       cli(database);
       cli(database);
       assert.equal(await scalar("SELECT count(*)::int AS value FROM mail_jobs WHERE status='queued'"),pending);
@@ -427,6 +439,14 @@ try {
       cpSync(join("drizzle",name),join(prefix,name),{recursive:true});
     }
     await checkLoyalty(connection("legacy_test"),prefix);
+    const nine=join(root,"before-designer");
+    for (const name of readdirSync("drizzle").sort().slice(0,9))
+      cpSync(join("drizzle",name),join(nine,name),{recursive:true});
+    const { checkPointsUpgrade } = await import("./loyalty.mjs")
+    for(const mode of ["custom","paused"]){
+      await admin.query("CREATE DATABASE "+mode+"_upgrade TEMPLATE template0")
+      await checkPointsUpgrade(connection(mode+"_upgrade"),nine,mode)
+    }
     await admin.query("CREATE DATABASE birthday_test TEMPLATE template0");
     await checkLoyalty(connection("birthday_test"));
     await checkLoyalty(connection("optional_test"));

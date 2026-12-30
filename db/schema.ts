@@ -1059,3 +1059,24 @@ export const rewardTargets = pgTable("reward_targets", {
   name: jsonb("name").notNull(),
   retired: boolean("retired").notNull().default(false),
 });
+
+// Immutable snapshots. Accrual is derived from original signed settlement evidence.
+export const pointsPrograms = pgTable("points_programs", {
+  revision: amount("revision").primaryKey(),
+  active: boolean("active").notNull(), welcome: integer("welcome").notNull(), rate: integer("rate").notNull(),
+}, () => [rule("point_rates","rate BETWEEN 1 AND 1000 AND welcome>=0")]);
+const programRevision = () => amount("program").references(()=>pointsPrograms.revision);
+export const pointsSteps = pgTable("points_steps", {
+  program: programRevision(), milestone: required("milestone"), threshold: integer("threshold").notNull(),
+  reward: required("reward").references(()=>rewardVersions.id), active: boolean("active").notNull(),
+}, t=>[unique().on(t.program,t.milestone),rule("positive_threshold","threshold>0"),
+  uniqueIndex("active_threshold").on(t.program,t.threshold).where(sql`${t.active}`)]);
+export const pointsRegistrations = pgTable("points_registrations", {
+  memberId: recipient().primaryKey(), program: programRevision(),
+});
+export const pointsCredits = pgTable("points_credits", {
+  entry: required("entry").primaryKey().references(()=>loyaltyEntries.id), program: programRevision(),
+});
+export const pointsUnlocks = pgTable("points_unlocks", {
+  award: required("award").primaryKey().references(()=>issuedRewards.id), program: programRevision(), milestone: required("milestone"),
+}, t=>[foreignKey({columns:[t.program,t.milestone],foreignColumns:[pointsSteps.program,pointsSteps.milestone]})]);

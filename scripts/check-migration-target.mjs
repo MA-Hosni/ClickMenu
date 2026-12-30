@@ -137,6 +137,13 @@ async function compatible() {
         (tgrelid='public.loyalty_entries'::regclass AND tgname='points_credit' AND tgtype=5 AND tgfoid='public.reconcile_points()'::regprocedure)
         OR (tgrelid='public.club_settings'::regclass AND tgname='complete_promises' AND tgtype=17 AND tgfoid='public.fulfill_stamp_promises()'::regprocedure))`)
     if (!points.intact) return false
+    if (installed.some(row => row.name === "20261229205943_points_program")) {
+      const [rules]=await rows(`SELECT count(*)=6 AS intact FROM pg_trigger WHERE tgenabled='O' AND (
+        (tgrelid='members'::regclass AND tgname='welcome_points' AND tgtype=5 AND tgfoid='register_points()'::regprocedure)
+        OR (tgrelid IN ('points_programs'::regclass,'points_steps'::regclass,'points_credits'::regclass,
+          'points_registrations'::regclass,'points_unlocks'::regclass) AND tgtype=27 AND tgfoid='preserve_history()'::regprocedure))`)
+      if (!rules.intact) return false
+    }
   }
   return Object.values(state).every(value => value === true)
 }

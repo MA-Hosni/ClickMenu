@@ -476,9 +476,11 @@ async function rewardMatrix(q) {
       SELECT prepare_birthday('matrix','${year}-01-02T02:00Z','Africa/Tunis');
       SELECT issue_gift('matrix','${kind}','manual','${kind}','${year}-01-02T02:00Z','Africa/Tunis');
       SELECT issue_gift('matrix','${kind}','campaign','${kind}','${year}-01-02T02:00Z','Africa/Tunis')`)
+    await q(`insert into points_programs values(${index+1},true,250,1000);
+      insert into points_steps select ${index+1},'matrix-${kind}',club_points('matrix')+1,'${kind}',true`)
     await q(sale("earn"+kind,1,year+"-01-02T03:00Z",{member:"matrix"}))
     const grants=await q("SELECT id,origin FROM issued_rewards WHERE member_id='matrix' AND reward='"+kind+"'")
-    assert.deepEqual(grants.map(g=>g.origin).sort(),["birthday","campaign","manual","stamp"])
+    assert.deepEqual(grants.map(g=>g.origin).sort(),["birthday","campaign","manual","points","stamp"])
     for(const {id:award,origin} of grants) {
       const id=kind+origin
       let sql=sale(id,1000,year+"-01-02T04:00Z",{member:"matrix",award,discount})
@@ -515,7 +517,7 @@ async function rewardMatrix(q) {
   await q(sale("oneChoice",23200,instant,choice))
   assert.deepEqual(await active(),[offers[0],{reward:"percent",state:"spent"},offers[2]])
   console.log("PASS Gold plus birthday dish, stamp voucher and manual percentage without stacking")
-  console.log("PASS 20 PostgreSQL grants and redemptions across five types and four origins")
+  console.log("PASS 25 PostgreSQL grants and redemptions across five types and five origins")
 }
 
 async function protectedSubmission(q) {
@@ -587,6 +589,44 @@ async function starterBenefits(pool) {
       UPDATE club_settings SET revision=revision+1`)
     assert.deepEqual(await run("SELECT reward,card FROM issued_rewards WHERE origin='stamp'"),[{reward:"later",card:1}])
     assert.deepEqual(await grants(),both)
+    await run("INSERT INTO points_programs VALUES (1,true,0,10)")
+    const old=await points()
+    await pay("rate",10000,"2027-01-24")
+    assert.equal(await points(),old+100)
+    await run("INSERT INTO points_programs VALUES(2,false,250,5)")
+    await pay("disabled",10000,"2027-01-25")
+    assert.equal(await points(),old+100)
+    await run(`INSERT INTO points_programs VALUES(3,true,800,3);
+      INSERT INTO payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
+      SELECT id,id,created_at+1,device_id,'undo-rate',amount_millimes,'fixture' FROM payments WHERE id='rate'`)
+    assert.equal(await points(),old)
+    await pay("restarted",10000,"2027-01-26")
+    assert.equal(await points(),old+30)
+    await run(`INSERT INTO points_steps SELECT 3,milestone,threshold,reward,active FROM points_steps WHERE program=0;
+      INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+      VALUES ('newcomer',1,'new@test','new@test','New','123','2000-01-01','en','ABCDFFFF',1)`)
+    assert.equal((await run("SELECT club_points('newcomer')::int n"))[0].n,800)
+    assert.equal((await grants()).length,3)
+    for (const [id,code,active,welcome,version] of [["zero","XYZABCDX",true,0,4],["paused","XYZABCDY",false,500,5]]){
+      await run(`insert into points_programs values(${version},${active},${welcome},5);
+        insert into members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+        values ('${id}',1,'${id}@test','${id}@test','Sample','123','2000-01-01','en','${code}',1)`)
+    }
+    await run("insert into points_programs values(6,true,900,5)")
+    assert.deepEqual(await run("select club_points(id)::int n from members where id in ('zero','paused')"),[{n:0},{n:0}])
+    const spend = (id,cost) => run(sale(id,cost,"2027-01-27",{member:"paused"}))
+    const balance = async () => (await run("select club_points('paused')::int n"))[0].n
+    await spend("fraction1",100)
+    assert.equal(await balance(),0)
+    await run("insert into points_programs values(7,true,0,10)")
+    await spend("fraction2",50)
+    assert.equal(await balance(),1)
+    await run(`insert into points_steps select 7,milestone,threshold,reward,active from points_steps where program=0;
+      insert into points_steps values(7,'extra',1500,'points:500',true)`)
+    await spend("allThree",200000)
+    assert.equal(await balance(),2001)
+    await spend("pastThree",200000)
+    assert.equal((await grants()).length,6)
   } finally {
     await client.query("ROLLBACK")
     client.release()
@@ -639,4 +679,60 @@ async function raceFirstPrize(pool, publishFirst) {
   await pool.query(sale("refill",1,"2027-01-12"))
   assert.deepEqual(await snapshot(), {stamps:10, awards:publishFirst ? ["void","available"] : ["available"]})
   console.log("PASS first stamp prize versus reversal", publishFirst ? "publication first" : "reversal first")
+}
+
+export async function checkPointsUpgrade(config,prefix,mode){
+ const pool=new pg.Pool(config)
+ try{
+  const db=drizzle({client:pool})
+  const q=sql=>pool.query(sql)
+  const read=async sql=>(await q(sql)).rows
+  await migrate(db,{migrationsFolder:prefix,migrationsSchema:"public"})
+  await q(`INSERT INTO members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
+    VALUES ('m',1,'m@test','m@test','Fixture','123','2000-01-01','en','ABCDEFGH',1);
+    INSERT INTO loyalty_policies(id,goal,daily,minimum) VALUES ('custom',3,2,100);
+    INSERT INTO tier_versions(id,policy,rank,threshold,bps)
+    SELECT id||'custom','custom',rank,threshold,bps FROM tier_versions WHERE policy='initial';
+    UPDATE club_settings SET policy='custom',revision=revision+1`)
+  await q(sale("legacyPoints",150100,"2027-01-01"))
+  if(mode==="paused") await q("update club_settings set policy='initial',revision=revision+1")
+  const history=()=>read("select * from issued_rewards where origin='points' order by source")
+  const terms=()=>read("select * from club_settings join loyalty_policies on policy=loyalty_policies.id")
+  const before=await history(),published=await terms()
+  assert.equal(before.length,2)
+  for(let i=0;i<2;i++) await migrate(db,{migrationsFolder:"./drizzle",migrationsSchema:"public"})
+  assert.deepEqual(await history(),before)
+  assert.deepEqual(await terms(),published)
+  assert.deepEqual(await read("select threshold from points_unlocks join points_steps using(program,milestone) order by 1"),[{threshold:500},{threshold:1000}])
+  await q(sale("half",100,"2027-01-02"))
+  assert.deepEqual(await read("select club_points('m')::int n"),[{n:1001}])
+  assert.deepEqual(await history(),before)
+  assert.deepEqual(await read("select sum(stamps)::int n from loyalty_entries"),[{n:2}])
+  // Hold the same exclusive settings lock as publication until a second connection
+  // reaches the shared earning fence. Its payment must use the committed version.
+  const writer=await pool.connect(), cashier=await pool.connect()
+  let waiting
+  try{
+   await writer.query("BEGIN")
+   await writer.query("SELECT id FROM club_settings WHERE id=1 FOR UPDATE")
+   waiting=cashier.query(sale("during",1000,"2027-01-03")).then(()=>null,err=>err)
+   const deadline=Date.now()+5000
+   while(!(await writer.query("select pg_backend_pid()=any(pg_blocking_pids($1)) as blocked",[cashier.processID])).rows[0].blocked){
+    assert.ok(Date.now()<deadline,"payment waits for publication")
+   }
+   await writer.query(`insert into points_programs values(1,true,0,10);
+     insert into points_steps values(1,'new-threshold',1011,'points:500',true);
+     update club_settings set revision=revision+1 where id=1`)
+   await writer.query("COMMIT")
+   assert.equal(await waiting,null)
+   assert.deepEqual(await read("select club_points('m')::int n"),[{n:1011}])
+   assert.equal((await history()).length,3)
+  }finally{
+   await writer.query("ROLLBACK")
+   await waiting
+   writer.release()
+   cashier.release()
+  }
+  console.log("PASS nine-increment upgrade",mode,"including immutable vouchers and fractional progress")
+ } finally {await pool.end()}
 }

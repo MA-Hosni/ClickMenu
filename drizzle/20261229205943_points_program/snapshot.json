@@ -1,0 +1,938 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "af451e0c-0dc9-4fcd-8765-89a460a78ca9",
+  "prevIds": [
+    "3dfc1341-8804-484d-af17-c6d8bc3084bc"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_credits"
+      ],
+      "writes": [
+        "s|tbl|public.points_credits",
+        "n|tbl|public.points_credits",
+        "e|tbl|public.points_credits",
+        "n|rel|public.points_credits",
+        "n|type|public.points_credits",
+        "n|rel|public.points_credits_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_programs"
+      ],
+      "writes": [
+        "s|tbl|public.points_programs",
+        "n|tbl|public.points_programs",
+        "e|tbl|public.points_programs",
+        "n|rel|public.points_programs",
+        "n|type|public.points_programs",
+        "n|rel|public.points_programs_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_registrations"
+      ],
+      "writes": [
+        "s|tbl|public.points_registrations",
+        "n|tbl|public.points_registrations",
+        "e|tbl|public.points_registrations",
+        "n|rel|public.points_registrations",
+        "n|type|public.points_registrations",
+        "n|rel|public.points_registrations_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_steps"
+      ],
+      "writes": [
+        "s|tbl|public.points_steps",
+        "n|tbl|public.points_steps",
+        "e|tbl|public.points_steps",
+        "n|rel|public.points_steps",
+        "n|type|public.points_steps",
+        "n|rel|public.points_steps_program_milestone_unique"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_unlocks"
+      ],
+      "writes": [
+        "s|tbl|public.points_unlocks",
+        "n|tbl|public.points_unlocks",
+        "e|tbl|public.points_unlocks",
+        "n|rel|public.points_unlocks",
+        "n|type|public.points_unlocks",
+        "n|rel|public.points_unlocks_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "points_steps",
+        "active_threshold"
+      ],
+      "writes": [
+        "s|idx|public.active_threshold",
+        "n|idx|public.active_threshold",
+        "e|idx|public.active_threshold",
+        "n|rel|public.active_threshold"
+      ],
+      "reads": [
+        "n|tbl|public.points_steps",
+        "n|sch|public",
+        "n|col|public.points_steps.program",
+        "n|col|public.points_steps.threshold"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_credits"
+      ],
+      "writes": [
+        "s|fk|public.points_credits.points_credits_entry_loyalty_entries_id_fkey",
+        "n|fk|public.points_credits.points_credits_entry_loyalty_entries_id_fkey",
+        "e|fk|public.points_credits.points_credits_entry_loyalty_entries_id_fkey",
+        "n|con|public.points_credits.points_credits_entry_loyalty_entries_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.points_credits",
+        "n|sch|public",
+        "n|tbl|public.loyalty_entries",
+        "n|sch|public",
+        "n|col|public.points_credits.entry",
+        "n|col|public.loyalty_entries.id",
+        "e|uniqueness|public.loyalty_entries.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_credits"
+      ],
+      "writes": [
+        "s|fk|public.points_credits.points_credits_program_points_programs_revision_fkey",
+        "n|fk|public.points_credits.points_credits_program_points_programs_revision_fkey",
+        "e|fk|public.points_credits.points_credits_program_points_programs_revision_fkey",
+        "n|con|public.points_credits.points_credits_program_points_programs_revision_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.points_credits",
+        "n|sch|public",
+        "n|tbl|public.points_programs",
+        "n|sch|public",
+        "n|col|public.points_credits.program",
+        "n|col|public.points_programs.revision",
+        "e|uniqueness|public.points_programs.revision"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_registrations"
+      ],
+      "writes": [
+        "s|fk|public.points_registrations.points_registrations_member_id_members_id_fkey",
+        "n|fk|public.points_registrations.points_registrations_member_id_members_id_fkey",
+        "e|fk|public.points_registrations.points_registrations_member_id_members_id_fkey",
+        "n|con|public.points_registrations.points_registrations_member_id_members_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.points_registrations",
+        "n|sch|public",
+        "n|tbl|public.members",
+        "n|sch|public",
+        "n|col|public.points_registrations.member_id",
+        "n|col|public.members.id",
+        "e|uniqueness|public.members.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_registrations"
+      ],
+      "writes": [
+        "s|fk|public.points_registrations.points_registrations_program_points_programs_revision_fkey",
+        "n|fk|public.points_registrations.points_registrations_program_points_programs_revision_fkey",
+        "e|fk|public.points_registrations.points_registrations_program_points_programs_revision_fkey",
+        "n|con|public.points_registrations.points_registrations_program_points_programs_revision_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.points_registrations",
+        "n|sch|public",
+        "n|tbl|public.points_programs",
+        "n|sch|public",
+        "n|col|public.points_registrations.program",
+        "n|col|public.points_programs.revision",
+        "e|uniqueness|public.points_programs.revision"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_steps"
+      ],
+      "writes": [
+        "s|fk|public.points_steps.points_steps_program_points_programs_revision_fkey",
+        "n|fk|public.points_steps.points_steps_program_points_programs_revision_fkey",
+        "e|fk|public.points_steps.points_steps_program_points_programs_revision_fkey",
+        "n|con|public.points_steps.points_steps_program_points_programs_revision_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.points_steps",
+        "n|sch|public",
+        "n|tbl|public.points_programs",
+        "n|sch|public",
+        "n|col|public.points_steps.program",
+        "n|col|public.points_programs.revision",
+        "e|uniqueness|public.points_programs.revision"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_steps"
+      ],
+      "writes": [
+        "s|fk|public.points_steps.points_steps_reward_reward_versions_id_fkey",
+        "n|fk|public.points_steps.points_steps_reward_reward_versions_id_fkey",
+        "e|fk|public.points_steps.points_steps_reward_reward_versions_id_fkey",
+        "n|con|public.points_steps.points_steps_reward_reward_versions_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.points_steps",
+        "n|sch|public",
+        "n|tbl|public.reward_versions",
+        "n|sch|public",
+        "n|col|public.points_steps.reward",
+        "n|col|public.reward_versions.id",
+        "e|uniqueness|public.reward_versions.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_unlocks"
+      ],
+      "writes": [
+        "s|fk|public.points_unlocks.points_unlocks_award_issued_rewards_id_fkey",
+        "n|fk|public.points_unlocks.points_unlocks_award_issued_rewards_id_fkey",
+        "e|fk|public.points_unlocks.points_unlocks_award_issued_rewards_id_fkey",
+        "n|con|public.points_unlocks.points_unlocks_award_issued_rewards_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.points_unlocks",
+        "n|sch|public",
+        "n|tbl|public.issued_rewards",
+        "n|sch|public",
+        "n|col|public.points_unlocks.award",
+        "n|col|public.issued_rewards.id",
+        "e|uniqueness|public.issued_rewards.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_unlocks"
+      ],
+      "writes": [
+        "s|fk|public.points_unlocks.points_unlocks_program_points_programs_revision_fkey",
+        "n|fk|public.points_unlocks.points_unlocks_program_points_programs_revision_fkey",
+        "e|fk|public.points_unlocks.points_unlocks_program_points_programs_revision_fkey",
+        "n|con|public.points_unlocks.points_unlocks_program_points_programs_revision_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.points_unlocks",
+        "n|sch|public",
+        "n|tbl|public.points_programs",
+        "n|sch|public",
+        "n|col|public.points_unlocks.program",
+        "n|col|public.points_programs.revision",
+        "e|uniqueness|public.points_programs.revision"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "points_unlocks"
+      ],
+      "writes": [
+        "s|fk|public.points_unlocks.points_unlocks_npgK2EX4J0Ef_fkey",
+        "n|fk|public.points_unlocks.points_unlocks_npgK2EX4J0Ef_fkey",
+        "e|fk|public.points_unlocks.points_unlocks_npgK2EX4J0Ef_fkey",
+        "n|con|public.points_unlocks.points_unlocks_npgK2EX4J0Ef_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.points_unlocks",
+        "n|sch|public",
+        "n|tbl|public.points_steps",
+        "n|sch|public",
+        "n|col|public.points_unlocks.program",
+        "n|col|public.points_unlocks.milestone",
+        "n|col|public.points_steps.program",
+        "n|col|public.points_steps.milestone",
+        "e|uniqueness|public.points_steps.milestone.program"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "points_credits",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "points_programs",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "points_registrations",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "points_steps",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "points_unlocks",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_credits",
+        "name": "entry",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_credits",
+        "name": "program",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_programs",
+        "name": "revision",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_programs",
+        "name": "active",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_programs",
+        "name": "welcome",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_programs",
+        "name": "rate",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_registrations",
+        "name": "member_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_registrations",
+        "name": "program",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_steps",
+        "name": "program",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_steps",
+        "name": "milestone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_steps",
+        "name": "threshold",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_steps",
+        "name": "reward",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_steps",
+        "name": "active",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_unlocks",
+        "name": "award",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_unlocks",
+        "name": "program",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_unlocks",
+        "name": "milestone",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_steps",
+        "name": "active_threshold",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "program",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "threshold",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"active\"",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_credits",
+        "name": "points_credits_entry_loyalty_entries_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "entry"
+        ],
+        "schemaTo": "public",
+        "tableTo": "loyalty_entries",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_credits",
+        "name": "points_credits_program_points_programs_revision_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "program"
+        ],
+        "schemaTo": "public",
+        "tableTo": "points_programs",
+        "columnsTo": [
+          "revision"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_registrations",
+        "name": "points_registrations_member_id_members_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "member_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "members",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_registrations",
+        "name": "points_registrations_program_points_programs_revision_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "program"
+        ],
+        "schemaTo": "public",
+        "tableTo": "points_programs",
+        "columnsTo": [
+          "revision"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_steps",
+        "name": "points_steps_program_points_programs_revision_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "program"
+        ],
+        "schemaTo": "public",
+        "tableTo": "points_programs",
+        "columnsTo": [
+          "revision"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_steps",
+        "name": "points_steps_reward_reward_versions_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reward"
+        ],
+        "schemaTo": "public",
+        "tableTo": "reward_versions",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_unlocks",
+        "name": "points_unlocks_award_issued_rewards_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "award"
+        ],
+        "schemaTo": "public",
+        "tableTo": "issued_rewards",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_unlocks",
+        "name": "points_unlocks_program_points_programs_revision_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "program"
+        ],
+        "schemaTo": "public",
+        "tableTo": "points_programs",
+        "columnsTo": [
+          "revision"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_unlocks",
+        "name": "points_unlocks_npgK2EX4J0Ef_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "program",
+          "milestone"
+        ],
+        "schemaTo": "public",
+        "tableTo": "points_steps",
+        "columnsTo": [
+          "program",
+          "milestone"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_credits",
+        "name": "points_credits_pkey",
+        "columns": [
+          "entry"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_programs",
+        "name": "points_programs_pkey",
+        "columns": [
+          "revision"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_registrations",
+        "name": "points_registrations_pkey",
+        "columns": [
+          "member_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_unlocks",
+        "name": "points_unlocks_pkey",
+        "columns": [
+          "award"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_steps",
+        "name": "points_steps_program_milestone_unique",
+        "nameExplicit": false,
+        "columns": [
+          "program",
+          "milestone"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_programs",
+        "name": "point_rates",
+        "value": "rate BETWEEN 1 AND 1000 AND welcome>=0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "points_steps",
+        "name": "positive_threshold",
+        "value": "threshold>0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -117,7 +117,9 @@ describe("normalized dine-in order schema", () => {
     const targets = new URL("../../../drizzle/20261226104952_reward_targets/", import.meta.url);
     const admin = new URL("../../../drizzle/20261226153705_club_administration/", import.meta.url);
     const communications = new URL("../../../drizzle/20261226210212_communications/", import.meta.url);
-    const migration = readFileSync(new URL("migration.sql", communications),"utf8") + readFileSync(new URL("migration.sql", admin), "utf8") + readFileSync(new URL("migration.sql", targets), "utf8") + readFileSync(new URL("migration.sql", rewards), "utf8") + readFileSync(new URL("migration.sql", accounting), "utf8") + "\n" + readFileSync(new URL("migration.sql", links), "utf8") + "\n" + baseSql + "\n" + readFileSync(new URL("migration.sql", increment), "utf8");
+    const legacyPoints = new URL("../../../drizzle/20261229080000_club_points/", import.meta.url);
+    const program = new URL("../../../drizzle/20261229205943_points_program/", import.meta.url);
+    const migration = readFileSync(new URL("migration.sql",program),"utf8")+readFileSync(new URL("migration.sql",legacyPoints),"utf8")+readFileSync(new URL("migration.sql", communications),"utf8") + readFileSync(new URL("migration.sql", admin), "utf8") + readFileSync(new URL("migration.sql", targets), "utf8") + readFileSync(new URL("migration.sql", rewards), "utf8") + readFileSync(new URL("migration.sql", accounting), "utf8") + "\n" + readFileSync(new URL("migration.sql", links), "utf8") + "\n" + baseSql + "\n" + readFileSync(new URL("migration.sql", increment), "utf8");
     const snapshot = JSON.parse(readFileSync(migrationFiles.snapshotPath, "utf8"));
     const diff = JSON.parse(readFileSync(new URL("snapshot.json", increment), "utf8"));
     assert.equal(diff.type, "diff");
@@ -197,7 +199,12 @@ describe("normalized dine-in order schema", () => {
       if(op==="alter") assert.ok(["mail_delivery","mail_recipient"].some(name=>key==="checks\u0000"+JSON.stringify(["public","mail_jobs",name])));
       else { assert.equal(op,"create"); snapshot.ddl.push(row); }
     }
-    const expectedTableNames = [...baselineNames, "campaign_media", "campaigns", "reward_targets", "reward_holds","reward_selections","reward_definitions","reward_items","birthday_policies","birthday_notices", "visit_settlements", "settlement_lines", "tier_versions",
+    const legacy = JSON.parse(readFileSync(new URL("snapshot.json",legacyPoints),"utf8"));
+    assert.deepEqual(legacy.prevIds,[mailDiff.id]);
+    const rules = JSON.parse(readFileSync(new URL("snapshot.json",program),"utf8"));
+    assert.deepEqual(rules.prevIds,[legacy.id]);
+    for(const {op,row} of rules.deltas){assert.equal(op,"create");snapshot.ddl.push(row)}
+    const expectedTableNames = [...baselineNames,"points_programs","points_steps","points_credits","points_registrations","points_unlocks", "campaign_media", "campaigns", "reward_targets", "reward_holds","reward_selections","reward_definitions","reward_items","birthday_policies","birthday_notices", "visit_settlements", "settlement_lines", "tier_versions",
       "reward_versions", "loyalty_policies", "club_settings", "visit_policies", "loyalty_entries",
       "issued_rewards", "reward_events", "tier_events", "mail_jobs", "member_challenges", "member_sessions", "members", "visit_members"].sort();
     const snapshotTables = snapshot.ddl.filter(({ entityType }) => entityType === "tables");
