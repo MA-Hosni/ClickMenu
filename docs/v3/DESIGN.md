@@ -152,3 +152,16 @@ Use Club → Campaigns. Choose a blank draft or a holiday invitation, an audienc
 Show linked collections first, then trends, restaurant reconciliation, retention, tiers, stamps, grants and campaigns. Provide named section jumps, keyboard chart controls and tabular values. Keep current membership distinct from period results across English, French and RTL Arabic. See [reporting](REPORTING.md) for empty values and time labels.
 
 Show the signed absolute difference alongside the baseline. Explicitly distinguish current membership from past activity. Use inclusive date ranges on chart inspection and in the table. Keep six Club tabs in balanced rows on narrow screens and give French labels a wider two-column layout on the smallest phones. Preserve section focus and safe-area clearance.
+
+## UX-03C1 | Customer records
+
+The old directory made an occasional filter form compete with finding a customer. Dense undifferentiated details made a reversal or an earned rate hard to find. The new toolbar puts search first and groups optional constraints in a dismissible sheet. Initials, secondary email, localized membership material and quiet dividers support scanning. Narrow rows label each amount and wrap identity separately. A dedicated record pairs the customer-facing card with the effective rate. A payment disclosure and expandable purchases keep the first screen compact. Color is supplemental to text. Copy requires an explicit action.
+
+Design references and decisions
+
+- [shadcn tasks](https://ui.shadcn.com/examples/tasks), [data table](https://ui.shadcn.com/docs/components/data-table) and [sheet](https://ui.shadcn.com/docs/components/sheet) informed the search toolbar, visible constraint removal and keyboard dismissal. ClickMenu keeps its Base UI primitives.
+- [Shopify customer search](https://help.shopify.com/en/manual/customers/customer-search), [Polaris index tables](https://shopify.dev/docs/api/app-home/latest/patterns/compositions/index-table), [Stripe search](https://docs.stripe.com/dashboard/search) and [Linear filters](https://linear.app/docs/filters) informed stable results, simple lookup and removable criteria.
+- [Square Customer Directory](https://squareup.com/us/en/point-of-sale/features/customer-directory), [Lightspeed customers](https://k-series-support.lightspeedhq.com/hc/en-us/articles/1260804657169-About-customers-POS) and [Toast Guest CRM](https://pos.toasttab.com/products/guest-crm) informed the pairing of contact, benefits and purchase context.
+- [HubSpot activities](https://knowledge.hubspot.com/records/manually-log-activities-on-records) and [Vercel navigation](https://vercel.com/changelog/dashboard-navigation-redesign-rollout) informed scoped histories and predictable return navigation. These were public references only.
+
+The first review exposed stacked copy icons, tall narrow controls and excess spacing. The next review prioritized available benefits on phones, kept the search field alive during reads and exposed separate payment totals. Mixed-direction search needed physical space for the clear button even when the typed script opposes the page direction.

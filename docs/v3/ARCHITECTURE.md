@@ -269,3 +269,9 @@ An invocation processes up to five jobs sequentially with a 30-second loop budge
 The [staff report](REPORTING.md) reads commercial facts in one PostgreSQL statement. Its receipt-level totals stay independent of line counts, notification retries and wallet event counts. Overview has its own request lifecycle and can fail independently of campaign editing and History.
 
 [Reporting admission](REPORTING.md#admission-and-access) checks browser intent before trusted IP and cookie processing. Two bounded preliminary callers share the existing transaction pool. Only validated staff can claim the single process slot. Device and shared IP charges commit together before the database-wide try-lock. Failed sessions use an independent window. Aggregation holds no staff row locks. A second authoritative check precedes release. Closing a local PostgreSQL pool also clears the transaction runner bound to it.
+
+## UX-03C1 | Private profile navigation
+
+The existing Club POST read authorizes staff before and after its transaction. The directory returns at most 20 identities and a scoped continuation. Its toolbar stays mounted across reads with empty rows while the request is pending. Only explicit submission sends the search. The workspace aborts the previous read synchronously and checks ownership after decoding. A session failure removes the protected view.
+
+Browser history contains public sections and a position. The mounted workspace maps positions to profile queries in memory and retains the last directory query, previous cursors, focus target and scroll offset. Back and Forward re-read the selected record. Reload starts at the public section. Staff commands retain the existing dirty check, revision preconditions, confirmation, receipt and exact-key replay. Pending or uncertain writes block traversal. Birthday correction, override, gift and replacement stay in their existing mutation paths.

@@ -1,4 +1,18 @@
-# Start here | ClickMenu UX-03B3
+# Start here | ClickMenu UX-03C1
+
+## Customer directory and profile
+
+PR #112 merged at 959029d. The GitHub-only branch `feat/ux-03c1-customer-management` adds private member lookup, protected benefits and settlement details. No schema, dependency, hosted database or delivery changes. See [verification and timings](TEST_MATRIX.md#ux-03c1--customer-records), [design](DESIGN.md#ux-03c1--customer-records) and [metric definitions](REPORTING.md#ux-03c1--reading-a-member-statement).
+
+The final application snapshot matches c6fc7d8. Clean npm ci, TypeScript, ESLint, 754/754 unit tests including security identities, build and private map guard, PostgreSQL 17 schema, migration drift, authentication and loopback SMTP, 25 reward combinations, seven association races, administration including customer management, app health 1/1 and smoke 5/5 passed. Both audits reported zero vulnerabilities on the unchanged dependency tree. The 549/549 checkout run used the earlier isolated export. Customer Club, polish, workspace, designer, reward library, campaign and analytics, accounting and commercial E2Es passed during this implementation before final presentation refinements. The final administration rerun repeated the customer journey.
+
+The first filter regression reproduced ignored level identity. Earlier failures included a raw row button, loading and mail markup incompatible with existing assertions, an app health export without Git metadata and a persistent Chrome context missing the expected state. Shared Button and markup corrections, Git-backed health and an unchanged schema rerun passed. The intermittent Chrome cause remains unconfirmed. No timeout or security exception changed. Linux-only CLI, physical devices, owner acceptance and remote validation remain open.
+
+Private synthetic review on port 3214. The desktop archive ClickMenu-UX03C1-review.zip contains 63 screenshots, 11 playback and seek checked videos, reports and guide. All 83 entries verified. SHA-256 `3e7ec40dee85c904ffdb3d807e33d675d741e2d3c322f280c74d5b78355f5062`.
+
+Next action after the first GitHub snapshot is owner visual review and explicit continuation for Actions, Vercel and review verification. Keep the PR draft and automatic merge disabled. UX-03C2 covers gift and birthday design. UX-03C3 covers campaigns and global communications.
+
+## Previous milestone | UX-03B3
 
 ## Stage 3 final corrections
 

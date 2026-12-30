@@ -334,3 +334,30 @@ Stage 2 adds [comparison and civil date regressions](../../tests/analytics/compa
 Run `npm run test:e2e:club -- --polish` with disposable PostgreSQL and local Chrome. Set `CLUB_POLISH_DIR` to a fresh directory outside Git for optional screenshots and timed recordings. Test the published projection, changed thresholds, extra zero-rate tier, frozen versus current terms, unavailable rewards, all prize kinds, 3–20 positions and a million-stamp goal. Check 320, 360, 375, 390, 430, 768, 1024, 1280, 1440 and 1920px in EN, FR and Arabic RTL, reverse scrolling, 150% CSS zoom, reduced motion and focus after both closing links.
 
 Run the standard Club and administration suites separately. Administration publishes two goals and reopens the public page after each save. The existing customer retains the started card. Repeat the accounting journey with and without `--tier-only`, reward settlement, checkout and the schema rehearsal. Use `tests/loyalty/club-display.test.mjs` for exact whole and fractional TND displays. Physical device and assistive technology acceptance remain separate.
+
+## UX-03C1 | Customer records
+
+Reproduce with the schema suite and npm run test:e2e:club -- --administration. The new journey delays a prior search, cancels and applies filters, selects base rank zero, changes sort, pages, traverses Back and Forward, inspects private state and recovers from 503 and 401 responses. Integration exercises Arabic names, contact and code search, all filter predicates, scoped cursors, absence of directory contact details, points and frozen terms.
+
+An isolated PostgreSQL 17 rehearsal cross-checked 58 linked settlements with closedHistory and customer reads. Each 23,200 millime scenario below used the settlement ledger and immutable line snapshots. Birthday cake and mint tea used choice rewards with a selected unit. The no-benefit fixture used a qualified member with no benefit applied.
+
+| Visit | Discount | Tender |
+| --- | ---: | ---: |
+| Ordinary and no benefit | 0 | 23,200 |
+| Silver 5% | 1,160 | 22,040 |
+| Gold 6% | 1,392 | 21,808 |
+| Protected Gold 8% | 1,856 | 21,344 |
+| Gold 10% | 2,320 | 20,880 |
+| Birthday dish | 6,800 | 16,400 |
+| Manual 15% | 3,480 | 19,720 |
+| Excess voucher | 23,200 | 0 |
+| Second round tea | 4,200 | 19,000 |
+| Unpaid, 23,200 outstanding | 0 | 0 |
+
+The reversed 400,000 payment contributes zero collected. The protected member's five recorded visits yield 604,544 qualifying millimes, four retained payments and a 151,136 average. See [definitions](REPORTING.md#ux-03c1--reading-a-member-statement).
+
+Three warm samples per read on one loopback connection in a rolled-back transaction. Timings include authorization queries and exclude connection setup and HTTP. Small sizes used temporary member subsets, larger ones expanded 33 synthetic profiles with shared names and sparse history. Median directory milliseconds at 0, 1, 20, 21, 100, 1,000 and 10,000 were 5.62, 7.39, 7.38, 5.27, 5.69, 5.72 and 14.16. The last size compared with 17.77 on the base read. Summary increased from 11.65 to 16.34 with two extra queries.
+
+At 10,000, name/email/phone/code/miss took 10.43/10.00/13.41/12.07/10.79 ms. Spend sort, level, combined filters, available and next page took 17.66/11.71/32.13/36.06/14.54 ms. Seven statements per directory read. Visits, rewards and mail took 11.18/14.23/9.39 ms with 12/13/12 statements. EXPLAIN ANALYZE showed sequential member scans and the highest cost for live award filtering. No index change justified by this sample. These measurements do not estimate hosted capacity.
+
+Synthetic Chrome review covered English, French, Arabic RTL, light and dark, reduced motion, keyboard, 150% text and ten widths from 320 to 1920. The empty UI and transient faults used intercepted responses. Physical and owner acceptance remain open.
