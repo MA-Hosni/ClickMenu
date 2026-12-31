@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react"
+import { useAdmin } from "@/features/admin/AdminProvider"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -26,6 +27,7 @@ export function Review({
   disabled?: boolean
 }) {
   const [open, set] = useState(false)
+  const { t: copy } = useAdmin()
   const { l, tier } = useDisplay(view.data),
     p = view.data.people[0],
     t = occasionText(l)
@@ -37,6 +39,7 @@ export function Review({
       {open && (
         <Dialog open onOpenChange={set}>
           <DialogContent
+            closeLabel={copy.close}
             className="max-h-[90dvh] overflow-auto p-6 sm:max-w-lg"
             dir={l === "ar" ? "rtl" : "ltr"}
           >

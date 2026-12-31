@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { useAdmin } from "@/features/admin/AdminProvider"
 import { Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -102,6 +103,9 @@ export function RewardChoice({
   choose: (id: string) => void
   manual?: boolean
 }) {
+  const { t: copy } = useAdmin()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const { get, available, t, w, l } = useRewards(view),
     a = occasionText(l)
   const [open, setOpen] = useState(false),
@@ -128,6 +132,7 @@ export function RewardChoice({
         <p>{w("needReward")}</p>
       ) : (
         <Button
+          ref={trigger}
           variant={selected ? "outline" : "default"}
           onClick={() => {
             search("")
@@ -141,6 +146,9 @@ export function RewardChoice({
       {open && (
         <Dialog open onOpenChange={setOpen}>
           <DialogContent
+            closeLabel={copy.close}
+            initialFocus={searchInput}
+            finalFocus={trigger}
             dir={l === "ar" ? "rtl" : "ltr"}
             className="max-h-[90dvh] overflow-y-auto p-5 sm:max-w-2xl"
           >
@@ -156,7 +164,7 @@ export function RewardChoice({
             </DialogDescription>
             <div className={s.controls}>
               <Input
-                autoFocus
+                ref={searchInput}
                 aria-label={t("search")}
                 placeholder={t("search")}
                 value={q}
