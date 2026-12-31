@@ -12,7 +12,7 @@ import {
   parseDraft,
   schedule,
   render,
-  terms,
+  rewardDetails,
   words,
   type Draft,
   type Offer,
@@ -281,7 +281,7 @@ export async function preview(cookie: string | null, b: Input, test = false) {
   })
   const bytes = await artwork(d.artwork)
   const benefit = v
-    ? terms(l, v, cfg.zone, undefined, undefined, v.name?.[l])
+    ? rewardDetails(l, v, cfg.zone, undefined, undefined, v.name?.[l])
     : ""
   const letter = render(
     l,
@@ -301,7 +301,7 @@ export async function preview(cookie: string | null, b: Input, test = false) {
       : undefined
   )
   if (!test)
-    return { estimate, letter, benefit, missing: !!d.artwork && !bytes }
+    return { estimate, letter, benefit: benefit && benefit.text, missing: !!d.artwork && !bytes }
   if (!allowed(true)) throw new ApiError("unavailable", 403)
   let address: string
   try {
