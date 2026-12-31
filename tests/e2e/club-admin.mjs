@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto"
 import assert from "node:assert/strict"
 import { mkdir } from "node:fs/promises"
 import { sale } from "../integration/loyalty.mjs"
+import { profileHistory } from "./club-profile-history.mjs"
 async function pick(p,name){
   await p.getByRole("button",{name:/^(Choose|Change) reward$/}).first().click()
   const dialog=p.getByRole("dialog")
@@ -372,6 +373,15 @@ export async function administration(browser, base, pool, password, cookie) {
   await expect(p.getByRole("dialog")).toContainText("Discard unsaved changes?")
   await p.getByRole("dialog").getByRole("button",{name:"Discard changes"}).click()
   await close("rewards-and-birthday")
+  for (const fallback of [false, true]) {
+    const journey = await browser.newPage()
+    try {
+      await journey.context().addCookies(staff)
+      await profileHistory(journey, base, "Amal 10", fallback)
+    } finally {
+      await journey.context().close()
+    }
+  }
   p = await open()
   await click("Loyalty")
   await click("Choose reward")
@@ -454,6 +464,9 @@ export async function administration(browser, base, pool, password, cookie) {
   await expect(preview).toHaveText(inherited)
   await p.getByText("Personalize reward").click()
   await shot("16-override")
+  await p.locator('a[href="#admin-content"]').press("Enter")
+  await expect(p.locator("#admin-content")).toBeFocused()
+  await expect(input("following")).toHaveValue("15")
   await confirmAction(p,"Review changes","Publish changes")
   await expect(p.getByText("Changes saved",{exact:true})).toBeVisible()
   await click("Give reward")
