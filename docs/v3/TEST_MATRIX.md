@@ -1,5 +1,31 @@
 # Acceptance and regression matrix
 
+## UX-03D Stage 2 | Checkout acceptance
+
+The [Stage 1 result](#ux-03d--local-verification) below remains historical. Source base `d048e88`, implementation `b602ed5b31898c9115881106d3065706e2ca16c3`. A documentation-only commit follows. The official runner was invoked from an isolated source copy with a clean locked installation. Its three changed files matched the workspace. The driver, Playwright configuration, timeouts and retries are unchanged.
+
+### Failure analysis
+
+The retained Stage 1 list log places D first, without a preceding case. Its loopback document returned 200 in 683 ms. The explicit hydration check had passed and Add was resolved. The test expired at 45.1 s waiting for visible, enabled and stable actionability before any order. The harness installs its hydration ref in React and adds under a table lock. It uses the checkout hook directly rather than the storefront search. Context interception precedes navigation, each case owns a new context closed in finally, and the runner removes the project and result directory. The old trace and failure context had already been cleaned. The log cannot distinguish a stalled browser frame from contention or other transient initialization problems.
+
+Unchanged D passed alone. D/E/F passed 30/30 over ten repeats each, then the surrounding group passed 7/7. Diagnostic instrumentation on a disposable copy observed missing DM Sans, Cormorant Garamond and Arabic Amiri assets. The generated project has no public folder. Serving the real files with the existing helper removed the failed requests and changed D’s Add width from 130.73 to 141.22 CSS px. A fresh diagnostic observed visible hydrated controls, no console errors or failed requests and exactly one submission per language. The original timeout was not reproduced. Do not attribute it conclusively to fonts, resource load or a production race.
+
+The committed check also holds the refreshed context response, verifies submission stays disabled with zero requests, releases the response and checks the existing explicit submission and cart assertions. Final focused repeat 30/30. No temporary instrumentation, screenshots, artificial delay or automatic retry participates in the complete run. The earlier guest, campaign and disk incidents occurred in different runners. Preserve the original evidence below.
+
+### Reflow
+
+The new cashier tests failed against the original 25.6px ceiling in all three languages. Two short-viewport probes exposed offscreen return focus when resizing the bill behind confirmation, including after keyboard navigation. The corrected test traverses the controls, checks focus, presses Enter, changes text size in the dialog, verifies both values, then checks Tab, Escape, visible focus and zero writes. Chrome, Firefox and WebKit passed 9/9 including 320×180, a 400% reflow proxy for 1280×720. Root changes are controlled text simulations. Measurements are in CSS pixels. No native browser zoom or physical device claim.
+
+### One uninterrupted execution
+
+`npm run test:browser:checkout` ran from 2026-12-31 20:14:56.265 to 20:30:30.286 UTC+01. Playwright reported 15.5 minutes. Total command time including setup and teardown was 934.02 seconds. Exit 0. The list log contains 553 first-attempt passes, zero failures, skips, retries, flaky cases, timeouts or interruptions. Comparison with the Stage 1 list retained every one of the 550 original cases and added the three cashier regressions. The initial D/E/F group took 4.0, 1.2 and 1.2 seconds respectively. No case preceded D.
+
+The unfiltered runner starts isolated Next development with Webpack on loopback, waits for authenticated fixture health, then runs headless Chrome with one worker, no retries, 45-second test and 8-second assertion deadlines. No filter arguments, workflow environment switches or other verification workloads were active. The temporary project and results were cleaned up by the runner. List log SHA-256 `5755b61a497050f3de9e1b2ea042f25a7a8fb5f27f4afddb441101f0ebc10ee8`. The private package contains the sanitized case ledger. No temporary test edits were present.
+
+### Other verification
+
+Clean locked install, unchanged dependency files, both audits zero, TypeScript, ESLint, 769/769 unit tests in 56 suites, security subset 10/10, HTTPS ingress 2/2 and smoke 5/5. Cross-engine workflows 93/93 (31 per browser including sticky navigation and keyboard coverage), production build and private source maps passed. The health check initially stopped because the isolated archive had no Git HEAD. A remote-free local snapshot of the tracked export enabled the normal health command, which passed 1/1. Temporary captures were separate from official acceptance and the three changed files were byte-compared again after restoring them. Fresh disposable PostgreSQL checks passed for dine-in (37), tracking recovery (34), transactions (5) and the schema rehearsal including historical integrity, seven association races and 25 grant and redemption combinations. Windows skipped the interactive Linux util-linux CLI check. Ten visit variants passed. The fresh campaign-issued benefit exercised local SMTP without capture pacing. Retain the prior design archive, 18 email comparisons and unrelated endurance evidence. The full marketing capture and its earlier 429 were not replayed. No rate limit changed.
+
 ## UX-03D | Local verification
 
 Application and test snapshot `986318f` against `54d228e`. Compared the 24 source and test files with the clean quality tree. Documentation follows. The local preview and recordings are separate from the clean build. Earlier functional runs below predate the final search and spacing pass and are identified separately.

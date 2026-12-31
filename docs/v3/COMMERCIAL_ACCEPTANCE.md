@@ -1,5 +1,22 @@
 # Commercial acceptance | M09-A
 
+## UX-03D Stage 2 | Payment presentation
+
+Isolated PostgreSQL 17 and loopback SMTP. The gross was 23,200 millimes in the following independent fixtures. The staff view continues to format server-provided net or outstanding values. Unpaid confirmation shows the outstanding balance and does not collect tender.
+
+| Journey | Discount | Tender |
+| --- | ---: | ---: |
+| Guest, two rounds | 0 | 23,200 |
+| Cashier association | 0 | 23,200 |
+| Birthday dish with extras | 6,800 | 16,400 |
+| Direct percentage | 3,480 | 19,720 |
+| Campaign voucher | 5,000 | 18,200 |
+| Voucher above gross | 23,200 | 0 |
+| Later tea | 4,200 | 19,000 |
+| Explicit removal | 0 | 23,200 |
+
+The unpaid, fully discounted, payment replay and reversal fixtures are separate outcomes. A zero tender does not itself prove payment. Review the accounting evidence, release of assignments, successor isolation and restored reward. The long amounts in the layout matrix are presentation fixtures only.
+
 ## UX-03D | Café Olive reconciliation
 
 Separate disposable journeys, in millimes. Guest and cashier association preserve the full 23,200. Automatic enrollment, stamp progress, gift issuance and redemption use independent fixtures. Do not infer that all rows happened on one account.

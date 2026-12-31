@@ -1,5 +1,23 @@
 # UX-03D | Cross-workspace review
 
+## Stage 2 | Cashier reflow and checkout reliability
+
+Continuation of [draft #116](https://github.com/MA-Hosni/ClickMenu/pull/116) from `d048e8827f6f8a624b74c6bb218e29a3a1877b77`. The [single review thread](https://github.com/MA-Hosni/ClickMenu/pull/116#discussion_r5111841839) identified an 8vw cap. The same cap affected confirmation and the action repeated the amount at up to 7vw. Global money styling intentionally keeps prices together. In this sheet the combination prevented enlargement and reflow.
+
+| Chrome at 320 CSS px | Original 100% | Original 200% | Corrected 100% | Corrected 200% |
+| --- | ---: | ---: | ---: | ---: |
+| Outstanding | 24 | 25.6 | 24 | 48 |
+| Confirmation | 20 | 25.6 | 20 | 40 |
+| Action | 14 | 22.4 | 14 | 28 |
+
+Font sizes in CSS pixels. At 320×640 with the app fonts, the English 23.200 TND outstanding box grew from 136×30 to 145×32 before the fix, and to 258×60 after it. Confirmation grew from 113×26 to 143×33 before and to 211×52 after. Document overflow behind the sheet reached 41px for English and 37px for French with 999,999.999 TND at 200%. The first diagnostic before asset routing reached 47px with fallback fonts. The matching before and after captures use real local fonts.
+
+The Chrome matrix measured 1,680 combinations across eight widths (320, 360, 375, 390, 430, 768, 1024, 1440), five root sizes (16, 20, 24, 28, 32), three locales, two surfaces and seven values from 0 to 999,999,999 millimes. The display fixture overrides the amount independently of the sample rounds. It does not submit a transaction. All expected sizes matched. No measured horizontal overflow in the document or open surface. A separate 36-observation short-viewport comparison used all three engines. Vertical scrolling remains necessary for enlarged labels, the complete confirmation and payment actions.
+
+Use text-relative sizes, preserve LTR isolation inside RTL and permit a line break before the currency. Keep the end-aligned total together on its own line when necessary. Restrict wrapping to service and settlement, including the repeated value on the final action. Short sheets scroll as one bill so enlarged headings and the footer cannot consume all the space for order details. Allow payment methods to wrap as whole buttons. Recheck focus after changing text size inside confirmation.
+
+The product changes are presentation and focus only. No financial calculation, authorization, submission or delivery behavior changed. D01–D11 and the approved email renderer remain intact. See [verification](TEST_MATRIX.md), [financial checks](COMMERCIAL_ACCEPTANCE.md) and the private corrective review archive. Hardware, native zoom, assistive technology and owner acceptance remain separate.
+
 ## Decision and scope
 
 GitHub main at `54d228e25bb5fdaba19d38bfc40f1001c05c527c` includes the owner merge of [#115](https://github.com/MA-Hosni/ClickMenu/pull/115). The first-parent sequence is UX-01 #107, UX-02 #108, UX-03A #109, B1–B3 #110–112 and C1–C3 #113–115. This review covers the interface on top of that sequence. Owner visual acceptance, remote validation and commercial authorization are separate decisions. [Release conditions](RELEASE_READINESS.md) still apply.
