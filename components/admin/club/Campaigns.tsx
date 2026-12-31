@@ -63,7 +63,14 @@ function interrupted() {
 function mark(value?: string) {
   try {
     if (value) sessionStorage.setItem(marker, value)
-    else sessionStorage.removeItem(marker)
+    else {
+      try {
+        sessionStorage.removeItem(marker)
+      } catch {
+        // Some stores still allow overwriting an acknowledged reminder.
+        sessionStorage.setItem(marker, "")
+      }
+    }
   } catch {
     /* In-memory replay still works without storage. */
   }
@@ -112,6 +119,7 @@ export default function Campaigns({
     run: () => void
   }>()
   const [warning, warn] = useState<string | null>(null)
+  const restoreReminder = useRef(true)
   const [directory, setDirectory] = useState<Directory>()
   const [filter, setFilter] = useState({ q: "", filter: "", page: 0 })
   const [editor, setEditor] = useState<{
@@ -228,11 +236,17 @@ export default function Campaigns({
             } else {
               clock.current = performance.now()
               setDirectory(value)
-              // A language refresh can race a write or its lost acknowledgement.
-              // Only restore a storage reminder when this view owns no command.
-              if (pendingRef.current || unresolvedRef.current) return
+              // Storage seeds a newly opened workspace. Later reads must neither
+              // erase live warnings nor restore a marker we couldn't remove.
+              if (
+                !restoreReminder.current ||
+                pendingRef.current ||
+                unresolvedRef.current
+              )
+                return
+              restoreReminder.current = false
               const pending = interrupted()
-              warn(pending)
+              if (pending) warn(pending)
               // Consume public shortcuts once. No member, draft or filter in history.
               const url = new URL(location.href)
               const launch = url.searchParams.get("campaignView")
