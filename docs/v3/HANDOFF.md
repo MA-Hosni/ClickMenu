@@ -1,4 +1,10 @@
-# Start here | ClickMenu UX-03C3
+# Start here | ClickMenu UX-03D
+
+Main `54d228e` includes the owner merge of #115. Review [UX-03D](UX-03D.md), [local results and reruns](TEST_MATRIX.md) and [commercial evidence](COMMERCIAL_ACCEPTANCE.md). Application and tests at `986318f` on `feat/ux-03d-cross-workspace-polish`. Documentation follows. The private owner package is ClickMenu-UX03D-review.zip.
+
+Next, the owner inspects the local comparison and service walkthrough, then explicitly resumes remote verification on the exact draft head. One immediate publication snapshot only. No automatic merge, GitLab, hosted writes or release authorization. Keep physical and operational gates separate.
+
+## Historical UX-03C3 handoff | Merged in #115
 
 ## Stage 3 | Final corrections
 

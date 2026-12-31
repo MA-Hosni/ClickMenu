@@ -1,5 +1,22 @@
 # Commercial acceptance | M09-A
 
+## UX-03D | Café Olive reconciliation
+
+Separate disposable journeys, in millimes. Guest and cashier association preserve the full 23,200. Automatic enrollment, stamp progress, gift issuance and redemption use independent fixtures. Do not infer that all rows happened on one account.
+
+| Case | Gross | Benefit | Collected |
+| --- | ---: | ---: | ---: |
+| Two rounds, one bill, one card payment | 23,200 | 0 | 23,200 |
+| Cashier link without benefit | 23,200 | 0 | 23,200 |
+| Birthday dish | 23,200 | 6,800 | 16,400 |
+| Direct 15% | 23,200 | 3,480 | 19,720 |
+| Campaign library reward | 23,200 | 5,000 | 18,200 |
+| Full voucher with order recovery | 23,200 | 23,200 | 0 |
+| Later tea | 23,200 | 4,200 | 19,000 |
+| Removed reward | 23,200 | 0 | 23,200 |
+
+History reconciliation passed for discount cases. An unpaid closure is separate from a fully discounted sale. The accounting fixture covers tier evidence, a lost response, zero, unpaid, reversal and Arabic dark History. Reversal uses the isolated fixture and read-only evidence. No new operator action. The separate Arabic service run collected 7,400. The successor guest fixture had eleven pending orders over two pages. These are simulated commercial cases only.
+
 Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
 
 ## UX-03B3 | Protected member acceptance

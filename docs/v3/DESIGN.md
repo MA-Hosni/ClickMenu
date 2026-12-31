@@ -1,5 +1,9 @@
 # ClickMenu Club | Customer experience and visual acceptance
 
+## UX-03D | Cross-workspace decisions
+
+See the [audit and interaction inventory](UX-03D.md). Keep service status and navigation in predictable positions. Prefer logical margins, visible accepted and outstanding labels, isolated numbers and a contrasting destructive foreground. Local menu removal names the draft target and starts on Cancel. QR feedback belongs to a particular destination and attempt. Clearing search preserves other filters. Preserve the approved Club, card and email treatments.
+
 ## UX-03B3 | Membership designer
 
 The employee can leave while the impact calculation runs. Returning to a card starts a fresh review. A delayed result cannot open a dialog or replace the new review. The existing card grid, editor, simulator, focus return and localized confirmation labels are retained.

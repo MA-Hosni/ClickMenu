@@ -1,5 +1,9 @@
 # ClickMenu V3 release readiness
 
+## UX-03D | Current gate
+
+GitHub main includes #107–115. [Cross-workspace review](UX-03D.md) is ready for owner inspection with [local verification limitations](TEST_MATRIX.md). Earlier assessments below are dated evidence. A local clean audit does not replace hosted security reports. No hosted validation, restore, device acceptance, sender enablement, plan change, production authorization or commercial release is implied. GitLab remains suspended.
+
 Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
 
 ## 1. Executive assessment

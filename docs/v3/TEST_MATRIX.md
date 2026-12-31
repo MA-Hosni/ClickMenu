@@ -1,5 +1,22 @@
 # Acceptance and regression matrix
 
+## UX-03D | Local verification
+
+Application and test snapshot `986318f` against `54d228e`. Compared the 24 source and test files with the clean quality tree. Documentation follows. The local preview and recordings are separate from the clean build. Earlier functional runs below predate the final search and spacing pass and are identified separately.
+
+| Gate | Result and scope |
+| --- | --- |
+| Locked installation and audits | Fresh npm ci. No manifest or lock changes. Complete and production audit both returned zero known vulnerabilities. Existing npm install-script policy retained. |
+| Final code | TypeScript and ESLint passed. 769 tests in 56 suites, no failures or skips, with security report regressions also checked separately (10/10). Isolated HTTPS ingress 2/2. Production build and private map check passed, same 62 dynamic route entries. |
+| Disposable PostgreSQL 17 | Schema rehearsal logged 84 PASS lines including repeated phases. Populated 10 to 11, historical guards, repeat and generation drift, HTTP and local SMTP, seven association contests, 25 grants and redemptions, protected 5/8/3, loyalty compensation, campaign and accounting. Tracking recovery, transactions, catalog review, dine-in orders and image lifecycle also exited zero. Run before final presentation edits. No SQL changes. |
+| Final checkout | 549/550 in one full run. D timed out at the first ordering-switch interaction. Isolated D/E/F rerun passed 9/9 unchanged over three repeats. All 550 distinct cases passed across runs, with timing risk remaining. Cross-engine workflows 84/84 across Chromium, Firefox and WebKit. Smoke 5/5 and isolated health 1/1. |
+| Customer and Club | Registration, authentication recovery, independent logout, table return, reduced motion and enlarged landing page passed. Earlier focused fixtures covered native and fallback navigation, CRM, gifts, birthday, workspace, designer, levels, library, campaigns and analytics, plus denied, normal and remove recovery. Renderer SHA-256 and 18 localized HTML comparisons matched main. |
+| Visual checks | Fourteen views at 320, 360, 375, 390, 430, 768×400, 1024, 1280, 1440 and 1920. No measured document overflow. Additional French and Arabic at 390. Dark reduced-motion axe checks at 320 on nine Arabic staff views and two English public views reported no tagged violations. 13 Club optical checks and three synthetic table codes passed. |
+
+The intermediate checkout run had 520 passes and 30 failures. Corrected intrinsic search grid sizing, covered the new keyboard stop in each language and separated revision checks from localized price copy. Focused reflow rerun 16/16. Initial removal and QR tests reproduced missing UI. Wait for dismissal before looking up another button with the same name. QR reruns passed 4/4 and 6/6. The initial search probe already had the edit, so use the actual main comparison for the missing clear action. Health required an isolated Git root missing in the first archive. One repeat of the guest journey stopped at the two-button assertion. The unchanged clean build passed through successor pagination. No persistent cause confirmed.
+
+The dense campaign run reached HTTP 429. A temporary capture-only replay paced screenshots by 1.9 seconds and passed the campaign and M08 assertions with the same limits, timeouts and rate enforcement. The unpaced failure remains a harness limitation. A later duplicate commercial run stopped during a disk shortage while preparing a supplemental baseline capture. The sequential rerun reached the paid Arabic receipt and verified 7,400. No test was disabled. No remote job, M09-B endurance result, commercial sender, physical camera, print, real device, assistive technology or hosted configuration is certified here.
+
 ## Outgoing membership benefits
 
 Stage 3 reproduced [the review finding](https://github.com/MA-Hosni/ClickMenu/pull/112#discussion_r5100476680) on `2b6106a`. Both paths produced Gold at 600 effective basis points after restoration of Silver at 800. After the database correction the preview counted only one of two protected Gold holders. Comparing protection with the destination offer reconciles both.

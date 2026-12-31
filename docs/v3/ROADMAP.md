@@ -1,13 +1,17 @@
 # V3 delivery roadmap
 
+## Current checkpoint
+
+GitHub merged UX-01 through UX-03C3 in #107–115. [UX-03D](UX-03D.md) is in local acceptance and draft delivery. Owner visual review and remote validation are next. The plans below retain their historical scope.
+
 ## UX-03B | Approved sequence
 
 - **B1** covers reusable rewards, the guided editor, wallet preview, usage and issuance history. Keep existing birthday, stamp, campaign and manual gift workflows.
 - **B2** delivers configurable points and milestones, retroactive eligibility and stamp configuration.
-- **B3** implements level management, protected percentages and card appearance. Owner acceptance, database cutover and remote checks remain pending.
+- **B3** implements level management, protected percentages and card appearance. Database cutover is a separate decision.
 - **C** retains CRM, birthdays, gifting and campaign redesign. **D** retains final cross-workspace acceptance.
 
-See [owner decisions](DECISIONS.md). B1 merged in #110. B2 awaits owner acceptance. Keep B3 and later work separate.
+See [owner decisions](DECISIONS.md). B1–B3 merged in #110–112.
 
 See [confirmed merge history and release gates](RELEASE_READINESS.md). Original estimates and acceptance plans below are historical.
 
@@ -93,4 +97,4 @@ Stage 1 on feat/v3-m07-communications-campaigns covers A and B. See [verificatio
 
 ## UX-03C3
 
-[Campaigns and global email activity](UX-03C3.md) are in owner review. UX-03D has not started.
+[Campaigns and global email activity](UX-03C3.md) merged in #115. Preserve the accepted email design in UX-03D.
