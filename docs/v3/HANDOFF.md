@@ -1,5 +1,11 @@
 # Start here | ClickMenu UX-03C2
 
+## Stage 3 | Skip navigation
+
+Draft [PR #114](https://github.com/MA-Hosni/ClickMenu/pull/114) started this correction at 351af96. Commit cc3f018 fixes history restoration and f2378a6 adds regression coverage. See [navigation behavior](ARCHITECTURE.md#ux-03c2-stage-3-navigation) and [verification](TEST_MATRIX.md#ux-03c2-stage-3-navigation). The separate final review archive remains outside Git.
+
+After publication, stop after the immediate status snapshot. On explicit owner continuation verify the published head, Actions, Vercel and any new review findings. Leave discussions open and the PR in draft. GitLab remains suspended. Only the owner may merge or authorize further work.
+
 ## Stage 2 | Corrective review
 
 PR #114, branch feat/ux-03c2-birthdays-and-gifting. Starting at e4ec1bd, 8aa12bc addresses dependency advisories, 48c9883 fixes distant dates, 76b6cc4 corrects labels and focus, a4becf3 handles navigation and exact visit attribution and ded9340 adds regressions. [Local verification](TEST_MATRIX.md#ux-03c2-corrective-review) and [dependency decisions](SECURITY_ACCEPTANCE.md#ux-03c2-corrective-review) supersede Stage 1 status. Both audits passed. The scoped glob override needs review at the next Sentry upgrade.

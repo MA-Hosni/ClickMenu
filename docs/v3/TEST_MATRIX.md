@@ -440,3 +440,11 @@ Amounts in integer millimes. All rows use gross 23200. Database rate fixtures an
 | Manual 5 TND | 5000 | 18200 | Browser, History, exact CRM action and reversal |
 
 The 25 origin × reward cases confirm PostgreSQL grants and consumption. Exact CRM action checks used birthday and manual rewards. The 6% and 10% rows check settlement amounts independently of card naming. Source tests include tests/integration/outgoing-levels.mjs, levels.mjs, loyalty.mjs, club-admin.mjs and tests/e2e/rewards.mjs and visit.mjs. No new cash or issued entitlement is created by an attribution read.
+
+## UX-03C2 Stage 3 navigation
+
+On 351af96 the real skip link opened a discard dialog instead of focusing main in Chromium, Firefox and WebKit with window.navigation disabled before startup. Chromium also lost a clean profile. The native index masked the missing-position fallback on the first skip.
+
+The administration suite runs tests/e2e/club-profile-history.mjs in both modes and also publishes an override after Skip. Six local Playwright journeys verified the API capability, focus and visibility, repeated Enter and pointer activation, continued editing, no Club requests during fragment traversal, two- and three-entry jumps, genuine Back, cancel then Forward, discard with one directory read, restored filter and row focus, clean Forward, reload, another customer and Arabic RTL. Windows WebKit used explicit link focus then Enter because its default Tab sequence skips links. Chromium and Firefox reached the link with Tab. These are browser tests with simulated API absence, without physical-device or screen-reader acceptance.
+
+Fresh checks passed with locked installation, dependency tree, both audits (zero vulnerabilities), TypeScript, ESLint, 761/761 unit tests, production build and five disposable PostgreSQL Club browser runs covering administration, workspace, reward library, designer and campaigns with analytics. Additional local Chrome checks covered save and reread, global birthday, correction, gifting and return from exact visit in both modes. One concurrent lint run scanned a generated browser runtime. The isolated rerun used the unchanged lint command. Checkout (549/549) and standalone integration are previous evidence. No capacity rerun. The application change is confined to Club administration.
