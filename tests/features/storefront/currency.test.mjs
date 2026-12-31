@@ -37,6 +37,15 @@ describe("currency-free fixed-scale prices", () => {
     assert.equal(item.options[0].price, 7_500);
   });
 
+  it("keeps locale separators and signs independent across repeated service renders", () => {
+    for (const language of ["en", "fr", "ar", "en", "ar", "fr"]) {
+      const decimal = language === "en" ? "." : ",";
+      assert.equal(formatTndPrice(-23_200, language), `-23${decimal}200 TND`);
+      assert.equal(formatTndPrice(5_000, language), "5 TND");
+      assert.equal(formatTndPrice(1, language), `0${decimal}001 TND`);
+    }
+  });
+
   it("centralizes TND display with unchanged millime precision", () => {
     assert.equal(formatTndPrice(0), "0 TND");
     assert.equal(formatTndPrice(1), "0.001 TND");
