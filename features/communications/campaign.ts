@@ -147,6 +147,7 @@ export function render(
       heading,
       subject,
       hello + " " + name,
+      art?.alt,
       body,
       benefit,
       url && cta + " · " + url,
@@ -155,12 +156,12 @@ export function render(
       .join("\n\n"),
     html: `<!doctype html><html lang="${l}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;background:#f5f2eb;color:#202e28;font:17px/1.65 Arial,Tahoma,sans-serif"><table role="presentation" width="100%"><tr><td align="center" style="padding:22px 8px">
-<table role="presentation" dir="${dir}" width="100%" style="max-width:560px;background:white;border-radius:16px;overflow-wrap:anywhere"><tr><td align="${dir === "rtl" ? "right" : "left"}" style="padding:26px;word-break:break-word">
+<table role="presentation" dir="${dir}" width="100%" style="max-width:560px;background:white;border-top:5px solid #24513f;border-radius:16px;overflow-wrap:anywhere"><tr><td align="${dir === "rtl" ? "right" : "left"}" style="padding:26px;word-break:break-word">
 <strong style="color:#24513f"><bdi>${esc(heading)}</bdi></strong>
 <h1 style="font-size:25px;line-height:1.3">${esc(subject)}</h1>
 ${art ? `<img width="480" style="width:100%;height:auto;border-radius:10px" alt="${esc(art.alt)}" src="${esc(art.src)}">` : ""}
 <p>${hello} <bdi>${esc(name)}</bdi></p><p>${esc(body).replaceAll("\n", "<br>")}</p>
-${benefit ? `<p style="padding:18px;background:#eef4ef;border-radius:12px">${esc(benefit).replaceAll("\n", "<br>")}</p>` : ""}
+${benefit ? `<p style="padding:18px;background:#eef4ef;border-radius:12px"><strong style="color:#24513f">${words(l,"Your reward","Votre cadeau","مكافأتك")}</strong><br>${esc(benefit).replaceAll("\n", "<br>")}</p>` : ""}
 ${url ? `<a style="display:inline-block;padding:12px 20px;background:#24513f;color:white;text-decoration:none;border-radius:8px" href="${esc(url)}">${cta}</a>` : ""}
 <p style="font-size:14px;color:#495850;border-top:1px solid #ded9cd;padding-top:16px"><bdi>${esc(heading)}</bdi> · ${words(l, "Membership", "Adhésion", "العضوية")}</p></td></tr></table></td></tr></table></body></html>`,
   }

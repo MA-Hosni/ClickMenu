@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       if (b.action === "test")
         await enforceLimit(postgresRateLimitStore(), "clubTest", ip)
       result =
-        b.action === "list"
+        b.action === "list" || b.action === "activity"
           ? await directory(cookie, b)
           : b.action === "preview" || b.action === "test"
             ? await preview(cookie, b, b.action === "test")

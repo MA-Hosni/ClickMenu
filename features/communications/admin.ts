@@ -170,6 +170,52 @@ export async function directory(cookie: string | null, b: Input) {
     const page = Number(b.page ?? 0)
     if (!Number.isInteger(page) || page < 0 || page > 10000) invalid()
     const now = Date.now()
+    if (b.action === "activity") {
+      const purpose = field(b.purpose ?? "", 20, true)
+      const status = field(b.status ?? "", 20, true)
+      const campaign = field(b.campaign ?? "", 120, true)
+      const days = Number(b.days ?? 0)
+      if (
+        ![
+          "",
+          "welcome",
+          "tier",
+          "stamp",
+          "gift",
+          "birthday",
+          "campaign",
+        ].includes(purpose) ||
+        ![
+          "",
+          "queued",
+          "sending",
+          "failed",
+          "sent",
+          "uncertain",
+          "canceled",
+          "skipped",
+        ].includes(status) ||
+        ![0, 1, 7, 30].includes(days)
+      )
+        invalid()
+      await tx.execute(sql`set local statement_timeout='6s'`)
+      const { rows } = await tx.execute<Record<string, unknown>>(sql`
+        with activity as (
+         select j.id, j.created_at,j.updated_at,j.language,j.attempts,
+         case when j.failure='interrupted' then 'uncertain' else j.status end status,
+         j.purpose,m.id member,m.full_name recipient,c.name campaign
+         from mail_jobs j join members m on m.id=j.member_id left join campaigns c on c.id=j.campaign
+         where j.purpose in ('welcome','tier','stamp','gift','birthday','campaign')
+         and (${purpose}='' or j.purpose=${purpose})
+         and j.created_at>=${days ? now - days * 86400000 : 0}
+         and (${campaign}='' or strpos(lower(c.name),lower(${campaign}))>0)
+         and strpos(lower(m.full_name),lower(${q}))>0)
+        select created_at,updated_at,language,attempts,status,purpose,member,recipient,campaign
+        from activity where (${status}='' or status=${status})
+        order by created_at desc,id limit 21 offset ${page * 20}`)
+      await authorizeStaff(tx, cookie)
+      return { rows: rows.slice(0, 20), more: rows.length > 20 }
+    }
     const { rows } = await tx.execute<
       Record<string, unknown>
     >(sql`with page as (
@@ -180,6 +226,9 @@ export async function directory(cookie: string | null, b: Input) {
  count(*) filter(where j.status='sending')::int processing,count(*) filter(where j.status='sent')::int accepted,
  count(*) filter(where j.failure='delivery')::int failed,count(*) filter(where j.failure='interrupted')::int uncertain,
  count(*) filter(where j.status in ('skipped','canceled'))::int stopped,
+ coalesce(sum(j.attempts),0) attempts,
+ coalesce(sum((select sum(s.discount) from visit_settlements s where s.award=a.id
+ and not exists(select from payment_reversals r where r.payment_id=s.payment_id))) filter(where a.id is not null),0) cost,
  count(a.id)::int issued,count(*) filter(where a.id is not null and live_award(a.id)='spent')::int redeemed,
  min(j.updated_at) filter(where j.attempts>0) started
  from mail_jobs j left join issued_rewards a on a.origin='campaign' and a.source=p.id and a.member_id=j.member_id where j.campaign=p.id)t
@@ -213,7 +262,7 @@ export async function preview(cookie: string | null, b: Input, test = false) {
     )
     const cfg = await context(tx),
       v =
-        !test && b.historical === true && d.reward
+        !test && b.historical === true
           ? (
               await tx.execute<Offer & { name: LocalizedText }>(
                 sql`select v.*,x.name from reward_versions v left join reward_targets x on x.reward=v.id where v.id=${d.reward}`
