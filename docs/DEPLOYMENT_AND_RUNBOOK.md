@@ -632,3 +632,13 @@ Schedule a maintenance window for migration nine, `20261229080000_club_points`. 
 ## UX-03C1 | Customer directory verification
 
 Deploy application code with the existing migration 11 ledger. No new environment variable, worker, dependency or migration is required. Use synthetic records in isolation for payment and reward checks. Verify admin-only access at /admin/club?section=customers, public-section reload, earned versus published rates, a reversal and return focus. The prior application can be restored without a schema rollback. Keep private review captures off public hosts.
+
+## UX-03C2 | Birthdays and manual gifts
+
+No schema, delivery or environment change. In Club → Rewards choose **Set up birthday rewards** or **Edit program**. Enable, choose a reward, set the window and use **Review changes** then **Publish changes**. For seven dates choose **Around the birthday** and ± 3. An explicit date range does not repeat. Turning off clears the default offer and leaves personal offers and existing grants intact.
+
+Under Customers → member → Birthday choose **Use global settings**, **Personalize reward** or **Disable for this member**. For a correction choose **Correct birthday**, enter the date and reason, then **Review correction** and confirm. Check recent corrections and annual grants. Personal changes can issue a reward immediately. Reminders at seven days, one day and the birthday depend on eligibility and the existing maintenance worker.
+
+For a manual gift, verify the member code, choose **Give reward**, inspect the latest staff gift and use **Start a separate gift** only for a new entitlement. Choose the reward, inspect conditions and local dates, then **Review gift** → **Add to wallet**. Confirm the award in Reward history. Check **Refresh status** or Email history for provider acceptance separately.
+
+After interruption use **Retry original request** in that tab. After a reload, closed tab or expired session, sign in if necessary and reopen the same member. Compare the last committed gift, time and terms. If uncertain, stop and have the owner verify activity, receipt and award. Never recreate a missing acknowledgement from filtered history or resend a gift because email failed.

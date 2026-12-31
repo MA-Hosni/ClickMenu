@@ -373,3 +373,26 @@ PR #113 started this pass at ec51522. The corrected application is f6b5d0f, with
 - Typing issued zero reads. Submit, clear, Customers reset, filters, Next and Previous from empty each issued one. The SQL read modules match Stage 1 byte for byte, so retain its 10,000-member timings. No fresh benchmark claimed.
 - All 58 synthetic settlement comparisons reconciled with Financial History. Protected 8% on 23,200 millimes yielded 21,344. The separate immutable-version case accepted 5,000 off 23,200 under original terms after replacement and disabling, leaving 18,200 tender. The revised 30,000 minimum excluded that cart.
 - Fresh isolated locked installs, both audits (zero vulnerabilities), TypeScript, lint, 754 unit tests including security and reviewed identities, production build and guard passed. PostgreSQL 17 schema and generation drift, authentication and local SMTP, qualification and reversals, 25 reward combinations and seven association races passed. Club, polish, workspace, designer including points and stamps, library, campaigns and analytics, accounting, commercial, five smoke cases and health passed. All 549 checkout cases passed on the starting export with unchanged checkout paths. Corrected sources were compared with the isolated test copy. All 11 migration files, 11 Git snapshots, schema, manifest and lock match main. Linux interactive CLI and hosted checks require separate verification.
+
+## UX-03C2 | Birthdays and manual gifts
+
+Local Stage 1 verification from 4c8a4ba through 0c6fe15. Clean isolated npm ci, locked installation, TypeScript, ESLint, 757/757 unit tests including three new tests, reviewed ingress identities, security-report regressions, production build with private source-map safeguards, disposable PostgreSQL 17 rehearsal and migration drift passed. Eleven migrations and their snapshots, schema, dependencies, CI and exceptions unchanged. New runbook links resolve. Full audit failed with five moderate findings via Sentry/glob and one high js-yaml finding. Production audit retained the five moderate findings. No dependency remediation applied. Linux interactive CLI remains a remote check.
+
+Fresh runs during the pass included membership login, seven association races, SMTP, annual preparation races and reminder deduplication, override, corrections, CRM, tiers, protection, compensation, reports, admin, workspace, Club, polish, membership and points/stamp designer, reward library, campaigns, analytics, accounting, ledger, commercial, manual and birthday browser journeys, smoke, health and 549/549 checkout. Checkout ran separately on unchanged paths. Retained earlier suite evidence after focused test adjustments. Production application sources matched the build copy. No claim that every suite ran on the final documentation commit.
+
+| Exercise | Gross (millimes) | Discount | Tender |
+| --- | ---: | ---: | ---: |
+| PostgreSQL fixed voucher across origins | 1000 | 900 | 100 |
+| Percentage | 1000 | 150 | 850 |
+| Specific dish, category or unrestricted choice | 1000 | 1000 | 0 |
+| Manual browser journey | 23200 | 5000 | 18200 |
+| Birthday dish browser journey | 23200 | 6800 | 16400 |
+| Preview voucher, each origin separately | 23200 | 10000 | 13200 |
+
+All 25 origin × reward combinations exercised grants and redemption. Both dedicated browser journeys reconciled settlement replay with History. Manual reversal restored entitlement. Protected 8% against 6% publication checked separately. This does not establish each possible browser journey per kind or every historical financial fixture.
+
+Six interrupted requests before or after commit each retried the same bytes and key with one additional grant and mail job. Separate reload and cookie loss checks reconciled committed grants. Competing administrators on one revision produced one success and one conflict. A deliberate second gift used a fresh review. Loopback SMTP captured EN, FR and AR. Controlled 550 failure and 450 retry left awards intact. No external delivery tested.
+
+At 10,000 synthetic members, five-sample local median reads in ms were 47.03 rewards, 44.15 birthday, 19.85 gift, 17.32 summary and 2.75 latest gift. Single rollback samples excluding commit were 33.05 gift, 17.18 override and 14.23 correction. Controlled 100-option picker took 174 ms to open, 40 ms to select without requests. Browser geometry covered 320–1920 px with no document overflow across 50 measurements. Reviewed narrow calendar, keyboard, enlarged text, RTL, French and dark mode. Empty, leap-year and expired examples include controlled projections. No physical-device, exhaustive assistive technology, concurrency permutation or production latency qualification.
+
+Corrections included quoting the day alias, fixing race fixture bindings and synchronous rejection checks, using shared buttons, narrowing calendar cells, awaiting signed-in navigation, updating picker interactions and expanding the bill for gross assertions. Removed transient lint interference by isolating rehearsals. Scoped build configuration to disposable resources. Rechecked health from committed application sources. Owner acceptance and remote checks pending.

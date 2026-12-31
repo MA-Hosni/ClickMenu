@@ -1,4 +1,12 @@
-# Start here | ClickMenu UX-03C1
+# Start here | ClickMenu UX-03C2
+
+## Stage 1 | Owner review pending
+
+From merged #113 at 4c8a4ba, branch feat/ux-03c2-birthdays-and-gifting adds reviewed birthday settings, overrides, corrections and manual gifting with receipt recovery. See [local checks and limits](TEST_MATRIX.md#ux-03c2--birthdays-and-manual-gifts) and [operator steps](../DEPLOYMENT_AND_RUNBOOK.md#ux-03c2--birthdays-and-manual-gifts). No database change. Dependency audits remain red on the unchanged lock. Owner review assets stay outside Git.
+
+Next action on explicit continuation is to verify the GitHub draft head, Actions, Vercel and reviews, then resolve findings and collect owner visual feedback. Keep dependency remediation separate pending authorization. No GitLab, merge, UX-03C3 or UX-03D work in this pass.
+
+## Previous | UX-03C1
 
 ## Stage 2 | PR #113 corrective pass
 
