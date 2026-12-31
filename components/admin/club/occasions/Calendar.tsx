@@ -23,14 +23,9 @@ export function Calendar({
   if (!range) return <p role="alert">{t("range")}</p>
   const { first, last, count } = range
   const inside = first <= day && day <= last
-  const start =
-    count > 7 && inside
-      ? shiftDay(day, -3) < first
-        ? first
-        : shiftDay(day, 3) > last
-          ? shiftDay(last, -6)
-          : shiftDay(day, -3)
-      : first
+  // Clamp before shifting so even the first and last supported years stay valid.
+  const offset = inside ? (Date.parse(day) - Date.parse(first)) / 86400000 : 0
+  const start = shiftDay(first, Math.max(0, Math.min(offset - 3, count - 7)))
   const days = Array.from({ length: Math.min(7, count) }, (_, i) =>
     shiftDay(start, i)
   )

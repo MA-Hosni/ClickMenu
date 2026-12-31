@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { occasionText } from "@/features/admin/i18n/occasions"
 import {
   birthdayRange,
-  anniversary,
+  previewBirthday,
   type WindowDraft,
 } from "@/features/admin/club/birthday-window"
 import type { Word } from "@/features/admin/i18n/administration"
@@ -61,30 +61,11 @@ export function Birthday({ view }: { view: View }) {
   const rule = inherited ? windowOf(global) : draft
   const year = Number(config.today.slice(0, 4))
   const next = detail?.birthday.anniversary ?? year + "-06-15"
-  // Show a still-open window after the birthday, including a December birthday in January.
-  const candidates = personal
-    ? [year - 1, year, year + 1].map((y) => anniversary(person.birthday, y))
-    : [next]
-  const day =
-    candidates.find((d) => {
-      const r = birthdayRange(d, rule)
-      return (
-        r &&
-        d >= r.first &&
-        d <= r.last &&
-        config.today >= r.first &&
-        config.today <= r.last
-      )
-    }) ??
-    (rule.mode === "dates" && personal
-      ? candidates.find(
-          (d) =>
-            d >= config.today &&
-            d >= (rule.first ?? "") &&
-            d <= (rule.last ?? "")
-        )
-      : undefined) ??
-    (rule.mode === "dates" && !personal && rule.first ? rule.first : next)
+  const day = personal
+    ? previewBirthday(person.birthday, config.today, rule) ?? next
+    : rule.mode === "dates" && rule.first && birthdayRange(next, rule)
+      ? rule.first
+      : next
   const range = birthdayRange(day, rule)
   const now =
     range &&
@@ -153,7 +134,10 @@ export function Birthday({ view }: { view: View }) {
     <>
       <p>{t("future")}</p>
       {personal ? (
-        <p>{t("immediate")}</p>
+        offer && range && day >= range.first && day <= range.last && (
+          <p>{range.last < config.today ? w("expired")
+            : range.first > config.today ? t("later") : t("immediate")}</p>
+        )
       ) : (
         mode === "off" && <p>{t("stop")}</p>
       )}

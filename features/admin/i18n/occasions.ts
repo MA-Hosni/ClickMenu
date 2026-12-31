@@ -62,6 +62,11 @@ const words = {
     "يوم الميلاد فقط",
   ],
   count: ["Calendar days", "Jours calendaires", "أيام تقويمية"],
+  later: [
+    "This window is in the future. The reward cannot be used yet.",
+    "Cette période est à venir. La récompense n’est pas encore utilisable.",
+    "لم تبدأ فترة الصلاحية بعد. لا يمكن استخدام المكافأة الآن.",
+  ],
   range: [
     "Choose a valid range. The days before and after must total 365 or less.",
     "Choisissez une période valide. Le total des jours avant et après ne doit pas dépasser 365.",

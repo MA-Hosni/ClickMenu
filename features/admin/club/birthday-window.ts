@@ -48,6 +48,28 @@ export function birthdayRange(day: string, d: WindowDraft) {
     return null
   }
 }
+// Match prepare_birthday's ascending three-year scan first. Outside that
+// horizon, the first fixed-window occurrence is illustrative only.
+export function previewBirthday(birth: string, today: string, rule: WindowDraft) {
+  const year = Number(today.slice(0, 4))
+  for (const y of [year - 1, year, year + 1]) {
+    const day = anniversary(birth, y)
+    const range = birthdayRange(day, rule)
+    if (!range) return null
+    if (day >= range.first && day <= range.last &&
+        today >= range.first && today <= range.last) return day
+  }
+  if (rule.mode !== "dates") return null
+  const range = birthdayRange(today, rule)
+  if (!range) return null
+  const start = Number(range.first.slice(0, 4))
+  // There is exactly one anniversary per civil year, including leap fallback.
+  const first = anniversary(birth, start)
+  if (first >= range.first) return first <= range.last ? first : null
+  if (range.first.slice(0, 4) === range.last.slice(0, 4)) return null
+  const next = anniversary(birth, start + 1)
+  return next <= range.last ? next : null
+}
 export function correctionValid(
   date: string,
   reason: string,
