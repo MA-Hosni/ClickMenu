@@ -182,9 +182,9 @@ export default function ServiceGrid() {
               {occupied && (
                 <>
                   <span className="flex w-full flex-wrap items-baseline justify-between gap-x-2 tabular-nums">
-                    <span className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                       <span className="text-sm">{t.settlement.accepted}</span>
-                      <bdi className="money text-xl font-semibold">{formatTndPrice(table.accepted, uiLanguage)}</bdi>
+                      <bdi className="money max-w-full text-xl font-semibold whitespace-normal!">{formatTndPrice(table.accepted, uiLanguage)}</bdi>
                     </span>
                     {table.startedAt !== null && (
                       <bdi>{formatElapsed(data.serverTime - table.startedAt, uiLanguage)}</bdi>
@@ -247,7 +247,7 @@ export default function ServiceGrid() {
           dir={uiLanguage === "ar" ? "rtl" : "ltr"}
           finalFocus={opener}
           closeLabel={t.close}
-          className="w-full bg-admin-surface font-sans text-admin-ink [overflow-wrap:anywhere] sm:w-[34rem] data-[nested-dialog-open]:after:absolute data-[nested-dialog-open]:after:inset-0 data-[nested-dialog-open]:after:bg-scrim"
+          className="w-full overflow-y-auto bg-admin-surface font-sans text-admin-ink [container-type:size] [overflow-wrap:anywhere] sm:w-[34rem] data-[nested-dialog-open]:after:absolute data-[nested-dialog-open]:after:inset-0 data-[nested-dialog-open]:after:bg-scrim"
         >
           <div className="border-b border-admin-line px-5 pb-3 pe-20 pt-[max(1.25rem,env(safe-area-inset-top))]">
             <SheetTitle className="font-sans text-xl font-semibold">
