@@ -130,6 +130,7 @@ export default function Campaigns({
     key: string
   }>()
   function hold(request: typeof uncertain) {
+    if (!request) warn(null)
     unresolvedRef.current = !!request
     setUncertain(request)
   }
@@ -226,9 +227,12 @@ export default function Campaigns({
               setPreview({ draft, language, value })
             } else {
               clock.current = performance.now()
+              setDirectory(value)
+              // A language refresh can race a write or its lost acknowledgement.
+              // Only restore a storage reminder when this view owns no command.
+              if (pendingRef.current || unresolvedRef.current) return
               const pending = interrupted()
               warn(pending)
-              setDirectory(value)
               // Consume public shortcuts once. No member, draft or filter in history.
               const url = new URL(location.href)
               const launch = url.searchParams.get("campaignView")
@@ -255,7 +259,16 @@ export default function Campaigns({
       controller.abort()
       clearTimeout(timer)
     }
-  }, [draft, language, filter, a, historical, activity])
+  }, [
+    draft,
+    language,
+    filter,
+    a,
+    historical,
+    activity,
+    pendingRef,
+    unresolvedRef,
+  ])
   function list(next = filter) {
     if (view.changed) {
       ask({
@@ -305,12 +318,8 @@ export default function Campaigns({
     key = createDineInIdempotencyKey(),
     file?: File
   ) {
-    if (
-      warning ||
-      pendingRef.current ||
-      busy ||
-      (uncertain && key !== uncertain.key)
-    )
+    const replay = !file && uncertain?.key === key && uncertain.body === body
+    if (pendingRef.current || busy || ((warning || uncertain) && !replay))
       return
     if (
       file &&
@@ -597,7 +606,7 @@ export default function Campaigns({
           </Button>
         )}
       </div>
-      {warning && (
+      {warning && !uncertain && (
         <div role="alert" className={s.preview}>
           {w(warning === "test" ? "checkTest" : "checkFirst")}{" "}
           <Button

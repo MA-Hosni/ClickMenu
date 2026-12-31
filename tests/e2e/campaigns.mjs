@@ -134,6 +134,15 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   await shot("03-create")
   const lose = async (action) => {
     const original = []
+    const lifecycle = ["pause", "resume", "cancel"].includes(action)
+    const release = Promise.withResolvers()
+    const snapshot = () =>
+      pool
+        .query(
+          "select revision,state,(select count(*) from mail_jobs where campaign=c.id) jobs,(select count(*) from issued_rewards where source=c.id and origin='campaign') grants from campaigns c where id=$1",
+          [JSON.parse(original[0][1]).id]
+        )
+        .then((r) => r.rows)
     const intercept = async (route) => {
       const req = route.request()
       if (
@@ -147,14 +156,62 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
         assert.equal(response.status(), 200)
         return route.abort()
       }
+      if (lifecycle) {
+        if (action === "pause" && original.length === 2)
+          return route.fulfill({ status: 503 })
+        await release.promise
+      }
       return route.fallback()
     }
     await p.route("**/api/admin/club/campaigns", intercept)
     return async () => {
-      await click("Retry original request")
-      await expect(button("Retry original request")).toHaveCount(0)
-      assert.equal(original.length, 2)
-      assert.deepEqual(original[0], original[1])
+      await shown("Retry original request")
+      const before = lifecycle && (await snapshot())
+      const translate = async (lang) => {
+        const read = p.waitForResponse(
+          (r) =>
+            r.url() === base + "/api/admin/club/campaigns" &&
+            r.request().postDataJSON().action === "list"
+        )
+        await p.locator("header select").selectOption(lang)
+        assert.equal((await read).status(), 200)
+      }
+      if (lifecycle) {
+        for (const lang of action === "pause"
+          ? ["fr"]
+          : action === "resume"
+            ? ["fr", "ar"]
+            : ["fr", "ar", "en"])
+          await translate(lang)
+        const retry = button(
+          action === "pause"
+            ? "Réessayer la demande initiale"
+            : action === "resume"
+              ? "إعادة إرسال الطلب الأصلي"
+              : "Retry original request"
+        )
+        await expect(p.locator("article button").first()).toBeDisabled()
+        await shot("lost-" + action)
+        if (action === "pause") {
+          await retry.click()
+          await expect.poll(() => original.length).toBe(2)
+          await expect(retry).toBeEnabled()
+        }
+        try {
+          await retry.dblclick()
+          await expect(retry).toBeDisabled()
+        } finally {
+          release.resolve()
+        }
+        await expect(retry).toHaveCount(0)
+        assert.deepEqual(await snapshot(), before)
+        if (action !== "cancel") await translate("en")
+      } else {
+        await click("Retry original request")
+        await expect(button("Retry original request")).toHaveCount(0)
+      }
+      assert.equal(original.length, action === "pause" ? 3 : 2)
+      for (const request of original) assert.deepEqual(request, original[0])
       await p.unroute("**/api/admin/club/campaigns", intercept)
     }
   }
@@ -572,6 +629,38 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   await click("Email history")
   await shown(/Birthday · Accepted/)
   await shot("30-birthday-history")
+  // The initial transport fails before delivery. Only the exact retry gets
+  // the simulated authoritative refusal or session expiry.
+  for (const status of [409, 401]) {
+    await click("Campaigns")
+    await click("Create campaign")
+    await input("name").fill("Interrupted save")
+    const attempts = []
+    const intercept = async (route) => {
+      const request = route.request()
+      if (request.postDataJSON().action !== "save") return route.fallback()
+      attempts.push([request.postData(), request.headers()["idempotency-key"]])
+      return attempts.length === 1 ? route.abort() : route.fulfill({ status })
+    }
+    await p.route("**/api/admin/club/campaigns", intercept)
+    await click("Save draft")
+    await click("Retry original request")
+    await shown(status === 401 ? /Session expired/ : /Club changed/)
+    await expect(button("Retry original request")).toHaveCount(0)
+    assert.equal(attempts.length, 2)
+    assert.deepEqual(attempts[0], attempts[1])
+    await p.unroute("**/api/admin/club/campaigns", intercept)
+    await p.goto(entry)
+    if (status === 401) {
+      await shown(/A previous change was interrupted/)
+      await expect(button("Create campaign")).toBeDisabled()
+      await expect(button("Retry original request")).toHaveCount(0)
+      await shot("marker-only")
+      await click("I’ve checked")
+    }
+    await expect(button("Create campaign")).toBeEnabled()
+    await click("Customers")
+  }
   const second = await open(390)
   await second.locator("header select").selectOption("ar")
   await button("الحملات", second).click()
