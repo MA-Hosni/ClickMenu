@@ -464,3 +464,19 @@ See [campaign reproduction and review](UX-03C3.md). Local synthetic evidence on 
 | Performance | Local single HTTP samples on a synthetic directory with 55 campaign fixtures, 1,001 members and 5,400 seeded mail rows. First page 101 ms, name search 30 ms, next page 27 ms, activity page two 30 ms, uncertain filter 25 ms, preview with estimate 34 ms. Activity plan for the second uncertain page used sequential scans and a 31 kB sort in 1.108 ms. A separate 10,000-plus member rehearsal measured audience 17 ms, freeze 203 ms and activity page two 38 ms. No hosted performance claim. |
 
 No fresh restaurant-capacity run. Earlier operational evidence has its original scope. The owner should check the local visual package, devices and assistive technology. Production mail stays gated.
+
+### Stage 2 corrective checks
+
+Working snapshot from 378a10c6, with the corrective application and test files. Isolated Windows exports with locked installs, disposable PostgreSQL 17, synthetic members, local object storage and loopback SMTP.
+
+| Gate | Result |
+| --- | --- |
+| Local quality | Two clean installs with unchanged lockfile. TypeScript, ESLint, 768 unit tests, two ingress tests, production build and private map guard passed. Complete and production audits both reported zero vulnerabilities. |
+| Recovery | Lost committed pause, resume and cancel across EN → FR → AR → EN with directory reads. Checked request bytes, key, unchanged revision, jobs and grants, blocked unrelated actions and duplicate clicks. Also exercised pending original, retry after 429 and 503, definitive 409, expiry, marker-only reload, save, publish, scheduling and no replay of uncertain test SMTP. Chromium, Firefox and WebKit each replayed a dropped lifecycle response across a language switch. |
+| Activity | Forced zero offset passed the original assertion and failed the new ordered identity check. The unmodified SQL passed first, second, repeated, final and out-of-range reads and response allowlist checks. |
+| Delivery | French test and preview matched after removing the test prefix, without issuing a campaign grant. Decoded EN, FR and AR synthetic MIME matched the rendered text and HTML after substituting the inline JPEG. Separate worker evidence covers tier, stamp, gift, birthday windows and campaign dispatch. Welcome and OTP remained unchanged. |
+| Visual | 30 samples × 7 widths (280, 320, 360, 390, 430, 600, 800 px) × Chromium, Firefox and WebKit passed 630 overflow checks. Inspected the before and after, French wrapping, RTL currency and blocked images. Browser evidence cannot establish inbox compatibility or accessibility on physical devices. |
+| Database and browser | Schema drift, migrations, campaign lifecycle, authorization, privacy, worker races, 25 reward combinations and reversal passed. Campaigns with analytics, separate Club administration including native and fallback history, ordinary visit and two campaign visits passed. Interactive Linux password CLI skipped on Windows. |
+| Settlement | Gross 23,200 millimes. Ordinary tender 23,200. A 5,000 voucher left 18,200 and reversal restored the benefit. A 30,000 voucher applied 23,200 with no payment. A 15% benefit applied 3,480 with 19,720 tender. Eligible tea applied 4,200 with 19,000 tender for all three dish variants. |
+
+Early parallel browser runs missed readiness assertions and a runtime interruption stopped local processes. Both previews were restored. Sequential reruns passed without extending timeouts. A new inline-image fixture initially changed the SMTP count observed by the competing worker test. It now runs after those checks. The unchanged checkout suite retains Stage 1 evidence of 549 passes. Real inbox, physical device, remote checks and owner approval remain open.

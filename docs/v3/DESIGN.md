@@ -190,3 +190,5 @@ Keep the existing cards and calendar. Personal previews show the actual matching
 ## UX-03C3
 
 The [campaign walkthrough](UX-03C3.md) maps the eight audience controls, multilingual starters, reward library, email proof, review dialogs and read-only activity to the owner’s workflow.
+
+Restaurant mail uses a 600 px fluid white letter on warm ivory, a typographic masthead and a single olive Club action. The reward value leads a deep green panel with explicit validity and conditions. Arabic uses right-aligned copy, larger untracked captions and isolated amounts. Artwork is optional and keeps its aspect ratio.

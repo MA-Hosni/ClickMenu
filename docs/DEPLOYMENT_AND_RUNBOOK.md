@@ -650,3 +650,5 @@ After interruption use **Retry original request** in that tab. After a reload, c
 No migration or new environment settings. For dependency updates see [maintenance and override removal](v3/SECURITY_ACCEPTANCE.md#ux-03c2-corrective-review).
 
 In the selected member's Reward history choose View visit on a redeemed award, inspect gross, benefit and collected amounts, then use Back to reward history. The short reference is for display only. For reversed or unavailable evidence inspect Visits and financial History. Never infer a settlement from a similar timestamp or total.
+
+For [campaign recovery](v3/UX-03C3.md), retry the retained original command after a lost acknowledgement, even after switching languages. If only a reminder survives, check the saved state and activity before acknowledging. For uncertain test mail, verify the recipient inbox before considering another test. Local MIME acceptance establishes no inbox delivery or authorization to enable production mail.

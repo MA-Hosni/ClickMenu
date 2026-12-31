@@ -299,3 +299,5 @@ For a repeated skip to the current target, focus and scroll directly. Firefox ca
 ## UX-03C3
 
 [Campaigns and email activity](UX-03C3.md) use the existing protected POST, shared targeting SQL, server email renderer, staff command receipts and worker. The new activity projection and result totals are reads. There is no new persistence or sending service.
+
+`rewardDetails` projects the existing offer, target and optional grant interval into localized fields and text. HTML consumes those fields directly. Preview returns the existing benefit text contract. Dispatch resolves the frozen grant and uses the same projection. The renderer also accepts historical text without inferring fields. Eligibility and accounting stay upstream.
