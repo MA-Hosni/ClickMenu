@@ -209,12 +209,42 @@ export async function checkCampaigns(query, cookie, reward, key) {
       })
       assert.ok(result.estimate.total >= 0)
     }
+    const grants = async () =>
+      (
+        await query(
+          "select count(*) total from issued_rewards where origin='campaign'"
+        )
+      ).rows[0].total
+    const before = await grants()
+    const french = (await preview(cookie, { draft, language: "fr" })).letter
     const test = await preview(
       cookie,
       { draft, language: "fr", email: "test@example.org" },
       true
     )
     assert.equal(test.outcome, "sent")
+    assert.equal(await grants(), before)
+    const mime = sink.messages[0]
+    assert.match(mime, /^To: test@example\.org\r?$/m)
+    assert.match(mime, /^From: Test Club <club@example\.invalid>/m)
+    const subject = mime
+      .match(/^Subject: (.+)/m)[1]
+      .replace(/=\?UTF-8\?B\?([^?]+)\?=/gi, (_, b) =>
+        Buffer.from(b, "base64").toString()
+      )
+    assert.equal(subject, "[TEST] Déjeuner")
+    for (const [part, expected] of [
+      ["plain", french.text],
+      ["html", french.html],
+    ]) {
+      assert.equal(
+        content(mime, part)
+          .replaceAll("\r\n", "\n")
+          .replaceAll("[TEST] ", "")
+          .trim(),
+        expected.trim()
+      )
+    }
     await assert.rejects(
       preview(
         cookie,
@@ -468,6 +498,7 @@ export async function checkCampaigns(query, cookie, reward, key) {
     await runMail(0)
     assert.equal((await get(interrupted)).uncertain, 1)
     await call("cancel", { id: interrupted, revision: 2 })
+    await verifyInlineDelivery(sink)
     console.log(
       "PASS campaigns, local test, replay, frozen recipients, competing workers, retry, loss, permanent failure, capacity and cancel"
     )
@@ -476,5 +507,70 @@ export async function checkCampaigns(query, cookie, reward, key) {
     for (const name of Object.keys(process.env))
       if (!(name in env)) delete process.env[name]
     Object.assign(process.env, env)
+  }
+}
+
+async function verifyInlineDelivery(sink) {
+  const { render, rewardDetails } = load(
+    "../../features/communications/campaign.ts"
+  )
+  const { attach } = load("../../features/communications/admin.ts")
+  const { sender } = load("../../features/communications/smtp.ts")
+  const jpeg = await load("sharp")({
+    create: { width: 300, height: 480, channels: 3, background: "#354431" },
+  })
+    .jpeg()
+    .toBuffer()
+  const facts = rewardDetails(
+    "en",
+    {
+      kind: "fixed",
+      value: "5000",
+      minimum: "0",
+      labels: { en: "House voucher" },
+      days: 14,
+    },
+    "Africa/Tunis",
+    Date.parse("2027-12-31"),
+    Date.parse("2028-01-02T23:00Z")
+  )
+  const make = (src) =>
+    render(
+      "en",
+      "Café Olive",
+      "Lina",
+      "Brunch",
+      "Sunday",
+      "https://olive.example/menu",
+      facts,
+      { src, alt: "Our terrace" }
+    )
+  const data = "data:image/jpeg;base64," + jpeg.toString("base64")
+  const preview = make(data)
+  assert.equal(
+    await sender()("lina@example.org", attach(make("cid:campaign@club"), jpeg)),
+    "sent"
+  )
+  const mime = sink.messages.at(-1)
+  assert.match(mime, /^Subject: Brunch/m)
+  assert.match(mime, /^To: lina@example.org/m)
+  assert.match(mime, /Content-ID: <campaign@club>/i)
+  assert.match(mime, /Content-Disposition: inline/i)
+  const part = mime.split("Content-Type: image/jpeg")[1]
+  assert.ok(part)
+  assert.deepEqual(
+    Buffer.from(part.split("\r\n\r\n")[1].split("\r\n--")[0], "base64"),
+    jpeg
+  )
+  const html = content(mime, "html").replaceAll("\r\n", "\n").trim()
+  assert.equal(html.replace("cid:campaign@club", data), preview.html)
+  assert.equal(
+    content(mime, "plain").replaceAll("\r\n", "\n").trim(),
+    preview.text
+  )
+  for (const source of [html, preview.text]) {
+    assert.match(source, /5 TND/)
+    assert.match(source, /Dec 31, 2027 – Jan 2, 2028/)
+    assert.match(source, /https:\/\/olive.example\/club/)
   }
 }
