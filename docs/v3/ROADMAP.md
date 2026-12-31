@@ -90,3 +90,7 @@ Stage 1 on feat/v3-m07-communications-campaigns covers A and B. See [verificatio
 **Use elapsed time well.** Start migration fixtures and quote arithmetic while transport and card contracts stabilize. Work on layout, motion, copy and RTL against the same typed projection as backend reads. Integrate each real workflow immediately. These are independent tasks, not assumed staff assignments. Run focused tests per change. Overlap PostgreSQL and browser suites only in independent disposable roots with isolated containers, ports and credentials. Keep lint and build clear of generated browser fixtures. Run the full matrix on the candidate.
 
 **If delivery slips**, bring forward payment, security and localization failures for immediate resolution. Drop unrequested polish before disturbing required scope. Publish an evidence-based revised date if any commercial flow or acceptance gate remains incomplete. No automatic cutover, reduced test plan or silently deferred feature.
+
+## UX-03C3
+
+[Campaigns and global email activity](UX-03C3.md) are in owner review. UX-03D has not started.

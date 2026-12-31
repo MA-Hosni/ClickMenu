@@ -146,3 +146,7 @@ The birthday status describes the policy, separately from the state of each issu
 Reward history and Visits show the first eight characters of the visit key, matching the financial receipt. This display aid can collide. View visit opens the single matching settlement with its items, frozen benefit, gross, discount, tender, reversal and collected amount. The private POST checks the selected member, full visit and award keys, redemption event, spent state and absence of payment reversal. The browser does not download intervening pages. Back to reward history restores the original query, filters, page and trigger focus from memory. Reload does not persist private navigation.
 
 An issuance visit, hold or later deficit event cannot establish consumption. A restored award loses the old action. If spent again, only the unreversed settlement qualifies. Reversed visits remain in ordinary Visits. Missing or ambiguous evidence has no inferred link. A stale lookup with no match shows unavailable details. After an interruption use Reload to retry the read.
+
+## UX-03C3
+
+[Campaign results](UX-03C3.md) distinguish frozen recipients, delivery attempts, acceptance, issued gifts, current consumption and unreversed discounts. Email activity uses rolling creation periods. Overview retains its own reporting period.

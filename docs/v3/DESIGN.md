@@ -186,3 +186,7 @@ The shared selector uses searchable, keyboard-activated reward cards and a type 
 ## UX-03C2 corrective review
 
 Keep the existing cards and calendar. Personal previews show the actual matching date, distinguish future use and bound the visible strip to seven dates. Reward and review dialogs use the shared localized Close text. The picker explicitly focuses search and returns to the initiating button. Matching visit summaries receive focus and expand without animated scrolling. The returning reward action receives focus again. The financial reference is isolated for RTL.
+
+## UX-03C3
+
+The [campaign walkthrough](UX-03C3.md) maps the eight audience controls, multilingual starters, reward library, email proof, review dialogs and read-only activity to the owner’s workflow.

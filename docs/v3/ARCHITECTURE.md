@@ -295,3 +295,7 @@ Fragment-only changes preserve the selected profile and editor. Modified clicks,
 Club tracks a browser entry separately from the view it represents. Use the Navigation API index when present. On older browsers an absent index is distinct from zero. Mark the initial entry and unmarked fragment changes on the same path and query with numeric positions, merging existing history state. The first fragment follows the native anchor. Each fragment shares its originating view, so edits and saved changes survive traversal between fragments without a profile read. A genuine departure uses the entry distance to undo or replay a traversal. Private profile choices stay in memory and reload opens the public section.
 
 For a repeated skip to the current target, focus and scroll directly. Firefox can otherwise drop state without a popstate event. Keep the focused skip link visible during primary mouse down in Club because WebKit can blur it before mouse up.
+
+## UX-03C3
+
+[Campaigns and email activity](UX-03C3.md) use the existing protected POST, shared targeting SQL, server email renderer, staff command receipts and worker. The new activity projection and result totals are reads. There is no new persistence or sending service.

@@ -1,4 +1,12 @@
-# Start here | ClickMenu UX-03C2
+# Start here | ClickMenu UX-03C3
+
+## Campaigns and communications | Stage 1
+
+Base `582ee3918308ac32683bf04a568751fc25df0352` on GitHub main after #114. See the [owner walkthrough](UX-03C3.md) and [local checks](TEST_MATRIX.md#ux-03c3). The visual archive and isolated preview are local only. The preview has no maintenance scheduler. No new migrations, dependencies or production configuration. GitLab remains suspended.
+
+Keep the GitHub review in draft. After the single publication snapshot, await explicit continuation for remote checks and owner visual feedback. Only the owner may merge. D8 activation, physical devices, external deliverability and UX-03D are outstanding.
+
+# ClickMenu UX-03C2
 
 ## Stage 3 | Skip navigation
 
