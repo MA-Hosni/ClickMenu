@@ -46,7 +46,7 @@ export default function AdminPageContent({
   const [title, intro] = titles[menu ? "menu" : section];
 
   return (
-    <main id="admin-content" tabIndex={-1} className="bg-admin-surface border border-admin-line rounded-[16px] m-[0_8px_8px_0] p-8 min-h-[calc(100vh-72px)] [@media(max-width:1150px)]:p-6 [@media(max-width:900px)]:m-[0_8px_8px] [@media(max-width:900px)]:p-6.5 [@media(max-width:640px)]:m-0! [@media(max-width:640px)]:p-[24px_18px]! [@media(max-width:640px)]:border-0 [@media(max-width:640px)]:rounded-none [@media(max-width:640px)]:min-h-[calc(100vh-64px)]">
+    <main id="admin-content" tabIndex={-1} className="bg-admin-surface border border-admin-line rounded-[16px] me-2 mb-2 p-8 min-h-[calc(100vh-72px)] [@media(max-width:1150px)]:p-6 max-lg:ms-2 [@media(max-width:900px)]:p-6.5 [@media(max-width:640px)]:m-0! [@media(max-width:640px)]:p-[24px_18px]! [@media(max-width:640px)]:border-0 [@media(max-width:640px)]:rounded-none [@media(max-width:640px)]:min-h-[calc(100vh-64px)]">
       <title>{`${title} · ClickMenu`}</title>
       {section !== "orders" && !ownFeedback && <div className={menu ? "flex flex-wrap items-center justify-between gap-1 -mt-4 sm:-mt-2" : section === "tables" ? "sr-only" : "flex flex-wrap items-center justify-between gap-3 mb-5"}>
         <div>

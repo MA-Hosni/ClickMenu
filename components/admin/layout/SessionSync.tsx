@@ -6,7 +6,7 @@ import { useAdmin } from "../../../features/admin/AdminProvider"
 import { reconcile } from "../../../features/realtime/reconcile"
 import { connectStaff } from "../../../features/realtime/staff-client"
 
-export default function SessionSync({ realtime, orders, menu, hideRefresh }: { realtime: boolean; orders: boolean; menu?: boolean; hideRefresh?: boolean }) {
+export default function SessionSync({ realtime, orders, hideRefresh }: { realtime: boolean; orders: boolean; hideRefresh?: boolean }) {
   const { user, t, uiLanguage, reload, operationalReads } = useAdmin()
   const [status, setStatus] = useState({ live: false, last: 0 })
   const [paused, setPaused] = useState(false)
@@ -72,16 +72,14 @@ export default function SessionSync({ realtime, orders, menu, hideRefresh }: { r
 
   if (!user) return null
   return (
-    <div className={menu ? "flex flex-wrap items-center justify-between gap-x-2 px-4 text-[0.8125rem] text-admin-muted" : orders
-      ? "flex flex-wrap items-center justify-between gap-x-2 px-4 pb-1 text-[0.8125rem] text-admin-muted"
-      : "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1 text-[0.8125rem] [overflow-wrap:anywhere]"}>
+    <div className="flex flex-wrap items-center justify-between gap-x-2 px-4 pb-1 text-[0.8125rem] text-admin-muted [overflow-wrap:anywhere] lg:px-6">
       <span className={orders && !status.live ? "text-admin-attention-ink font-medium" : undefined}>{paused ? t.sessionPaused : status.live ? t.sessionLive : t.sessionFallback}</span>
       {status.last > 0 && (
         <span>
-          <span className={menu ? "max-sm:sr-only" : undefined}>{t.sessionSync}</span> {new Date(status.last).toLocaleTimeString(uiLanguage, { timeZone: "Africa/Tunis", ...(orders || menu ? { hour:"2-digit", minute:"2-digit" } : {}) })}
+          <span className="max-sm:sr-only">{t.sessionSync}</span> {new Date(status.last).toLocaleTimeString(uiLanguage, { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" })}
         </span>
       )}
-      {!orders && !hideRefresh && <Button variant="unstyled" type="button" className={menu ? "min-h-9 underline" : "underline"} onClick={() => refresh.current()}>
+      {!orders && !hideRefresh && <Button variant="unstyled" type="button" className="min-h-9 min-w-11 underline underline-offset-4" onClick={() => refresh.current()}>
         {t.dineInOrdersRefresh}
       </Button>}
     </div>

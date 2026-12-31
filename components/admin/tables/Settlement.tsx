@@ -648,9 +648,9 @@ export default function Settlement({
               <bdi className="money ms-auto">−{money(review.offer.discount)}</bdi>
             </label>
           )}
-          <strong aria-live="polite" className="flex flex-wrap justify-between gap-x-2 text-lg">
+          <strong aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-x-2 border-t border-admin-line pt-2 text-lg">
             {copy.outstanding}
-            <bdi className="money text-[min(1em,9vw)]">{money(benefit?.net ?? review.outstanding)}</bdi>
+            <bdi className="money ms-auto text-[min(1.5rem,8vw)] leading-tight">{money(benefit?.net ?? review.outstanding)}</bdi>
           </strong>
           {!review.eligible ? (
             <p

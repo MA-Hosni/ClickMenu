@@ -39,7 +39,7 @@ const CARD_ACTION_PRIMARY =
   "w-full min-h-11 rounded-md px-3 py-2 disabled:opacity-60 bg-admin-ink text-admin-on-ink hover:bg-admin-ink-hover text-sm font-semibold";
 const CARD_ACTION_SECONDARY =
   "min-h-11 min-w-0 max-w-full flex-auto rounded-md px-2 disabled:opacity-60 text-sm text-admin-muted hover:bg-admin-paper hover:text-admin-ink";
-const DESTRUCTIVE = "min-h-11 max-w-full rounded-md px-3 py-2 bg-admin-error text-white disabled:opacity-50";
+const DESTRUCTIVE = "min-h-11 max-w-full rounded-md px-3 py-2 bg-admin-error text-admin-on-error font-semibold disabled:opacity-50";
 
 type TicketProps = {
   order: DineInOrderSummary;
@@ -87,10 +87,10 @@ export default function DineInOrderTicket({
         {order.items.map((item, index) => (
           <li key={index} className="flex flex-wrap items-baseline justify-between gap-x-3">
             <div className="flex min-w-0 flex-[1_1_8rem] gap-2">
-              <bdi dir="ltr" className="shrink-0 font-semibold tabular-nums">{t.dineInOrderQuantity(item.quantity)}</bdi>
+              <bdi dir="ltr" className="shrink-0 min-w-9 rounded-md bg-admin-active px-1 py-0.5 text-center text-base font-bold tabular-nums">{t.dineInOrderQuantity(item.quantity)}</bdi>
               <div className="min-w-0">
-                <bdi className="text-[0.9375rem] font-medium">{item.productName}</bdi>
-                {item.options.length > 0 && <div className="text-sm text-admin-muted">
+                <bdi className="text-base font-semibold">{item.productName}</bdi>
+                {item.options.length > 0 && <div className="mt-1 border-s-2 border-admin-control ps-2 text-sm text-admin-ink">
                   <bdi>{item.options.join(language === "ar" ? "، " : ", ")}</bdi>
                 </div>}
               </div>

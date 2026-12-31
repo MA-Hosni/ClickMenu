@@ -182,8 +182,10 @@ export default function ServiceGrid() {
               {occupied && (
                 <>
                   <span className="flex w-full flex-wrap items-baseline justify-between gap-x-2 tabular-nums">
-                    <span className="sr-only">{t.settlement.accepted}</span>
-                    <bdi className="money text-xl font-semibold">{formatTndPrice(table.accepted, uiLanguage)}</bdi>
+                    <span className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-sm">{t.settlement.accepted}</span>
+                      <bdi className="money text-xl font-semibold">{formatTndPrice(table.accepted, uiLanguage)}</bdi>
+                    </span>
                     {table.startedAt !== null && (
                       <bdi>{formatElapsed(data.serverTime - table.startedAt, uiLanguage)}</bdi>
                     )}

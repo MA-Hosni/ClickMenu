@@ -11,7 +11,9 @@ export function Outcome({ record }: { record: Session }) {
     <span className="max-w-32 text-end @min-[42rem]:text-start">
       <span
         className={
-          record.outcome === "unpaid"
+          record.reversed
+            ? "block font-semibold text-admin-attention-ink"
+            : record.outcome === "unpaid"
             ? "block font-semibold text-admin-error"
             : "block font-semibold text-admin-accent"
         }

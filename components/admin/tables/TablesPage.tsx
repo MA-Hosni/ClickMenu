@@ -35,7 +35,6 @@ export default function TablesPage({ manage = false }: { manage?: boolean }) {
 function Management() {
   const { t, language } = useAdminCopy();
   const { saved } = useAdmin();
-  const [copied, setCopied] = useState(false);
   const {
     tables, draftLabels, editLabel, newLabel, setNewLabel, selectedQr, qrDrawerOpen, setQrDrawerOpen, pendingRotation,
     recoveryMessage, loading, loadFailed, retryLoad, saving, error, currentQrSvg, canCreate, createTable, updateTable,
@@ -52,16 +51,6 @@ function Management() {
   function downloadQr() {
     if (!currentQrSvg || !selectedQr) return;
     downloadQrSvg(currentQrSvg, `${selectedQr.label.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "table"}-qr.svg`);
-  }
-  async function copyQrUrl() {
-    if (!selectedQr) return;
-    try {
-      await navigator.clipboard.writeText(selectedQr.url);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
   }
   return (
     <section className="min-w-0 [overflow-wrap:anywhere]">
@@ -103,20 +92,19 @@ function Management() {
         <TabsContent value="create" className="outline-none focus-visible:ring-2 focus-visible:ring-admin-accent rounded-lg">
           <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)] gap-7 items-start [@media(max-width:850px)]:grid-cols-1">
             <div className="min-w-0 pt-1">
-              <h2 className="text-xl font-semibold leading-snug tracking-normal">{t.createQrHeading}</h2>
+              <h2 className="font-sans text-xl font-semibold leading-snug tracking-normal">{t.createQrHeading}</h2>
               <p className="mt-2 mb-6 max-w-[38rem] text-sm leading-6 text-admin-muted">{t.createQrIntro}</p>
               <form className="max-w-[42rem]" onSubmit={createTable}>
                 <label className="block text-sm font-medium">
                   {t.tableLabelField}
-                  <Input className="block w-full mt-2 min-h-11 border border-admin-control rounded-md bg-admin-surface px-3 py-2.5 text-admin-ink text-sm outline-offset-2" value={newLabel} maxLength={40} onChange={(event) => setNewLabel(event.target.value)} required />
+                  <Input className="block w-full mt-2 min-h-11 border border-admin-control rounded-md bg-admin-surface px-3 py-2.5 text-admin-ink text-base sm:text-sm outline-offset-2" value={newLabel} maxLength={40} onChange={(event) => setNewLabel(event.target.value)} required />
                 </label>
                 <p className="mt-2 mb-5 text-xs leading-5 text-admin-muted">{t.createQrHint}</p>
-                <Button variant="unstyled" className="inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-admin-ink text-admin-on-ink min-h-10 px-4 py-2 text-sm font-medium hover:bg-admin-ink-hover disabled:opacity-50" type="submit" disabled={!canCreate}>{t.createTable}</Button>
+                <Button variant="unstyled" className="inline-flex items-center justify-center gap-2 rounded-md border border-transparent bg-admin-ink text-admin-on-ink min-h-11 px-4 py-2 text-sm font-medium hover:bg-admin-ink-hover disabled:opacity-50" type="submit" disabled={!canCreate}>{t.createTable}</Button>
               </form>
               {selectedQr && <div className="mt-6 flex flex-wrap items-center gap-3">
                 <span dir="ltr" className="min-w-0 basis-full select-all text-sm leading-5 text-admin-muted [overflow-wrap:anywhere]">{selectedQr.url}</span>
-                <Button variant="unstyled" className="rounded-md border border-admin-control bg-admin-surface px-3 py-2 text-sm hover:bg-admin-panel" type="button" disabled={!currentQrSvg} onClick={downloadQr}>{t.downloadTableQr}</Button>
-                <Button variant="unstyled" className="rounded-md bg-admin-ink px-3 py-2 text-sm text-admin-on-ink hover:bg-admin-ink-hover" type="button" disabled={!currentQrSvg} onClick={() => window.print()}>{t.printTableQr}</Button>
+                <QrActions key={selectedQr.url} url={selectedQr.url} ready={!!currentQrSvg} download={downloadQr} />
               </div>}
             </div>
             <div className="grid min-w-0 grid-cols-1 justify-items-center content-center gap-4 rounded-lg bg-admin-panel p-3 sm:min-h-[28rem] sm:p-6" data-table-qr-section aria-label={t.tableQrReady}>
@@ -286,21 +274,47 @@ function Management() {
               </div>
               <div className="w-full">
                 <label htmlFor="table-qr-url" className="mb-2 block text-sm font-medium">{t.tableQrUrlLabel}</label>
-                <div className="flex min-w-0 rounded-md border border-admin-control bg-admin-surface">
-                  <input id="table-qr-url" dir="ltr" readOnly value={selectedQr.url} className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm text-admin-ink outline-none" />
-                  <Button variant="outline" size="icon" className="m-1 size-11 shrink-0" type="button" onClick={() => void copyQrUrl()} aria-label={copied ? t.copiedQrUrl : t.copyQrUrl}>{copied ? <Check size={16} /> : <Copy size={16} />}</Button>
-                </div>
-                <p className="mt-1 text-sm text-admin-muted" role="status">{copied ? t.copiedQrUrl : ""}</p>
+                <input id="table-qr-url" dir="ltr" readOnly value={selectedQr.url}
+                  onFocus={event => event.currentTarget.select()}
+                  className="min-h-11 w-full rounded-md border border-admin-control bg-admin-surface px-3 text-base text-admin-ink" />
               </div>
-              <div className="flex w-full flex-wrap justify-center gap-2">
-                <Button variant="default" type="button" onClick={downloadQr} disabled={!currentQrSvg}>{t.downloadTableQr}</Button>
-                <Button variant="outline" type="button" onClick={() => window.print()} disabled={!currentQrSvg}>{t.printTableQr}</Button>
-                <Button variant="outline" type="button" onClick={() => void copyQrUrl()}>{copied ? t.copiedQrUrl : t.copyQrUrl}</Button>
-              </div>
+              <QrActions key={selectedQr.url} url={selectedQr.url} ready={!!currentQrSvg} download={downloadQr} />
             </div>
           </SheetContent>
         )}
       </Sheet>
     </section>
+  );
+}
+
+// Each destination owns its feedback, including clipboard writes that finish out of order.
+function QrActions({ url, ready, download }: { url: string; ready: boolean; download: () => void }) {
+  const { t } = useAdminCopy();
+  const latest = useRef(0);
+  const [feedback, setFeedback] = useState<"copiedQrUrl" | "copyQrFailed" | null>(null);
+
+  async function copy() {
+    const attempt = ++latest.current;
+    setFeedback(null);
+    try {
+      await navigator.clipboard.writeText(url);
+      if (attempt === latest.current) setFeedback("copiedQrUrl");
+    } catch {
+      if (attempt === latest.current) setFeedback("copyQrFailed");
+    }
+  }
+
+  return (
+    <div className="flex w-full flex-wrap gap-2 [&>button]:min-h-11 [&>button]:max-w-full">
+      <Button type="button" onClick={download} disabled={!ready}>{t.downloadTableQr}</Button>
+      <Button variant="outline" type="button" onClick={() => window.print()} disabled={!ready}>{t.printTableQr}</Button>
+      <Button variant="outline" type="button" onClick={copy}>
+        {feedback === "copiedQrUrl" ? <Check aria-hidden /> : <Copy aria-hidden />}
+        {t.copyQrUrl}
+      </Button>
+      <p role="status" className={cn("basis-full text-sm empty:hidden", feedback === "copyQrFailed" ? "text-admin-error" : "text-admin-on")}>
+        {feedback && t[feedback]}
+      </p>
+    </div>
   );
 }
