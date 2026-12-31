@@ -1,6 +1,9 @@
 import assert from "node:assert/strict"
 import { readdirSync } from "node:fs"
 import { createRequire } from "node:module"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join, relative } from "node:path"
 import { test } from "node:test"
 import "../support/register-types.mjs"
 
@@ -8,6 +11,23 @@ const requireTs = createRequire(import.meta.url)
 const { safeEvent, routeTemplate } = requireTs("../../lib/monitoring/privacy.ts")
 const { report, runtime } = requireTs("../../lib/monitoring/report.ts")
 const release = "b".repeat(40)
+test("Sentry's installed bundler finds only intended source-map artifacts", async () => {
+  // Exercise the consumer of the scoped glob override, without a DSN or upload.
+  const plugin = dirname(requireTs.resolve("@sentry/bundler-plugins/package.json"))
+  const { globFiles } = requireTs(join(plugin, "build/cjs/core/glob.js"))
+  const cwd = await mkdtemp(join(tmpdir(), "clickmenu-maps-"))
+  try {
+    await mkdir(join(cwd, "chunks", "nested"), {recursive:true})
+    await mkdir(join(cwd, "directory.map"))
+    for (const name of ["entry.js", "chunks/nested/entry.js.map", "ignored.map", "other.txt"])
+      await writeFile(join(cwd, name), "fixture")
+    const files = await globFiles(["**/*.js", "**/*.map"], { cwd, ignore: ["**/ignored.map"] })
+    assert.deepEqual(files.map(file => relative(cwd, file)).sort(), [join("chunks","nested","entry.js.map"), "entry.js"])
+    assert.deepEqual(await globFiles("**/*.missing", {cwd}), [])
+  } finally {
+    await rm(cwd, {recursive:true,force:true})
+  }
+})
 const dsn = "https://" + "a".repeat(32) + "@o0.ingest.us.sentry.io/1"
 
 test("only explicitly enabled production builds expose public settings and one additional CSP origin", async () => {
