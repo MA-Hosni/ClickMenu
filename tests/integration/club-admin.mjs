@@ -445,7 +445,7 @@ async function checkIssuedVersion({ query, read, save, voucher, withDatabaseTran
   const { wallet } = load("../../features/loyalty/wallet.ts")
   const { rewardQuote } = load("../../features/loyalty/quote.ts")
   const member = "crm9997"
-  const latest = async () => (await read("rewards")).offers.find(o => o.labels.en === "Original terms")
+  const latest = async () => (await read("rewards")).offers.find(o => o.latest && o.labels?.en === "Original terms")
   const names = { en: "Original terms", fr: "Conditions initiales", ar: "الشروط الأصلية" }
   const first = await save("reward", (await read("rewards")).config.revision, {
     ...voucher, names, minimum: "12", value: "5",
@@ -485,8 +485,26 @@ async function checkIssuedVersion({ query, read, save, voucher, withDatabaseTran
   }))
   const visit = (await read("visits", { member })).detail.visits[0]
   assert.deepEqual([visit.discount, visit.tender], ["5000", "18200"])
+  const lookup = { member, redemption: original.id, visit: visit.visit_id }
+  assert.equal((await history()).visit, visit.visit_id)
+  assert.deepEqual((await read("visits", lookup)).detail.visits, [visit])
+  for (const mismatch of [{member:"crm9998"}, {visit:"absent"}, {redemption:"absent"}])
+    assert.deepEqual((await read("visits", {...lookup,...mismatch})).detail.visits, [])
   assert.equal((await history()).state, "spent")
   assert.equal((await awards(member))[0].state, "spent")
   assert.deepEqual(await directory(), [])
+  await query(`insert into payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
+    select id,id,${Date.now()},device_id,'undo-original',amount_millimes,'fixture' from payments where id='original-terms'`)
+  assert.equal((await history()).visit,null)
+  assert.deepEqual((await read("visits",lookup)).detail.visits,[])
+  const instant = new Date().toISOString()
+  await query(sale("original-redeemed",23200,instant,{member,award:original.id,discount:5000}))
+  await query(Array.from({length:42},(_,i)=>sale("original-"+i,23200,instant,{member})).join("\n"))
+  const effective = await history()
+  assert.equal(effective.visit,"original-redeemed")
+  assert.equal(effective.restored,true)
+  assert.deepEqual((await read("visits",lookup)).detail.visits,[])
+  const exact = await read("visits",{...lookup,visit:effective.visit})
+  assert.deepEqual(exact.detail.visits.map(v=>[v.visit_id,v.discount,v.tender]),[["original-redeemed","5000","18200"]])
   console.log("PASS CRM original voucher after revision, withdrawal, reservation, wallet quote and redemption")
 }

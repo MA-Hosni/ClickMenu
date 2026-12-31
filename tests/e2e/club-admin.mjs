@@ -6,9 +6,11 @@ import { sale } from "../integration/loyalty.mjs"
 async function pick(p,name){
   await p.getByRole("button",{name:/^(Choose|Change) reward$/}).first().click()
   const dialog=p.getByRole("dialog")
+  await expect(dialog.getByRole("button",{name:"Close",exact:true})).toBeVisible()
   await dialog.getByRole("textbox").fill(name)
   await dialog.getByRole("button",{name:new RegExp(name)}).click()
   await expect(dialog).toHaveCount(0)
+  await expect(p.getByRole("button",{name:"Change reward",exact:true}).first()).toBeFocused()
 }
 async function confirmAction(p,name,action){
   await p.getByRole("button",{name,exact:true}).first().click()
@@ -333,6 +335,12 @@ export async function administration(browser, base, pool, password, cookie) {
   await pick(p,"Olive category")
   await p.getByText("Around the birthday",{exact:true}).click()
   await fill("following","3")
+  await p.locator('a[href="#admin-content"]').first().press("Enter")
+  await expect(p.getByRole("dialog")).toHaveCount(0)
+  await click("Customers")
+  await expect(p.getByRole("dialog")).toBeVisible()
+  await p.getByRole("dialog").getByRole("button",{name:"Cancel"}).click()
+  await expect(p.locator('[name=following]')).toHaveValue("3")
   await shot("15-birthday")
   await confirmAction(p,"Review changes","Publish changes")
   await expect(p.getByText("Changes saved",{exact:true})).toBeVisible()
