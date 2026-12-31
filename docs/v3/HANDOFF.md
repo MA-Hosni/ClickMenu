@@ -1,4 +1,24 @@
-# Start here | ClickMenu UX-03C1
+# Start here | ClickMenu UX-03C2
+
+## Stage 3 | Skip navigation
+
+Draft [PR #114](https://github.com/MA-Hosni/ClickMenu/pull/114) started this correction at 351af96. Commit cc3f018 fixes history restoration and f2378a6 adds regression coverage. See [navigation behavior](ARCHITECTURE.md#ux-03c2-stage-3-navigation) and [verification](TEST_MATRIX.md#ux-03c2-stage-3-navigation). The separate final review archive remains outside Git.
+
+After publication, stop after the immediate status snapshot. On explicit owner continuation verify the published head, Actions, Vercel and any new review findings. Leave discussions open and the PR in draft. GitLab remains suspended. Only the owner may merge or authorize further work.
+
+## Stage 2 | Corrective review
+
+PR #114, branch feat/ux-03c2-birthdays-and-gifting. Starting at e4ec1bd, 8aa12bc addresses dependency advisories, 48c9883 fixes distant dates, 76b6cc4 corrects labels and focus, a4becf3 handles navigation and exact visit attribution and ded9340 adds regressions. [Local verification](TEST_MATRIX.md#ux-03c2-corrective-review) and [dependency decisions](SECURITY_ACCEPTANCE.md#ux-03c2-corrective-review) supersede Stage 1 status. Both audits passed. The scoped glob override needs review at the next Sentry upgrade.
+
+Owner review artifacts and synthetic access details remain outside Git. After the owner explicitly continues, verify the new GitHub head, Actions, Vercel deployment status and reviewer feedback. Keep draft status and unresolved discussions. Owner acceptance remains pending. No GitLab, automatic merging or subsequent UX work.
+
+## Stage 1 | Owner review pending
+
+From merged #113 at 4c8a4ba, branch feat/ux-03c2-birthdays-and-gifting adds reviewed birthday settings, overrides, corrections and manual gifting with receipt recovery. See [local checks and limits](TEST_MATRIX.md#ux-03c2--birthdays-and-manual-gifts) and [operator steps](../DEPLOYMENT_AND_RUNBOOK.md#ux-03c2--birthdays-and-manual-gifts). No database change. Dependency audits remain red on the unchanged lock. Owner review assets stay outside Git.
+
+Next action on explicit continuation is to verify the GitHub draft head, Actions, Vercel and reviews, then resolve findings and collect owner visual feedback. Keep dependency remediation separate pending authorization. No GitLab, merge, UX-03C3 or UX-03D work in this pass.
+
+## Previous | UX-03C1
 
 ## Stage 2 | PR #113 corrective pass
 

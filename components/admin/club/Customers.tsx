@@ -87,11 +87,19 @@ export function History({ data, query, go, save }: View) {
             <span className={c.tag}>
               {g.state === "available" ? t("available") : w(g.state as Word)}
             </span>
-            {g.redeemed && g.state === "spent" && (
-              <small>
-                {t("redeemed")} · {date(g.redeemed)} {g.visit && <bdi>#{g.visit.slice(-8)}</bdi>}
-              </small>
-            )}
+            {g.state === "spent" && (g.redeemed && g.visit ? (
+              <>
+                <small>
+                  {t("redeemed")} · {date(g.redeemed)} <bdi dir="ltr">#{g.visit.slice(0, 8)}</bdi>
+                </small>
+                {query.member && (
+                  <Button variant="outline" size="sm" data-redemption={g.id}
+                    onClick={() => go({section:"visits",member:query.member,visit:g.visit!,redemption:g.id})}>
+                    {t("viewVisit")}
+                  </Button>
+                )}
+              </>
+            ) : <small>{t("missingVisit")}</small>)}
           </div>
           <p>
             {w(g.kind as Word)} {g.target_name?.[l]}{" "}

@@ -1,4 +1,7 @@
 const labels = {
+  viewVisit: ["View visit", "Voir la visite", "عرض الزيارة"],
+  returnRewards: ["Back to reward history", "Retour aux récompenses", "العودة إلى سجل المكافآت"],
+  missingVisit: ["Visit details unavailable", "Détails de la visite indisponibles", "تفاصيل الزيارة غير متاحة"],
   customer: ["Customer", "Client", "العميل"],
   membership: ["Membership", "Adhésion", "العضوية"],
   clearSearch: ["Clear search", "Effacer la recherche", "مسح البحث"],

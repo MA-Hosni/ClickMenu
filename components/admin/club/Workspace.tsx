@@ -1,15 +1,18 @@
 "use client"
 import { Award, Gift, LayoutDashboard, Megaphone, Settings2, Users } from "lucide-react"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { validateProgram } from "@/features/loyalty/program"
 import { useAdmin } from "@/features/admin/AdminProvider"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
 import { createDineInIdempotencyKey } from "@/features/storefront/dine-in-order"
 import { clubBodyLimit } from "@/features/admin/club/terms"
+import { followsLink, leavesEditor } from "@/features/admin/club/navigation"
 import type { ClubData } from "@/features/admin/club/read"
 import type { Query } from "./view"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import {occasionText} from "@/features/admin/i18n/occasions"
 import {programText} from "@/features/admin/i18n/program"
 import { rewardText } from "@/features/admin/i18n/reward-library"
 import { Issuance } from "./rewards/History"
@@ -39,12 +42,17 @@ function currentSection() {
   return areas.find((k) => k === key) ?? "settings"
 }
 
-function sectionPosition(): number {
+function sectionPosition(): number | undefined {
   // Prefer the browser's index across reloads, with a section counter for older browsers.
   const navigation = (window as Window & { navigation?: { currentEntry?: { index: number } } })
     .navigation
   const index = navigation?.currentEntry?.index ?? window.history.state?.clubPosition
-  return Number.isSafeInteger(index) ? index : 0
+  return Number.isSafeInteger(index) && index >= 0 ? index : undefined
+}
+
+// Fragment entries share the originating view. Only numeric positions go into history.
+function markEntry(index: number, view: number) {
+  history.replaceState({ ...history.state, clubPosition: index, clubView: view }, "", location.href)
 }
 
 function programKey(){
@@ -53,6 +61,7 @@ function programKey(){
 }
 function recordSection(section: Area, index: number,program:unknown) {
   const url = new URL(window.location.href)
+  url.hash = ""
   url.searchParams.set("section", section)
   if(section==="loyalty")url.searchParams.set("program",String(program??"stamps"))
   else url.searchParams.delete("program")
@@ -63,11 +72,13 @@ export default function Workspace() {
   return user && !loading ? <ClubAdmin /> : null
 }
 function ClubAdmin() {
+  const router = useRouter()
   const { uiLanguage, t, saved, reload, dirty: catalogDirty } = useAdmin()
   const w = useMemo(() => dictionary(uiLanguage), [uiLanguage])
   const [searchDraft, setSearchDraft] = useState("")
   const directory = useRef<Query>({ section: "customers" })
   const profiles = useRef(new Map<number, Query>())
+  const returnAward = useRef<string | undefined>(undefined)
   const [returnTo,setReturnTo] = useState<{id:string;scroll:number}>()
   const request = useRef<AbortController|null>(null)
   const [query, setQuery] = useState<Query>(() => ({ section: currentSection(),program:programKey() }))
@@ -79,7 +90,7 @@ function ClubAdmin() {
   const [unconfirmed, setUnconfirmed] = useState<{ key: string; body: string }>()
   const [discard,setDiscard] = useState<{leave:()=>void}>()
   const [review,setReview] = useState<{body:string; summary:string}>()
-  const position = useRef(0)
+  const position = useRef({ index: 0, view: 0, href: "" })
   const [refreshRevision, setRefreshRevision] = useState<string>()
   const refreshController = useRef<AbortController | null>(null)
   useEffect(() => () => refreshController.current?.abort(), [])
@@ -91,24 +102,31 @@ function ClubAdmin() {
   const [changed,setChanged]=useState(false)
   const page = Number(query.page ?? 0)
   const selected = areas.find((k) => k === area) ?? "settings"
+  const occasion = query.section==="birthday"||query.section==="gift"||query.section==="rewards"
+  const label=occasionText(uiLanguage)
   function go(q: Query, force = false, restoring = false) {
     if (!force) {
       if (pending.current || unresolvedRef.current || unconfirmed) return false
-      if(changed&&!restoring){
-        setDiscard({leave:()=>go(q,true)})
+      if(changed&&(!restoring||occasion)){
+        const delta=(sectionPosition() ?? position.current.index)-position.current.index
+        setDiscard({leave:()=>{
+          if(restoring&&delta){setDiscard(undefined);setChanged(false);window.history.go(delta)}
+          else go(q,true)
+        }})
         return false
       }
       if ((changed||dirty.current.size) && !window.confirm(w("discard"))) return false
     }
     // Only public section names enter history. Member details and search stay in memory.
     const target = q.member ? "customers" : areas.find((k) => k === q.section)
-    if (!restoring && target && (target !== selected || (!!q.member !== !!query.member) || (target==="loyalty" && (q.program??"stamps")!==(query.program??"stamps")))) {
-      for(const key of profiles.current.keys()) if(key>position.current) profiles.current.delete(key)
-      recordSection(target, position.current + 1,q.program)
-      position.current += 1
+    const inspecting = q.redemption && query.section === "history"
+    if (!restoring && target && (inspecting || target !== selected || (!!q.member !== !!query.member) || (target==="loyalty" && (q.program??"stamps")!==(query.program??"stamps")))) {
+      const index = position.current.index + 1
+      for(const key of profiles.current.keys()) if(key >= index) profiles.current.delete(key)
+      recordSection(target, index, q.program)
+      position.current = { index, view: index, href: location.href }
     }
     if(q.member) {
-      if(!restoring) profiles.current.set(position.current,q)
       if(query.section==="customers") setReturnTo({id:q.member,scroll:window.scrollY})
     } else if(!query.member || target!=="customers") setReturnTo(undefined)
     request.current?.abort()
@@ -127,27 +145,55 @@ function ClubAdmin() {
       if (query.section !== "customers") setSearchDraft(q.q ?? "")
       directory.current = q
     } else setSearchDraft("")
-    setQuery({ ...q })
+    returnAward.current = q.section === "history" && q.member === query.member ? query.redemption : undefined
+    const nextQuery = restoring ? q : { ...q }
+    if (q.member && !restoring) profiles.current.set(position.current.view, nextQuery)
+    setQuery(nextQuery)
     return true
   }
   const restore = useEffectEvent(() => {
     if (location.pathname !== "/admin/club") return
     const section = currentSection()
+    const previous = position.current
+    const href = location.href
     const destination = sectionPosition()
-    const next = section==="customers" ? profiles.current.get(destination)??directory.current : {section,program:programKey()}
-    if ((section !== selected || (section==="customers" && destination!==position.current) || (section==="loyalty"&&programKey()!==(query.program??"stamps"))) && !go(next, false, true)) {
+    // Native anchor navigation creates an unmarked entry. Stamp it once so even
+    // a multi-entry traversal back to it can recover the exact view and distance.
+    if (history.state?.clubPosition == null && href !== previous.href &&
+        href.split("#")[0] === previous.href.split("#")[0]) {
+      const index = destination ?? previous.index + 1
+      markEntry(index, previous.view)
+      position.current = { index, view: previous.view, href }
+      return
+    }
+    const view = history.state?.clubView ?? destination
+    const next = section==="customers" ? profiles.current.get(view)??directory.current : {section,program:programKey()}
+    if ((section !== selected || (section==="customers" && view!==previous.view) || (section==="loyalty"&&programKey()!==(query.program??"stamps"))) && !go(next, false, true)) {
       // popstate already moved the browser. Undo that traversal without truncating Forward.
-      const delta = position.current - destination
+      const delta = previous.index - (destination ?? previous.index)
       if (delta) window.history.go(delta)
       return
     }
-    position.current = destination
+    const index = destination ?? previous.index
+    position.current = { index, view: view ?? index, href }
   })
   useEffect(() => {
-    position.current = sectionPosition()
+    const index = sectionPosition() ?? 0
+    position.current = { index, view: history.state?.clubView ?? index, href: location.href }
+    if (history.state?.clubPosition == null) markEntry(index, index)
     const pop = () => restore()
+    // WebKit blurs the focus-only skip link on mouse down, hiding it before
+    // mouse up. Keep it visible for the click and its native anchor action.
+    const skip = document.querySelector<HTMLAnchorElement>('a[href="#admin-content"]')
+    const keepFocus = (event: MouseEvent) => {
+      if (event.button === 0 && document.activeElement === skip) event.preventDefault()
+    }
+    skip?.addEventListener("mousedown", keepFocus)
     window.addEventListener("popstate", pop)
-    return () => window.removeEventListener("popstate", pop)
+    return () => {
+      window.removeEventListener("popstate", pop)
+      skip?.removeEventListener("mousedown", keepFocus)
+    }
   }, [])
   useEffect(() => {
     if (query.section === "overview") return
@@ -189,6 +235,16 @@ function ClubAdmin() {
   useEffect(()=>{
     if(!data) return
     if(query.member){
+      const target = query.redemption
+        ? document.querySelector<HTMLElement>("[data-matched-visit]")
+        : returnAward.current
+          ? document.querySelector<HTMLElement>(`[data-redemption="${CSS.escape(returnAward.current)}"]`)
+          : null
+      if (target) {
+        target.focus({preventScroll:true})
+        target.scrollIntoView({block:"center",behavior:"instant"})
+        return
+      }
       const heading=document.querySelector<HTMLElement>("[data-profile]")
       heading?.focus({preventScroll:true})
       heading?.closest("fieldset")?.scrollIntoView({block:"start",behavior:"instant"})
@@ -206,7 +262,40 @@ function ClubAdmin() {
       }
     }
     function click(e: MouseEvent) {
-      if (!(e.target instanceof Element) || !e.target.closest("a[href]")) return
+      const link = e.target instanceof Element ? e.target.closest("a[href]") : null
+      if (!(link instanceof HTMLAnchorElement)) return
+      // The active admin sidebar Link cancels its own navigation.
+      if (link.matches('#admin-nav a[aria-current="page"]')) return
+      if (!URL.canParse(link.href)) return
+      const destination = new URL(link.href)
+      const download = link.hasAttribute("download")
+      // Firefox can clear state without popstate when following the exact same
+      // anchor again. Repeat the focus and scroll without replacing that entry.
+      if (destination.href === location.href && destination.hash === "#admin-content" &&
+          followsLink(e, link.target, download)) {
+        const main = document.getElementById("admin-content")
+        if (main) {
+          e.preventDefault()
+          main.focus({ preventScroll: true })
+          main.scrollIntoView()
+          return
+        }
+      }
+      if (!leavesEditor(e, destination, new URL(location.href), link.target, download)) return
+      if(changed && occasion && !pending.current && !unconfirmed && !unresolvedRef.current){
+        e.preventDefault()
+        e.stopPropagation()
+        setDiscard(existing => existing ?? {leave: () => {
+          if (pending.current || unresolvedRef.current) return
+          setDiscard(undefined)
+          setChanged(false)
+          dirty.current.clear()
+          if (destination.origin === location.origin && destination.pathname !== location.pathname)
+            router.push(destination.href)
+          else requestAnimationFrame(() => location.assign(destination.href))
+        }})
+        return
+      }
       if (
         pending.current ||
         unresolvedRef.current ||
@@ -223,15 +312,22 @@ function ClubAdmin() {
       window.removeEventListener("beforeunload", leave)
       document.removeEventListener("click", click, true)
     }
-  }, [w, unconfirmed,changed])
+  }, [w, unconfirmed,changed,occasion,router])
   async function save(input: Record<string, unknown>, summary?: string) {
+    if(changed&&query.section==="rewards"&&input.action!=="birthday"){
+      setDiscard({leave:()=>{setDiscard(undefined);void saveConfirmed(input,summary)}})
+      return
+    }
+    return saveConfirmed(input,summary)
+  }
+  async function saveConfirmed(input:Record<string,unknown>,summary?:string){
     const consequential = input.action === "availability" || (input.action === "reward" && !!input.definition)
     if (
       !data ||
       pending.current ||
       unconfirmed || refreshRevision ||
       (input.action === "availability" && dirty.current.size && !window.confirm(w("discard"))) ||
-      (!consequential && input.action !== "tiers" && input.action !== "stamps" && input.action !== "points" && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
+      (!consequential && !["birthday","override","correct","gift"].includes(String(input.action)) && input.action !== "tiers" && input.action !== "stamps" && input.action !== "points" && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
     )
       return
     const body = JSON.stringify({
@@ -332,7 +428,13 @@ function ClubAdmin() {
         document.getElementById("admin-content")?.scrollIntoView({block:"start"})
         await refreshCreated(revision,controller)
         return
-      } else go(query, true)
+      }
+      const action=JSON.parse(command.body).action
+      if(action==="gift"){
+        const result=await r.json()
+        if(result.resourceId!==query.member||!/^\d+$/.test(result.revision))throw Error()
+        go({...query,receipt:result.revision},true)
+      }else go(action==="correct"?{section:"birthday",member:query.member}:query,true)
       if(area==="rewards"||area==="loyalty")document.getElementById("admin-content")?.scrollIntoView({block:"start"})
       setMessage("saved")
     } catch {
@@ -347,7 +449,7 @@ function ClubAdmin() {
   if (expired)
     return (
       <div role="alert">
-        {w("expiredSession")} <Button onClick={() => location.reload()}>{w("retry")}</Button>
+        {w("expiredSession")} {query.section==="gift"&&w("giftRecovery")} <Button onClick={() => location.reload()}>{w("retry")}</Button>
       </div>
     )
   function navigate(n: number) {
@@ -383,7 +485,7 @@ function ClubAdmin() {
       {discard && <Dialog open onOpenChange={open=>{if(!open)setDiscard(undefined)}}>
         <DialogContent dir={uiLanguage==="ar"?"rtl":"ltr"} className="max-w-[min(28rem,calc(100%-2rem))] gap-5 p-6" showCloseButton={false}>
           <DialogTitle>{w("discard")}</DialogTitle>
-          <DialogDescription>{changed&&!creating?programText(uiLanguage)("leave"):rewardText(uiLanguage)("leave")}</DialogDescription>
+          <DialogDescription>{changed&&occasion?label("leave"):changed&&!creating?programText(uiLanguage)("leave"):rewardText(uiLanguage)("leave")}</DialogDescription>
           <DialogFooter><Button variant="outline" onClick={()=>setDiscard(undefined)}>{rewardText(uiLanguage)("cancel")}</Button>
           <Button onClick={discard.leave}>{rewardText(uiLanguage)("discard")}</Button></DialogFooter>
         </DialogContent>
@@ -449,9 +551,9 @@ function ClubAdmin() {
             )}
             {message && (
               <div role="status" className={s.notice} style={(area==="rewards"||area==="loyalty")&&message==="saved"?{position:"static"}:undefined}>
-                {w(message)} {message === "stale" && catalogDirty && w("catalog")}{" "}
+                {w(message)} {unconfirmed&&query.section==="gift"&&label("check")} {message === "stale" && catalogDirty && w("catalog")}{" "}
                 {unconfirmed ? (
-                  <Button variant="unstyled" onClick={() => void send(unconfirmed)}>
+                  <Button variant="unstyled" disabled={busy} onClick={() => void send(unconfirmed)}>
                     {w("replay")}
                   </Button>
                 ) : (
@@ -486,7 +588,10 @@ function ClubAdmin() {
               >
                 {directoryData && <Directory text={searchDraft} setText={setSearchDraft} waiting={!data} failed={!!message} restore={returnTo?.id} data={directoryData} {...view} />}
                 {data && <>
-                {query.member && <Profile back={()=>go(directory.current)} data={data} {...view} />}
+                {query.member && <Profile back={()=>go(directory.current)} returnToRewards={() => {
+                  const { view, index } = position.current
+                  window.history.go(view - 1 - index)
+                }} data={data} {...view} />}
                 {query.section === "history" && (query.member ? <History data={data} {...view} /> : <Issuance data={data} {...view} />)}
                 <Editors data={data} {...view} />
                 {list && (page > 0 || list.length > 20 || data.next) && (

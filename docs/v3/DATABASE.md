@@ -197,3 +197,9 @@ Campaign artwork uses the separate campaigns/ object prefix. Only validated stil
 ## UX-03C1 | Existing schema reads
 
 No schema or migration change. Use migration 11 as published. Directory cursors bind search, dates, spend, stamps, month, available status, level and sort. The name, descending registration time or descending ledger spend has a member ID tie-breaker. Stable level keys resolve against the current schedule under the settings lock. Profile-only contact fields are omitted from directory rows. Summary aggregates use the full member history. Visit and communication reads request one extra row to determine continuation. See [metric definitions](REPORTING.md#ux-03c1--reading-a-member-statement).
+
+## UX-03C2 | Birthdays and manual gifts
+
+No migration. Retain all eleven increments and existing locks. Relative validity includes the occurrence and up to 365 combined days before and after. Explicit dates are fixed and the anniversary must lie inside them. The last valid civil day ends at the next local midnight, exclusively. Leap birthdays fall on February 28 in common years. Preparation can precede the start by checking from the earlier of the first date and seven days before the anniversary. The member and occurrence year determine annual uniqueness. A later correction or change cannot replace an existing annual grant.
+
+Manual gifts start at the issuance instant and expire at local midnight after the configured number of calendar dates. The grant and durable mail job share the transaction. Existing reward history, release and compensation rules apply.

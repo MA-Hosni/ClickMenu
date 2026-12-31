@@ -151,6 +151,9 @@ export function Library({ view, birthday }: { view: View; birthday: ReactNode })
         } else if (editor || detail) close()
       }}
     >
+      <div className={s.birthday} hidden={!!editor || !!detail}>
+        {birthday}
+      </div>
       {editor ? (
         <Creator editor={editor} close={close} view={view} />
       ) : detail ? (
@@ -357,9 +360,7 @@ export function Library({ view, birthday }: { view: View; birthday: ReactNode })
           )}
         </>
       )}
-      <div className={s.birthday} hidden={!!editor || !!detail}>
-        {birthday}
-      </div>
+
     </div>
   )
 }

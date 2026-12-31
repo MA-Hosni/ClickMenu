@@ -3,6 +3,21 @@ import { randomBytes } from "node:crypto"
 import assert from "node:assert/strict"
 import { mkdir } from "node:fs/promises"
 import { sale } from "../integration/loyalty.mjs"
+import { profileHistory } from "./club-profile-history.mjs"
+async function pick(p,name){
+  await p.getByRole("button",{name:/^(Choose|Change) reward$/}).first().click()
+  const dialog=p.getByRole("dialog")
+  await expect(dialog.getByRole("button",{name:"Close",exact:true})).toBeVisible()
+  await dialog.getByRole("textbox").fill(name)
+  await dialog.getByRole("button",{name:new RegExp(name)}).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(p.getByRole("button",{name:"Change reward",exact:true}).first()).toBeFocused()
+}
+async function confirmAction(p,name,action){
+  await p.getByRole("button",{name,exact:true}).first().click()
+  const dialog=p.getByRole("dialog")
+  await dialog.getByRole("button",{name:action,exact:true}).click()
+}
 async function language(p,k){
  await p.locator('[data-edit="reward"]').getByRole("button",{name: {en:/English/,fr:/Français/,ar:/العربية/}[k]}).click()
 }
@@ -60,9 +75,8 @@ export async function issueVoucher(browser, base, password, pool) {
   assert.equal(loaded.status(), 200)
   await expect(p.getByRole("heading", { name: "Sam Olive" })).toBeVisible()
   await button("Give reward")
-  const form = p.locator("form[data-edit]")
-  await form.locator("select").selectOption({ index: 1 })
-  const buttonSubmit = form.locator("button[type=submit]")
+  await pick(p,"House voucher")
+  const buttonSubmit=p.getByRole("button",{name:"Review gift"})
   const attempts = []
   let lost = false
   await p.route("**/api/admin/club", async (route) => {
@@ -77,7 +91,7 @@ export async function issueVoucher(browser, base, password, pool) {
     await route.continue()
   })
   if(dir)await p.waitForTimeout(2000)
-  await buttonSubmit.click()
+  await confirmAction(p,"Review gift","Add to wallet")
   await expect(p.getByText(/Unable to verify/)).toBeVisible()
   await expect(buttonSubmit).toBeDisabled()
   await expect(p.getByRole("button", { name: "Reload", exact: true })).toHaveCount(0)
@@ -166,6 +180,7 @@ export async function administration(browser, base, pool, password, cookie) {
     await login.goto(base + "/admin/login")
     await login.locator("input[type=password]").fill(password)
     await login.getByRole("button", { name: "Sign in" }).click()
+    await login.waitForURL(url => url.pathname !== "/admin/login")
     await expect(login.locator("#admin-nav")).toBeVisible()
     await checkPrivateAccess(login.request, base, false)
     const cookies = await login.context().cookies()
@@ -212,7 +227,7 @@ export async function administration(browser, base, pool, password, cookie) {
     }
   }
   const btn = (name) => p.getByRole("button", { name, exact: true })
-  const click = (name) => btn(name).first().click()
+  const click = (name) => {console.log("Club action",name); return btn(name).first().click()}
   const input = (name) => p.locator("[name=" + name + "]").first()
   const fill = (k, v) => input(k).fill(v)
   const submit = async (form) => {
@@ -225,7 +240,10 @@ export async function administration(browser, base, pool, password, cookie) {
     const r = await response
     console.log("command", r.request().postDataJSON().action, r.status())
     assert.ok(r.ok())
-    await expect(form).toBeVisible()
+    if(r.request().postDataJSON().action==="reward"){
+      await expect(form).toHaveCount(0)
+      await expect(btn("Create reward").first()).toBeVisible()
+    }else await expect(form).toBeVisible()
     await expect(p.getByText("Changes saved", { exact: true })).toBeVisible()
   }
   const editor = (n) => p.locator("form[data-edit]").nth(n)
@@ -279,10 +297,12 @@ export async function administration(browser, base, pool, password, cookie) {
   await expect(p.getByText(/Welcome/)).toBeVisible()
   await shot("06-mail")
   await click("Birthday")
+  await click("Correct birthday")
   await fill("birthday", "2000-02-29")
   await fill("reason", "Verified date")
   await shot("07-correction")
-  await submit(editor(1))
+  await confirmAction(p,"Review correction","Correct birthday")
+  await expect(p.getByText("Changes saved",{exact:true})).toBeVisible()
   await expect(p.getByText("Recent corrections")).toBeVisible()
   await shot("19-correction-audit")
   await close("customer")
@@ -312,12 +332,20 @@ export async function administration(browser, base, pool, password, cookie) {
     if(process.argv.includes("--analytics")) await (await import("./analytics.mjs")).explore({browser,staff,pool,base,id})
     return
   }
-  const select = async (form, k) => form.locator("select").nth(1).selectOption({ label: k })
-  await editor(0).locator("select").first().selectOption("relative")
-  await select(editor(0), "Olive category · One dish from a category")
-  await fill("following", "3")
+  await click("Set up birthday rewards")
+  await pick(p,"Olive category")
+  await p.getByText("Around the birthday",{exact:true}).click()
+  await fill("following","3")
+  await p.locator('a[href="#admin-content"]').first().press("Enter")
+  await expect(p.getByRole("dialog")).toHaveCount(0)
+  await click("Customers")
+  await expect(p.getByRole("dialog")).toBeVisible()
+  await p.getByRole("dialog").getByRole("button",{name:"Cancel"}).click()
+  await expect(p.locator('[name=following]')).toHaveValue("3")
   await shot("15-birthday")
-  await submit(editor(0))
+  await confirmAction(p,"Review changes","Publish changes")
+  await expect(p.getByText("Changes saved",{exact:true})).toBeVisible()
+  await click("Edit program")
   await fill("following", "7")
   const dialogs = []
   p.removeAllListeners("dialog")
@@ -331,7 +359,9 @@ export async function administration(browser, base, pool, password, cookie) {
   await click("Cancel")
   await p.locator("[data-actions]").first().click()
   await click("Archive reward")
-  assert.deepEqual(dialogs, ["Discard unsaved changes?"])
+  assert.deepEqual(dialogs, [])
+  await expect(p.getByRole("dialog")).toContainText("Discard unsaved changes?")
+  await p.getByRole("dialog").getByRole("button",{name:"Discard changes"}).click()
   const archive=p.getByRole("dialog")
   await expect(archive).toContainText("Started cards")
   await archive.getByRole("button",{name:"Cancel"}).click()
@@ -339,8 +369,19 @@ export async function administration(browser, base, pool, password, cookie) {
   await expect(input("following")).toHaveValue("7")
   dialogs.length = 0
   await click("Loyalty")
-  assert.deepEqual(dialogs, ["Discard unsaved changes?"])
+  assert.deepEqual(dialogs, [])
+  await expect(p.getByRole("dialog")).toContainText("Discard unsaved changes?")
+  await p.getByRole("dialog").getByRole("button",{name:"Discard changes"}).click()
   await close("rewards-and-birthday")
+  for (const fallback of [false, true]) {
+    const journey = await browser.newPage()
+    try {
+      await journey.context().addCookies(staff)
+      await profileHistory(journey, base, "Amal 10", fallback)
+    } finally {
+      await journey.context().close()
+    }
+  }
   p = await open()
   await click("Loyalty")
   await click("Choose reward")
@@ -412,20 +453,24 @@ export async function administration(browser, base, pool, password, cookie) {
   await expect(p.getByText(/Test/).first()).toBeVisible()
   await shot("05-purchases")
   await click("Birthday")
-  const mode = editor(0).locator("select").first()
-  const preview = editor(0).locator("bdi").filter({ hasText: / – / })
+  const preview=p.locator("[data-range]")
   const inherited = await preview.innerText()
-  await mode.selectOption("relative")
+  await p.getByText("Personalize reward").click()
+  await pick(p,"Olive fixed")
+  await p.getByText("Around the birthday",{exact:true}).click()
   await fill("following", "15")
   await expect(preview).not.toHaveText(inherited)
-  await mode.selectOption("inherit")
+  await p.getByText("Use global settings",{exact:true}).click()
   await expect(preview).toHaveText(inherited)
-  await mode.selectOption("relative")
-  await select(editor(0), "Olive fixed · Voucher (TND)")
+  await p.getByText("Personalize reward").click()
   await shot("16-override")
-  await submit(editor(0))
+  await p.locator('a[href="#admin-content"]').press("Enter")
+  await expect(p.locator("#admin-content")).toBeFocused()
+  await expect(input("following")).toHaveValue("15")
+  await confirmAction(p,"Review changes","Publish changes")
+  await expect(p.getByText("Changes saved",{exact:true})).toBeVisible()
   await click("Give reward")
-  await editor(0).locator("select").selectOption({ label: "Olive fixed · Voucher (TND)" })
+  await pick(p,"Olive fixed")
   await shot("17-gift")
   await p.route("**/api/admin/club", async (route) => {
     if (route.request().postDataJSON().action !== "gift") return route.continue()
@@ -434,7 +479,7 @@ export async function administration(browser, base, pool, password, cookie) {
     await pool.query("delete from sessions")
     await route.abort()
   }, { times: 1 })
-  await editor(0).locator("button[type=submit]").click()
+  await confirmAction(p,"Review gift","Add to wallet")
   await click("Retry original request")
   await expect(btn("Reload")).toBeVisible()
   await close("gift-session-loss")
@@ -447,7 +492,8 @@ export async function administration(browser, base, pool, password, cookie) {
   await expect(p.getByText(/Olive fixed/).first()).toBeVisible()
   await expect(editor(0)).toHaveCount(0)
   await click("Start a separate gift")
-  await expect(editor(0).locator("select")).toHaveValue("")
+  await expect(btn("Choose reward")).toBeVisible()
+  await expect(btn("Review gift")).toHaveCount(0)
   assert.equal((await pool.query(
     "select id from issued_rewards where member_id=$1 and origin='manual'", [id]
   )).rowCount, 1)

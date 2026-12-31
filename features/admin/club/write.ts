@@ -300,6 +300,11 @@ export function change(cookie: string | null, key: string | null, b: Input) {
         }
         await tx.update(clubSettings).set({ revision, policy, brand }).where(eq(clubSettings.id, 1))
       }
+      // Roll back the whole command, including issuance, if the reviewed civil day changed.
+      if (b.expectedDay !== undefined && ["birthday","override","correct","gift"].includes(action)) {
+        const {rows:[date]}=await tx.execute<{day:string}>(sql`select (clock_timestamp() at time zone ${zone})::date::text as "day"`)
+        if (date.day!==civil(b.expectedDay)) stale()
+      }
       await authorizeStaff(tx, cookie)
       return { resourceId, revision, status: 200, clubChange: { ...clubChange, revision } }
     },

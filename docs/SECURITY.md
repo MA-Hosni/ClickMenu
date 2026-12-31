@@ -35,3 +35,11 @@ Publication records a durable upgrade intent with the exact highest qualificatio
 ## UX-03C1 | Customer directory privacy
 
 Use the authenticated Club POST body for customer selection and searches. Never add identity, filter text, member codes or profile links to the URL, browser history payload, persistent browser storage or logs. The directory needs a display email but omits phone, birthday, language and revision. Communication rows are limited to purpose, creation time, delivery state and attempt count. No message body, OTP value or transport error enters the view. Keep private no-store responses, anonymous and member denial, admin session expiry and cross-customer replay tests intact.
+
+## UX-03C2 | Birthdays and manual gifts
+
+Birthday correction requires an authenticated staff command, a changed civil date through today, a reason up to 500 characters and the expected revisions. The protected view shows the ten latest corrections. Gift confirmation uses the selected member, pinned version and exact previous staff grant. The private receipt lookup is scoped to the member and administrator operation. Never persist the request, customer identity or correction reason in navigation, local storage or logs. Session loss removes the editor. See [gift recovery](DEPLOYMENT_AND_RUNBOOK.md#ux-03c2--birthdays-and-manual-gifts).
+
+## UX-03C2 corrective review
+
+The private Club POST read accepts a visit and redemption together only for the selected member's Visits view at offset zero. Both staff authorization checks, same-origin handling, request limits and private no-store responses remain. The parameterized read requires the full visit key, matching member and award, a redemption event and an unreversed spent entitlement. A mismatch returns no visit. Member, award and settlement keys stay out of navigation URLs and persisted browser state.

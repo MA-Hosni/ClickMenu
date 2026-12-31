@@ -77,3 +77,9 @@ Use the [metric dictionary and matched fixtures](REPORTING.md) for acceptance. C
 The administrator can submit a name, email, phone or membership code, refine the directory by level, registration and last visit dates, birthday month, spend, applicable stamps and usable grants, then return to the same page. Empty values remove constraints. Zero is valid. Filters combine with AND. Level identity survives rank changes. Registration remains a customer action.
 
 A private profile shows the customer's saved card, rate actually earned, any lower published rate, retained status and next attainable active level. Read-only financial, points, stamps, purchase, reward and communication views accompany the existing gift, replacement and birthday actions. UX-03C2 owns birthday configuration, overrides and gift composition and recovery. UX-03C3 owns campaigns, audiences, scheduling and global communications.
+
+## UX-03C2 | Birthdays and manual gifts
+
+Club → Rewards shows the default birthday offer ahead of the library. Unconfigured, disabled, expired and unavailable are distinct. Staff explicitly publish the reward version and calendar rule. An off policy stores no draft offer. Individual settings either follow the restaurant, replace its terms or suppress future birthday grants. A member can have a personal offer while the default is off.
+
+Use the same five reward kinds and immutable versions for gifts and birthday policies. A separate gift requires reviewing the latest committed staff gift. An uncertain result must never start a separate issuance. See the [recovery procedure](../DEPLOYMENT_AND_RUNBOOK.md#ux-03c2--birthdays-and-manual-gifts). Owner approval, UX-03C3 communications and UX-03D cross-application consistency remain separate.

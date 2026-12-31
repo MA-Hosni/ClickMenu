@@ -165,12 +165,21 @@ export async function checkAdministration(query, cookie) {
   const originalKey = key()
   await save("gift", next.revision, attempt, originalKey)
   const fresh = await read("gift", { member: other })
+  assert.equal(fresh.lastGift.delivery,"queued")
+  assert.equal(fresh.lastGift.state,"available")
+  assert.ok(Number(fresh.lastGift.expires_at)>Number(fresh.lastGift.created_at))
   const repeat = { ...attempt, memberRevision: fresh.people[0].revision }
   await assert.rejects(save("gift", next.revision, repeat), { status: 409 })
   await assert.rejects(save("gift", next.revision, attempt), { status: 409 })
   await assert.rejects(save("gift", next.revision, { ...repeat, previousGift: "wrong" }), { status: 409 })
   const additional = { ...repeat, previousGift: fresh.lastGift.id }
-  await save("gift", next.revision, additional)
+  await assert.rejects(save("gift",next.revision,{...additional,expectedDay:"2001-01-01"}),{status:409})
+  const giftRace=await Promise.allSettled([save("gift",next.revision,additional),save("gift",next.revision,additional)])
+  assert.equal(giftRace.filter(r=>r.status==="fulfilled").length,1)
+  assert.equal(giftRace.find(r=>r.status==="rejected").reason.status,409)
+  const recovered=await read("gift",{member:other,receipt:fresh.lastGift.revision})
+  assert.equal(recovered.received.id,fresh.lastGift.id)
+  assert.notEqual(recovered.lastGift.id,fresh.lastGift.id)
   await save("gift", next.revision, attempt, originalKey)
   const updated = await read("gift", { member: other })
   assert.notEqual(updated.lastGift.id, fresh.lastGift.id)
@@ -193,6 +202,10 @@ export async function checkAdministration(query, cookie) {
   assert.equal(after.grants.filter((g) => g.origin === "stamp").length, 1)
   assert.equal(after.people[0].spend, "3000")
   assert.equal((await query("select * from activity_events where action='club.correct'")).rowCount, 1)
+  for(const [birthday,reason] of [["2004-02-29","same"],["2027-02-29","invalid"],["9999-01-01","future"],["2000-02-29","  "],["2000-02-29","x".repeat(501)]]) {
+    const d=await read("birthday",{member})
+    await assert.rejects(async()=>save("correct",next.revision,{member,memberRevision:d.people[0].revision,birthday,reason}),{status:400})
+  }
   const corrected = await read("birthday", { member })
   assert.equal(corrected.detail.corrections[0].before, "2000-02-29")
   assert.equal(corrected.detail.corrections[0].after, "2004-02-29")
@@ -246,6 +259,7 @@ export async function checkAdministration(query, cookie) {
     ).rows
   const birthday = await issued()
   assert.equal(birthday.length, 1)
+  assert.equal((await read("birthday",{member})).detail.annual.find(a=>a.year===Number(today.slice(0,4))).state,"available")
   await save("override", global.revision, { member, memberRevision: "4", mode: "off" })
   // Mirror currentAccount and prepare_birthday on a separate wallet connection.
   await query("begin")
@@ -431,7 +445,7 @@ async function checkIssuedVersion({ query, read, save, voucher, withDatabaseTran
   const { wallet } = load("../../features/loyalty/wallet.ts")
   const { rewardQuote } = load("../../features/loyalty/quote.ts")
   const member = "crm9997"
-  const latest = async () => (await read("rewards")).offers.find(o => o.labels.en === "Original terms")
+  const latest = async () => (await read("rewards")).offers.find(o => o.latest && o.labels?.en === "Original terms")
   const names = { en: "Original terms", fr: "Conditions initiales", ar: "الشروط الأصلية" }
   const first = await save("reward", (await read("rewards")).config.revision, {
     ...voucher, names, minimum: "12", value: "5",
@@ -471,8 +485,26 @@ async function checkIssuedVersion({ query, read, save, voucher, withDatabaseTran
   }))
   const visit = (await read("visits", { member })).detail.visits[0]
   assert.deepEqual([visit.discount, visit.tender], ["5000", "18200"])
+  const lookup = { member, redemption: original.id, visit: visit.visit_id }
+  assert.equal((await history()).visit, visit.visit_id)
+  assert.deepEqual((await read("visits", lookup)).detail.visits, [visit])
+  for (const mismatch of [{member:"crm9998"}, {visit:"absent"}, {redemption:"absent"}])
+    assert.deepEqual((await read("visits", {...lookup,...mismatch})).detail.visits, [])
   assert.equal((await history()).state, "spent")
   assert.equal((await awards(member))[0].state, "spent")
   assert.deepEqual(await directory(), [])
+  await query(`insert into payment_reversals(id,payment_id,created_at,device_id,command_id,amount_millimes,reason)
+    select id,id,${Date.now()},device_id,'undo-original',amount_millimes,'fixture' from payments where id='original-terms'`)
+  assert.equal((await history()).visit,null)
+  assert.deepEqual((await read("visits",lookup)).detail.visits,[])
+  const instant = new Date().toISOString()
+  await query(sale("original-redeemed",23200,instant,{member,award:original.id,discount:5000}))
+  await query(Array.from({length:42},(_,i)=>sale("original-"+i,23200,instant,{member})).join("\n"))
+  const effective = await history()
+  assert.equal(effective.visit,"original-redeemed")
+  assert.equal(effective.restored,true)
+  assert.deepEqual((await read("visits",lookup)).detail.visits,[])
+  const exact = await read("visits",{...lookup,visit:effective.visit})
+  assert.deepEqual(exact.detail.visits.map(v=>[v.visit_id,v.discount,v.tender]),[["original-redeemed","5000","18200"]])
   console.log("PASS CRM original voucher after revision, withdrawal, reservation, wallet quote and redemption")
 }

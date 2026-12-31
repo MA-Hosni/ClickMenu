@@ -6,6 +6,8 @@ export type Query = {
   cursor?: Cursor
   previous?: (Cursor | undefined)[]
   member?: string
+  visit?: string
+  redemption?: string
   page?: string
   q?: string
   state?: string
