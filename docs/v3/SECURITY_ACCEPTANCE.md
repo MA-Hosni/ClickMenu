@@ -212,3 +212,18 @@ Retained integer millime fixtures for 23,200 gross include guest tender 23,200, 
 ## Owner gates
 
 Verify the new draft's Actions, preview and reviews at its actual head. Keep GitLab suspended until the owner restores access and authorizes use. C2 broader security review and C3 final verification and owner disposition remain pending. Historical scanning needs explicit separate authorization. No merge, D5 change or production activation. Commercial hosting eligibility, monitoring, hosted restore and physical restaurant acceptance remain open.
+
+## UX-03C2 corrective review
+
+At e4ec1bd the failed quality job reported five moderate dependency rows. The fresh Node 26.13.1 / npm 12.2.3 baseline reported seven rows in full and six in production. Five moderate rows are propagation through Sentry, covering two glob advisories. Two high rows cover js-yaml and ws. Only ws is in the production graph of those two.
+
+| Transitive component | Old → new | Parent, scope and reason |
+| --- | --- | --- |
+| glob | 14.0.9 → 15.0.20 | Runtime tree via @sentry/nextjs 11.27.0 directly to @sentry/bundler-plugins and via @sentry/node or @sentry/cloudflare to that same plugin. [Directory matching](https://github.com/advisories/GHSA-ph72-6qx5-m2gq) fixed at 15.0.5 and [literal prefix handling](https://github.com/advisories/GHSA-w4g8-mp59-hhc3) at 15.0.14. |
+| path-scurry | 3.0.3 → 4.1.8 | Required by glob. Its previous nested lru-cache 11.6.0 and minipass 7.1.3 are no longer needed. |
+| js-yaml | 4.3.2 → 4.3.3 | Development only through ESLint 9.39.5 → @eslint/eslintrc 3.3.7. Existing ^4.3.2 accepts the [resource consumption fix](https://github.com/advisories/GHSA-2xrw-5p2q-h55j). |
+| ws | 8.23.2 → 8.23.4 | Production through @ably/pubsub-device 3.4.0. Existing ^8.23.0 accepts both the [decompression](https://github.com/advisories/GHSA-8862-65x6-997w) and [frame parsing](https://github.com/advisories/GHSA-25qv-j4h4-x525) fixes. |
+
+The newest 14.x was 14.0.9. Both installed and [11.30.0](https://github.com/getsentry/sentry-javascript/releases/tag/11.30.0) bundler metadata still request ^14.0.6. npm suggested a forced downgrade of the SDK to 10.76.1. Keep the existing SDK. Override only @sentry/bundler-plugins@11.27.0 → glob. This exceeds the upstream declared range. The [glob 15 change](https://github.com/isaacs/node-glob/releases/tag/v15.0.0) replaces stream internals. Sentry calls promise-based glob with absolute paths, nodir and optional ignore or root. Node 26 meets both engines. The installed Sentry wrapper is exercised in tests/lib/monitoring.test.mjs with local artifact patterns and no uploads.
+
+On a Sentry update, check the plugin manifest, remove the override when patched glob resolves normally, regenerate with npm, review the diff, then run npm ci, npm ls --all, both audit modes, monitoring tests and the production build including the private-map guard. The version-specific override intentionally stops applying if the plugin changes. Keep the audit gate active. No script approvals changed. The existing esbuild install script remains blocked. The existing ESLint 9 end-of-support warning remains a separate maintenance matter.

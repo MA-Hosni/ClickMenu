@@ -642,3 +642,9 @@ Under Customers → member → Birthday choose **Use global settings**, **Person
 For a manual gift, verify the member code, choose **Give reward**, inspect the latest staff gift and use **Start a separate gift** only for a new entitlement. Choose the reward, inspect conditions and local dates, then **Review gift** → **Add to wallet**. Confirm the award in Reward history. Check **Refresh status** or Email history for provider acceptance separately.
 
 After interruption use **Retry original request** in that tab. After a reload, closed tab or expired session, sign in if necessary and reopen the same member. Compare the last committed gift, time and terms. If uncertain, stop and have the owner verify activity, receipt and award. Never recreate a missing acknowledgement from filtered history or resend a gift because email failed.
+
+## UX-03C2 corrective review
+
+No migration or new environment settings. For dependency updates see [maintenance and override removal](v3/SECURITY_ACCEPTANCE.md#ux-03c2-corrective-review).
+
+In the selected member's Reward history choose View visit on a redeemed award, inspect gross, benefit and collected amounts, then use Back to reward history. The short reference is for display only. For reversed or unavailable evidence inspect Visits and financial History. Never infer a settlement from a similar timestamp or total.

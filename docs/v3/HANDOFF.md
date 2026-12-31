@@ -1,5 +1,11 @@
 # Start here | ClickMenu UX-03C2
 
+## Stage 2 | Corrective review
+
+PR #114, branch feat/ux-03c2-birthdays-and-gifting. Starting at e4ec1bd, 8aa12bc addresses dependency advisories, 48c9883 fixes distant dates, 76b6cc4 corrects labels and focus, a4becf3 handles navigation and exact visit attribution and ded9340 adds regressions. [Local verification](TEST_MATRIX.md#ux-03c2-corrective-review) and [dependency decisions](SECURITY_ACCEPTANCE.md#ux-03c2-corrective-review) supersede Stage 1 status. Both audits passed. The scoped glob override needs review at the next Sentry upgrade.
+
+Owner review artifacts and synthetic access details remain outside Git. After the owner explicitly continues, verify the new GitHub head, Actions, Vercel deployment status and reviewer feedback. Keep draft status and unresolved discussions. Owner acceptance remains pending. No GitLab, automatic merging or subsequent UX work.
+
 ## Stage 1 | Owner review pending
 
 From merged #113 at 4c8a4ba, branch feat/ux-03c2-birthdays-and-gifting adds reviewed birthday settings, overrides, corrections and manual gifting with receipt recovery. See [local checks and limits](TEST_MATRIX.md#ux-03c2--birthdays-and-manual-gifts) and [operator steps](../DEPLOYMENT_AND_RUNBOOK.md#ux-03c2--birthdays-and-manual-gifts). No database change. Dependency audits remain red on the unchanged lock. Owner review assets stay outside Git.

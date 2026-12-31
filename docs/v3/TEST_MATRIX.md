@@ -396,3 +396,47 @@ Six interrupted requests before or after commit each retried the same bytes and 
 At 10,000 synthetic members, five-sample local median reads in ms were 47.03 rewards, 44.15 birthday, 19.85 gift, 17.32 summary and 2.75 latest gift. Single rollback samples excluding commit were 33.05 gift, 17.18 override and 14.23 correction. Controlled 100-option picker took 174 ms to open, 40 ms to select without requests. Browser geometry covered 320–1920 px with no document overflow across 50 measurements. Reviewed narrow calendar, keyboard, enlarged text, RTL, French and dark mode. Empty, leap-year and expired examples include controlled projections. No physical-device, exhaustive assistive technology, concurrency permutation or production latency qualification.
 
 Corrections included quoting the day alias, fixing race fixture bindings and synchronous rejection checks, using shared buttons, narrowing calendar cells, awaiting signed-in navigation, updating picker interactions and expanding the bill for gross assertions. Removed transient lint interference by isolating rehearsals. Scoped build configuration to disposable resources. Rechecked health from committed application sources. Owner acceptance and remote checks pending.
+
+## UX-03C2 corrective review
+
+Stage 2 started at e4ec1bd. PR #114's original quality job failed on the production glob audit. The original PostgreSQL job passed. The following evidence is local, before owner and remote acceptance.
+
+| Finding | Reproduction and correction |
+| --- | --- |
+| A · incorrect guidance | On 31 Dec 2026, Lina's June 12–18, 2029 preview displayed June 15, 2027 and an exclusion warning. The editor had reused the server's three-year horizon. The civil-date helper now finds the fixed-range anniversary in constant work. Verified history, leap fallback, future, multiple years, boundaries, Pacific browser and inherited and personal rules. |
+| B · accessibility | French exposed Close. Both picker and confirmation now supply the shared administrator label. The initial keyboard run also lost focus in all six picker cases. Replacing native autofocus with Base UI initial and final focus fixed this. All 15 EN/FR/AR picker and review scenarios passed localized naming, hidden text, focus and keyboard checks. |
+| C · draft loss | Skip to main content opened discard for a dirty edit because the capture handler treated every anchor as a departure. Ten successive skip → real departure → cancel loops preserved the draft, followed by intentional discard. Also exercised personal, correction, gift, pending and uncertain requests, new tabs and history traversal. Modifier combinations and downloads have unit coverage. |
+| D · reconciliation | Omar's spent reward displayed a suffix absent from Visits. The prior value could also be a hold, earning visit or later event. The private settlement read now matches the effective consumption. Ten consecutive keyboard lookups and filtered returns passed, plus three controlled delayed switches, history Back/Forward, page three in both lists, aborted read retry, expired response, cross-member refusal, reversal, restoration and later consumption. |
+| E/F · dependency audits | Clean installation reproduced glob and js-yaml and identified additional ws advisories. See [resolution and compatibility](SECURITY_ACCEPTANCE.md#ux-03c2-corrective-review). Both audits now report zero. |
+
+Fresh on the corrected dependency tree: isolated npm ci with unchanged lock, valid npm ls --all, TypeScript, ESLint, 761 tests including 10 monitoring tests, two ingress tests, production build and private-map guard, HTTP 200 production login, five smoke cases and app health. PostgreSQL 17 passed tracking recovery, transactions, dine-in orders, catalog review, image lifecycle and schema including seven association races, 25 reward combinations, OTP, local SMTP, annual issuance, reminders, corrections, levels, compensation, CRM, reports and migration drift. Eleven SQL files, eleven snapshots and eight reviewed request digests match. No new migration.
+
+Chrome passed Club, administration, workspace, polish, designer, library, campaigns, analytics, accounting with and without administrator issuance, commercial service, manual and birthday settlement, direct percentage, excess voucher, later-round tea, no benefit and unpaid closure. Six controlled gift interruptions each added one award and one job. Replays used the original key and bytes. Stale review yielded one grant and intent, then explicit repeat yielded two of each. Focused Firefox and WebKit checks passed for picker, calendar, skip and visit return. Browser sizes from 320 to 1920 CSS pixels included enlarged text, RTL and dark theme. No physical screen reader or device testing.
+
+The initial PostgreSQL run hit a nullable fixture label before the new lookup assertion. Selecting the latest named version resolved that order dependency. The first health snapshot refused new untracked source files. A fresh committed clone passed. The preview harness initially lacked the SMTP capture list and the pagination timer used a closed page. Both were corrected in disposable tooling. A truncated monitoring output pipe was rerun without truncation. No assertions, gates, timeouts or exceptions were relaxed.
+
+The final application and tests at ded9340 matched the build workspace. Earlier runs during this pass cover unchanged paths on the same corrected dependency tree. All 549 checkout tests passed. Checkout used an isolated copy with the new lock and the starting application. Later focused browser runs covered the final admin code. Historical Stage 1 evidence remains separate. Linux interactive administration, hosted monitoring, remote CI and owner acceptance remain outside local verification.
+
+Sarra's 46 linked settlements include 45 similar bills in the same minute sharing the first eight characters. The voucher ranks 46th. A separate run added 43 synthetic campaign grants for 46 rewards including points. The third rewards page and Redeemed filter each returned to the selected gift. The exact read returned one visit. Cross-member and wrong-key requests returned no visit. The lookup predicate plan used the settlement primary key plus wallet, reversal and event indexes (0.486 ms in the local sample). This plan measures the predicate, not the complete profile. One POST per activation, one bounded settlement query in the profile, and a single history statement with lateral attribution limited to the 21-row page including lookahead. No per-row HTTP requests.
+
+Five warm local HTTP samples gave medians of 41 ms for exact lookup, 43 ms for initial reward history, 42 ms for birthday, 43 ms for gift options and 57 ms for another member's summary. Page three of the expanded reward history measured 85 ms. Ten Chrome activations reached the focused exact settlement in 111–155 ms initially and 136–1401 ms while other suites competed for resources. Ten thousand distant preview calculations took 64.46 ms in Node. These are local samples, not a production latency guarantee or a controlled before-and-after comparison.
+
+Amounts in integer millimes. All rows use gross 23200. Database rate fixtures and browser journeys are distinguished below.
+
+| Case | Discount | Tender | Evidence |
+| --- | ---: | ---: | --- |
+| Linked member | 0 | 23200 | PostgreSQL base rate |
+| Silver 5% | 1160 | 22040 | PostgreSQL pinned rate |
+| Gold 6% | 1392 | 21808 | PostgreSQL rate fixture |
+| Protected 8% | 1856 | 21344 | PostgreSQL retained source after lower publication and compensation |
+| 10% | 2320 | 20880 | PostgreSQL rate fixture |
+| Birthday dish | 6800 | 16400 | Browser and History |
+| Manual 15% | 3480 | 19720 | Browser and History |
+| Voucher | 10000 | 13200 | Preview birthday and manual settlements |
+| Excess voucher | 23200 | 0 | Browser, no payment |
+| Round-two tea | 4200 | 19000 | Browser and History |
+| No benefit | 0 | 23200 | Browser and History |
+| Unpaid | 0 | 0 | Browser, unresolved 23200 |
+| Manual 5 TND | 5000 | 18200 | Browser, History, exact CRM action and reversal |
+
+The 25 origin × reward cases confirm PostgreSQL grants and consumption. Exact CRM action checks used birthday and manual rewards. The 6% and 10% rows check settlement amounts independently of card naming. Source tests include tests/integration/outgoing-levels.mjs, levels.mjs, loyalty.mjs, club-admin.mjs and tests/e2e/rewards.mjs and visit.mjs. No new cash or issued entitlement is created by an attribution read.
