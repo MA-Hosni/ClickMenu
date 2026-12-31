@@ -264,30 +264,61 @@ export async function checkCampaigns(query, cookie, reward, key) {
       { status: 400 }
     )
     const activityStart = performance.now()
-    const activity = await directory(cookie, {
-      action: "activity",
-      purpose: "campaign",
-      status: "queued",
-      page: 1,
-    })
-    assert.equal(activity.rows.length, 20)
-    assert.equal(activity.more, true)
-    for (const row of activity.rows) {
-      assert.equal(row.campaign, draft.name)
-      assert.deepEqual(Object.keys(row).sort(), [
-        "attempts",
-        "campaign",
-        "created_at",
-        "language",
-        "member",
-        "purpose",
-        "recipient",
-        "status",
-        "updated_at",
-      ])
+    const pageOf = (page, status = "queued") =>
+      directory(cookie, {
+        action: "activity",
+        purpose: "campaign",
+        status,
+        page,
+      })
+    // One frozen job per member here. Other campaigns may repeat members.
+    const expected = (
+      await query(
+        "select member_id from mail_jobs where campaign=$1 order by created_at desc,id",
+        [id]
+      )
+    ).rows.map((row) => row.member_id)
+    assert.equal(expected.length, sample.estimate.total)
+    const pages = [await pageOf(0), await pageOf(1)]
+    const seen = new Set()
+    for (const [page, activity] of pages.entries()) {
+      assert.equal(activity.rows.length, 20)
+      assert.equal(activity.more, true)
+      assert.deepEqual(
+        activity.rows.map((row) => row.member),
+        expected.slice(page * 20, page * 20 + 20)
+      )
+      assert.deepEqual(await pageOf(page), activity)
+      for (const row of activity.rows) {
+        assert.equal(row.purpose, "campaign")
+        assert.equal(row.status, "queued")
+        seen.add(row.member)
+        assert.equal(row.campaign, draft.name)
+        assert.deepEqual(Object.keys(row).sort(), [
+          "attempts",
+          "campaign",
+          "created_at",
+          "language",
+          "member",
+          "purpose",
+          "recipient",
+          "status",
+          "updated_at",
+        ])
+      }
     }
+    assert.equal(seen.size, 40)
+    const last = Math.floor((expected.length - 1) / 20)
+    const end = await pageOf(last)
+    assert.equal(end.more, false)
+    assert.deepEqual(
+      end.rows.map((row) => row.member),
+      expected.slice(last * 20)
+    )
+    assert.deepEqual(await pageOf(last + 1), { rows: [], more: false })
+    assert.deepEqual(await pageOf(0, "sent"), { rows: [], more: false })
     console.log(
-      "Activity page two ms",
+      "Activity pagination checks ms",
       Math.round(performance.now() - activityStart)
     )
     await call("pause", { id, revision: 3 })
