@@ -14,7 +14,7 @@ import { artwork, cleanupArtwork } from "./artwork"
 import {
   nextState,
   render,
-  terms,
+  rewardDetails,
   words,
   type Draft,
   type Offer,
@@ -168,7 +168,7 @@ async function message(tx: Tx, j: Job, zone: string, now: number) {
  least(make_date(a.birthday_year,extract(month from m.birthday)::int,1)+extract(day from m.birthday)::int-1,
  (make_date(a.birthday_year,extract(month from m.birthday)::int,1)+interval '1 month')::date-1)))`)
   if (!r) return
-  const benefit = terms(
+  const benefit = rewardDetails(
     l,
     r,
     r.tz,

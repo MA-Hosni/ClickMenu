@@ -518,6 +518,40 @@ async function rewardMatrix(q) {
   assert.deepEqual(await active(),[offers[0],{reward:"percent",state:"spent"},offers[2]])
   console.log("PASS Gold plus birthday dish, stamp voucher and manual percentage without stacking")
   console.log("PASS 25 PostgreSQL grants and redemptions across five types and five origins")
+  await campaignMeals(q)
+}
+
+async function campaignMeals(q) {
+  const at = "2037-01-03T12:00Z"
+  for (const kind of ["percent", "dish", "category", "choice"]) {
+    const id = "lunch-" + kind
+    await q(`SELECT issue_gift('matrix','${kind}','campaign','${id}','2037-01-03T10:00Z','Africa/Tunis')`)
+    const [{ award }] = await q(`SELECT id award FROM issued_rewards WHERE origin='campaign' AND source='${id}'`)
+    const tea = kind !== "percent"
+    const discount = tea ? 4200 : 3480
+    let statement = sale(id, 23200, at, { member: "matrix", award, discount })
+    // Split the standard single-line sale into a 19 TND main and one eligible tea.
+    if (tea) statement = statement
+      .replace("'Test',1,23200,23200", "'Main',1,19000,19000")
+      .replace("INSERT INTO payments", `
+        INSERT INTO dine_in_order_items(id,order_id,visit_id,line_number,product_id_snapshot,product_name_snapshot,quantity,unit_price_millimes,line_subtotal_millimes,option_snapshots)
+          VALUES ('tea-${id}','${id}','${id}',2,'p','Mint tea',1,4200,4200,'[]');
+        INSERT INTO order_item_fulfillments(id,created_at,line_id,quantity,state,changed_at)
+          VALUES ('tea-${id}',1,'tea-${id}',1,'served',1);
+        INSERT INTO reward_items VALUES ('tea-${id}','c',4200);
+        INSERT INTO payments`)
+      .replace("1,1,'cash'", "1,2,'cash'")
+      .replace("id,id,id,1,23200,23200,to_jsonb(i) FROM dine_in_order_items i WHERE id=", "visit_id,visit_id,id,1,unit_price_millimes,line_subtotal_millimes,to_jsonb(i) FROM dine_in_order_items i WHERE visit_id=")
+      .replace("0,23200,23200,4200,19000 FROM", "0,23200,4200,4200,19000 FROM")
+      .replace("1,23200,23200,23200,4200,19000);", `1,19000,19000,0,0,19000);
+        INSERT INTO settlement_lines(visit_id,line_id,quantity,unit,gross,eligible,discount,net,selected_unit)
+          VALUES ('${id}','tea-${id}',1,4200,4200,4200,4200,0,1);`)
+    await q(statement)
+    assert.deepEqual(await q(`SELECT gross::int, eligible::int, discount::int, tender::int, live_award(award) state
+      FROM visit_settlements WHERE visit_id='${id}'`),
+      [{ gross: 23200, eligible: tea ? 4200 : 23200, discount, tender: tea ? 19000 : 19720, state: "spent" }])
+  }
+  console.log("PASS campaign 15 percent and three free tea settlements on 23200 millimes")
 }
 
 async function protectedSubmission(q) {

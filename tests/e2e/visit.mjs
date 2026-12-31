@@ -432,6 +432,15 @@ export async function visit({
       await checkOverview(23200-cost,cost)
     }
     if(campaignIssued)assert.equal((await pool.query("select from visit_settlements s join issued_rewards r on r.id=s.award where r.origin='campaign' and r.reward<>'c' and live_award(r.id)='spent'")).rowCount,1)
+    async function campaignResult(redeemed,cost){
+      const response=await staff.request.post(baseURL+"/api/admin/club/campaigns",{headers:{origin:baseURL},data:{action:"list",q:"Holiday lunch"}})
+      assert.equal(response.status(),200)
+      const {rows}=await response.json()
+      assert.equal(rows.length,1)
+      const row=rows[0]
+      assert.deepEqual([row.total,row.issued,row.redeemed,Number(row.cost)],[1,1,redeemed,cost])
+    }
+    if(campaignIssued)await campaignResult(1,process.argv.includes("--library")?5000:23200)
     if(process.argv.includes("--admin-issued")){
       await go(staff,"/admin/club")
       await staff.getByRole("button",{name:"Customers",exact:true}).click()
@@ -469,6 +478,7 @@ export async function visit({
         await expect(restored).toHaveCount(1)
         await expect(restored).toContainText("Restored after reversal")
         await expect(restored).toContainText("Available rewards")
+        if(campaignIssued)await campaignResult(0,0)
         await shot(staff,"reward-library-restored")
       }
     }

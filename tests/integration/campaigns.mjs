@@ -62,7 +62,8 @@ async function notificationChecks(query, sink, runMail) {
       assert.match(content(mime, "plain"), /فضي/)
       assert.match(content(mime, "plain"), /8%/)
     }
-    if (purpose === "stamp") assert.match(content(mime, "plain"), /اكتملت بطاقة الأختام/)
+    if (purpose === "stamp")
+      assert.match(content(mime, "plain"), /اكتملت بطاقة الأختام/)
     assert.match(content(mime, "plain"), /https:\/\/olive.example\/club/)
     await example(label, {
       html: content(mime, "html"),
@@ -208,12 +209,42 @@ export async function checkCampaigns(query, cookie, reward, key) {
       })
       assert.ok(result.estimate.total >= 0)
     }
+    const grants = async () =>
+      (
+        await query(
+          "select count(*) total from issued_rewards where origin='campaign'"
+        )
+      ).rows[0].total
+    const before = await grants()
+    const french = (await preview(cookie, { draft, language: "fr" })).letter
     const test = await preview(
       cookie,
       { draft, language: "fr", email: "test@example.org" },
       true
     )
     assert.equal(test.outcome, "sent")
+    assert.equal(await grants(), before)
+    const mime = sink.messages[0]
+    assert.match(mime, /^To: test@example\.org\r?$/m)
+    assert.match(mime, /^From: Test Club <club@example\.invalid>/m)
+    const subject = mime
+      .match(/^Subject: (.+)/m)[1]
+      .replace(/=\?UTF-8\?B\?([^?]+)\?=/gi, (_, b) =>
+        Buffer.from(b, "base64").toString()
+      )
+    assert.equal(subject, "[TEST] Déjeuner")
+    for (const [part, expected] of [
+      ["plain", french.text],
+      ["html", french.html],
+    ]) {
+      assert.equal(
+        content(mime, part)
+          .replaceAll("\r\n", "\n")
+          .replaceAll("[TEST] ", "")
+          .trim(),
+        expected.trim()
+      )
+    }
     await assert.rejects(
       preview(
         cookie,
@@ -255,6 +286,71 @@ export async function checkCampaigns(query, cookie, reward, key) {
     console.log("Freeze ms", Math.round(performance.now() - start))
     assert.equal((await call("publish", publish, k)).revision, result.revision)
     assert.equal((await get(id)).total, sample.estimate.total)
+    await assert.rejects(directory(null, { action: "activity" }), {
+      status: 401,
+    })
+    await assert.rejects(
+      directory(cookie, { action: "activity", purpose: "login" }),
+      { status: 400 }
+    )
+    const activityStart = performance.now()
+    const pageOf = (page, status = "queued") =>
+      directory(cookie, {
+        action: "activity",
+        purpose: "campaign",
+        status,
+        page,
+      })
+    // One frozen job per member here. Other campaigns may repeat members.
+    const expected = (
+      await query(
+        "select member_id from mail_jobs where campaign=$1 order by created_at desc,id",
+        [id]
+      )
+    ).rows.map((row) => row.member_id)
+    assert.equal(expected.length, sample.estimate.total)
+    const pages = [await pageOf(0), await pageOf(1)]
+    const seen = new Set()
+    for (const [page, activity] of pages.entries()) {
+      assert.equal(activity.rows.length, 20)
+      assert.equal(activity.more, true)
+      assert.deepEqual(
+        activity.rows.map((row) => row.member),
+        expected.slice(page * 20, page * 20 + 20)
+      )
+      assert.deepEqual(await pageOf(page), activity)
+      for (const row of activity.rows) {
+        assert.equal(row.purpose, "campaign")
+        assert.equal(row.status, "queued")
+        seen.add(row.member)
+        assert.equal(row.campaign, draft.name)
+        assert.deepEqual(Object.keys(row).sort(), [
+          "attempts",
+          "campaign",
+          "created_at",
+          "language",
+          "member",
+          "purpose",
+          "recipient",
+          "status",
+          "updated_at",
+        ])
+      }
+    }
+    assert.equal(seen.size, 40)
+    const last = Math.floor((expected.length - 1) / 20)
+    const end = await pageOf(last)
+    assert.equal(end.more, false)
+    assert.deepEqual(
+      end.rows.map((row) => row.member),
+      expected.slice(last * 20)
+    )
+    assert.deepEqual(await pageOf(last + 1), { rows: [], more: false })
+    assert.deepEqual(await pageOf(0, "sent"), { rows: [], more: false })
+    console.log(
+      "Activity pagination checks ms",
+      Math.round(performance.now() - activityStart)
+    )
     await call("pause", { id, revision: 3 })
     await query(
       "update mail_jobs set status='skipped' where purpose in ('tier','stamp','birthday','gift') and status='queued'"
@@ -262,10 +358,15 @@ export async function checkCampaigns(query, cookie, reward, key) {
     assert.equal((await runMail()).processed, 0)
     // Owner exclusion after freeze, before resume. The worker must never
     // reserve capacity or issue a grant for this stopped recipient.
-    assert.equal((await query(
-      "update mail_jobs set status='skipped',updated_at=greatest(created_at,$3),due=0 where campaign=$1 and member_id=$2 and status='queued'",
-      [id, "crm6", Date.now()]
-    )).rowCount, 1)
+    assert.equal(
+      (
+        await query(
+          "update mail_jobs set status='skipped',updated_at=greatest(created_at,$3),due=0 where campaign=$1 and member_id=$2 and status='queued'",
+          [id, "crm6", Date.now()]
+        )
+      ).rowCount,
+      1
+    )
     await call("resume", { id, revision: 4 })
     await query(
       "update mail_jobs set due=due+86400000 where purpose='campaign' and member_id<>'crm1' and status='queued'"
@@ -281,10 +382,15 @@ export async function checkCampaigns(query, cookie, reward, key) {
         )
       ).rows[0]
     assert.equal((await status()).status, "queued")
-    assert.equal((await query(
-      "select from mail_jobs where campaign=$1 and member_id='crm6' and status='skipped' and attempts=0",
-      [id]
-    )).rowCount, 1)
+    assert.equal(
+      (
+        await query(
+          "select from mail_jobs where campaign=$1 and member_id='crm6' and status='skipped' and attempts=0",
+          [id]
+        )
+      ).rowCount,
+      1
+    )
     assert.equal((await get(id)).issued, 1)
     assert.equal((await runMail(1)).processed, 0)
     await query(
@@ -392,6 +498,7 @@ export async function checkCampaigns(query, cookie, reward, key) {
     await runMail(0)
     assert.equal((await get(interrupted)).uncertain, 1)
     await call("cancel", { id: interrupted, revision: 2 })
+    await verifyInlineDelivery(sink)
     console.log(
       "PASS campaigns, local test, replay, frozen recipients, competing workers, retry, loss, permanent failure, capacity and cancel"
     )
@@ -400,5 +507,70 @@ export async function checkCampaigns(query, cookie, reward, key) {
     for (const name of Object.keys(process.env))
       if (!(name in env)) delete process.env[name]
     Object.assign(process.env, env)
+  }
+}
+
+async function verifyInlineDelivery(sink) {
+  const { render, rewardDetails } = load(
+    "../../features/communications/campaign.ts"
+  )
+  const { attach } = load("../../features/communications/admin.ts")
+  const { sender } = load("../../features/communications/smtp.ts")
+  const jpeg = await load("sharp")({
+    create: { width: 300, height: 480, channels: 3, background: "#354431" },
+  })
+    .jpeg()
+    .toBuffer()
+  const facts = rewardDetails(
+    "en",
+    {
+      kind: "fixed",
+      value: "5000",
+      minimum: "0",
+      labels: { en: "House voucher" },
+      days: 14,
+    },
+    "Africa/Tunis",
+    Date.parse("2027-12-31"),
+    Date.parse("2028-01-02T23:00Z")
+  )
+  const make = (src) =>
+    render(
+      "en",
+      "Café Olive",
+      "Lina",
+      "Brunch",
+      "Sunday",
+      "https://olive.example/menu",
+      facts,
+      { src, alt: "Our terrace" }
+    )
+  const data = "data:image/jpeg;base64," + jpeg.toString("base64")
+  const preview = make(data)
+  assert.equal(
+    await sender()("lina@example.org", attach(make("cid:campaign@club"), jpeg)),
+    "sent"
+  )
+  const mime = sink.messages.at(-1)
+  assert.match(mime, /^Subject: Brunch/m)
+  assert.match(mime, /^To: lina@example.org/m)
+  assert.match(mime, /Content-ID: <campaign@club>/i)
+  assert.match(mime, /Content-Disposition: inline/i)
+  const part = mime.split("Content-Type: image/jpeg")[1]
+  assert.ok(part)
+  assert.deepEqual(
+    Buffer.from(part.split("\r\n\r\n")[1].split("\r\n--")[0], "base64"),
+    jpeg
+  )
+  const html = content(mime, "html").replaceAll("\r\n", "\n").trim()
+  assert.equal(html.replace("cid:campaign@club", data), preview.html)
+  assert.equal(
+    content(mime, "plain").replaceAll("\r\n", "\n").trim(),
+    preview.text
+  )
+  for (const source of [html, preview.text]) {
+    assert.match(source, /5 TND/)
+    assert.match(source, /Dec 31, 2027 – Jan 2, 2028/)
+    assert.match(source, /https:\/\/olive.example\/club/)
   }
 }

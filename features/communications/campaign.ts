@@ -125,6 +125,32 @@ const esc = (s: string) =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;")
+type Benefit = ReturnType<typeof rewardDetails>
+type Artwork = { src: string; alt: string }
+
+function voucher(l: Lang, benefit: Benefit | string, serif: string) {
+  if (!benefit) return ""
+  const facts = typeof benefit === "string" ? null : benefit
+  const title =
+    facts && !facts.issued
+      ? words(l, "Reward preview", "Aperçu du cadeau", "معاينة المكافأة")
+      : words(l, "Your reward", "Votre cadeau", "مكافأتك")
+  const sub = "margin:6px 0 0;font-size:16px;line-height:1.55"
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;margin-top:24px">
+<tr><td align="center" bgcolor="#213e33" style="background:#213e33;color:#fffdf5;padding:24px 6%;border-radius:12px">
+<div style="font-size:${l === "ar" ? 17 : 14}px;color:#ead9ae;font-weight:bold;${l === "ar" ? "" : "letter-spacing:2px;text-transform:uppercase"}">${title}</div>
+${
+  facts
+    ? `<p style="font: bold ${facts.dish ? 28 : 38}px/1.3 ${serif};margin:10px 0 4px"><span dir="${facts.dish ? "auto" : "ltr"}">${esc(facts.value)}</span>${facts.target ? `<br><bdi>${esc(facts.target)}</bdi>` : ""}</p>
+${facts.label ? `<p style="${sub};font-weight:bold"><bdi>${esc(facts.label)}</bdi></p>` : ""}
+${facts.description ? `<p style="${sub}">${esc(facts.description)}</p>` : ""}
+<p style="border-top:1px solid #688073;padding-top:14px;margin:16px 0 0;font-size:16px;line-height:1.6;color:#ffedc4">${esc(facts.validity)}</p>
+${facts.conditions.map(({ label, amount }) => `<div style="font-size:${l === "ar" ? 17 : 15}px;line-height:1.65">${esc(label)}${amount ? ` <span dir="ltr">${esc(amount)}</span>` : ""}</div>`).join("")}`
+    : `<p style="${sub}">${esc(String(benefit)).replaceAll("\n", "<br>")}</p>`
+}
+</td></tr></table>`
+}
+
 export function render(
   l: Lang,
   brand: string,
@@ -132,37 +158,73 @@ export function render(
   subject: string,
   body: string,
   link: string,
-  benefit = "",
-  art?: { src: string; alt: string }
+  benefit: Benefit | string = "",
+  art?: Artwork
 ) {
-  const dir = l === "ar" ? "rtl" : "ltr",
-    cta = words(l, "Open my Club", "Ouvrir mon Club", "فتح عضويتي")
-  const hello = words(l, "Hello", "Bonjour", "مرحبًا")
-  const url = clubLink(link)
-  const heading =
-    brand || words(l, "Member Club", "Club membres", "نادي الأعضاء")
+  const rtl = l === "ar",
+    dir = rtl ? "rtl" : "ltr"
+  const w = (en: string, fr: string, ar: string) => words(l, en, fr, ar)
+  const cta = w("Open my Club", "Ouvrir mon Club", "فتح عضويتي")
+  const membership = w("Member Club", "Club membres", "نادي الأعضاء")
+  const hello = w("Hello", "Bonjour", "مرحبًا")
+  const url = clubLink(link),
+    heading = brand.trim() || membership
+  const teaser = benefit
+    ? w(
+        "Your Club reward details and conditions",
+        "Les détails et conditions de votre cadeau Club",
+        "تفاصيل مكافأة النادي وشروطها"
+      )
+    : w(
+        "A note from your restaurant",
+        "Un mot de votre restaurant",
+        "رسالة من مطعمك"
+      )
+  const serif = rtl
+    ? "Tahoma,Arial,sans-serif"
+    : "Georgia,'Times New Roman',serif"
+  const artSafe =
+    art &&
+    (art.src === "cid:campaign@club" ||
+      /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(art.src))
+  const caption = rtl ? "" : "letter-spacing:2px;text-transform:uppercase"
+  const greeting = name.trim() ? hello + " " + name : hello
   return {
     subject,
     text: [
       heading,
       subject,
-      hello + " " + name,
+      greeting,
+      art?.alt,
       body,
-      benefit,
+      typeof benefit === "string" ? benefit : benefit.text,
       url && cta + " · " + url,
+      brand.trim() && heading + " · " + membership,
     ]
       .filter(Boolean)
       .join("\n\n"),
-    html: `<!doctype html><html lang="${l}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-<body style="margin:0;background:#f5f2eb;color:#202e28;font:17px/1.65 Arial,Tahoma,sans-serif"><table role="presentation" width="100%"><tr><td align="center" style="padding:22px 8px">
-<table role="presentation" dir="${dir}" width="100%" style="max-width:560px;background:white;border-radius:16px;overflow-wrap:anywhere"><tr><td align="${dir === "rtl" ? "right" : "left"}" style="padding:26px;word-break:break-word">
-<strong style="color:#24513f"><bdi>${esc(heading)}</bdi></strong>
-<h1 style="font-size:25px;line-height:1.3">${esc(subject)}</h1>
-${art ? `<img width="480" style="width:100%;height:auto;border-radius:10px" alt="${esc(art.alt)}" src="${esc(art.src)}">` : ""}
-<p>${hello} <bdi>${esc(name)}</bdi></p><p>${esc(body).replaceAll("\n", "<br>")}</p>
-${benefit ? `<p style="padding:18px;background:#eef4ef;border-radius:12px">${esc(benefit).replaceAll("\n", "<br>")}</p>` : ""}
-${url ? `<a style="display:inline-block;padding:12px 20px;background:#24513f;color:white;text-decoration:none;border-radius:8px" href="${esc(url)}">${cta}</a>` : ""}
-<p style="font-size:14px;color:#495850;border-top:1px solid #ded9cd;padding-top:16px"><bdi>${esc(heading)}</bdi> · ${words(l, "Membership", "Adhésion", "العضوية")}</p></td></tr></table></td></tr></table></body></html>`,
+    html: `<!doctype html><html lang="${l}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title>
+<style>@media only screen and (max-width:480px){.headline{font-size:27px!important}.letter{padding:22px 6%!important}}</style></head>
+<body style="margin:0;background:#f8f7f2;color:#252b20;font:17px/1.65 Arial,Tahoma,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${teaser}</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#f8f7f2" style="table-layout:fixed"><tr><td align="center" style="padding:16px 6px">
+<!--[if mso]><table role="presentation" width="600"><tr><td><![endif]-->
+<table role="presentation" dir="${dir}" cellspacing="0" cellpadding="0" width="100%" bgcolor="#ffffff" style="max-width:600px;table-layout:fixed;overflow-wrap:anywhere;word-break:break-word">
+<tr><td align="center" style="padding:17px 6%;border-bottom:1px solid #e2dfd3;color:#213e33">
+<div style="font:bold 26px/1.35 ${serif}"><bdi>${esc(heading)}</bdi></div>
+${brand.trim() ? `<div style="font-size:${rtl ? 16 : 13}px;color:#745529;margin-top:4px;${caption}">${membership}</div>` : ""}
+</td></tr>
+<tr><td align="center" class="letter" style="padding:32px 8%">
+<h1 class="headline" style="text-wrap:balance;margin:0 0 22px;font:bold 36px/1.25 ${serif};color:#213e33">${esc(subject)}</h1>
+${artSafe ? `<img width="504" style="display:block;width:100%;height:auto;margin-bottom:22px" alt="${esc(art.alt)}" src="${esc(art.src)}">` : ""}
+<div align="${rtl ? "right" : "left"}" style="font-size:${rtl ? 19 : 17}px;line-height:1.7;color:#252b20">
+<p style="margin:0 0 10px;font-weight:bold">${hello}${name.trim() ? " <bdi>" + esc(name) + "</bdi>" : ""}${rtl ? "،" : ","}</p>
+<p style="margin:0">${esc(body).replaceAll("\n", "<br>")}</p></div>
+${voucher(l, benefit, serif)}
+${url ? `<table role="presentation" cellspacing="0" cellpadding="0" style="margin-top:24px"><tr><td align="center" bgcolor="#3f4c2f" style="border-radius:6px;mso-padding-alt:14px 24px"><a style="display:inline-block;padding:14px 24px;color:#ffffff;font:bold 16px/1.4 Arial,Tahoma,sans-serif;text-decoration:none" href="${esc(url)}">${cta}</a></td></tr></table>` : ""}
+</td></tr><tr><td align="center" style="padding:18px 6%;border-top:1px solid #e2dfd3;color:#515949;font-size:14px"><bdi>${esc(heading)}</bdi>${brand.trim() ? " · " + membership : ""}</td></tr></table>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table></body></html>`,
   }
 }
 
@@ -176,7 +238,7 @@ export type Offer = {
   days: number
   target: string | null
 }
-export function terms(
+export function rewardDetails(
   l: Lang,
   v: Offer,
   zone: string,
@@ -201,29 +263,63 @@ export function terms(
           : v.kind === "dish"
             ? w("Free dish", "Plat offert", "طبق مجاني")
             : w("Any one dish", "Un plat au choix", "طبق من اختيارك")
-  return [
-    v.labels?.[l],
-    v.labels?.description?.[l] !== v.labels?.[l] && v.labels?.description?.[l],
-    [value, target].filter(Boolean).join(" · "),
-    Number(v.minimum) > 0 &&
-      w("Minimum", "Minimum", "الحد الأدنى") + " " + money(v.minimum),
-    v.maximum && w("Limit", "Plafond", "السقف") + " " + money(v.maximum),
-    dish &&
-      (v.extras
+  const label = v.labels?.[l]
+  const description =
+    v.labels?.description?.[l] !== label
+      ? v.labels?.description?.[l]
+      : undefined
+  const conditions: { label: string; amount?: string }[] = []
+  if (Number(v.minimum) > 0)
+    conditions.push({
+      label: w("Minimum", "Minimum", "الحد الأدنى"),
+      amount: money(v.minimum),
+    })
+  if (v.maximum)
+    conditions.push({
+      label: w("Limit", "Plafond", "السقف"),
+      amount: money(v.maximum),
+    })
+  if (dish)
+    conditions.push({
+      label: v.extras
         ? w("Extras included", "Suppléments inclus", "الإضافات مشمولة")
         : w(
             "Extras charged separately",
             "Suppléments payants",
             "الإضافات بمقابل"
-          )),
-    from && until
-      ? date(from) === date(until - 1)
-        ? date(from)
-        : date(from) + " – " + date(until - 1)
-      : w("Validity in days", "Validité en jours", "الصلاحية بالأيام") +
-        " · " +
-        v.days,
+          ),
+    })
+  const issued = from != null && until != null
+  const validity = issued
+    ? date(from) === date(until - 1)
+      ? date(from)
+      : date(from) + " – " + date(until - 1)
+    : w("Validity in days", "Validité en jours", "الصلاحية بالأيام") +
+      " · " +
+      v.days
+  const text = [
+    label,
+    description,
+    [value, target].filter(Boolean).join(" · "),
+    ...conditions.map(({ label, amount }) =>
+      amount ? label + " " + amount : label
+    ),
+    validity,
   ]
     .filter(Boolean)
     .join("\n")
+  return {
+    label,
+    description,
+    value,
+    target,
+    conditions,
+    validity,
+    issued,
+    text,
+    dish,
+  }
+}
+export function terms(...args: Parameters<typeof rewardDetails>) {
+  return rewardDetails(...args).text
 }

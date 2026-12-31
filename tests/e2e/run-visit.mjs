@@ -342,7 +342,9 @@ try {
   const url = await seed()
   if (process.argv.includes("--club")) {
     assert.ok(!capacity)
-    const { clubFixture } = await import("./club.mjs")
+    const { clubFixture } = process.argv.includes("--campaign-recovery")
+      ? await import("./campaign-recovery.mjs")
+      : await import("./club.mjs")
     club = await clubFixture(key)
     if(process.argv.includes("--campaigns")){
       const {campaignStorage}=await import("./campaigns.mjs")
@@ -362,7 +364,7 @@ try {
     const { associationFixture } = await import("./visit-member.mjs")
     association = await associationFixture(pool,mode,key)
     if(process.argv.includes("--campaign-issued")){
-      assert.ok(process.argv.includes("--admin-issued") && process.argv.includes("--voucher"))
+      assert.ok(process.argv.includes("--admin-issued") && (process.argv.includes("--voucher") || process.argv.includes("--library")))
       const {cronKey}=await import("./campaigns.mjs")
       association.env.CRON_SECRET=key()
       cronKey(association.env.CRON_SECRET)

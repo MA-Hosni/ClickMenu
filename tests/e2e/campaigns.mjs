@@ -42,15 +42,37 @@ export function cronKey(k, port) {
   capturePort = port
   secret = k
 }
+async function pickReward(p, name) {
+  await p
+    .getByRole("button", { name: /^(Choose|Change) reward$/ })
+    .first()
+    .click()
+  const dialog = p.getByRole("dialog")
+  await dialog.getByRole("textbox").fill(name)
+  await dialog.getByRole("button", { name: new RegExp(name) }).click()
+  await expect(dialog).toHaveCount(0)
+}
+async function review(p) {
+  await p
+    .getByRole("button", { name: /Review and send/ })
+    .first()
+    .click()
+}
+async function publish(p) {
+  await p
+    .getByRole("button", { name: /^Review (queue request|schedule)$/ })
+    .last()
+    .click()
+  await p.getByRole("button", { name: "Confirm", exact: true }).click()
+}
 export async function publishVoucher(p, base, pool) {
   const click = (name) =>
     p.getByRole("button", { name, exact: true }).first().click()
   await click("Campaigns")
   await click("Create campaign")
   await p.locator('[name="name"]').fill("Holiday lunch")
-  await p
-    .getByRole("combobox", { name: "Attach reward" })
-    .selectOption({ label: "House voucher · Voucher (TND)" })
+  await click("Continue")
+  await pickReward(p, "House voucher")
   for (const [k, title] of [
     ["EN", "Holiday lunch"],
     ["FR", "Déjeuner de fête"],
@@ -63,7 +85,8 @@ export async function publishVoucher(p, base, pool) {
   await click("Save draft")
   await expect(p.getByText("Draft saved")).toBeVisible()
   await expect(p.getByText(/Estimated audience/).first()).toBeVisible()
-  await click("Send now")
+  await review(p)
+  await publish(p)
   await expect(p.getByText(/Ready for processing/)).toBeVisible()
   const res = await fetch(base + "/api/maintenance/communications", {
     headers: { authorization: "Bearer " + secret },
@@ -96,18 +119,124 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   })
   const worker = base + "/api/maintenance/communications"
   assert.equal((await fetch(worker)).status, 404)
+  const entry = base + "/admin/club?section=campaigns"
+  await p.goto(entry + "&campaignView=activity")
+  await shown(/Club notifications and campaigns only/)
+  await p.goto(entry + "&campaignView=create")
+  await expect(input("name")).toHaveValue("")
+  await expect(p).toHaveURL(entry)
+  await click("Back to campaigns")
   await click("Campaigns")
   await shown(/Your first campaign/)
   await shot("02-empty")
   await click("Create campaign")
   await input("name").fill("Winter lunch")
   await shot("03-create")
+  const lose = async (action) => {
+    const original = []
+    const lifecycle = ["pause", "resume", "cancel"].includes(action)
+    const release = Promise.withResolvers()
+    const snapshot = () =>
+      pool
+        .query(
+          "select revision,state,(select count(*) from mail_jobs where campaign=c.id) jobs,(select count(*) from issued_rewards where source=c.id and origin='campaign') grants from campaigns c where id=$1",
+          [JSON.parse(original[0][1]).id]
+        )
+        .then((r) => r.rows)
+    const intercept = async (route) => {
+      const req = route.request()
+      if (
+        req.headers()["content-type"] !== "application/json" ||
+        req.postDataJSON().action !== action
+      )
+        return route.fallback()
+      original.push([req.headers()["idempotency-key"], req.postData()])
+      if (original.length === 1) {
+        const response = await route.fetch()
+        assert.equal(response.status(), 200)
+        return route.abort()
+      }
+      if (lifecycle) {
+        if (action === "pause" && original.length === 2)
+          return route.fulfill({ status: 503 })
+        await release.promise
+      }
+      return route.fallback()
+    }
+    await p.route("**/api/admin/club/campaigns", intercept)
+    return async () => {
+      await shown("Retry original request")
+      const before = lifecycle && (await snapshot())
+      const translate = async (lang) => {
+        const read = p.waitForResponse(
+          (r) =>
+            r.url() === base + "/api/admin/club/campaigns" &&
+            r.request().postDataJSON().action === "list"
+        )
+        await p.locator("header select").selectOption(lang)
+        assert.equal((await read).status(), 200)
+      }
+      if (lifecycle) {
+        for (const lang of action === "pause"
+          ? ["fr"]
+          : action === "resume"
+            ? ["fr", "ar"]
+            : ["fr", "ar", "en"])
+          await translate(lang)
+        const retry = button(
+          action === "pause"
+            ? "Réessayer la demande initiale"
+            : action === "resume"
+              ? "إعادة إرسال الطلب الأصلي"
+              : "Retry original request"
+        )
+        await expect(p.locator("article button").first()).toBeDisabled()
+        await shot("lost-" + action)
+        if (action === "pause") {
+          await retry.click()
+          await expect.poll(() => original.length).toBe(2)
+          await expect(retry).toBeEnabled()
+        }
+        try {
+          await retry.dblclick()
+          await expect(retry).toBeDisabled()
+        } finally {
+          release.resolve()
+        }
+        await expect(retry).toHaveCount(0)
+        assert.deepEqual(await snapshot(), before)
+        if (action !== "cancel") await translate("en")
+      } else {
+        await click("Retry original request")
+        await expect(button("Retry original request")).toHaveCount(0)
+      }
+      assert.equal(original.length, action === "pause" ? 3 : 2)
+      for (const request of original) assert.deepEqual(request, original[0])
+      await p.unroute("**/api/admin/club/campaigns", intercept)
+    }
+  }
+  const saveAgain = await lose("save")
+  await click("Customers")
+  await expect(p.getByRole("dialog")).toBeVisible()
+  await p.keyboard.press("Escape")
+  await expect(input("name")).toHaveValue("Winter lunch")
+  await click("Save draft")
+  await saveAgain()
+  await shown("Draft saved")
+  await click("Back to campaigns")
+  await click("Edit draft")
+  await expect(input("name")).toHaveValue("Winter lunch")
 
+  await click("Continue")
+  await click("Continue")
   await p.getByLabel("Test email address").fill("staff@example.org")
   await click("Send test")
   await shown(/Check the audience/)
   await shot("40-validation")
-  const segment = p.getByRole("combobox", { name: "Audience", exact: true })
+  await p
+    .getByRole("button", { name: /Audience/ })
+    .first()
+    .click()
   for (const k of [
     "all",
     "inactive",
@@ -119,13 +248,12 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
     "new",
   ]) {
     console.log("segment", k)
-    await segment.selectOption(k, { timeout: 6000 })
+    await p.locator(`[data-segment="${k}"]`).click({ timeout: 6000 })
     await shown(/Estimated audience/)
     await shot("06-" + k)
   }
-  await p
-    .getByRole("combobox", { name: "Attach reward" })
-    .selectOption({ label: "Olive fixed · Voucher (TND)" })
+  await click("Continue")
+  await pickReward(p, "Olive fixed")
   const image = await sharp(
     Buffer.from(
       '<svg width="960" height="280" xmlns="http://www.w3.org/2000/svg"><rect width="960" height="280" fill="#214b38"/><circle cx="730" cy="130" r="115" fill="#ffebba"/><circle cx="730" cy="130" r="89" fill="#c55a33"/><path d="M685 126 Q700 20 795 120 Q710 181 685 126" fill="#426b45"/><text x="65" y="163" font-size="73" font-family="Georgia" fill="#fff4cf">Bon appétit</text></svg>'
@@ -173,6 +301,7 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
         await p.locator("iframe[title='Preview email']").getAttribute("srcdoc")
       )
   }
+  await click("Continue")
   await click("Mobile")
   for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
     await p.setViewportSize({ width, height: 820 })
@@ -213,8 +342,22 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   await shown("Draft saved")
   await p.getByLabel("Test email address").fill("staff@example.org")
   await click("Send test")
+  await shot("16-confirm")
+  await click("Confirm")
   await shown("Accepted by provider")
   await shot("16-test")
+  await lose("test")
+  await click("Send test")
+  await click("Confirm")
+  await shown(/Test outcome unknown/)
+  await expect(button("Retry original request")).toHaveCount(0)
+  await expect(button("Send test")).toBeDisabled()
+  await p.reload()
+  await shown(/Test outcome unknown/)
+  await expect(button("Create campaign")).toBeDisabled()
+  await click("I’ve checked")
+  await click("Edit draft")
+  await expect(input("name")).toHaveValue("Winter lunch")
   const peer = await open()
   await button("Campaigns", peer).click()
   await button("Edit draft", peer).click()
@@ -242,9 +385,17 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
     await conflictVideo.saveAs(dir + "/35-conflict.webm")
     await conflictVideo.delete()
   }
+  await click("Continue")
   await preview()
-  await p.locator("input[type=datetime-local]").fill("2035-05-01T13:00")
+  await review(p)
   await click("Schedule")
+  await p.locator("input[type=datetime-local]").fill("2020-05-01T13:00")
+  await shown(/Choose a future local time/)
+  await p.locator("input[type=datetime-local]").fill("2035-05-01T13:00")
+  await shot("18-time")
+  const recoverSchedule = await lose("publish")
+  await publish(p)
+  await recoverSchedule()
   await shown("Scheduled")
   await shot("18-scheduled")
   const invoke = async () => {
@@ -256,7 +407,9 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   await invoke()
   const lock = await pool.connect()
   try {
-    await pool.query("update rate_limits set count=1 where key='club:birthday:page'")
+    await pool.query(
+      "update rate_limits set count=1 where key='club:birthday:page'"
+    )
     await lock.query("begin")
     await lock.query("select id from members order by id limit 1 for update")
     await invoke()
@@ -269,7 +422,13 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
       .rowCount,
     0
   )
-  await click("Cancel campaign")
+  await p.locator("article summary").first().click()
+  {
+    const retry = await lose("cancel")
+    await click("Cancel campaign")
+    await click("Confirm")
+    await retry()
+  }
   await expect(
     p.getByRole("heading", { name: /Winter lunch · Canceled/ })
   ).toBeVisible()
@@ -290,13 +449,17 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
     }
     return route.continue()
   })
+  await p.locator("article summary").first().click()
   await click("Duplicate")
   await input("name").fill("Club lunch")
   await click("Save draft")
   await shown("Draft saved")
+  await click("Continue")
   await preview()
-  await click("Send now")
+  await review(p)
+  await publish(p)
   await expect(button("Retry original request")).toBeVisible()
+  await shot("32-recovery")
   await click("Customers")
   await expect(button("Campaigns")).toHaveAttribute("aria-current", "page")
   await click("Retry original request")
@@ -304,10 +467,23 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   assert.equal(publications.length, 2)
   assert.deepEqual(publications[0], publications[1])
   await shot("01-directory")
-  await click("Pause")
+  await p.locator("article summary").first().click()
+  {
+    const retry = await lose("pause")
+    await click("Pause")
+    await click("Confirm")
+    await retry()
+  }
   await shown(/Club lunch · Paused/)
+  await shot("25-paused")
   await invoke()
-  await click("Resume")
+  await p.locator("article summary").first().click()
+  {
+    const retry = await lose("resume")
+    await click("Resume")
+    await click("Confirm")
+    await retry()
+  }
   await shown("Ready for processing")
   const reply = await fetch(worker, {
     headers: { authorization: "Bearer " + secret },
@@ -324,23 +500,40 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
     ).rowCount,
     1
   )
+  await click("View results")
+  await preview()
   await shot("21-results")
+  await click("Back to campaigns")
+  await click("Email activity")
+  await p
+    .locator("details summary")
+    .filter({ hasText: "Club lunch" })
+    .first()
+    .click()
+  await shown(/Attempts/)
+  await shot("28-activity")
+  await p.locator("select[name=status]").selectOption("uncertain")
+  await click("Refresh")
+  await shown("No matching emails")
+  await click("Clear filters")
+  await shown(/Club lunch/)
+  await click("Back to campaigns")
+  await input("q").fill("no-match")
+  await click("Refresh")
+  await shown("No matching campaigns")
+  await click("Clear filters")
   for (const kind of ["dish", "category", "choice", "percent"]) {
+    await p.locator("article summary").first().click()
     await click("Duplicate")
     await input("name").fill("Olive • " + kind)
-    const select = p.getByRole("combobox", { name: "Attach reward" })
-    await select.selectOption({
-      value: await select
-        .locator("option")
-        .filter({ hasText: "Olive " + kind })
-        .first()
-        .getAttribute("value"),
-    })
+    await click("Continue")
+    await pickReward(p, "Olive " + kind)
     await preview()
     await shot("15-" + kind)
     await click("Save draft")
     await shown("Draft saved")
-    await click("Send now")
+    await review(p)
+    await publish(p)
     await shown("Ready for processing")
     if (kind === "dish") nextReply(capturePort, 450)
     await invoke()
@@ -382,13 +575,22 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   await click("Campaigns")
   await click("Create campaign")
   await input("name").fill("Winter gathering")
+  await click("Continue")
+  await p.getByText("Write your own or choose a starter").click()
+  await shot("07-starters")
   await click("Use holiday invitation")
+  await click("Lunch this weekend?")
+  await p.keyboard.press("Escape")
+  await expect(input("subject")).toHaveValue("A holiday invitation")
   await preview()
   await click("Save draft")
   await shown("Draft saved")
+  await review(p)
   await shot("17-review")
-  await expect(p.getByText(/25 attempts.*24 hours after the first slot is reserved/)).toBeVisible()
-  await click("Send now")
+  await expect(
+    p.getByText(/25 attempts.*24 hours after the first slot is reserved/)
+  ).toBeVisible()
+  await publish(p)
   await shown("Ready for processing")
   await pool.query(
     "update rate_limits set count=24 where key like 'club:notifications:%:bulk'"
@@ -397,7 +599,13 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   await click("Refresh")
   await shown(/Daily sending allowance/)
   await shot("22-capacity")
-  await click("Cancel campaign")
+  await p.locator("article summary").first().click()
+  {
+    const retry = await lose("cancel")
+    await click("Cancel campaign")
+    await click("Confirm")
+    await retry()
+  }
   await shown(/Winter gathering · Canceled/)
   await pool.query(`insert into members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
   values('birthday-sample',1,'birthday@example.org','birthday@example.org','Camille','123',
@@ -421,6 +629,38 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   await click("Email history")
   await shown(/Birthday · Accepted/)
   await shot("30-birthday-history")
+  // The initial transport fails before delivery. Only the exact retry gets
+  // the simulated authoritative refusal or session expiry.
+  for (const status of [409, 401]) {
+    await click("Campaigns")
+    await click("Create campaign")
+    await input("name").fill("Interrupted save")
+    const attempts = []
+    const intercept = async (route) => {
+      const request = route.request()
+      if (request.postDataJSON().action !== "save") return route.fallback()
+      attempts.push([request.postData(), request.headers()["idempotency-key"]])
+      return attempts.length === 1 ? route.abort() : route.fulfill({ status })
+    }
+    await p.route("**/api/admin/club/campaigns", intercept)
+    await click("Save draft")
+    await click("Retry original request")
+    await shown(status === 401 ? /Session expired/ : /Club changed/)
+    await expect(button("Retry original request")).toHaveCount(0)
+    assert.equal(attempts.length, 2)
+    assert.deepEqual(attempts[0], attempts[1])
+    await p.unroute("**/api/admin/club/campaigns", intercept)
+    await p.goto(entry)
+    if (status === 401) {
+      await shown(/A previous change was interrupted/)
+      await expect(button("Create campaign")).toBeDisabled()
+      await expect(button("Retry original request")).toHaveCount(0)
+      await shot("marker-only")
+      await click("I’ve checked")
+    }
+    await expect(button("Create campaign")).toBeEnabled()
+    await click("Customers")
+  }
   const second = await open(390)
   await second.locator("header select").selectOption("ar")
   await button("الحملات", second).click()

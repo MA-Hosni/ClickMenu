@@ -1,4 +1,20 @@
-# Start here | ClickMenu UX-03C2
+# Start here | ClickMenu UX-03C3
+
+## Stage 3 | Final corrections
+
+Continue draft PR #115 from `a58a32641beed6f671915b685ca5b6b1f8c90c70`. The owner approved the Stage 2 email design. Preserve it. See [test warnings and filters](UX-03C3.md) and [corrective checks](TEST_MATRIX.md#stage-3-corrective-checks). The two latest findings concern live test warnings and unsubmitted form values. After the single publication snapshot, await explicit owner continuation for remote validation. Only the owner may request another review or merge. GitLab remains suspended. No production activation or UX-03D work.
+
+## Stage 2 | Corrective review
+
+PR #115 continues from `378a10c6f14c75bd319e3f3602f2c981f17ab437`. See [recovery and email design](UX-03C3.md) and [verification](TEST_MATRIX.md#stage-2-corrective-checks). Both review findings have local reproductions. Review the separate corrective package, especially mixed-direction rewards, image blocking and the difference between a sample duration and an issued grant. Keep the draft open for the owner's email review. After publication take one immediate GitHub snapshot, then await explicit owner continuation. Real inbox acceptance, production authorization and UX-03D remain open. GitLab stays suspended.
+
+## Campaigns and communications | Stage 1
+
+Base `582ee3918308ac32683bf04a568751fc25df0352` on GitHub main after #114. See the [owner walkthrough](UX-03C3.md) and [local checks](TEST_MATRIX.md#ux-03c3). The visual archive and isolated preview are local only. The preview has no maintenance scheduler. No new migrations, dependencies or production configuration. GitLab remains suspended.
+
+Keep the GitHub review in draft. After the single publication snapshot, await explicit continuation for remote checks and owner visual feedback. Only the owner may merge. D8 activation, physical devices, external deliverability and UX-03D are outstanding.
+
+# ClickMenu UX-03C2
 
 ## Stage 3 | Skip navigation
 
