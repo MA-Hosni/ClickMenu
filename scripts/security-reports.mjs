@@ -126,7 +126,12 @@ export function verify(read, log = console.log) {
         )
           throw new Error()
       }
-      const messages = report.scan.messages ?? []
+      const { messages = [] } = report.scan
+      if (
+        !Array.isArray(messages) ||
+        messages.some((m) => !nonblank(m?.level) || !nonblank(m?.value))
+      )
+        throw new Error()
       const warnings = messages.filter((m) => /warn|error/i.test(m.level))
       const timeouts = messages.filter((m) =>
         /timeout|timed out/i.test(m.value)

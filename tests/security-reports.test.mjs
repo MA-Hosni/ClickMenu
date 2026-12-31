@@ -261,6 +261,20 @@ test("required files, optional reports, duplicate analyzers and safe error outpu
   assert.equal(run()[0], true)
   assert.match(run()[1], /warnings 1.*timeouts 1/)
   assert.doesNotMatch(run()[1], /private fixture/)
+  for (const messages of [
+    null,
+    [{}],
+    [{ level: "warn", value: ["private fixture"] }],
+    [{ level: false, value: "private fixture" }],
+  ]) {
+    files.set(
+      optional,
+      JSON.stringify({ ...advanced, scan: { ...advanced.scan, messages } })
+    )
+    const [passed, output] = run()
+    assert.equal(passed, false)
+    assert.doesNotMatch(output, /private fixture/)
+  }
   for (const invalid of [
     "private fixture",
     JSON.stringify({ ...advanced, vulnerabilities: [{ severity: "Medium" }] }),
