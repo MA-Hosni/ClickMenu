@@ -17,6 +17,17 @@ export function parseMajorUnits(
   return result <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(result) : null;
 }
 
+function createFormatters(locale: string) {
+  return {
+    whole: new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }),
+    decimal: new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === "decimal")?.value ?? ".",
+    fraction: new Intl.NumberFormat(locale, { useGrouping: false, minimumIntegerDigits: 3 }),
+  };
+}
+
+// Reuse the three locale configurations across rows. Never cache customer values.
+const formatters = new Map<string, ReturnType<typeof createFormatters>>();
+
 export function formatMinorUnits(
   amount: number,
   language: Language = "en",
@@ -27,19 +38,14 @@ export function formatMinorUnits(
   const absoluteAmount = Math.abs(amount);
   const whole = Math.trunc(absoluteAmount / scale);
   const remainder = absoluteAmount % scale;
-  const formatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
-  const wholeText = `${amount < 0 ? "-" : ""}${formatter.format(whole)}`;
+  let format = formatters.get(locale);
+  if (!format) {
+    format = createFormatters(locale);
+    formatters.set(locale, format);
+  }
+  const wholeText = `${amount < 0 ? "-" : ""}${format.whole.format(whole)}`;
   if (!remainder) return wholeText;
-  const fractionDigits = 3;
-  const decimal = new Intl.NumberFormat(locale)
-    .formatToParts(1.1)
-    .find((part) => part.type === "decimal")?.value ?? ".";
-  const fraction = new Intl.NumberFormat(locale, {
-    useGrouping: false,
-    minimumIntegerDigits: fractionDigits,
-  }).format(remainder);
-  const number = `${wholeText}${decimal}${fraction}`;
-  return number;
+  return `${wholeText}${format.decimal}${format.fraction.format(remainder)}`;
 }
 
 /** Formats integer millimes using the established localized digits and TND suffix. */
