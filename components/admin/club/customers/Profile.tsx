@@ -25,7 +25,8 @@ export function Profile({
   query,
   go,
   back,
-}: View & { back: () => void }) {
+  returnToRewards,
+}: View & { back: () => void; returnToRewards: () => void }) {
   const { w, l, tier, date, money, saved } = useDisplay(data),
     t = customerText(l)
   const p = data.people[0],
@@ -380,13 +381,19 @@ export function Profile({
       )}
       {query.section === "visits" && d && (
         <div className={s.list}>
-          {!Number(query.page) && !d.visits.length && <p>{w("empty")}</p>}
+          {query.redemption && (
+            <Button variant="outline" onClick={returnToRewards}>
+              {t("returnRewards")}
+            </Button>
+          )}
+          {!Number(query.page) && !d.visits.length && <p role="status">{query.redemption ? t("missingVisit") : w("empty")}</p>}
           {d.visits.slice(0, 20).map((v) => (
-            <details key={v.visit_id}>
-              <summary>
+            <details key={v.visit_id} open={query.redemption ? true : undefined}>
+              <summary data-matched-visit={query.redemption ? "" : undefined}>
                 <div className={s.entry}>
                   <div>
-                    <bdi>{date(v.created_at, v.zone)}</bdi>
+                    <bdi>{date(v.created_at, v.zone)}</bdi>{" "}
+                    <bdi dir="ltr">#{v.visit_id.slice(0, 8)}</bdi>
                     <small>
                       {v.items
                         .slice(0, 2)

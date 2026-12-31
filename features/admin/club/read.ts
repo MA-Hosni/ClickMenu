@@ -181,13 +181,12 @@ async function history(tx: Tx, who: string | null, state: string, offset: number
   const day=input.day?civil(input.day):null
   const now = Date.now()
   return (
-    await tx.execute<Grant>(sql`select * from (select a.id,
- (select max(e.created_at)::text from reward_events e where e.award=a.id and e.action='redeem') redeemed,
+    await tx.execute<Grant>(sql`select page.*,consumed.visit,consumed.redeemed from (
+ select * from (select a.id,
  (select s.threshold from points_unlocks u join points_steps s using(program,milestone) where u.award=a.id) milestone,
  exists(select from reward_events e where e.award=a.id and e.action='restore') restored,
  exists(select from issued_rewards z where z.member_id=a.member_id and z.origin='manual' and z.source='replacement:'||a.id) replaced,a.zone,
  (x.retired and a.origin<>'stamp' and a.starts<=${now} and a.expires_at>${now} and live_award(a.id)='available' and h.award is null) replaceable,x.name target_name,coalesce(a.starts,a.created_at) starts,m.full_name,a.origin,a.created_at,a.expires_at,v.labels,v.kind,v.value,v.extras,v.minimum,v.maximum,
- coalesce(h.visit_id,(select e.visit_id from reward_events e where e.award=a.id order by e.created_at desc,e.id limit 1),a.visit_id) visit,
  ${awardState(now)} state
  from issued_rewards a join members m on m.id=a.member_id join reward_versions v on v.id=a.reward
  left join reward_targets x on x.reward=v.id left join reward_holds h on h.award=a.id and (h.visit_id is not null or h.lease_end>${now})
@@ -197,10 +196,19 @@ async function history(tx: Tx, who: string | null, state: string, offset: number
  and (${q}='' or strpos(lower(m.full_name),lower(${q}))>0)
  and (${day}::date is null or (to_timestamp(a.created_at/1000.0) at time zone ${zone})::date=${day}::date)
  ) grants where (${state}='' or state=${state} or (${state}='restored' and restored))
- order by created_at desc,id limit 21 offset ${offset}`)
+ order by created_at desc,id limit 21 offset ${offset}) page
+ left join lateral (
+   select min(e.visit_id) visit,min(e.created_at)::text redeemed
+   from reward_events e join visit_settlements s on s.visit_id=e.visit_id and s.award=e.award
+   join issued_rewards a on a.id=s.award and a.member_id=s.member_id
+   where page.state='spent' and e.award=page.id and e.action='redeem' and s.kind<>'rejected'
+     and not exists(select from payment_reversals r where r.payment_id=s.payment_id)
+   having count(*)=1
+ ) consumed on true order by page.created_at desc,page.id`)
   ).rows
 }
-async function profile(tx: Tx, who: string, offset: number, section: string, today: string) {
+type Redemption = { visit: string; award: string }
+async function profile(tx: Tx, who: string, offset: number, section: string, today: string, match?: Redemption) {
   // Same civil anniversary rule as prepare_birthday, including February 29.
   const {
     rows: [birthday],
@@ -267,7 +275,11 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
           await tx.execute<Purchase>(sql`select s.visit_id,s.created_at,s.zone,s.kind,s.gross,s.discount,s.net,s.unresolved,s.tender,(s.tender-coalesce(r.amount_millimes,0))::text collected,coalesce(r.amount_millimes,0) reversed,t.bps,v.labels,v.kind "rewardKind",
  coalesce((select jsonb_agg(jsonb_build_object('name',i.product_name_snapshot,'quantity',l.quantity,'net',l.net::text,'discount',l.discount::text,'options',i.option_snapshots) order by l.line_id) from settlement_lines l join dine_in_order_items i on i.id=l.line_id where l.visit_id=s.visit_id),'[]') items
  from visit_settlements s left join tier_versions t on t.id=coalesce(s.rate_source,s.tier) left join payment_reversals r on r.payment_id=s.payment_id left join issued_rewards a on a.id=s.award left join reward_versions v on v.id=a.reward
- where s.member_id=${who} and s.kind<>'rejected' order by s.created_at desc,s.visit_id limit 21 offset ${offset}`)
+ where s.member_id=${who} and s.kind<>'rejected'
+ ${match ? sql`and s.visit_id=${match.visit} and s.award=${match.award} and a.member_id=s.member_id
+   and r.payment_id is null and live_award(a.id)='spent'
+   and exists(select from reward_events e where e.award=s.award and e.visit_id=s.visit_id and e.action='redeem')` : sql``}
+ order by s.created_at desc,s.visit_id limit ${match ? 1 : 21} offset ${offset}`)
         ).rows
       : []
   const summary=section==="summary"?await customerSummary(tx,who):null
@@ -380,7 +392,10 @@ export function readClub(cookie: string | null, b: Input) {
         ? await customers(tx, who ? {} : b, who, config.zone)
         : { people: [], next: null }
     if (who && !people.length) invalid()
-    const detail = who ? await profile(tx, who, offset, section, config.today) : null
+    const match = b.redemption !== undefined || b.visit !== undefined
+      ? { visit: field(b.visit), award: field(b.redemption) } : undefined
+    if (match && (section !== "visits" || !who || offset)) invalid()
+    const detail = who ? await profile(tx, who, offset, section, config.today, match) : null
     const grants =
       section === "summary" && who
         ? await history(tx, who, "available", 0)

@@ -1,11 +1,13 @@
 "use client"
 import { Award, Gift, LayoutDashboard, Megaphone, Settings2, Users } from "lucide-react"
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { validateProgram } from "@/features/loyalty/program"
 import { useAdmin } from "@/features/admin/AdminProvider"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
 import { createDineInIdempotencyKey } from "@/features/storefront/dine-in-order"
 import { clubBodyLimit } from "@/features/admin/club/terms"
+import { leavesEditor } from "@/features/admin/club/navigation"
 import type { ClubData } from "@/features/admin/club/read"
 import type { Query } from "./view"
 import { Button } from "@/components/ui/button"
@@ -54,6 +56,7 @@ function programKey(){
 }
 function recordSection(section: Area, index: number,program:unknown) {
   const url = new URL(window.location.href)
+  url.hash = ""
   url.searchParams.set("section", section)
   if(section==="loyalty")url.searchParams.set("program",String(program??"stamps"))
   else url.searchParams.delete("program")
@@ -64,11 +67,13 @@ export default function Workspace() {
   return user && !loading ? <ClubAdmin /> : null
 }
 function ClubAdmin() {
+  const router = useRouter()
   const { uiLanguage, t, saved, reload, dirty: catalogDirty } = useAdmin()
   const w = useMemo(() => dictionary(uiLanguage), [uiLanguage])
   const [searchDraft, setSearchDraft] = useState("")
   const directory = useRef<Query>({ section: "customers" })
   const profiles = useRef(new Map<number, Query>())
+  const returnAward = useRef<string | undefined>(undefined)
   const [returnTo,setReturnTo] = useState<{id:string;scroll:number}>()
   const request = useRef<AbortController|null>(null)
   const [query, setQuery] = useState<Query>(() => ({ section: currentSection(),program:programKey() }))
@@ -109,13 +114,13 @@ function ClubAdmin() {
     }
     // Only public section names enter history. Member details and search stay in memory.
     const target = q.member ? "customers" : areas.find((k) => k === q.section)
-    if (!restoring && target && (target !== selected || (!!q.member !== !!query.member) || (target==="loyalty" && (q.program??"stamps")!==(query.program??"stamps")))) {
+    const inspecting = q.redemption && query.section === "history"
+    if (!restoring && target && (inspecting || target !== selected || (!!q.member !== !!query.member) || (target==="loyalty" && (q.program??"stamps")!==(query.program??"stamps")))) {
       for(const key of profiles.current.keys()) if(key>position.current) profiles.current.delete(key)
       recordSection(target, position.current + 1,q.program)
       position.current += 1
     }
     if(q.member) {
-      if(!restoring) profiles.current.set(position.current,q)
       if(query.section==="customers") setReturnTo({id:q.member,scroll:window.scrollY})
     } else if(!query.member || target!=="customers") setReturnTo(undefined)
     request.current?.abort()
@@ -134,13 +139,25 @@ function ClubAdmin() {
       if (query.section !== "customers") setSearchDraft(q.q ?? "")
       directory.current = q
     } else setSearchDraft("")
-    setQuery({ ...q })
+    returnAward.current = q.section === "history" && q.member === query.member ? query.redemption : undefined
+    const nextQuery = restoring ? q : { ...q }
+    if (q.member && !restoring) profiles.current.set(position.current, nextQuery)
+    setQuery(nextQuery)
     return true
   }
   const restore = useEffectEvent(() => {
     if (location.pathname !== "/admin/club") return
     const section = currentSection()
     const destination = sectionPosition()
+    if (section === selected && query.member && destination !== position.current) {
+      // Native fragment entries don't carry Club's private profile position.
+      if (location.href.includes("#") && history.state?.clubPosition == null && destination === position.current + 1)
+        profiles.current.set(destination, query)
+      if (profiles.current.get(destination) === query) {
+        position.current = destination
+        return
+      }
+    }
     const next = section==="customers" ? profiles.current.get(destination)??directory.current : {section,program:programKey()}
     if ((section !== selected || (section==="customers" && destination!==position.current) || (section==="loyalty"&&programKey()!==(query.program??"stamps"))) && !go(next, false, true)) {
       // popstate already moved the browser. Undo that traversal without truncating Forward.
@@ -196,6 +213,16 @@ function ClubAdmin() {
   useEffect(()=>{
     if(!data) return
     if(query.member){
+      const target = query.redemption
+        ? document.querySelector<HTMLElement>("[data-matched-visit]")
+        : returnAward.current
+          ? document.querySelector<HTMLElement>(`[data-redemption="${CSS.escape(returnAward.current)}"]`)
+          : null
+      if (target) {
+        target.focus({preventScroll:true})
+        target.scrollIntoView({block:"center",behavior:"instant"})
+        return
+      }
       const heading=document.querySelector<HTMLElement>("[data-profile]")
       heading?.focus({preventScroll:true})
       heading?.closest("fieldset")?.scrollIntoView({block:"start",behavior:"instant"})
@@ -213,10 +240,26 @@ function ClubAdmin() {
       }
     }
     function click(e: MouseEvent) {
-      if (!(e.target instanceof Element) || !e.target.closest("a[href]")) return
-      if(changed&&occasion&&!pending.current&&!unconfirmed){
-        const link=e.target.closest<HTMLAnchorElement>("a[href]")
-        if(link){e.preventDefault();e.stopPropagation();setDiscard({leave:()=>{setChanged(false);setDiscard(undefined);requestAnimationFrame(()=>link.click())}});return}
+      const link = e.target instanceof Element ? e.target.closest("a[href]") : null
+      if (!(link instanceof HTMLAnchorElement)) return
+      // The active admin sidebar Link cancels its own navigation.
+      if (link.matches('#admin-nav a[aria-current="page"]')) return
+      if (!URL.canParse(link.href)) return
+      const destination = new URL(link.href)
+      if (!leavesEditor(e, destination, new URL(location.href), link.target, link.hasAttribute("download"))) return
+      if(changed && occasion && !pending.current && !unconfirmed && !unresolvedRef.current){
+        e.preventDefault()
+        e.stopPropagation()
+        setDiscard(existing => existing ?? {leave: () => {
+          if (pending.current || unresolvedRef.current) return
+          setDiscard(undefined)
+          setChanged(false)
+          dirty.current.clear()
+          if (destination.origin === location.origin && destination.pathname !== location.pathname)
+            router.push(destination.href)
+          else requestAnimationFrame(() => location.assign(destination.href))
+        }})
+        return
       }
       if (
         pending.current ||
@@ -234,7 +277,7 @@ function ClubAdmin() {
       window.removeEventListener("beforeunload", leave)
       document.removeEventListener("click", click, true)
     }
-  }, [w, unconfirmed,changed,occasion])
+  }, [w, unconfirmed,changed,occasion,router])
   async function save(input: Record<string, unknown>, summary?: string) {
     if(changed&&query.section==="rewards"&&input.action!=="birthday"){
       setDiscard({leave:()=>{setDiscard(undefined);void saveConfirmed(input,summary)}})
@@ -510,7 +553,11 @@ function ClubAdmin() {
               >
                 {directoryData && <Directory text={searchDraft} setText={setSearchDraft} waiting={!data} failed={!!message} restore={returnTo?.id} data={directoryData} {...view} />}
                 {data && <>
-                {query.member && <Profile back={()=>go(directory.current)} data={data} {...view} />}
+                {query.member && <Profile back={()=>go(directory.current)} returnToRewards={() => {
+                  let index = position.current - 1
+                  while (profiles.current.get(index)?.redemption === query.redemption && query.redemption) index--
+                  window.history.go(index - position.current)
+                }} data={data} {...view} />}
                 {query.section === "history" && (query.member ? <History data={data} {...view} /> : <Issuance data={data} {...view} />)}
                 <Editors data={data} {...view} />
                 {list && (page > 0 || list.length > 20 || data.next) && (
