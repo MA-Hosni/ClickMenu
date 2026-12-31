@@ -1,3 +1,4 @@
+import { Fragment } from "react"
 import { Mail, Plus, Gift, Send } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import type { Draft } from "@/features/communications/campaign"
@@ -114,8 +115,11 @@ export function CampaignDirectory({
         </>
       )}
       <form
-        key={JSON.stringify(filter)}
         className={c.filters}
+        onReset={() => {
+          if (filter.page || filter.q || filter.filter)
+            list({ q: "", filter: "", page: 0 })
+        }}
         onSubmit={(e) => {
           e.preventDefault()
           const f = new FormData(e.currentTarget)
@@ -126,35 +130,34 @@ export function CampaignDirectory({
           })
         }}
       >
-        <label>
-          {w("search")}
-          <input
-            name="q"
-            type="search"
-            maxLength={120}
-            defaultValue={filter.q}
-          />
-        </label>
-        <label>
-          {w("status")}
-          <select name="state" defaultValue={filter.filter}>
-            <option value="">{w("status")}</option>
-            {(["draft", "published", "paused", "canceled"] as const).map(
-              (k) => (
-                <option key={k} value={k}>
-                  {w(k)}
-                </option>
-              )
-            )}
-          </select>
-        </label>
+        <Fragment key={JSON.stringify(filter)}>
+          <label>
+            {w("search")}
+            <input
+              name="q"
+              type="search"
+              maxLength={120}
+              defaultValue={filter.q}
+            />
+          </label>
+          <label>
+            {w("status")}
+            <select name="state" defaultValue={filter.filter}>
+              <option value="">{w("status")}</option>
+              {(["draft", "published", "paused", "canceled"] as const).map(
+                (k) => (
+                  <option key={k} value={k}>
+                    {w(k)}
+                  </option>
+                )
+              )}
+            </select>
+          </label>
+        </Fragment>
         <Button variant="outline" type="submit">
           {w("refresh")}
         </Button>
-        <Button
-          variant="ghost"
-          onClick={() => list({ q: "", filter: "", page: 0 })}
-        >
+        <Button variant="ghost" type="reset">
           {a("clear")}
         </Button>
       </form>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { dictionary, type Word } from "@/features/admin/i18n/administration"
 import { campaignLabel } from "@/features/admin/i18n/campaigns"
@@ -90,8 +90,18 @@ export function EmailActivity({
       </div>
       <p>{w("scope")}</p>
       <form
-        key={JSON.stringify(filter)}
         className={c.filters}
+        onReset={() => {
+          if (
+            filter.page ||
+            filter.q ||
+            filter.campaign ||
+            filter.purpose ||
+            filter.status ||
+            filter.days
+          )
+            load(initial)
+        }}
         onSubmit={(e) => {
           e.preventDefault()
           const f = new FormData(e.currentTarget)
@@ -106,61 +116,63 @@ export function EmailActivity({
           })
         }}
       >
-        <label>
-          {w("person")}
-          <input
-            type="search"
-            maxLength={120}
-            name="q"
-            defaultValue={filter.q}
-          />
-        </label>
-        <label>
-          {a("campaign")}
-          <input
-            type="search"
-            maxLength={120}
-            name="campaign"
-            defaultValue={filter.campaign}
-          />
-        </label>
-        {(["purpose", "status"] as const).map((key) => (
-          <label key={key}>
-            {w(key === "purpose" ? "category" : "status")}
-            <select name={key} defaultValue={filter[key]}>
-              <option value="">{a("all")}</option>
-              {(key === "purpose"
-                ? ["welcome", "tier", "stamp", "gift", "birthday", "campaign"]
-                : [
-                    "queued",
-                    "sending",
-                    "sent",
-                    "failed",
-                    "uncertain",
-                    "skipped",
-                    "canceled",
-                  ]
-              ).map((k) => (
-                <option key={k} value={k}>
-                  {type(k as Word)}
+        <Fragment key={JSON.stringify(filter)}>
+          <label>
+            {w("person")}
+            <input
+              type="search"
+              maxLength={120}
+              name="q"
+              defaultValue={filter.q}
+            />
+          </label>
+          <label>
+            {a("campaign")}
+            <input
+              type="search"
+              maxLength={120}
+              name="campaign"
+              defaultValue={filter.campaign}
+            />
+          </label>
+          {(["purpose", "status"] as const).map((key) => (
+            <label key={key}>
+              {w(key === "purpose" ? "category" : "status")}
+              <select name={key} defaultValue={filter[key]}>
+                <option value="">{a("all")}</option>
+                {(key === "purpose"
+                  ? ["welcome", "tier", "stamp", "gift", "birthday", "campaign"]
+                  : [
+                      "queued",
+                      "sending",
+                      "sent",
+                      "failed",
+                      "uncertain",
+                      "skipped",
+                      "canceled",
+                    ]
+                ).map((k) => (
+                  <option key={k} value={k}>
+                    {type(k as Word)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <label>
+            {w("created")}
+            <select name="days" defaultValue={filter.days}>
+              <option value="">{w("period")}</option>
+              {[1, 7, 30].map((n) => (
+                <option key={n} value={n}>
+                  {n === 1 ? w("day") : n + " " + w("days")}
                 </option>
               ))}
             </select>
           </label>
-        ))}
-        <label>
-          {w("created")}
-          <select name="days" defaultValue={filter.days}>
-            <option value="">{w("period")}</option>
-            {[1, 7, 30].map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? w("day") : n + " " + w("days")}
-              </option>
-            ))}
-          </select>
-        </label>
+        </Fragment>
         <Button type="submit">{w("refresh")}</Button>
-        <Button variant="ghost" onClick={() => load(initial)}>
+        <Button variant="ghost" type="reset">
           {a("clear")}
         </Button>
       </form>
