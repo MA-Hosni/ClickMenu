@@ -102,7 +102,7 @@ function ClubAdmin() {
   const [changed,setChanged]=useState(false)
   const page = Number(query.page ?? 0)
   const selected = areas.find((k) => k === area) ?? "settings"
-  const occasion = query.section==="birthday"||query.section==="gift"||query.section==="rewards"
+  const occasion = query.section==="birthday"||query.section==="gift"||query.section==="rewards"||query.section==="campaigns"
   const label=occasionText(uiLanguage)
   function go(q: Query, force = false, restoring = false) {
     if (!force) {
@@ -534,7 +534,7 @@ function ClubAdmin() {
         ) : area === "campaigns" && data ? (
           <Campaigns
             data={data}
-            dirty={dirty}
+            view={{...view,data}}
             pendingRef={pending}
             unresolvedRef={unresolvedRef}
             expire={() => expire(true)}

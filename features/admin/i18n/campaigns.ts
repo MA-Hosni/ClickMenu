@@ -11,7 +11,213 @@ export const holiday = {
     ar: "شاركونا فرحة العيد على مائدتنا. نتطلّع إلى استقبالكم مع أحبائكم.",
   },
 }
+function starter(
+  en: string,
+  fr: string,
+  ar: string,
+  body: string,
+  message: string,
+  arabic: string
+) {
+  return {
+    subject: { en, fr, ar },
+    message: { en: body, fr: message, ar: arabic },
+  }
+}
+export const starters = [
+  starter(
+    "A special offer at our table",
+    "Une offre à notre table",
+    "عرض خاص على مائدتنا",
+    "Join us for a special meal. Ask our team about today’s offer.",
+    "Venez partager un bon repas. Demandez à notre équipe l’offre du jour.",
+    "شاركونا وجبة مميزة واسألوا فريقنا عن عرض اليوم."
+  ),
+  starter(
+    "Lunch this weekend?",
+    "Un déjeuner ce week-end ?",
+    "ما رأيكم بغداء نهاية الأسبوع؟",
+    "Bring a friend and linger over lunch with us this weekend.",
+    "Ce week-end, prenez le temps de déjeuner entre amis chez nous.",
+    "استمتعوا بغداء هادئ مع الأصدقاء في نهاية الأسبوع."
+  ),
+  starter(
+    "New dishes to discover",
+    "Du nouveau à la carte",
+    "أطباق جديدة على قائمتنا",
+    "Come taste the latest additions to our menu and tell us your favourite.",
+    "Goûtez nos nouveautés et dites-nous quel plat vous préférez.",
+    "تذوّقوا أطباقنا الجديدة وأخبرونا أيّها أعجبكم أكثر."
+  ),
+  holiday,
+  starter(
+    "We miss you",
+    "Vous nous manquez",
+    "اشتقنا إليكم",
+    "It’s been a while. We’d love to see you again for your favourite dish.",
+    "Cela fait longtemps ! Revenez déguster votre plat préféré chez nous.",
+    "طال الغياب! يسعدنا استقبالكم من جديد لتناول طبقكم المفضل."
+  ),
+  starter(
+    "A Club invitation",
+    "Une invitation du Club",
+    "دعوة من النادي",
+    "Thank you for being a member. Check your Club for available rewards before your next visit.",
+    "Merci de faire partie du Club. Consultez vos cadeaux disponibles avant votre prochaine visite.",
+    "شكرًا لعضويتكم. اطّلعوا على المكافآت المتاحة في النادي قبل زيارتكم القادمة."
+  ),
+]
 const labels = {
+  profile: ["View customer", "Voir le client", "عرض العميل"],
+  day: ["Last 24 hours", "Dernières 24 h", "آخر 24 ساعة"],
+  checkFirst: [
+    "A previous change was interrupted. Check the saved campaigns and results before making another change.",
+    "Une modification a été interrompue. Vérifiez les campagnes et les résultats avant de continuer.",
+    "انقطع تأكيد عملية سابقة. راجع الحملات المحفوظة والنتائج قبل إجراء تعديل آخر.",
+  ],
+  checkTest: [
+    "Test outcome unknown. Check the recipient’s inbox before sending another test.",
+    "Résultat du test inconnu. Vérifiez la boîte de réception avant un autre test.",
+    "نتيجة الاختبار غير معروفة. تحقّق من صندوق الوارد قبل إرسال اختبار آخر.",
+  ],
+  checked: ["I’ve checked", "Vérification faite", "راجعت النتيجة"],
+  confirmQueue: [
+    "Review queue request",
+    "Vérifier la mise en attente",
+    "مراجعة طلب الإرسال",
+  ],
+  confirmSchedule: [
+    "Review schedule",
+    "Vérifier la programmation",
+    "مراجعة الجدولة",
+  ],
+  savedWithoutTime: [
+    "Draft saved. The time is only kept until you leave.",
+    "Brouillon enregistré. L’heure sera perdue à la sortie.",
+    "حُفظت المسودة. لن يُحفظ الوقت بعد المغادرة.",
+  ],
+  replaceImage: ["Replace image", "Remplacer l’image", "تغيير الصورة"],
+  altHelp: [
+    "Describe the image for readers who cannot see it.",
+    "Décrivez l’image pour les personnes qui ne la voient pas.",
+    "صف الصورة لمن لا يستطيع رؤيتها.",
+  ],
+  resumeHint: [
+    "Remaining emails can be processed from their scheduled time.",
+    "Les envois restants pourront reprendre à partir de l’heure prévue.",
+    "يمكن متابعة معالجة الرسائل المتبقية من وقتها المحدد.",
+  ],
+  actions: ["Actions", "Actions", "إجراءات"],
+  noMail: ["No matching emails", "Aucun e-mail trouvé", "لا توجد رسائل مطابقة"],
+  example: [
+    "Weekend pizza offer",
+    "Offre pizza du week-end",
+    "عرض البيتزا لنهاية الأسبوع",
+  ],
+  ready: [
+    "Campaign sending available",
+    "Envoi de campagnes disponible",
+    "إرسال الحملات متاح",
+  ],
+  activity: ["Email activity", "Activité des e-mails", "نشاط البريد"],
+  scope: [
+    "Club notifications and campaigns only. Tests are sent separately. Acceptance does not confirm inbox delivery.",
+    "Notifications et campagnes du Club uniquement. Tests séparés. L’acceptation ne garantit pas la réception.",
+    "إشعارات النادي وحملاته فقط. الاختبارات منفصلة. القبول لا يضمن وصول الرسالة.",
+  ],
+  person: ["Customer name", "Nom du client", "اسم العميل"],
+  category: ["All categories", "Toutes les catégories", "كل الفئات"],
+  period: ["Any time", "Toute période", "كل الفترات"],
+  attempts: ["Attempts", "Tentatives", "المحاولات"],
+  updated: ["Last update", "Dernière mise à jour", "آخر تحديث"],
+  cost: ["Discounts used", "Remises utilisées", "الخصومات المستخدمة"],
+  content: ["Email content", "Contenu", "محتوى البريد"],
+  next: ["Continue", "Continuer", "متابعة"],
+  apply: ["Confirm", "Confirmer", "تأكيد"],
+  replace: [
+    "Replace all subjects and messages?",
+    "Remplacer les objets et messages dans les trois langues ?",
+    "استبدال العناوين والرسائل بكل اللغات؟",
+  ],
+  scratch: [
+    "Write your own or choose a starter",
+    "Écrivez ou choisissez un modèle",
+    "اكتب رسالتك أو اختر نموذجًا",
+  ],
+  internal: [
+    "Only your team sees this name.",
+    "Nom visible uniquement par votre équipe.",
+    "هذا الاسم خاص بفريقك.",
+  ],
+  fixedAt: [
+    "Recipients are fixed when you confirm, even for a later date. Check marketing permissions first.",
+    "Destinataires fixés à la confirmation, même pour un envoi différé. Vérifiez les autorisations.",
+    "تُحدّد القائمة عند التأكيد حتى عند الجدولة. تحقّق من أذونات التسويق أولًا.",
+  ],
+  plain: ["Plain text", "Texte brut", "نص عادي"],
+  badTime: [
+    "Choose a future local time that occurs exactly once.",
+    "Choisissez une heure locale future sans ambiguïté.",
+    "اختر وقتًا محليًا مستقبليًا غير مكرر.",
+  ],
+  removeGift: ["Remove reward", "Retirer le cadeau", "إزالة المكافأة"],
+  levelGone: ["Level unavailable", "Niveau indisponible", "المستوى غير متاح"],
+  allHint: [
+    "Everyone registered by confirmation.",
+    "Toutes les inscriptions à la confirmation.",
+    "كل المسجلين عند التأكيد.",
+  ],
+  newHint: [
+    "Joined within the last few days.",
+    "Inscrits durant la période indiquée.",
+    "المسجّلون خلال المدة المحددة.",
+  ],
+  tierHint: [
+    "Includes members who kept this level.",
+    "Inclut les membres ayant conservé ce niveau.",
+    "يشمل من احتفظوا بهذا المستوى.",
+  ],
+  inactiveHint: [
+    "Joined before this period with no qualifying visit since it began.",
+    "Inscrits avant cette période et sans visite admissible depuis.",
+    "سجّلوا قبل المدة دون زيارة مؤهلة خلالها.",
+  ],
+  birthdaysHint: [
+    "Count today as the first day.",
+    "Aujourd’hui compte comme premier jour.",
+    "اليوم هو اليوم الأول.",
+  ],
+  stampsHint: [
+    "Exactly this many left on an eligible card.",
+    "Nombre exact restant sur une carte admissible.",
+    "العدد المتبقي بالضبط في بطاقة مؤهلة.",
+  ],
+  spendHint: [
+    "Qualifying lifetime spend at or above this amount.",
+    "Dépenses admissibles cumulées au moins égales à ce montant.",
+    "إجمالي الإنفاق المؤهل لا يقل عن هذا المبلغ.",
+  ],
+  nearHint: [
+    "At most this much short of the next active level.",
+    "Il manque au plus ce montant pour le niveau actif suivant.",
+    "ينقصهم هذا المبلغ كحد أقصى للمستوى النشط التالي.",
+  ],
+  saveFirst: [
+    "Save a draft before publishing.",
+    "Enregistrez le brouillon avant publication.",
+    "احفظ المسودة قبل النشر.",
+  ],
+  translate: [
+    "Complete each language, including the image description if used.",
+    "Complétez chaque langue et décrivez l’image éventuelle.",
+    "أكمل كل لغة مع وصف الصورة إن وجدت.",
+  ],
+  outcome: [
+    "The provider may have accepted this email. Do not resend automatically.",
+    "Le fournisseur a pu accepter cet e-mail. Évitez tout renvoi automatique.",
+    "ربما قُبلت الرسالة. لا تُعد الإرسال تلقائيًا.",
+  ],
+
   starter: [
     "Use holiday invitation",
     "Utiliser l’invitation de fête",

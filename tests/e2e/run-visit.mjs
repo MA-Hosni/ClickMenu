@@ -362,7 +362,7 @@ try {
     const { associationFixture } = await import("./visit-member.mjs")
     association = await associationFixture(pool,mode,key)
     if(process.argv.includes("--campaign-issued")){
-      assert.ok(process.argv.includes("--admin-issued") && process.argv.includes("--voucher"))
+      assert.ok(process.argv.includes("--admin-issued") && (process.argv.includes("--voucher") || process.argv.includes("--library")))
       const {cronKey}=await import("./campaigns.mjs")
       association.env.CRON_SECRET=key()
       cronKey(association.env.CRON_SECRET)

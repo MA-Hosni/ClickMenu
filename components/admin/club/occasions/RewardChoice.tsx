@@ -115,7 +115,7 @@ export function RewardChoice({
     (o) => o.latest && !o.id.startsWith("points:")
   )
   const selected = get(value),
-    person = view.data.people[0]
+    person = view.query.section === "campaigns" ? undefined : view.data.people[0]
   const visible = all.filter(
     (o) =>
       (!type || o.kind === type) &&
@@ -159,7 +159,7 @@ export function RewardChoice({
                   <bdi>{person.full_name}</bdi> · <bdi>{person.code}</bdi>
                 </>
               ) : (
-                a("title")
+                view.query.section === "campaigns" ? w("campaigns") : a("title")
               )}
             </DialogDescription>
             <div className={s.controls}>
