@@ -1,3 +1,4 @@
+import { formatTndPrice } from "../../lib/money.ts";
 import { discoveryCatalog } from "./discovery-catalog.ts";
 import { verifyOwnerMenu } from "../e2e/owner-menu.mjs";
 import assert from "node:assert/strict";
@@ -108,17 +109,34 @@ for (const [prefix, place, unavailable, refresh] of [
   ["F", "إرسال طلب داخل المطعم", "الطلب غير متاح مؤقتًا", "تحقق من صلاحية الطلب"],
 ]) {
   test(`ordering switch preserves the cart and waits for a deliberate submission in ${prefix}`, async ({ isolated }) => {
+    // The generated checkout project has no public directory. Serve the real
+    // local fonts before navigation, as in the cross-engine workflows.
+    await publicAssets(isolated.context);
     let orderingEnabled = false;
-    await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
-      json: { state: "available", claim: "a".repeat(64), orderingEnabled },
-    }));
+    const checking = Promise.withResolvers();
+    const resume = Promise.withResolvers();
+    await isolated.context.route("**/api/dine-in/context", async route => {
+      const enabled = orderingEnabled;
+      if (enabled) {
+        checking.resolve();
+        await resume.promise;
+      }
+      await route.fulfill({ json: { state: "available", claim: "a".repeat(64), orderingEnabled: enabled } });
+    });
     const page = await newPage(isolated, prefix.repeat(43));
     await openCheckout(page, { addItem: true });
     const button = page.getByRole("button", { name: place });
     await expect(page.getByText(unavailable, { exact: false })).toBeVisible();
     await expect(button).toBeDisabled();
     orderingEnabled = true;
-    await page.getByRole("button", { name: refresh }).click();
+    try {
+      await page.getByRole("button", { name: refresh }).click();
+      await checking.promise;
+      await expect(button).toBeDisabled();
+      assert.equal(isolated.requests.length, 0);
+    } finally {
+      resume.resolve();
+    }
     await expect(button).toBeEnabled();
     assert.equal(isolated.requests.length, 0);
     await button.click();
@@ -1114,7 +1132,7 @@ for (const status of [200, 409]) {
       await page.getByRole("button", { name: "Reload saved menu" }).click();
       await expect(page.getByRole("strong").filter({ hasText: "Changed during review" })).toBeVisible();
     } else {
-      await expect(page.getByText("This saved TND revision has been marked reviewed.")).toBeVisible();
+      await expect(page.getByText("TND price check recorded.")).toBeVisible();
     }
     assert.equal(catalogReads(), initialCatalogReads);
     assert.deepEqual(requests, []);
@@ -1901,14 +1919,14 @@ test("staff quick availability sends only one dish and the saved revision", asyn
   await expect(toggle).toHaveAttribute("aria-pressed","true");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed","false");
-  await expect(page.getByText("Saved catalog revision 2 is marked reviewed.")).toBeVisible();
+  await expect(page.locator('[data-reviewed="2"]').filter({ hasText: "Saved menu prices checked." })).toBeVisible();
   await expect(page.getByText(/Review TND prices again/)).toHaveCount(0);
   await page.route("**/api/admin/catalog/review", route => route.fulfill({json:{revision:2,reviewedRevision:null,reviewedAt:null}}));
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(page.getByText("Saved catalog revision 2 has not been reviewed.")).toBeVisible();
+  await expect(page.locator('[data-unreviewed="2"]').filter({ hasText: "Check the saved menu prices." })).toBeVisible();
   await page.route("**/api/admin/catalog/review", route => route.fulfill({json:{revision:2,reviewedRevision:2,reviewedAt:1700000000000}}));
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(page.locator('main [role=status][aria-live=polite] summary')).toContainText("Saved catalog revision 2 is marked reviewed.");
+  await expect(page.locator('main [role=status][aria-live=polite] summary[data-reviewed="2"]')).toContainText("Saved menu prices checked.");
   isolated.assertIsolated();
 });
 
@@ -2092,7 +2110,7 @@ test("background review recovery clears only read errors", async ({isolated}) =>
   failed = false;
   const sync = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
   await sync();
-  await expect(page.getByText(/revision 1 has not been reviewed/)).toBeVisible();
+  await expect(page.locator('[data-unreviewed="1"]').filter({ hasText: "Check the saved menu prices." })).toBeVisible();
   await expect(loadError).toHaveCount(0);
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button",{name:"I checked every TND price"}).click();
@@ -2100,7 +2118,7 @@ test("background review recovery clears only read errors", async ({isolated}) =>
   await expect(mutation).toBeVisible();
   reviewed = true;
   await sync();
-  await expect(page.getByText(/revision 1 is marked reviewed/)).toBeVisible();
+  await expect(page.locator('[data-reviewed="1"]').filter({ hasText: "Saved menu prices checked." })).toBeVisible();
   await expect(mutation).toBeVisible();
   isolated.assertIsolated();
 });
@@ -2927,6 +2945,16 @@ test("generated and rotated QR values survive narrow layouts, copy, print and do
   await expect(code).toBeVisible();
   const originalGraphic = await code.innerHTML();
   await expect(page.getByText(url, { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
+      value: async () => { throw new Error("Clipboard denied"); },
+    });
+  });
+  const copy = page.getByRole("button", { name: "Copy link", exact: true });
+  await expect(copy).toHaveCount(1);
+  await copy.click();
+  await expect(page.getByRole("status").filter({ hasText: "Select the link" })).toBeVisible();
   for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 812 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -2961,10 +2989,23 @@ test("generated and rotated QR values survive narrow layouts, copy, print and do
   await expect(page.locator("[data-table-qr-card] [data-table-qr-code] svg")).toBeVisible();
   await page.emulateMedia({ media: "screen" });
   assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  await expect(dialog.getByText(/Select the link/)).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Copy link" })).toHaveCount(1);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", { configurable: true, value: () => new Promise((resolve) => { window.finishCopy = resolve; }) });
+  });
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", { configurable: true, value: async () => { throw new Error("Clipboard denied"); } });
+  });
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+  await page.evaluate(() => window.finishCopy());
+  await expect(dialog.getByRole("status").filter({ hasText: "Select the link" })).toBeVisible();
   await page.evaluate(() => {
     Object.defineProperty(navigator.clipboard, "writeText", { value: async value => { window.copied = value; } });
   });
   await dialog.getByRole("button", { name: "Copy link" }).first().click();
+  await expect(dialog.getByRole("status").filter({ hasText: "Link copied" })).toBeVisible();
   assert.equal(await page.evaluate(() => window.copied), rotated);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -3015,7 +3056,7 @@ test("French price review keeps its instructions and action localized on mobile"
   await page.goto("/staff/menu");
   const review = page.getByRole("region", { name: "Vérification des prix en TND" });
   await expect(review).toContainText("chaque option");
-  await expect(review).toContainText("Les prix de la version 1 doivent être vérifiés.");
+  await expect(review.locator('[data-unreviewed="1"]')).toHaveText("Vérifiez les prix de la carte enregistrée.");
   await expect(review.getByRole("button", { name: "J’ai vérifié tous les prix en TND" })).toBeVisible();
   assert.equal(await review.evaluate(el => el.scrollWidth <= el.clientWidth), true);
   isolated.assertIsolated();
@@ -3065,6 +3106,69 @@ for (const colorScheme of ["light", "dark"]) {
     })
     const faint = await input.evaluate(unpaidContrast)
     assert.ok(faint.every((ratio) => ratio < 3), "Faint border must fail on both surfaces")
+    isolated.assertIsolated()
+  })
+}
+
+for (const [language, card, label] of [
+  ["en", "Card", "Outstanding"],
+  ["fr", "Carte", "À payer"],
+  ["ar", "بطاقة", "المبلغ المستحق"],
+]) {
+  test("cashier totals scale and reflow through confirmation @workflow " + language, async ({ isolated }) => {
+    if (!process.env.CLICKMENU_WORKFLOWS) await publicAssets(isolated.context)
+    const { page, tables, state } = await workspace(isolated, language)
+    tables[0].accepted = 999999999
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto("/staff/tables")
+    await page.locator("[data-service-table]").first().press("Enter")
+    const sheet = page.locator('[data-slot="sheet-content"]')
+    const line = sheet.locator("strong[aria-live]").filter({ hasText: label })
+    const due = line.locator("bdi")
+    const payment = sheet.getByRole("button", { name: card, exact: true })
+    const dialog = page.locator('[data-slot="dialog-content"]')
+    const amount = dialog.locator("div > bdi").first()
+    const expected = formatTndPrice(tables[0].accepted, language)
+
+    async function check(value, surface, rem) {
+      await expect(value).toHaveText(expected)
+      await expect(value).toHaveCSS("font-size", rem * 16 + "px")
+      for (const [width, height] of [[320, 640], [390, 480], [320, 180]]) {
+        await page.setViewportSize({ width, height })
+        await page.evaluate(() => { document.documentElement.style.fontSize = "200%" })
+        await expect(value).toHaveCSS("font-size", rem * 32 + "px")
+        await value.scrollIntoViewIfNeeded()
+        await expect(value).toBeInViewport({ ratio: 0.99 })
+        const overflow = await surface.evaluate(el =>
+          [document.documentElement, el, ...el.querySelectorAll("*")]
+            .filter(node => node.clientWidth > 1 && node.scrollWidth > node.clientWidth + 1)
+            .map(node => node.tagName)
+        )
+        assert.deepEqual(overflow, [])
+      }
+    }
+
+    await check(due, sheet, 1.5)
+    // Traverse the scrollable bill rather than focusing an offscreen method directly.
+    for (let step = 0; step < 20 && !(await payment.evaluate(el => el === document.activeElement)); step++)
+      await page.keyboard.press("Tab")
+    await expect(payment).toBeFocused()
+    await expect(payment).toBeInViewport()
+    await page.keyboard.press("Enter")
+    await expect(dialog.getByRole("button").first()).toBeFocused()
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"))
+    await check(amount, dialog, 1.25)
+    await page.keyboard.press("Tab")
+    const confirm = dialog.getByRole("button").last()
+    await expect(confirm).toBeFocused()
+    await expect(confirm).toBeInViewport()
+    await expect(confirm).toContainText(expected)
+    await expect(confirm).toContainText(card)
+    await expect(confirm.locator("bdi.money")).toHaveCSS("font-size", "28px")
+    await page.keyboard.press("Escape")
+    await expect(payment).toBeFocused()
+    await expect(payment).toBeInViewport()
+    assert.deepEqual(state.posts, [])
     isolated.assertIsolated()
   })
 }
@@ -4496,6 +4600,30 @@ async function menuService(isolated, language = "en", width = 375, height = 820,
   return { page, server, edit, button, toggles }
 }
 
+test("UX03D cancel keeps the dish draft and deletion stays local", async ({ isolated }) => {
+  const { page, server, button, edit } = await menuService(isolated, "en", 320, 640)
+  await page.goto("/admin/menu")
+  await edit.first().click()
+  const name = page.getByLabel(/Dish name/)
+  await name.fill("Garden eggs")
+  const trigger = button("Delete dish")
+  await trigger.press("Enter")
+  const dialog = page.getByRole("dialog", { name: "Delete dish" })
+  await expect(dialog).toContainText("Garden eggs")
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await expect(name).toHaveValue("Garden eggs")
+  await trigger.click()
+  await dialog.getByRole("button", { name: "Delete dish" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText("Garden eggs")).toHaveCount(0)
+  await expect(button("Save changes")).toBeEnabled()
+  assert.equal(server.writes.length, 0)
+  isolated.assertIsolated()
+})
+
 test("E2 shared draft retains multilingual edits, raw prices, options and photos", async ({ isolated }) => {
   const { page, server, button, edit } = await menuService(isolated)
   await page.goto("/admin/menu")
@@ -4542,7 +4670,7 @@ test("E2 shared draft retains multilingual edits, raw prices, options and photos
   await expect(search).toHaveValue("Shak")
   await expect(page.getByLabel("Filter by category")).toHaveValue("group-0")
   await button("Save changes").click()
-  await expect(page.getByText(/revision 8 has not been reviewed/)).toBeVisible()
+  await expect(page.locator('[data-unreviewed="8"]').filter({ hasText: "Check the saved menu prices." })).toBeVisible()
   const saved = server.writes[0]
   assert.equal(saved.items[0].image, null)
   assert.equal(saved.items[0].price, 12345)
@@ -4568,17 +4696,17 @@ test("E2 quick vs draft commands, failed saves, conflict and review", async ({ i
   const { page, server, button, toggles, edit } = await menuService(isolated)
   await page.goto("/staff/menu")
   const toggle = toggles.first()
-  await expect(page.getByText(/revision 7 is marked/)).toBeVisible()
+  await expect(page.locator('[data-reviewed="7"]').filter({ hasText: "Saved menu prices checked." })).toBeVisible()
   await toggle.evaluate((node) => {
     node.click()
     node.click()
   })
-  await expect(page.getByText(/revision 8 is marked/)).toBeVisible()
+  await expect(page.locator('[data-reviewed="8"]').filter({ hasText: "Saved menu prices checked." })).toBeVisible()
   assert.deepEqual(server.quick, [{ product: "dish-0", available: false, expectedRevision: "7" }])
   await edit.first().click()
   await page.getByLabel(/Dish name/).fill("Eggs with peppers")
   await button("Done editing").first().click()
-  await expect(page.getByText(/revision 8 is marked/)).toHaveCount(0)
+  await expect(page.locator('[data-reviewed="8"]').filter({ hasText: "Saved menu prices checked." })).toHaveCount(0)
   await toggle.click()
   await expect(toggle).toHaveAttribute("aria-pressed", "true")
   assert.equal(server.quick.length, 1)
@@ -4595,12 +4723,12 @@ test("E2 quick vs draft commands, failed saves, conflict and review", async ({ i
     node.click()
     node.click()
   })
-  await expect(page.getByText(/revision 9 has not been reviewed/)).toBeVisible()
+  await expect(page.locator('[data-unreviewed="9"]').filter({ hasText: "Check the saved menu prices." })).toBeVisible()
   assert.equal(server.writes.length, 3)
   assert.equal(server.catalog.items[0].image.imageId, "1".repeat(32))
   page.once("dialog", (d) => d.accept())
   await button("I checked every TND price").click()
-  await expect(page.getByText(/revision 9 is marked/)).toBeVisible()
+  await expect(page.locator('[data-reviewed="9"]').filter({ hasText: "Saved menu prices checked." })).toBeVisible()
   isolated.assertIsolated()
 })
 
@@ -4621,8 +4749,13 @@ test("E2 categories deep link, keyboard order and shared draft across browser hi
   await region.getByLabel("French").fill("Saison")
   await button("Move New category up").press("Enter")
   await expect(page.locator("fieldset section strong").nth(2)).toHaveText("New category")
-  page.once("dialog", (d) => d.accept())
   await button("Delete New category").click()
+  const dialog = page.getByRole("dialog", { name: "Delete New category" })
+  await dialog.getByRole("button", { name: "Cancel" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(region.getByLabel("French")).toHaveValue("Saison")
+  await button("Delete New category").click()
+  await dialog.getByRole("button", { name: "Delete New category" }).click()
   await expect(region).toHaveCount(0)
   await page.goBack()
   await expect(page.getByText("Garden eggs")).toBeVisible()
@@ -4792,8 +4925,8 @@ test("E2 correction protects an empty category until discard or finish", async (
   await button("Done editing").first().click()
   await tabs.nth(1).click()
   await expect(remove).toBeEnabled()
-  page.once("dialog", (d) => d.accept())
   await remove.click()
+  await page.getByRole("dialog").getByRole("button", { name: "Delete Breakfast" }).click()
   await button("Save changes").click()
   await expect(button("Saved")).toBeVisible()
   assert.equal(server.writes.length, 2)
@@ -4886,7 +5019,7 @@ for (const committed of [true, false])
     await expect(check).toHaveCount(0)
     await expect(page.getByText("Availability saves immediately")).toBeVisible()
     await expect(
-      page.getByText(committed ? /revision 8 has not been reviewed/ : /revision 7 is marked/),
+      committed ? page.locator('[data-unreviewed="8"]').filter({ hasText: "Check the saved menu prices." }) : page.locator('[data-reviewed="7"]').filter({ hasText: "Saved menu prices checked." }),
     ).toBeVisible()
     await expect(page.locator("[data-product] img").first()).toHaveAttribute(
       "src",
@@ -7007,7 +7140,14 @@ test("F1 combined category, search and dietary recovery", async ({ isolated }) =
   await expect.poll(() => rail.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
   await page.getByRole("button", { name: "Vegetarian", exact: true }).click()
   await expect(items).toHaveCount(2)
-  await page.getByRole("searchbox", { name: "Search menu" }).fill("avocado")
+  const search = page.getByRole("searchbox", { name: "Search menu" })
+  await search.fill("avocado")
+  await expect(items).toHaveCount(1)
+  await page.getByRole("button", { name: "Clear search", exact: true }).press("Enter")
+  await expect(search).toBeFocused()
+  await expect(search).toHaveValue("")
+  await expect(items).toHaveCount(2)
+  await search.fill("avocado")
   await expect(items).toHaveCount(1)
   await rail.getByText("Lunch").click()
   await expect(items).toHaveCount(0)
@@ -7191,6 +7331,9 @@ for (const [lang, width, clear, more, back] of [
           await tab()
           await expect(search).toBeFocused()
           await page.keyboard.type("zzzz")
+          await tab()
+          const clearQuery = { en: "Clear search", fr: "Effacer la recherche", ar: "مسح البحث" }
+          await expect(page.getByRole("button", { name: clearQuery[lang], exact: true })).toBeFocused()
           await tab()
           await expect(diet).toBeFocused()
           await enter()

@@ -60,13 +60,6 @@ export default function AdminShell({
             realtime={realtime}
             orders={section === "orders"}
             hideRefresh={section === "history" || section === "restaurant" || section === "club"}
-            menu={
-              section === "restaurant" ||
-              section === "club" ||
-              section === "history" ||
-              section === "menu" ||
-              section === "categories"
-            }
           />
         )}
         {routeSection === "login" ? (

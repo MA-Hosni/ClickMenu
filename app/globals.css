@@ -80,6 +80,7 @@
   --color-admin-control: var(--admin-control);
   --color-admin-accent: var(--admin-accent);
   --color-admin-active: var(--admin-active);
+  --color-admin-on-error: var(--admin-on-error);
   --color-admin-error: var(--admin-error);
   --color-admin-surface: var(--admin-surface);
   --color-admin-on-accent: var(--admin-on-accent);
@@ -182,6 +183,7 @@
   --admin-accent: #3f4c2f;
   --admin-active: #edeee8;
   --admin-error: #9a302d;
+  --admin-on-error: #ffffff;
   --admin-surface: #ffffff;
   --admin-on-accent: #f8f7f2;
   --admin-on-ink: #ffffff;
@@ -273,6 +275,7 @@
   --admin-accent: #a3b77f;
   --admin-active: #262c20;
   --admin-error: #f0968a;
+  --admin-on-error: #161a13;
   --admin-surface: #1d2219;
   --admin-on-accent: #161a13;
   --admin-on-ink: #161a13;

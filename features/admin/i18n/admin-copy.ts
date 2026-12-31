@@ -325,6 +325,7 @@ const en = {
   tableQrUrlLabel: "Table QR link",
   copyQrUrl: "Copy link",
   copiedQrUrl: "Link copied",
+  copyQrFailed: "Couldn’t copy automatically. Select the link and copy it manually.",
   activateTableQrWarning: "Activating this table creates a fresh QR code. Any older printed code for it will stop working. Continue?",
   tablesLoadError: "Could not load the table list.",
   tablesLoading: "Loading tables…",
@@ -383,27 +384,27 @@ const en = {
   errorFields: "Please check the fields in your menu.",
   tndReviewTitle: "TND price review",
   tndReviewExplanation:
-    "Check every product price and every option price in the saved TND menu before confirming this revision.",
+    "Check the TND price of every dish and extra on your saved menu.",
   tndReviewLoading: "Checking the saved review status…",
-  tndReviewReviewed: (revision: number) => `Saved catalog revision ${revision} is marked reviewed.`,
-  tndReviewUnreviewed: (revision: number) => `Saved catalog revision ${revision} has not been reviewed.`,
+  tndReviewReviewed: "Saved menu prices checked.",
+  tndReviewUnreviewed: "Check the saved menu prices.",
   tndReviewUnsaved:
-    "There are unsaved catalog edits. Save them first; the new revision will need its own review.",
+    "Save your menu changes first, then check the prices again.",
   tndReviewRefreshRequired:
     "The saved catalog changed elsewhere. Reload the catalog before reviewing it.",
   tndReviewNoConversion:
-    "Prices are stored as integer millimes. This confirmation does not certify that prices are commercially correct.",
+    "ClickMenu records your review. It cannot tell whether the prices are right for your restaurant.",
   tndReviewEditInvalidates:
     "Saving the full menu clears price approval.",
   tndReviewConfirm:
-    "Confirm that you manually entered or checked every product and option price in TND for the current saved revision. This records your review; it does not verify commercial correctness.",
+    "Confirm that you manually entered or checked every product and option price in TND for the saved menu. This records your review without checking the prices automatically.",
   tndReviewButton: "I checked every TND price",
   tndReviewSaving: "Recording review…",
-  tndReviewSuccess: "This saved TND revision has been marked reviewed.",
+  tndReviewSuccess: "TND price check recorded.",
   tndReviewLoadError: "The saved price-review status could not be loaded.",
   tndReviewConflict: "The saved catalog changed. Reload and try again.",
-  tndReviewInvalidCatalog: "Correct all invalid catalog fields and prices, save the menu, then review the new revision.",
-  tndReviewFailed: "This catalog revision could not be reviewed. Reload and try again.",
+  tndReviewInvalidCatalog: "Correct all invalid catalog fields and prices, save the menu, then check the prices again.",
+  tndReviewFailed: "The saved menu prices could not be reviewed. Reload and try again.",
   catalogSetup:
     "Set up your restaurant details, categories, and menu items, then save to publish the menu.",
   // Dish list
@@ -583,7 +584,7 @@ const fr: AdminCopy = {
   tndReviewLoading: "Vérification du statut des prix…",
   tndReviewUnsaved: "Enregistrez d’abord les modifications de la carte. Les prix de la nouvelle version devront être vérifiés.",
   tndReviewRefreshRequired: "La carte a été modifiée ailleurs. Rechargez-la avant de vérifier les prix.",
-  tndReviewNoConversion: "Les prix sont enregistrés en millimes entiers. Votre validation ne garantit pas l’exactitude des tarifs.",
+  tndReviewNoConversion: "ClickMenu enregistre votre vérification. Vous restez responsable des tarifs affichés.",
   tndReviewConfirm: "Confirmez-vous avoir saisi ou vérifié manuellement tous les prix des plats et des options en TND pour cette version enregistrée ? Seule votre vérification sera enregistrée. Les tarifs ne sont pas contrôlés automatiquement.",
   tndReviewButton: "J’ai vérifié tous les prix en TND",
   tndReviewSaving: "Validation en cours…",
@@ -790,6 +791,7 @@ const fr: AdminCopy = {
   tableQrUrlLabel: "Lien QR de la table",
   copyQrUrl: "Copier le lien",
   copiedQrUrl: "Lien copié",
+  copyQrFailed: "Copie automatique impossible. Sélectionnez le lien et copiez-le manuellement.",
   activateTableQrWarning: "La réactivation crée un nouveau code QR pour cette table. Les anciens codes imprimés ne fonctionneront plus. Continuer ?",
   viewCustomerMenu: "Voir la carte client",
   demoWorkspace: "Administrateur",
@@ -941,8 +943,8 @@ const fr: AdminCopy = {
   sessionLive: "Session connectée",
   sessionPaused: "Suivi en pause",
   tndReviewConflict: "La carte enregistrée a changé. Rechargez-la et réessayez.",
-  tndReviewReviewed: (revision) => `Les prix de la version ${revision} sont validés.`,
-  tndReviewUnreviewed: (revision) => `Les prix de la version ${revision} doivent être vérifiés.`,
+  tndReviewReviewed: "Prix de la carte enregistrée vérifiés.",
+  tndReviewUnreviewed: "Vérifiez les prix de la carte enregistrée.",
   tndReviewEditInvalidates: "Enregistrer la carte complète annule la validation des prix.",
   sessionFallback: "Vérification périodique",
   sessionSync: "Dernière vérification",
@@ -1378,6 +1380,7 @@ const ar: AdminCopy = {
   tableQrUrlLabel: "رابط QR للطاولة",
   copyQrUrl: "نسخ الرابط",
   copiedQrUrl: "تم نسخ الرابط",
+  copyQrFailed: "تعذّر النسخ التلقائي. حدّد الرابط وانسخه يدويًا.",
   activateTableQrWarning: "سيؤدي تفعيل هذه الطاولة إلى إنشاء رمز QR جديد. لن تعمل الرموز القديمة المطبوعة بعد ذلك. هل تريد المتابعة؟",
   tablesLoading: "جارٍ تحميل الطاولات…",
   tablesEmpty: "لا توجد طاولات بعد. أضف أول طاولة لإنشاء رمزها.",
@@ -1436,14 +1439,14 @@ const ar: AdminCopy = {
   tndReviewExplanation:
     "تحقق من سعر كل منتج وكل خيار في القائمة المحفوظة بالدينار التونسي قبل تأكيد هذه النسخة.",
   tndReviewLoading: "جارٍ التحقق من حالة المراجعة المحفوظة…",
-  tndReviewReviewed: (revision) => `تم تسجيل مراجعة النسخة المحفوظة ${revision}.`,
-  tndReviewUnreviewed: (revision) => `لم تتم مراجعة النسخة المحفوظة ${revision}.`,
+  tndReviewReviewed: "تمت مراجعة أسعار القائمة المحفوظة.",
+  tndReviewUnreviewed: "راجع أسعار القائمة المحفوظة.",
   tndReviewUnsaved:
     "توجد تعديلات غير محفوظة. احفظها أولاً؛ وستحتاج النسخة الجديدة إلى مراجعة مستقلة.",
   tndReviewRefreshRequired:
     "تغيرت القائمة المحفوظة في مكان آخر. أعد تحميلها قبل المراجعة.",
   tndReviewNoConversion:
-    "تُخزّن الأسعار بوحدة المليم الصحيحة. ولا تؤكد هذه المراجعة صحة الأسعار التجارية.",
+    "يسجّل ClickMenu مراجعتك. تقع مسؤولية التأكد من صحة الأسعار عليك.",
   tndReviewEditInvalidates:
     "حفظ القائمة كاملة يلغي مراجعة الأسعار.",
   tndReviewConfirm:

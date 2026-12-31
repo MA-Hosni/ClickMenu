@@ -423,7 +423,16 @@ export default function Settlement({
         ? c.record
         : copy[confirmation.outcome]);
   return (
-    <section aria-busy={busy} className="flex min-h-0 flex-1 flex-col text-sm">
+    // In short sheets, scroll the bill as one document so the summary cannot crowd out the rounds.
+    <section
+      aria-busy={busy}
+      className="flex min-h-0 flex-1 flex-col text-sm [&_.money]:whitespace-normal! [@container(height<32rem)]:flex-none [@container(height<32rem)]:[&>div]:max-h-none"
+      onFocusCapture={({ currentTarget, target }) => {
+        // Dialog focus restoration suppresses scrolling. The bill may have reflowed while it was open.
+        if (currentTarget.contains(target) && target.matches(":focus-visible"))
+          target.scrollIntoView({ block: "nearest" });
+      }}
+    >
       <div className="grid max-h-[35dvh] shrink-0 gap-1 overflow-y-auto border-b border-admin-line bg-admin-panel px-5 py-2">
         {review && (
           <div className="flex flex-wrap items-center justify-between gap-x-2">
@@ -608,7 +617,7 @@ export default function Settlement({
         )}
       </div>
       {review && (
-        <div className="grid auto-rows-max grid-cols-1 max-h-[48dvh] shrink-0 gap-2 overflow-y-auto border-t border-admin-line bg-admin-panel px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="grid auto-rows-max grid-cols-1 max-h-[48dvh] shrink-0 gap-2 overflow-y-auto border-t border-admin-line bg-admin-panel px-[min(1.25rem,20px)] pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="flex flex-wrap justify-between gap-x-2">
             {t.dineInStatus.pending}
             <bdi className="money">{money(review.pending)}</bdi>
@@ -648,9 +657,9 @@ export default function Settlement({
               <bdi className="money ms-auto">−{money(review.offer.discount)}</bdi>
             </label>
           )}
-          <strong aria-live="polite" className="flex flex-wrap justify-between gap-x-2 text-lg">
+          <strong aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-x-2 border-t border-admin-line pt-2 text-lg">
             {copy.outstanding}
-            <bdi className="money text-[min(1em,9vw)]">{money(benefit?.net ?? review.outstanding)}</bdi>
+            <bdi className="money ms-auto max-w-full text-end text-2xl leading-tight">{money(benefit?.net ?? review.outstanding)}</bdi>
           </strong>
           {!review.eligible ? (
             <p
@@ -676,7 +685,7 @@ export default function Settlement({
               <div className="flex flex-wrap gap-2">
                 {(["cash", "card", "other"] as const).map((method) => (
                   <Button
-                    className="min-h-11 flex-1"
+                    className="min-h-11 flex-auto"
                     key={method}
                     disabled={busy}
                     onClick={() => confirm("paid", method)}
@@ -701,7 +710,7 @@ export default function Settlement({
             dir={uiLanguage === "ar" ? "rtl" : "ltr"}
             initialFocus={cancel}
             showCloseButton={false}
-            className="grid-cols-1 bg-admin-surface font-sans text-admin-ink max-sm:max-w-[calc(100%-2rem)] max-sm:p-[min(1rem,16px)] sm:max-w-md"
+            className="grid-cols-1 bg-admin-surface font-sans text-admin-ink max-sm:max-w-[calc(100%-32px)] max-sm:p-[min(1rem,16px)] sm:max-w-md"
           >
             <DialogTitle className="font-sans text-lg">
               {t.dineInTable(review.label)} · {confirmation.outcome === "reset" ? c.reset : copy[confirmation.outcome]}
@@ -713,7 +722,7 @@ export default function Settlement({
               <p>{c.resetHelp}</p>
             ) : (
               <div>
-                <bdi className="money text-[min(1.25rem,8vw)] font-semibold">{money(confirmedAmount ?? 0)}</bdi>
+                <bdi className="money text-xl font-semibold whitespace-normal!">{money(confirmedAmount ?? 0)}</bdi>
                 {choice==="none" && submitted && confirmation.outcome==="paid" && (
                   <p>{labels[submitted.reward.origin]} · {labels.release} {copy.discount} <bdi>{money(submitted.discount)} → {money(0)}</bdi></p>
                 )}
@@ -738,7 +747,7 @@ export default function Settlement({
                 {confirmation.outcome !== "reset" && (
                   <>
                     {" "}
-                    · <bdi className="money text-[min(1em,7vw)]">{money(confirmedAmount ?? 0)}</bdi>
+                    · <bdi className="money whitespace-normal!">{money(confirmedAmount ?? 0)}</bdi>
                     {confirmation.outcome === "paid" && <> · {confirmation.detail}</>}
                   </>
                 )}

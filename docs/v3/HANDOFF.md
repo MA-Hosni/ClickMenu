@@ -1,4 +1,18 @@
-# Start here | ClickMenu UX-03C3
+# Start here | ClickMenu UX-03D
+
+## Stage 2 | Cashier corrections
+
+[Draft #116](https://github.com/MA-Hosni/ClickMenu/pull/116) continues from `d048e88`. Application and tests at `b602ed5`. [Review the measured changes](UX-03D.md), [uninterrupted 553/553 run](TEST_MATRIX.md) and [payment evidence](COMMERCIAL_ACCEPTANCE.md). The previous timeout remains unexplained. No production checkout change. Local package ClickMenu-UX03D-corrective-review.zip supplements the original archive.
+
+After one immediate publication snapshot, wait for the owner to resume remote validation. Client device acceptance and all release gates remain open. Leave review threads to the owner. No merge, automatic review request or GitLab activity.
+
+## Historical Stage 1 handoff
+
+Main `54d228e` includes the owner merge of #115. Review [UX-03D](UX-03D.md), [local results and reruns](TEST_MATRIX.md) and [commercial evidence](COMMERCIAL_ACCEPTANCE.md). Application and tests at `986318f` on `feat/ux-03d-cross-workspace-polish`. Documentation follows. The private owner package is ClickMenu-UX03D-review.zip.
+
+Next, the owner inspects the local comparison and service walkthrough, then explicitly resumes remote verification on the exact draft head. One immediate publication snapshot only. No automatic merge, GitLab, hosted writes or release authorization. Keep physical and operational gates separate.
+
+## Historical UX-03C3 handoff | Merged in #115
 
 ## Stage 3 | Final corrections
 

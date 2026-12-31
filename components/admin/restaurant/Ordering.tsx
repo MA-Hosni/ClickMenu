@@ -61,7 +61,7 @@ export default function Ordering() {
     <section aria-labelledby="ordering" className="border-y border-admin-line py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="ordering" className="text-sm text-admin-muted">
+          <h2 id="ordering" className="font-sans text-sm font-medium text-admin-muted">
             {copy.orders}
           </h2>
           <p

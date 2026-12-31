@@ -2,7 +2,8 @@
 
 import { Button } from "@/components/ui/button";
 
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import RemoveFromMenu from "../menu/RemoveFromMenu";
 import { Input } from "../../ui/input";
 import { pickText } from "../../../lib/text";
 import type { Language, MenuCategory, MenuItem } from "../../../lib/types";
@@ -125,20 +126,14 @@ export default function CategoriesPanel({
                 >
                   <ArrowDown size={16} />
                 </Button>
-                <Button variant="unstyled"
-                  type="button"
-                  className="border-0 bg-none size-11 grid place-items-center rounded-md hover:bg-admin-paper justify-center p-[8px_0] gap-1.75 text-[0.8125rem]! text-admin-error disabled:text-admin-muted disabled:opacity-35"
-                  aria-label={t.deleteSection(nameOf(entry))}
-                  title={reason}
-                  aria-description={reason}
-                  disabled={Boolean(reason)}
-                  onClick={() => {
-                    if (!reason && window.confirm(t.confirmDeleteSection(nameOf(entry))))
-                      onChange(categories.filter((_, i) => i !== index));
-                  }}
-                >
-                  <Trash2 size={16} />
-                </Button>
+                <RemoveFromMenu
+                  iconOnly
+                  title={t.deleteSection(nameOf(entry))}
+                  description={t.confirmDeleteSection(nameOf(entry))}
+                  reason={reason}
+                  disabled={!editable || Boolean(reason)}
+                  onRemove={() => onChange(categories.filter((category) => category.id !== entry.id))}
+                />
               </div>
               {held && <p className="order-first text-sm text-admin-attention-ink">{reason}</p>}
             </section>

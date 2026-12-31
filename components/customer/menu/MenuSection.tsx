@@ -121,6 +121,7 @@ export default function MenuSection({
         .map((entry) => ({ id: entry.id, label: pickText(entry.name, language) })),
     ];
   }, [catalog.categories, catalog.items, language, t.all]);
+  const query = search.trim().toLocaleLowerCase();
   const filtered = useMemo(
     () =>
       catalog.items.filter(
@@ -129,9 +130,9 @@ export default function MenuSection({
           (!vegetarian || hasPlantBasedFlag(item)) &&
           `${pickText(item.name, language)} ${pickText(item.description, language)} ${pickText(item.name, "en")}`
             .toLocaleLowerCase()
-            .includes(search.trim().toLocaleLowerCase()),
+            .includes(query),
       ),
-    [catalog.items, category, language, search, vegetarian],
+    [catalog.items, category, language, query, vegetarian],
   );
 
   useEffect(() => {
@@ -219,7 +220,7 @@ export default function MenuSection({
         <p>{menuOnly ? t.menuHowTo : t.menuIntro}</p>
       )}
       <div ref={filterStart} aria-hidden="true" />
-      <div ref={toolbar} className="top-[var(--restaurant-offset,0px)] z-5 grid gap-2 bg-background pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:pb-5 print:static">
+      <div ref={toolbar} className="top-[var(--restaurant-offset,0px)] z-5 grid grid-cols-1 gap-2 bg-background pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:pb-5 print:static">
         {offers.length>0 && <div className="flex flex-wrap items-center gap-2">
           {offers.map(r=><Button variant="unstyled" key={r.id} type="button" aria-pressed={active===r.id}
             onClick={()=>setActive(active===r.id ? "" : r.id)}
@@ -240,6 +241,7 @@ export default function MenuSection({
           search={search}
           vegetarian={vegetarian}
           searchLabel={t.search}
+          clearLabel={t.clearSearch}
           vegetarianLabel={t.veg}
           onSearchChange={(value) => { showResults(); setSearch(value); }}
           onVegetarianChange={() => { showResults(); setVegetarian((current) => !current); }}

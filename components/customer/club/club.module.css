@@ -1222,7 +1222,7 @@
   }
   .mini {
     margin-top: 1rem;
-    width: 11rem;
+    width: min(100%, 11rem);
   }
 }
 .closing {

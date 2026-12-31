@@ -53,6 +53,12 @@ html:has(.admin-shell[data-sidebar]) {
 .admin-sidebar a span {
   text-wrap: balance;
 }
+/* Let longer French labels use the space left by shorter destinations. */
+@media (min-width: 24rem) and (max-width: 1023px) {
+  .admin-sidebar nav:lang(fr) a {
+    flex-basis: max-content;
+  }
+}
 .admin-sidebar svg {
   flex-shrink: 0;
 }

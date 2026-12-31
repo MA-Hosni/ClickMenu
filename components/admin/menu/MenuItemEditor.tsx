@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 
 import { useId, useState } from "react";
-import { ArrowLeft, Check, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check, Plus, X } from "lucide-react";
 import type { Category, Language, MenuItem, MenuOption } from "../../../lib/types";
 import { DIETARY_FLAGS } from "../../../lib/types";
 import { toggleDietaryFlag } from "../../../lib/dietary";
@@ -13,6 +13,7 @@ import { useAdmin } from "../../../features/admin/AdminProvider";
 import { formatMajorUnitsInput } from "../../../lib/money";
 import { parsePriceDraft, priceDraftKey } from "../../../features/admin/price-draft";
 import { cn } from "cn";
+import RemoveFromMenu from "./RemoveFromMenu";
 import PhotoField from "./PhotoField";
 import AdminDishPhoto from "./AdminDishPhoto";
 import { Input } from "../../ui/input";
@@ -91,7 +92,6 @@ export default function MenuItemEditor({
     editItem({ options: item.options.map((option, i) => i === index ? { ...option, ...patch } : option) });
   }
   function deleteItem() {
-    if (!window.confirm(t.confirmDelete(label(item.name, uiLanguage)))) return;
     updateCatalog((current) => ({
       ...current,
       items: current.items.filter((row) => row.id !== item.id),
@@ -348,15 +348,12 @@ export default function MenuItemEditor({
                           )}
                         </section>
                         <div className="mt-6.5 pt-5.5 border-t border-admin-line flex flex-wrap items-center justify-between gap-3">
-                          <Button variant="unstyled"
-                            type="button"
-                            className="inline-flex items-center gap-1.75 bg-none border-0 p-[8px_0] text-admin-error text-[0.8125rem]! hover:underline disabled:text-admin-muted"
-                            disabled={catalog.items.length < 2}
-                            onClick={deleteItem}
-                          >
-                            <Trash2 size={15} />
-                            {t.deleteDish}
-                          </Button>
+                          <RemoveFromMenu
+                            title={t.deleteDish}
+                            description={t.confirmDelete(label(item.name, uiLanguage))}
+                            disabled={saving || catalog.items.length < 2}
+                            onRemove={deleteItem}
+                          />
                           <Button type="button" variant="outline" className="min-h-11 h-auto whitespace-normal" disabled={saving || !onDiscard} onClick={onDiscard}>
                             {t.discardDishEdits}
                           </Button>

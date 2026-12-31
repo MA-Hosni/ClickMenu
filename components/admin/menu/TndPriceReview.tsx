@@ -121,8 +121,8 @@ export default function TndPriceReview() {
             </p>
           ) : reviewed ? (
             <details className="text-[0.8125rem]">
-              <summary className="cursor-pointer min-h-9 py-1.5 font-medium text-admin-on">
-                {t.tndReviewReviewed(saved.revision)}
+              <summary data-reviewed={saved.revision} className="cursor-pointer min-h-9 py-1.5 font-medium text-admin-on">
+                {t.tndReviewReviewed}
               </summary>
               <p className="pb-2 text-admin-muted">{t.tndReviewEditInvalidates} {t.tndReviewNoConversion}</p>
             </details>
@@ -135,8 +135,8 @@ export default function TndPriceReview() {
               {t.tndReviewRefreshRequired}
             </p>
           ) : (
-            <p className="text-admin-muted">
-              {t.tndReviewUnreviewed(saved.revision)}
+            <p data-unreviewed={saved.revision} className="text-admin-muted">
+              {t.tndReviewUnreviewed}
             </p>
           )}
         </div>

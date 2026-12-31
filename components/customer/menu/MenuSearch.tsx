@@ -2,7 +2,8 @@
 
 import { Button } from "@/components/ui/button";
 
-import { Check, Leaf, Search } from "lucide-react";
+import { useRef } from "react";
+import { Check, Leaf, Search, X } from "lucide-react";
 import { cn } from "cn";
 import { Input } from "../../ui/input";
 
@@ -10,6 +11,7 @@ export default function MenuSearch({
   search,
   vegetarian,
   searchLabel,
+  clearLabel,
   vegetarianLabel,
   onSearchChange,
   onVegetarianChange,
@@ -17,23 +19,40 @@ export default function MenuSearch({
   search: string;
   vegetarian: boolean;
   searchLabel: string;
+  clearLabel: string;
   vegetarianLabel: string;
   onSearchChange: (value: string) => void;
   onVegetarianChange: () => void;
 }) {
+  const input = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <label className="flex min-h-11 min-w-0 flex-[1_1_9rem] max-w-110 items-center gap-2 rounded-lg bg-card px-3 text-muted-foreground focus-within:outline-2 focus-within:outline-solid focus-within:outline-primary focus-within:outline-offset-2 [@media(max-width:760px)]:h-11 [@media(max-width:760px)]:max-w-none [@media(max-width:760px)]:px-2.75">
-        <Search size={18} />
-        <span className="sr-only">{searchLabel}</span>
+      <div className="flex min-h-11 min-w-0 flex-[1_1_9rem] max-w-110 items-center gap-2 rounded-lg bg-card ps-3 text-muted-foreground focus-within:outline-2 focus-within:outline-primary focus-within:outline-offset-2 max-md:max-w-none">
+        <Search size={18} aria-hidden className="shrink-0" />
         <Input
+          ref={input}
+          aria-label={searchLabel}
           type="search"
-          className="w-full min-w-0 border-0 bg-none text-[1rem] text-foreground placeholder:text-muted-foreground focus-visible:outline-none! focus-visible:shadow-none!"
+          className="min-h-11 min-w-0 flex-1 border-0 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none! focus-visible:shadow-none! [&::-webkit-search-cancel-button]:hidden"
           placeholder={searchLabel}
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
         />
-      </label>
+        {search && (
+          <Button
+            variant="unstyled"
+            type="button"
+            aria-label={clearLabel}
+            className="grid size-11 shrink-0 place-items-center rounded-lg hover:text-foreground focus-visible:-outline-offset-4!"
+            onClick={() => {
+              input.current?.focus({ preventScroll: true });
+              onSearchChange("");
+            }}
+          >
+            <X size={17} aria-hidden />
+          </Button>
+        )}
+      </div>
       <Button
         variant="unstyled"
         className={cn(

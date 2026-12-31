@@ -116,6 +116,11 @@ export async function clubLanding(browser, base, pool) {
     for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
       await p.setViewportSize({ width, height: 900 })
       await check(p)
+      if (width === 320) {
+        await p.evaluate(() => (document.documentElement.style.fontSize = "200%"))
+        await expect.poll(() => p.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        await p.evaluate(() => document.documentElement.style.removeProperty("font-size"))
+      }
       const x = (await nodes.first().boundingBox()).x
       assert.equal(x > width / 2, lang === "ar")
       assert.equal((await nodes.last().boundingBox()).x, x)
