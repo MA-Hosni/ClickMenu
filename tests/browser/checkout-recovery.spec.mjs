@@ -1,3 +1,4 @@
+import { formatTndPrice } from "../../lib/money.ts";
 import { discoveryCatalog } from "./discovery-catalog.ts";
 import { verifyOwnerMenu } from "../e2e/owner-menu.mjs";
 import assert from "node:assert/strict";
@@ -108,17 +109,34 @@ for (const [prefix, place, unavailable, refresh] of [
   ["F", "إرسال طلب داخل المطعم", "الطلب غير متاح مؤقتًا", "تحقق من صلاحية الطلب"],
 ]) {
   test(`ordering switch preserves the cart and waits for a deliberate submission in ${prefix}`, async ({ isolated }) => {
+    // The generated checkout project has no public directory. Serve the real
+    // local fonts before navigation, as in the cross-engine workflows.
+    await publicAssets(isolated.context);
     let orderingEnabled = false;
-    await isolated.context.route("**/api/dine-in/context", route => route.fulfill({
-      json: { state: "available", claim: "a".repeat(64), orderingEnabled },
-    }));
+    const checking = Promise.withResolvers();
+    const resume = Promise.withResolvers();
+    await isolated.context.route("**/api/dine-in/context", async route => {
+      const enabled = orderingEnabled;
+      if (enabled) {
+        checking.resolve();
+        await resume.promise;
+      }
+      await route.fulfill({ json: { state: "available", claim: "a".repeat(64), orderingEnabled: enabled } });
+    });
     const page = await newPage(isolated, prefix.repeat(43));
     await openCheckout(page, { addItem: true });
     const button = page.getByRole("button", { name: place });
     await expect(page.getByText(unavailable, { exact: false })).toBeVisible();
     await expect(button).toBeDisabled();
     orderingEnabled = true;
-    await page.getByRole("button", { name: refresh }).click();
+    try {
+      await page.getByRole("button", { name: refresh }).click();
+      await checking.promise;
+      await expect(button).toBeDisabled();
+      assert.equal(isolated.requests.length, 0);
+    } finally {
+      resume.resolve();
+    }
     await expect(button).toBeEnabled();
     assert.equal(isolated.requests.length, 0);
     await button.click();
@@ -3088,6 +3106,69 @@ for (const colorScheme of ["light", "dark"]) {
     })
     const faint = await input.evaluate(unpaidContrast)
     assert.ok(faint.every((ratio) => ratio < 3), "Faint border must fail on both surfaces")
+    isolated.assertIsolated()
+  })
+}
+
+for (const [language, card, label] of [
+  ["en", "Card", "Outstanding"],
+  ["fr", "Carte", "À payer"],
+  ["ar", "بطاقة", "المبلغ المستحق"],
+]) {
+  test("cashier totals scale and reflow through confirmation @workflow " + language, async ({ isolated }) => {
+    if (!process.env.CLICKMENU_WORKFLOWS) await publicAssets(isolated.context)
+    const { page, tables, state } = await workspace(isolated, language)
+    tables[0].accepted = 999999999
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto("/staff/tables")
+    await page.locator("[data-service-table]").first().press("Enter")
+    const sheet = page.locator('[data-slot="sheet-content"]')
+    const line = sheet.locator("strong[aria-live]").filter({ hasText: label })
+    const due = line.locator("bdi")
+    const payment = sheet.getByRole("button", { name: card, exact: true })
+    const dialog = page.locator('[data-slot="dialog-content"]')
+    const amount = dialog.locator("div > bdi").first()
+    const expected = formatTndPrice(tables[0].accepted, language)
+
+    async function check(value, surface, rem) {
+      await expect(value).toHaveText(expected)
+      await expect(value).toHaveCSS("font-size", rem * 16 + "px")
+      for (const [width, height] of [[320, 640], [390, 480], [320, 180]]) {
+        await page.setViewportSize({ width, height })
+        await page.evaluate(() => { document.documentElement.style.fontSize = "200%" })
+        await expect(value).toHaveCSS("font-size", rem * 32 + "px")
+        await value.scrollIntoViewIfNeeded()
+        await expect(value).toBeInViewport({ ratio: 0.99 })
+        const overflow = await surface.evaluate(el =>
+          [document.documentElement, el, ...el.querySelectorAll("*")]
+            .filter(node => node.clientWidth > 1 && node.scrollWidth > node.clientWidth + 1)
+            .map(node => node.tagName)
+        )
+        assert.deepEqual(overflow, [])
+      }
+    }
+
+    await check(due, sheet, 1.5)
+    // Traverse the scrollable bill rather than focusing an offscreen method directly.
+    for (let step = 0; step < 20 && !(await payment.evaluate(el => el === document.activeElement)); step++)
+      await page.keyboard.press("Tab")
+    await expect(payment).toBeFocused()
+    await expect(payment).toBeInViewport()
+    await page.keyboard.press("Enter")
+    await expect(dialog.getByRole("button").first()).toBeFocused()
+    await page.evaluate(() => document.documentElement.style.removeProperty("font-size"))
+    await check(amount, dialog, 1.25)
+    await page.keyboard.press("Tab")
+    const confirm = dialog.getByRole("button").last()
+    await expect(confirm).toBeFocused()
+    await expect(confirm).toBeInViewport()
+    await expect(confirm).toContainText(expected)
+    await expect(confirm).toContainText(card)
+    await expect(confirm.locator("bdi.money")).toHaveCSS("font-size", "28px")
+    await page.keyboard.press("Escape")
+    await expect(payment).toBeFocused()
+    await expect(payment).toBeInViewport()
+    assert.deepEqual(state.posts, [])
     isolated.assertIsolated()
   })
 }
