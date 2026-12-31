@@ -1,5 +1,7 @@
 # M09-C3 final local review
 
+For the current review see [RC-01](RC-01.md). The historical findings and 30 individual control records below remain the baseline. No fresh GitLab report is available during suspension.
+
 Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
 
 See the [release dossier](RELEASE_READINESS.md) for current gates. PR #105 merged C2 at `18699d5e116f6a07292c954d80b8d674e9a23635`. The records below preserve their original revision scope. The matrix now links the checked modules and test files. [Review 5074003572](https://github.com/MA-Hosni/ClickMenu/pull/105#discussion_r5074003572) correctly identified row 14. Cashier confirmation belongs to orders. Visit labels refer to the argument table below. Monitoring privacy evidence comes from the monitoring tests, not a hosted transport exercise.

@@ -2,7 +2,7 @@
 
 Start with the [V3 release dossier](docs/v3/RELEASE_READINESS.md) for installation, release conditions and evidence. GitLab remains suspended. Use GitHub origin only until the owner restores authorization.
 
-See the [dual remote workflow](docs/DUAL_REMOTE_WORKFLOW.md) and [GitLab verification](docs/GITLAB_CI.md) before publishing.
+See [RC-01](docs/v3/RC-01.md) for current maintenance decisions. Leave dual-remote scripts idle during suspension.
 
 ClickMenu is a restaurant menu and QR based dine-in ordering application. Public visitors can browse the menu; ordering is available only through a valid active table QR link and remains disabled server-side unless explicitly enabled.
 
@@ -29,6 +29,10 @@ npm ci
 # Configure .env with the Vercel application values from .env.example
 npm run dev
 ```
+
+On Windows, stop the development server before updating. After a dependency change or a missing local `next` command, run `npm ci` from the project root and check `node_modules\.bin\next.cmd --version`. Keep optional packages installed. Leave esbuild's postinstall blocked. ESLint 9 remains deprecated pending compatible plugin releases. See the [installation evidence](docs/v3/RC-01.md).
+
+Let installation finish before starting Turbopack. If file activity persists, check for another build or watcher first. Only with all servers stopped, rename the generated `.next` directory to a fresh location outside the checkout for a cold restart. Keep source copies outside the project. Unit tests use `tests/**/*.test.mjs`. The root `test-results` directory is generated output.
 
 Open http://localhost:3000. Keep the public SITE_URL and ingress settings. Neon uses the pooled URL at runtime and the direct URL for migrations. **Shared credentials mean local edits and orders affect the same restaurant data and images.** See the [variable inventory](docs/ENVIRONMENT.md) for optional services and the PostgreSQL alternative.
 

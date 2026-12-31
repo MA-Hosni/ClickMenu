@@ -1,6 +1,10 @@
-# Start here | ClickMenu UX-03D
+# Start here | ClickMenu RC-01
 
-## Stage 2 | Cashier corrections
+GitHub merged [#116](https://github.com/MA-Hosni/ClickMenu/pull/116) at `7cda290`. [RC-01](RC-01.md) records two tooling corrections, unchanged dependency versions and the local verification ledger at `4523c14`. Review the six remaining CVEs, unsupported lint line and scoped glob exception before activation. No GitLab access.
+
+After draft publication and one status snapshot, wait for explicit owner continuation. Then verify checks and reviewer findings on the exact draft head. Leave merge, release approval and physical acceptance to the owner. RC-02 has not begun.
+
+## Historical UX-03D Stage 2 | Cashier corrections
 
 [Draft #116](https://github.com/MA-Hosni/ClickMenu/pull/116) continues from `d048e88`. Application and tests at `b602ed5`. [Review the measured changes](UX-03D.md), [uninterrupted 553/553 run](TEST_MATRIX.md) and [payment evidence](COMMERCIAL_ACCEPTANCE.md). The previous timeout remains unexplained. No production checkout change. Local package ClickMenu-UX03D-corrective-review.zip supplements the original archive.
 

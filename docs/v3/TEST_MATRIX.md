@@ -1,5 +1,9 @@
 # Acceptance and regression matrix
 
+## RC-01 | Local verification
+
+See the [RC-01 register](RC-01.md) for the isolated 770-unit, 553-checkout and 93-workflow results and the separate integration ledger. Use `npm test` for all units under tests. Keep generated snapshots out of the source tree. Historical runs below retain their original counts.
+
 ## UX-03D Stage 2 | Checkout acceptance
 
 The [Stage 1 result](#ux-03d--local-verification) below remains historical. Source base `d048e88`, implementation `b602ed5b31898c9115881106d3065706e2ca16c3`. A documentation-only commit follows. The official runner was invoked from an isolated source copy with a clean locked installation. Its three changed files matched the workspace. The driver, Playwright configuration, timeouts and retries are unchanged.

@@ -1,10 +1,12 @@
 # ClickMenu V3 release readiness
 
-## UX-03D Stage 2 | Local correction
+GitHub merged [UX-03D in #116](https://github.com/MA-Hosni/ClickMenu/pull/116) at `7cda290`. [RC-01](RC-01.md) tracks local assurance, pending remote and owner review. Hosted verification, physical acceptance and release approval remain open.
+
+## Historical UX-03D Stage 2 | Local correction
 
 [Cashier reflow](UX-03D.md) and the [complete 553-case run](TEST_MATRIX.md) are local evidence on `b602ed5`. These supersede the Stage 1 checkout result for this implementation. The original timeout cause remains uncertain. Verify the published head remotely on owner continuation. Owner visual inspection, native zoom, assistive technology, physical service and the existing hosted release gates remain open.
 
-## UX-03D | Current gate
+## UX-03D | Historical gate
 
 GitHub main includes #107–115. [Cross-workspace review](UX-03D.md) is ready for owner inspection with [local verification limitations](TEST_MATRIX.md). Earlier assessments below are dated evidence. A local clean audit does not replace hosted security reports. No hosted validation, restore, device acceptance, sender enablement, plan change, production authorization or commercial release is implied. GitLab remains suspended.
 

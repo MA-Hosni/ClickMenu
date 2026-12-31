@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-GitHub merged UX-01 through UX-03C3 in #107–115. [UX-03D](UX-03D.md) is in local acceptance and draft delivery. Owner visual review and remote validation are next. The plans below retain their historical scope.
+GitHub merged UX-01 through UX-03D in #107–116. [RC-01](RC-01.md) awaits remote validation and owner acceptance. RC-02 through RC-05 remain open. The plans below retain their historical scope.
 
 ## UX-03B | Approved sequence
 
