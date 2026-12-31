@@ -342,7 +342,9 @@ try {
   const url = await seed()
   if (process.argv.includes("--club")) {
     assert.ok(!capacity)
-    const { clubFixture } = await import("./club.mjs")
+    const { clubFixture } = process.argv.includes("--campaign-recovery")
+      ? await import("./campaign-recovery.mjs")
+      : await import("./club.mjs")
     club = await clubFixture(key)
     if(process.argv.includes("--campaigns")){
       const {campaignStorage}=await import("./campaigns.mjs")
