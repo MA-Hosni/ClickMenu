@@ -12,6 +12,7 @@ import {
 import type { ReactNode } from "react";
 import type { Catalog, Language } from "../../lib/types";
 import { createOrderingControl } from "./ordering-control";
+import { sessionChanged } from "./auth/session-change";
 import { createDineInIdempotencyKey } from "../storefront/dine-in-order";
 import { createEmptyCatalog } from "../catalog/menu-data";
 import { contactKeys, validateCatalog } from "../catalog/catalog-validation";
@@ -351,8 +352,10 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (saveInProgress.current) return false;
     if (dirty && !window.confirm(t.confirmSignOut)) return false;
+    sessionChanged();
     try {
       const response = await fetch("/api/auth/signout", { method: "POST" });
+      sessionChanged(true);
       if (!response.ok) return;
       ordering.clear();
       quickRetry.current = null;

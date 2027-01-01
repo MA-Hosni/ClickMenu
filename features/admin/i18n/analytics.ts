@@ -52,6 +52,8 @@ const copy = {
   apply: ["Apply", "Appliquer", "تطبيق"],
   retry: ["Refresh", "Actualiser", "تحديث"],
   loading: ["Preparing report…", "Préparation du rapport…", "جارٍ إعداد التقرير…"],
+  refreshing: ["Refreshing report…", "Actualisation du rapport…", "جارٍ تحديث التقرير…"],
+  outdated: ["Refresh failed. These figures may be outdated.", "Échec de l’actualisation. Ces chiffres peuvent être obsolètes.", "تعذّر التحديث. قد تكون هذه الأرقام قديمة."],
   error: [
     "Report unavailable. Check the dates and try again.",
     "Rapport indisponible. Vérifiez les dates et réessayez.",
