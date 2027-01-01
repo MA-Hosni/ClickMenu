@@ -444,7 +444,7 @@ export default function DineInCheckout({
                 className="grid grid-cols-1 gap-4 py-5"
                 onFocus={(event) => event.target.scrollIntoView({ block: "nearest" })}
               >
-                {checkout.wallet?.member || checkout.ownership === "loading" ? (
+                {checkout.wallet?.member ? (
                   <div role="status" className="flex min-w-0 items-center gap-3 rounded-xl bg-primary-tint p-3" data-ordering-member="">
                     <CircleUserRound aria-hidden className="shrink-0 text-primary" />
                     <div className="min-w-0">
@@ -454,13 +454,13 @@ export default function DineInCheckout({
                   </div>
                 ) : <label className="grid grid-cols-1 gap-1.5 text-base">
                   <span>
-                    {t.name} <small>({t.optional})</small>
+                    {t.name} {checkout.ownership !== "loading" && <small>({t.optional})</small>}
                   </span>
                   <Input
-                    disabled={initializing}
+                    disabled={initializing || checkout.ownership === "loading"}
                     dir={checkout.customerName ? "auto" : undefined}
                     className="min-h-11 scroll-my-44 w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 disabled:cursor-wait disabled:bg-muted"
-                    value={checkout.customerName}
+                    value={checkout.ownership === "loading" ? "" : checkout.customerName}
                     maxLength={100}
                     onChange={(event) => checkout.setCustomerName(event.target.value)}
                     autoComplete="name"

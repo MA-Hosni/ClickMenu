@@ -27,7 +27,10 @@ async function portalMatrix(page,pool,shot,go,baseURL) {
     await page.emulateMedia({colorScheme:dark?"dark":"light"})
     await page.context().addCookies([{name:"clickmenu-language",value:locale,url:baseURL}])
     await go(page,"/club")
+    await page.locator("[data-account]").click()
+    await page.getByRole("menuitem").first().click()
     await expect(page.locator("[data-club-profile] dd").first()).toHaveText(name)
+    await page.locator("[data-section=overview]").click()
     await expect(page.locator("html")).toHaveAttribute("dir",locale==="ar"?"rtl":"ltr")
     await expect(page.locator("html")).toHaveClass(dark?/dark/:/light/)
     const heading=page.getByRole("heading",{name:headings[locale],exact:true})
@@ -36,10 +39,10 @@ async function portalMatrix(page,pool,shot,go,baseURL) {
     if (goal) {
       const value=page.getByText("0 / "+goal,{exact:true})
       await expect(value).toHaveCSS("direction","ltr")
-      await expect(page.locator("main progress")).toHaveCount(goal===100?1:0)
+      await expect(page.locator("main [data-progress=stamps] progress")).toHaveCount(goal===100?1:0)
       await value.evaluate(el=>el.closest("section").scrollIntoView({block:"center",behavior:"instant"}))
     } else {
-      await expect(page.locator("main progress,main section p bdi[aria-hidden]")).toHaveCount(0)
+      await expect(page.locator("main [data-progress=stamps] progress,main section p bdi[aria-hidden]")).toHaveCount(0)
       await page.locator("main section").filter({has:page.locator("bdi",{hasText:/^150 TND$/})}).first().scrollIntoViewIfNeeded()
     }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
