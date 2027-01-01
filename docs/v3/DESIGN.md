@@ -196,3 +196,7 @@ Keep the existing cards and calendar. Personal previews show the actual matching
 The [campaign walkthrough](UX-03C3.md) maps the eight audience controls, multilingual starters, reward library, email proof, review dialogs and read-only activity to the owner’s workflow.
 
 Restaurant mail uses a 600 px fluid white letter on warm ivory, a typographic masthead and a single olive Club action. The reward value leads a deep green panel with explicit validity and conditions. Arabic uses right-aligned copy, larger untracked captions and isolated amounts. Artwork is optional and keeps its aspect ratio.
+
+## UX-04 | Customer membership
+
+The [authenticated Club](UX-04.md#using-the-workspace) uses the restaurant card as its primary action, desktop sidebar, compact bottom navigation and mirrored account menu. The public invitation remains separate. Confirmed members see their name in checkout. The global D theme listener is gone.

@@ -311,3 +311,7 @@ For a repeated skip to the current target, focus and scroll directly. Firefox ca
 ## PERF-01B1 Stage 3
 
 [Persistent Overview ownership](PERF-01B1-STAGE3.md) belongs to AdminReadBoundary in the authenticated branch of AdminPageContent. Club consumes its handle. Overview subscribes to the committed key and unsubscribes on exit. Sidebar navigation retains eligible snapshots. Hiding the document purges them. Sign-out, session replacement, confirmed expiry or boundary disposal terminates ownership. AdminProvider continues to own session and catalog editing. The isolated Query v5 pilot added no shipped dependency. This decision applies only to reporting.
+
+## UX-04 | Customer membership
+
+The [UX-04 customer boundary](UX-04.md#private-read-ownership) owns one session, wallet and account-page slot per mounted tree. Admin reads stay independent. [Order acceptance](UX-04.md#identity-at-the-table) rechecks the locked member before freezing the customer name.

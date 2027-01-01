@@ -115,3 +115,7 @@ Only [Overview](PERF-01B1.md) uses the authenticated store. PERF-01B2 requires o
 ## PERF-01B1 Stage 3
 
 [Stage 3 inventory](PERF-01B1-STAGE3.md) proposes measuring directory and profile reuse separately in B2. Investigate section-specific operational presentation in B3 and signal-driven reconciliation in D. Preserve controllers for commands, checkout and payments. These are proposals pending owner authorization.
+
+## UX-04 | Customer membership
+
+[UX-04](UX-04.md#local-measurements) covers customer navigation only. Retain follow-up measurement of downloaded JavaScript, checkout wallet work, device performance and extended memory behavior. PERF-01B2A, B2B, B2C, B3, C, D and E remain open and require owner direction.

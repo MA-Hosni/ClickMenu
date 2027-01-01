@@ -1,3 +1,9 @@
+# Start here | UX-04
+
+[UX-04](UX-04.md) follows merged [PR 119](https://github.com/MA-Hosni/ClickMenu/pull/119) at base `19d63be70133fde9c8068925ca5d5ca6fba77287`. The branch `feat/ux-04-premium-member-workspace` contains the D shortcut removal, server-owned checkout name, authenticated workspace and bounded private reads. See the [verification record](UX-04.md#verification-and-limitations), [measurements](UX-04.md#local-measurements) and [owner review](UX-04.md#owner-review).
+
+After the single GitHub publication snapshot, stop. On explicit owner continuation, verify the draft head against origin, inspect completed Actions, Vercel and reviews, then address findings and owner visual feedback. Owner alone may merge. GitLab is suspended. Do not start PERF-01B2A or later stages.
+
 # Start here | PERF-01B1 Stage 4
 
 [Draft #119](https://github.com/MA-Hosni/ClickMenu/pull/119) retains Architecture B. All four observations on 23cfac1 are addressed in tests and documentation. See the [verification ledger](TEST_MATRIX.md#perf-01b1-stage-4) and [owner checklist](PERF-01B1-STAGE3.md#owner-acceptance-on-windows). After the publication snapshot, wait for explicit owner continuation before checking the final head, completed CI, Vercel and reviews. Owner acceptance remains open. No merge, GitLab or B2 work.

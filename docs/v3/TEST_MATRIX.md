@@ -609,3 +609,7 @@ Run the Stage 3 sidebar and session commands above with --engines. The response 
 Retained Stage 3 evidence includes checkout 553/553, cross-engine checkout 93/93, migration rehearsal, commercial and unrelated financial flows, bundle and architecture comparisons. Production code, shared runners, checkout tests, packages, migrations and CI are unchanged. No new hosted, capacity or physical-device measurement.
 
 Five serial 20-return batches on the local production build gave 14.5 ms median and 14.9 ms p95 from Overview click to useful display, versus Stage 3's 14.3 and 14.8 ms. The separate Club Settings landing took 45.8 ms median. Zero skeletons and zero repeat analytics reads or driver calls. Five initial loads accounted for 85 analytics calls. No controlled delay entered the timing population. The small change is consistent with run variation.
+
+## UX-04 | Customer membership
+
+[UX-04 verification](UX-04.md#verification-and-limitations) covers the [Club navigation gates](../../tests/e2e/club-navigation.mjs), [read boundaries](../../tests/ux04.test.mjs), [order replay](../../tests/integration/dine-in-orders-postgres.mjs) and [eight financial fixtures](UX-04.md#reconciliation). Preserve disabled guest draft controls during recovery.
