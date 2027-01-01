@@ -7455,7 +7455,7 @@ async function cartFixture(
     const saved = JSON.parse(localStorage.getItem(key))
     return saved.items ?? saved
   }, key)
-  return { page, dialog, trigger, submit, retry, cart, access }
+  return { page, dialog, trigger, submit, retry, cart, access, open }
 }
 for (const stage of ["pending", "confirmed", "preparing", "completed"]) {
   test("Scenario 6 cake after coffee at " + stage, { tag: "@workflow" }, async ({ isolated }) => {
@@ -7620,7 +7620,7 @@ test("F2 first send stays distinct from recovery and tracking actions cannot ack
 test("F2 lost receipt survives dismissal, reload and paused intake until exact explicit retry", { tag: "@workflow" }, async ({
   isolated,
 }) => {
-  const { page, dialog, submit, trigger, retry, access } = await cartFixture(isolated)
+  const { page, dialog, submit, trigger, retry, access, open } = await cartFixture(isolated)
   await workflowShot(page, "checkout");
   const commands = []
   const receipts = new Map()
@@ -7642,7 +7642,9 @@ test("F2 lost receipt survives dismissal, reload and paused intake until exact e
   await expect(retry).toBeEnabled()
   access.orderingEnabled = false
   await page.reload()
-  await trigger.click()
+  // The server renders an empty bag before the saved cart and handlers return.
+  // Require the same restored quantity and open dialog as on first entry.
+  await open()
   await expect(dialog.getByText(/previous submission/)).toBeVisible()
   await expect(dialog.getByText(/Ordering is temporarily unavailable/)).toBeVisible()
   await expect(dialog.locator("textarea,article,[data-cart-total]")).toHaveCount(0)
