@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { cn } from "cn";
 import {
@@ -79,7 +79,7 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
 }
 
 function TrackingIdentity({ orderId, restaurantName }: TrackingProps) {
-  useEffect(markCustomerEntry, []);
+  useLayoutEffect(markCustomerEntry, []);
   const [forgotten, setForgotten] = useState(false);
   const [token, setToken] = useState<string | null>();
   useEffect(() => {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useState } from "react"
 import { CircleUserRound } from "lucide-react"
 import type { Language } from "@/lib/types"
 import Link from "next/link"
@@ -17,8 +17,8 @@ const labels = {
 export function ClubEntry({ language, table }: { language: Language; table: boolean }) {
   const reads=useMemberReads()
   const [signedIn, setSignedIn] = useState(false)
+  useLayoutEffect(markCustomerEntry, [])
   useEffect(() => {
-    markCustomerEntry()
     // Retain only the status, never display or persist the profile here.
     let version = 0
     let alarm: number | undefined
