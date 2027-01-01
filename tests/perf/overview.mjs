@@ -288,12 +288,16 @@ async function privacy(page, record, dir) {
 }
 
 export async function verifyOverview({ browser, baseURL, cookies, pool, dir, record, password }) {
+  const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 } }
+  if (process.argv.includes("--sidebar")) {
+    const { sidebar } = await import("./sidebar.mjs")
+    return sidebar({ browser, options, cookies, record, dir, password })
+  }
   await pool.query(
     `insert into campaigns(id,created_at,revision,name,content,reward,state,zone,due,cutoff)
  select 'review'||i,$1::bigint-i,1,'Lunch '||i,'{}','small','published','Africa/Tunis',$1::bigint,$1::bigint-i from generate_series(1,9)i`,
     [Date.now()]
   )
-  const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 } }
   if (process.argv.includes("--midnight")) {
     const { midnight } = await import("./midnight.mjs")
     return midnight({ browser, options, cookies, dir, record, pool })
