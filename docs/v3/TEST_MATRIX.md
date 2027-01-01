@@ -1,5 +1,9 @@
 # Acceptance and regression matrix
 
+## UX-04 Stage 4
+
+See the [cross-route and Forget record](UX-04.md#ux-04-stage-4). The automatic member visit exercises the completed and pending read paths with real peer writes and sign-out without storage. Check the exact Tracking entry, query, state keys, position, proof removal, two cancellations, confirmed departure and clean Forward in default and controlled fallback paths. Keep the six previous corrective gates, complete checkout and three-engine workflows.
+
 ## UX-04 Stage 3
 
 See [the lifecycle and navigation record](UX-04.md#ux-04-stage-3). The Club journey includes delayed writer and peer responses with an empty cache, cancellation and discard to Menu and Tracking, and early Forward in the fallback. Preserve both real profile fields, focus, current URL, Next.js state and original destinations. Rerun 553 checkout cases and all 93 workflows after runtime changes. For the isolated administration test, allow the real IP window to reset if the remaining budget cannot accommodate the last group.

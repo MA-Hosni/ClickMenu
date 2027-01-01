@@ -1,3 +1,7 @@
+## UX-04 Stage 4 | Draft #120
+
+[Corrective record](UX-04.md#ux-04-stage-4) follows f493b43. Runtime 03ba1b3 owns Club messages across Tracking and retains history state on Forget. Regression tests through 209ded4. Local gates include 836 units, uninterrupted 553 checkout cases and 93 workflows. The Stage 4 archive is on the owner’s Desktop. Stop after one immediate GitHub snapshot. On explicit continuation check the matching draft head, completed Actions, Vercel and reviewer findings before owner acceptance. Physical-device testing remains open. No GitLab, merge or PERF-01B2A.
+
 ## UX-04 Stage 3 | Draft #120
 
 [Corrections and local evidence](UX-04.md#ux-04-stage-3) follow 78d896d. The application at 0e23933 fences pending session reads and protects dirty Profile traversal across Club, Menu and Tracking. A measured administration rate-limit collision is isolated in the fixture. Local gates include 836/836 units, the final uninterrupted 553/553 checkout run, 93/93 workflows and three matched benchmark series per revision. The Stage 3 archive is on the owner's Desktop. After one immediate GitHub snapshot, stop. On explicit continuation verify the matching draft head, completed Actions, Vercel and new review findings. Owner acceptance and physical-device testing remain open. No GitLab, merge or PERF-01B2A.
