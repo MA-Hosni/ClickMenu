@@ -1,5 +1,7 @@
 # UX-04 Stage 2 | Member checkout and Club corrections
 
+[Stage 3](UX-04.md#ux-04-stage-3) supersedes the pending profile-read and cross-route history behavior. This Stage 2 record retains the earlier observations.
+
 This updates the [Stage 1 record](UX-04.md) on [draft #120](https://github.com/MA-Hosni/ClickMenu/pull/120). A is 19d63be70133fde9c8068925ca5d5ca6fba77287, B is cca5c9d93db8e43e62b54b7fb4980dbbfb2ccaa6 and C is 3a73a1ffcb4a4f94dbada5aea91f19cb3d2c18f0. The subsequent c9e6ee6 and 4bd421f test-only changes and delivery notes leave C runtime code unchanged.
 
 ## Correctness

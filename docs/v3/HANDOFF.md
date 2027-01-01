@@ -1,3 +1,7 @@
+## UX-04 Stage 3 | Draft #120
+
+[Corrections and local evidence](UX-04.md#ux-04-stage-3) follow 78d896d. The application at 0e23933 fences pending session reads and protects dirty Profile traversal across Club, Menu and Tracking. A measured administration rate-limit collision is isolated in the fixture. Local gates include 836/836 units, the final uninterrupted 553/553 checkout run, 93/93 workflows and three matched benchmark series per revision. The Stage 3 archive is on the owner's Desktop. After one immediate GitHub snapshot, stop. On explicit continuation verify the matching draft head, completed Actions, Vercel and new review findings. Owner acceptance and physical-device testing remain open. No GitLab, merge or PERF-01B2A.
+
 ## UX-04 Stage 2 | Draft #120
 
 [Corrective delivery](UX-04-STAGE2.md) follows cca5c9d on feat/ux-04-premium-member-workspace. Runtime 3a73a1f with checkout regressions through 4bd421f fixes reward reconciliation, logout confirmation, profile completion and history traversal. Local validation includes fresh 553/553 and 93/93 runs. After publication stop at one GitHub snapshot. On explicit owner continuation verify the current head, completed Actions, Vercel and reviewer findings, then collect physical-device and visual acceptance. GitLab remains suspended. Only the owner may merge. Do not start PERF-01B2A.

@@ -1,5 +1,9 @@
 # Acceptance and regression matrix
 
+## UX-04 Stage 3
+
+See [the lifecycle and navigation record](UX-04.md#ux-04-stage-3). The Club journey includes delayed writer and peer responses with an empty cache, cancellation and discard to Menu and Tracking, and early Forward in the fallback. Preserve both real profile fields, focus, current URL, Next.js state and original destinations. Rerun 553 checkout cases and all 93 workflows after runtime changes. For the isolated administration test, allow the real IP window to reset if the remaining budget cannot accommodate the last group.
+
 ## UX-04 Stage 2
 
 See the [verification record](UX-04-STAGE2.md#verification) and [reproduction instructions](UX-04-STAGE2.md#reproducing-the-checks). The four browser race gates extend Club and reward journeys. The checkout suites retain 553 complete and 93 cross-engine cases.
