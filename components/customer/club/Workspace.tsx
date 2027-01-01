@@ -1,8 +1,9 @@
 "use client"
+import { clubTraversal } from "@/lib/club-traversal"
 import { Button } from "@/components/ui/button"
 import {
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -155,10 +156,11 @@ export function Workspace({
     )
     cursor.current = { index, url: location.href }
   }, [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!cursor.current.url) mark(position() ?? history.length - 1)
-    function pop() {
-      if (location.pathname !== "/club") return
+    function pop(event: PopStateEvent) {
+      const outside = location.pathname !== "/club"
+      if (outside && !dirty) return
       const previous = cursor.current
       const destination = position()
       if (undo.current && previous.url === location.href) {
@@ -170,6 +172,9 @@ export function Workspace({
         return
       }
       if (dirty && (undo.current || !window.confirm(t.discard))) {
+        // Traversal already moved the browser. Keep the router on the live
+        // editor. Let listeners see the return to its original entry.
+        event.stopImmediatePropagation()
         const delta =
           destination === undefined ? undefined : previous.index - destination
         if (delta) {
@@ -185,6 +190,7 @@ export function Workspace({
       }
       undo.current = false
       markDirty(false)
+      if (outside) return
       mark(destination ?? history.length - 1)
       select(current())
       revisit()
@@ -198,6 +204,8 @@ export function Workspace({
     }
     function exit(event: MouseEvent) {
       if (
+        !event.defaultPrevented && event.button === 0 &&
+        !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey &&
         (event.target as Element).closest?.('a[href="/menu"]') &&
         dirty &&
         !window.confirm(t.discard)
@@ -206,11 +214,11 @@ export function Workspace({
         event.stopPropagation()
       }
     }
-    window.addEventListener("popstate", pop)
+    clubTraversal.handle = pop
     window.addEventListener("beforeunload", unload)
     document.addEventListener("click", exit, true)
     return () => {
-      window.removeEventListener("popstate", pop)
+      if (clubTraversal.handle === pop) delete clubTraversal.handle
       window.removeEventListener("beforeunload", unload)
       document.removeEventListener("click", exit, true)
     }

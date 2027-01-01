@@ -128,11 +128,14 @@ export function AccountPanel({
   async function open() {
     setError("")
     setBusy(true)
-    const result = await reads.history.get(
+    const contact = () => reads.history.get(
       generation + ":0",
       (signal) => request("account", { generation, page: 0 }, signal),
       true
     )
+    let result = await contact()
+    if (alive.current && result?.ok && reads.staleContact(generation, result.data.revision))
+      result = await contact()
     if (!alive.current) return
     setBusy(false)
     if (!result) return
@@ -149,7 +152,12 @@ export function AccountPanel({
         <form
           key={panel.data.revision}
           data-club-contact=""
-          onChange={() => dirty(true)}
+          onChange={(event) => {
+            const form = event.currentTarget
+            dirty(Array.from(form.querySelectorAll("input")).some(
+              (input) => input.value !== input.defaultValue
+            ))
+          }}
           data-revision={panel.data.revision}
           className="grid min-w-0 gap-3"
           onSubmit={async (e) => {
