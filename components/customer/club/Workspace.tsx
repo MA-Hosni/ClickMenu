@@ -1,6 +1,7 @@
 "use client"
 import { Button } from "@/components/ui/button"
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -146,15 +147,15 @@ export function Workspace({
   const undo = useRef(false)
   const available = destinations.filter((id) => stamps || id !== "stamps")
   const confirmLeave = () => !dirty || window.confirm(t.discard)
+  const mark = useCallback((index: number) => {
+    history.replaceState(
+      { ...history.state, memberPosition: index },
+      "",
+      location.href
+    )
+    cursor.current = { index, url: location.href }
+  }, [])
   useEffect(() => {
-    function mark(index: number) {
-      history.replaceState(
-        { ...history.state, memberPosition: index },
-        "",
-        location.href
-      )
-      cursor.current = { index, url: location.href }
-    }
     if (!cursor.current.url) mark(position() ?? history.length - 1)
     function pop() {
       if (location.pathname !== "/club") return
@@ -213,12 +214,15 @@ export function Workspace({
       window.removeEventListener("beforeunload", unload)
       document.removeEventListener("click", exit, true)
     }
-  }, [t, dirty, revisit])
+  }, [t, dirty, revisit, mark])
   function go(id: Section) {
     if (section === id || !confirmLeave()) return
     markDirty(false)
     const next = new URL(location.href)
     next.searchParams.set("section", id)
+    // Keyboard activation may precede the first passive effect. Stamp the
+    // entry we are leaving before pushing a destination in fallback engines.
+    if (!cursor.current.url) mark(position() ?? history.length - 1)
     const index = cursor.current.index + 1
     history.pushState({ memberPosition: index }, "", next)
     cursor.current = { index: position() ?? index, url: next.href }

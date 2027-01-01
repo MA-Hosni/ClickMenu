@@ -21,8 +21,21 @@ export async function traversal(page, fallback = false) {
       await d.dismiss()
       dismissed.done = true
     })
-    await page.evaluate((dir) => history[dir](), direction)
+    // WebKit can report the old URL while a traversal is still being undone.
+    // Observe the compensating popstate before issuing the next command.
+    await page.evaluate((dir) => {
+      const origin = location.href
+      window.restoredDraft = false
+      function restored() {
+        if (location.href !== origin) return
+        window.removeEventListener("popstate", restored)
+        window.restoredDraft = true
+      }
+      window.addEventListener("popstate", restored)
+      history[dir]()
+    }, direction)
     await expect.poll(() => dismissed.done).toBe(true)
+    await expect.poll(() => page.evaluate(() => window.restoredDraft)).toBe(true)
     await expect(page).toHaveURL(/section=profile#member$/)
     await expect(field).toHaveValue("Draft")
     assert.equal(
