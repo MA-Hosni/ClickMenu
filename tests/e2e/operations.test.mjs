@@ -1,6 +1,13 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { distribution, validateRun } from "./operations.mjs"
+import { distribution, validateRun, seedMembers } from "./operations.mjs"
+
+test("directory fixtures can seed identities without issuing browser sessions", async () => {
+  const writes = []
+  await seedMembers({ query: async (sql) => writes.push(sql) })
+  assert.equal(writes.filter(sql => sql.includes("into members(")).length, 10)
+  assert.ok(!writes.some(sql => sql.includes("member_sessions")))
+})
 
 test("nearest ranks keep first completion separate and do not mutate samples", () => {
   const ms = [999, ...Array.from({ length: 100 }, (_, i) => 100 - i)]

@@ -77,7 +77,7 @@ const memberCode = (i) => "ABCDEF2" + "ABCDEFGHJK"[i - 20]
 
 // Synthetic identities and grants are scoped to the runner's disposable database.
 export async function seedMembers(pool, guests, baseURL) {
-  const { sessionDigest } = createRequire(import.meta.url)(
+  const security = guests && createRequire(import.meta.url)(
     "../../features/members/security.ts"
   )
   await pool.query(`insert into reward_versions(id,definition,version,kind,value,days)
@@ -89,11 +89,11 @@ export async function seedMembers(pool, guests, baseURL) {
       values ($1,1,$2,$2,'Guest Olive','12345678','2000-01-01','en',$3,1)`,
       [id, id + "@example.org", memberCode(i)]
     )
-    if (i === 22 || i === 23) continue
+    if (!guests || i === 22 || i === 23) continue
     const token = randomBytes(32).toString("base64url")
     await pool.query(
       "insert into member_sessions(token_digest,member_id,created_at,expires_at) values ($1,$2,$3,$4)",
-      [sessionDigest(token), id, Date.now(), Date.now() + 3600000]
+      [security.sessionDigest(token), id, Date.now(), Date.now() + 3600000]
     )
     await guests[i].context().addCookies([
       {

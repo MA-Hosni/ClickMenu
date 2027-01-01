@@ -3,6 +3,7 @@ import assert from "node:assert/strict"
 import { randomBytes } from "node:crypto"
 import { command } from "./lifecycle.mjs"
 import { auditMembers } from "./operations.mjs"
+import { readMigrationFiles } from "drizzle-orm/migrator"
 
 const elapsed = (start) => Math.round(performance.now() - start)
 
@@ -205,9 +206,11 @@ export async function rehearse({
   )
   const done = performance.now()
   assert.ok(before === (await inventory("restored")))
-  assert.equal(
-    await sql("restored", "select count(*) from __drizzle_migrations"),
-    "9"
+  assert.deepEqual(
+    (await sql("restored", "select name,hash from __drizzle_migrations order by id"))
+      .trim().split(/\r?\n/),
+    readMigrationFiles({ migrationsFolder: "./drizzle" })
+      .map(({ name, hash }) => name + "|" + hash)
   )
   assert.equal(
     await sql("restored", "select sum(amount_millimes) from payments"),

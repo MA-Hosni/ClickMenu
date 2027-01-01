@@ -1,5 +1,7 @@
 # V3 architecture and code audit
 
+See [PERF-01A](PERFORMANCE.md) for the current checkout, administration and synchronization paths. The [proposed lifecycle](PERFORMANCE_ROADMAP.md) has not been implemented.
+
 ## UX-03B3 | Membership publication
 
 Each review request belongs to one editor session. Opening, editing or closing clears confirmation and cancels the previous request. Unmount detaches it. Only the owner may act on a response, expire the view or clear its busy state, even after body decoding. The server still rechecks revision and impact under lock.

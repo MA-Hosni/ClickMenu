@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-GitHub merged UX-01 through UX-03D in #107–116. [RC-01](RC-01.md) awaits remote validation and owner acceptance. RC-02 through RC-05 remain open. The plans below retain their historical scope.
+GitHub merged UX-01 through UX-03D in #107–116 and [RC-01](RC-01.md) in #117. [PERF-01A](PERFORMANCE.md) is investigation only. The [performance sequence](PERFORMANCE_ROADMAP.md) precedes RC-02. RC-02 through RC-05 remain open.
 
 ## UX-03B | Approved sequence
 
