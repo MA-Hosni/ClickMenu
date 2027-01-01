@@ -243,4 +243,4 @@ Extract ClickMenu-UX04-corrective-review.zip and open index.html. All 62 unique 
 
 6. From Home choose Profile then Rewards. Go Back, edit and cancel Back. Forward must still reach Rewards after discard. Return to Club from Menu within ten seconds and check for duplicate session and wallet traffic. At 390 px try the account menu, card, Arabic, dark theme and bottom destinations.
 
-Physical mobile acceptance, hosted measurements, reviewer disposition and final remote checks remain open. Only the owner may merge. GitLab remains suspended.
+Physical mobile acceptance, hosted measurements, reviewer disposition and final remote checks remain open. Only the owner may merge.

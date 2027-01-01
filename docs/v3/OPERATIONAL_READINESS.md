@@ -24,10 +24,10 @@ The local sustained service and financial gates passed. Hosted commercial use re
 
 ## Corrective rehearsal
 
-[PR 103](https://github.com/MA-Hosni/ClickMenu/pull/103) and [MR 102](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/102) started this pass at `6d0f031`. The Stage 1 measurements below remain historical. Local Chrome and PostgreSQL 17 evidence does not establish hosted capacity or commercial eligibility.
+[PR 103](https://github.com/MA-Hosni/ClickMenu/pull/103) started this pass at `6d0f031`. The Stage 1 measurements below remain historical. Local Chrome and PostgreSQL 17 evidence does not establish hosted capacity or commercial eligibility.
 
-- **Security.** GitHub quality, PostgreSQL and Preview succeeded. GitLab 3253220799 correctly blocked one synthetic URL in the incremental history. Duo's malformed URL interpretation was caused by redaction. The [review register](../SECURITY_REVIEW.md) records the original artifact, correction and narrow exception. CodeRabbit's partial architecture review raised no open security defect. Synthetic member sessions remain disposable and authenticated views still require a session.
-- **Restart.** [CodeRabbit](https://github.com/MA-Hosni/ClickMenu/pull/103#discussion_r5068593456) and Duo identified the same defect. Replaying exit code 1 or SIGTERM before restart left a listener waiting forever. Recovery and disable-after-link now reject premature death, subscribe before termination, limit shutdown to 20 seconds with bounded escalation and guard concurrent replacement. Startup retains the 90-second readiness bound. Cleanup tolerates an already stopped child. Nine lifecycle cases include an actual Windows process.
+- **Security.** GitHub quality, PostgreSQL and Preview succeeded. Use credential-free loopback URLs in examples. CodeRabbit's partial architecture review raised no open security defect. Synthetic member sessions remain disposable and authenticated views still require a session.
+- **Restart.** [CodeRabbit](https://github.com/MA-Hosni/ClickMenu/pull/103#discussion_r5068593456) identified the defect. Replaying exit code 1 or SIGTERM before restart left a listener waiting forever. Recovery and disable-after-link now reject premature death, subscribe before termination, limit shutdown to 20 seconds with bounded escalation and guard concurrent replacement. Startup retains the 90-second readiness bound. Cleanup tolerates an already stopped child. Nine lifecycle cases include an actual Windows process.
 - **Measurement.** [CodeRabbit](https://github.com/MA-Hosni/ClickMenu/pull/103#discussion_r5068593455) correctly identified lost setup failures. Replaying HTTP 503 over local TLS before the transition printed a failure but allowed progress. A pending 503 finishing afterward vanished on the epoch change. Stage 1 recorded 123 successful setup responses. Its original evidence cannot prove completeness at that boundary.
 - **Phase accounting.** The [meter](../../tests/e2e/load-meter.mjs) waits up to 15 seconds for setup traffic to clear and requires HTTP 200. Each API request belongs to its admission phase until completion. Only measured arrivals affect overlap, minute buckets and payment races. The final drain covers SQL reconciliation, ingress closure and admitted work. Aborts, incomplete requests, counts that do not balance and outstanding activity fail acceptance. Each attempted double payment must yield one success and one conflict. The summary independently requires 20 successful settlements and ten conflicts. All scripted operations have coverage minima. The first completion is excluded from warm ranks. Fewer than 20 subsequent completions provide insufficient percentile evidence. Keep functional counts and strict observed latency gates even for sparse successes.
 - **Cart.** The Stage 1 observation was intermittent. Holding the real table lock until two edits queued reproduced a stored five instead of six and two same-dish additions collapsing to one. Diagnostic reads showed the next renderer reading six after another wrote seven, then saving five on decrement. Storage propagation can lag an exclusive lock grant. There is no debounced writer or BroadcastChannel here. React only reflects the resulting draft. This mechanism reproduces the symptom without proving the exact ordering of the original untraced run.
@@ -239,7 +239,7 @@ npx tsc --noEmit
 npm run lint
 npm test
 npm run test:integration:ingress
-node --import ./tests/support/next-server-only.mjs --test tests/security-reports.test.mjs tests/dual-remote.test.mjs tests/e2e/operations.test.mjs
+node --import ./tests/support/next-server-only.mjs --test tests/scripts/security-maintenance.test.mjs tests/e2e/operations.test.mjs
 npm audit
 npm audit --omit=dev
 $env:M08_BENCH='1'
@@ -292,7 +292,7 @@ npm run test:e2e:visit -- --pressure
 
 | Verification | Evidence boundary |
 |---|---|
-| Install, TypeScript, ESLint, unit, focused tests, build | Passed. npm ci retained lock SHA-256 1c485794fb87d95b78f13effa9a173dd03ebf7137a95bac3f24a555fc0cc38a6. npm blocked the esbuild postinstall and warned about ESLint support. No overrides. 697/697 unit tests with zero skips, 17 focused tests including report enforcement, dual remote and instrumentation. Full and production audit reported zero known vulnerabilities. |
+| Install, TypeScript, ESLint, unit, focused tests, build | Passed. npm ci retained lock SHA-256 1c485794fb87d95b78f13effa9a173dd03ebf7137a95bac3f24a555fc0cc38a6. npm blocked the esbuild postinstall and warned about ESLint support. No overrides. 697/697 unit tests with zero skips, 17 focused tests including instrumentation. Full and production audit reported zero known vulnerabilities. |
 | Database and email | All six integration commands passed on the unchanged domain implementation, including schema, Drizzle, SMTP, association, earning, compensation, 20 reward combinations, annual uniqueness, campaign, analytics, rollback and cleanup. See CLI exception below. |
 | Application | Smoke 5/5 and isolated health 1/1. Health exercises only the test health route. Club portal, admin, campaign and reporting passed. Commercial ran independently with Arabic service, keyboard, Firefox and WebKit. Cross-engine workflows 84/84. |
 | Service | Every listed visit mode passed. Portal, accounting and individual visits were measured before the desktop shell correction. The commercial and campaign/analytics suites also passed on the corrected shell. Financial checks use database rows. |
@@ -326,7 +326,7 @@ These row checks detect accidental drift in this fixture. They do not cover all 
 
 **Commercial stop.** Read-only metadata tied the main revision to a READY Vercel production deployment in cdg1 and its team to Hobby. [Vercel terms](https://vercel.com/legal/terms) restrict Hobby to personal or non-commercial use. Keep restaurant sales off this setup. The owner must establish eligible commercial hosting and approve any cost separately. No plan was changed. No live endpoint was exercised. A GitHub main SHA lookup returned no Actions runs. PR checks and Vercel status are different signals.
 
-Public limits checked on 27 December 2026 are planning inputs. Except for the team and GitLab observations, account-specific entitlements, remaining capacity, region, data handling, support and spending controls are unverified. Confirm current terms before sale.
+Public limits checked on 27 December 2026 are planning inputs. Except for the team observation, account-specific entitlements, remaining capacity, region, data handling, support and spending controls are unverified. Confirm current terms before sale.
 
 | Dependency | Evidence and decision |
 |---|---|
@@ -336,11 +336,11 @@ Public limits checked on 27 December 2026 are planning inputs. Except for the te
 | Gmail | [Personal Gmail](https://support.google.com/mail/answer/22839?hl=en) may interrupt above 500 messages/day. The application partitions 400 OTP, 50 welcome and 40 other attempts with at most 25 bulk in the latter, using fixed windows. A provider may count differently. Confirm account type, app-password eligibility, [sender requirements](https://support.google.com/a/answer/81126?hl=en), legal consent and unsubscribe. Keep real delivery disabled. |
 | Sentry | [Developer pricing](https://sentry.io/pricing/) lists 5,000 errors. Verify actual retention, volume, redaction and notification recipients. Throttled delivery is incomplete by design. No synthetic external event was sent. |
 | Storage | Private S3-compatible object reads, storage, cleanup operations and transfer each need pricing and a hard spending boundary. The repository identifies no guaranteed free host. For comparison only, [R2 Standard](https://developers.cloudflare.com/r2/pricing/) lists 10 GB-month free and free Internet egress. Do not assume this bucket uses R2. |
-| CI | [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) varies by visibility, plan, runner and artifacts. Use ordinary PR jobs and check billing controls. GitLab group showed 12/400 shared minutes left and 1.50/24 trial credits consumed. Reserve for a single incremental web run, compare the exact SHA first and stop at included limits. Trial availability is temporary. |
+| CI | [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) varies by visibility, plan, runner and artifacts. Use ordinary PR jobs and check billing controls. |
 
 ### Owner checklist
 
-1. Inspect both draft heads, Actions, Preview, GitLab reports and independent review on explicit continuation. Treat findings by evidence. The M09-A comparison had 47 Semgrep findings and zero secret detections. A passing job alone cannot clear them.
+1. On explicit continuation inspect the draft head, Actions, Preview and independent review. Evaluate each finding against the code and tests.
 2. Complete M09-A owner/device review, including physical QR scans, real kitchen visibility, the cashier handoff, shared Wi-Fi and Arabic input. Practise [paper service and till reconciliation](../DEPLOYMENT_AND_RUNBOOK.md#m09-b-service-incident-card).
 3. Obtain commercial eligibility, provider budgets and protected account access. Separately authorize hosted configuration, privacy, alerts, scheduled execution, regional latency and recovery validation. Set acceptable data loss and recovery time with the restaurant. Never replace hosted data with the lab fixture.
 4. Keep D5 pending. M09-C is a subsequent comprehensive security acceptance milestone requiring distinct authorization. Only the owner can merge. Release, intake, association, notifications and campaigns require separate decisions.

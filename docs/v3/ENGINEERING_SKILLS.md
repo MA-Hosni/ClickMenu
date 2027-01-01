@@ -1,10 +1,10 @@
 # ClickMenu engineering skills
 
-For delivery verification use the [dual remote workflow](../DUAL_REMOTE_WORKFLOW.md). Report local gates, GitHub Actions, Vercel and [GitLab jobs and security reports](../GITLAB_CI.md) separately for the verified SHA.
+Use the [GitHub workflow](../GITHUB_WORKFLOW.md). Report local checks, GitHub Actions and Vercel separately for the verified SHA.
 
 These repository-local techniques support [AGENTS.md](../../AGENTS.md) and the owner's approved contracts. They grant no permissions and do not change commercial decisions, Git workflow or required reading. Consult this inventory when maintaining tooling.
 
-The owner's [two-stage delivery](../DUAL_REMOTE_WORKFLOW.md#two-stage-delivery) controls the timing of clickmenu-verification. Wait for all local checks. Inspect remote status once after publication and stop. Complete the remaining CI, security and review verification on explicit owner continuation only.
+The owner's [two-stage delivery](../GITHUB_WORKFLOW.md#two-stage-delivery) controls the timing of clickmenu-verification. Wait for all local checks. Inspect remote status once after publication and stop. Complete the remaining CI, security and review verification on explicit owner continuation only.
 
 ## Choosing guidance
 
