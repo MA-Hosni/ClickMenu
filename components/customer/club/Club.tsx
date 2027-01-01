@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useMemberReads } from "./MemberReads"
+import { useMemberReads, type AuthNotice } from "./MemberReads"
 import { Button } from "@/components/ui/button"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowLeft, Copy } from "lucide-react"
@@ -251,7 +251,6 @@ export default function Club({
   },[updated])
   const [busy, setBusy] = useState(false)
   const [mode, setMode] = useState<"register" | "login" | null>(null)
-  const channel = useRef<BroadcastChannel | null>(null)
   const version = useRef(0)
   const invalidate = useCallback(() => {
     version.current++
@@ -388,19 +387,16 @@ export default function Club({
       else if (reads.identity.peek("session")?.data.member) sync()
     })
     window.addEventListener("hashchange", route)
-    if ("BroadcastChannel" in window) {
-      channel.current = new BroadcastChannel("cm-club")
-      channel.current.onmessage = ({ data }) => {
-        if (data === "refresh") sync()
-        else if (typeof data?.profile === "string") reads.invalidateProfile(data.profile, data.revision)
-        else if (typeof data?.logout === "string" && generationPattern.test(data.logout)) {
-          pending.current.set(data.logout, data.expiresAt || Infinity)
-          conceal()
-        }
+    function authChanged(data: AuthNotice) {
+      if (data === "refresh") sync()
+      else {
+        pending.current.set(data.logout, data.expiresAt || Infinity)
+        conceal()
       }
     }
+    reads.authChanged.add(authChanged)
     function storage(event: StorageEvent) {
-      if (channel.current || !event.key) return
+      if (reads.channel || !event.key) return
       const generation = event.key === logoutKey ? event.newValue
         : event.key.startsWith(logoutPrefix) ? event.key.slice(logoutPrefix.length) : null
       if (!generation || !generationPattern.test(generation)) return
@@ -416,7 +412,7 @@ export default function Club({
       reads.profileChanged.delete(profileChanged)
       listening = false
       invalidate()
-      channel.current?.close()
+      reads.authChanged.delete(authChanged)
       window.removeEventListener("storage", storage)
       window.removeEventListener("hashchange", route)
       document.removeEventListener("visibilitychange", visible)
@@ -437,13 +433,13 @@ export default function Club({
     try {
       localStorage.setItem(logoutPrefix + generation, String(expiresAt))
     } catch { /* Keep the guard in this page and notify live peers. */ }
-    channel.current?.postMessage({ logout: generation, expiresAt })
+    reads.channel?.postMessage({ logout: generation, expiresAt })
     const result = await request("logout", { generation })
     // Visibility or a peer may have started a session read during the POST.
     // Acknowledgement is a new boundary even for a forced (deduplicated) read.
     if (result.ok) reads.identity.clear()
     if (!result.ok && result.retry) setLogoutUntil(Date.now() + result.retry * 1000)
-    channel.current?.postMessage("refresh")
+    reads.channel?.postMessage("refresh")
     await refresh(result.ok ? "confirmed" : result.retry ? "limited" : result.conflict ? "conflict" : "sync")
     setBusy(false)
     main.current?.focus()
@@ -640,7 +636,7 @@ export default function Club({
               setDraft(next)
             }}
             restore={() => {
-              channel.current?.postMessage("refresh")
+              reads.channel?.postMessage("refresh")
               return refresh("verify")
             }}
           />

@@ -22,6 +22,8 @@ import {
 } from "@/features/storefront/wallet-writes"
 import { request } from "./api"
 
+export type AuthNotice = "refresh" | { logout: string; expiresAt?: number }
+
 function createMemberReads() {
   const identity = createRead<ClubResponses["session"]>(15000)
   const history = createRead<Account>(30000)
@@ -36,6 +38,7 @@ function createMemberReads() {
     history.clear()
     wallet.clear()
   }
+  const checkoutChanged = new Set<() => void>()
   const rewardsChanged = new Set<() => void>()
   const session = (force = false) =>
     identity.get(
@@ -77,6 +80,8 @@ function createMemberReads() {
         if (owner !== data.generation) {
           owner = data.generation
           latestRevision = changed === owner ? revision : 0
+          // The registered checkout may already have its separate table claim.
+          if (latestRevision) checkoutChanged.forEach((notify) => notify())
           history.clear()
           wallet.clear()
         }
@@ -87,6 +92,7 @@ function createMemberReads() {
       },
       force
     )
+  const authChanged = new Set<(notice: AuthNotice) => void>()
   const profileChanged = new Set<(generation: string) => void>()
   function invalidateProfile(generation: string, revision: number) {
     if (
@@ -109,7 +115,42 @@ function createMemberReads() {
     // Purchases do not render contact data. Editing always forces a read
     // and checks its revision in case it shared a pending purchases call.
     profileChanged.forEach((notify) => notify(generation))
+    checkoutChanged.forEach((notify) => notify())
   }
+  function forget() {
+    owner = undefined
+    latestRevision = 0
+    clear()
+  }
+
+  // Invalidation must outlive route subscribers. Tracking retains the slots
+  // but never starts a Club read just because a peer changed its profile.
+  let club: BroadcastChannel | undefined
+  function listen() {
+    try {
+      club = new BroadcastChannel("cm-club")
+      club.onmessage = ({ data }) => {
+        if (typeof data?.profile === "string") {
+          invalidateProfile(data.profile, data.revision)
+          return
+        }
+        if (
+          data !== "refresh" &&
+          (typeof data?.logout !== "string" || !/^[\w-]{43}$/.test(data.logout))
+        )
+          return
+        forget()
+        authChanged.forEach((notify) => notify(data))
+      }
+    } catch {
+      // Storage and visibility handlers remain available without messaging.
+    }
+    return () => {
+      club?.close()
+      club = undefined
+    }
+  }
+
   async function saveProfile(
     change: Extract<AccountRequest, { revision: number }>
   ) {
@@ -131,12 +172,10 @@ function createMemberReads() {
     if (result.ok) {
       invalidateProfile(change.generation, result.data.revision)
       try {
-        const channel = new BroadcastChannel("cm-club")
-        channel.postMessage({
+        club?.postMessage({
           profile: change.generation,
           revision: result.data.revision,
         })
-        channel.close()
       } catch {
         /* Visibility restoration also checks the session. */
       }
@@ -145,10 +184,19 @@ function createMemberReads() {
   }
   return {
     identity,
-    forget() {
-      owner = undefined
-      latestRevision = 0
-      clear()
+    forget,
+    listen,
+    authChanged,
+    subscribeAccount(notify: () => void) {
+      authChanged.add(notify)
+      checkoutChanged.add(notify)
+      return () => {
+        authChanged.delete(notify)
+        checkoutChanged.delete(notify)
+      }
+    },
+    get channel() {
+      return club
     },
     staleContact(generation: string, revision: number) {
       return owner === generation && revision < latestRevision
@@ -159,7 +207,6 @@ function createMemberReads() {
     clear,
     rewardsChanged,
     profileChanged,
-    invalidateProfile,
     saveProfile,
   }
 }
@@ -181,6 +228,7 @@ export function MemberReads({ children }: { children: ReactNode }) {
       if (event.newValue && event.key?.startsWith("cm-club-pending-logout"))
         reads.clear()
     }
+    const stopListening = reads.listen()
     let channel: BroadcastChannel | undefined
     try {
       channel = new BroadcastChannel("cm-rewards")
@@ -195,6 +243,7 @@ export function MemberReads({ children }: { children: ReactNode }) {
     window.addEventListener("storage", storage)
     document.addEventListener("visibilitychange", hide)
     return () => {
+      stopListening()
       channel?.close()
       reads.clear()
       window.removeEventListener("pagehide", reads.clear)

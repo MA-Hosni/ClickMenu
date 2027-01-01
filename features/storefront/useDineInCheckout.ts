@@ -143,6 +143,7 @@ export function useDineInCheckout({
   setCart,
   storefrontReady,
   cartUnsaved = false,
+  subscribeAccount,
   submitOperation = postDineInSubmission,
 }: {
   tableToken: string;
@@ -151,6 +152,7 @@ export function useDineInCheckout({
   setCart: (cart: CartItem[]) => void;
   storefrontReady: boolean;
   cartUnsaved?: boolean;
+  subscribeAccount?: (notify: () => void) => () => void;
   submitOperation?: typeof postDineInSubmission;
 }) {
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
@@ -381,11 +383,7 @@ export function useDineInCheckout({
       if (event.persisted) { invalidate(); refresh(); }
     };
     const changeAccount = () => { invalidate(); refresh(); };
-    let club: BroadcastChannel | undefined;
-    try {
-      club = new BroadcastChannel("cm-club");
-      club.onmessage = changeAccount;
-    } catch { /* Visibility restoration still validates the claim. */ }
+    const unsubscribe = subscribeAccount?.(changeAccount);
     window.addEventListener("offline", invalidate);
     window.addEventListener("pagehide", invalidate);
     window.addEventListener("pageshow", restored);
@@ -400,7 +398,7 @@ export function useDineInCheckout({
       quietUntil.current = 0;
       schedule.current = () => {};
       window.clearTimeout(timer);
-      club?.close();
+      unsubscribe?.();
       window.removeEventListener("offline", invalidate);
       window.removeEventListener("pagehide", invalidate);
       window.removeEventListener("pageshow", restored);
@@ -410,7 +408,7 @@ export function useDineInCheckout({
       document.removeEventListener("pointerdown", activity);
       document.removeEventListener("keydown", activity);
     };
-  }, [refreshContext, tableToken]);
+  }, [refreshContext, subscribeAccount, tableToken]);
 
   useEffect(() => {
     if (!storefrontReady || !isRegisteredTableToken(tableToken)) return;

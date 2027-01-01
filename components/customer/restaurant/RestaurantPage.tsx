@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemberReads } from "../club/MemberReads";
 import { Button } from "@/components/ui/button";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -41,7 +42,9 @@ export default function RestaurantPage({
   const storefront = useStorefront(initialCatalog, dineInTableToken);
   const [destination, navigate] = useState<VisitDestination | null>(null);
   const restaurantName = storefront.catalog.settings.name || "ClickMenu";
+  const { subscribeAccount } = useMemberReads();
   const dineInCheckout = useDineInCheckout({
+    subscribeAccount,
     tableToken: dineInTableToken ?? "",
     menuItems: storefront.catalog.items,
     cart: storefront.cart,

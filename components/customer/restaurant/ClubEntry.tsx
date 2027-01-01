@@ -5,7 +5,7 @@ import { CircleUserRound } from "lucide-react"
 import type { Language } from "@/lib/types"
 import Link from "next/link"
 import { markCustomerEntry } from "@/lib/club-traversal"
-import { useMemberReads } from "../club/MemberReads"
+import { useMemberReads, type AuthNotice } from "../club/MemberReads"
 import { copy } from "@/features/storefront/i18n/copy"
 
 const labels = {
@@ -27,10 +27,6 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
     let attempts = 0
     let retryAfter = 0
     const pending = new Set<string>()
-    let channel: BroadcastChannel | undefined
-    try {
-      channel = new BroadcastChannel("cm-club")
-    } catch { /* Fall back to storage and visibility events. */ }
     function pause() {
       version++
       clearTimeout(retryTimer)
@@ -93,17 +89,14 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
       if (event.newValue) hide()
       else void refresh()
     }
-    if (channel) channel.onmessage = ({ data }) => {
-      if (typeof data?.profile === "string") {
-        reads.invalidateProfile(data.profile, data.revision)
-        return
-      }
-      reads.clear()
-      if (typeof data?.logout === "string") {
+    function authChanged(data: AuthNotice) {
+      if (data === "refresh") void refresh()
+      else {
         pending.add(data.logout)
         hide()
-      } else if (data === "refresh") void refresh()
+      }
     }
+    reads.authChanged.add(authChanged)
     reads.profileChanged.add(refresh)
     window.addEventListener("storage", storage)
     window.addEventListener("pagehide", hide)
@@ -113,7 +106,7 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
     return () => {
       pause()
       clearTimeout(alarm)
-      channel?.close()
+      reads.authChanged.delete(authChanged)
       reads.profileChanged.delete(refresh)
       window.removeEventListener("storage", storage)
       window.removeEventListener("pagehide", hide)
