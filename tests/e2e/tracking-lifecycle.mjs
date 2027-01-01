@@ -8,21 +8,16 @@ const forget = (p) =>
 
 export async function trackingSync(page, peer, url, name, pending = false) {
   await peer.goto("/club?section=profile")
-  await peer.locator("[data-club-edit]").click()
-  const field = peer.locator("input[name=fullName]")
-  const previous = await field.inputValue()
-  assert.notEqual(previous, name)
-  await field.fill(name)
   await page.goto(url)
   await forget(page).waitFor()
-  const captured = Promise.withResolvers()
+  let captured
   const release = Promise.withResolvers()
   let reads = 0,
     writes = 0
   await page.route("**/api/club/session", async (route) => {
     if (++reads > 1) return route.continue()
     const response = await route.fetch()
-    captured.resolve(await response.json())
+    captured = await response.json()
     if (pending) await release.promise
     await route.fulfill({ response })
   })
@@ -34,8 +29,8 @@ export async function trackingSync(page, peer, url, name, pending = false) {
     const began = Date.now()
     await menu(page)
     await entry(page).waitFor()
-    const old = await captured.promise
-    assert.equal(old.member.fullName, previous)
+    await expect.poll(() => captured !== undefined).toBe(true)
+    const old = captured
     if (!pending) await entry(page).locator("svg").waitFor()
     await page.evaluate(() => {
       window.sameTrackingDocument = true
@@ -48,24 +43,30 @@ export async function trackingSync(page, peer, url, name, pending = false) {
     )
     await page.evaluate(() => {
       const channel = new BroadcastChannel("cm-club")
-      window.delivered = new Promise((resolve) => {
-        channel.onmessage = ({ data }) => {
-          if (data?.profile) {
-            channel.close()
-            resolve(data)
-          }
+      channel.onmessage = ({ data }) => {
+        if (data?.profile) {
+          channel.close()
+          window.delivered = data
         }
-      })
+      }
     })
-    const ack = peer.waitForResponse((r) =>
-      r.url().endsWith("/api/club/account")
-    )
-    await peer.locator("form [type=submit]").click()
-    const response = await ack
+    // Edit only after the receiver is back on Tracking. Starting a new
+    // route in the development server can remount the peer during compilation.
+    await peer.locator("[data-club-edit]").click()
+    const field = peer.locator("input[name=fullName]")
+    const previous = await field.inputValue()
+    assert.notEqual(previous, name)
+    await field.fill(name)
+    assert.equal(old.member.fullName, previous)
+    const [response] = await Promise.all([
+      peer.waitForResponse((r) => r.url().endsWith("/api/club/account")),
+      peer.locator("form [type=submit]").click(),
+    ])
     assert.equal(response.status(), 200)
     const saved = await response.json()
     assert.equal(saved.fullName, name)
     assert.equal(saved.revision, response.request().postDataJSON().revision + 1)
+    await page.waitForFunction(() => !!window.delivered)
     const change = await page.evaluate(() => window.delivered)
     assert.deepEqual(Object.keys(change).sort(), ["profile", "revision"])
     assert.ok(
