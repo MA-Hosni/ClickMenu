@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { CircleUserRound } from "lucide-react"
 import type { Language } from "@/lib/types"
 import Link from "next/link"
+import { markCustomerEntry } from "@/lib/club-traversal"
 import { useMemberReads } from "../club/MemberReads"
 import { copy } from "@/features/storefront/i18n/copy"
 
@@ -17,16 +18,7 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
   const reads=useMemberReads()
   const [signedIn, setSignedIn] = useState(false)
   useEffect(() => {
-    // Mark a real Menu destination for a later multi-entry Back or Forward
-    // when the Navigation API is unavailable. Preserve the router state.
-    if (!("navigation" in window && window.navigation) &&
-        !Number.isSafeInteger(history.state?.memberPosition)) {
-      history.replaceState(
-        { ...history.state, memberPosition: history.length - 1 },
-        "",
-        location.href
-      )
-    }
+    markCustomerEntry()
     // Retain only the status, never display or persist the profile here.
     let version = 0
     let alarm: number | undefined

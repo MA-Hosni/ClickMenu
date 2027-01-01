@@ -95,12 +95,15 @@ export async function pendingProfile(page, peer, name = "Mira Olive") {
   }
 }
 
-export async function outsideClub(page, fallback = false, forward = false) {
+export async function outsideClub(page, fallback = false, forward = false, tracking = false) {
   if (fallback)
     await page.addInitScript(() =>
       Object.defineProperty(window, "navigation", { value: undefined })
     )
-  await page.goto("/menu?source=guest#menu")
+  if (tracking) {
+    await page.goto("/track/guest-review")
+    await page.locator('a[href="/menu"]').first().click()
+  } else await page.goto("/menu?source=guest#menu")
   const entry = page.locator("[data-club-entry]").first()
   await entry.locator("svg").waitFor()
   const menu = page.url()
@@ -131,7 +134,7 @@ export async function outsideClub(page, fallback = false, forward = false) {
     if (discard) await d.accept()
     else await d.dismiss()
   })
-  const delta = forward ? 1 : -2
+  const delta = forward ? 1 : tracking ? -3 : -2
   async function leave() {
     await page.evaluate((distance) => history.go(distance), delta)
   }
@@ -157,9 +160,14 @@ export async function outsideClub(page, fallback = false, forward = false) {
   assert.equal(await length(), size)
   discard = true
   await leave()
-  await entry.waitFor()
+  if (tracking) {
+    await expect(page).toHaveURL(/\/track\/guest-review$/)
+    await expect(field).toHaveCount(0)
+  } else {
+    await entry.waitFor()
+    if (!forward) assert.equal(page.url(), menu)
+  }
   assert.equal(dialogs, 2)
-  if (!forward) assert.equal(page.url(), menu)
   assert.equal(await length(), size)
   await page.evaluate((distance) => history.go(-distance), delta)
   await expect(page).toHaveURL(profile)

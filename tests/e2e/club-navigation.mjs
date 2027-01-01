@@ -9,6 +9,7 @@ export async function clubNavigation(browser, baseURL, cookie) {
   for (const check of [
     page => outsideClub(page),
     page => outsideClub(page, true, true),
+    page => outsideClub(page, true, false, true),
     async page => pendingProfile(page, await page.context().newPage()),
     page => traversal(page),
     page => traversal(page, true),
