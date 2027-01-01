@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import type { SessionReason } from "./member-store"
 import { useMemberReads, type AuthNotice } from "./MemberReads"
 import { Button } from "@/components/ui/button"
 import { useCallback, useEffect, useRef, useState } from "react"
@@ -272,12 +273,12 @@ export default function Club({
   }, [closeAuth, invalidate, reads])
 
   const refresh = useCallback(
-    async (reason: "sync" | "verify" | "confirmed" | "limited" | "conflict" = "sync") => {
+    async (reason: SessionReason = "sync") => {
       const id = ++version.current
       // A peer may finish and remove the marker while this read is in flight.
       const guards = pending.current
       readGuards(guards)
-      const result = await reads.session(reason !== "sync")
+      const result = await reads.session(reason)
       if (!result || id !== version.current) return
       readGuards(guards)
       if (!result.ok && result.retry) setRetryUntil(Date.now() + result.retry * 1000)

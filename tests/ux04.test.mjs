@@ -77,3 +77,84 @@ test("An empty slot rejects a late completion even when transport ignores abort"
   assert.equal(read.peek("session").data, "after")
   read.clear()
 })
+
+const { createMemberReads } = createRequire(import.meta.url)(
+  "../components/customer/club/member-store.ts"
+)
+const generation = "a".repeat(43)
+const signedIn = () => ({
+  ok: true,
+  data: { member: { fullName: "Sam" }, generation, serverTime: 0, expiresAt: 60000 },
+})
+
+test("Verification cannot reuse an anonymous read started before the cookie changed", async t => {
+  const anonymous = Promise.withResolvers()
+  let calls = 0
+  const reads = createMemberReads(async () => ++calls === 1 ? anonymous.promise : signedIn())
+  t.after(reads.clear)
+  const before = reads.session()
+  const confirmation = reads.session("verify")
+  const peer = reads.session()
+  anonymous.resolve({ ok: true, data: { member: null } })
+  assert.equal((await confirmation)?.data.generation, generation)
+  assert.equal((await peer)?.data.generation, generation)
+  assert.equal(await before, undefined)
+  assert.equal(calls, 2)
+})
+
+test("A failed Club read does not suppress checkout profile reconciliation", async t => {
+  const reads = createMemberReads(async () => ({ ok: false, status: 503 }))
+  const stop = reads.listen()
+  t.after(stop)
+  let refreshes = 0
+  const unsubscribe = reads.subscribeAccount(() => refreshes++)
+  t.after(unsubscribe)
+  await reads.session()
+  const notice = (profile, revision) => reads.channel.onmessage({ data: { profile, revision } })
+  notice("invalid", 2)
+  notice(generation, 0)
+  assert.equal(refreshes, 0)
+  notice(generation, 2)
+  notice(generation, 2)
+  notice(generation, 1)
+  assert.equal(refreshes, 1)
+  assert.equal(reads.identity.peek("session"), undefined)
+  notice(generation, 3)
+  assert.equal(refreshes, 2)
+})
+
+test("A pending first session and its later confirmation notify checkout only once", async t => {
+  const pending = Promise.withResolvers()
+  let calls = 0
+  const reads = createMemberReads(async () => ++calls === 1 ? pending.promise : signedIn())
+  t.after(reads.clear)
+  t.after(reads.listen())
+  let refreshes = 0
+  t.after(reads.subscribeAccount(() => refreshes++))
+  const first = reads.session()
+  const notice = (profile, revision) => reads.channel.onmessage({ data: { profile, revision } })
+  notice(generation, 2)
+  assert.equal(refreshes, 1)
+  pending.resolve(signedIn())
+  await first
+  assert.equal(calls, 2)
+  notice("b".repeat(43), 3)
+  notice(generation, 2)
+  assert.equal(refreshes, 1)
+  notice(generation, 3)
+  assert.equal(refreshes, 2)
+})
+
+test("Verification invalidates identity without bypassing session Retry-After", async t => {
+  let calls = 0
+  const reads = createMemberReads(async () => {
+    calls++
+    return { ok: false, status: 429, retry: 60 }
+  })
+  t.after(reads.clear)
+  await reads.session()
+  const result = await reads.session("verify")
+  assert.equal(result.ok, false)
+  assert.ok(result.retry > 0)
+  assert.equal(calls, 1)
+})
