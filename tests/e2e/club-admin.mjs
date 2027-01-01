@@ -249,6 +249,10 @@ export async function administration(browser, base, pool, password, cookie) {
   const editor = (n) => p.locator("form[data-edit]").nth(n)
   await shot("22-qr")
   const second = await open()
+  await click("Overview")
+  await expect(p.locator("[data-report]")).toBeVisible()
+  await click("Settings")
+  await expect(input("brand")).toBeVisible()
   await fill("brand", "Olive Club")
   await submit(editor(0))
   await expect(input("brand")).toHaveValue("Olive Club")
@@ -263,7 +267,9 @@ export async function administration(browser, base, pool, password, cookie) {
     await conflictVideo.saveAs(dir + "/concurrent-edits.webm")
     await conflictVideo.delete()
   }
+  const revalidated = p.waitForResponse(r => r.url().includes("/club/analytics?") && r.ok())
   await click("Overview")
+  await revalidated
   await expect(p.getByText(/Registered members/)).toBeVisible()
   const bad = await p.request.get(base+"/api/admin/club/analytics?period=today&period=all",{headers:{"X-ClickMenu-Report":"1"}})
   assert.equal(bad.status(),400)

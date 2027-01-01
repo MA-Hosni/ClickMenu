@@ -164,6 +164,15 @@ export async function configure(root) {
         await staff.getByRole("button", { name: "Sign in" }).click()
         await staff.locator("[data-service-table]").first().waitFor()
         await drain()
+        if (flag("overview")) {
+          assert.ok(!config.dev && !config.realtime && !matrix && !member)
+          const cookies = await staff.context().cookies()
+          await staff.context().close()
+          const { verifyOverview } = await import("./overview.mjs")
+          await verifyOverview({ browser, baseURL, cookies, pool, dir, record, password })
+          passed = true
+          return
+        }
         record.push({
           action: "tables",
           delivery: await staff.evaluate(delivery),

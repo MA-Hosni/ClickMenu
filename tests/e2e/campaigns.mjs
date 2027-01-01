@@ -522,6 +522,16 @@ export async function campaignJourney({ p, pool, id, base, shot, open }) {
   await click("Refresh")
   await shown("No matching campaigns")
   await click("Clear filters")
+  // Directory and campaign requests share the same 180/minute IP budget.
+  // Leave headroom for the four publications and recovery cases below.
+  const { rows: [budget] } = await pool.query(
+    "select count,window_start from rate_limits where key like 'clubAdmin:%' order by window_start desc,count desc limit 1"
+  )
+  const remaining = Number(budget.window_start) + 60000 - Date.now()
+  if (budget.count >= 80 && remaining > 0) {
+    console.log("Campaign fixture respecting Club minute window", budget.count)
+    await new Promise(resolve => setTimeout(resolve, remaining))
+  }
   for (const kind of ["dish", "category", "choice", "percent"]) {
     await p.locator("article summary").first().click()
     await click("Duplicate")
