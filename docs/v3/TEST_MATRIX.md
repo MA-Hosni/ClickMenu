@@ -1,5 +1,9 @@
 # Acceptance and regression matrix
 
+## PERF-01A
+
+Use the [protocol](PERFORMANCE.md) and [verification ledger](PERFORMANCE_VERIFICATION.md). Keep cold, warm, controlled delay, simulated delivery and profiled rendering populations separate. Validate admission ownership, late responses, incorrect statuses, interruption, privacy and commercial reconciliation before timing comparisons.
+
 ## RC-01 | Local verification
 
 See the [RC-01 register](RC-01.md) for the isolated 770-unit, 553-checkout and 93-workflow results and the separate integration ledger. Use `npm test` for all units under tests. Keep generated snapshots out of the source tree. Historical runs below retain their original counts.

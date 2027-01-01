@@ -1,5 +1,7 @@
 # ClickMenu M09-B | Operational readiness
 
+For the post-RC-01 repeat see [PERF-01A](PERFORMANCE_BASELINE.md). The historical workload now explicitly starts on the no-stamps policy before its planned five-stamp publication. The current fresh install still grants the starter card. Restore compares every migration name and checksum.
+
 Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
 
 [C3 reconciliation](RELEASE_READINESS.md#11-operational-evidence) retains the final sustained mix below and separates fresh recovery evidence from hosted and new endpoint performance.
