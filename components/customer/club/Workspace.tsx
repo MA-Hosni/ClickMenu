@@ -1,8 +1,6 @@
 "use client"
 import { Button } from "@/components/ui/button"
 import {
-  lazy,
-  Suspense,
   useEffect,
   useRef,
   useState,
@@ -24,7 +22,12 @@ import type { Language } from "@/lib/types"
 import s from "./club.module.css"
 
 const loadAccountMenu = () => import("./AccountMenu")
-const AccountMenu = lazy(loadAccountMenu)
+type AccountMenuComponent = typeof import("./AccountMenu").default
+function preloadAccountMenu() {
+  void loadAccountMenu().catch(() => {
+    // Activation retries an unsuccessful speculative download.
+  })
+}
 
 const icons = {
   overview: House,
@@ -122,7 +125,17 @@ export function Workspace({
   children: (section: Section, dirty: (changed: boolean) => void) => ReactNode
 }) {
   const t = workspace[language]
-  const [activated, activate] = useState(false)
+  const [AccountMenu, setAccountMenu] = useState<AccountMenuComponent | null>()
+  function activate() {
+    if (AccountMenu !== undefined) return
+    // Keep the original button while downloading. Mount the resolved menu
+    // directly so a Suspense fallback cannot delay the first interaction.
+    setAccountMenu(null)
+    void loadAccountMenu().then(
+      (module) => setAccountMenu(() => module.default),
+      () => setAccountMenu(undefined)
+    )
+  }
   const [selected, select] = useState(() =>
     typeof window === "undefined" ? ("overview" as const) : current()
   )
@@ -228,14 +241,14 @@ export function Workspace({
       aria-label={t.profile}
       aria-haspopup="menu"
       aria-expanded={false}
-      aria-busy={activated}
-      onPointerEnter={() => void loadAccountMenu()}
-      onFocus={() => void loadAccountMenu()}
-      onClick={() => activate(true)}
+      aria-busy={AccountMenu === null}
+      onPointerEnter={preloadAccountMenu}
+      onFocus={preloadAccountMenu}
+      onClick={activate}
       onKeyDown={(event) => {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault()
-          activate(true)
+          activate()
         }
       }}
     >
@@ -279,18 +292,16 @@ export function Workspace({
           >
             <RefreshCw size={17} />
           </Button>
-          {activated ? (
-            <Suspense fallback={accountButton}>
-              <AccountMenu
-                language={language}
-                initials={initials}
-                busy={busy}
-                profile={() => go("profile")}
-                logout={() => {
-                  if (confirmLeave()) logout()
-                }}
-              />
-            </Suspense>
+          {AccountMenu ? (
+            <AccountMenu
+              language={language}
+              initials={initials}
+              busy={busy}
+              profile={() => go("profile")}
+              logout={() => {
+                if (confirmLeave()) logout()
+              }}
+            />
           ) : (
             accountButton
           )}
