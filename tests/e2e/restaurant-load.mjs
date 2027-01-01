@@ -302,6 +302,12 @@ export async function restaurantLoad({
       )
       console.log("customers", guests.length)
     }
+    // Preserve M09-B's no-stamps → five-stamp cutover. UX-02 now seeds
+    // a ten-stamp starter card, which would credit the first two visits.
+    const starter = await pool.query(
+      "update club_settings set policy='initial', revision=revision+1 where id=1 and policy='club:starter' returning policy"
+    )
+    assert.deepEqual(starter.rows, [{ policy: "initial" }])
     await seedMembers(pool, guests, baseURL)
     const mixed = () =>
       memberService({

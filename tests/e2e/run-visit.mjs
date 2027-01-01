@@ -30,7 +30,10 @@ const mode = process.argv.find(arg=>arg.startsWith("--member="))?.slice(9) ??
   (process.argv.includes("--accounting") ? "automatic" : undefined)
 const pressure = process.argv.includes("--pressure")
 const recovery = process.argv.includes("--recovery")
-const capacity = pressure || recovery || process.argv.includes("--capacity")
+const perf = process.argv.includes("--perf")
+const perfDev = perf && process.argv.includes("--development")
+const capacity = pressure || recovery || process.argv.includes("--capacity") || (perf && !perfDev)
+if (perf) assert.ok(!pressure && !recovery && !mode && !process.argv.includes("--club") && !process.argv.includes("--commercial"))
 assert.ok([pressure, recovery, process.argv.includes("--capacity")].filter(Boolean).length <= 1)
 const commercialMode = process.argv.includes("--commercial")
 if (commercialMode) {
@@ -39,6 +42,7 @@ if (commercialMode) {
 }
 if(mode) assert.ok(["automatic","cashier","lookup"].includes(mode) && !capacity)
 const work = await mkdtemp(path.join(root, ".checkout-browser-runtime-"))
+let profile
 const control = new AbortController()
 const { signal } = control
 const postgres = disposablePostgres(container, signal)
@@ -204,7 +208,7 @@ async function start(url) {
   }
   if (!capacity && process.argv.includes("--realtime")) {
     const { isolatedRealtime } = await import("./realtime.mjs")
-    realtime = await isolatedRealtime(work, pool)
+    realtime = await isolatedRealtime(work, pool, profile?.experiment)
   }
   const env = {
     NODE_ENV: capacity ? "production" : "development",
@@ -213,7 +217,8 @@ async function start(url) {
     DATABASE_URL: url,
     ORDER_TRACKING_RECOVERY_KEY: key(),
     TABLE_QR_RECOVERY_KEY: key(),
-    ...(capacity && !pressure && {CLICKMENU_ASSOCIATION_ENABLED:"1", MEMBER_OTP_KEY:key()}),
+    ...((capacity && !pressure || perf) && {CLICKMENU_ASSOCIATION_ENABLED:"1", MEMBER_OTP_KEY:key()}),
+    ...(profile?.probe && {CM_PERF_DIR:profile.dir}),
     // Exercise local mutations with the same public origin and ingress settings as Vercel.
     SITE_URL: pressure ? "https://127.0.0.1" : (ingress?.origin ?? "https://menu.example.invalid"),
     TRUSTED_INGRESS_MODE: capacity ? "proxy-overwrite" : "vercel",
@@ -257,8 +262,9 @@ async function launch(env, port, baseURL) {
   server = spawn(
     process.execPath,
     [
+      ...(profile?.probe ? ["--import", new URL("../perf/driver.mjs",import.meta.url).href] : []),
       path.join(root, "node_modules/next/dist/bin/next"),
-      ...(capacity ? ["start"] : ["dev", "--webpack"]),
+      ...(capacity ? ["start"] : perfDev ? ["dev"] : ["dev", "--webpack"]),
       "--hostname",
       "127.0.0.1",
       "--port",
@@ -295,7 +301,7 @@ async function launch(env, port, baseURL) {
       { timeout: 90000 }
     )
     .toBe(true)
-  if (pressure || club) return baseURL
+  if (pressure || club || perfDev) return baseURL
   if (capacity) return ingress.origin
   // Compile the local routes before interactive navigation. GET on mutation-only routes returns 405.
   for (const route of [
@@ -339,6 +345,10 @@ process.on("SIGINT", interrupt)
 process.on("SIGTERM", interrupt)
 let stage = "Docker provisioning"
 try {
+  if (perf) {
+    const { configure } = await import("../perf/baseline.mjs")
+    profile = await configure(root)
+  }
   const url = await seed()
   if (process.argv.includes("--club")) {
     assert.ok(!capacity)
@@ -390,7 +400,10 @@ try {
   } else {
     browser = await chromium.launch({ channel: "chrome" })
     signal.throwIfAborted()
-    if (commercialMode) {
+    if (perf) {
+      stage = "performance baseline"
+      await profile.run({ browser, baseURL, pool, password, signal, hashTableToken, realtime })
+    } else if (commercialMode) {
       stage = "commercial acceptance"
       const { commercial } = await import("./commercial.mjs")
       await commercial({ browser, baseURL, pool, table, password })

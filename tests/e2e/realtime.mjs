@@ -7,7 +7,7 @@ import { expect } from "@playwright/test"
 
 // Only the provider boundary is simulated. Use the real device SDK, grant route,
 // REST publisher and outbox. Never pass an inherited provider key to the child.
-export async function isolatedRealtime(work, pool) {
+export async function isolatedRealtime(work, pool, experiment) {
   const secret = randomUUID()
   const key = "fixture.device:" + secret
   const channel = "clickmenu:restaurant:visit-test:staff"
@@ -40,6 +40,7 @@ export async function isolatedRealtime(work, pool) {
       for await (const part of req) body += part
       const messages = [JSON.parse(body)].flat()
       for (const {name, data} of messages) {
+        if (data.type === "operations.changed") experiment?.mark("publish")
         assert.deepEqual(Object.keys(data).sort(), ["aggregateId","id","type","version"])
         const row = await pool.query(`SELECT 1 FROM realtime_outbox WHERE id=$1 AND audience=$2
           AND event_type=$3 AND version=$4 AND aggregate_id=$5 AND lease_until IS NOT NULL AND delivered_at IS NULL`,
@@ -47,9 +48,12 @@ export async function isolatedRealtime(work, pool) {
         assert.equal(row.rowCount, 1)
         assert.equal(name, data.type)
         const deliver = () => {
+          if (data.type === "operations.changed") experiment?.mark("deliver", sockets.size)
           for (const socket of sockets)
             socket.send(JSON.stringify({action:15, channel, messages:[{name,data}], id:randomUUID(), timestamp:Date.now()}))
         }
+        if (experiment?.fail) return res.writeHead(503).end()
+        if (experiment?.lag) await new Promise(resolve=>setTimeout(resolve,experiment.lag))
         if (hold && data.aggregateId === hold.visit && data.type === "operations.changed") {
           assert.ok(!hold.event)
           hold.event = {data,deliver}
@@ -77,11 +81,16 @@ export async function isolatedRealtime(work, pool) {
     let code = await readFile(controller, "utf8")
     for (const [line, mark] of [
       ["busy = true", '"read"'],
-      ["versions.set(aggregateId, BigInt(next))", '"event:" + id'],
+      ["versions.set(aggregateId, BigInt(next))", experiment ? 'type === "operations.changed" ? "event:order" : "session"' : '"event:" + id'],
       ["timer = setTimeout(refresh, delay)", '"scheduled:" + delay'],
     ]) {
       assert.equal(code.split(line).length, 2)
-      code = code.replace(line, line + '\n    window.dispatchEvent(new CustomEvent("staff-trace", {detail:"staff:" + ' + mark + '}))')
+      code = code.replace(line, line + '\n    window.dispatchEvent(new CustomEvent("staff-trace", {detail:"staff:" + (' + mark + ')}))')
+    }
+    if (experiment?.suppress) {
+      const line = "schedule(failures ? retryAt - Date.now() : again ? 0 : delay)"
+      assert.equal(code.split(line).length,2)
+      code = code.replace(line,"if (!connected || failures || again) " + line)
     }
     await writeFile(controller, code)
   } catch (error) { close(); throw error }
