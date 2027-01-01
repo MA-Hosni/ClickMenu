@@ -1,14 +1,18 @@
 "use client"
 import { Button } from "@/components/ui/button"
-import { useEffect, useRef, useState, type ReactNode } from "react"
-import { Menu } from "@base-ui/react/menu"
-import { useTheme } from "next-themes"
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import {
   CreditCard,
   Gift,
   History,
   House,
-  LogOut,
   RefreshCw,
   Stamp,
   UserRound,
@@ -18,6 +22,9 @@ import { club } from "@/features/storefront/i18n/club"
 import { destinations, sectionName } from "@/features/storefront/member-reads"
 import type { Language } from "@/lib/types"
 import s from "./club.module.css"
+
+const loadAccountMenu = () => import("./AccountMenu")
+const AccountMenu = lazy(loadAccountMenu)
 
 const icons = {
   overview: House,
@@ -31,6 +38,20 @@ type Section = (typeof destinations)[number]
 function current() {
   return sectionName(new URLSearchParams(location.search).get("section"))
 }
+// As in the admin Club, prefer an actual navigation index and stamp our
+// entries for engines without the Navigation API. Never guess a missing delta.
+function position() {
+  const nav = (
+    window as Window & { navigation?: { currentEntry?: { index: number } } }
+  ).navigation
+  const native = nav?.currentEntry?.index
+  const valid = (value: unknown): value is number =>
+    typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+  if (valid(native)) return native
+  const saved = history.state?.memberPosition
+  return valid(saved) ? saved : undefined
+}
+
 export function MemberPlaceholder({ language }: { language: Language }) {
   const t = workspace[language]
   return (
@@ -101,25 +122,56 @@ export function Workspace({
   children: (section: Section, dirty: (changed: boolean) => void) => ReactNode
 }) {
   const t = workspace[language]
-  const { theme, setTheme } = useTheme()
+  const [activated, activate] = useState(false)
   const [selected, select] = useState(() =>
     typeof window === "undefined" ? ("overview" as const) : current()
   )
   const section = !stamps && selected === "stamps" ? "overview" : selected
   const [dirty, markDirty] = useState(false)
   const heading = useRef<HTMLDivElement>(null)
-  const url = useRef("")
+  const cursor = useRef({ index: 0, url: "" })
+  const undo = useRef(false)
   const available = destinations.filter((id) => stamps || id !== "stamps")
   const confirmLeave = () => !dirty || window.confirm(t.discard)
   useEffect(() => {
-    url.current = location.href
+    function mark(index: number) {
+      history.replaceState(
+        { ...history.state, memberPosition: index },
+        "",
+        location.href
+      )
+      cursor.current = { index, url: location.href }
+    }
+    if (!cursor.current.url) mark(position() ?? history.length - 1)
     function pop() {
-      if (dirty && !window.confirm(t.discard)) {
-        history.pushState(null, "", url.current)
+      if (location.pathname !== "/club") return
+      const previous = cursor.current
+      const destination = position()
+      if (undo.current && previous.url === location.href) {
+        undo.current = false
         return
       }
+      if (location.href.split("#")[0] === previous.url.split("#")[0]) {
+        mark(destination ?? previous.index + 1)
+        return
+      }
+      if (dirty && (undo.current || !window.confirm(t.discard))) {
+        const delta =
+          destination === undefined ? undefined : previous.index - destination
+        if (delta) {
+          undo.current = true
+          history.go(delta)
+        } else {
+          // An unmarked same-document entry has no provable direction.
+          // Preserve the draft and the forward stack without guessing.
+          undo.current = false
+          history.replaceState(history.state, "", previous.url)
+        }
+        return
+      }
+      undo.current = false
       markDirty(false)
-      url.current = location.href
+      mark(destination ?? history.length - 1)
       select(current())
       revisit()
       heading.current?.focus()
@@ -154,8 +206,9 @@ export function Workspace({
     markDirty(false)
     const next = new URL(location.href)
     next.searchParams.set("section", id)
-    history.pushState(null, "", next)
-    url.current = next.href
+    const index = cursor.current.index + 1
+    history.pushState({ memberPosition: index }, "", next)
+    cursor.current = { index: position() ?? index, url: next.href }
     select(id)
     revisit()
     window.scrollTo(0, 0)
@@ -167,6 +220,28 @@ export function Workspace({
     .slice(0, 2)
     .map((part) => Array.from(part)[0])
     .join("")
+  const accountButton = (
+    <Button
+      variant="unstyled"
+      data-account=""
+      className={s.avatar}
+      aria-label={t.profile}
+      aria-haspopup="menu"
+      aria-expanded={false}
+      aria-busy={activated}
+      onPointerEnter={() => void loadAccountMenu()}
+      onFocus={() => void loadAccountMenu()}
+      onClick={() => activate(true)}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault()
+          activate(true)
+        }
+      }}
+    >
+      {initials}
+    </Button>
+  )
   return (
     <div className={s.workspace}>
       <nav aria-label={club[language].card}>
@@ -204,55 +279,21 @@ export function Workspace({
           >
             <RefreshCw size={17} />
           </Button>
-          <Menu.Root>
-            <Menu.Trigger
-              data-account=""
-              className={s.avatar}
-              aria-label={t.profile}
-            >
-              {initials}
-            </Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Positioner className="z-50" align="end" sideOffset={6}>
-                <Menu.Popup
-                  dir={language === "ar" ? "rtl" : "ltr"}
-                  className="min-w-48 rounded-2xl border bg-background p-2 shadow-lg"
-                >
-                  <Menu.Item className={s.option} onClick={() => go("profile")}>
-                    <UserRound size={18} />
-                    {t.profile}
-                  </Menu.Item>
-                  <Menu.Group>
-                    <Menu.GroupLabel className="block px-3 pt-2 text-sm text-muted-foreground">
-                      {t.theme}
-                    </Menu.GroupLabel>
-                    <Menu.RadioGroup value={theme} onValueChange={setTheme}>
-                      {(["system", "light", "dark"] as const).map((id) => (
-                        <Menu.RadioItem
-                          key={id}
-                          className={s.option}
-                          value={id}
-                        >
-                          {t[id]}
-                          <Menu.RadioItemIndicator>✓</Menu.RadioItemIndicator>
-                        </Menu.RadioItem>
-                      ))}
-                    </Menu.RadioGroup>
-                  </Menu.Group>
-                  <Menu.Item
-                    disabled={busy}
-                    className={s.option}
-                    onClick={() => {
-                      if (confirmLeave()) logout()
-                    }}
-                  >
-                    <LogOut size={18} />
-                    {club[language].logout}
-                  </Menu.Item>
-                </Menu.Popup>
-              </Menu.Positioner>
-            </Menu.Portal>
-          </Menu.Root>
+          {activated ? (
+            <Suspense fallback={accountButton}>
+              <AccountMenu
+                language={language}
+                initials={initials}
+                busy={busy}
+                profile={() => go("profile")}
+                logout={() => {
+                  if (confirmLeave()) logout()
+                }}
+              />
+            </Suspense>
+          ) : (
+            accountButton
+          )}
         </div>
         {children(section, markDirty)}
       </div>

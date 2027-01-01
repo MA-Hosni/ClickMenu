@@ -13,7 +13,7 @@ import { getDineInStorage, reconcileDineInCart } from "../../../features/storefr
 import { formatTndPrice } from "../../../lib/money";
 import { VisitNavigation } from "../ordering/SessionBill";
 import type { VisitDestination } from "../../../features/storefront/dine-in-order";
-import DineInCheckout from "../ordering/DineInCheckout";
+import dynamic from "next/dynamic";
 import MenuSection from "../menu/MenuSection";
 import RestaurantFooter from "./RestaurantFooter";
 import RestaurantHeader from "./RestaurantHeader";
@@ -21,6 +21,10 @@ import RestaurantHero from "./RestaurantHero";
 import { useLocale } from "../../../lib/use-locale";
 import { copy } from "../../../features/storefront/i18n/copy";
 import RestaurantInfo from "./RestaurantInfo";
+
+// Registered routes mount the drawer immediately. The anonymous public
+// menu has no table and cannot open it.
+const DineInCheckout = dynamic(() => import("../ordering/DineInCheckout"));
 
 export default function RestaurantPage({
   menuOnly = false,
