@@ -1,9 +1,25 @@
+import { traversal, logoutBoundary, leaveDuringSave } from "./club-corrections.mjs"
 import assert from "node:assert/strict"
 import { expect } from "@playwright/test"
 
 // Run with a real member cookie in an independent browser context. Delivery
 // gates prove what the member sees while the replacement is still in flight.
 export async function clubNavigation(browser, baseURL, cookie) {
+  for (const check of [
+    page => traversal(page),
+    page => traversal(page, true),
+    page => logoutBoundary(page),
+    async page => leaveDuringSave(page, await page.context().newPage()),
+    async page => leaveDuringSave(page, await page.context().newPage(), true),
+  ]) {
+    const isolated = await browser.newContext({ baseURL })
+    try {
+      await isolated.addCookies([cookie])
+      await check(await isolated.newPage())
+    } finally {
+      await isolated.close()
+    }
+  }
   const ctx = await browser.newContext({ baseURL })
   try {
     await ctx.addCookies([cookie])

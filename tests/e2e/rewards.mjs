@@ -1,3 +1,4 @@
+import { interruptReward } from "./club-corrections.mjs"
 import assert from "node:assert/strict"
 import { expect as base } from "@playwright/test"
 const expect = base.configure({ timeout: 30000 })
@@ -308,6 +309,8 @@ export async function select(page, shot, pool, recordVideoPage, entry) {
       const interrupted = early
       gate.resolve()
       assert.equal(interrupted, false)
+    } else if (name === "voucher" && process.argv.includes("--race")) {
+      await interruptReward(page, button)
     } else await button.click()
     const body = (await posted).postDataJSON()
     const chosen = page.locator("[data-selected-reward]").filter({ hasText: "Selected" })
