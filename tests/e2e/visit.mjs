@@ -210,6 +210,9 @@ export async function visit({
   assert.equal((await pool.query("SELECT * FROM visit_members")).rowCount,association?.mode==="automatic"?1:0)
   if(process.argv.includes("--catalog")) await rewards.retireSubmitted(pool,customer,shot)
   const originalProof = await proofFor(customer, first[0].visit_id, false)
+  const trackingLink = association?.mode === "automatic" && !rewards && !realtime && !capture
+    ? await dialog(customer).locator('a[href*="/track/"]').first().getAttribute("href")
+    : null
   await shot(customer, "05-received")
   await click(customer, "I saved the tracking link")
   await expect(dialog(customer)).toContainText("Retry details were removed")
@@ -702,6 +705,10 @@ export async function visit({
     await peer.waitForURL("**/admin/tables")
     await Promise.all([peer,staff].map(p => go(p,"/admin/orders")))
     await realtime.expiry(staff,peer)
+  }
+  if (trackingLink) {
+    const { trackingJourneys } = await import("./tracking-lifecycle.mjs")
+    await trackingJourneys(browser, baseURL, customer, trackingLink)
   }
   if (capture) await finishRecordings(browser, recordings, output)
   console.log(
