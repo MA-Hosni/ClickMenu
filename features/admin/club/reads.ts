@@ -3,6 +3,7 @@ const FRESH = 30_000
 const RETAIN = 300_000
 const LIMIT = 12
 const TIMEOUT = 18_000
+const ROLLOVER_DELAYS = [500, 1000]
 
 type Result<T> =
   | { data: T; until: number; rollover: number }
@@ -14,6 +15,7 @@ type Entry<T> = {
   snapshot: Snapshot<T>
   fresh: number
   discard: number
+  recovery?: { at: number; attempts: number }
   controller?: AbortController
   timeout?: ReturnType<typeof setTimeout>
 }
@@ -69,6 +71,7 @@ export function createClubReads<T>(
     let at = Math.min(session, midnight, cooldown || Infinity)
     entries.forEach((e) => {
       at = Math.min(at, e.discard)
+      if (e.recovery) at = Math.min(at, Math.max(cooldown, e.recovery.at))
     })
     if (Number.isFinite(at))
       timer = setTimeout(sweep, Math.min(2147483647, Math.max(0, at - Date.now())))
@@ -78,7 +81,7 @@ export function createClubReads<T>(
     if (now >= session) return end()
     if (now >= midnight) {
       clear()
-      listeners.forEach((_, k) => load(k))
+      listeners.forEach((_, k) => load(k, "rollover"))
     }
     if (now >= cooldown && cooldown) {
       cooldown = 0
@@ -90,6 +93,9 @@ export function createClubReads<T>(
       })
     }
     for (const [k, e] of entries) {
+      if (e.recovery && now >= e.recovery.at && now >= cooldown && listeners.has(k)) {
+        load(k, "rollover")
+      }
       if (e.discard > now) continue
       if (!listeners.has(k)) {
         cancel(e)
@@ -112,7 +118,7 @@ export function createClubReads<T>(
       }
     }
   }
-  function load(key: string, force = false) {
+  function load(key: string, reason: "normal" | "manual" | "rollover" = "normal") {
     if (stopped || paused || !listeners.has(key)) return
     const now = Date.now()
     if (now >= session) return end()
@@ -121,17 +127,39 @@ export function createClubReads<T>(
     entries.delete(key)
     entries.set(key, e)
     trim()
-    if (e.controller || (!force && now < e.fresh)) return
+    if (e.controller || (reason === "normal" && (e.recovery || now < e.fresh))) return
+    // A scheduled midnight read blocked by another key has spent no attempts.
+    if (now < cooldown && reason === "rollover") {
+      e.recovery ??= { at: cooldown, attempts: 0 }
+      e.snapshot = { pending: true }
+      notify(key)
+      schedule()
+      return
+    }
     if (now < cooldown) {
+      if (e.recovery && !e.snapshot.failed) return
       e.snapshot = { data: get(key).data, failed: true, retry: Math.ceil((cooldown - now) / 1000) }
       notify(key)
       schedule()
       return
     }
+    const attempts = reason === "rollover" ? e.recovery?.attempts ?? 0 : 0
+    e.recovery = undefined
     const controller = new AbortController()
     e.controller = controller
     e.snapshot = { data: get(key).data, pending: true }
     notify(key)
+    function recover() {
+      cancel(e)
+      e.fresh = 0
+      e.discard = Infinity
+      const delay = ROLLOVER_DELAYS[attempts]
+      // Exhaustion stays manual even on focus or a same-commit resubscription.
+      e.recovery = { at: delay ? Date.now() + delay : Infinity, attempts: attempts + 1 }
+      e.snapshot = delay ? { pending: true } : { failed: true }
+      notify(key)
+      schedule()
+    }
     function failure(retry?: number, forbidden = false) {
       if (e.controller !== controller) return
       cancel(e)
@@ -151,7 +179,7 @@ export function createClubReads<T>(
         const received = Date.now()
         session = Math.min(session, result.until)
         if (received >= session) return end()
-        if (result.rollover <= received) return failure(undefined, true)
+        if (result.rollover <= received) return recover()
         midnight = Math.min(midnight, result.rollover)
         clearTimeout(e.timeout)
         e.controller = undefined
@@ -189,6 +217,7 @@ export function createClubReads<T>(
   function invalidate() {
     for (const e of entries.values()) {
       e.fresh = 0
+      e.recovery = undefined
       cancel(e)
       if (e.snapshot.pending) e.snapshot = { data: e.snapshot.data }
     }
@@ -205,7 +234,7 @@ export function createClubReads<T>(
     invalidate,
     stop,
     size: () => entries.size,
-    refresh: (key: string) => load(key, true),
+    refresh: (key: string) => load(key, "manual"),
     recheck: () => listeners.forEach((_, key) => load(key)),
     pause() {
       paused = true

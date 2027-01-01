@@ -294,6 +294,10 @@ export async function verifyOverview({ browser, baseURL, cookies, pool, dir, rec
     [Date.now()]
   )
   const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 } }
+  if (process.argv.includes("--midnight")) {
+    const { midnight } = await import("./midnight.mjs")
+    return midnight({ browser, options, cookies, dir, record, pool })
+  }
   const video = process.argv.includes("--video")
   const context = await browser.newContext({
     ...options,
