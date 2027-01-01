@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test"
+import { createRequire } from "node:module"
 import { randomBytes } from "node:crypto"
 import assert from "node:assert/strict"
 import { mkdir } from "node:fs/promises"
@@ -556,6 +557,19 @@ export async function administration(browser, base, pool, password, cookie) {
   const { reservedLastReward } = await import("./customer-reads.mjs")
   await reservedLastReward(p, pool)
   await close("audited-replacement")
+  // The mobile journey and the tier/size probes share the directory's IP
+  // budget. A 429 precedes size validation. Start this group with room for
+  // the UI reads, seven preview/write/read triples and both 413 assertions.
+  const { LIMITS } = createRequire(import.meta.url)("../../lib/rate-limit.ts")
+  const { limit, windowMs } = LIMITS.clubAdmin
+  const { rows: [budget] } = await pool.query(
+    "select count,window_start from rate_limits where key like 'clubAdmin:%' order by window_start desc,count desc limit 1"
+  )
+  const remaining = Number(budget.window_start) + windowMs - Date.now()
+  if (budget.count + 40 > limit && remaining > 0) {
+    console.log("Club administration respecting minute window", budget.count, remaining)
+    await new Promise(resolve => setTimeout(resolve, remaining))
+  }
   p = await open(390)
   for (const [lang, tab] of [
     ["ar", "العملاء"],
@@ -609,7 +623,9 @@ export async function administration(browser, base, pool, password, cookie) {
     console.log("Tier bytes", Buffer.byteLength(JSON.stringify(data)), response.status())
     assert.equal(response.status(), 200)
     revision = (await response.json()).revision
-    const current=await (await post({action:"read",section:"loyalty"})).json()
+    const readback = await post({ action: "read", section: "loyalty" })
+    assert.equal(readback.status(), 200)
+    const current = await readback.json()
     schedule[rank].level=current.tiers[rank].level
   }
   assert.equal((await post({ action: "tiers", padding: "x".repeat(131072) })).status(), 413)
