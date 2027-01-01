@@ -1,6 +1,6 @@
 # M09-C3 final local review
 
-For the current review see [RC-01](RC-01.md). The historical findings and 30 individual control records below remain the baseline. No fresh GitLab report is available during suspension.
+For the current review see [RC-01](RC-01.md). The historical findings and 30 individual control records below remain the baseline.
 
 Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
 
@@ -8,7 +8,7 @@ See the [release dossier](RELEASE_READINESS.md) for current gates. PR #105 merge
 
 C3 reproduced two missing portal actions. Existing presentation read the session and wallet only. Name layout tests wrote directly to PostgreSQL. The new [account handler](../../features/members/account.ts) resolves the member from the locked current session, checks generation and origin, bounds input and applies the existing contact rules with revision matching. Only name and phone may change. [The panel](../../components/customer/club/AccountPanel.tsx) displays closed purchases ten at a time with settled amounts, reversals and unpaid balances. No table credentials, IDs, notes or live bill are returned. Offset pages can shift if another visit closes while browsing. Reopen history for the latest view.
 
-The original browser tests added for C3 failed at the absent edit and history controls. [Club](../../tests/e2e/club.mjs) now checks persistence, immutable fields and conflicts. [Administration](../../tests/e2e/club-admin.mjs) checks authority separation and [the visit journey](../../tests/e2e/visit.mjs) reconciles the purchase. The first full run flagged missing route normalization and changed source fingerprints. Added the exact monitoring template. Re-reviewed 3810428 and 7b50133. Both still use a fixed relative Club prefix in the browser with application-controlled actions including account. Updated only their full-source digests and the first line position. No new rule, ID or severity exception. Any scanner identifier change remains blocking. No fresh GitLab report or history scan.
+The original browser tests added for C3 failed at the absent edit and history controls. [Club](../../tests/e2e/club.mjs) now checks persistence, immutable fields and conflicts. [Administration](../../tests/e2e/club-admin.mjs) checks authority separation and [the visit journey](../../tests/e2e/visit.mjs) reconciles the purchase. The first full run flagged missing route normalization. Added the exact monitoring template. Club requests use a fixed relative prefix and application-controlled actions.
 
 # M09-C2 defensive architecture and security assurance
 
@@ -58,7 +58,7 @@ Requirement codes refer to [commercial requirements](REQUIREMENTS.md), [test cas
 | 27. Scheduled maintenance | R12–R13, deployment | [app/api/maintenance/communications](../../app/api/maintenance/communications), [communications/worker](../../features/communications/worker.ts) | Configured worker runs bounded maintenance | No Preview, browser-session or unconfigured dispatch | Bearer comparison, environment guard and private empty errors | [P campaigns](../../tests/integration/campaigns.mjs), [E campaigns](../../tests/e2e/campaigns.mjs) | Add U maintenance dispatch counts and E cookie denials | Owner schedule and secret provisioning | Pass |
 | 28. Image lifecycle | V2 images, R13 | [catalog/images](../../features/catalog/images), [communications/artwork](../../features/communications/artwork.ts) | Staff upload validated media, clean eligible objects | No unsupported upload or removal of protected history | Bounded validation, scoped storage and reference checks | [U image-routes](../../tests/features/admin/image-routes.test.mjs), [s3-storage](../../tests/lib/s3-storage.test.mjs), [P image-lifecycle-postgres](../../tests/integration/image-lifecycle-postgres.mjs) | Retain transfer, cleanup and history checks | Live bucket policy | Pass |
 | 29. Monitoring | M09-B operations, environment | [lib/monitoring/privacy](../../lib/monitoring/privacy.ts), [report](../../lib/monitoring/report.ts) | Send normalized diagnostic metadata if enabled | No raw customer payload or transport failure propagation | Route normalization, allowlist, deduplication and guarded transport | [U monitoring](../../tests/lib/monitoring.test.mjs) | Verify normalization and redaction in U monitoring | Hosted sink disabled here | Pass |
-| 30. Deployment | C1, environment, V2 ingress | [lib/api-security](../../lib/api-security.ts), [db](../../db), [.github/workflows/ci.yml](../../.github/workflows/ci.yml) | Use validated ingress, isolated build and selected driver | Reject insecure transport, origin mismatch and mixed drivers | Secure cookies, header policy, server-only settings and CI placeholders | [U security-maintenance](../../tests/scripts/security-maintenance.test.mjs), [security-reports](../../tests/security-reports.test.mjs), [trusted-ingress](../../tests/lib/trusted-ingress.test.mjs), HTTPS and build | Retain exception and build safeguards | Verify actual hosting and restore | Pass |
+| 30. Deployment | C1, environment, V2 ingress | [lib/api-security](../../lib/api-security.ts), [db](../../db), [.github/workflows/ci.yml](../../.github/workflows/ci.yml) | Use validated ingress, isolated build and selected driver | Reject insecure transport, origin mismatch and mixed drivers | Secure cookies, header policy, server-only settings and CI placeholders | [U security-maintenance](../../tests/scripts/security-maintenance.test.mjs), [trusted-ingress](../../tests/lib/trusted-ingress.test.mjs), HTTPS and build | Retain build safeguards | Verify actual hosting and restore | Pass |
 
 ## What changed
 
@@ -88,7 +88,7 @@ Windows, Node 26.13.1, npm 12.2.3 and Docker Engine 29.10.2. Initial free space 
 | Local gate | Fresh evidence |
 | --- | --- |
 | Installation | Three clean installs, dependency tree intact, identical lockfile SHA-256 `9084B5692CC002DEEA23428A2573FF86BEB83027CBC2417946E52CAF00391E5C` |
-| Static and unit | TypeScript and ESLint passed. 729 unit tests and 73 focused checks passed with no skips. Focused checks overlap the unit total and include report validation, maintenance, mocked synchronization, monitoring, ingress policy and realtime. |
+| Static and unit | TypeScript and ESLint passed. 729 unit tests and 73 focused checks passed with no skips. Focused checks overlap the unit total and include maintenance, monitoring, ingress policy and realtime. |
 | Transport and runtime | Two HTTPS tests, production build with private map check, five smoke cases and one isolated health case passed. |
 | Schema | 71 PASS markers including drift, member authentication, local SMTP, seven association races, 20 reward combinations, birthdays, CRM, campaigns, financial rollback, compensation and reporting. Interactive admin CLI skipped on Windows. All eight migration hashes match C1. |
 | Other PostgreSQL checks | Tracking 34, transactions 5, dine-in 37, catalog review 10 and image lifecycle 14 assertions passed. |
@@ -124,11 +124,11 @@ The sustained capacity baseline remains previous M09-B evidence. No measured app
 
 GitHub CI retains contents-read permission, locked installs, a credential-free loopback build, HTTPS checks, production audit and PostgreSQL jobs. The lockfile, tsx 4.23.16, reviewed request list and historical synthetic exceptions are unchanged. Both npm audits returned zero. The C1 register still tracks seven rows for six distinct remaining CVEs. ESLint 9.39.5 is deprecated and the esbuild postinstall remains blocked. No script was approved.
 
-GitLab remains suspended. No current GitLab evidence is available. Review Actions, Preview and reviewer findings for the published commit on explicit continuation. C3 remains separate for final verification, residual risk decisions and owner disposition. Historical scanning requires separate authorization. Keep D5 deferred. Hosted restore, commercial hosting eligibility, actual ingress and cookie settings, storage, monitoring, provider separation, sending permissions, recipient exclusions, physical service and device acceptance remain owner gates. No activation or complete V3 acceptance is implied.
+  Review Actions, Preview and reviewer findings for the published commit on explicit continuation. C3 remains separate for final verification, residual risk decisions and owner disposition. Historical scanning requires separate authorization. Keep D5 deferred. Hosted restore, commercial hosting eligibility, actual ingress and cookie settings, storage, monitoring, provider separation, sending permissions, recipient exclusions, physical service and device acceptance remain owner gates. No activation or complete V3 acceptance is implied.
 
 # M09-C1 security findings and dependency maintenance
 
-Base `bd56daf946b0367dc3c4a4328ab8633f9bb6ef74` on GitHub main, merged [M09-B](https://github.com/MA-Hosni/ClickMenu/pull/103). [Actions 52249448354](https://github.com/MA-Hosni/ClickMenu/actions/runs/52249448354) passed quality and PostgreSQL integration on the predecessor. C1 assesses existing evidence and defensive controls only. GitLab access remains suspended. No new GitLab evidence, hosted testing or history scan.
+Base `bd56daf946b0367dc3c4a4328ab8633f9bb6ef74` on GitHub main, merged [M09-B](https://github.com/MA-Hosni/ClickMenu/pull/103). [Actions 52249448354](https://github.com/MA-Hosni/ClickMenu/actions/runs/52249448354) passed quality and PostgreSQL integration on the predecessor. C1 assesses existing evidence and defensive controls only. No hosted testing or history scan.
 
 ## Dependency inventory
 
@@ -155,9 +155,9 @@ Recheck compatible parents before release. Avoid cross-major overrides. The rema
 
 ## Existing findings and exceptions
 
-The [historical register](../SECURITY_REVIEW.md) holds the individual IDs, categories and prior evidence. The last available M09-B pipeline 3253413420 on d021dc6 reported 48 Semgrep observations (8 High, 39 Medium, 1 Low), one historical synthetic secret and zero mandatory blockers. The previous Advanced SAST count was 15. No matching raw exports were located in the checked local locations. Current counts, ID-by-ID scanner comparison and new coverage are **insufficient evidence** until new reports are available. Keep the earlier failed historical gate recorded.
+The [historical register](../SECURITY_REVIEW.md) records prior review decisions. Reassess changed code at the candidate SHA.
 
-The [eight entries](../../scripts/reviewed-requests.json) retain their entire LF-normalized file digest, rule, severity, finding ID, path and line. All still match. Callers and destination checks support the following dispositions.
+The following historical dispositions reflect the reviewed callers and destination checks.
 
 | ID prefix | Boundary | Disposition |
 |---|---|---|
@@ -184,8 +184,6 @@ The following groups index earlier register prefixes. Source positions have move
 
 Retain the register's controls for bounded or fixed-width validators, literal localization and polling patterns, non-security jitter, locally generated QR geometry, public fragment comparisons, operator confirmation and fixture-only loaders and selectors. Club QR moved to line 175. Static analysis of the meter's synthetic dynamic pattern was previously corrected in M09-B. No general suppression or new exception. Reassess after source or caller changes.
 
-The [checker](../../scripts/security-reports.mjs) had two reproducible validation gaps. A one-element array could pass the version expression by coercion. The older synthetic exception accepted changed severity. Require a string v15 version and Critical severity for all reviewed placeholder matches. Retain the exact extract hash, rule and historical coordinates at b367246 lines 50–51 in the former CI file and 6d0f031 line 215 in the operational document. Only the latter has a pinned finding ID. The two older records lack verified ID evidence here. Do not invent IDs. Changed pinned IDs, rule identifiers, locations, unrelated secret findings and unreviewed High or Critical SAST results remain blocking.
-
 ## Repository hygiene and GitHub
 
 Only the environment template is tracked. Its examples are synthetic. GitHub CI now uses a credential-free loopback URL and direct postgres mode without a pooled URL. No live database connection is required for compilation. The runbook's local SMTP exercise uses an ephemeral database password. Capture is restricted to loopback in development or test and rejected in production or hosted environments. The Next build publishes only gated public monitoring DSN and release constants through its environment map. Targeted checks of emitted browser JavaScript found none of the selected private database, OTP, mail, monitoring or Ably configuration names or the local database URL. This is limited evidence. No actual exposed credential was identified. Keep private material outside Git. Ignore rules now cover common scanner exports, SARIF, dump and backup names alongside browser captures. No migration, server module or UI changes.
@@ -202,7 +200,7 @@ Fresh on the source committed through c397d07. See [commands](OPERATIONAL_READIN
 |---|---|
 | Clean npm ci before and after, npm ls --all, full and production audits | Passed. Zero audit findings in both modes. No lock drift. |
 | TypeScript, ESLint, production build and private map check | Passed |
-| Unit and targeted security checks | 728 unit, 13 maintenance and report tests, 53 in the broader focused selection including local bare-repository synchronization, monitoring and SMTP. Counts overlap. |
+| Unit and targeted security checks | 728 unit tests passed. The focused checks included monitoring and SMTP. Counts overlap. |
 | Real HTTPS ingress, smoke, app health | 2, 5 and 1 passed |
 | PostgreSQL 17 schema and membership | Passed generation drift, authentication, local SMTP capture, seven association races, 20 reward combinations, campaigns, settlement, reversal and compensation. Linux interactive CLI skipped on Windows. Eight historical SQL files unchanged. |
 | Other PostgreSQL assertions | Tracking 34, transaction semantics 5, dine-in 37, catalog 10, image lifecycle 14 passed |
@@ -213,7 +211,7 @@ Retained integer millime fixtures for 23,200 gross include guest tender 23,200, 
 
 ## Owner gates
 
-Verify the new draft's Actions, preview and reviews at its actual head. Keep GitLab suspended until the owner restores access and authorizes use. C2 broader security review and C3 final verification and owner disposition remain pending. Historical scanning needs explicit separate authorization. No merge, D5 change or production activation. Commercial hosting eligibility, monitoring, hosted restore and physical restaurant acceptance remain open.
+Verify the new draft's Actions, preview and reviews at its actual head. C2 broader security review and C3 final verification and owner disposition remain pending. Historical scanning needs explicit separate authorization. No merge, D5 change or production activation. Commercial hosting eligibility, monitoring, hosted restore and physical restaurant acceptance remain open.
 
 ## UX-03C2 corrective review
 

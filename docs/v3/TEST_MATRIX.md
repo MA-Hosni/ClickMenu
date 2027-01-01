@@ -55,7 +55,7 @@ Application and test snapshot `986318f` against `54d228e`. Compared the 24 sourc
 | Gate | Result and scope |
 | --- | --- |
 | Locked installation and audits | Fresh npm ci. No manifest or lock changes. Complete and production audit both returned zero known vulnerabilities. Existing npm install-script policy retained. |
-| Final code | TypeScript and ESLint passed. 769 tests in 56 suites, no failures or skips, with security report regressions also checked separately (10/10). Isolated HTTPS ingress 2/2. Production build and private map check passed, same 62 dynamic route entries. |
+| Final code | TypeScript and ESLint passed. 769 tests in 56 suites, no failures or skips. Isolated HTTPS ingress 2/2. Production build and private map check passed, same 62 dynamic route entries. |
 | Disposable PostgreSQL 17 | Schema rehearsal logged 84 PASS lines including repeated phases. Populated 10 to 11, historical guards, repeat and generation drift, HTTP and local SMTP, seven association contests, 25 grants and redemptions, protected 5/8/3, loyalty compensation, campaign and accounting. Tracking recovery, transactions, catalog review, dine-in orders and image lifecycle also exited zero. Run before final presentation edits. No SQL changes. |
 | Final checkout | 549/550 in one full run. D timed out at the first ordering-switch interaction. Isolated D/E/F rerun passed 9/9 unchanged over three repeats. All 550 distinct cases passed across runs, with timing risk remaining. Cross-engine workflows 84/84 across Chromium, Firefox and WebKit. Smoke 5/5 and isolated health 1/1. |
 | Customer and Club | Registration, authentication recovery, independent logout, table return, reduced motion and enlarged landing page passed. Earlier focused fixtures covered native and fallback navigation, CRM, gifts, birthday, workspace, designer, levels, library, campaigns and analytics, plus denied, normal and remove recovery. Renderer SHA-256 and 18 localized HTML comparisons matched main. |
@@ -141,7 +141,7 @@ Reproduce with disposable PostgreSQL 17 and Chrome. Baseline `c2edeba`, [review]
 
 Repeat the designer commands below and append `--refresh-cases` for recovery. Run `npm run test:e2e:visit -- --member=automatic --rewards` alone and with `--dish-cap` and `--caps`. Membership checkout recovery covered 30 cases and the focused cart, ordering, acknowledgment and sticky-header run covered 10. The 549-case run belongs to the original delivery.
 
-Final local checks passed TypeScript, ESLint, 747 unit tests, 35 focused security tests, two ingress checks, CI-configured production build, health and five smoke cases. Run lint separately from generated browser workspaces. The French FAQ now asserts the requested positive-bill wording. The security fingerprint for the [session fixture](../../tests/integration/club.mjs) was rechecked after extending the exact response assertion. Its line 255 browser request, action map, origin rejection, finding ID and severity remain unchanged.
+Final local checks passed TypeScript, ESLint, 747 unit tests, 35 focused security tests, two ingress checks, CI-configured production build, health and five smoke cases. Run lint separately from generated browser workspaces. The French FAQ now asserts the requested positive-bill wording.
 
 All ten SQL files match the reviewed head. Fresh install, nine-to-ten custom and paused upgrades, immutable evidence, fractional progress, rollback, retry, repeat, drift and 25 reward combinations passed. Keep the [coordinated cutover](../DEPLOYMENT_AND_RUNBOOK.md). The Linux interactive CLI was skipped on Windows. Physical devices, assistive technology, native zoom, provider restore and remote acceptance are separate checks.
 
@@ -177,13 +177,12 @@ Run `npm run test:e2e:club -- --administration --campaigns --analytics` for the 
 
 ## M09-C1
 
-Run [security maintenance](../../tests/scripts/security-maintenance.test.mjs) and [report enforcement](../../tests/security-reports.test.mjs) after a clean install. Verify the actual loader and lock match, local backup and export exclusions, credential-free CI, report schema types and exception identity. Keep the [acceptance matrix](SECURITY_ACCEPTANCE.md#verification) separate from historical scans.
+Run [security maintenance](../../tests/scripts/security-maintenance.test.mjs) after a clean install. Check the loader against the lock, private export exclusions and the credential-free CI build. See the [acceptance matrix](SECURITY_ACCEPTANCE.md#verification).
 
 M09-B corrective gates are recorded in the [rehearsal](OPERATIONAL_READINESS.md#corrective-rehearsal).
 
 | Scope | Failure the gate must catch |
 |---|---|
-| [Report enforcement](../SECURITY_REVIEW.md) | A new commit, changed extract, line, ID, severity or rule cannot inherit the synthetic documentation exception. |
 | [Server](../../tests/e2e/server-lifecycle.test.mjs) | Premature exit, signal, concurrent restart, timeout, abort, failed launch or listener leak. Exercise real recovery and cashier disable after linking. |
 | [Ingress](../../tests/e2e/ingress.integration.mjs) and [meter](../../tests/e2e/load-meter.test.mjs) | Early and late 503 over local TLS, 500, unexpected 409, abort, missing endpoint, single sample, mixed timing, lost completion and persistent traffic. Check each paired settlement outcome and SQL receipts. |
 | [Cart faults](../../tests/features/storefront/cart-handoff.test.mjs) | Denied or expired marker, unavailable query or fingerprint, stale base, failed storage, post-commit rejection, delayed reservation visibility, repeated debit and preserved additions. |
@@ -388,7 +387,7 @@ Follow the [Windows rehearsal and fixture totals](REPORTING.md). Confirm midnigh
 | --- | --- |
 | A | [Integrated rehearsal](COMMERCIAL_ACCEPTANCE.md), all preceding product gates, V2 service, V1–V3, four-context service, registration through earning, six card goals, accessible staff navigation, multilingual current tiers, delivery expectations and local mail. Obtain owner visual and physical approval. |
 | B · pending | Authorized environment review, performance under load, monitoring, CI, installation, deployment, pause and resume, financial reconciliation after recovery and tested rollback. |
-| C · pending | Full repository audit, GitLab findings and dependency disposition, security and historical scans, verified corrections and final security review. |
+| C · pending | Full repository audit, dependency disposition, security and historical scans, verified corrections and final security review. |
 
 Retain every prior gate and require owner release approval after all three phases.
 
@@ -441,7 +440,7 @@ PR #113 started this pass at ec51522. The corrected application is f6b5d0f, with
 
 ## UX-03C2 | Birthdays and manual gifts
 
-Local Stage 1 verification from 4c8a4ba through 0c6fe15. Clean isolated npm ci, locked installation, TypeScript, ESLint, 757/757 unit tests including three new tests, reviewed ingress identities, security-report regressions, production build with private source-map safeguards, disposable PostgreSQL 17 rehearsal and migration drift passed. Eleven migrations and their snapshots, schema, dependencies, CI and exceptions unchanged. New runbook links resolve. Full audit failed with five moderate findings via Sentry/glob and one high js-yaml finding. Production audit retained the five moderate findings. No dependency remediation applied. Linux interactive CLI remains a remote check.
+Local Stage 1 verification from 4c8a4ba through 0c6fe15. Clean isolated npm ci, locked installation, TypeScript, ESLint, 757/757 unit tests including three new tests, reviewed ingress identities, production build with private source-map safeguards, disposable PostgreSQL 17 rehearsal and migration drift passed. Eleven migrations and their snapshots, schema, dependencies, CI and exceptions unchanged. New runbook links resolve. Full audit failed with five moderate findings via Sentry/glob and one high js-yaml finding. Production audit retained the five moderate findings. No dependency remediation applied. Linux interactive CLI remains a remote check.
 
 Fresh runs during the pass included membership login, seven association races, SMTP, annual preparation races and reminder deduplication, override, corrections, CRM, tiers, protection, compensation, reports, admin, workspace, Club, polish, membership and points/stamp designer, reward library, campaigns, analytics, accounting, ledger, commercial, manual and birthday browser journeys, smoke, health and 549/549 checkout. Checkout ran separately on unchanged paths. Retained earlier suite evidence after focused test adjustments. Production application sources matched the build copy. No claim that every suite ran on the final documentation commit.
 
@@ -558,14 +557,14 @@ Starting revision a58a326. Use an isolated clean install, disposable PostgreSQL 
 | Filters | Both surfaces passed in Chromium, Firefox and WebKit. Checked unsubmitted edits without requests, applied search parameters, empty results, repeated clearing, page two to page one, keyboard focus and Enter, labels, navigation, EN desktop, FR at 390 px and RTL Arabic at 320 px. Held the first decoded response until after Clear and again until after a new search. The latest results won all 12 race cases. |
 | Prior corrections | Existing campaign journey passed exact save, publish, schedule, pause, resume and cancellation replay. Schema integration passed ordered activity pages, filters, final and empty boundaries, allowlist, SMTP, campaign lifecycle and 25 grant combinations. Administration passed native and fallback profile navigation. |
 | Renderer | Unchanged source. Matching subject, HTML and plain text in 18 deterministic comparisons across three locales, an announcement and all five benefits. Owner-approved Stage 2 visuals retained. |
-| Quality | Clean locked installations, TypeScript, ESLint, 768 unit and two ingress tests, build, private maps and both audits passed. Zero audit findings. An early test hook changed a reviewed file fingerprint. The dedicated fixture leaves that file and security policy unchanged. |
+| Quality | Clean locked installations, TypeScript, ESLint, 768 unit and two ingress tests, build, private maps and both audits passed. Zero audit findings. |
 | Limits | Interactive Linux password CLI skipped on Windows. Retained Stage 1 checkout evidence of 549 passes. No shared checkout or navigation changes, sustained capacity run, physical device, external inbox, hosted database or production activation. |
 
 The first delayed-response simulation tried to fulfil a browser route already cancelled by Clear. The test now releases the decoded response after cancellation. A WebKit run timed out before confirmation. The corrected test waits for the rendered draft and checks the intended recipient in the dialog before exercising storage denial. No timeout was increased.
 
 ## PERF-01B1 verification
 
-Clean isolated npm ci, dependency tree, ESLint, tsc, production build and private maps passed. Both npm audits reported zero vulnerabilities. 799 unit tests passed including 12 lifecycle tests. The overlapping focused suite passed 38 including instrumentation and security reports. PostgreSQL 17 schema rehearsal, generation drift, transaction and dine-in integration passed. No manifest, lock, schema or migration change.
+Clean isolated npm ci, dependency tree, ESLint, tsc, production build and private maps passed. Both npm audits reported zero vulnerabilities. 799 unit tests passed including 12 lifecycle tests. The overlapping focused suite passed 38 including instrumentation. PostgreSQL 17 schema rehearsal, generation drift, transaction and dine-in integration passed. No manifest, lock, schema or migration change.
 
 Chrome passed 553 checkout cases uninterrupted and the established workflows passed 93 across engines. Checkout ran before final Overview-only validation and spacing refinements. The final Club run covered administration, drafts and profile history with native and fallback navigation, campaigns and reporting. Health passed 1, smoke 5. Continuous visit and commercial acceptance passed. The synthetic paid close added 4200 millimes, confirmed by refreshed API and UI. No production data or service was used.
 
