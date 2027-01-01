@@ -9,9 +9,17 @@ import {
   type ReactNode,
 } from "react"
 import { createRead } from "@/features/storefront/member-reads"
-import type { ClubResponses, Account } from "@/features/members/contracts"
+import type {
+  ClubResponses,
+  Account,
+  AccountRequest,
+} from "@/features/members/contracts"
 import type { Award } from "@/features/loyalty/wallet"
 import { useDeadline } from "./useDeadline"
+import {
+  WalletWriteContext,
+  type WalletWrites,
+} from "@/features/storefront/wallet-writes"
 import { request } from "./api"
 
 function createMemberReads() {
@@ -53,7 +61,55 @@ function createMemberReads() {
       },
       force
     )
-  return { identity, history, wallet, session, clear, rewardsChanged }
+  const profileChanged = new Set<(generation: string) => void>()
+  function invalidateProfile(generation: string) {
+    const current = identity.peek("session")?.data
+    if (!current?.member || current.generation !== generation) return
+    identity.clear()
+    history.clear()
+    profileChanged.forEach((notify) => notify(generation))
+  }
+  async function saveProfile(
+    change: Extract<AccountRequest, { revision: number }>
+  ) {
+    let result = await request("account", change)
+    if (!result.ok && (!result.status || result.status >= 500)) {
+      // A missing acknowledgement warrants one comparison read, never a second write.
+      const check = await request("account", {
+        generation: change.generation,
+        page: 0,
+      })
+      if (
+        !check.ok ||
+        (check.data.revision === change.revision + 1 &&
+          check.data.fullName === change.fullName.trim().normalize("NFC") &&
+          check.data.phone === change.phone.trim())
+      )
+        result = check
+    }
+    if (result.ok) {
+      invalidateProfile(change.generation)
+      try {
+        const channel = new BroadcastChannel("cm-club")
+        channel.postMessage({ profile: change.generation })
+        channel.close()
+      } catch {
+        /* Visibility restoration also checks the session. */
+      }
+    }
+    return result
+  }
+  return {
+    identity,
+    history,
+    wallet,
+    session,
+    clear,
+    rewardsChanged,
+    profileChanged,
+    invalidateProfile,
+    saveProfile,
+  }
 }
 const Context = createContext<ReturnType<typeof createMemberReads> | null>(null)
 export function useMemberReads() {
@@ -63,6 +119,7 @@ export function useMemberReads() {
 }
 export function MemberReads({ children }: { children: ReactNode }) {
   const [reads] = useState(createMemberReads)
+  const [writes] = useState<WalletWrites>(() => new Map())
   useEffect(() => {
     const hide = () => {
       if (document.hidden) reads.clear()
@@ -93,7 +150,13 @@ export function MemberReads({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", hide)
     }
   }, [reads])
-  return <Context.Provider value={reads}>{children}</Context.Provider>
+  return (
+    <Context.Provider value={reads}>
+      <WalletWriteContext.Provider value={writes}>
+        {children}
+      </WalletWriteContext.Provider>
+    </Context.Provider>
+  )
 }
 
 export function usePrivateRead<T>(

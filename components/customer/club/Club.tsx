@@ -12,7 +12,8 @@ import type { ClubProfile, ClubSession } from "@/features/members/contracts"
 import type { Language } from "@/lib/types"
 import RestaurantBrand from "../restaurant/RestaurantBrand"
 import { useDeadline } from "./useDeadline"
-import Auth, { type Draft } from "./Auth"
+import dynamic from "next/dynamic"
+import type { Draft } from "./Auth"
 import Levels, { stampHeadline } from "./Levels"
 import { benefits,publishedCopy,rewardLabel,formatPercent,validity } from "@/features/storefront/i18n/benefits"
 import type { PublicProgram } from "@/features/loyalty/public-program"
@@ -25,6 +26,8 @@ import { MemberSections } from "./Benefits"
 import { formatTndPrice, formatMinorUnits } from "@/lib/money"
 import { request } from "./api"
 import s from "./club.module.css"
+
+const Auth = dynamic(() => import("./Auth"))
 
 // One key per public tag. Concurrent tabs never rewrite each other's guards.
 const logoutKey = "cm-club-pending-logout"
@@ -372,6 +375,11 @@ export default function Club({
       setTable(location.hash === "#table" && history.length === 1)
       setMode(location.hash === "#join" ? "register" : location.hash === "#login" ? "login" : null)
     }
+    function profileChanged(generation: string) {
+      if (expected.current !== generation || document.hidden || pending.current.has(generation)) return
+      void refresh()
+    }
+    reads.profileChanged.add(profileChanged)
     let listening = true
     queueMicrotask(() => {
       if (!listening) return
@@ -384,6 +392,7 @@ export default function Club({
       channel.current = new BroadcastChannel("cm-club")
       channel.current.onmessage = ({ data }) => {
         if (data === "refresh") sync()
+        else if (typeof data?.profile === "string") reads.invalidateProfile(data.profile)
         else if (typeof data?.logout === "string" && generationPattern.test(data.logout)) {
           pending.current.set(data.logout, data.expiresAt || Infinity)
           conceal()
@@ -404,6 +413,7 @@ export default function Club({
     window.addEventListener("pagehide", hide)
     window.addEventListener("pageshow", resume)
     return () => {
+      reads.profileChanged.delete(profileChanged)
       listening = false
       invalidate()
       channel.current?.close()
@@ -429,6 +439,9 @@ export default function Club({
     } catch { /* Keep the guard in this page and notify live peers. */ }
     channel.current?.postMessage({ logout: generation, expiresAt })
     const result = await request("logout", { generation })
+    // Visibility or a peer may have started a session read during the POST.
+    // Acknowledgement is a new boundary even for a forced (deduplicated) read.
+    if (result.ok) reads.identity.clear()
     if (!result.ok && result.retry) setLogoutUntil(Date.now() + result.retry * 1000)
     channel.current?.postMessage("refresh")
     await refresh(result.ok ? "confirmed" : result.retry ? "limited" : result.conflict ? "conflict" : "sync")
@@ -525,7 +538,7 @@ export default function Club({
             profile={member}
             refresh={sync}
             revisit={revisit}
-            saved={()=>{setUpdated(session.generation);channel.current?.postMessage("refresh");sync()}}
+            saved={()=>setUpdated(session.generation)}
             sync={sync}
             logout={logout}
             busy={busy || !!retry}

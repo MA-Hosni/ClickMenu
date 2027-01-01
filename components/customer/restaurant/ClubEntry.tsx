@@ -92,6 +92,10 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
       else void refresh()
     }
     if (channel) channel.onmessage = ({ data }) => {
+      if (typeof data?.profile === "string") {
+        reads.invalidateProfile(data.profile)
+        return
+      }
       reads.clear()
       if (typeof data?.logout === "string") {
         pending.add(data.logout)

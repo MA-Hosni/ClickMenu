@@ -133,6 +133,7 @@ export function AccountPanel({
       (signal) => request("account", { generation, page: 0 }, signal),
       true
     )
+    if (!alive.current) return
     setBusy(false)
     if (!result) return
     if (!result.ok) return fail(result.status)
@@ -163,21 +164,8 @@ export function AccountPanel({
               fullName: String(form.get("fullName")),
               phone: String(form.get("phone")),
             }
-            let result = await request("account", change)
+            const result = await reads.saveProfile(change)
             if (!alive.current) return
-            if (!result.ok && (!result.status || result.status >= 500)) {
-              // Reconcile a lost acknowledgement without issuing a second write.
-              const check = await request("account", { generation, page: 0 })
-              if (!alive.current) return
-              if (
-                !check.ok ||
-                (check.data.revision === change.revision + 1 &&
-                  check.data.fullName ===
-                    change.fullName.trim().normalize("NFC") &&
-                  check.data.phone === change.phone.trim())
-              )
-                result = check
-            }
             setBusy(false)
             if (!result.ok) return fail(result.status)
             dirty(false)
