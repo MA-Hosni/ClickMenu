@@ -1,4 +1,5 @@
 import { traversal, logoutBoundary, leaveDuringSave } from "./club-corrections.mjs"
+import { outsideClub, pendingProfile } from "./club-lifecycle.mjs"
 import assert from "node:assert/strict"
 import { expect } from "@playwright/test"
 
@@ -6,6 +7,9 @@ import { expect } from "@playwright/test"
 // gates prove what the member sees while the replacement is still in flight.
 export async function clubNavigation(browser, baseURL, cookie) {
   for (const check of [
+    page => outsideClub(page),
+    page => outsideClub(page, true, true),
+    async page => pendingProfile(page, await page.context().newPage()),
     page => traversal(page),
     page => traversal(page, true),
     page => logoutBoundary(page),
