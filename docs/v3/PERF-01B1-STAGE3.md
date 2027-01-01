@@ -172,28 +172,29 @@ The supplied development screenshots show Tables with text and an empty panel, C
 
 ## Owner acceptance on Windows
 
-Use the existing checkout and environment with a safe test account. No install is needed for the unchanged lockfile. Run `npm run dev` if the development server is stopped. A hard reload after updating code starts a clean generation. Developer compilation and Strict Mode can change first-open timings.
+Use a safe test account and synthetic figures. Run `npm run dev` if the development server is stopped. No reinstall or migration is needed. First visits may compile in development. A hard reload creates a new lifetime and requires another authorized read.
 
-1. Sign in at http://localhost:3000/admin/login.
-2. Open http://localhost:3000/admin/club?section=overview and select Today.
-3. Observe the initial authorized load and note the report.
-4. Use the sidebar to visit /admin/tables.
-5. Visit /admin/orders.
-6. Visit /admin/menu.
-7. Click Club (/admin/club, normally Settings), then Overview.
-8. Within 30 seconds, check that Today appears without a report skeleton.
-9. Repeat using sidebar links with DevTools Network open and Preserve log enabled. Keep this tab visible.
-10. Filter for /api/admin/club/analytics. Expect zero additional reads on the matching fresh return. Ignore unrelated route and Settings requests.
-11. Change period, then return to a recently visited period. Check values and page identity.
-12. Leave for Tables and wait over 30 seconds but under five minutes since receipt.
-13. Return and expect the eligible report plus one background refresh. Throttle the response to see the distinction.
-14. Open the same authenticated Overview in a second tab.
-15. Sign out in that tab.
-16. Confirm protected results disappear in the first tab.
-17. Sign in again, even as the same administrator.
-18. Open Overview and verify a new authorized request before private results.
-19. Reload the document with F5.
-20. Confirm another fresh authenticated read. A hidden or restored page can also require a new read.
+### A · Fresh sidebar return
+
+1. [Sign in](http://localhost:3000/admin/login), open [Club Overview](http://localhost:3000/admin/club?section=overview) and select Today. Wait for the report to finish loading. Note the first revenue amount.
+2. Open DevTools → Network, enable Preserve log and filter for `club/analytics`. Keep the application visible. Count only new matching requests after the initial read.
+3. Use the sidebar to visit Tables, Orders and Menu. Within 30 seconds of the completed read, click Club (normally opens Settings) and select Overview. Expect the same period and amount immediately with no report skeleton or additional matching read. Route and Settings requests are separate.
+
+### B · Stale background refresh
+
+1. With normal networking, select Today and use Refresh. Wait for completion and note the amount and request count. Visit Tables using the sidebar.
+2. Keep the application visible for about 40 seconds after completion. Stay under five minutes and within the same session and restaurant day. Avoid switching tabs. Hiding the page clears protected data and focus or reconnect can recheck an active report.
+3. **Before returning to Club**, choose a slow profile such as 3G in DevTools Network. Confirm it is active. The Overview subscription can start the request as soon as the section opens.
+4. Return via Club → Overview. After the Settings landing, expect the previous Today amount to stay visible while exactly one new analytics request is pending. Wait for the refresh indicator to clear and confirm the authoritative result. The figure may be unchanged without a settlement.
+5. Restore No throttling, even if the check failed. Reloading or losing authorization during this exercise invalidates the comparison.
+
+### C · Visible-window sign-out
+
+1. Arrange two separate windows side by side in the **same browser profile**. Keep both visible throughout. Avoid two tabs in one window, different profiles or a private window paired with a normal one.
+2. In A, open [Overview](http://localhost:3000/admin/club?section=overview) and note a loaded Today value. In B, open [Tables](http://localhost:3000/admin/tables) and confirm the same signed-in session. If A was hidden while arranging windows, start again with a loaded report.
+3. In B open Account. Immediately before signing out confirm A still shows the figure. Only B needs keyboard focus. A must remain visible and populated.
+4. Sign out in B. Watch A lose its report and show session recovery or sign-in. Focus A and use Back and Forward where available. No previous private figures should return.
+5. Sign in again. With Network open, revisit Overview and verify a new authorized analytics read before results appear. A new session for the same owner still starts empty.
 
 ## Measurements
 

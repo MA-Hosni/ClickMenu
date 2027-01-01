@@ -1,3 +1,7 @@
+# Start here | PERF-01B1 Stage 4
+
+[Draft #119](https://github.com/MA-Hosni/ClickMenu/pull/119) retains Architecture B. All four observations on 23cfac1 are addressed in tests and documentation. See the [verification ledger](TEST_MATRIX.md#perf-01b1-stage-4) and [owner checklist](PERF-01B1-STAGE3.md#owner-acceptance-on-windows). After the publication snapshot, wait for explicit owner continuation before checking the final head, completed CI, Vercel and reviews. Owner acceptance remains open. No merge, GitLab or B2 work.
+
 # Start here | PERF-01B1 Stage 3
 
 [PR #119](https://github.com/MA-Hosni/ClickMenu/pull/119) retains the existing bounded report store under AdminPageContent. Read the [decision, evidence and Windows checklist](PERF-01B1-STAGE3.md) and [validation ledger](TEST_MATRIX.md). After publication and the one immediate snapshot, wait for explicit owner continuation to review Actions, Vercel and CodeRabbit on that head. Owner sidebar and privacy acceptance remain open. No merge, GitLab or B2 implementation.
