@@ -1,5 +1,7 @@
 # PERF-01A local evidence
 
+Historical Stage 1 evidence. [Stage 2](PERFORMANCE_CORRECTIONS.md) supersedes these probe, delay, administration and synchronization measurements. Retain independent rendering, SQL plans, capacity and financial evidence.
+
 Read [protocol and scope](PERFORMANCE.md) before comparing these numbers. All times below are milliseconds unless marked. This is an investigation of the merged application, with test-only changes. No hosted endpoint, live Ably service, production database or external SMTP was exercised.
 
 ## Environment

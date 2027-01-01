@@ -1,5 +1,7 @@
 # PERF-01A verification ledger
 
+This ledger records Stage 1. See [Stage 2 verification](PERFORMANCE_CORRECTIONS.md#verification-and-limits) for fresh tests and retained evidence.
+
 Base 97c6d43361321cd9f6c5e73ae7785274ece9c508. Application, migrations, lockfile and CI unchanged. The temporary clone used the same source as the review branch for the changed test and benchmark files. Checkout ran against the base before adding the independent perf runner. Checkout application, fixtures, cases, timeout settings, browser invocation and dependency tree remained identical. The source-only React profiling build was discarded and the ordinary production build repeated.
 
 | Gate | Local outcome |

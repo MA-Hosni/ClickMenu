@@ -1,5 +1,7 @@
 # Start here | ClickMenu PERF-01A
 
+Stage 2 addresses the two reviews on [draft #118](https://github.com/MA-Hosni/ClickMenu/pull/118) at 5af0997. Read [corrected measurements and verification](PERFORMANCE_CORRECTIONS.md) and the [transport diagram](PERFORMANCE_ROADMAP.md#database-transport-by-runtime). After corrective publication stop at the single snapshot. On owner continuation check completed CI and review against the updated PR head before any new work.
+
 The owner merged [#117](https://github.com/MA-Hosni/ClickMenu/pull/117) at 97c6d43361321cd9f6c5e73ae7785274ece9c508. [Investigation](PERFORMANCE.md), [measurements](PERFORMANCE_BASELINE.md), [findings](PERFORMANCE_FINDINGS.md) and [verification gaps](PERFORMANCE_VERIFICATION.md) cover test tooling and documentation only. No production optimization or RC-02 work. GitLab remains suspended.
 
 After the single GitHub publication snapshot, wait for owner continuation before inspecting completed checks and reviews against the exact draft head. Owner review should decide whether to authorize [PERF-01B](PERFORMANCE_ROADMAP.md). No automatic merge or release decision.

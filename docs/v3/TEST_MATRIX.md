@@ -2,6 +2,8 @@
 
 ## PERF-01A
 
+Stage 2 requires node --test tests/perf/driver.test.mjs and node tests/perf/driver.test.mjs --postgres. Verify queued ownership, no-store release, delay identity, errors, row counts, transaction separation and pending spans at cancellation. See the [corrective ledger](PERFORMANCE_CORRECTIONS.md).
+
 Use the [protocol](PERFORMANCE.md) and [verification ledger](PERFORMANCE_VERIFICATION.md). Keep cold, warm, controlled delay, simulated delivery and profiled rendering populations separate. Validate admission ownership, late responses, incorrect statuses, interruption, privacy and commercial reconciliation before timing comparisons.
 
 ## RC-01 | Local verification

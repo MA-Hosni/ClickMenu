@@ -1,5 +1,7 @@
 # PERF-01A investigation guide
 
+Use the [Stage 2 corrections](PERFORMANCE_CORRECTIONS.md) for current driver results, response-close semantics and comparisons. The [transport diagram](PERFORMANCE_ROADMAP.md#database-transport-by-runtime) separates local pg and Neon.
+
 Baseline reference is the owner merge of [RC-01](RC-01.md), 97c6d43361321cd9f6c5e73ae7785274ece9c508. No runtime changes. Read the [measurements](PERFORMANCE_BASELINE.md) with the [findings and next experiments](PERFORMANCE_FINDINGS.md). This is local laboratory evidence only.
 
 ## Reproduce safely

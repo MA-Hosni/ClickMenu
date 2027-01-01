@@ -1,5 +1,7 @@
 # PERF-01A findings and verification register
 
+The timings below preserve the original investigation. Use the [corrective register](PERFORMANCE_CORRECTIONS.md#revised-register) for current evidence and dispositions.
+
 Use the [baseline](PERFORMANCE_BASELINE.md) for population sizes and the [roadmap](PERFORMANCE_ROADMAP.md) for dependencies. References describe the merged application at 97c6d43. Severity is engineering priority. No hosted P0 or financial defect is established. All opportunities below are hypotheses until evaluated against a matched candidate.
 
 ## PERF-001 · P1 · Sequential order acceptance
