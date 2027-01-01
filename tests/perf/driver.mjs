@@ -27,6 +27,9 @@ Server.prototype.emit = function (event, ...args) {
   res.once("close", () => {
     trace.ms = performance.now() - start
     trace.status = res.writableFinished ? res.statusCode : "aborted"
+    // Freeze the response boundary. Never charge later work to this response.
+    for (const sample of [...trace.pool, ...trace.queries])
+      if (sample.ms === undefined) sample.pending = true
     trace.rss = process.memoryUsage.rss()
     appendFileSync(join(dir, "server.ndjson"), JSON.stringify(trace) + "\n")
   })
@@ -38,7 +41,17 @@ function observe(proto, key) {
   const original = proto[key]
   proto[key] = function (...args) {
     const trace = scope.getStore()
-    if (!trace) return original.apply(this, args)
+    const callback = typeof args.at(-1) === "function" ? args.pop() : null
+    // pg-pool can hand off a client synchronously inside another request's
+    // release(). A reused pg socket can also dispatch the query callback.
+    // Restore even an absent owner before the callback starts nested work.
+    function invoke(...result) {
+      return scope.run(trace, () => callback.apply(this, result))
+    }
+    if (!trace || trace.ms !== undefined) {
+      if (callback) args.push(invoke)
+      return original.apply(this, args)
+    }
     const start = performance.now()
     const query = key === "query"
     const sql = query
@@ -47,6 +60,9 @@ function observe(proto, key) {
           .toLowerCase()
       : ""
     const sample = { at: start - trace.start }
+    if (!query)
+      sample.saturated =
+        this.idleCount === 0 && this.totalCount >= this.options.max
     if (query) {
       sample.op =
         sql.match(
@@ -56,8 +72,9 @@ function observe(proto, key) {
         sql.match(/\b(?:from|into|update|join)\s+"?([a-z_]+)\b/)?.[1] ?? "-"
     }
     trace[query ? "queries" : "pool"].push(sample)
-    const done = (value, finish) => {
+    const done = (error, value, finish) => {
       sample.native = performance.now() - start
+      if (error) sample.failed = true
       const end = () => {
         sample.ms = performance.now() - start
         if (query) sample.rows = value?.rowCount
@@ -66,17 +83,22 @@ function observe(proto, key) {
       if (query && trace.delay) setTimeout(end, trace.delay)
       else end()
     }
-    if (typeof args.at(-1) === "function") {
-      const callback = args.pop()
-      return original.call(this, ...args, (...result) =>
-        done(result[1], () => callback(...result))
+    try {
+      if (callback)
+        return original.call(this, ...args, function (...result) {
+          done(result[0], result[1], () => invoke.apply(this, result))
+        })
+      return original.apply(this, args).then(
+        (value) =>
+          new Promise((resolve) => done(null, value, () => resolve(value))),
+        (error) =>
+          new Promise((_, reject) => done(error, null, () => reject(error)))
       )
+    } catch (error) {
+      sample.failed = true
+      sample.ms = sample.native = performance.now() - start
+      throw error
     }
-    return original
-      .apply(this, args)
-      .then(
-        (value) => new Promise((resolve) => done(value, () => resolve(value)))
-      )
   }
 }
 observe(pg.Client.prototype, "query")
