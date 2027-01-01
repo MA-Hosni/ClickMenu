@@ -1,3 +1,7 @@
+# Start here | PERF-01B1 Stage 3
+
+[PR #119](https://github.com/MA-Hosni/ClickMenu/pull/119) retains the existing bounded report store under AdminPageContent. Read the [decision, evidence and Windows checklist](PERF-01B1-STAGE3.md) and [validation ledger](TEST_MATRIX.md). After publication and the one immediate snapshot, wait for explicit owner continuation to review Actions, Vercel and CodeRabbit on that head. Owner sidebar and privacy acceptance remain open. No merge, GitLab or B2 implementation.
+
 # Start here | ClickMenu PERF-01B1 Stage 2
 
 [Draft #119](https://github.com/MA-Hosni/ClickMenu/pull/119) corrects the expired replacement at restaurant midnight on top of 4f21449. [Recovery policy and timings](PERF-01B1.md#stage-2-midnight-recovery) and [verification](TEST_MATRIX.md#perf-01b1-stage-2) cover the corrective tree. Median fresh return remains 14.1 ms. The separate corrective archive contains controlled browser screenshots and request timing.

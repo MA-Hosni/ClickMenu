@@ -124,3 +124,7 @@ The product uses a persistent admin layout. Switching routes changes children, a
 ## PERF-01B1 | Overview delivery
 
 [Measured results](PERFORMANCE_BASELINE.md#perf-01b1-results) distinguish useful frames from network completion. [Ownership and manual acceptance](PERF-01B1.md) cover the first production consumer. Earlier investigation remains historical.
+
+## PERF-01B1 Stage 3
+
+Use the [Stage 3 protocol](PERF-01B1-STAGE3.md) to separate sidebar routing, matching report restoration and authoritative completion. Retain the initial load and count analytics and unrelated calls separately. Performance figures remain local.

@@ -307,3 +307,7 @@ For a repeated skip to the current target, focus and scroll directly. Firefox ca
 ## PERF-01B1 | Club Overview
 
 [Seven lifecycle paths](PERF-01B1.md#seven-paths) describe the workspace-owned read store, session signals and canonical adapter. The sole consumer uses 30-second freshness, five-minute maximum retention and a 12-entry inactive eviction policy. No server cache, command authority or shared dashboard state.
+
+## PERF-01B1 Stage 3
+
+[Persistent Overview ownership](PERF-01B1-STAGE3.md) sits in the authenticated branch of AdminPageContent. Pages own subscriptions. AdminProvider continues to own session and catalog editing. The isolated Query v5 pilot added no shipped dependency. This decision applies only to reporting.

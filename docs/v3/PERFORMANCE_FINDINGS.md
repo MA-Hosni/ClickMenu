@@ -53,3 +53,7 @@ No finding proves provider-side latency, a permanent memory leak, lost financial
 ## PERF-01B1 | Finding 002
 
 Confirmed and addressed for Club Overview. [100 matched returns per build](PERFORMANCE_BASELINE.md#perf-01b1-results) show the fixed wait and request were avoidable. SQL cost on a miss is unchanged. Rendering CPU and retained heap deserve monitoring before a wider rollout.
+
+## PERF-01B1 Stage 3
+
+The [sidebar reproduction](PERF-01B1-STAGE3.md) isolated route disposal as the reason a matching period reloaded. Keeping one authenticated owner eliminated the per-return analytics read and 17 driver calls. Settings, operational reconciliation, catalog review and route loading remain independent costs.

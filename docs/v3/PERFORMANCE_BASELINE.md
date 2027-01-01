@@ -225,3 +225,7 @@ Temporary React Profiler around ClubAdmin with mount effects on Overview and Res
 After forced collection, median B1 heap at 0/10/20 cycles was 5.98/8.20/8.33 MB against 5.98/7.96/8.09 MB. This includes application and browser work. B1 DOM nodes held at 1904 and listeners at 395 from 10 to 20, against 1902 and 389. The new listeners and retained records have a cost. A deterministic pinned reader plus 300 additional keys retained 12, evicted 289 and dropped to zero at expiry. A separate 100-cycle subscription test checks a stable owner plus one transient reader, then zero callback activity after teardown. These checks do not establish long-session heap stability.
 
 Reproduce with `npm run perf:baseline -- --probe --iterations=1 --cycles=20` five times on each clean production build. B1 adds `npm run perf:baseline -- --probe --overview --video --engines` and a separate `npm run perf:baseline -- --probe --overview --boundaries`. Drop video and engines for secondary timing. Use the [lifecycle guide](PERF-01B1.md) for the owner walkthrough.
+
+## PERF-01B1 Stage 3
+
+The [three-way comparison](PERF-01B1-STAGE3.md) starts at 974f5fc. Its control includes the corrected rollover behavior. The pre-B1 comparison above concerns a different navigation boundary. The synthetic multi-route fixture omits campaign rows on all three builds. The secondary date and pagination suite seeds nine campaigns.

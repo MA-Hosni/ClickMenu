@@ -111,3 +111,7 @@ Hosted work needs separate authorization and an isolated target. Measure regiona
 ## PERF-01B1 | Delivery boundary
 
 Only [Overview](PERF-01B1.md) uses the authenticated store. PERF-01B2 requires owner authorization. Measure directory and profile navigation separately before considering reuse. Preserve edited customer state and give each read an explicit invalidation policy. The other proposals remain open.
+
+## PERF-01B1 Stage 3
+
+[Stage 3 inventory](PERF-01B1-STAGE3.md) proposes measuring directory and profile reuse separately in B2. Investigate section-specific operational presentation in B3 and signal-driven reconciliation in D. Preserve controllers for commands, checkout and payments. These are proposals pending owner authorization.
