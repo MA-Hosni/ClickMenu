@@ -148,6 +148,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
     await shot(desktop, "desktop-cashier")
     await desktop.keyboard.press("Escape")
     await shot(desktop, "desktop-restored")
+    if(await desktop.locator("[data-account]").isVisible())await desktop.locator("[data-account]").click()
     await desktop.getByText("Sign out").click()
     await expect(desktop.locator('a[href="#join"]').first()).toBeVisible()
     await expect.poll(() => sink.messages.length).toBeGreaterThan(start + 1)
@@ -403,6 +404,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await shot(p, "cashier")
   await p.keyboard.press("Escape")
   await shot(p, "mobile-restored")
+  if(await p.locator("[data-account]").isVisible())await p.locator("[data-account]").click()
   await p.getByText("Sign out").click()
   await expect(join).toBeVisible()
   await shot(p, "mobile-logout")
@@ -477,7 +479,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await matrix(page, "portal")
   for (const language of languages) {
     await page.locator("header select").selectOption(language)
-    await page.locator("main > div button").first().click()
+    await page.locator("[data-present]").first().click()
     const modal = page.getByRole("dialog")
     await expect(modal).toBeVisible()
     for (const width of widths) {
@@ -507,7 +509,11 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   for (const value of ["Ali", "Nour Ben-Ali", "نور Ben Salem", "M".repeat(120), "Anne-Sophie Delacroix de La Roche-sur-Yon"]) {
     await pool.query("UPDATE members SET full_name=$1 WHERE email=$2", [value, details.email])
     await page.reload()
+    await expect(page.locator("h1 bdi")).toHaveText(value)
+    await page.locator("[data-account]").click()
+    await page.getByRole("menuitem").first().click()
     await expect(page.locator("[data-club-profile] dd").first()).toHaveText(value)
+    await page.locator("[data-section=overview]").click()
     await layout(page)
     await expect(page.getByText("Show at the till")).toBeInViewport()
     if (value.length > 26) {
@@ -522,7 +528,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await page.setViewportSize({ width: 320, height: 800 })
   await page.reload()
   await expect(page.locator("h1")).toContainText(longName)
-  await expect(page.locator("[data-club-profile] dd").first()).toHaveText(longName)
+  await expect(page.locator("h1 bdi")).toHaveText(longName)
   assert.ok((await page.locator("h1").boundingBox()).height < 60)
   await layout(page)
   await shot(page, "long-name")
@@ -542,9 +548,10 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
   await expect(tab.locator("h1")).toContainText(details.fullName)
   await page.bringToFront()
   await page.locator("header select").selectOption("en")
-  await tab.locator("main > div button").first().click()
+  await tab.locator("[data-present]").first().click()
   await expect(tab.getByRole("dialog")).toBeVisible()
   await page.route("**/api/club/logout", (route) => route.abort(), { times: 1 })
+  if(await page.locator("[data-account]").isVisible())await page.locator("[data-account]").click()
   await page.getByText("Sign out").click()
   await expect(page.locator("main > [role=alert]")).toBeVisible()
   await expect(tab.locator("dialog")).toHaveCount(0)
@@ -557,6 +564,7 @@ export async function verifyClubUI(browser, baseURL, pool, table, sink) {
     },
     { times: 1 }
   )
+  if(await page.locator("[data-account]").isVisible())await page.locator("[data-account]").click()
   await page.getByText("Sign out").click()
   await expect(page.getByText("Join the club").first()).toBeVisible()
   await tab.bringToFront()

@@ -49,7 +49,7 @@ node_modules/
 /playwright/.auth/
 
 # Local security exports and database backups
-gl-*-report.json
+*-report.json
 *.sarif
 *.sarif.json
 *.dump

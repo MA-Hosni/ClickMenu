@@ -56,6 +56,10 @@ async function createBrowserSession(browser) {
     await route.continue();
   });
   await context.route(baseURL + "/api/catalog/name", route => route.fulfill({ json: { name: "ClickMenu" } }));
+  await context.route(baseURL + "/api/club/wallet", route => {
+    assert.ok(route.request().postDataJSON().account);
+    return route.fulfill({ json: { awards: [], identity: { fullName: "Émilie علي", remaining: 3600000 } } });
+  });
   await context.route(baseURL + "/api/club/session", route => {
     if (route.request().method() !== "GET") return route.fallback();
     return route.fulfill({ json: { member: null } });
@@ -354,6 +358,10 @@ for (const scenario of ["same", "twice", "restore", "replacement", "logout", "cl
     await openCheckout(page, { addItem: true });
     const place = page.getByRole("button", { name: "Place dine-in order" });
     await expect(place).toBeEnabled();
+    if (scenario !== "guest") {
+      await expect(page.locator("[data-ordering-member]")).toContainText("Émilie علي");
+      await expect(page.locator('input[autocomplete="name"]')).toHaveCount(0);
+    }
     const refresh = async () => {
       const read = page.waitForResponse("**/api/dine-in/context");
       await page.clock.fastForward(65000);
@@ -416,6 +424,7 @@ test("M03 recovery requires review when association stops", async ({ isolated })
   await expect(abandon).toBeVisible();
   const pending = await readPrimary(page, token);
   assert.ok(JSON.parse(pending.payloadJson).account);
+  assert.equal(JSON.parse(pending.payloadJson).customerName, undefined);
   await abandon.click();
   await expect(page.getByTestId("pending-state")).toHaveText("none");
   await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
@@ -7446,7 +7455,7 @@ async function cartFixture(
     const saved = JSON.parse(localStorage.getItem(key))
     return saved.items ?? saved
   }, key)
-  return { page, dialog, trigger, submit, retry, cart, access }
+  return { page, dialog, trigger, submit, retry, cart, access, open }
 }
 for (const stage of ["pending", "confirmed", "preparing", "completed"]) {
   test("Scenario 6 cake after coffee at " + stage, { tag: "@workflow" }, async ({ isolated }) => {
@@ -7611,7 +7620,7 @@ test("F2 first send stays distinct from recovery and tracking actions cannot ack
 test("F2 lost receipt survives dismissal, reload and paused intake until exact explicit retry", { tag: "@workflow" }, async ({
   isolated,
 }) => {
-  const { page, dialog, submit, trigger, retry, access } = await cartFixture(isolated)
+  const { page, dialog, submit, trigger, retry, access, open } = await cartFixture(isolated)
   await workflowShot(page, "checkout");
   const commands = []
   const receipts = new Map()
@@ -7633,7 +7642,9 @@ test("F2 lost receipt survives dismissal, reload and paused intake until exact e
   await expect(retry).toBeEnabled()
   access.orderingEnabled = false
   await page.reload()
-  await trigger.click()
+  // The server renders an empty bag before the saved cart and handlers return.
+  // Require the same restored quantity and open dialog as on first entry.
+  await open()
   await expect(dialog.getByText(/previous submission/)).toBeVisible()
   await expect(dialog.getByText(/Ordering is temporarily unavailable/)).toBeVisible()
   await expect(dialog.locator("textarea,article,[data-cart-total]")).toHaveCount(0)
@@ -10325,7 +10336,7 @@ for (const [lang, width] of [["en", 375], ["fr", 375], ["ar", 390], ["en", 320],
 }
 
 test("A1 frozen attempt survives failed storage reads and explicit recovery", { tag: "@workflow" }, async ({ isolated }) => {
-  const { page, dialog, retry, trigger, release, posts } = await delayedDraft(isolated, "en", 375, true)
+  const { page, dialog, retry, trigger, release, posts, open } = await delayedDraft(isolated, "en", 375, true)
   await release()
   await expect(retry).toBeEnabled()
   await expect(dialog.locator("input,textarea")).toHaveCount(0)
@@ -10340,7 +10351,7 @@ test("A1 frozen attempt survives failed storage reads and explicit recovery", { 
     }
   })
   await page.reload()
-  await trigger.click()
+  await open()
   const recover = dialog.getByRole("button", { name: "Check saved attempt again" })
   await expect(recover).toBeVisible()
   await expect(dialog.getByRole("alert")).toContainText(/could not safely check/)

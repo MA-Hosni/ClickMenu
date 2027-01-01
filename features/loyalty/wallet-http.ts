@@ -54,9 +54,12 @@ export async function readWallet(request: Request) {
       if (checkout && (!seat || (await observeSeat(tx, seat, cookie, secure)).claim !== claim)) stale()
       const active = await currentAccount(tx, { cookie, secure, claim: checkout ? claim : "" }, true)
       if (!active || (checkout && (active.account !== account || !(await associationEnabled(tx))))) stale()
+      const identity = checkout ? { fullName: active.fullName, remaining: active.expiresAt - Date.now() } : undefined
       const member = active.memberId
-      await tx.execute(sql`SELECT prepare_birthday(${member},clock_timestamp(),
-        coalesce((SELECT timezone FROM restaurant_settings WHERE id=1),'Africa/Tunis'))`)
+      const { rows: [clock] } = await tx.execute<{midnight:string}>(sql`
+        SELECT prepare_birthday(${member},clock_timestamp(),zone),
+          (extract(epoch FROM (((clock_timestamp() AT TIME ZONE zone)::date+1)::timestamp AT TIME ZONE zone))*1000)::bigint AS midnight
+        FROM (SELECT coalesce((SELECT timezone FROM restaurant_settings WHERE id=1),'Africa/Tunis') AS zone) settings`)
       const visit = seat?.active?.visit.id ?? null
       if (
         visit &&
@@ -65,7 +68,7 @@ export async function readWallet(request: Request) {
         WHERE visit_id=${visit} AND member_id<>${member}`)
         ).rows.length
       )
-        return reply({ awards: [] })
+        return reply({ awards: [], identity })
       if (award !== undefined) {
         if (
           !checkout ||
@@ -115,6 +118,8 @@ export async function readWallet(request: Request) {
       const held = rows.find((r) => r.token && !r.visit)
       const submitted = visit && rows.some((r) => r.visit === visit)
       return reply({
+        ...(!checkout && {serverTime:Date.now(),deadline:rows.reduce((end,row)=>row.lease && !row.visit ? Math.min(end,Number(row.lease)):end,Math.min(active.expiresAt,Number(clock.midnight)))}),
+        identity,
         awards: submitted ? [] : rows.map(publicAward),
         draft: checkout &&
           held && {

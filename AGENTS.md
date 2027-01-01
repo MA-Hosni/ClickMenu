@@ -58,9 +58,9 @@ Customer dictionaries belong in `features/storefront/i18n/`; administrator dicti
 
 Only the repository owner may merge pull requests. Never enable automatic merging.
 
-Follow the [dual remote workflow](docs/DUAL_REMOTE_WORKFLOW.md). Fetch both before implementation. GitHub origin is authoritative for owner merges and Vercel. Publish identical authorized commits to origin and secondary gitlab, verify GitLab CI and security reports in Stage 2, and report partial failures explicitly. Never merge independently on GitLab or force divergent histories.
+Use GitHub `origin` as the sole delivery remote. Fetch it before implementation. Follow the [GitHub workflow](docs/GITHUB_WORKFLOW.md).
 
-**Two-stage delivery (owner instruction).** Finish local validation, publish authorized commits to both hosts, verify review heads and inspect remote status once. Report pending or unseen checks and end the turn immediately. Never wait for or poll remote pipelines, Vercel or reviewers. Resume remote verification only on explicit owner continuation. After publishing corrections stop again. See the dual remote workflow for full gates.
+**Two-stage delivery (owner instruction).** Complete local verification, publish authorized work to the feature branch and verify the GitHub PR head. Inspect remote checks once and stop. Resume only on explicit owner continuation. Never wait for or poll remote checks. After publishing corrections, stop again.
 
 1. Read the relevant existing code and its callers before changing behavior.
 2. Inspect `git status` and preserve every pre-existing user change; never reset, discard, overwrite, or stash it.
@@ -72,7 +72,6 @@ Follow the [dual remote workflow](docs/DUAL_REMOTE_WORKFLOW.md). Fetch both befo
 8. Add regression tests for bug fixes and run relevant validation.
 9. Do not claim browser or visual testing was performed unless it was.
 10. Report what could not be verified.
-
 
 ## ClickMenu V2 | Required for every agent
 

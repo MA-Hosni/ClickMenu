@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers"
 import { LocaleProvider } from "@/lib/use-locale"
 import { browserLanguage, localeCookies, localeDirection, parseLanguage } from "@/lib/locale"
 import type { Metadata } from "next"
+import { MemberReads } from "@/components/customer/club/MemberReads"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
@@ -33,7 +34,7 @@ export default async function RootLayout({
       className="antialiased font-sans"
     >
       <body>
-        <LocaleProvider initial={initial} fallback={fallback}><ThemeProvider>{children}</ThemeProvider></LocaleProvider>
+        <LocaleProvider initial={initial} fallback={fallback}><ThemeProvider><MemberReads>{children}</MemberReads></ThemeProvider></LocaleProvider>
         <Analytics />
         <SpeedInsights />
       </body>

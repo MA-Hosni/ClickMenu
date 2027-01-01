@@ -1,8 +1,8 @@
 # ClickMenu
 
-Start with the [V3 release dossier](docs/v3/RELEASE_READINESS.md) for installation, release conditions and evidence. GitLab remains suspended. Use GitHub origin only until the owner restores authorization.
+Start with the [V3 release dossier](docs/v3/RELEASE_READINESS.md) for installation, release conditions and evidence. Use the [GitHub workflow](docs/GITHUB_WORKFLOW.md) for changes.
 
-See [RC-01](docs/v3/RC-01.md) for current maintenance decisions. Leave dual-remote scripts idle during suspension.
+See [RC-01](docs/v3/RC-01.md) for current maintenance decisions.
 
 ClickMenu is a restaurant menu and QR based dine-in ordering application. Public visitors can browse the menu; ordering is available only through a valid active table QR link and remains disabled server-side unless explicitly enabled.
 

@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { cn } from "cn";
 import {
@@ -17,6 +17,7 @@ import {
 } from "../../../features/storefront/order-tracking";
 import { watchTracking, type TrackingView } from "../../../features/storefront/watch-tracking";
 import { trackingBrand } from "../../../features/storefront/tracking-brand";
+import { markCustomerEntry } from "@/lib/club-traversal";
 import { useLocale } from "@/lib/use-locale";
 import type { Language } from "../../../lib/types";
 import { copy } from "../../../features/storefront/i18n/copy";
@@ -78,6 +79,7 @@ export default function CustomerOrderTracking({ orderId }: { orderId: string }) 
 }
 
 function TrackingIdentity({ orderId, restaurantName }: TrackingProps) {
+  useLayoutEffect(markCustomerEntry, []);
   const [forgotten, setForgotten] = useState(false);
   const [token, setToken] = useState<string | null>();
   useEffect(() => {
@@ -165,7 +167,7 @@ function TrackingCard({ orderId, restaurantName, token, forget, forgotten }: {
       // The storage implementation already reports unavailable storage safely.
     }
     forget();
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }
 
   return (

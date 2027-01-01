@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemberReads } from "../club/MemberReads";
 import { Button } from "@/components/ui/button";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { getDineInStorage, reconcileDineInCart } from "../../../features/storefr
 import { formatTndPrice } from "../../../lib/money";
 import { VisitNavigation } from "../ordering/SessionBill";
 import type { VisitDestination } from "../../../features/storefront/dine-in-order";
-import DineInCheckout from "../ordering/DineInCheckout";
+import dynamic from "next/dynamic";
 import MenuSection from "../menu/MenuSection";
 import RestaurantFooter from "./RestaurantFooter";
 import RestaurantHeader from "./RestaurantHeader";
@@ -21,6 +22,10 @@ import RestaurantHero from "./RestaurantHero";
 import { useLocale } from "../../../lib/use-locale";
 import { copy } from "../../../features/storefront/i18n/copy";
 import RestaurantInfo from "./RestaurantInfo";
+
+// Registered routes mount the drawer immediately. The anonymous public
+// menu has no table and cannot open it.
+const DineInCheckout = dynamic(() => import("../ordering/DineInCheckout"));
 
 export default function RestaurantPage({
   menuOnly = false,
@@ -37,7 +42,9 @@ export default function RestaurantPage({
   const storefront = useStorefront(initialCatalog, dineInTableToken);
   const [destination, navigate] = useState<VisitDestination | null>(null);
   const restaurantName = storefront.catalog.settings.name || "ClickMenu";
+  const { subscribeAccount } = useMemberReads();
   const dineInCheckout = useDineInCheckout({
+    subscribeAccount,
     tableToken: dineInTableToken ?? "",
     menuItems: storefront.catalog.items,
     cart: storefront.cart,

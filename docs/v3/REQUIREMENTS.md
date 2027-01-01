@@ -83,3 +83,7 @@ A private profile shows the customer's saved card, rate actually earned, any low
 Club → Rewards shows the default birthday offer ahead of the library. Unconfigured, disabled, expired and unavailable are distinct. Staff explicitly publish the reward version and calendar rule. An off policy stores no draft offer. Individual settings either follow the restaurant, replace its terms or suppress future birthday grants. A member can have a personal offer while the default is off.
 
 Use the same five reward kinds and immutable versions for gifts and birthday policies. A separate gift requires reviewing the latest committed staff gift. An uncertain result must never start a separate issuance. See the [recovery procedure](../DEPLOYMENT_AND_RUNBOOK.md#ux-03c2--birthdays-and-manual-gifts). Owner approval, UX-03C3 communications and UX-03D cross-application consistency remain separate.
+
+## UX-04 | Customer membership
+
+[UX-04](UX-04.md) preserves optional guest names, recognizes the member under the existing association gate, protects accepted order names on replay and limits profile edits to name and phone. A display snapshot grants no ordering or redemption authority.

@@ -1,3 +1,4 @@
+import { interruptReward } from "./club-corrections.mjs"
 import assert from "node:assert/strict"
 import { expect as base } from "@playwright/test"
 const expect = base.configure({ timeout: 30000 })
@@ -66,7 +67,7 @@ export async function portal(page, shot, go, baseURL) {
     await page.context().addCookies([{ name: "clickmenu-language", value: l, url: baseURL }])
     await page.setViewportSize({ width, height: 844 })
     await page.emulateMedia({ colorScheme: l === "ar" ? "dark" : "light" })
-    await go(page, "/club")
+    await go(page, "/club?section=rewards")
     const wallet = page.locator("[data-wallet]")
     await expect(wallet.locator("details")).toHaveCount(process.argv.includes("--visual") ? 6 : 5)
     const first = wallet.locator("summary").first()
@@ -308,6 +309,8 @@ export async function select(page, shot, pool, recordVideoPage, entry) {
       const interrupted = early
       gate.resolve()
       assert.equal(interrupted, false)
+    } else if (name === "voucher" && process.argv.includes("--race")) {
+      await interruptReward(page, button)
     } else await button.click()
     const body = (await posted).postDataJSON()
     const chosen = page.locator("[data-selected-reward]").filter({ hasText: "Selected" })
@@ -514,7 +517,7 @@ export async function redeem(staff, pool, shot, click) {
 
 export async function cycle({ pool, staff, customer, go, click, shot, tea }) {
   assert.equal((await pool.query("SELECT id FROM issued_rewards WHERE origin='stamp'")).rowCount, 1)
-  await go(customer, "/club")
+  await go(customer, "/club?section=rewards")
   const wallet = customer.locator("[data-wallet]")
   await expect(wallet).toContainText("Completed card")
   await wallet.scrollIntoViewIfNeeded()

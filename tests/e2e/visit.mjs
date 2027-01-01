@@ -163,6 +163,10 @@ export async function visit({
   step("Cart")
   await click(customer, /View order/)
   await amount(dialog(customer), "19")
+  if(association?.mode==="automatic"){
+    await expect(customer.locator("[data-ordering-member]")).toContainText("Sam Olive")
+    await expect(customer.locator('input[autocomplete="name"]')).toHaveCount(0)
+  } else await expect(customer.locator('input[autocomplete="name"]')).toBeVisible()
   await shot(customer, "04-cart")
   if (rewards && !process.argv.includes("--later")) await rewards.select(customer,shot,pool,recordVideoPage,entry)
   step("Order")
@@ -206,6 +210,9 @@ export async function visit({
   assert.equal((await pool.query("SELECT * FROM visit_members")).rowCount,association?.mode==="automatic"?1:0)
   if(process.argv.includes("--catalog")) await rewards.retireSubmitted(pool,customer,shot)
   const originalProof = await proofFor(customer, first[0].visit_id, false)
+  const trackingLink = association?.mode === "automatic" && !rewards && !realtime && !capture
+    ? await dialog(customer).locator('a[href*="/track/"]').first().getAttribute("href")
+    : null
   await shot(customer, "05-received")
   await click(customer, "I saved the tracking link")
   await expect(dialog(customer)).toContainText("Retry details were removed")
@@ -252,6 +259,7 @@ export async function visit({
   for (const text of ["Olives", "Mint tea", "19 TND"])
     await expect(ticket).toContainText(text)
   await expect(ticket).toContainText("Table 5")
+  if(association?.mode==="automatic") await expect(ticket).toContainText("Sam Olive")
   await amount(ticket, "14.800")
   await shot(staff, "06-queue")
   await click(staff, "Confirm order")
@@ -697,6 +705,10 @@ export async function visit({
     await peer.waitForURL("**/admin/tables")
     await Promise.all([peer,staff].map(p => go(p,"/admin/orders")))
     await realtime.expiry(staff,peer)
+  }
+  if (trackingLink) {
+    const { trackingJourneys } = await import("./tracking-lifecycle.mjs")
+    await trackingJourneys(browser, baseURL, customer, trackingLink)
   }
   if (capture) await finishRecordings(browser, recordings, output)
   console.log(

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { WalletWriteContext } from "./wallet-writes"
+import { useCallback, useContext, useEffect, useRef, useState } from "react"
 import type { Award } from "../loyalty/wallet"
 import { cartEvidence, rewardQuote } from "../loyalty/quote"
 import type { CartItem, MenuItem } from "../../lib/types"
@@ -13,7 +14,7 @@ type Draft = {
   discount: number
   current: boolean
 }
-type Data = { awards: Award[]; draft?: Draft }
+type Data = { identity?: { fullName: string; remaining: number }; awards: Award[]; draft?: Draft }
 type Identity = { tableToken?: string; account?: string; claim?: string; generation?: string }
 
 export function useWallet(
@@ -25,22 +26,42 @@ export function useWallet(
   const [result, setResult] = useState<{ scope: string; data?: Data; failed?: boolean; review?: boolean }>()
   const [busy, setBusy] = useState(false)
   const seq = useRef(0)
-  const writing = useRef(false)
-  const queued = useRef(false)
-  const data = result?.scope === scope ? result?.data : undefined
+  const shared = useContext(WalletWriteContext)
+  const [local] = useState(() => new Map<string, Promise<boolean>>())
+  const writes = shared ?? local
+  const reviewScope = useRef<string | undefined>(undefined)
+  const activeWrite = useRef(false)
+  const changed = useRef(false)
+  const reading = useRef(false)
+  const channel = useRef<BroadcastChannel | undefined>(undefined)
+  const data = scope && result?.scope === scope ? result.data : undefined
   const draft = data?.draft
   const load = useCallback(
     async function request(change?: object): Promise<boolean> {
       if (!scope) return false
-      if (writing.current) {
-        queued.current = true
-        return false
-      }
       const mutation = !!change && "award" in change
-      writing.current = mutation
+      const pending = writes.get(scope)
+      if (reading.current || (mutation && pending)) return false
+      // Do not supersede an active write on focus. A restored view instead
+      // waits for settlement before issuing its first authoritative read.
+      if (pending && activeWrite.current) return false
       const id = ++seq.current
       setBusy(true)
+      let finish: ((accepted: boolean) => void) | undefined
+      let confirmed = false
+      let uncertain = !change && reviewScope.current === scope
+      if (mutation) {
+        activeWrite.current = true
+        writes.set(scope, new Promise(resolve => { finish = resolve }))
+      } else {
+        reading.current = true
+        if (pending) {
+          uncertain = !(await pending)
+          if (seq.current !== id) return false
+        }
+      }
       try {
+        const started = Date.now()
         const response = await fetch("/api/club/wallet", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -48,6 +69,10 @@ export function useWallet(
           cache: "no-store",
           signal: AbortSignal.timeout(10000),
         })
+        if (account && ([401,403].includes(response.status) || (!mutation && response.status===409))) {
+          if (seq.current === id) setResult({scope, review:true})
+          return false
+        }
         if (response.status === 409 || response.status === 400) {
           if (seq.current === id)
             setResult((old) => ({ scope, review: true, data: old?.scope === scope ? old.data : undefined }))
@@ -55,24 +80,25 @@ export function useWallet(
         }
         if (!response.ok) throw new Error()
         const next: Data = await response.json()
+        if (next.identity) {
+          next.identity.remaining += started
+          if(next.identity.remaining <= Date.now()) {
+            if(seq.current===id)setResult({scope,review:true})
+            return false
+          }
+        }
+        confirmed = true
+        if (change && reviewScope.current === scope) reviewScope.current = undefined
+        if (mutation && active.current === request && seq.current !== id) return true
         if (seq.current === id) {
           setResult((old) => ({
             scope,
             data: next,
-            review:
+            review: uncertain ||
               !change &&
               old?.scope === scope &&
               (old.review || (!!old.data && next.draft?.token !== old.data.draft?.token)),
           }))
-          if (mutation && typeof BroadcastChannel !== "undefined") {
-            try {
-              const channel = new BroadcastChannel("cm-rewards")
-              channel.postMessage("refresh")
-              channel.close()
-            } catch {
-              /* Focus still reconciles when channels are unavailable. */
-            }
-          }
           return true
         }
       } catch {
@@ -84,48 +110,74 @@ export function useWallet(
             data: old?.scope === scope ? old.data : undefined,
           }))
       } finally {
+        if (finish) {
+          if (!confirmed) reviewScope.current = scope
+          writes.delete(scope)
+          finish(confirmed)
+          // Notify other consumers even if this view disappeared mid-write.
+          // Sending through our own listener avoids a redundant local echo.
+          try {
+            const sender = channel.current ?? new BroadcastChannel("cm-rewards")
+            sender.postMessage("refresh")
+            if (!channel.current) sender.close()
+          } catch { /* Visibility restoration also checks the wallet. */ }
+        }
         if (seq.current === id) {
-          writing.current = false
-          if (queued.current) {
-            queued.current = false
+          activeWrite.current = reading.current = false
+          if (changed.current && !document.hidden) {
+            changed.current = false
             void request()
           } else setBusy(false)
         }
       }
       return false
     },
-    [account, claim, generation, scope, tableToken]
+    [account, claim, generation, scope, tableToken, writes]
   )
   const active = useRef<typeof load | undefined>(undefined)
   const invalidate = useCallback(() => {
     active.current = undefined
+    changed.current = false
     seq.current++
-    queued.current = writing.current = false
+    activeWrite.current = reading.current = false
   }, [])
   useEffect(() => {
     if (!scope) return
     active.current = load
-    const refresh = () => void load()
-    let channel: BroadcastChannel | undefined
+    const refresh = () => { if (!document.hidden) { active.current=load; void load() } }
     try {
-      channel = new BroadcastChannel("cm-rewards")
-      channel.onmessage = refresh
+      channel.current = new BroadcastChannel("cm-rewards")
+      channel.current.onmessage = () => {
+        if (activeWrite.current || reading.current) changed.current = true
+        else refresh()
+      }
     } catch {
       /* Focus-only fallback. */
     }
     const visible = () => {
       if (!document.hidden) refresh()
+      else {invalidate();setResult(undefined)}
     }
     document.addEventListener("visibilitychange", visible)
     window.addEventListener("focus", refresh)
     refresh()
     return () => {
       invalidate()
-      channel?.close()
+      channel.current?.close()
+      channel.current = undefined
       document.removeEventListener("visibilitychange", visible)
       window.removeEventListener("focus", refresh)
     }
   }, [invalidate, load, scope])
+  const deadline = data?.identity?.remaining
+  useEffect(() => {
+    if (!deadline || !scope) return
+    const timer = window.setTimeout(() => {
+      setResult({scope, review:true})
+      void load()
+    },Math.min(2147483647,Math.max(0,deadline-Date.now())))
+    return () => clearTimeout(timer)
+  },[deadline,load,scope])
   const awards = data?.awards ?? []
   const { lines, valid } = reconcileDineInCart(cart, menu)
   const items = valid
@@ -168,14 +220,16 @@ export function useWallet(
       if (!token || !scope || active.current !== load) return
       setResult((old) =>
         old?.scope === scope && old.data?.draft?.token === token
-          ? { scope, data: { awards: old.data.awards } }
+          ? { scope, data: { awards: old.data.awards, identity: old.data.identity } }
           : old
       )
-      void load()
+      try { channel.current?.postMessage("refresh") } catch { /* A closed view will revalidate. */ }
     },
     [load, scope]
   )
   return {
+    member: !!account,
+    fullName: data?.identity?.fullName,
     accepted,
     awards,
     choices,
@@ -185,7 +239,7 @@ export function useWallet(
     failed,
     loaded: !!data,
     blocked:
-      !!scope && (busy || (!!draft && (!selected || failed)) || (!!result?.review && result.scope === scope)),
+      !!scope && (busy || (!!account && !data?.identity) || (!!draft && (!selected || failed)) || (!!result?.review && result.scope === scope)),
     refresh: () => load({}),
     choose: (choice?: (typeof choices)[number]) =>
       load({

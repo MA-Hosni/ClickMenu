@@ -143,6 +143,7 @@ export function useDineInCheckout({
   setCart,
   storefrontReady,
   cartUnsaved = false,
+  subscribeAccount,
   submitOperation = postDineInSubmission,
 }: {
   tableToken: string;
@@ -151,6 +152,7 @@ export function useDineInCheckout({
   setCart: (cart: CartItem[]) => void;
   storefrontReady: boolean;
   cartUnsaved?: boolean;
+  subscribeAccount?: (notify: () => void) => () => void;
   submitOperation?: typeof postDineInSubmission;
 }) {
   const [state, setState] = useState<CheckoutState>(() => emptyState(tableToken));
@@ -167,9 +169,12 @@ export function useDineInCheckout({
   const quietUntil = useRef(0);
   const observed = context?.token === tableToken ? context : null;
   const storageReadGeneration = useRef(0);
-  const wallet = useWallet({tableToken,account:observed?.account,claim:observed?.claim},cart,menuItems);
-  const acceptedReward = wallet.accepted;
   const activeState = state.ownerToken === tableToken ? state : emptyState(tableToken);
+  // An accepted receipt cannot place a fresh order. Its new seat proof
+  // becomes a wallet consumer only when the next round can actually begin.
+  const receiptOnly = activeState.receipt || activeState.completedOrderId;
+  const wallet = useWallet({tableToken,account:observed?.account,claim:receiptOnly ? undefined : observed?.claim},cart,menuItems);
+  const acceptedReward = wallet.accepted;
   const ready = activeState.ready && storefrontReady;
 
   const updateOwnedState = useCallback((ownerToken: string, update: (current: CheckoutState) => CheckoutState) => {
@@ -377,6 +382,8 @@ export function useDineInCheckout({
     const restored = (event: PageTransitionEvent) => {
       if (event.persisted) { invalidate(); refresh(); }
     };
+    const changeAccount = () => { invalidate(); refresh(); };
+    const unsubscribe = subscribeAccount?.(changeAccount);
     window.addEventListener("offline", invalidate);
     window.addEventListener("pagehide", invalidate);
     window.addEventListener("pageshow", restored);
@@ -391,6 +398,7 @@ export function useDineInCheckout({
       quietUntil.current = 0;
       schedule.current = () => {};
       window.clearTimeout(timer);
+      unsubscribe?.();
       window.removeEventListener("offline", invalidate);
       window.removeEventListener("pagehide", invalidate);
       window.removeEventListener("pageshow", restored);
@@ -400,7 +408,7 @@ export function useDineInCheckout({
       document.removeEventListener("pointerdown", activity);
       document.removeEventListener("keydown", activity);
     };
-  }, [refreshContext, tableToken]);
+  }, [refreshContext, subscribeAccount, tableToken]);
 
   useEffect(() => {
     if (!storefrontReady || !isRegisteredTableToken(tableToken)) return;
@@ -649,7 +657,7 @@ export function useDineInCheckout({
           return;
         }
 
-        const payload = createDineInOrderPayload(tableToken, activeState.customerName, activeState.notes, cart, menuItems);
+        const payload = createDineInOrderPayload(tableToken, observed?.account ? "" : activeState.customerName, activeState.notes, cart, menuItems);
         if (!payload.payload) {
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "invalid" } }));
           return;

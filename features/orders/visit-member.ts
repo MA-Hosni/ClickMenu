@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm"
 import { members, memberSessions, visitMembers } from "../../db/schema"
 import type { DatabaseTransaction } from "../../db/transaction"
 import {
+  SESSION_LIFETIME,
   memberToken,
   sessionActive,
   sessionDigest,
@@ -45,13 +46,16 @@ export async function currentAccount(
       .where(eq(memberSessions.tokenDigest, digest))
   let [session] = await read()
   if (!session || !sessionActive(session, Date.now())) return
+  let fullName: string | undefined
   if (lock) {
     const id = session.memberId
-    await tx
-      .select({ id: members.id })
+    const [member] = await tx
+      .select({ fullName: members.fullName })
       .from(members)
       .where(eq(members.id, id))
       .for("update")
+    if (!member) stale()
+    fullName = member.fullName
     ;[session] = await read().for("share")
     if (
       !session ||
@@ -63,7 +67,7 @@ export async function currentAccount(
   const account = createHash("sha256")
     .update(JSON.stringify(["checkout", proof.claim, digest]))
     .digest("hex")
-  return { account, memberId: session.memberId }
+  return { account, memberId: session.memberId, fullName, expiresAt: Math.min(session.expiresAt, session.createdAt + SESSION_LIFETIME) }
 }
 
 export async function checkoutAccount(
@@ -97,11 +101,9 @@ export async function linkVisit(
   if (!inserted && origin.source === "cashier") stale()
 }
 
-export async function associateOrder(
+export async function orderingMember(
   tx: DatabaseTransaction,
-  proof: CheckoutProof,
-  visitId: string,
-  orderId: string
+  proof: CheckoutProof
 ) {
   if (!await associationEnabled(tx)) {
     if (proof.account) stale()
@@ -109,10 +111,5 @@ export async function associateOrder(
   }
   const current = await currentAccount(tx, proof, true)
   if (proof.account !== current?.account) stale()
-  if (current)
-    await linkVisit(tx, visitId, current.memberId, {
-      source: "automatic",
-      orderId,
-    })
-  return current?.memberId
+  return current
 }

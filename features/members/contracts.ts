@@ -15,7 +15,7 @@ export type Progress = {
   } | null
   upcoming?: import("../loyalty/public-program").PublicPoints["steps"][number] | null
   brand?:string|null; presentation?:import("../admin/club/terms").Presentation|null
-  archived?:boolean; rank: number; bps: number; spend: number; next: number | null; stamps: { count: number; goal: number; deficit: boolean } | null
+  archived?:boolean; rank: number; bps: number; spend: number; next: number | null; stamps: ({ count: number; deficit: boolean } & NonNullable<import("../loyalty/public-program").PublicProgram["stamps"]>) | null
 }
 export type ClubProfile = Omit<Profile, "emailKey"> & { code: string; createdAt: number; progress?: Progress }
 export type ClubSession = { member: ClubProfile; generation: string; expiresAt: number; serverTime: number }

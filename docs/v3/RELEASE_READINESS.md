@@ -8,7 +8,7 @@ GitHub merged [UX-03D in #116](https://github.com/MA-Hosni/ClickMenu/pull/116) a
 
 ## UX-03D | Historical gate
 
-GitHub main includes #107–115. [Cross-workspace review](UX-03D.md) is ready for owner inspection with [local verification limitations](TEST_MATRIX.md). Earlier assessments below are dated evidence. A local clean audit does not replace hosted security reports. No hosted validation, restore, device acceptance, sender enablement, plan change, production authorization or commercial release is implied. GitLab remains suspended.
+GitHub main includes #107–115. [Cross-workspace review](UX-03D.md) is ready for owner inspection with [local verification limitations](TEST_MATRIX.md). Earlier assessments below are dated evidence. A local clean audit does not replace hosted security reports. No hosted validation, restore, device acceptance, sender enablement, plan change, production authorization or commercial release is implied.
 
 Historical D5 deferrals in this record describe the reviewed milestones. For current membership terms use the [approved D5 decision](DECISIONS.md#d5-protected-discounts).
 
@@ -16,12 +16,12 @@ Historical D5 deferrals in this record describe the reviewed milestones. For cur
 
 **GO for owner review. NO-GO for commercial service.** The single-restaurant candidate is ready for review after two portal corrections. The last documented host plan excludes this commercial use. Hosted restoration, physical service, sender permission and release authority remain open. Do not enable ordering or delivery on the strength of a preview.
 
-Base `18699d5e116f6a07292c954d80b8d674e9a23635`. Tested implementation `c2ca9934abca12419f630f9bcb9af3a12ef03a98`. Documentation follows. GitHub only. GitLab remains suspended by the owner.
+Base `18699d5e116f6a07292c954d80b8d674e9a23635`. Tested implementation `c2ca9934abca12419f630f9bcb9af3a12ef03a98`. Documentation follows. GitHub only.
 
 | Decision | Assessment | Boundary |
 | --- | --- | --- |
 | A Engineering | PASS WITH DOCUMENTED LIMITATIONS | Local contract fixes verified. Remote review remains open. |
-| B Security in scope | PASS WITH DOCUMENTED LIMITATIONS | Residual advisories, suspended scanners and hosted settings remain. |
+| B Security in scope | PASS WITH DOCUMENTED LIMITATIONS | Residual advisories, source scan coverage and hosted settings remain. |
 | C Automated commercial | PASS WITH DOCUMENTED LIMITATIONS | Fresh focused journeys plus retained regression suites. |
 | D Database migrations | PASS WITH DOCUMENTED LIMITATIONS | Eight intact migrations, local rehearsal only. |
 | E Local operations | PASS WITH DOCUMENTED LIMITATIONS | Local recovery and previous sustained load. Sparse tails and tracking variability. |
@@ -51,7 +51,7 @@ GitHub merged state and merge commit matched local first-parent history for ever
 | [#97](https://github.com/MA-Hosni/ClickMenu/pull/97) | V3-M05 — Rewards, redemption, customer wallet and birthdays | `8d9f00fe81dfa6264cfe7bc189deeda4abdd3573` |
 | [#98](https://github.com/MA-Hosni/ClickMenu/pull/98) | V3-M06 — Club administration, customer CRM and loyalty configuration | `df65afa207c467bd81d56de39491786b78576005` |
 | [#99](https://github.com/MA-Hosni/ClickMenu/pull/99) | V3-M07 — Automated communications, Gmail delivery and marketing campaigns | `b4dcc0b2329503cd2775a830444bb73342bfa442` |
-| [#100](https://github.com/MA-Hosni/ClickMenu/pull/100) | CI: reserve GitLab compute for manual security scans | `0670f180df81570dcdbd0a2c3c8e085f562c92af` |
+| [#100](https://github.com/MA-Hosni/ClickMenu/pull/100) | Historical CI scheduling change | `0670f180df81570dcdbd0a2c3c8e085f562c92af` |
 | [#101](https://github.com/MA-Hosni/ClickMenu/pull/101) | ClickMenu V3-M08 — Business reporting and loyalty analytics | `31471a79c7d5eb18fddd4dad9276ddcb86076ccc` |
 | [#102](https://github.com/MA-Hosni/ClickMenu/pull/102) | ClickMenu V3-M09-A — Commercial product acceptance, accessibility and final experience refinement | `7a35b4f4fac35b90997332a12b06f86924ca9f57` |
 | [#103](https://github.com/MA-Hosni/ClickMenu/pull/103) | V3-M09-B — Operational readiness, performance and resilience | `bd56daf946b0367dc3c4a4328ab8633f9bb6ef74` |
@@ -144,7 +144,7 @@ The [C1 advisory table](SECURITY_ACCEPTANCE.md#advisory-decisions) provides each
 | [103387](https://www.cve.org/CVERecord?id=CVE-2026-103387) | Same development chain, mailto parsing exception. No compatible update identified. |
 | [ESLint support](https://eslint.org/version-support/) | 9.39.5 is EOL. Next config and TypeScript parser accept 10 but installed react 7.37.5, jsx-a11y 6.10.2 and import 2.32.0 plugins cap peers at 9. Review a coordinated supported change. esbuild 0.28.2 postinstall stays blocked. |
 
-Both audits returned zero. Six distinct CVEs across seven residual rows still need owner disposition. Historical GitLab d021dc6 evidence was 48 Semgrep observations (8 High, 39 Medium, 1 Low), one synthetic secret and zero mandatory blockers. Earlier Advanced SAST had 15 and dependency scanning eight. Current comparison unavailable. [Reviewed exceptions](SECURITY_ACCEPTANCE.md#existing-findings-and-exceptions) retain seven browser/test false positives, one constrained Ably request, exact synthetic placeholders and strict version, severity and source checks. CI uses credential-free build values and read-only contents. Private artifact exclusions retained. No historical secret scan.
+Both audits returned zero. Six distinct CVEs across seven residual rows still need owner disposition. See [reviewed controls](SECURITY_ACCEPTANCE.md#existing-findings-and-exceptions). CI uses credential-free build values and read-only contents. Private artifact exclusions retained. No historical secret scan.
 
 ## 10. Migration inventory
 
@@ -175,7 +175,7 @@ Record the deployed SHA and last known compatible bundle. Verify ledger compatib
 
 ## 13. Known limitations
 
-Provider accounts, production configuration, external delivery, hosted recovery, physical acceptance and current GitLab reports are unverified. Customer purchase history uses offset pages that may shift on a concurrent close. Existing smooth-scroll browser warnings remain. D5 editing remains excluded. Historical scanning needs separate explicit authorization. No provider or commercial policy changed.
+Provider accounts, production configuration, external delivery, hosted recovery, physical acceptance and current source scan coverage are unverified. Customer purchase history uses offset pages that may shift on a concurrent close. Existing smooth-scroll browser warnings remain. D5 editing remains excluded. Historical scanning needs separate explicit authorization. No provider or commercial policy changed.
 
 ## 14. Commercial hosting
 
@@ -262,7 +262,7 @@ At opening, first payment and shift close check readiness, pending orders, recei
 
 1. Review completed Actions, preview and reviewer findings at the draft head. Accept or return changes. Only the owner may merge.
 2. Prove commercial eligibility and approve the cost ceiling for host and dependent services. Keep sales off Hobby.
-3. Review residual CVEs, unsupported ESLint, blocked scripts and scanner limitations. Decide separately about GitLab restoration and historical scanning.
+3. Review residual CVEs, unsupported ESLint, blocked scripts and scanner limitations. Historical scanning requires separate authorization.
 4. Verify actual configuration, backups, isolated hosted restore and rollback. Confirm sender permission, recipient exclusions and worker cadence before communication activation.
 5. Complete restaurant setup, physical and financial rehearsal. Record sign-off. D5 remains separate and is not needed for existing-tier operation.
 6. Authorize production and optional capabilities explicitly. No automatic launch follows a merge.

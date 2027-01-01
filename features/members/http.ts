@@ -69,13 +69,17 @@ export function clubHandler(action: Action, schedule: Schedule) {
             WHERE revision=(select max(revision) from points_programs) AND active) AS upcoming,
           (${reactivationStep(active.memberId)}) AS reactivation,
           CASE WHEN p.goal IS NOT NULL AND (p.reward IS NULL OR stamp_offer(${active.memberId},c.seq,p.reward)) THEN jsonb_build_object(
-            'count',c.credits,'goal',p.goal,'deficit',c.deficit) END AS stamps,
+            'count',c.credits,'goal',p.goal,'deficit',c.deficit, 'minimum',p.minimum,'daily',p.daily,
+            'kind',prize.kind,'value',coalesce(prize.value,0),'maximum',coalesce(prize.maximum,0),'names',target.name,
+            'days',prize.days,'redemption',coalesce(prize.minimum,0),'extras',prize.extras) END AS stamps,
           (SELECT coalesce(sum(spend),0)::text FROM loyalty_entries WHERE member_id=${active.memberId}) AS spend,
           (SELECT min(threshold)::text FROM tier_versions WHERE policy=t.policy AND NOT archived AND rank>t.rank) AS next
           FROM club_settings a JOIN tier_versions t ON t.policy=a.policy AND t.rank=member_rank(${active.memberId})
           JOIN tier_versions rate ON rate.id=level_rate(${active.memberId},t.id)
           CROSS JOIN LATERAL open_card(${active.memberId},a.policy) c
-          JOIN loyalty_policies p ON p.id=c.terms WHERE a.id=1) progression)` }).from(members).where(eq(members.id,active.memberId))
+          JOIN loyalty_policies p ON p.id=c.terms
+          LEFT JOIN reward_versions prize ON prize.id=p.reward
+          LEFT JOIN reward_targets target ON target.reward=prize.id WHERE a.id=1) progression)` }).from(members).where(eq(members.id,active.memberId))
         const serverTime = Date.now()
         if (!member || serverTime >= active.expiresAt) return anonymous(sessionGeneration(bearer))
         const { progress, ...profile } = member

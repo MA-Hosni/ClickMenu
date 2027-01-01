@@ -29,7 +29,7 @@ function Impressions({ goal, count }: { goal: number; count: number }) {
   return (
     <div className={s.impressions} aria-hidden>
       {Array.from({ length: goal }, (_, i) => (
-        <span key={i}>{i < count && <RestaurantBrand />}</span>
+        <span key={i} style={{animationDelay: Math.min(i, 9)*40+"ms"}}>{i < count && <RestaurantBrand />}</span>
       ))}
     </div>
   )
@@ -141,7 +141,7 @@ export type MemberSection = {
 export function MemberSections({ sections, language }: { sections: MemberSection[]; language: Language }) {
   return sections.map(({ kind, title, rows, stamps }) =>
     rows.length || stamps ? (
-      <section className={s.section} key={kind}>
+      <section className={s.section} key={kind} data-progress={kind}>
         <h2>{title}</h2>
         <div>
           {stamps && (
@@ -154,7 +154,7 @@ export function MemberSections({ sections, language }: { sections: MemberSection
           )}
           <dl>
             {rows.map((row) => (
-              <div key={row.id}>
+              <div key={row.id} data-metric={row.id}>
                 <dt>{row.label}</dt>
                 <dd>{row.value}</dd>
               </div>

@@ -1,34 +1,52 @@
+## UX-04 Stage 4 | Draft #120
+
+[Corrective record](UX-04.md#ux-04-stage-4) follows f493b43. Runtime 03ba1b3 owns Club messages across Tracking and retains history state on Forget. Regression tests through 209ded4. Local gates include 836 units, uninterrupted 553 checkout cases and 93 workflows. The Stage 4 archive is on the owner’s Desktop. Stop after one immediate GitHub snapshot. On explicit continuation check the matching draft head, completed Actions, Vercel and reviewer findings before owner acceptance. Physical-device testing remains open. No merge or PERF-01B2A.
+
+## UX-04 Stage 3 | Draft #120
+
+[Corrections and local evidence](UX-04.md#ux-04-stage-3) follow 78d896d. The application at 0e23933 fences pending session reads and protects dirty Profile traversal across Club, Menu and Tracking. A measured administration rate-limit collision is isolated in the fixture. Local gates include 836/836 units, the final uninterrupted 553/553 checkout run, 93/93 workflows and three matched benchmark series per revision. The Stage 3 archive is on the owner's Desktop. After one immediate GitHub snapshot, stop. On explicit continuation verify the matching draft head, completed Actions, Vercel and new review findings. Owner acceptance and physical-device testing remain open. No merge or PERF-01B2A.
+
+## UX-04 Stage 2 | Draft #120
+
+[Corrective delivery](UX-04-STAGE2.md) follows cca5c9d on feat/ux-04-premium-member-workspace. Runtime 3a73a1f with checkout regressions through 4bd421f fixes reward reconciliation, logout confirmation, profile completion and history traversal. Local validation includes fresh 553/553 and 93/93 runs. After publication stop at one GitHub snapshot. On explicit owner continuation verify the current head, completed Actions, Vercel and reviewer findings, then collect physical-device and visual acceptance. Only the owner may merge. Do not start PERF-01B2A.
+
+# Start here | UX-04
+
+[UX-04](UX-04.md) follows merged [PR 119](https://github.com/MA-Hosni/ClickMenu/pull/119) at base `19d63be70133fde9c8068925ca5d5ca6fba77287`. The branch `feat/ux-04-premium-member-workspace` contains the D shortcut removal, server-owned checkout name, authenticated workspace and bounded private reads. See the [verification record](UX-04.md#verification-and-limitations), [measurements](UX-04.md#local-measurements) and [owner review](UX-04.md#owner-review).
+
+After the single GitHub publication snapshot, stop. On explicit owner continuation, verify the draft head against origin, inspect completed Actions, Vercel and reviews, then address findings and owner visual feedback. Owner alone may merge. Do not start PERF-01B2A or later stages.
+
 # Start here | PERF-01B1 Stage 4
 
-[Draft #119](https://github.com/MA-Hosni/ClickMenu/pull/119) retains Architecture B. All four observations on 23cfac1 are addressed in tests and documentation. See the [verification ledger](TEST_MATRIX.md#perf-01b1-stage-4) and [owner checklist](PERF-01B1-STAGE3.md#owner-acceptance-on-windows). After the publication snapshot, wait for explicit owner continuation before checking the final head, completed CI, Vercel and reviews. Owner acceptance remains open. No merge, GitLab or B2 work.
+[Draft #119](https://github.com/MA-Hosni/ClickMenu/pull/119) retains Architecture B. All four observations on 23cfac1 are addressed in tests and documentation. See the [verification ledger](TEST_MATRIX.md#perf-01b1-stage-4) and [owner checklist](PERF-01B1-STAGE3.md#owner-acceptance-on-windows). After the publication snapshot, wait for explicit owner continuation before checking the final head, completed CI, Vercel and reviews. Owner acceptance remains open. No merge or B2 work.
 
 # Start here | PERF-01B1 Stage 3
 
-[PR #119](https://github.com/MA-Hosni/ClickMenu/pull/119) retains the existing bounded report store under AdminPageContent. Read the [decision, evidence and Windows checklist](PERF-01B1-STAGE3.md) and [validation ledger](TEST_MATRIX.md). After publication and the one immediate snapshot, wait for explicit owner continuation to review Actions, Vercel and CodeRabbit on that head. Owner sidebar and privacy acceptance remain open. No merge, GitLab or B2 implementation.
+[PR #119](https://github.com/MA-Hosni/ClickMenu/pull/119) retains the existing bounded report store under AdminPageContent. Read the [decision, evidence and Windows checklist](PERF-01B1-STAGE3.md) and [validation ledger](TEST_MATRIX.md). After publication and the one immediate snapshot, wait for explicit owner continuation to review Actions, Vercel and CodeRabbit on that head. Owner sidebar and privacy acceptance remain open. No merge or B2 implementation.
 
 # Start here | ClickMenu PERF-01B1 Stage 2
 
 [Draft #119](https://github.com/MA-Hosni/ClickMenu/pull/119) corrects the expired replacement at restaurant midnight on top of 4f21449. [Recovery policy and timings](PERF-01B1.md#stage-2-midnight-recovery) and [verification](TEST_MATRIX.md#perf-01b1-stage-2) cover the corrective tree. Median fresh return remains 14.1 ms. The separate corrective archive contains controlled browser screenshots and request timing.
 
-After the single publication snapshot, wait for explicit owner continuation before verifying completed Actions, Vercel and reviews on the new head. Leave review conversations and merging to the owner. No PERF-01B2 work or GitLab access.
+After the single publication snapshot, wait for explicit owner continuation before verifying completed Actions, Vercel and reviews on the new head. Leave review conversations and merging to the owner. No PERF-01B2 work.
 
 ## Historical Stage 1
 
 Owner merged #118. Started from 95295e6337bed6940967f26ca41a76f3f7372abc on perf/perf-01b1-admin-data-foundation. [Overview only](PERF-01B1.md) now restores eligible reports. [Measured returns](PERFORMANCE_BASELINE.md#perf-01b1-results) fell from 189.0 to 14.1 ms median. Read [validation and limits](TEST_MATRIX.md#perf-01b1-verification). The owner review archive is separate from Git.
 
-After draft publication and the single snapshot, wait for explicit owner continuation. Verify completed GitHub checks, Vercel and reviewer findings against that exact head. GitLab remains suspended. No merge or automatic merge. Ask the owner to authorize PERF-01B2 before extending read reuse.
+After draft publication and the single snapshot, wait for explicit owner continuation. Verify completed GitHub checks, Vercel and reviewer findings against that exact head. No merge or automatic merge. Ask the owner to authorize PERF-01B2 before extending read reuse.
 
 ## Historical PERF-01A checkpoint
 
 Stage 2 addresses the two reviews on [draft #118](https://github.com/MA-Hosni/ClickMenu/pull/118) at 5af0997. Read [corrected measurements and verification](PERFORMANCE_CORRECTIONS.md) and the [transport diagram](PERFORMANCE_ROADMAP.md#database-transport-by-runtime). After corrective publication stop at the single snapshot. On owner continuation check completed CI and review against the updated PR head before any new work.
 
-The owner merged [#117](https://github.com/MA-Hosni/ClickMenu/pull/117) at 97c6d43361321cd9f6c5e73ae7785274ece9c508. [Investigation](PERFORMANCE.md), [measurements](PERFORMANCE_BASELINE.md), [findings](PERFORMANCE_FINDINGS.md) and [verification gaps](PERFORMANCE_VERIFICATION.md) cover test tooling and documentation only. No production optimization or RC-02 work. GitLab remains suspended.
+The owner merged [#117](https://github.com/MA-Hosni/ClickMenu/pull/117) at 97c6d43361321cd9f6c5e73ae7785274ece9c508. [Investigation](PERFORMANCE.md), [measurements](PERFORMANCE_BASELINE.md), [findings](PERFORMANCE_FINDINGS.md) and [verification gaps](PERFORMANCE_VERIFICATION.md) cover test tooling and documentation only. No production optimization or RC-02 work.
 
 After the single GitHub publication snapshot, wait for owner continuation before inspecting completed checks and reviews against the exact draft head. Owner review should decide whether to authorize [PERF-01B](PERFORMANCE_ROADMAP.md). No automatic merge or release decision.
 
 ## Historical RC-01 checkpoint
 
-GitHub merged [#116](https://github.com/MA-Hosni/ClickMenu/pull/116) at `7cda290`. [RC-01](RC-01.md) records two tooling corrections, unchanged dependency versions and the local verification ledger at `4523c14`. Review the six remaining CVEs, unsupported lint line and scoped glob exception before activation. No GitLab access.
+GitHub merged [#116](https://github.com/MA-Hosni/ClickMenu/pull/116) at `7cda290`. [RC-01](RC-01.md) records two tooling corrections, unchanged dependency versions and the local verification ledger at `4523c14`. Review the six remaining CVEs, unsupported lint line and scoped glob exception before activation.
 
 After draft publication and one status snapshot, wait for explicit owner continuation. Then verify checks and reviewer findings on the exact draft head. Leave merge, release approval and physical acceptance to the owner. RC-02 has not begun.
 
@@ -36,27 +54,27 @@ After draft publication and one status snapshot, wait for explicit owner continu
 
 [Draft #116](https://github.com/MA-Hosni/ClickMenu/pull/116) continues from `d048e88`. Application and tests at `b602ed5`. [Review the measured changes](UX-03D.md), [uninterrupted 553/553 run](TEST_MATRIX.md) and [payment evidence](COMMERCIAL_ACCEPTANCE.md). The previous timeout remains unexplained. No production checkout change. Local package ClickMenu-UX03D-corrective-review.zip supplements the original archive.
 
-After one immediate publication snapshot, wait for the owner to resume remote validation. Client device acceptance and all release gates remain open. Leave review threads to the owner. No merge, automatic review request or GitLab activity.
+After one immediate publication snapshot, wait for the owner to resume remote validation. Client device acceptance and all release gates remain open. Leave review threads to the owner. No merge, automatic review request.
 
 ## Historical Stage 1 handoff
 
 Main `54d228e` includes the owner merge of #115. Review [UX-03D](UX-03D.md), [local results and reruns](TEST_MATRIX.md) and [commercial evidence](COMMERCIAL_ACCEPTANCE.md). Application and tests at `986318f` on `feat/ux-03d-cross-workspace-polish`. Documentation follows. The private owner package is ClickMenu-UX03D-review.zip.
 
-Next, the owner inspects the local comparison and service walkthrough, then explicitly resumes remote verification on the exact draft head. One immediate publication snapshot only. No automatic merge, GitLab, hosted writes or release authorization. Keep physical and operational gates separate.
+Next, the owner inspects the local comparison and service walkthrough, then explicitly resumes remote verification on the exact draft head. One immediate publication snapshot only. No automatic merge, hosted writes or release authorization. Keep physical and operational gates separate.
 
 ## Historical UX-03C3 handoff | Merged in #115
 
 ## Stage 3 | Final corrections
 
-Continue draft PR #115 from `a58a32641beed6f671915b685ca5b6b1f8c90c70`. The owner approved the Stage 2 email design. Preserve it. See [test warnings and filters](UX-03C3.md) and [corrective checks](TEST_MATRIX.md#stage-3-corrective-checks). The two latest findings concern live test warnings and unsubmitted form values. After the single publication snapshot, await explicit owner continuation for remote validation. Only the owner may request another review or merge. GitLab remains suspended. No production activation or UX-03D work.
+Continue draft PR #115 from `a58a32641beed6f671915b685ca5b6b1f8c90c70`. The owner approved the Stage 2 email design. Preserve it. See [test warnings and filters](UX-03C3.md) and [corrective checks](TEST_MATRIX.md#stage-3-corrective-checks). The two latest findings concern live test warnings and unsubmitted form values. After the single publication snapshot, await explicit owner continuation for remote validation. Only the owner may request another review or merge. No production activation or UX-03D work.
 
 ## Stage 2 | Corrective review
 
-PR #115 continues from `378a10c6f14c75bd319e3f3602f2c981f17ab437`. See [recovery and email design](UX-03C3.md) and [verification](TEST_MATRIX.md#stage-2-corrective-checks). Both review findings have local reproductions. Review the separate corrective package, especially mixed-direction rewards, image blocking and the difference between a sample duration and an issued grant. Keep the draft open for the owner's email review. After publication take one immediate GitHub snapshot, then await explicit owner continuation. Real inbox acceptance, production authorization and UX-03D remain open. GitLab stays suspended.
+PR #115 continues from `378a10c6f14c75bd319e3f3602f2c981f17ab437`. See [recovery and email design](UX-03C3.md) and [verification](TEST_MATRIX.md#stage-2-corrective-checks). Both review findings have local reproductions. Review the separate corrective package, especially mixed-direction rewards, image blocking and the difference between a sample duration and an issued grant. Keep the draft open for the owner's email review. After publication take one immediate GitHub snapshot, then await explicit owner continuation. Real inbox acceptance, production authorization and UX-03D remain open.
 
 ## Campaigns and communications | Stage 1
 
-Base `582ee3918308ac32683bf04a568751fc25df0352` on GitHub main after #114. See the [owner walkthrough](UX-03C3.md) and [local checks](TEST_MATRIX.md#ux-03c3). The visual archive and isolated preview are local only. The preview has no maintenance scheduler. No new migrations, dependencies or production configuration. GitLab remains suspended.
+Base `582ee3918308ac32683bf04a568751fc25df0352` on GitHub main after #114. See the [owner walkthrough](UX-03C3.md) and [local checks](TEST_MATRIX.md#ux-03c3). The visual archive and isolated preview are local only. The preview has no maintenance scheduler. No new migrations, dependencies or production configuration.
 
 Keep the GitHub review in draft. After the single publication snapshot, await explicit continuation for remote checks and owner visual feedback. Only the owner may merge. D8 activation, physical devices, external deliverability and UX-03D are outstanding.
 
@@ -66,19 +84,19 @@ Keep the GitHub review in draft. After the single publication snapshot, await ex
 
 Draft [PR #114](https://github.com/MA-Hosni/ClickMenu/pull/114) started this correction at 351af96. Commit cc3f018 fixes history restoration and f2378a6 adds regression coverage. See [navigation behavior](ARCHITECTURE.md#ux-03c2-stage-3-navigation) and [verification](TEST_MATRIX.md#ux-03c2-stage-3-navigation). The separate final review archive remains outside Git.
 
-After publication, stop after the immediate status snapshot. On explicit owner continuation verify the published head, Actions, Vercel and any new review findings. Leave discussions open and the PR in draft. GitLab remains suspended. Only the owner may merge or authorize further work.
+After publication, stop after the immediate status snapshot. On explicit owner continuation verify the published head, Actions, Vercel and any new review findings. Leave discussions open and the PR in draft. Only the owner may merge or authorize further work.
 
 ## Stage 2 | Corrective review
 
 PR #114, branch feat/ux-03c2-birthdays-and-gifting. Starting at e4ec1bd, 8aa12bc addresses dependency advisories, 48c9883 fixes distant dates, 76b6cc4 corrects labels and focus, a4becf3 handles navigation and exact visit attribution and ded9340 adds regressions. [Local verification](TEST_MATRIX.md#ux-03c2-corrective-review) and [dependency decisions](SECURITY_ACCEPTANCE.md#ux-03c2-corrective-review) supersede Stage 1 status. Both audits passed. The scoped glob override needs review at the next Sentry upgrade.
 
-Owner review artifacts and synthetic access details remain outside Git. After the owner explicitly continues, verify the new GitHub head, Actions, Vercel deployment status and reviewer feedback. Keep draft status and unresolved discussions. Owner acceptance remains pending. No GitLab, automatic merging or subsequent UX work.
+Owner review artifacts and synthetic access details remain outside Git. After the owner explicitly continues, verify the new GitHub head, Actions, Vercel deployment status and reviewer feedback. Keep draft status and unresolved discussions. Owner acceptance remains pending. No automatic merging or subsequent UX work.
 
 ## Stage 1 | Owner review pending
 
 From merged #113 at 4c8a4ba, branch feat/ux-03c2-birthdays-and-gifting adds reviewed birthday settings, overrides, corrections and manual gifting with receipt recovery. See [local checks and limits](TEST_MATRIX.md#ux-03c2--birthdays-and-manual-gifts) and [operator steps](../DEPLOYMENT_AND_RUNBOOK.md#ux-03c2--birthdays-and-manual-gifts). No database change. Dependency audits remain red on the unchanged lock. Owner review assets stay outside Git.
 
-Next action on explicit continuation is to verify the GitHub draft head, Actions, Vercel and reviews, then resolve findings and collect owner visual feedback. Keep dependency remediation separate pending authorization. No GitLab, merge, UX-03C3 or UX-03D work in this pass.
+Next action on explicit continuation is to verify the GitHub draft head, Actions, Vercel and reviews, then resolve findings and collect owner visual feedback. Keep dependency remediation separate pending authorization. No merge, UX-03C3 or UX-03D work in this pass.
 
 ## Previous | UX-03C1
 
@@ -110,7 +128,7 @@ Next action after the first GitHub snapshot is owner visual review and explicit 
 
 Local checks passed on isolated source including 754 unit tests, security identities, types, lint, build, audits, PostgreSQL 17, all 25 reward combinations, seven association races and Club and commercial journeys. One full checkout run passed 549/549 including the three access changes. It ran on the initial export using unchanged browser sources. Server changes ran separately in database and application suites. Health passed 1/1. Smoke first passed 4/5 then 5/5. Campaign and repeat schema runs also encountered initial Chrome navigation timeouts and passed unchanged on rerun. The root unit command discovered two extra nested exports and root lint was interrupted. Clean export checks supersede these. Linux interactive CLI, physical acceptance and hosted recovery remain outstanding.
 
-Local owner review uses port 3215. The private final ZIP has 64 verified entries including 26 screenshots and nine playback and seek checked recordings. SHA-256 `c446240ef3cd507f30c8479135520809c3a757fcdafc51e0fe6a5fb76be63e4b`. No live email, hosted migration or GitLab contact.
+Local owner review uses port 3215. The private final ZIP has 64 verified entries including 26 screenshots and nine playback and seek checked recordings. SHA-256 `c446240ef3cd507f30c8479135520809c3a757fcdafc51e0fe6a5fb76be63e4b`. No live email, hosted migration.
 
 Next on explicit owner continuation verify the synchronized Stage 3 GitHub head, Actions, available security evidence, deployment and reviewer feedback. Keep the draft open. No automatic merge, manual review request or further UX milestone.
 
@@ -118,13 +136,13 @@ Next on explicit owner continuation verify the synchronized Stage 3 GitHub head,
 
 [Draft #112](https://github.com/MA-Hosni/ClickMenu/pull/112) started this pass at 7ca4705. Both jobs in [CI 304](https://github.com/MA-Hosni/ClickMenu/actions/runs/52758180356) passed there. The prior deployment was ignored. All five findings in [the review](https://github.com/MA-Hosni/ClickMenu/pull/112#pullrequestreview-6561375644) were confirmed. Editor request ownership, reporting and D5 wording, commercial impact and upgrade notices are corrected. The [regression evidence](TEST_MATRIX.md#ux-03b3--corrective-evidence) covers the local reproduction, upgrade and delivery checks.
 
-Use the [updated cutover](../DEPLOYMENT_AND_RUNBOOK.md#ux-03b3--cutover) before any owner merge. Pending increment 11 changed in place. Reject its earlier development hash. No hosted migration, live email or GitLab contact. Local review uses port 3214 and a separate private corrective ZIP. Corrective evidence SHA-256 `953e3fc7d715ad4744082a2b3244a63fc35928a4b91c1de13248cf6b106c115d` covers 73 verified entries, including 41 screenshots and 15 playback and seek checked recordings. The cashier recording uses the internal authenticated reversal command between the paid and reversed History views. There is no reversal button. Real devices, hosted recovery and remote validation remain outstanding.
+Use the [updated cutover](../DEPLOYMENT_AND_RUNBOOK.md#ux-03b3--cutover) before any owner merge. Pending increment 11 changed in place. Reject its earlier development hash. No hosted migration, live email. Local review uses port 3214 and a separate private corrective ZIP. Corrective evidence SHA-256 `953e3fc7d715ad4744082a2b3244a63fc35928a4b91c1de13248cf6b106c115d` covers 73 verified entries, including 41 screenshots and 15 playback and seek checked recordings. The cashier recording uses the internal authenticated reversal command between the paid and reversed History views. There is no reversal button. Real devices, hosted recovery and remote validation remain outstanding.
 
 Next on explicit owner continuation verify the corrected GitHub head, Actions, available security evidence, deployment status and any new review comments. Keep the draft open. Never merge, enable auto-merge or initiate review.
 
 ## Stage 1 archive
 
-Base `39c93f03d29929cfeaa1184014c96ef371eead00` is the owner merge of #111. Branch `feat/ux-03b3-membership-card-designer` contains database foundation bb0db49, protected benefits 4503f4f and application 7c8b901. GitHub only. GitLab remains suspended. The [approved D5 decision](DECISIONS.md#d5-protected-discounts) supersedes historical deferrals below. UX-03C and UX-03D remain separate.
+Base `39c93f03d29929cfeaa1184014c96ef371eead00` is the owner merge of #111. Branch `feat/ux-03b3-membership-card-designer` contains database foundation bb0db49, protected benefits 4503f4f and application 7c8b901. GitHub only. The [approved D5 decision](DECISIONS.md#d5-protected-discounts) supersedes historical deferrals below. UX-03C and UX-03D remain separate.
 
 **Deployment gate.** The [coordinated eleventh migration](../DEPLOYMENT_AND_RUNBOOK.md#ux-03b3--cutover) is required before an owner merge that ships the new runtime. No hosted operations performed. Existing migration files are unchanged. Preserve ledger bytes, grants and original settlement evidence.
 
@@ -140,7 +158,7 @@ The [reviewed revision](https://github.com/MA-Hosni/ClickMenu/commit/c2edeba243b
 
 The separate local archive `ClickMenu-UX03B2-corrective-review.zip` contains 108 screenshots, 21 playback and seek checked Chrome recordings and a guide. SHA-256 `dbc5e7d620f1b6c289b7f05141373aec3bc7ed5a3e59c35fa2ef309cb22a54c3`. The original archive is unchanged. Port 3212 is the isolated preview. Use the same Loyalty routes below.
 
-Next, the owner reviews the corrections, triggers any further review and requests remote validation of the synchronized draft head. No merge or automatic merge. Keep GitLab suspended and defer D5 and membership redesign.
+Next, the owner reviews the corrections, triggers any further review and requests remote validation of the synchronized draft head. No merge or automatic merge. Defer D5 and membership redesign.
 
 ## Original program designer delivery | Historical evidence
 
@@ -150,7 +168,7 @@ Final application checks include TypeScript, ESLint, 745 unit tests, 22 security
 
 The private local archive `ClickMenu-UX03B2-review.zip` contains 88 screenshots and 14 Chrome playback and seek checked recordings. SHA-256 `927c1ee4988f84c5ce48fedac42d48c17c2a66aa82d075227070bcd3b049381f`. Browser evidence covers synthetic fixtures, ten widths, three languages, light and dark, reduced motion and CSS enlargement. Physical keyboards, assistive technology, browser-native zoom, recovery of a provider backup and restaurant acceptance remain unverified.
 
-Next, the owner reviews the isolated preview and requests Stage 2 on the synchronized draft head. Check GitHub Actions, security, Vercel and reviewer findings then. Keep GitLab suspended. No automatic merge. Leave membership-level changes and D5 for B3.
+Next, the owner reviews the isolated preview and requests Stage 2 on the synchronized draft head. Check GitHub Actions, security, Vercel and reviewer findings then. No automatic merge. Leave membership-level changes and D5 for B3.
 
 ## Previous delivery | Reward library merged in #110
 
@@ -189,7 +207,7 @@ Local checks on the final application source
 - Disposable PostgreSQL 17 tracking recovery, transactions, dine-in orders, catalog review, image lifecycle and schema suites passed. Chrome verified HttpOnly login and session lifecycle. The Windows runner skips the interactive Linux admin CLI.
 - Both sticky-focus scenarios passed twice. The complete checkout browser suite passed all 549 tests in 22.9 minutes, including the previously failing pinning case.
 
-Next on explicit owner continuation, verify Actions and deployment for the exact GitHub draft head and review any outstanding findings. Physical-device and assistive technology acceptance remain separate. No GitLab, hosted database changes, new migrations, commercial changes, merge or UX-03.
+Next on explicit owner continuation, verify Actions and deployment for the exact GitHub draft head and review any outstanding findings. Physical-device and assistive technology acceptance remain separate. No hosted database changes, new migrations, commercial changes, merge or UX-03.
 
 ## Historical UX-02 Stage 3 | Public Club and TND display
 
@@ -200,49 +218,49 @@ Starting head `f8ee03630cf3e6dd27d50d6594e1719a913f1d2d`, draft [#108](https://g
 - Local passes include typecheck, lint, 740 unit tests, production build, audit (zero vulnerabilities), disposable PostgreSQL 17 schema and loyalty integration, Club, polish, Club administration, accounting, tier-only, voucher settlement and capped rewards. The Windows schema runner omits the Linux interactive admin CLI.
 - Checkout ran twice. The later run passed 544/549. Four failures passed in focused reruns after correcting exact amount assertions and checking actual ellipsis bounds with the accessible name. Six focused cases passed including all three home languages and cross-tab convergence. **One unresolved baseline failure** reproduces separately on the starting and current revisions. Batch D loses visibility of an already focused dish after resizing from 375×220 to 375×812. Preserve UX-01 sticky behavior and track separately. No all-green checkout claim.
 - Chrome review covered 320–1920px, localized layouts, dark mode, CSS zoom, reverse scroll, reduced motion and admin changes. Desktop archive `ClickMenu-UX02-polish-review.zip` holds 34 screenshots, six recordings and a guide. Physical phones, assistive technology, native zoom and owner visual acceptance remain open.
-- Next on explicit owner continuation, check the exact draft head, Actions, Vercel and review findings. No merge, hosted database work, GitLab or UX-03.
+- Next on explicit owner continuation, check the exact draft head, Actions, Vercel and review findings. No merge, hosted database work or UX-03.
 
 ## Historical V3-M09-C3
 
-C2 merged via #105 at `18699d5`. Review the [final dossier](RELEASE_READINESS.md) and [security register](SECURITY_ACCEPTANCE.md). On explicit continuation verify the GitHub draft head, completed Actions, Vercel and reviewer findings. No GitLab, history scan, merge, tag, D5 change or activation. The sections below describe earlier stages.
+C2 merged via #105 at `18699d5`. Review the [final dossier](RELEASE_READINESS.md) and [security register](SECURITY_ACCEPTANCE.md). On explicit continuation verify the GitHub draft head, completed Actions, Vercel and reviewer findings. No history scan, merge, tag, D5 change or activation. The sections below describe earlier stages.
 
 ## Historical C2 handoff
 
 C1 merged through GitHub #104 at `5ccbdc3da527f19dfbdd028be861070b8287a6ee`. C2 adds test and documentation changes only. See [local evidence](SECURITY_ACCEPTANCE.md#c2-verification) and [30 responsibilities](SECURITY_ACCEPTANCE.md#responsibility-matrix).
 
-On explicit continuation compare the draft head with origin and inspect completed GitHub Actions, Preview and reviewer feedback for that revision. Reproduce any reported contract failure locally before changing behavior. Preserve C1 exceptions, upstream limitations and installation policy. GitLab remains suspended. No C3, historical scan, merge, activation or D5 decision in this pass.
+On explicit continuation compare the draft head with origin and inspect completed GitHub Actions, Preview and reviewer feedback for that revision. Reproduce any reported contract failure locally before changing behavior. Preserve C1 controls, upstream limitations and installation policy. No C3, historical scan, merge, activation or D5 decision in this pass.
 
 ## Historical C1 handoff
 
-M09-B merged through PR 103 at `bd56daf946b0367dc3c4a4328ab8633f9bb6ef74`. The final GitHub quality and PostgreSQL integration jobs passed. The earlier GitLab evidence covers d021dc6 only.
+M09-B merged through PR 103 at `bd56daf946b0367dc3c4a4328ab8633f9bb6ef74`. The final GitHub quality and PostgreSQL integration jobs passed.
 
-The [C1 assessment](SECURITY_ACCEPTANCE.md) records the tsx patch, narrower report checks, CI isolation, private artifact exclusions and outstanding advisories. On explicit continuation verify the draft head against origin, inspect Actions, Preview and any reviewer findings once. Keep GitLab suspended. No C2, C3, history scan, paid features, activation or merge. Physical acceptance, eligible commercial hosting and D5 remain owner decisions.
+The [C1 assessment](SECURITY_ACCEPTANCE.md) records the tsx patch, CI isolation, private artifact exclusions and outstanding advisories. On explicit continuation verify the draft head against origin, inspect Actions, Preview and any reviewer findings once. No C2, C3, history scan, paid features, activation or merge. Physical acceptance, eligible commercial hosting and D5 remain owner decisions.
 
 ## Historical M09-B handoff
 
 ## Final corrections awaiting remote verification
 
-[Final rehearsal](OPERATIONAL_READINESS.md#final-corrective-rehearsal) covers d021dc6 through a9baf11 on the existing draft reviews. Marker acquisition precedes persistence. Pending evidence survives unavailable coordination. Real TLS has an explicit required CI step. Recovery validates setup, fault scope and drain. Exact error matching replaces the test-only dynamic expression. Local evidence in ClickMenu-M09-B-final-review.zip supplements both prior archives.
+[Final rehearsal](OPERATIONAL_READINESS.md#final-corrective-rehearsal) covers d021dc6 through a9baf11 on the existing draft PR. Marker acquisition precedes persistence. Pending evidence survives unavailable coordination. Real TLS has an explicit required CI step. Recovery validates setup, fault scope and drain. Exact error matching replaces the test-only dynamic expression. Local evidence in ClickMenu-M09-B-final-review.zip supplements both prior archives.
 
-Next on explicit continuation, verify both review heads, Actions, Vercel, any GitLab pipeline and reviewer feedback. The last pipeline on d021dc6 needed 197 runner seconds. Three remaining minutes would be insufficient. Keep final security comparison pending until compute permits it. No additional review request, merge, D5 decision, hosting activation or M09-C. Owner review still includes pressure variance, sparse samples, physical service, commercial hosting and recovery arrangements.
+On explicit continuation, check the PR head, Actions, Vercel and reviews. No additional review request, merge, D5 decision, hosting activation or M09-C. Owner review still includes pressure variance, sparse samples, physical service, commercial hosting and recovery arrangements.
 
 ## Stage 2 corrective evidence
 
-Existing [PR 103](https://github.com/MA-Hosni/ClickMenu/pull/103) and [MR 102](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/102). From 6d0f031 through tested source 5f3d211, corrected synthetic build URL handling, server restart, API phase accounting and a reproduced stale cross-tab cart read. See [corrective rehearsal](OPERATIONAL_READINESS.md#corrective-rehearsal), [security replay](../SECURITY_REVIEW.md) and separate local ClickMenu-M09-B-corrective-review.zip. 716 unit, 546 checkout and 84 workflow tests passed. 900.994 seconds, 123 setup and 6,923 measured responses, zero drain admissions, ten rejected duplicate payments and full ledger reconciliation. One isolated tracking pressure wave exceeded target. An unchanged repeat did not reproduce it.
+Existing [PR 103](https://github.com/MA-Hosni/ClickMenu/pull/103). From 6d0f031 through tested source 5f3d211, corrected synthetic build URL handling, server restart, API phase accounting and a reproduced stale cross-tab cart read. See [corrective rehearsal](OPERATIONAL_READINESS.md#corrective-rehearsal) and separate local ClickMenu-M09-B-corrective-review.zip. 716 unit, 546 checkout and 84 workflow tests passed. 900.994 seconds, 123 setup and 6,923 measured responses, zero drain admissions, ten rejected duplicate payments and full ledger reconciliation. One isolated tracking pressure wave exceeded target. An unchanged repeat did not reproduce it.
 
-Next on explicit continuation, verify the final review heads against both branches. Inspect Actions, Vercel, the incremental security jobs, both raw reports, mandatory enforcement and any new reviewer feedback. Hold acceptance pending remote verification. Review pressure variability, sparse timings, commercial hosting, real devices, backup and monitoring separately. D5 remains pending. Owner merge only. No M09-C or activation.
+On explicit continuation, compare the PR head to the feature branch and inspect Actions, Vercel and reviewer feedback. Hold acceptance pending remote verification. Review pressure variability, sparse timings, commercial hosting, real devices, backup and monitoring separately. D5 remains pending. Owner merge only. No M09-C or activation.
 
 ## Stage 1 operational rehearsal
 
 Main 7a35b4f merged [M09-A #102](https://github.com/MA-Hosni/ClickMenu/pull/102). The entries below are historical. [Operational readiness](OPERATIONAL_READINESS.md) covers source 4930edc, the protected desktop loading fix, a 900.993 s mixed run with 85 contexts, 6,929 responses, 45 orders, ten rejected double-payment attempts and 86,200 millimes collected. See the separate local ClickMenu-M09-B-review.zip for charts and aggregates. The [operator guide](../DEPLOYMENT_AND_RUNBOOK.md#m09-b-service-incident-card) covers outages and rollback.
 
-Next on explicit owner continuation, match both review heads to both feature branches. Inspect Actions, Preview, the incremental GitLab run and its artifacts, Duo and owner-initiated CodeRabbit. Compare all findings against the M09-A baseline below. Account for the isolated F2 failure in the verification register. The observed Hobby team cannot host commercial service. Keep D5, release and live delivery pending. Only the owner may merge. M09-C has not started.
+On explicit continuation, verify the PR revision, Actions, Preview and CodeRabbit. Account for the isolated F2 failure in the verification register. The observed Hobby team cannot host commercial service. Keep D5, release and live delivery pending. Only the owner may merge. M09-C has not started.
 
 ## M09-A historical evidence
 
 ## Stage 2 review of bde513c
 
-[PR #102](https://github.com/MA-Hosni/ClickMenu/pull/102) and [MR !101](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/101) remain drafts. Actions 52155586919 and Vercel passed. [Security run 3252972209](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3252972209) covered all five commits. Both artifacts passed inspection. All 47 Semgrep tracking signatures, paths, rules and severities match the reviewed baseline (8 high, 38 medium, 1 low). 46 IDs match exactly. Three added translations moved the admin error matcher from line 1590 to 1593, changing 19e0410 to d4b2d2f. The anchored expressions are unchanged and the [false positive disposition](../SECURITY_REVIEW.md) still applies. Zero secret detections, enforcement blockers or analyzer timeouts. Duo reported no findings. CodeRabbit's partial architecture review reported no open risks.
+[PR #102](https://github.com/MA-Hosni/ClickMenu/pull/102) passed Actions 52155586919 and Vercel. CodeRabbit’s partial architecture review reported no open risks.
 
 Both minor CodeRabbit findings reproduced. Commercial mode could dispatch pressure before validating the combination. Reject incompatible modes before allocating fixtures. Campaigns and tests use a fixed window anchored to the first reservation. Correct the three confirmation translations and documentation without changing sender limits. Verify with the runner and campaign regressions, standalone commercial journey and campaign browser rehearsal.
 
@@ -250,43 +268,43 @@ Use the correction report for the new SHA and pipeline IDs. Require fresh remote
 
 ## Stage 1 baseline
 
-M08 merged in [#101](https://github.com/MA-Hosni/ClickMenu/pull/101). Both mains started at 31471a79c7d5eb18fddd4dad9276ddcb86076ccc. Continue on feat/v3-m09a-commercial-product-acceptance. See [commercial acceptance](COMMERCIAL_ACCEPTANCE.md) for the four fixes, reconciliation, browser coverage and outstanding owner checks. The Desktop review ZIP is separate from source.
+M08 merged in [#101](https://github.com/MA-Hosni/ClickMenu/pull/101). Main started at 31471a79c7d5eb18fddd4dad9276ddcb86076ccc. Continue on feat/v3-m09a-commercial-product-acceptance. See [commercial acceptance](COMMERCIAL_ACCEPTANCE.md) for the four fixes, reconciliation, browser coverage and outstanding owner checks. The Desktop review ZIP is separate from source.
 
-Stage 1 is a review candidate. Use the delivery report for the exact documentation head, drafts, archive checksum and initial external state. On explicit continuation verify that head across both hosts, review completed Actions, Vercel, incremental GitLab artifacts and enforcement, Duo and owner-triggered CodeRabbit. Investigate new findings before acceptance. Preserve the manual security workflow. Leave D5, operational rehearsal, final security audit and all activation pending. Only the owner may merge.
+Stage 1 is a review candidate. Use the delivery report for the exact documentation head, draft, archive checksum and initial external state. On explicit continuation verify the draft head, Actions, Vercel and owner-triggered CodeRabbit review. Investigate findings before acceptance. Leave D5, operational rehearsal, final security audit and all activation pending. Only the owner may merge.
 
 # Historical record | ClickMenu V3-M08
 
 ## Final focused review of 2bb64de
 
-[CodeRabbit review 6521671866](https://github.com/MA-Hosni/ClickMenu/pull/101#pullrequestreview-6521671866) covered 3000a95 through 2bb64de. Actions 52111296193 and Vercel passed. GitLab 3252298797 matched all 47 existing Semgrep findings with zero blockers, timeouts and detected secrets. This evidence belongs to the starting revision.
+[CodeRabbit review 6521671866](https://github.com/MA-Hosni/ClickMenu/pull/101#pullrequestreview-6521671866) covered 3000a95 through 2bb64de. Actions 52111296193 and Vercel passed. This evidence belongs to the starting revision.
 
 Two availability defects were reproduced. A session awaiting revocation occupied the only local report slot. Sixty rejected attempts from one device spent the remainder of the shared IP window. The [corrected lifecycle](REPORTING.md#admission-and-access) bounds preliminary callers, reserves aggregation for verified staff and commits both authenticated charges or neither. A synthetic signed-in navigation request also ran the report, so Overview now supplies explicit request intent and the route rejects conflicting context. No commercial query or schema change.
 
-The local admission, browser and reporting checks are in the [test matrix](TEST_MATRIX.md#m08-local-verification). On explicit owner continuation verify the final delivery SHA against both drafts, Actions, Vercel, the new incremental security artifacts and any further review. Compare reports with 3252298797. Physical checks and owner acceptance remain open. Preserve D5 and the production activation boundary.
+The local admission, browser and reporting checks are in the [test matrix](TEST_MATRIX.md#m08-local-verification). On explicit owner continuation verify the final delivery SHA against the draft, Actions, Vercel, any further review. Physical checks and owner acceptance remain open. Preserve D5 and the production activation boundary.
 
 ## Follow-up review of 3000a95
 
-Actions 52107801808 passed on the PR merge test, Vercel succeeded and GitLab web pipeline 3252247365 reported the same 47 Semgrep findings, no blockers, no timeouts and no secrets. GitLab reported no new potential vulnerabilities. No Duo review was available.
+Actions 52107801808 passed on the PR merge test and Vercel succeeded.
 
 The [follow-up review](https://github.com/MA-Hosni/ClickMenu/pull/101#pullrequestreview-6521306091) exposed two availability defects. Invalid sessions could exhaust a shared restaurant allowance and a queued page refresh could leave the controls disabled after a 429. Failed sessions now charge a separate counter and cooldown follows the request version. The isolated revocation test uses an advisory barrier to survive an 850 ms scheduling delay. The independent production lock deadline assertion remains. The guide separates browser date pinning from simulated midnight cases.
 
-On owner continuation check the new synchronized revision, both CI systems, deployment and available reviews. Compare the artifacts with pipeline 3252247365. Keep both drafts open for owner device testing and restaurant reconciliation.
+On owner continuation check the new synchronized revision, GitHub Actions, deployment and available reviews. Keep the draft open for owner device testing and restaurant reconciliation.
 
 ## Stage 2 corrections from 3d9acab
 
-Stay on feat/v3-m08-business-analytics, [draft #101](https://github.com/MA-Hosni/ClickMenu/pull/101) and [draft !100](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/100). The original Actions run 52072413521 and security pipeline 3251662493 passed. The incremental report matched 47 existing Semgrep IDs (eight High, 38 Medium, one Low), no enforcement blockers and zero secrets. The web pipeline contained the three repository jobs. No Advanced or dependency result can be inferred.
+Stay on feat/v3-m08-business-analytics, [draft #101](https://github.com/MA-Hosni/ClickMenu/pull/101). The original Actions run 52072413521 passed.
 
 The [CodeRabbit review](https://github.com/MA-Hosni/ClickMenu/pull/101#pullrequestreview-6520054917) identified unbounded reporting, missing deltas, incomplete reproduction and a moving Today assertion. Owner review identified ambiguous snapshot scope, incomplete chart dates and narrow navigation. See [reporting](REPORTING.md) for corrections, deterministic dates, pressure measurements and separate fixture commands. Membership and rank remain current at refresh. No commercial change or migration. Closing the disposable transaction pool now clears the runner that held it.
 
-Use the corrective delivery report for the exact published head, local suite results and remote IDs. On owner continuation inspect that revision once across Actions, deployment, security artifacts, enforcement and reviewer activity. Compare actual results and keep the separate Desktop corrective archive for physical device review. Leave D5, production activation and M09 untouched. Only the owner may merge.
+Use the corrective delivery report for the exact published head, local suite results and remote IDs. On owner continuation inspect that revision once across Actions, deployment and reviewer activity. Compare actual results and keep the separate Desktop corrective archive for physical device review. Leave D5, production activation and M09 untouched. Only the owner may merge.
 
 ## Stage 1 at 3d9acab
 
-M07 merged in #99. Both mains began at 0670f180df81570dcdbd0a2c3c8e085f562c92af including the #100 manual GitLab security policy. Continue on feat/v3-m08-business-analytics. The [reporting contract and evidence](REPORTING.md) cover M08-A aggregation and M08-B protected Club Overview. Eight migrations unchanged. D5 remains deferred. Leave M09 and production activation to separate owner instructions.
+M07 merged in #99. Main began at 0670f180df81570dcdbd0a2c3c8e085f562c92af. Continue on feat/v3-m08-business-analytics. The [reporting contract and evidence](REPORTING.md) cover M08-A aggregation and M08-B protected Club Overview. Eight migrations unchanged. D5 remains deferred. Leave M09 and production activation to separate owner instructions.
 
 Stage 1 local source through 0e9462c passed types, lint, 687 unit tests, isolated build, both audits, schema with reporting, Club, administration, campaigns with local SMTP, nine visit variants, smoke and health. The unchanged checkout and supporting integration paths passed earlier in this stage. Linux-only interactive CLI rehearsal remains outside Windows. Review ClickMenu-M08-review.zip on the owner's Desktop. Use the delivery report for draft links and synchronized head.
 
-On explicit Stage 2 continuation verify both draft heads and completed Actions, Vercel, GitLab security artifacts, enforcement, native comparison and review discussions against that revision. Preserve the one web pipeline rule. Resolve material issues with regressions. Only the owner can merge after security and device acceptance. Earlier handoffs follow.
+On explicit continuation verify the draft head and inspect Actions, Vercel and reviews. Resolve material issues with regressions. Only the owner can merge after security and device acceptance. Earlier handoffs follow.
 
 ## Historical | ClickMenu V3-M07
 
@@ -294,65 +312,65 @@ M06 merged at df65afa207c467bd81d56de39491786b78576005. Its migration is install
 
 M07-A adds [bounded notification delivery](ARCHITECTURE.md#m07-delivery-and-campaigns). M07-B adds the protected campaign editor, frozen recipients, private artwork, tests, scheduling and results. [Migration eight](DATABASE.md#m07-communications) is local only. Keep notifications, marketing and the new schedule off. Check [operating limits](../DEPLOYMENT_AND_RUNBOOK.md#m07-communications) and [verification](TEST_MATRIX.md#m07-local-verification). D5 remains deferred. M08 and M09 are separate.
 
-After Stage 1 use the delivery report for draft links, evidence and exact head. On explicit continuation inspect both draft heads, CI, Vercel, all five security reports, mandatory enforcement, native comparison and reviewer findings. Compare against the owner baseline of 45 Semgrep, 15 Advanced, eight dependency, zero secret findings and zero mandatory blockers. Reproduce material findings, correct on this branch and stop after one initial inspection on any new publication. Owner alone merges.
+After publication, inspect CI, Vercel and reviewer findings at the draft head on explicit continuation. Reproduce material findings, correct on this branch and stop after one initial inspection on any new publication. Owner alone merges.
 
 ## M07 Stage 2 review of b9c471a
 
-[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/52013793266) passed both jobs. GitLab [branch](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250680277) and [MR](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250683242) passed. Vercel ignored the deployment. No Duo review or MR discussions appeared. See [security dispositions](../SECURITY_REVIEW.md#m07-review-of-b9c471a).
+[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/52013793266) passed both jobs. Vercel ignored the deployment.
 
 [CodeRabbit](https://github.com/MA-Hosni/ClickMenu/pull/99#pullrequestreview-6517337703) identified four reproducible inline failures and a disabled-mail cleanup gap. Club now guards uncertain commands until the original key resolves. Birthday paging locks only selected rows. Refused connections can retry and stalled artwork falls back after three seconds. Authorized maintenance also cleans abandoned artwork with delivery disabled. The runbook separates login and campaign smoke checks, documents mandatory maintenance for Send now and describes manual pre-claim exclusions. No automatic opt-out list. Keep marketing disabled.
 
-Local corrective verification passed TypeScript, lint, 685 unit tests, 16 focused tests, audit, production build, disposable schema and Club campaign E2E. Browser evidence precedes a ref-only rename and equivalent storage cleanup simplification. Schema includes post-freeze exclusion, OTP protection, uncertain SMTP and grant checks. Windows skips interactive Linux CLI. Retain Stage 1 evidence for unrelated journeys. Next inspect the corrective head on both drafts and repeat report comparison before owner acceptance.
+Local corrective verification passed TypeScript, lint, 685 unit tests, 16 focused tests, audit, production build, disposable schema and Club campaign E2E. Browser evidence precedes a ref-only rename and equivalent storage cleanup simplification. Schema includes post-freeze exclusion, OTP protection, uncertain SMTP and grant checks. Windows skips interactive Linux CLI. Retain Stage 1 evidence for unrelated journeys. Next inspect the corrective head on the draft before owner acceptance.
 
 ## Historical M06 notes
 
 ## M06 Stage 2 review of 8768e03
 
-[GitHub Actions](https://github.com/MA-Hosni/ClickMenu/actions/runs/51993137860) passed both jobs. [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250374671) passed all eight and Vercel succeeded. No GitLab reviewer comments were visible. The five archived reports matched the prior M06 IDs and severities across 45 Semgrep, 15 Advanced SAST and seven dependency findings. Both secret scans were clear. Mandatory report replay passed with zero blockers.
+[GitHub Actions](https://github.com/MA-Hosni/ClickMenu/actions/runs/51993137860) passed both jobs. Vercel succeeded.
 
-The [GitLab comparison with main](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/98/reports/security-scan) marked five Medium SAST findings new and four fixed. All five match [reviewed controls](../SECURITY_REVIEW.md#m06-review-of-4a6527b). ClubSettings.tsx:171 uses generated QR geometry. The bounded field check in terms.ts:15 rejects control characters. Club.tsx:206 and :306 compare public navigation fragments. Club.tsx:319 checks a fixed 43-character generation identifier. No scanner exceptions changed.
+ClubSettings.tsx:171 uses generated QR geometry. The bounded field check in terms.ts:15 rejects control characters. Club.tsx:206 and :306 compare public navigation fragments. Club.tsx:319 checks a fixed 43-character generation identifier.
 
 [CodeRabbit’s latest finding](https://github.com/MA-Hosni/ClickMenu/pull/98#discussion_r5062506120) confirmed a gap in the [runbook](../DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration). An active session can outlive the tab and its retry key. Follow the recovery procedure whenever exact retry is unavailable. The disposable PostgreSQL 17 and Chrome administration suites passed again, including failed acknowledgement, expired session, last gift review, stale or missing acknowledgement rejection and intentional separate issuance. No application or migration changes.
 
-On owner continuation, inspect the documentation revision’s completed CI, reports and any new reviews. Keep both reviews in draft. Physical and restaurant acceptance and the D5 existing-tier percentage decision remain with the owner.
+On owner continuation, inspect the documentation revision’s completed CI, reports and any new reviews. Keep the PR in draft. Physical and restaurant acceptance and the D5 existing-tier percentage decision remain with the owner.
 
 ## M06 Stage 2 review of 81c2790
 
-[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51981623442) passed both jobs and [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250212774) passed all eight. Vercel succeeded. Private report replay confirmed 45 Semgrep findings with no blockers, 15 Advanced SAST rows, two clear secret scans and seven known dependency rows. The changed Medium Semgrep ID is the same length-bounded control-character check moved to terms.ts line 15. No GitLab reviewer findings were visible.
+[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51981623442) passed both jobs. Vercel succeeded.
 
 CodeRabbit identified a session-loss risk and [unsafe reliance on missing history](https://github.com/MA-Hosni/ClickMenu/pull/98#discussion_r5062212767). Both reproduced. A refreshed member revision previously allowed another gift without acknowledging the first. The locked writer now requires the latest committed staff gift ID for subsequent gifts. The UI shows the receipt-backed award before offering an explicit separate gift. No private browser persistence or schema change. See [recovery](ARCHITECTURE.md#m06-club-administration) and [regressions](TEST_MATRIX.md#m06-local-verification).
 
 Local verification passed the Club administration session-loss journey, PostgreSQL 17 schema suite, 678 unit tests, typecheck, lint, production build and production npm audit. Windows skipped the Linux-only interactive bootstrap. The separate voucher journey timed out during local development navigation. Diagnostics showed an interrupted profile flow and a return to Settings. Precompiling both Club routes alongside the other visit routes allowed the full lost-response, redemption and settlement journey to pass without relaxing assertions.
 
-Only after owner continuation, inspect completed jobs and private reports for the latest head on both drafts and review any new findings. Do not poll, merge or resolve threads. Physical and restaurant acceptance remain open.
+Only after owner continuation, inspect completed jobs for the latest head on the draft and review any new findings. Do not poll, merge or resolve threads. Physical and restaurant acceptance remain open.
 
 ## M06 Stage 2 review of 25a9378
 
-[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51974935757) passed both jobs. [GitLab CI](https://gitlab.com/clickmenu-group/ClickMenu/-/pipelines/3250111132) passed all eight jobs. Vercel succeeded. All five private scanner archives matched the [previously reviewed](../SECURITY_REVIEW.md#m06-review-of-4a6527b) finding IDs and severities, including seven continuing dependency rows. Both secret scans were clear. No GitLab reviewer findings were available.
+[GitHub CI](https://github.com/MA-Hosni/ClickMenu/actions/runs/51974935757) passed both jobs. Vercel succeeded.
 
 [CodeRabbit on PR 98](https://github.com/MA-Hosni/ClickMenu/pull/98#discussion_r5061784828) identified five reproducible issues and one workflow conflict. 195a801 orders the member lock before the birthday policy. 966ea0f retains the exact unconfirmed command, protects mounted drafts, isolates inherited dates and bounds multilingual tier schedules separately. The verification skill now stops on pending results. PostgreSQL 17 reproduced the blocked policy read before the fix and passed afterward. The Club and issued-voucher browser journeys passed, including exact retry through redemption. The clean 966ea0f checkout passed typecheck, lint, 678 unit tests without skips, production build and production npm audit. The Linux-only interactive bootstrap remained skipped on Windows. See [limits and recovery after session loss](ARCHITECTURE.md#m06-club-administration). No reviewer threads were resolved.
 
-On explicit continuation inspect completed jobs, security artifacts and reviews at the latest correction SHA on both drafts. Keep pending results open without polling. Owner acceptance remains outstanding.
+On explicit continuation inspect completed jobs and reviews at the latest correction SHA on the draft. Keep pending results open without polling. Owner acceptance remains outstanding.
 
 ## Earlier Stage 2 correction of 4a6527b
 
-[PR 98](https://github.com/MA-Hosni/ClickMenu/pull/98) and [MR 98](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/98) matched 4a6527b. GitHub CI 51973495671 and Vercel succeeded. The two GitLab security-reports jobs failed. All eleven other GitLab jobs succeeded. No reviewer findings were posted. CodeRabbit skipped the draft. See the [private report review summary](../SECURITY_REVIEW.md#m06-review-of-4a6527b) for the verified test-only false positive, exact digest renewal, local regression and seven continuing dependency advisories. Local verification passed all 678 unit tests with no skips, lint, typecheck and replay of both report pairs. No application, migration or CI policy change. After the correction push stop at the first snapshot. On explicit continuation inspect the new heads, jobs, scanner reports and reviews before acceptance.
+[PR 98](https://github.com/MA-Hosni/ClickMenu/pull/98) matched 4a6527b. GitHub CI 51973495671 and Vercel succeeded. CodeRabbit skipped the draft.
 
 ## M06 publication checkpoint
 
-Base 8d9f00fe81dfa6264cfe7bc189deeda4abdd3573 was synchronized on both hosts. Feature branch feat/v3-m06-club-administration, application revision d30b37351f3e8db4aab332551604113072aaadc2. [Architecture](ARCHITECTURE.md#m06-club-administration), [financial and correction rules](DATABASE.md#m06-administration), [tests](TEST_MATRIX.md#m06-local-verification) and [migration seven](../DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration). No hosted changes, paid activation, real mail, association enablement or merge. Settings is the default to preserve the original QR journey. D5 existing rates remain read-only. An audited replacement applies only to permanently retired unheld non-stamp targets. Financial compensation stays under D6. No independent manual stamp or spend adjustment was defined.
+Base 8d9f00fe81dfa6264cfe7bc189deeda4abdd3573 was synchronized on GitHub. Feature branch feat/v3-m06-club-administration, application revision d30b37351f3e8db4aab332551604113072aaadc2. [Architecture](ARCHITECTURE.md#m06-club-administration), [financial and correction rules](DATABASE.md#m06-administration), [tests](TEST_MATRIX.md#m06-local-verification) and [migration seven](../DEPLOYMENT_AND_RUNBOOK.md#m06-club-administration). No hosted changes, paid activation, real mail, association enablement or merge. Settings is the default to preserve the original QR journey. D5 existing rates remain read-only. An audited replacement applies only to permanently retired unheld non-stamp targets. Financial compensation stays under D6. No independent manual stamp or spend adjustment was defined.
 
 Windows synthetic evidence is in ClickMenu-M06-review.zip on the owner's Desktop. The 48 screenshots and ten recordings cover the working interfaces, stale edits, corrections, multilingual phones and actual voucher redemption. Source captures preceded final shared-button, filtering and preview refinements. Device, screen-reader and restaurant acceptance remain with the owner. The PostgreSQL 17 rehearsal found no generation drift and preserved populated history. The 10,000-member fixture with 100 payments returned two Arabic search pages in 33 ms. EXPLAIN ANALYZE on the spend-sorted query took 9.92 ms with 360 shared hits, sequential scans, hash joins, aggregation and a bounded sort. No extra index was justified on this fixture. Times are local observations.
 
 The clean application checkout passed typecheck, lint, 677 unit tests, health, the PostgreSQL schema suite, both Club browser suites, staff voucher redemption and production build. Across implementation the isolated integration suites, 542 checkout cases, 22 visit scenarios including successful retries, smoke checks and both dependency audits passed. The Linux interactive password bootstrap was skipped on Windows. Separate browser zoom testing remains unverified.
 
-Follow [two-stage delivery](../DUAL_REMOTE_WORKFLOW.md#two-stage-delivery). Stage 1 ends after publication and one initial status inspection. Use the delivery report for review URLs and final SHA. Do not poll. Only on explicit owner continuation, retrieve completed results for both draft heads, inspect CI, private security artifacts, Vercel and reviewer findings, reproduce confirmed defects, verify and publish authorized fixes on the same branch. Stop again on new pipelines. Suggested prompt is “Continue M06 Stage 2. Inspect all completed CI jobs, security reports and reviewer findings.” M07 and M08 remain separate.
+Follow [two-stage delivery](../GITHUB_WORKFLOW.md#two-stage-delivery). Review completed checks and reviewer findings on explicit owner continuation. M07 and M08 remain separate.
 
 # Historical ClickMenu V3-M05
 
 ## M05 delivery from bcc5a0a
 
-M04 merged on both remotes. The M04 entries below are historical. Review the [M05 implementation](ARCHITECTURE.md#m05-redemption), [test matrix](TEST_MATRIX.md#m05-acceptance) and [cutover](../DEPLOYMENT_AND_RUNBOOK.md#m05-rewards). The owner reviews the synthetic archive and coordinates the two database increments separately before deploying compatible writers. No hosted rehearsal, association activation, production offers or outbound delivery.
+M04 merged on GitHub. The M04 entries below are historical. Review the [M05 implementation](ARCHITECTURE.md#m05-redemption), [test matrix](TEST_MATRIX.md#m05-acceptance) and [cutover](../DEPLOYMENT_AND_RUNBOOK.md#m05-rewards). The owner reviews the synthetic archive and coordinates the two database increments separately before deploying compatible writers. No hosted rehearsal, association activation, production offers or outbound delivery.
 
 Windows PowerShell with Node, Docker Desktop (Linux containers) and Chrome, from the repository root
 
@@ -375,21 +393,21 @@ npm run test:e2e:visit -- --member=automatic --rewards --later --third --record
 
 Final pass from `25ba503`: verify [restart, capped extras and wallet boundaries](TEST_MATRIX.md#m05-acceptance) with `ClickMenu-M05-final-review.zip`. Deploy the matching context, order and browser code together. Both pending [migration hashes](../DEPLOYMENT_AND_RUNBOOK.md#m05-rewards) remain unchanged.
 
-The correction to `e4e8f4c` changes the first pending SQL file. Review the updated digest and both draft reviews [GitHub #97](https://github.com/MA-Hosni/ClickMenu/pull/97) and [GitLab !97](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/97). Keep the original review archive and compare the separate `ClickMenu-M05-corrective-review.zip`.
+The correction to `e4e8f4c` changes the first pending SQL file. Review the updated digest and [GitHub #97](https://github.com/MA-Hosni/ClickMenu/pull/97). Keep the original review archive and compare the separate `ClickMenu-M05-corrective-review.zip`.
 
 These commands provision disposable fixtures. Review the printed audit-captures path. The one-stamp cycle and prices are synthetic. No reward configuration screen exists. M06 owns administration and M07 owns scheduling and delivery.
 
 ## Historical M04 checkpoint
 
-Infrastructure follow-up to `2041b81` preserves the application and migrations. Keep [GitHub #96](https://github.com/MA-Hosni/ClickMenu/pull/96) and [GitLab !96](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/96) in draft. Follow the [publication workflow](../DUAL_REMOTE_WORKFLOW.md) and verify [GitLab jobs and reports](../GITLAB_CI.md) against the current SHA. Earlier M04 evidence below applies to its original revision.
+Infrastructure follow-up to `2041b81` preserves the application and migrations. Review [GitHub #96](https://github.com/MA-Hosni/ClickMenu/pull/96) using the [publication workflow](../GITHUB_WORKFLOW.md).
 
 ## Security follow-up
 
-[Duo review](https://gitlab.com/clickmenu-group/ClickMenu/-/merge_requests/96#note_4577600224) confirmed the three corrections at 2b773e8. Semgrep job 19322578825 still identified a04e7c9 at line 255. Line 114 was replaced in place. No exception change. The checker now rejects blank finding identities and malformed primary rule metadata.
+Independent review confirmed the three corrections at 2b773e8.
 
 History measurement on PostgreSQL 17.12 used synthetic read tables with relevant indexes, 100,000 visits at 100 per day, two orders and one payment each, about 6% legacy rows and 6% reversals. Five warm EXPLAIN ANALYZE runs per filter compared the same closedSessions query with the previous Tunis range and current local-date predicate. Median milliseconds for Today, Yesterday, cursor page two and 30 days were 10.4/10.1/10.8/10.5 before and 25.2/24.9/25.5/25.8 now. All four 26-row results agreed in Tunis. Both scanned visits. The new plan also scanned and hash-joined settlements. Retain frozen dates and revisit at larger volumes. This measures local SQL, not hosted latency or concurrent load.
 
-See [review evidence](../SECURITY_REVIEW.md) and [verification](../SECURITY.md). The dependency patch updates development tooling. Following Duo review, authenticated Club profiles omit missing progress and accounting uses the same member lock strength as the journal triggers. No migration or commercial rule changed. Recheck outstanding dependency advisories and scanner traces before owner release approval. The first main sync requires fetching and fast-forwarding local main before invoking the npm helper.
+See [review evidence](../SECURITY_REVIEW.md) and [verification](../SECURITY.md). The dependency patch updates development tooling. Authenticated Club profiles omit missing progress and accounting uses the same member lock strength as the journal triggers. No migration or commercial rule changed. Recheck outstanding dependency advisories and scanner traces before owner release approval. Use a fast-forward from `origin/main` to update local main.
 
 ## Settlement accounting, loyalty earning and permanent tiers
 

@@ -128,3 +128,7 @@ The product uses a persistent admin layout. Switching routes changes children, a
 ## PERF-01B1 Stage 3
 
 Use the [Stage 3 protocol](PERF-01B1-STAGE3.md) to separate sidebar routing, matching report restoration and authoritative completion. Retain the initial load and count analytics and unrelated calls separately. Performance figures remain local.
+
+## UX-04 | Customer membership
+
+[UX-04](UX-04.md#private-read-ownership) reuses customer presentation for 15 seconds on session data, 10 on rewards and 30 on one history page. The five-minute ceiling and earlier server deadlines limit retention. Review [wallet cost and script growth](UX-04.md#local-measurements) alongside warm navigation.

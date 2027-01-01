@@ -74,7 +74,7 @@ Stage 1 on feat/v3-m07-communications-campaigns covers A and B. See [verificatio
 - Requires all prior exit criteria. Start test harnesses early. No planned schema change. Earlier scheduling estimates predate the three phases.
 - **M09-A · Product acceptance, merged.** [#102](https://github.com/MA-Hosni/ClickMenu/pull/102) records automated commercial acceptance. Physical checks remain open.
 - **M09-B · Operational readiness, merged.** [PR 103](https://github.com/MA-Hosni/ClickMenu/pull/103) merged at `bd56daf946b0367dc3c4a4328ab8633f9bb6ef74`. [Final GitHub Actions](https://github.com/MA-Hosni/ClickMenu/actions/runs/52249448354) passed quality and PostgreSQL integration. Keep the [local rehearsal](OPERATIONAL_READINESS.md), [incident card](../DEPLOYMENT_AND_RUNBOOK.md#m09-b-service-incident-card) and outstanding hosted and commercial release conditions.
-- **M09-C · Security acceptance.** C1 and C2 merged through #104 and #105. [C3](RELEASE_READINESS.md) is the final planned engineering review. Remote checks, commercial eligibility and owner authorization remain separate. GitLab remains suspended.
+- **M09-C · Security acceptance.** C1 and C2 merged through #104 and #105. [C3](RELEASE_READINESS.md) is the final planned engineering review. Remote checks, commercial eligibility and owner authorization remain separate.
 - Accept entire matrix, V1–V3, all V2 installation and release gates and owner sign-off. Verify production configuration only under separate authorization. Stop release on unexplained discrepancy, blocked communication, broken locale or unverified rollback. Preserve last compatible build, pause writes and rehearse restore in isolation.
 
 ## Day-by-day coordination target

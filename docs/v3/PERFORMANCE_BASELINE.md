@@ -1,5 +1,7 @@
 # PERF-01A local evidence
 
+[UX-04 Stage 2](UX-04-STAGE2.md#matched-local-production-results) compares the pre-workspace build, published Stage 1 and corrected workspace with fully drained checkouts. Use those measurements for the member journey.
+
 Historical Stage 1 evidence. [Stage 2](PERFORMANCE_CORRECTIONS.md) supersedes these probe, delay, administration and synchronization measurements. Retain independent rendering, SQL plans, capacity and financial evidence.
 
 Read [protocol and scope](PERFORMANCE.md) before comparing these numbers. All times below are milliseconds unless marked. This is an investigation of the merged application, with test-only changes. No hosted endpoint, live Ably service, production database or external SMTP was exercised.
@@ -229,3 +231,7 @@ Reproduce with `npm run perf:baseline -- --probe --iterations=1 --cycles=20` fiv
 ## PERF-01B1 Stage 3
 
 The [three-way comparison](PERF-01B1-STAGE3.md) starts at 974f5fc. Its control includes the corrected rollover behavior. The pre-B1 comparison above concerns a different navigation boundary. The synthetic multi-route fixture omits campaign rows on all three builds. The secondary date and pagination suite seeds nine campaigns.
+
+## UX-04 | Customer membership
+
+[UX-04 local series](UX-04.md#local-measurements) compares 100 returns per build. Median fell from 102 to 31 ms and p95 from 212 to 37 ms, then 32 ms on the recovery correction. The latter two runs each avoided 300 Club calls and 1,802 corresponding driver queries. Initial script payload increased.

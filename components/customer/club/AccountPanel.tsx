@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import type { Account } from "@/features/members/contracts"
 import { club } from "@/features/storefront/i18n/club"
@@ -8,21 +8,110 @@ import { formatTndPrice } from "@/lib/money"
 import type { Language } from "@/lib/types"
 import { request } from "./api"
 
+import { useMemberReads, usePrivateRead } from "./MemberReads"
+import { workspace } from "@/features/storefront/i18n/workspace"
+type Props = { language: Language; generation: string; sync: () => void }
+export function Purchases({
+  language,
+  generation,
+  sync,
+  compact = false,
+}: Props & { compact?: boolean }) {
+  const t = club[language]
+  const [page, setPage] = useState(0)
+  const reads = useMemberReads()
+  const load = useCallback(
+    (signal: AbortSignal) => request("account", { generation, page }, signal),
+    [generation, page]
+  )
+  const { data, failed, refresh } = usePrivateRead(
+    reads.history,
+    generation + ":" + page,
+    load,
+    sync
+  )
+  return (
+    <div>
+      {failed && <Button onClick={refresh}>{t.retry}</Button>}
+      {data ? (
+        <section className="grid gap-3 [overflow-wrap:anywhere]">
+          <h3>{t.visits}</h3>
+          {!data.visits.length && <p>{t.emptyVisits}</p>}
+          {data.visits.slice(0, compact ? 1 : undefined).map((visit, i) => (
+            <article
+              key={i}
+              data-club-purchase=""
+              className="rounded-2xl border p-4"
+            >
+              <strong>
+                {new Date(Number(visit.closed)).toLocaleString(language, {
+                  timeZone: visit.zone,
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </strong>
+              {visit.items.map((item, j) => (
+                <p key={j}>
+                  {item.quantity} × <bdi>{item.name}</bdi>
+                </p>
+              ))}
+              <p>
+                {t.paid}{" "}
+                <bdi>{formatTndPrice(Number(visit.tender), language)}</bdi>
+              </p>
+              {Number(visit.reversed) > 0 && (
+                <p>
+                  {t.reversed}{" "}
+                  <bdi>{formatTndPrice(Number(visit.reversed), language)}</bdi>
+                </p>
+              )}
+              {Number(visit.unresolved) > 0 && (
+                <p>
+                  {t.unpaid}{" "}
+                  <bdi>
+                    {formatTndPrice(Number(visit.unresolved), language)}
+                  </bdi>
+                </p>
+              )}
+            </article>
+          ))}
+          {page > 0 && (
+            <Button onClick={() => setPage(page - 1)}>{t.previous}</Button>
+          )}
+          {!compact && data.more && (
+            <Button onClick={() => setPage(page + 1)}>{t.forward}</Button>
+          )}
+        </section>
+      ) : (
+        !failed && (
+          <div role="status" className="grid gap-3 motion-safe:animate-pulse">
+            {[1, 2, 3].map((i) => (
+              <span className="h-6 rounded bg-muted" key={i} />
+            ))}
+          </div>
+        )
+      )}
+    </div>
+  )
+}
+
 export function AccountPanel({
   language,
   generation,
   sync,
-}: {
-  language: Language
-  generation: string
-  sync: () => void
-}) {
+  dirty,
+  saved,
+}: Props & { dirty: (changed: boolean) => void; saved: () => void }) {
   const t = club[language]
-  const [panel, setPanel] = useState<{
-    data: Account
-    page: number
-    edit: boolean
-  }>()
+  const [panel, setPanel] = useState<{ data: Account }>()
+  const reads = useMemberReads()
+  const alive = useRef(false)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   function fail(status?: number) {
@@ -35,155 +124,97 @@ export function AccountPanel({
           : t.unavailable
     )
   }
-  async function open(edit: boolean, page = 0) {
+
+  async function open() {
     setError("")
     setBusy(true)
-    const result = await request("account", { generation, page })
+    const contact = () => reads.history.get(
+      generation + ":0",
+      (signal) => request("account", { generation, page: 0 }, signal),
+      true
+    )
+    let result = await contact()
+    if (alive.current && result?.ok && reads.staleContact(generation, result.data.revision))
+      result = await contact()
+    if (!alive.current) return
     setBusy(false)
+    if (!result) return
     if (!result.ok) return fail(result.status)
-    setPanel({ data: result.data, page, edit })
+    setPanel({ data: result.data })
   }
-  const style = "min-h-11 underline"
   return (
     <div className="mt-3 grid min-w-0 gap-3">
-      <div className="flex flex-wrap gap-x-5">
-        <Button
-          variant="unstyled"
-          className={style}
-          data-club-edit=""
-          disabled={busy}
-          onClick={() => open(true)}
-        >
+      {!panel ? (
+        <Button data-club-edit="" disabled={busy} onClick={open}>
           {t.edit}
         </Button>
-        <Button
-          variant="unstyled"
-          className={style}
-          data-club-visits=""
-          disabled={busy}
-          onClick={() => open(false)}
+      ) : (
+        <form
+          key={panel.data.revision}
+          data-club-contact=""
+          onChange={(event) => {
+            const form = event.currentTarget
+            dirty(Array.from(form.querySelectorAll("input")).some(
+              (input) => input.value !== input.defaultValue
+            ))
+          }}
+          data-revision={panel.data.revision}
+          className="grid min-w-0 gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            if (busy) return
+            const form = new FormData(e.currentTarget)
+            setBusy(true)
+            setError("")
+            const change = {
+              generation,
+              revision: panel.data.revision,
+              fullName: String(form.get("fullName")),
+              phone: String(form.get("phone")),
+            }
+            const result = await reads.saveProfile(change)
+            if (!alive.current) return
+            setBusy(false)
+            if (!result.ok) return fail(result.status)
+            dirty(false)
+            setPanel(undefined)
+            saved()
+          }}
         >
-          {t.visits}
-        </Button>
-      </div>
-      {panel &&
-        (panel.edit ? (
-          <form
-            key={panel.data.revision}
-            data-club-contact=""
-            data-revision={panel.data.revision}
-            className="grid min-w-0 gap-3"
-            onSubmit={async (e) => {
-              e.preventDefault()
-              if (busy) return
-              const form = new FormData(e.currentTarget)
-              setBusy(true)
-              setError("")
-              const result = await request("account", {
-                generation,
-                revision: panel.data.revision,
-                fullName: String(form.get("fullName")),
-                phone: String(form.get("phone")),
-              })
-              setBusy(false)
-              if (!result.ok) return fail(result.status)
-              sync()
-            }}
-          >
-            {(["fullName", "phone"] as const).map((field) => (
-              <label key={field}>
-                {t[field]}
-                <input
-                  className="mt-1 block min-h-11 w-full rounded-xl border px-3"
-                  required
-                  disabled={busy}
-                  name={field}
-                  defaultValue={panel.data[field]}
-                  type={field === "phone" ? "tel" : "text"}
-                  dir={field === "phone" ? "ltr" : "auto"}
-                  autoComplete={field === "phone" ? "tel" : "name"}
-                />
-              </label>
-            ))}
-            <Button type="submit" disabled={busy}>
-              {t.save}
-            </Button>
-          </form>
-        ) : (
-          <section className="grid gap-3 [overflow-wrap:anywhere]">
-            <h3>{t.visits}</h3>
-            {!panel.data.visits.length && <p>{t.emptyVisits}</p>}
-            {panel.data.visits.map((visit, i) => (
-              <article
-                key={i}
-                data-club-purchase=""
-                className="rounded-2xl border p-4"
-              >
-                <strong>
-                  {new Date(Number(visit.closed)).toLocaleString(language, {
-                    timeZone: visit.zone,
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
-                </strong>
-                {visit.items.map((item, j) => (
-                  <p key={j}>
-                    {item.quantity} × <bdi>{item.name}</bdi>
-                  </p>
-                ))}
-                <p>
-                  {t.paid}{" "}
-                  <bdi>{formatTndPrice(Number(visit.tender), language)}</bdi>
-                </p>
-                {Number(visit.reversed) > 0 && (
-                  <p>
-                    {t.reversed}{" "}
-                    <bdi>
-                      {formatTndPrice(Number(visit.reversed), language)}
-                    </bdi>
-                  </p>
-                )}
-                {Number(visit.unresolved) > 0 && (
-                  <p>
-                    {t.unpaid}{" "}
-                    <bdi>
-                      {formatTndPrice(Number(visit.unresolved), language)}
-                    </bdi>
-                  </p>
-                )}
-              </article>
-            ))}
-            {panel.page > 0 && (
-              <Button
+          {(["fullName", "phone"] as const).map((field) => (
+            <label key={field}>
+              {t[field]}
+              <input
+                className="mt-1 block min-h-11 w-full rounded-xl border px-3"
+                required
                 disabled={busy}
-                onClick={() => open(false, panel.page - 1)}
-              >
-                {t.previous}
-              </Button>
-            )}
-            {panel.data.more && (
-              <Button
-                disabled={busy}
-                onClick={() => open(false, panel.page + 1)}
-              >
-                {t.forward}
-              </Button>
-            )}
-          </section>
-        ))}
+                name={field}
+                defaultValue={panel.data[field]}
+                type={field === "phone" ? "tel" : "text"}
+                dir={field === "phone" ? "ltr" : "auto"}
+                autoComplete={field === "phone" ? "tel" : "name"}
+              />
+            </label>
+          ))}
+          <Button type="submit" disabled={busy}>
+            {t.save}
+          </Button>
+        </form>
+      )}
       {error && <p role="alert">{error}</p>}
       {busy && <p role="status">{t.wait}…</p>}
       {panel && (
         <Button
           variant="unstyled"
-          className={style}
+          className="min-h-11 underline"
           disabled={busy}
           onClick={() => {
+            dirty(false)
             setPanel(undefined)
             setError("")
           }}
         >
-          {t.close}
+          {workspace[language].cancel}
         </Button>
       )}
     </div>

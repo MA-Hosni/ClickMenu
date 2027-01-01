@@ -394,7 +394,13 @@ try {
   assert.equal(await countOrders(),0);
   assert.deepEqual(await links(),[]);
   await pool.query("DROP TRIGGER reject_link ON visit_members");
+  const snapshotName = async id => (await pool.query("SELECT customer_name FROM dine_in_orders WHERE id=$1",[id])).rows[0].customer_name;
+  const registered = "Émilie علي " + "a".repeat(100);
+  const rename = name => pool.query("UPDATE members SET full_name=$1 WHERE id='member'",[name]);
+  await rename(registered);
   const linked = await submit(signed);
+  assert.equal(await snapshotName(linked.orderId), registered);
+  await rename("Test Member");
   assert.deepEqual(await links(),[{member_id:"member",order_id:linked.orderId}]);
   delete process.env.CLICKMENU_TEST_ASSOCIATION;
   await legacyRefusal();
@@ -408,6 +414,7 @@ try {
   assert.equal(retry.receipt?.orderId,linked.orderId);
   assert.equal(retry.receipt.trackingToken,linked.trackingToken);
   assert.ok(recovered.replayed);
+  assert.equal(await snapshotName(recovered.orderId), registered);
   assert.equal(recovered.orderId,linked.orderId);
   assert.equal(recovered.trackingToken,linked.trackingToken);
   assert.equal(await countOrders(),1);
@@ -423,7 +430,7 @@ try {
   await pool.query("INSERT INTO member_sessions(token_digest,member_id,created_at,expires_at) VALUES ($1,'other',$2,$3)", [sessionDigest(secondToken),Date.now(),Date.now()+600000]);
   const swapped = {...proof,cookie:cookie+"; __Host-cm-member="+secondToken};
   swapped.account = await persistence.withTransaction(tx => checkoutAccount(tx,swapped));
-  await submit(swapped,bearer());
+  assert.equal(await snapshotName((await submit(swapped,bearer())).orderId), 'Other Member');
   assert.equal((await links())[0].member_id,"member");
   await pool.query("TRUNCATE dine_in_orders CASCADE");
   const guestKey = bearer();

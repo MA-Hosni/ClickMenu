@@ -1,5 +1,8 @@
 "use client"
 
+import Link from "next/link"
+import type { SessionReason } from "./member-store"
+import { useMemberReads, type AuthNotice } from "./MemberReads"
 import { Button } from "@/components/ui/button"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowLeft, Copy } from "lucide-react"
@@ -10,17 +13,22 @@ import type { ClubProfile, ClubSession } from "@/features/members/contracts"
 import type { Language } from "@/lib/types"
 import RestaurantBrand from "../restaurant/RestaurantBrand"
 import { useDeadline } from "./useDeadline"
-import Auth, { type Draft } from "./Auth"
+import dynamic from "next/dynamic"
+import type { Draft } from "./Auth"
 import Levels, { stampHeadline } from "./Levels"
 import { benefits,publishedCopy,rewardLabel,formatPercent,validity } from "@/features/storefront/i18n/benefits"
 import type { PublicProgram } from "@/features/loyalty/public-program"
 import Deck from "./Card"
-import { AccountPanel } from "./AccountPanel"
+import { Workspace, MemberPlaceholder } from "./Workspace"
+import {workspace} from "@/features/storefront/i18n/workspace"
+import { AccountPanel,Purchases } from "./AccountPanel"
 import { Wallet } from "./Wallet"
 import { MemberSections } from "./Benefits"
 import { formatTndPrice, formatMinorUnits } from "@/lib/money"
 import { request } from "./api"
 import s from "./club.module.css"
+
+const Auth = dynamic(() => import("./Auth"))
 
 // One key per public tag. Concurrent tabs never rewrite each other's guards.
 const logoutKey = "cm-club-pending-logout"
@@ -57,7 +65,7 @@ function Portal({
   profile,
   sync,
   logout,
-  busy,
+  busy,refresh,saved,revisit,
 }: {
   name: string
   timeZone: string
@@ -66,7 +74,7 @@ function Portal({
   profile: ClubProfile
   sync: () => void
   logout: () => void
-  busy: boolean
+  busy: boolean;refresh:()=>void;saved:()=>void;revisit:()=>void
 }) {
   const t = club[language]
   const upcoming = profile.progress?.upcoming
@@ -85,8 +93,9 @@ function Portal({
     </div>
   )
   return (
-    <>
-      <div className={s.hero}>
+    <Workspace language={language} fullName={profile.fullName} stamps={!!progress?.stamps} busy={busy} logout={logout} refresh={refresh} revisit={revisit}>
+    {(section,dirty)=><div className={section==="overview"?s.overview:s.single}>
+      {(section==="overview"||section==="card")&&<div className={s.memberCard}>
         <h1>
           {concise ? t.shortWelcome : t.welcome}{" "}
           <bdi className={concise ? "sr-only" : undefined}>{profile.fullName}</bdi>
@@ -96,7 +105,7 @@ function Portal({
         <div className={s.tools}>
           {code}
           <div className={s.actions}>
-            <Button ref={trigger} variant="unstyled" className={s.primary} onClick={() => cashier.current?.showModal()}>
+            <Button data-present="" ref={trigger} variant="unstyled" className={s.primary} onClick={() => cashier.current?.showModal()}>
               {t.show}
             </Button>
             <Button
@@ -116,7 +125,7 @@ function Portal({
           </div>
           <p role="status">{feedback && t[feedback]}</p>
         </div>
-      </div>
+      </div>}
       <dialog
         className={s.cashier}
         ref={cashier}
@@ -132,28 +141,40 @@ function Portal({
           {t.close}
         </Button>
       </dialog>
-      {progress && <MemberSections language={language} sections={[
+      {progress && ["overview","card","stamps"].includes(section) && <div className={s.progress} data-view={section}><MemberSections language={language} sections={[
         { kind:"lifetime", title:t.tiers, rows:[
           {id:"rank", label:progress.archived?t.retained:t.member, value:tier},
-          ...(progress.points === undefined ? [] : [{id:"points", label:benefits[language].points, value:progress.points}]),
+          ...(progress.points === undefined ? [] : [{id:"points", label:benefits[language].points, value:<strong>{progress.points.toLocaleString(language)}</strong>}]),
           ...(progress.points !== undefined && recovery ? [{
             id: "reactivation",
             label: rewardLabel(language, recovery.kind, recovery.value, recovery.maximum, recovery.item?.[language]),
             value: benefits[language].reactivate(recovery.threshold - progress.points),
           }] : []),
           ...(progress.points === undefined || (!upcoming && recovery) ? [] : [upcoming
-            ? {id:"milestone",label:rewardLabel(language, upcoming.kind, upcoming.value, upcoming.maximum, upcoming.item?.[language]),value:(upcoming.threshold-progress.points)+" "+benefits[language].points}
+            ? {id:"milestone",label:rewardLabel(language, upcoming.kind, upcoming.value, upcoming.maximum, upcoming.item?.[language]),value:<span>{workspace[language].remaining(upcoming.threshold-progress.points)}<progress className="block w-full accent-primary" aria-label={benefits[language].points} max={upcoming.threshold} value={Math.max(0,progress.points)}/></span>}
             : {id:"milestone", label:benefits[language].points, value:{en:"No further rewards to unlock right now",fr:"Aucune autre récompense à débloquer pour le moment",ar:"لا توجد مكافآت إضافية لفتحها حاليًا"}[language]}]),
           ...(progress.presentation?.benefits[language]?[{id:"benefit",label:t.tiers,value:progress.presentation.benefits[language]}]:[]),
           {id:"discount", label:t.rate, value:<bdi>{formatPercent(progress.bps,language)}</bdi>},
           {id:"earned", label:t.earned, value:<bdi>{formatTndPrice(progress.spend,language)}</bdi>},
-          ...(progress.next === null ? [] : [{id:"next", label:t.nextTier, value:<bdi>{formatTndPrice(progress.next,language)}</bdi>}]),
+          ...(progress.next === null ? [] : [{id:"next", label:t.nextTier, value:<span><bdi>{formatTndPrice(progress.next,language)}</bdi><progress className="block w-full accent-primary" aria-label={t.nextTier} value={Math.min(progress.spend,progress.next)} max={progress.next}/></span>}]),
         ]},
-        { kind:"stamps", title:t.stamps, stamps:progress.stamps ?? undefined,
-          rows:progress.stamps?.deficit ? [{id:"deficit",label:t.deficit,value:null}] : [] },
-      ]} />}
-      <Wallet className={s.section} language={language} generation={generation} />
-      <section className={s.section}>
+        { kind:"stamps", title:t.stamps, stamps:section==='card'?undefined:progress.stamps ?? undefined,
+          rows:section!=="card" && progress.stamps?.deficit ? [{id:"deficit",label:t.deficit,value:null}] : [] },
+      ]} />
+      {progress.next===null && !progress.archived && <p>{workspace[language].top}</p>}
+      {section==="stamps"&&progress.stamps&&<div className="mt-5 grid gap-2">
+      <strong>{stampHeadline(progress.stamps,language)}</strong>
+      <p>{workspace[language].left} · {Math.max(0,progress.stamps.goal-progress.stamps.count)}</p>
+      <p>{benefits[language].rule(progress.stamps.minimum===1?"":formatMinorUnits(progress.stamps.minimum,language),progress.stamps.daily)}</p>
+      <p>{benefits[language].frozen}</p>
+      {!!progress.stamps.days && <p>{validity(progress.stamps.days,language)}</p>}
+      {progress.stamps.redemption>0 && <p>{benefits[language].min} · {formatTndPrice(progress.stamps.redemption,language)}</p>}
+      {progress.stamps.kind && ["dish","category","choice"].includes(progress.stamps.kind) && !progress.stamps.extras && <p>{benefits[language].excludes}</p>}
+      </div>}
+      </div>}
+      {["overview","rewards"].includes(section)&&<Wallet key={section} compact={section==="overview"} sync={sync} className={s.section} language={language} generation={generation} />}
+      {["overview","history"].includes(section)&&<div className={s.section}><Purchases key={section} compact={section==="overview"} language={language} generation={generation} sync={sync}/></div>}
+      {section==="profile"&&<section className={s.section}>
         <h2>{t.profile}</h2>
         <div>
           <dl data-club-profile="">
@@ -176,13 +197,12 @@ function Portal({
               </div>
             ))}
           </dl>
-          <AccountPanel key={generation} generation={generation} language={language} sync={sync} />
-          <Button className="mt-4 underline" variant="unstyled" disabled={busy} onClick={logout}>
-            {t.logout}
-          </Button>
+          <AccountPanel dirty={dirty} saved={saved} key={generation} generation={generation} language={language} sync={sync} />
+
         </div>
-      </section>
-    </>
+      </section>}
+    </div>}
+    </Workspace>
   )
 }
 
@@ -201,23 +221,37 @@ export default function Club({
   const t = club[language]
   const b = publishedCopy(language,program?.points)
   const stamps = program?.stamps
-  const [session, setSession] = useState<(ClubSession & { alarm: number }) | null | undefined>(checkSession ? undefined : null)
+  const reads = useMemberReads()
+  const [session, setSession] = useState<(ClubSession & { alarm: number }) | null | undefined>(() => {
+    const cached = reads.identity.peek("session")
+    if(checkSession && cached?.data.member){
+      const guards=new Map<string,number>()
+      readGuards(guards)
+      if(!guards.has(cached.data.generation))return {...cached.data,alarm:cached.until!}
+    }
+    return checkSession ? undefined : null
+  })
   const member = session && session.member
-  const [failure, setFailure] = useState<"unavailable" | "changed" | "uncertain" | "pending" | "limited" | null>(null)
+  const [failure, setFailure] = useState<"idle" | "unavailable" | "changed" | "uncertain" | "pending" | "limited" | null>(null)
   const pending = useRef(new Map<string, number>())
   const retryTarget = useRef<LogoutTarget | null>(null)
   const [retryUntil, setRetryUntil] = useState(0)
   const [logoutUntil, setLogoutUntil] = useState(0)
   const retry = useDeadline(Math.max(retryUntil, logoutUntil))
   const [draft, setDraft] = useState<Draft>({})
-  const expected = useRef<string | null>(null)
+  const expected = useRef<string | null>(session?.generation ?? null)
   const expireDraft = useCallback(() => {
     setDraft((previous) => ({ ...previous, current: undefined }))
   }, [setDraft])
   useDeadline(draft.current?.expires ?? 0, expireDraft)
+  const [updated,setUpdated]=useState<string>()
+  useEffect(()=>{
+    if(!updated)return
+    const timer=window.setTimeout(()=>setUpdated(undefined),4500)
+    return ()=>window.clearTimeout(timer)
+  },[updated])
   const [busy, setBusy] = useState(false)
   const [mode, setMode] = useState<"register" | "login" | null>(null)
-  const channel = useRef<BroadcastChannel | null>(null)
   const version = useRef(0)
   const invalidate = useCallback(() => {
     version.current++
@@ -231,26 +265,26 @@ export default function Club({
   }, [])
   const conceal = useCallback(() => {
     invalidate()
+    reads.forget()
     retryTarget.current = null
     setSession(undefined)
     setFailure("uncertain")
     closeAuth()
-  }, [closeAuth, invalidate])
+  }, [closeAuth, invalidate, reads])
 
   const refresh = useCallback(
-    async (reason: "sync" | "verify" | "confirmed" | "limited" | "conflict" = "sync") => {
+    async (reason: SessionReason = "sync") => {
       const id = ++version.current
-      const started = Date.now()
       // A peer may finish and remove the marker while this read is in flight.
       const guards = pending.current
       readGuards(guards)
-      const result = await request("session", undefined)
-      if (id !== version.current) return
+      const result = await reads.session(reason)
+      if (!result || id !== version.current) return
       readGuards(guards)
       if (!result.ok && result.retry) setRetryUntil(Date.now() + result.retry * 1000)
       if (!result.ok) {
         setFailure(guards.size && reason !== "confirmed" ? "uncertain" : "unavailable")
-        setSession(undefined)
+        if(guards.size || !reads.identity.peek("session") || (result.status && result.status!==429 && result.status<500))setSession(undefined)
         closeAuth()
         return
       }
@@ -274,6 +308,7 @@ export default function Club({
       }
       if (reason === "conflict" || (expected.current && data.generation !== expected.current)) {
         setSession(undefined)
+        reads.clear()
         setFailure("changed")
         closeAuth()
         return
@@ -292,7 +327,7 @@ export default function Club({
       setRetryUntil(0)
       setFailure(null)
       setDraft({})
-      setSession({ ...data, alarm: started + (data.expiresAt - data.serverTime) })
+      setSession({ ...data, alarm: result.until! })
       closeAuth()
       if (reason === "verify") {
         main.current?.focus()
@@ -300,13 +335,26 @@ export default function Club({
       }
       return true
     },
-    [closeAuth, conceal,setDraft]
+    [closeAuth, conceal,setDraft,reads]
   )
   const sync = useCallback(() => {
+    reads.clear()
     setSession((current) => (current === null ? null : undefined))
     void refresh()
-  }, [refresh])
-  useDeadline(session?.alarm ?? 0, sync)
+  }, [refresh,reads])
+  const revisit=useCallback(()=>{
+    const last=reads.identity.peek("session")
+    if(!last || Date.now()-last.started!>=15000)void refresh()
+  },[reads,refresh])
+  const expireSession = useCallback(()=>{
+    if (!session || session.expiresAt-session.serverTime<=300000) return sync()
+    // At the private retention limit wait for interaction instead of polling.
+    reads.clear()
+    invalidate()
+    setSession(undefined)
+    setFailure("idle")
+  },[session,reads,invalidate,sync])
+  useDeadline(session?.alarm ?? 0, expireSession)
   useEffect(() => {
     function hide() {
       invalidate()
@@ -327,25 +375,29 @@ export default function Club({
       setTable(location.hash === "#table" && history.length === 1)
       setMode(location.hash === "#join" ? "register" : location.hash === "#login" ? "login" : null)
     }
+    function profileChanged(generation: string) {
+      if ((expected.current && expected.current !== generation) || document.hidden || pending.current.has(generation)) return
+      void refresh()
+    }
+    reads.profileChanged.add(profileChanged)
     let listening = true
     queueMicrotask(() => {
       if (!listening) return
       route()
       if (checkSession) void refresh()
+      else if (reads.identity.peek("session")?.data.member) sync()
     })
     window.addEventListener("hashchange", route)
-    if ("BroadcastChannel" in window) {
-      channel.current = new BroadcastChannel("cm-club")
-      channel.current.onmessage = ({ data }) => {
-        if (data === "refresh") sync()
-        else if (typeof data?.logout === "string" && generationPattern.test(data.logout)) {
-          pending.current.set(data.logout, data.expiresAt || Infinity)
-          conceal()
-        }
+    function authChanged(data: AuthNotice) {
+      if (data === "refresh") sync()
+      else {
+        pending.current.set(data.logout, data.expiresAt || Infinity)
+        conceal()
       }
     }
+    reads.authChanged.add(authChanged)
     function storage(event: StorageEvent) {
-      if (channel.current || !event.key) return
+      if (reads.channel || !event.key) return
       const generation = event.key === logoutKey ? event.newValue
         : event.key.startsWith(logoutPrefix) ? event.key.slice(logoutPrefix.length) : null
       if (!generation || !generationPattern.test(generation)) return
@@ -358,20 +410,22 @@ export default function Club({
     window.addEventListener("pagehide", hide)
     window.addEventListener("pageshow", resume)
     return () => {
+      reads.profileChanged.delete(profileChanged)
       listening = false
       invalidate()
-      channel.current?.close()
+      reads.authChanged.delete(authChanged)
       window.removeEventListener("storage", storage)
       window.removeEventListener("hashchange", route)
       document.removeEventListener("visibilitychange", visible)
       window.removeEventListener("pagehide", hide)
       window.removeEventListener("pageshow", resume)
     }
-  }, [checkSession, conceal, invalidate, refresh, sync])
+  }, [checkSession, conceal, invalidate, refresh, sync, reads])
 
   async function logout() {
     const target = session ?? retryTarget.current
     if (!target || busy || retry) return
+    setUpdated(undefined)
     setBusy(true)
     const { generation, expiresAt } = target
     pending.current.set(generation, expiresAt)
@@ -380,10 +434,13 @@ export default function Club({
     try {
       localStorage.setItem(logoutPrefix + generation, String(expiresAt))
     } catch { /* Keep the guard in this page and notify live peers. */ }
-    channel.current?.postMessage({ logout: generation, expiresAt })
+    reads.channel?.postMessage({ logout: generation, expiresAt })
     const result = await request("logout", { generation })
+    // Visibility or a peer may have started a session read during the POST.
+    // Acknowledgement is a new boundary even for a forced (deduplicated) read.
+    if (result.ok) reads.identity.clear()
     if (!result.ok && result.retry) setLogoutUntil(Date.now() + result.retry * 1000)
-    channel.current?.postMessage("refresh")
+    reads.channel?.postMessage("refresh")
     await refresh(result.ok ? "confirmed" : result.retry ? "limited" : result.conflict ? "conflict" : "sync")
     setBusy(false)
     main.current?.focus()
@@ -418,9 +475,9 @@ export default function Club({
     </div>
   )
   return (
-    <div className={s.club}>
+    <div className={member || (member===undefined&&!failure)?s.club+" "+s.privateClub:s.club}>
       <header>
-        <a
+        <Link prefetch={false}
           href="/menu"
           onClick={(e) => {
             if (table) {
@@ -432,7 +489,7 @@ export default function Club({
         >
           <ArrowLeft aria-hidden size={18} className="rtl:rotate-180" />
           {copy[language].menu}
-        </a>
+        </Link>
         <div>
           <RestaurantBrand />
           <bdi>{name}</bdi>
@@ -450,31 +507,35 @@ export default function Club({
       <main ref={main} tabIndex={-1}>
         {failure && (
           <div role="alert">
-            {t[failure]} {retry > 0 && retry}
+            {failure==="idle"?workspace[language].idle:t[failure]} {retry > 0 && retry}
             {failure === "pending" || failure === "limited" ? (
               <Button variant="unstyled" disabled={busy || !!retry} onClick={logout}>
                 {t.logout}
               </Button>
-            ) : !member && (
+            ) : (
               <Button variant="unstyled" disabled={busy || !!retry} onClick={() => {
                 if (failure === "changed") expected.current = null
                 void refresh()
               }}>
-                {t.retry}
+                {failure==="idle"?workspace[language].refresh:t.retry}
               </Button>
             )}
           </div>
         )}
+        {updated===session?.generation && member && <p role="status">{workspace[language].saved}</p>}
         {member === undefined ? (
-          !failure && <p role="status">{t.wait}…</p>
+          !failure && <MemberPlaceholder language={language}/>
         ) : member ? (
           <Portal
-            key={member.code}
+            key={session.generation}
             name={name}
             timeZone={timeZone}
             language={language}
             generation={session.generation}
             profile={member}
+            refresh={sync}
+            revisit={revisit}
+            saved={()=>setUpdated(session.generation)}
             sync={sync}
             logout={logout}
             busy={busy || !!retry}
@@ -576,7 +637,7 @@ export default function Club({
               setDraft(next)
             }}
             restore={() => {
-              channel.current?.postMessage("refresh")
+              reads.channel?.postMessage("refresh")
               return refresh("verify")
             }}
           />

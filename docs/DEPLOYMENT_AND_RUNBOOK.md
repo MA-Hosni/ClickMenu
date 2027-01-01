@@ -28,7 +28,7 @@ Repeat the [local C2 gates](v3/SECURITY_ACCEPTANCE.md#c2-verification) in an iso
 
 ## Security maintenance before release
 
-Use a clean checkout and Node 26. Run `npm ci`, `npm ls --all`, `npm outdated`, `npm audit`, `npm audit --omit=dev` and the [C1 gates](v3/SECURITY_ACCEPTANCE.md#verification). Use the [credential-free build](v3/OPERATIONAL_READINESS.md#reproduction-and-verification) in an isolated shell without provider credentials. Keep private reports, backups and diagnostics outside the checkout. Never paste them into a PR. Route suspected exposure privately to the owner for containment. GitLab operations are suspended pending owner authorization.
+Use a clean checkout and Node 26. Run `npm ci`, `npm ls --all`, `npm outdated`, `npm audit`, `npm audit --omit=dev` and the [C1 gates](v3/SECURITY_ACCEPTANCE.md#verification). Use the [credential-free build](v3/OPERATIONAL_READINESS.md#reproduction-and-verification) in an isolated shell without provider credentials. Keep private reports, backups and diagnostics outside the checkout. Never paste them into a PR. Route suspected exposure privately to the owner for containment.
 
 ## M09-B service incident card
 
