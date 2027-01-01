@@ -1,5 +1,6 @@
 "use client";
 
+import { orderingAs } from "../../../features/storefront/i18n/workspace";
 import { payableExtras } from "../../../features/loyalty/quote";
 import { rewards } from "../../../features/storefront/i18n/rewards";
 import { CartRewards } from "../club/Wallet";
@@ -8,7 +9,7 @@ import { SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { CircleUserRound, Minus, Check, Plus, ShoppingBag, X } from "lucide-react";
 import type { CartItem, Catalog, Language } from "../../../lib/types";
 import { formatTndPrice } from "../../../lib/money";
 import { pickText } from "../../../lib/text";
@@ -443,7 +444,15 @@ export default function DineInCheckout({
                 className="grid grid-cols-1 gap-4 py-5"
                 onFocus={(event) => event.target.scrollIntoView({ block: "nearest" })}
               >
-                <label className="grid grid-cols-1 gap-1.5 text-base">
+                {checkout.wallet?.member || checkout.ownership === "loading" ? (
+                  <div role="status" className="flex min-w-0 items-center gap-3 rounded-xl bg-primary-tint p-3" data-ordering-member="">
+                    <CircleUserRound aria-hidden className="shrink-0 text-primary" />
+                    <div className="min-w-0">
+                      <span className="block text-sm">{orderingAs[language]}</span>
+                      {checkout.wallet?.fullName ? <bdi className="font-semibold [overflow-wrap:anywhere]">{checkout.wallet.fullName}</bdi> : <span className="block h-5 w-32 rounded bg-muted motion-safe:animate-pulse" />}
+                    </div>
+                  </div>
+                ) : <label className="grid grid-cols-1 gap-1.5 text-base">
                   <span>
                     {t.name} <small>({t.optional})</small>
                   </span>
@@ -456,7 +465,7 @@ export default function DineInCheckout({
                     onChange={(event) => checkout.setCustomerName(event.target.value)}
                     autoComplete="name"
                   />
-                </label>
+                </label>}
                 <label className="grid grid-cols-1 gap-1.5 text-base">
                   <span>
                     {t.notes} <small>({t.optional})</small>

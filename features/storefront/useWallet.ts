@@ -13,7 +13,7 @@ type Draft = {
   discount: number
   current: boolean
 }
-type Data = { awards: Award[]; draft?: Draft }
+type Data = { identity?: { fullName: string; remaining: number }; awards: Award[]; draft?: Draft }
 type Identity = { tableToken?: string; account?: string; claim?: string; generation?: string }
 
 export function useWallet(
@@ -41,6 +41,7 @@ export function useWallet(
       const id = ++seq.current
       setBusy(true)
       try {
+        const started = Date.now()
         const response = await fetch("/api/club/wallet", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -48,6 +49,10 @@ export function useWallet(
           cache: "no-store",
           signal: AbortSignal.timeout(10000),
         })
+        if (account && ([401,403].includes(response.status) || (!mutation && response.status===409))) {
+          if (seq.current === id) setResult({scope, review:true})
+          return false
+        }
         if (response.status === 409 || response.status === 400) {
           if (seq.current === id)
             setResult((old) => ({ scope, review: true, data: old?.scope === scope ? old.data : undefined }))
@@ -55,6 +60,13 @@ export function useWallet(
         }
         if (!response.ok) throw new Error()
         const next: Data = await response.json()
+        if (next.identity) {
+          next.identity.remaining += started
+          if(next.identity.remaining <= Date.now()) {
+            if(seq.current===id)setResult({scope,review:true})
+            return false
+          }
+        }
         if (seq.current === id) {
           setResult((old) => ({
             scope,
@@ -105,7 +117,7 @@ export function useWallet(
   useEffect(() => {
     if (!scope) return
     active.current = load
-    const refresh = () => void load()
+    const refresh = () => { if (!document.hidden) { active.current=load; void load() } }
     let channel: BroadcastChannel | undefined
     try {
       channel = new BroadcastChannel("cm-rewards")
@@ -115,6 +127,7 @@ export function useWallet(
     }
     const visible = () => {
       if (!document.hidden) refresh()
+      else {invalidate();setResult(undefined)}
     }
     document.addEventListener("visibilitychange", visible)
     window.addEventListener("focus", refresh)
@@ -126,6 +139,15 @@ export function useWallet(
       window.removeEventListener("focus", refresh)
     }
   }, [invalidate, load, scope])
+  const deadline = data?.identity?.remaining
+  useEffect(() => {
+    if (!deadline || !scope) return
+    const timer = window.setTimeout(() => {
+      setResult({scope, review:true})
+      void load()
+    },Math.min(2147483647,Math.max(0,deadline-Date.now())))
+    return () => clearTimeout(timer)
+  },[deadline,load,scope])
   const awards = data?.awards ?? []
   const { lines, valid } = reconcileDineInCart(cart, menu)
   const items = valid
@@ -168,7 +190,7 @@ export function useWallet(
       if (!token || !scope || active.current !== load) return
       setResult((old) =>
         old?.scope === scope && old.data?.draft?.token === token
-          ? { scope, data: { awards: old.data.awards } }
+          ? { scope, data: { awards: old.data.awards, identity: old.data.identity } }
           : old
       )
       void load()
@@ -176,6 +198,8 @@ export function useWallet(
     [load, scope]
   )
   return {
+    member: !!account,
+    fullName: data?.identity?.fullName,
     accepted,
     awards,
     choices,
@@ -185,7 +209,7 @@ export function useWallet(
     failed,
     loaded: !!data,
     blocked:
-      !!scope && (busy || (!!draft && (!selected || failed)) || (!!result?.review && result.scope === scope)),
+      !!scope && (busy || (!!account && !data?.identity) || (!!draft && (!selected || failed)) || (!!result?.review && result.scope === scope)),
     refresh: () => load({}),
     choose: (choice?: (typeof choices)[number]) =>
       load({

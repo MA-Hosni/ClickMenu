@@ -163,6 +163,10 @@ export async function visit({
   step("Cart")
   await click(customer, /View order/)
   await amount(dialog(customer), "19")
+  if(association?.mode==="automatic"){
+    await expect(customer.locator("[data-ordering-member]")).toContainText("Sam Olive")
+    await expect(customer.locator('input[autocomplete="name"]')).toHaveCount(0)
+  } else await expect(customer.locator('input[autocomplete="name"]')).toBeVisible()
   await shot(customer, "04-cart")
   if (rewards && !process.argv.includes("--later")) await rewards.select(customer,shot,pool,recordVideoPage,entry)
   step("Order")
@@ -252,6 +256,7 @@ export async function visit({
   for (const text of ["Olives", "Mint tea", "19 TND"])
     await expect(ticket).toContainText(text)
   await expect(ticket).toContainText("Table 5")
+  if(association?.mode==="automatic") await expect(ticket).toContainText("Sam Olive")
   await amount(ticket, "14.800")
   await shot(staff, "06-queue")
   await click(staff, "Confirm order")

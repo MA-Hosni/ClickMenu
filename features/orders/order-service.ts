@@ -1,6 +1,6 @@
 import "server-only";
 import { bindReward } from "../loyalty/wallet";
-import { associateOrder } from "./visit-member";
+import { orderingMember, linkVisit } from "./visit-member";
 import { invalidateStaff } from "../realtime/outbox";
 
 import { orderingState } from "../admin/operations/ordering";
@@ -220,6 +220,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           identified.idempotencyKeyHash,
         );
 
+        const member = await orderingMember(transaction, proof);
         const header = {
           id,
           trackingTokenHash,
@@ -231,7 +232,7 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           status: prepared.snapshot.status,
           subtotalMillimes: prepared.snapshot.subtotalMillimes,
           totalMillimes: prepared.snapshot.totalMillimes,
-          customerName: prepared.snapshot.customerName,
+          customerName: member?.fullName ?? prepared.snapshot.customerName,
           customerNotes: prepared.snapshot.customerNotes,
           trackingRecoveryVersion: envelope.version,
           trackingRecoveryNonce: envelope.nonce,
@@ -298,8 +299,8 @@ export function createDineInOrderService<Transaction extends DatabaseTransaction
           throw new Error("The persisted order totals failed verification.");
 
         await recordOrder(transaction, items, binding.deviceRef, createdAt, binding.action);
-        const member = await associateOrder(transaction, proof, binding.links.visitId, id);
-        await bindReward(transaction, items, catalog, member, proof.hold, proof.account);
+        if (member) await linkVisit(transaction, binding.links.visitId, member.memberId, { source: "automatic", orderId: id });
+        await bindReward(transaction, items, catalog, member?.memberId, proof.hold, proof.account);
         await invalidateStaff(transaction, binding.links.visitId, (seat.active?.visit.revision ?? 0) + 1);
         return {
           orderId: id,

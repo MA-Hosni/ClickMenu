@@ -377,6 +377,12 @@ export function useDineInCheckout({
     const restored = (event: PageTransitionEvent) => {
       if (event.persisted) { invalidate(); refresh(); }
     };
+    const changeAccount = () => { invalidate(); refresh(); };
+    let club: BroadcastChannel | undefined;
+    try {
+      club = new BroadcastChannel("cm-club");
+      club.onmessage = changeAccount;
+    } catch { /* Visibility restoration still validates the claim. */ }
     window.addEventListener("offline", invalidate);
     window.addEventListener("pagehide", invalidate);
     window.addEventListener("pageshow", restored);
@@ -391,6 +397,7 @@ export function useDineInCheckout({
       quietUntil.current = 0;
       schedule.current = () => {};
       window.clearTimeout(timer);
+      club?.close();
       window.removeEventListener("offline", invalidate);
       window.removeEventListener("pagehide", invalidate);
       window.removeEventListener("pageshow", restored);
@@ -649,7 +656,7 @@ export function useDineInCheckout({
           return;
         }
 
-        const payload = createDineInOrderPayload(tableToken, activeState.customerName, activeState.notes, cart, menuItems);
+        const payload = createDineInOrderPayload(tableToken, observed?.account ? "" : activeState.customerName, activeState.notes, cart, menuItems);
         if (!payload.payload) {
           updateOwnedState(tableToken, (current) => ({ ...current, submitState: { kind: "error", reason: "invalid" } }));
           return;

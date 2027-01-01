@@ -19,7 +19,7 @@ export type Award = Reward & {
   labels: (Partial<Record<"en" | "fr" | "ar", string>> & {description?:Record<"en" | "fr" | "ar", string>}) | null
   state: "spent" | "expired" | "available" | "void" | "held" | "target" | "upcoming" | "restored"
 }
-type Row = Award & { token: string | null; visit: string | null; line: string | null; draft: Draft | null }
+type Row = Award & { lease?:string; token: string | null; visit: string | null; line: string | null; draft: Draft | null }
 type Menu = { items: { id: string; category: string; price: number }[] }
 type Draft = { fingerprint?: string; account: string; key: string; gross: number; discount: number }
 
@@ -28,7 +28,7 @@ export async function wallet(tx: Tx, member: string, visit: string | null = null
   const { rows } = await tx.execute<Row>(sql`
     SELECT r.id,r.origin,t.kind,t.value,t.target,t.extras,t.minimum AS min,t.maximum AS max,t.labels,x.name AS "targetName",
       coalesce(r.starts,r.created_at) AS starts,r.expires_at AS expires,coalesce(r.zone,s.zone) AS zone,
-      h.token,h.visit_id AS visit,h.line_id AS line,h.draft,
+      h.lease_end AS lease,h.token,h.visit_id AS visit,h.line_id AS line,h.draft,
       CASE WHEN live_award(r.id)<>'available' THEN live_award(r.id)
         WHEN h.visit_id IS NOT NULL THEN 'held'
         WHEN t.target IS NOT NULL AND coalesce(x.retired,true) THEN 'target'

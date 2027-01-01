@@ -56,6 +56,10 @@ async function createBrowserSession(browser) {
     await route.continue();
   });
   await context.route(baseURL + "/api/catalog/name", route => route.fulfill({ json: { name: "ClickMenu" } }));
+  await context.route(baseURL + "/api/club/wallet", route => {
+    assert.ok(route.request().postDataJSON().account);
+    return route.fulfill({ json: { awards: [], identity: { fullName: "Émilie علي", remaining: 3600000 } } });
+  });
   await context.route(baseURL + "/api/club/session", route => {
     if (route.request().method() !== "GET") return route.fallback();
     return route.fulfill({ json: { member: null } });
@@ -354,6 +358,10 @@ for (const scenario of ["same", "twice", "restore", "replacement", "logout", "cl
     await openCheckout(page, { addItem: true });
     const place = page.getByRole("button", { name: "Place dine-in order" });
     await expect(place).toBeEnabled();
+    if (scenario !== "guest") {
+      await expect(page.locator("[data-ordering-member]")).toContainText("Émilie علي");
+      await expect(page.locator('input[autocomplete="name"]')).toHaveCount(0);
+    }
     const refresh = async () => {
       const read = page.waitForResponse("**/api/dine-in/context");
       await page.clock.fastForward(65000);
@@ -416,6 +424,7 @@ test("M03 recovery requires review when association stops", async ({ isolated })
   await expect(abandon).toBeVisible();
   const pending = await readPrimary(page, token);
   assert.ok(JSON.parse(pending.payloadJson).account);
+  assert.equal(JSON.parse(pending.payloadJson).customerName, undefined);
   await abandon.click();
   await expect(page.getByTestId("pending-state")).toHaveText("none");
   await expect(page.getByRole("heading", { name: "Synthetic sandwich" })).toBeVisible();
