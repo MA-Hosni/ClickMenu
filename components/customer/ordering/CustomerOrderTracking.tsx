@@ -167,7 +167,7 @@ function TrackingCard({ orderId, restaurantName, token, forget, forgotten }: {
       // The storage implementation already reports unavailable storage safely.
     }
     forget();
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
   }
 
   return (
