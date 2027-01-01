@@ -1,4 +1,10 @@
-# Start here | ClickMenu PERF-01B1
+# Start here | ClickMenu PERF-01B1 Stage 2
+
+[Draft #119](https://github.com/MA-Hosni/ClickMenu/pull/119) corrects the expired replacement at restaurant midnight on top of 4f21449. [Recovery policy and timings](PERF-01B1.md#stage-2-midnight-recovery) and [verification](TEST_MATRIX.md#perf-01b1-stage-2) cover the corrective tree. Median fresh return remains 14.1 ms. The separate corrective archive contains controlled browser screenshots and request timing.
+
+After the single publication snapshot, wait for explicit owner continuation before verifying completed Actions, Vercel and reviews on the new head. Leave review conversations and merging to the owner. No PERF-01B2 work or GitLab access.
+
+## Historical Stage 1
 
 Owner merged #118. Started from 95295e6337bed6940967f26ca41a76f3f7372abc on perf/perf-01b1-admin-data-foundation. [Overview only](PERF-01B1.md) now restores eligible reports. [Measured returns](PERFORMANCE_BASELINE.md#perf-01b1-results) fell from 189.0 to 14.1 ms median. Read [validation and limits](TEST_MATRIX.md#perf-01b1-verification). The owner review archive is separate from Git.
 
