@@ -1,11 +1,20 @@
-import { useLayoutEffect, useRef, useState } from "react"
+"use client"
+
+import {
+  createContext,
+  useContext,
+  type ReactNode,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { onSessionChange } from "@/features/admin/auth/session-change"
 import { createClubReads } from "@/features/admin/club/reads"
 import { readOverview } from "@/features/admin/club/overview-read"
 
-// The authenticated workspace stays mounted between Club sections. A new
-// workspace owns a new generation even when the singleton name is identical.
-export function useOverviewReads(expire: (value: boolean) => void, expired: boolean) {
+function useSessionReads() {
+  const [expired, expire] = useState(false)
   const [reads] = useState(() => createClubReads(readOverview, () => expire(true)))
   const mounted = useRef(false)
   useLayoutEffect(() => {
@@ -53,5 +62,20 @@ export function useOverviewReads(expire: (value: boolean) => void, expired: bool
       })
     }
   }, [reads, expire, expired])
-  return reads
+  return useMemo(() => ({ reports: reads, expired, expire }), [reads, expired])
+}
+
+const AdminReads = createContext<ReturnType<typeof useSessionReads> | null>(null)
+
+// Mounted only inside the authenticated admin layout. No report data is
+// broadcast through context. Overview subscribes to its committed key.
+export function AdminReadBoundary({ children }: { children: ReactNode }) {
+  const value = useSessionReads()
+  return <AdminReads.Provider value={value}>{children}</AdminReads.Provider>
+}
+
+export function useAdminReads() {
+  const value = useContext(AdminReads)
+  if (!value) throw Error("Authenticated administration required")
+  return value
 }

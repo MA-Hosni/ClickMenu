@@ -1,4 +1,4 @@
-// One instance per mounted authenticated Club workspace and read domain.
+// One instance per authenticated administration lifetime and read domain.
 const FRESH = 30_000
 const RETAIN = 300_000
 const LIMIT = 12

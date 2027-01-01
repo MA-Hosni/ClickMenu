@@ -1,7 +1,7 @@
 "use client"
 import { useCallback, useState, useSyncExternalStore } from "react"
 import { civilDay, periods, reportQuery } from "@/features/admin/club/overview-read"
-import type { useOverviewReads } from "./useOverviewReads"
+import type { useAdminReads } from "../layout/AdminReads"
 import {
   CalendarDays,
   ChevronDown,
@@ -81,7 +81,7 @@ const storage = "club-report-period"
 type Props = {
   open: (section: "settings" | "loyalty" | "campaigns" | "rewards") => void
   language: Language
-  reports: ReturnType<typeof useOverviewReads>
+  reports: ReturnType<typeof useAdminReads>["reports"]
 }
 function saved() {
   try {

@@ -19,7 +19,7 @@ import { Issuance } from "./rewards/History"
 import ClubSettings from "./ClubSettings"
 import Campaigns from "./Campaigns"
 import Overview from "./Overview"
-import { useOverviewReads } from "./useOverviewReads"
+import { useAdminReads } from "../layout/AdminReads"
 import { Editors } from "./Editors"
 import { History } from "./Customers"
 import { Directory } from "./customers/Directory"
@@ -97,8 +97,7 @@ function ClubAdmin() {
   useEffect(() => () => refreshController.current?.abort(), [])
   const pending = useRef(false)
   const unresolvedRef = useRef(false)
-  const [expired, expire] = useState(false)
-  const reports = useOverviewReads(expire, expired)
+  const { reports, expired, expire } = useAdminReads()
   const area = query.member ? "customers" : query.section === "history" ? "rewards" : query.section
   const [creating,setCreating]=useState(false)
   const [changed,setChanged]=useState(false)
@@ -233,7 +232,7 @@ function ClubAdmin() {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [query])
+  }, [query, expire])
   useEffect(()=>{
     if(!data) return
     if(query.member){

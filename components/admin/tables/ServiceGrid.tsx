@@ -1,5 +1,7 @@
 "use client";
 
+import { sessionChanged } from "@/features/admin/auth/session-change";
+
 import { formatElapsed } from "../../../features/admin/i18n/elapsed";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ReceiptText } from "lucide-react";
@@ -71,6 +73,7 @@ export default function ServiceGrid() {
       }
       if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
+          if (response.status === 401) sessionChanged();
           setData(undefined);
           setSelected(undefined);
         }
