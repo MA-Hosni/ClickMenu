@@ -126,12 +126,21 @@ export function CartRewards({
   const [open, setOpen] = useState(false)
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
+  // Visibility can remove the button while the reservation is in flight.
+  // Restore focus only once the authoritative selection is back in the DOM.
+  const restoreFocus = useRef(false)
+  useEffect(() => {
+    if (restoreFocus.current && !w.busy) {
+      restoreFocus.current = false
+      if (!document.hidden) trigger.current?.focus()
+    }
+  }, [w.busy, open])
   const selected = w.selected
   const count = new Set(w.choices.map((c) => c.award.id)).size
   async function choose(choice?: typeof selected) {
     if (await w.choose(choice)) {
+      restoreFocus.current = true
       setOpen(false)
-      trigger.current?.focus()
     }
   }
   if (!count && !w.draft && !w.failed) return null

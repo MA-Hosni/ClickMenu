@@ -167,9 +167,12 @@ export function useDineInCheckout({
   const quietUntil = useRef(0);
   const observed = context?.token === tableToken ? context : null;
   const storageReadGeneration = useRef(0);
-  const wallet = useWallet({tableToken,account:observed?.account,claim:observed?.claim},cart,menuItems);
-  const acceptedReward = wallet.accepted;
   const activeState = state.ownerToken === tableToken ? state : emptyState(tableToken);
+  // An accepted receipt cannot place a fresh order. Its new seat proof
+  // becomes a wallet consumer only when the next round can actually begin.
+  const receiptOnly = activeState.receipt || activeState.completedOrderId;
+  const wallet = useWallet({tableToken,account:observed?.account,claim:receiptOnly ? undefined : observed?.claim},cart,menuItems);
+  const acceptedReward = wallet.accepted;
   const ready = activeState.ready && storefrontReady;
 
   const updateOwnedState = useCallback((ownerToken: string, update: (current: CheckoutState) => CheckoutState) => {
