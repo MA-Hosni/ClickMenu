@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react"
 import { CircleUserRound } from "lucide-react"
 import type { Language } from "@/lib/types"
-import { request } from "../club/api"
+import Link from "next/link"
+import { useMemberReads } from "../club/MemberReads"
 import { copy } from "@/features/storefront/i18n/copy"
 
 const labels = {
@@ -13,6 +14,7 @@ const labels = {
 }
 
 export function ClubEntry({ language, table }: { language: Language; table: boolean }) {
+  const reads=useMemberReads()
   const [signedIn, setSignedIn] = useState(false)
   useEffect(() => {
     // Retain only the status, never display or persist the profile here.
@@ -49,9 +51,8 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
       const wait = retryAfter - Date.now()
       if (wait > 0) return schedule(wait)
       const id = ++version
-      const started = Date.now()
-      const result = await request("session", undefined)
-      if (id !== version) return
+      const result = await reads.session()
+      if (!result || id !== version) return
       if (!result.ok) {
         // A failed read cannot grant, revoke or extend the last verified session.
         if (result.status !== undefined && result.status !== 408 &&
@@ -68,22 +69,22 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
       attempts = 0
       retryAfter = 0
       if (!result.data.member) return hide()
-      const { generation, expiresAt, serverTime } = result.data
+      const { generation } = result.data
       if (pending.has(generation)) return hide()
       try {
         if (localStorage.getItem("cm-club-pending-logout") === generation ||
             localStorage.getItem("cm-club-pending-logout:" + generation)) return hide()
       } catch { /* The session endpoint remains authoritative. */ }
       // As in Club, charge the full round trip against the server's remaining lifetime.
-      const remaining = expiresAt - serverTime - Math.max(0, Date.now() - started)
+      const remaining = result.until! - Date.now()
       if (!generation || !(remaining > 0)) return hide()
       clearTimeout(alarm)
-      expires = started + (expiresAt - serverTime)
+      expires = result.until!
       setSignedIn(true)
       alarm = window.setTimeout(hide, Math.min(remaining, 2147483647))
     }
     function resume(event: PageTransitionEvent) {
-      if (event.persisted) void refresh()
+      if (event.persisted) { reads.clear(); void refresh() }
     }
     function storage(event: StorageEvent) {
       if (!event.key?.startsWith("cm-club-pending-logout")) return
@@ -91,6 +92,7 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
       else void refresh()
     }
     if (channel) channel.onmessage = ({ data }) => {
+      reads.clear()
       if (typeof data?.logout === "string") {
         pending.add(data.logout)
         hide()
@@ -110,16 +112,16 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
       window.removeEventListener("pageshow", resume)
       document.removeEventListener("visibilitychange", refresh)
     }
-  }, [])
+  }, [reads])
   const [join, profile] = labels[language]
   return (
-    <a href={table ? "/club#table" : "/club"} target={table ? "_blank" : undefined}
+    <Link prefetch={false} href={table ? "/club#table" : "/club"} target={table ? "_blank" : undefined}
       rel="noreferrer" data-club-entry=""
       className={signedIn
         ? "inline-grid size-11 place-items-center rounded-full bg-primary-tint text-primary hover:ring-1"
         : "inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground hover:brightness-110 sm:px-5"}>
       {signedIn ? <><CircleUserRound aria-hidden size={24} /><span className="sr-only">{profile}</span></> : join}
       {table && <span className="sr-only">{copy[language].newTab}</span>}
-    </a>
+    </Link>
   )
 }

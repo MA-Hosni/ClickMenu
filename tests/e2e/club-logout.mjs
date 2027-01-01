@@ -21,6 +21,10 @@ async function hidden(p) {
 async function overlap(browser, url, cookie, current, mode, bFirst) {
   const ctx = await browser.newContext()
   await ctx.addCookies([cookie])
+  // This race fabricates multiple session generations on a single cookie.
+  // Keep subordinate reads consistent with the synthetic session fixture.
+  await ctx.route("**/api/club/account",r=>r.fulfill({json:{visits:[],more:false}}))
+  await ctx.route("**/api/club/wallet",r=>r.fulfill({json:{awards:[],serverTime:Date.now(),deadline:Number.MAX_SAFE_INTEGER}}))
   const a = "A".repeat(43)
   const b = current.generation
   const peer = await ctx.newPage()
@@ -64,6 +68,7 @@ async function overlap(browser, url, cookie, current, mode, bFirst) {
       })
       await sender.goto(url)
       const start = sender.waitForRequest((r) => r.url().endsWith("/logout"))
+      await sender.locator("[data-account]").click()
       await signOut(sender).click()
       assert.ok((await start).postDataJSON().generation === generation)
       await peer.waitForFunction((n) => window.notices === n, index + 1)
@@ -144,7 +149,7 @@ export async function logoutRaces(browser, base, pool, cookie, current) {
     const p = await context.newPage()
     p.setDefaultTimeout(10000)
     await p.goto(url)
-    await expect(signOut(p)).toBeVisible()
+    await expect(p.locator("[data-account]")).toBeVisible()
     return p
   }
   // Reproduce the M01-B request validator and its untagged-only reader.
@@ -158,6 +163,7 @@ export async function logoutRaces(browser, base, pool, cookie, current) {
   )
   await old.route(session, (route) => route.fulfill({ json: { member: null } }), once)
   const legacyRead = nextRead(old)
+  if(await old.locator("[data-account]").isVisible())await old.locator("[data-account]").click()
   await signOut(old).click()
   await legacyRead
   await expect(old.locator(alert)).toBeVisible()
@@ -187,6 +193,7 @@ export async function logoutRaces(browser, base, pool, cookie, current) {
       }),
     once
   )
+  if(await old.locator("[data-account]").isVisible())await old.locator("[data-account]").click()
   await signOut(old).click()
   await expect(signOut(old)).toBeDisabled()
   await evidence(old, "limited", ["Too many attempts", "Trop de tentatives", "محاولات كثيرة"])
@@ -222,6 +229,7 @@ export async function logoutRaces(browser, base, pool, cookie, current) {
         })
       }
     })
+    if(await page.locator("[data-account]").isVisible())await page.locator("[data-account]").click()
     await signOut(page).click()
     await expect
       .poll(
@@ -247,6 +255,7 @@ export async function logoutRaces(browser, base, pool, cookie, current) {
     assert.equal(mutations, 1)
     await resume(peer)
     await expect(landing(peer)).toBeVisible()
+    if(await page.locator("[data-account]").isVisible())await page.locator("[data-account]").click()
     await signOut(page).click()
     await expect(landing(page)).toBeVisible()
     assert.equal(mutations, 2)

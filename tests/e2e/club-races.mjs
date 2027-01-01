@@ -97,6 +97,7 @@ export async function races(open, base, pool, sink, details) {
     const other = await open(390)
     await prepare(other, email)
     await send(other)
+    await other.locator("[data-account]").click()
     await expect(other.getByText("Sign out")).toBeVisible()
     await ctx.addCookies((await other.context().cookies()).filter(c => c.name === "cm-member"))
     await other.context().close()
@@ -134,6 +135,7 @@ export async function races(open, base, pool, sink, details) {
   await peer.getByText("Show at the till").click()
   await expect(peer.getByRole("dialog")).toBeVisible()
   await a.route(logout, route => route.abort(), once)
+  if(await a.locator("[data-account]").isVisible())await a.locator("[data-account]").click()
   await a.getByText("Sign out").click()
   for (const tab of [a, peer]) {
     await expect(tab.locator(alert)).toContainText("still unconfirmed")
@@ -141,6 +143,7 @@ export async function races(open, base, pool, sink, details) {
   }
   await replace(details.email)
   const stale = a.waitForResponse(r => r.url().endsWith("/logout"))
+  if(await a.locator("[data-account]").isVisible())await a.locator("[data-account]").click()
   await a.getByText("Sign out").click()
   assert.equal((await stale).status(), 409)
   await expect(peer.getByRole("dialog")).toHaveCount(0)
@@ -159,6 +162,7 @@ export async function races(open, base, pool, sink, details) {
     await release.promise
     await route.fulfill({ response })
   }, once)
+  if(await a.locator("[data-account]").isVisible())await a.locator("[data-account]").click()
   await a.getByText("Sign out").click()
   assert.equal(await revoked.promise, 200)
   await resume(peer)
@@ -198,6 +202,7 @@ export async function races(open, base, pool, sink, details) {
     await route.abort()
   }, once)
   await a.route(session, route => route.abort(), once)
+  if(await a.locator("[data-account]").isVisible())await a.locator("[data-account]").click()
   await a.getByText("Sign out").click()
   await expect(a.locator(alert)).toContainText("confirm sign-out")
   await expect(peer.locator(alert)).toBeVisible()

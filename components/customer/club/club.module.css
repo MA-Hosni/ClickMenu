@@ -1273,3 +1273,64 @@
     transform: none;
   }
 }
+.privateClub{width:min(94%,96rem);padding-bottom:2rem}
+.privateClub header{padding-block:.5rem}
+.privateClub header div{font-size:clamp(1.05rem,2vw,1.6rem)}
+.workspace{display:grid;grid-template-columns:clamp(12rem,17vw,16rem) minmax(0,1fr);gap:clamp(1rem,3vw,3rem)}
+.workspace nav{position:sticky;top:1rem;align-self:start;display:grid;gap:.4rem;padding-block:1.5rem}
+.workspace nav a,.option{display:flex;align-items:center;gap:.8rem;min-height:46px;padding:.65rem 1rem;border-radius:.85rem;font-weight:550;cursor:pointer}
+.workspace nav a:hover,.option[data-highlighted]{background:var(--secondary);outline:none}
+.workspace nav a[aria-current]{color:var(--primary);background:var(--primary-tint)}
+.bar{display:flex;align-items:center;gap:.5rem;position:sticky;top:0;background:var(--background);z-index:5;padding-block:.65rem}
+.bar strong{font-size:1.1rem;margin-inline-end:auto}
+.bar button{width:46px;padding:0}
+.bar .avatar{background:var(--primary);color:var(--primary-foreground)}
+.bar .avatar:hover{background:var(--primary-strong)}
+.content :focus{scroll-margin-block:5rem 7rem}
+.overview,.single{display:grid;gap:clamp(1rem,2vw,2rem);align-items:start}
+.overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+.single{grid-template-columns:minmax(0,1fr);max-width:56rem;margin-inline:auto}
+.memberCard .personal{grid-area:auto;margin:0}
+.memberCard{display:grid;justify-items:center;grid-template-columns:minmax(0,1fr);text-align:center;gap:1.1rem;padding-block:1.25rem}
+.privateClub .memberCard h1:has(bdi){font-size:clamp(1.55rem,2.2vw,2.15rem)}
+.privateClub .section{grid-template-columns:minmax(0,1fr);gap:.7rem;padding:0;border:0}
+.privateClub :is(h2,h3){font:550 1.55rem/1.2 var(--font-display)}
+.privateClub dl div{padding-block:.65rem}
+.privateClub .actions{margin-block:.6rem 0}
+.privateClub .code bdi{font-size:1.65rem}
+.progress,.overview>.section,.single>.section{padding:clamp(1rem,2vw,2rem);border-radius:1.55rem;background:var(--card);border:1px solid var(--border)}
+.progress{display:grid;gap:1rem;grid-template-columns:minmax(0,1fr)}
+.progress progress{height:.5rem;border:0;border-radius:2rem;overflow:hidden;background:var(--border)}
+.progress progress::-webkit-progress-bar{background:var(--border)}
+.progress progress::-webkit-progress-value{background:var(--primary)}
+.progress .impressions{margin-block:.25rem}
+.progress .impressions span{width:2.3rem;height:2.3rem}
+.progress .impressions svg{width:70%}
+.privateClub .memberCard .tools{min-width:0}
+.privateClub .tools p:empty{display:none}
+@media(max-width:62rem){
+ .workspace{display:block}
+ .privateClub{padding-bottom:calc(7rem + env(safe-area-inset-bottom))}
+ .workspace nav{position:fixed;inset:auto 0 0;z-index:10;display:flex;gap:0;border-top:1px solid var(--border);background:var(--background);padding:.4rem .25rem calc(.4rem + env(safe-area-inset-bottom))}
+ .workspace nav a{flex:1;min-width:0;flex-direction:column;justify-content:center;text-align:center;gap:.25rem;font-size:clamp(.76rem,3vw,.9rem);padding:.4rem .1rem;line-height:1.2}
+ .workspace nav a:is([data-section=profile],[data-placeholder=profile]){display:none}
+}
+@media(max-width:46rem){
+ .overview{grid-template-columns:minmax(0,1fr)}
+ .memberCard{padding:0;gap:.8rem}
+ .privateClub header div svg{display:none}
+ .privateClub .actions{gap:.3rem}
+ .privateClub .actions button{padding-inline:.75rem;font-size:.9rem}
+ .privateClub header a{font-size:.84rem}
+ .privateClub .memberCard h1:has(bdi){font-size:1.45rem}
+}
+.progress [data-metric="points"] strong {font-size:1.35rem;color:var(--primary);font-variant-numeric:tabular-nums}
+.progress [data-metric] progress {margin-top:.4rem;min-width:7rem;max-width:100%;height:.38rem}
+.progress .impressions svg{animation-delay:inherit;animation-fill-mode:backwards}
+.progress[data-view="stamps"] [data-progress="stamps"]{order:-2}
+.progress[data-view="stamps"]>div:last-child{order:-1;margin-block:0 1rem}
+.privateClub [data-wallet] summary::after{display:none}
+.single .memberCard{padding-block:0}
+.single .memberCard .personal{width:min(100%,34rem)}
+.privateClub .option[data-highlighted]{outline:2px solid var(--primary)}
+.privateClub [data-club-contact] input{background:var(--background)}

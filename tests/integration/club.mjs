@@ -279,7 +279,7 @@ async function checkProgress(query, read, { progress, ...profile }) {
   assert.deepEqual(progress,{archived:false,rank:0,bps:0,spend:0,points:250,reactivation:null,
     upcoming:{threshold:500,days:30,item:{ar:null,en:null,fr:null},kind:"fixed",
       name:{ar:"500 نقطة",en:"500 points",fr:"500 points"},value:5000,extras:false,minimum:0,maximum:null},
-    next:150000,stamps:{goal:10,count:0,deficit:false}})
+    next:150000,stamps:{goal:10,count:0,deficit:false,minimum:1,daily:1,kind:null,days:null,extras:null,maximum:0,names:null,redemption:0,value:0}})
   const { rows: [settings] } = await query("DELETE FROM club_settings WHERE id=1 RETURNING policy,revision")
   try {
     const result = await read()

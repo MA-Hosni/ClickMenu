@@ -7,9 +7,9 @@
   },
   {
     "file": "components/customer/club/api.ts",
-    "line": 21,
+    "line": 23,
     "id": "381042801f88220026727ebe0503d39f832eada5b9505b9a0127ef471f5bd098",
-    "digest": "b8cf2d495bfb4f5ef44fc18ab0371db09d195c4374f7a76ac06a4a1d3bd7a6df"
+    "digest": "1509a48d11b0c7c5823bad7fe2c5880b8b0043c449f33a64be7de37706f754ef"
   },
   {
     "file": "features/admin/settlement-recovery.ts",
@@ -33,7 +33,7 @@
     "file": "tests/e2e/club.mjs",
     "line": 18,
     "id": "7b5013388b9dfe8d0e241ecdd0a08c1d45a67d959609b9c01e9a5320b9ebc426",
-    "digest": "e6b3a08305854c3b4c632aad88ea0cc4b5d85f7f0e92352c658ff5b7cc9d2b95"
+    "digest": "27313c8583807e059369237965ce77ec7acf662aa7b9cbc226e008c7545863c8"
   },
   {
     "file": "tests/e2e/owner.mjs",
@@ -45,6 +45,6 @@
     "file": "tests/integration/club.mjs",
     "line": 255,
     "id": "a04e7c9fb40b9c56f9545b23fd8a9e2620d4fe52d49ab1e4b3ce0db7e7a2a166",
-    "digest": "48e8a7ed36a560988e411111fae78e344b230731b79dd0a8d7cc7a9a2be5e795"
+    "digest": "30672c8489ce72f7b9ab00bfa4d63db1bd16af39ffa40ab52b6ead378cf73c7e"
   }
 ]

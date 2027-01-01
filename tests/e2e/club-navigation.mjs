@@ -1,0 +1,81 @@
+import assert from "node:assert/strict"
+import { expect } from "@playwright/test"
+
+// Run with a real member cookie in an independent browser context. Delivery
+// gates prove what the member sees while the replacement is still in flight.
+export async function clubNavigation(browser, baseURL, cookie) {
+  const ctx = await browser.newContext({ baseURL })
+  try {
+    await ctx.addCookies([cookie])
+    const page = await ctx.newPage()
+    await page.clock.install()
+    const reads = []
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname
+      if (path.startsWith("/api/club/")) reads.push(path)
+    })
+    const go = async (id) => {
+      const link = page.locator("[data-section=" + id + "]")
+      await link.click()
+      await expect(link).toHaveAttribute("aria-current", "page")
+    }
+    await page.goto("/club?section=invalid")
+    await expect(page.locator("[data-section=overview]")).toHaveAttribute(
+      "aria-current",
+      "page"
+    )
+    const wallet = page.locator("[data-wallet] p").first()
+    await expect(wallet).toBeVisible()
+    await expect(page.getByText("No settled visits yet.")).toBeVisible()
+    reads.length = 0
+    for (const id of ["card", "profile", "history", "rewards", "overview"])
+      await go(id)
+    await page.goBack()
+    await expect(page.locator("[data-section=rewards]")).toHaveAttribute(
+      "aria-current",
+      "page"
+    )
+    await page.goForward()
+    await expect(wallet).toBeVisible()
+    assert.deepEqual(reads, [])
+    for (const delay of [100, 300, 1000, 3000]) {
+      await go("card")
+      await page.clock.fastForward(11000)
+      const blocked = Promise.withResolvers()
+      const release = Promise.withResolvers()
+      await page.route(
+        "**/api/club/wallet",
+        async (route) => {
+          const response = await route.fetch()
+          blocked.resolve()
+          await release.promise
+          await route.fulfill({ response })
+        },
+        { times: 1 }
+      )
+      const response = page.waitForResponse("**/api/club/wallet")
+      try {
+        await go("rewards")
+        await Promise.race([
+          blocked.promise,
+          response.then(() => {
+            throw Error("Expected a gated wallet read")
+          }),
+        ])
+        await expect(wallet).toBeVisible()
+        await page.clock.fastForward(delay)
+        await expect(wallet).toBeVisible()
+      } finally {
+        release.resolve()
+      }
+      assert.equal((await response).status(), 200)
+      await expect(wallet).toBeVisible()
+    }
+    assert.equal(reads.filter((path) => path.endsWith("/wallet")).length, 4)
+    console.log(
+      "PASS Club section reuse, Back, Forward and four gated wallet refreshes"
+    )
+  } finally {
+    await ctx.close()
+  }
+}

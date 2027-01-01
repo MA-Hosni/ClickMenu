@@ -73,7 +73,7 @@ export async function shortForm(page, modal, field, shot, label) {
 }
 
 export async function privateView(page, code, shot, label, bottom = false) {
-  const trigger = page.locator("main > div button").first()
+  const trigger = page.locator("[data-present]").first()
   await trigger.evaluate(
     (el, end) => el.scrollIntoView({ block: end ? "start" : "end", behavior: "instant" }),
     bottom
@@ -106,8 +106,11 @@ export async function privateView(page, code, shot, label, bottom = false) {
         opaque(getComputedStyle(el, "::backdrop").backgroundColor) &&
         getComputedStyle(document.documentElement).overflow === "hidden" &&
         !el.getAnimations({ subtree: true }).length &&
-        document.querySelectorAll("[data-club-profile] dd").length === 5 &&
-        [...document.querySelectorAll("[data-club-profile] dd")].slice(1).every((dd) => !el.innerText.includes(dd.innerText))
+        !document.querySelector("[data-club-profile]") &&
+        !el.querySelector("dl,input") &&
+        !el.innerText.includes("@") &&
+        !el.innerText.includes("12 345 678") &&
+        !el.innerText.includes("1992")
       )
     })
   )

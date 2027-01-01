@@ -1,6 +1,8 @@
 "use client"
 
-import { useId, useRef, useState } from "react"
+import {useMemberReads,usePrivateRead} from "./MemberReads"
+import {workspace} from "@/features/storefront/i18n/workspace"
+import { useCallback,useEffect,useId, useRef, useState } from "react"
 import { ChevronDown, Gift } from "lucide-react"
 import type { Language } from "@/lib/types"
 import { formatTndPrice } from "@/lib/money"
@@ -23,25 +25,44 @@ function title(a: Award, l: Language) {
 
 export function Wallet({
   language: l,
-  generation,
+  generation, sync, compact=false,
   className,
 }: {
   className: string
   language: Language
-  generation: string
+  generation: string; sync:()=>void;compact?:boolean
 }) {
   const t = rewards[l]
-  const { awards, failed, loaded, refresh } = useWallet({ generation })
+  const reads=useMemberReads()
+  const load=useCallback(async(signal:AbortSignal,started:number)=>{
+    try{
+      const response=await fetch("/api/club/wallet",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({generation}),signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])})
+      if(!response.ok)return {ok:false as const,status:response.status,retry:Number(response.headers.get("Retry-After"))||undefined}
+      const {awards,serverTime,deadline}:{awards:Award[];serverTime:number;deadline:number}=await response.json()
+      const end=awards.reduce((n,a)=>Math.min(n,a.starts>serverTime?a.starts:Infinity,a.expires>serverTime?a.expires:Infinity),deadline)
+      return {ok:true as const,data:awards,until:started+(end-serverTime)}
+    }catch{return {ok:false as const}}
+  },[generation])
+  const {data,failed,refresh}=usePrivateRead(reads.wallet,generation,load,sync)
+  useEffect(()=>{
+    reads.rewardsChanged.add(refresh)
+    return ()=>{reads.rewardsChanged.delete(refresh)}
+  },[reads,refresh])
+  const [filter,setFilter]=useState("all")
+  const available=data?.filter(a=>["available","restored"].includes(a.state))??[]
+  const awards=compact?available.slice(0,1):filter==="all"?data??[]:available
   return (
     <section className={className} data-wallet="">
-      <h2>{t.wallet}</h2>
+      <h2>{t.wallet} {data && <bdi>({available.length})</bdi>}</h2>
       <div className="grid min-w-0 gap-3">
-        {failed ? (
+        {failed && (
           <Button variant="unstyled" className="min-h-11 underline" onClick={refresh}>
             {t.error} {t.retry}
           </Button>
-        ) : !loaded ? (
-          <span role="status">…</span>
+        )}
+        {!compact && !!data?.length && <select aria-label={t.wallet} value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{workspace[l].all}</option><option value="available">{t.available} ({available.length})</option></select>}
+        {!data ? (
+          !failed && <span role="status" className="block h-16 rounded-xl bg-muted motion-safe:animate-pulse"/>
         ) : !awards.length ? (
           <p>{t.empty}</p>
         ) : (
@@ -66,6 +87,7 @@ export function Wallet({
                       <bdi>{date(a.starts)}</bdi> – <bdi>{date(a.expires - 1)}</bdi>
                     </span>
                   </span>
+                  <ChevronDown aria-hidden size={18} className="shrink-0 group-open:rotate-180"/>
                 </summary>
                 <div className="mt-3 grid gap-2 border-t border-current/20 pt-3 text-sm">
                   {a.labels?.[l] && <bdi>{a.labels[l]}</bdi>}

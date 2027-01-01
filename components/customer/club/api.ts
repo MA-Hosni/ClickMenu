@@ -11,13 +11,15 @@ type Bodies = {
 
 export async function request<K extends keyof Bodies>(
   action: K,
-  body: Bodies[K]
+  body: Bodies[K],
+  cancellation?: AbortSignal
 ): Promise<
   | { ok: true; data: (ClubResponses & { account: Account })[K]; inactive: string | null }
   | { ok: false; status?: number; field?: ClubError["field"]; invalid?: boolean; retry?: number; conflict?: boolean }
 > {
   try {
-    const signal = AbortSignal.timeout(20000)
+    const timeout = AbortSignal.timeout(20000)
+    const signal = cancellation ? AbortSignal.any([timeout,cancellation]) : timeout
     const submit = () => fetch("/api/club/" + routes[action], {
       cache: "no-store",
       signal,
