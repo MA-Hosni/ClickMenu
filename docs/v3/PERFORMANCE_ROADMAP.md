@@ -107,3 +107,7 @@ Instrument the number of reads caused by one staff mutation before changing timi
 Repeat identical installed versions, power conditions, fixture revisions, modes and workload order on baseline and candidate. Use multiple independent runs with at least 100 warm samples for p95 and larger populations for p99. Report aborted requests, retries, setup and tail failures. CI should gate deterministic counted work, stale-response rejection, no extra listeners and accounting invariants. Keep hardware-sensitive timing gates on a controlled worker. Repeat the 15-minute mixed service and independent tracking pressure waves. Compare instrumented to ordinary runs. Verify RTL, keyboard focus, history traversal, low-end physical phones, receipt recovery, QR scans and actual staff workflows.
 
 Hosted work needs separate authorization and an isolated target. Measure regional RTT, pool queueing, warm and cold invocations, post-response dispatch and provider delivery, field interaction and transfer, actual plan quotas, concurrent staff and reconnect. No release decision follows from this investigation.
+
+## PERF-01B1 | Delivery boundary
+
+Only [Overview](PERF-01B1.md) uses the authenticated store. PERF-01B2 requires owner authorization. Measure directory and profile navigation separately before considering reuse. Preserve edited customer state and give each read an explicit invalidation policy. The other proposals remain open.

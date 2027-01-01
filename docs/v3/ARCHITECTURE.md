@@ -303,3 +303,7 @@ For a repeated skip to the current target, focus and scroll directly. Firefox ca
 [Campaigns and email activity](UX-03C3.md) use the existing protected POST, shared targeting SQL, server email renderer, staff command receipts and worker. The new activity projection and result totals are reads. There is no new persistence or sending service.
 
 `rewardDetails` projects the existing offer, target and optional grant interval into localized fields and text. HTML consumes those fields directly. Preview returns the existing benefit text contract. Dispatch resolves the frozen grant and uses the same projection. The renderer also accepts historical text without inferring fields. Eligibility and accounting stay upstream.
+
+## PERF-01B1 | Club Overview
+
+[Seven lifecycle paths](PERF-01B1.md#seven-paths) describe the workspace-owned read store, session signals and canonical adapter. The sole consumer uses 30-second freshness, five-minute maximum retention and a 12-entry inactive eviction policy. No server cache, command authority or shared dashboard state.

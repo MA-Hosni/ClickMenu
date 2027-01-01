@@ -49,3 +49,7 @@ B, medium complexity. Profile consumer commits before splitting contexts. Prefer
 ## Boundaries
 
 No finding proves provider-side latency, a permanent memory leak, lost financial evidence or a need to change pool sizes. The priority is the measurable user wait. Separate issues in historical benchmark setup and the restore expectation are documented in the verification ledger. They do not authorize a production change.
+
+## PERF-01B1 | Finding 002
+
+Confirmed and addressed for Club Overview. [100 matched returns per build](PERFORMANCE_BASELINE.md#perf-01b1-results) show the fixed wait and request were avoidable. SQL cost on a miss is unchanged. Rendering CPU and retained heap deserve monitoring before a wider rollout.

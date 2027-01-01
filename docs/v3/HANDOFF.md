@@ -1,4 +1,10 @@
-# Start here | ClickMenu PERF-01A
+# Start here | ClickMenu PERF-01B1
+
+Owner merged #118. Started from 95295e6337bed6940967f26ca41a76f3f7372abc on perf/perf-01b1-admin-data-foundation. [Overview only](PERF-01B1.md) now restores eligible reports. [Measured returns](PERFORMANCE_BASELINE.md#perf-01b1-results) fell from 189.0 to 14.1 ms median. Read [validation and limits](TEST_MATRIX.md#perf-01b1-verification). The owner review archive is separate from Git.
+
+After draft publication and the single snapshot, wait for explicit owner continuation. Verify completed GitHub checks, Vercel and reviewer findings against that exact head. GitLab remains suspended. No merge or automatic merge. Ask the owner to authorize PERF-01B2 before extending read reuse.
+
+## Historical PERF-01A checkpoint
 
 Stage 2 addresses the two reviews on [draft #118](https://github.com/MA-Hosni/ClickMenu/pull/118) at 5af0997. Read [corrected measurements and verification](PERFORMANCE_CORRECTIONS.md) and the [transport diagram](PERFORMANCE_ROADMAP.md#database-transport-by-runtime). After corrective publication stop at the single snapshot. On owner continuation check completed CI and review against the updated PR head before any new work.
 
