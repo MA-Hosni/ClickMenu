@@ -1,5 +1,9 @@
 # Acceptance and regression matrix
 
+## UX-04 Stage 2
+
+See the [verification record](UX-04-STAGE2.md#verification) and [reproduction instructions](UX-04-STAGE2.md#reproducing-the-checks). The four browser race gates extend Club and reward journeys. The checkout suites retain 553 complete and 93 cross-engine cases.
+
 ## PERF-01A
 
 Stage 2 requires node --test tests/perf/driver.test.mjs and node tests/perf/driver.test.mjs --postgres. Verify queued ownership, no-store release, delay identity, errors, row counts, transaction separation and pending spans at cancellation. See the [corrective ledger](PERFORMANCE_CORRECTIONS.md).

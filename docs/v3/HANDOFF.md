@@ -1,3 +1,7 @@
+## UX-04 Stage 2 | Draft #120
+
+[Corrective delivery](UX-04-STAGE2.md) follows cca5c9d on feat/ux-04-premium-member-workspace. Runtime 3a73a1f with checkout regressions through 4bd421f fixes reward reconciliation, logout confirmation, profile completion and history traversal. Local validation includes fresh 553/553 and 93/93 runs. After publication stop at one GitHub snapshot. On explicit owner continuation verify the current head, completed Actions, Vercel and reviewer findings, then collect physical-device and visual acceptance. GitLab remains suspended. Only the owner may merge. Do not start PERF-01B2A.
+
 # Start here | UX-04
 
 [UX-04](UX-04.md) follows merged [PR 119](https://github.com/MA-Hosni/ClickMenu/pull/119) at base `19d63be70133fde9c8068925ca5d5ca6fba77287`. The branch `feat/ux-04-premium-member-workspace` contains the D shortcut removal, server-owned checkout name, authenticated workspace and bounded private reads. See the [verification record](UX-04.md#verification-and-limitations), [measurements](UX-04.md#local-measurements) and [owner review](UX-04.md#owner-review).
