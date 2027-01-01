@@ -1,3 +1,4 @@
+import { amountOf, holdReport, visibleLogout } from "./report-gate.mjs"
 import assert from "node:assert/strict"
 import { expect, firefox, webkit } from "@playwright/test"
 import { join } from "node:path"
@@ -8,7 +9,17 @@ const report = "[data-report]"
 const group = ["tables", "orders", "menu"]
 const routes = [...group, "history", "restaurant"]
 const isReport = (r) => r.url().includes("/club/analytics?")
-async function journey(browser, options, cookies, record, dir, engine) {
+async function journey(
+  browser,
+  options,
+  cookies,
+  record,
+  dir,
+  engine,
+  expected,
+  replacement,
+  settle
+) {
   const video = process.argv.includes("--video")
   const context = await browser.newContext({
     ...options,
@@ -128,6 +139,7 @@ async function journey(browser, options, cookies, record, dir, engine) {
       window.age = 0
       Date.now = () => now() + window.age
     })
+    const first = page.waitForResponse(isReport)
     await page.goto("/admin/club?section=overview")
     await expect(data).toBeVisible()
     await page.evaluate(() => {
@@ -218,55 +230,90 @@ async function journey(browser, options, cookies, record, dir, engine) {
       await page.setViewportSize(options.viewport)
       amount = await data.locator("dd bdi").first().textContent()
     }
+    const initial = await (await first).json()
     const before = count
+    const previous = await amountOf(page).innerText()
+    assert.equal(previous, expected)
+    const date = await data.locator("bdi").first().innerText()
+    const shot = (name) => page.screenshot({ path: join(dir, engine + "-" + name + ".png") })
+    await shot("fresh")
     await go("tables")
     await page.evaluate(() => {
       window.age = 31000
       window.dispatchEvent(new Event("focus"))
     })
+    await settle()
     assert.equal(count, before)
-    await go("club")
-    await page.route(
-      "**/api/admin/club/analytics?*",
-      async (route) => {
-        await wait(1000)
-        await route.continue()
+    const busy = page.locator('[aria-busy="true"]').filter({ has: data })
+    const selection = page.locator('select:has(option[value="today"])')
+    await holdReport(
+      page,
+      async () => {
+        await go("club")
+        await tab(0).click()
       },
-      { times: 1 }
+      async ({ data: next, expiresAt }, query) => {
+        assert.equal(query, "?period=today")
+        assert.equal(next.today, initial.data.today)
+        assert.ok(next.midnight > next.at + 31000 && expiresAt > Date.now() + 31000)
+        assert.equal(next.money.linked, initial.data.money.linked + 1000)
+        await expect(data).toBeVisible()
+        await expect(amountOf(page)).toHaveText(previous)
+        await expect(data.locator("bdi").first()).toHaveText(date)
+        await expect(selection).toHaveValue("today")
+        await expect(busy).toBeVisible()
+        await expect(page.locator("#admin-content [role=status] [aria-hidden]")).toHaveCount(0)
+        await shot("stale")
+        assert.equal(count, before + 1)
+        record.push({ action: "blocked", engine, query, previous, reads: count - before })
+      }
     )
-    const done = page.waitForResponse(isReport)
-    await tab(0).click()
-    await expect(data).toBeVisible()
-    await page.screenshot({ path: join(dir, engine + "-stale.png") })
-    await done
+    await expect(amountOf(page)).toHaveText(replacement)
+    await expect(busy).toHaveCount(0)
+    await expect(selection).toHaveValue("today")
+    await shot("updated")
     assert.equal(count, before + 1)
+    record.push({ action: "reconciled", engine, replacement, reads: count - before })
+    // A stale read that loses its last observer must not win after navigation.
+    await go("tables")
+    await page.evaluate(() => {
+      window.age += 31000
+    })
+    await go("club")
+    await holdReport(
+      page,
+      () => tab(0).click(),
+      async () => {
+        await expect(amountOf(page)).toHaveText(replacement)
+        await expect(busy).toBeVisible()
+        await go("menu")
+        await expect(data).toHaveCount(0)
+      },
+      { cancelled: true }
+    )
+    assert.equal(count, before + 2)
+    await go("club")
+    await tab(0).click()
+    await expect(amountOf(page)).toHaveText(replacement)
+    await expect(busy).toHaveCount(0)
+    assert.equal(count, before + 3)
     await page.reload()
     await expect(data).toBeVisible()
-    assert.equal(count, before + 2)
+    assert.equal(count, before + 4)
     await go("menu")
     await page.evaluate(() => {
       window.age = 301000
     })
     await go("club")
-    const gate = Promise.withResolvers()
-    const sent = page.waitForRequest(isReport)
-    await page.route(
-      "**/api/admin/club/analytics?*",
-      async (route) => {
-        await gate.promise
-        await route.continue()
-      },
-      { times: 1 }
+    await holdReport(
+      page,
+      () => tab(0).press("Enter"),
+      async () => {
+        await expect(data).toHaveCount(0)
+      }
     )
-    await tab(0).press("Enter")
-    await sent
-    try {
-      await expect(data).toHaveCount(0)
-    } finally {
-      gate.resolve()
-    }
     await expect(data).toBeVisible()
-    assert.equal(count, before + 3)
+    assert.equal(count, before + 5)
     record.push({ action: "discard", engine })
   } finally {
     await context.close()
@@ -302,8 +349,17 @@ async function session(browser, options, cookies, record, dir, engine, password)
     assert.equal(requests, 2)
     const peer = await ctx.newPage()
     await peer.goto(url)
+    await peer.getByRole("button", { name: "Customers", exact: true }).click()
+    await expect(peer.locator("[data-customer]").first()).toBeVisible()
+    await peer.getByRole("button", { name: "Overview", exact: true }).click()
     await expect(peer.locator(report)).toBeVisible()
-    await logout()
+    await expect(amountOf(peer)).toHaveText("4.200 TND")
+    await visibleLogout(peer, page, record, dir, engine)
+    await peer.goBack()
+    await expect(peer).toHaveURL(/section=customers/)
+    await expect(peer.locator(report)).toHaveCount(0)
+    await peer.goForward()
+    await expect(peer).toHaveURL(/section=overview/)
     await expect(peer.locator(report)).toHaveCount(0)
     await expect(page.locator("input[type=password]")).toBeVisible()
     // Keep credential entry off camera.
@@ -318,8 +374,14 @@ async function session(browser, options, cookies, record, dir, engine, password)
     } finally {
       await fresh.close()
     }
-    await page.goto(url)
-    await expect(data).toBeVisible()
+    await holdReport(
+      page,
+      () => page.goto(url),
+      async () => {
+        await expect(data).toHaveCount(0)
+      }
+    )
+    await expect(amountOf(page)).toHaveText("4.200 TND")
     assert.equal(requests, 3)
     await expect(peer.locator(report)).toHaveCount(0)
     record.push({ action: "reauth", engine, requests })
@@ -356,11 +418,30 @@ async function session(browser, options, cookies, record, dir, engine, password)
   }
 }
 
-export async function sidebar({ browser, options, cookies, record, dir, password }) {
+export async function sidebar({ browser, options, cookies, record, dir, password, pool }) {
+  const { sale } = await import("../integration/loyalty.mjs")
+  const settle = (id, total) =>
+    pool.query(sale(id, total, new Date().toISOString(), { member: "diner20" }))
+  let whole = 4
+  if (!process.argv.includes("--batch") && !process.argv.includes("--routes"))
+    await settle("initial", 4200)
   async function run(b, e) {
     if (process.argv.includes("--session")) {
       cookies = await session(b, options, cookies, record, dir, e, password)
-    } else await journey(b, options, cookies, record, dir, e)
+    } else {
+      await journey(
+        b,
+        options,
+        cookies,
+        record,
+        dir,
+        e,
+        whole + ".200 TND",
+        whole + 1 + ".200 TND",
+        () => settle("delta" + whole, 1000)
+      )
+      whole++
+    }
   }
   await run(browser, "chromium")
   if (process.argv.includes("--engines"))

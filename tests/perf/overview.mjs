@@ -1,6 +1,6 @@
+import { holdReport, visibleLogout } from "./report-gate.mjs"
 import assert from "node:assert/strict"
 import { expect, firefox, webkit } from "@playwright/test"
-import { setTimeout as wait } from "node:timers/promises"
 import { join } from "node:path"
 
 const endpoint = "**/api/admin/club/analytics?*"
@@ -118,7 +118,13 @@ async function navigation(page, record) {
   const prior = count
   await custom()
   assert.equal(count, prior)
-  await button(page, "Next").click()
+  await holdReport(
+    page,
+    () => button(page, "Next").click(),
+    async () => {
+      await expect(data).toHaveCount(0)
+    }
+  )
   await expect(button(page, "Previous")).toBeVisible()
   const next = count
   await observe(button(page, "Previous"), "campaignReturn", null, record)
@@ -146,25 +152,20 @@ async function refreshes(page, record, { customers, count }, dir) {
     await page.evaluate(() => {
       window.offset += 31000
     })
-    await page.route(
-      endpoint,
-      async (route) => {
-        await wait(lag)
-        await route.continue()
-      },
-      { times: 1 }
-    )
-    const done = page.waitForResponse(isReport)
     const begin = performance.now()
-    await observe(button(page, "Overview"), "stale", null, record)
+    await holdReport(
+      page,
+      () => observe(button(page, "Overview"), "stale", null, record),
+      async () => {
+        await expect(data).toBeVisible()
+        await expect(page.locator('[aria-busy="true"]').filter({ has: data })).toBeVisible()
+        assert.equal(record.at(-1).skeleton, false)
+        if (lag === 3000) await page.screenshot({ path: join(dir, "refresh.png") })
+      },
+      { delay: lag }
+    )
     const sample = record.at(-1)
     sample.lag = lag
-    assert.equal(sample.skeleton, false)
-    if (lag === 3000) {
-      await wait(400)
-      await page.screenshot({ path: join(dir, "refresh.png") })
-    }
-    assert.equal((await done).status(), 200)
     await expect(page.locator('[aria-busy="true"]').filter({ has: data })).toHaveCount(0)
     sample.complete = performance.now() - begin
     assert.equal(count() - prior, 1)
@@ -178,18 +179,19 @@ async function refreshes(page, record, { customers, count }, dir) {
     observer.observe(el.parentElement, { childList: true })
   })
   const prior = count()
-  await page.route(
-    endpoint,
-    async (route) => {
-      await wait(300)
-      await route.fulfill({ status: 503 })
-    },
-    { times: 1 }
-  )
   await refresh.focus()
-  await refresh.evaluate((el) => {
-    for (let i = 0; i < 6; i++) el.click()
-  })
+  await holdReport(
+    page,
+    () =>
+      refresh.evaluate((el) => {
+        for (let i = 0; i < 6; i++) el.click()
+      }),
+    async () => {
+      await expect(data).toBeVisible()
+      assert.equal(count() - prior, 1)
+    },
+    { status: 503 }
+  )
   await expect(page.getByText(/figures may be outdated/)).toBeVisible()
   await expect(refresh).toBeFocused()
   assert.equal(count() - prior, 1)
@@ -215,24 +217,18 @@ async function refreshes(page, record, { customers, count }, dir) {
   await expect(data).toHaveCount(0)
   await refresh.click()
   await expect(data).toBeVisible()
-  const barrier = Promise.withResolvers()
-  const admitted = Promise.withResolvers()
-  await page.route(
-    endpoint,
-    async (route) => {
-      const old = await route.fetch()
-      admitted.resolve()
-      await barrier.promise
-      await route.fulfill({ response: old }).catch(() => {})
+  let selected
+  await holdReport(
+    page,
+    () => filter(page).selectOption("week"),
+    async () => {
+      await expect(data).toHaveCount(0)
+      await filter(page).selectOption("today")
+      await expect(data).toBeVisible()
+      selected = await data.locator("bdi").first().textContent()
     },
-    { times: 1 }
+    { cancelled: true }
   )
-  await filter(page).selectOption("week")
-  await admitted.promise
-  await filter(page).selectOption("today")
-  await expect(data).toBeVisible()
-  const selected = await data.locator("bdi").first().textContent()
-  barrier.resolve()
   await frame(page)
   assert.equal(await data.locator("bdi").first().textContent(), selected)
 }
@@ -255,27 +251,7 @@ async function privacy(page, record, dir) {
   const peer = await page.context().newPage()
   await peer.goto(url)
   await expect(report(peer)).toBeVisible()
-  const admitted = Promise.withResolvers(),
-    release = Promise.withResolvers()
-  await page.route(
-    endpoint,
-    async (route) => {
-      const response = await route.fetch()
-      admitted.resolve()
-      await release.promise
-      await route.fulfill({ response }).catch(() => {})
-    },
-    { times: 1 }
-  )
-  await button(page, "Refresh").click()
-  await admitted.promise
-  await button(peer, "Account").click()
-  await button(peer, "Sign out").click()
-  await expect(report(peer)).toHaveCount(0)
-  await expect(report(page)).toHaveCount(0)
-  release.resolve()
-  await frame(page)
-  await expect(report(page)).toHaveCount(0)
+  await visibleLogout(page, peer, record, dir, "chromium")
   assert.ok(
     await page.evaluate(
       () =>
@@ -291,7 +267,7 @@ export async function verifyOverview({ browser, baseURL, cookies, pool, dir, rec
   const options = { baseURL, ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 } }
   if (process.argv.includes("--sidebar")) {
     const { sidebar } = await import("./sidebar.mjs")
-    return sidebar({ browser, options, cookies, record, dir, password })
+    return sidebar({ browser, options, cookies, record, dir, password, pool })
   }
   await pool.query(
     `insert into campaigns(id,created_at,revision,name,content,reward,state,zone,due,cutoff)
@@ -374,22 +350,16 @@ async function boundaries(page, pool, record, password) {
   await expect(page.getByText(/figures may be outdated/)).toHaveCount(0)
   await expect(page.locator('[aria-busy="true"]').filter({ has: data })).toHaveCount(0)
   await expect(data).toContainText("4.200 TND")
-  const started = Promise.withResolvers(),
-    release = Promise.withResolvers()
-  await page.route(
-    endpoint,
-    async (route) => {
-      started.resolve()
-      await release.promise
-      await route.fulfill({ status: 401 }).catch(() => {})
+  await holdReport(
+    page,
+    () => filter(page).selectOption("yesterday"),
+    async () => {
+      await expect(data).toHaveCount(0)
+      await button(page, "Customers").click()
+      await expect(page.locator("[data-customer]").first()).toBeVisible()
     },
-    { times: 1 }
+    { status: 401, cancelled: true }
   )
-  await filter(page).selectOption("yesterday")
-  await started.promise
-  await button(page, "Customers").click()
-  await expect(page.locator("[data-customer]").first()).toBeVisible()
-  release.resolve()
   await button(page, "Overview").click()
   await expect(data).toBeVisible()
   // Advance only the deadlines in genuine server envelopes.
