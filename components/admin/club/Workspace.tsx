@@ -19,6 +19,7 @@ import { Issuance } from "./rewards/History"
 import ClubSettings from "./ClubSettings"
 import Campaigns from "./Campaigns"
 import Overview from "./Overview"
+import { useAdminReads } from "../layout/AdminReads"
 import { Editors } from "./Editors"
 import { History } from "./Customers"
 import { Directory } from "./customers/Directory"
@@ -96,7 +97,7 @@ function ClubAdmin() {
   useEffect(() => () => refreshController.current?.abort(), [])
   const pending = useRef(false)
   const unresolvedRef = useRef(false)
-  const [expired, expire] = useState(false)
+  const { reports, expired, expire } = useAdminReads()
   const area = query.member ? "customers" : query.section === "history" ? "rewards" : query.section
   const [creating,setCreating]=useState(false)
   const [changed,setChanged]=useState(false)
@@ -231,7 +232,7 @@ function ClubAdmin() {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [query])
+  }, [query, expire])
   useEffect(()=>{
     if(!data) return
     if(query.member){
@@ -416,6 +417,7 @@ function ClubAdmin() {
         else setMessage(r.status === 400 ? "invalid" : "error")
         return
       }
+      reports.invalidate()
       if(creating && JSON.parse(command.body).action==="reward"){
         const receipt = await r.json()
         if(controller.signal.aborted) return
@@ -530,9 +532,10 @@ function ClubAdmin() {
         </nav>
         {query.member&&!data&&<Button variant="outline" onClick={()=>go(directory.current)}>{w("customers")}</Button>}
         {area === "overview" ? (
-          <Overview language={uiLanguage} expire={expire} open={(section) => go({ section })} />
+          <Overview language={uiLanguage} reports={reports} open={(section) => go({ section })} />
         ) : area === "campaigns" && data ? (
           <Campaigns
+            invalidateReports={reports.invalidate}
             data={data}
             view={{...view,data}}
             pendingRef={pending}

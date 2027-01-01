@@ -1,4 +1,24 @@
-# Start here | ClickMenu PERF-01A
+# Start here | PERF-01B1 Stage 4
+
+[Draft #119](https://github.com/MA-Hosni/ClickMenu/pull/119) retains Architecture B. All four observations on 23cfac1 are addressed in tests and documentation. See the [verification ledger](TEST_MATRIX.md#perf-01b1-stage-4) and [owner checklist](PERF-01B1-STAGE3.md#owner-acceptance-on-windows). After the publication snapshot, wait for explicit owner continuation before checking the final head, completed CI, Vercel and reviews. Owner acceptance remains open. No merge, GitLab or B2 work.
+
+# Start here | PERF-01B1 Stage 3
+
+[PR #119](https://github.com/MA-Hosni/ClickMenu/pull/119) retains the existing bounded report store under AdminPageContent. Read the [decision, evidence and Windows checklist](PERF-01B1-STAGE3.md) and [validation ledger](TEST_MATRIX.md). After publication and the one immediate snapshot, wait for explicit owner continuation to review Actions, Vercel and CodeRabbit on that head. Owner sidebar and privacy acceptance remain open. No merge, GitLab or B2 implementation.
+
+# Start here | ClickMenu PERF-01B1 Stage 2
+
+[Draft #119](https://github.com/MA-Hosni/ClickMenu/pull/119) corrects the expired replacement at restaurant midnight on top of 4f21449. [Recovery policy and timings](PERF-01B1.md#stage-2-midnight-recovery) and [verification](TEST_MATRIX.md#perf-01b1-stage-2) cover the corrective tree. Median fresh return remains 14.1 ms. The separate corrective archive contains controlled browser screenshots and request timing.
+
+After the single publication snapshot, wait for explicit owner continuation before verifying completed Actions, Vercel and reviews on the new head. Leave review conversations and merging to the owner. No PERF-01B2 work or GitLab access.
+
+## Historical Stage 1
+
+Owner merged #118. Started from 95295e6337bed6940967f26ca41a76f3f7372abc on perf/perf-01b1-admin-data-foundation. [Overview only](PERF-01B1.md) now restores eligible reports. [Measured returns](PERFORMANCE_BASELINE.md#perf-01b1-results) fell from 189.0 to 14.1 ms median. Read [validation and limits](TEST_MATRIX.md#perf-01b1-verification). The owner review archive is separate from Git.
+
+After draft publication and the single snapshot, wait for explicit owner continuation. Verify completed GitHub checks, Vercel and reviewer findings against that exact head. GitLab remains suspended. No merge or automatic merge. Ask the owner to authorize PERF-01B2 before extending read reuse.
+
+## Historical PERF-01A checkpoint
 
 Stage 2 addresses the two reviews on [draft #118](https://github.com/MA-Hosni/ClickMenu/pull/118) at 5af0997. Read [corrected measurements and verification](PERFORMANCE_CORRECTIONS.md) and the [transport diagram](PERFORMANCE_ROADMAP.md#database-transport-by-runtime). After corrective publication stop at the single snapshot. On owner continuation check completed CI and review against the updated PR head before any new work.
 

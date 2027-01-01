@@ -303,3 +303,11 @@ For a repeated skip to the current target, focus and scroll directly. Firefox ca
 [Campaigns and email activity](UX-03C3.md) use the existing protected POST, shared targeting SQL, server email renderer, staff command receipts and worker. The new activity projection and result totals are reads. There is no new persistence or sending service.
 
 `rewardDetails` projects the existing offer, target and optional grant interval into localized fields and text. HTML consumes those fields directly. Preview returns the existing benefit text contract. Dispatch resolves the frozen grant and uses the same projection. The renderer also accepts historical text without inferring fields. Eligibility and accounting stay upstream.
+
+## PERF-01B1 | Club Overview
+
+[Seven lifecycle paths](PERF-01B1.md#seven-paths) describe the original Stage 1 and 2 lifecycle. The Club workspace retained reads between subsections and disposed them on leaving Club. The current coordinator retains 30-second freshness, five-minute maximum retention and a 12-entry inactive eviction policy. No server cache, command authority or shared dashboard state.
+
+## PERF-01B1 Stage 3
+
+[Persistent Overview ownership](PERF-01B1-STAGE3.md) belongs to AdminReadBoundary in the authenticated branch of AdminPageContent. Club consumes its handle. Overview subscribes to the committed key and unsubscribes on exit. Sidebar navigation retains eligible snapshots. Hiding the document purges them. Sign-out, session replacement, confirmed expiry or boundary disposal terminates ownership. AdminProvider continues to own session and catalog editing. The isolated Query v5 pilot added no shipped dependency. This decision applies only to reporting.

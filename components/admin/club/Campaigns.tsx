@@ -93,6 +93,7 @@ type Preview = {
   missing: boolean
 }
 type Props = {
+  invalidateReports: () => void
   data: ClubData
   view: View
   pendingRef: RefObject<boolean>
@@ -101,6 +102,7 @@ type Props = {
 }
 type RequestData = Record<string, unknown>
 export default function Campaigns({
+  invalidateReports,
   data,
   view,
   pendingRef,
@@ -375,6 +377,7 @@ export default function Campaigns({
         )
         return
       }
+      if (!file && !testing) invalidateReports()
       const result = await r.json()
       if (!file) mark()
       hold(undefined)

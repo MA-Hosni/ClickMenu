@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminReadBoundary } from "./AdminReads";
 import { Button } from "@/components/ui/button";
 
 import type { ReactNode } from "react";
@@ -110,7 +111,7 @@ export default function AdminPageContent({
               {t.catalogSetup}
             </p>
           )}
-          {!(menu && catalogUnavailable) && children}
+          <AdminReadBoundary>{!(menu && catalogUnavailable) && children}</AdminReadBoundary>
         </>
       )}
     </main>

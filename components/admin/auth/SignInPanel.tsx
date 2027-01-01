@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { sessionChanged } from "@/features/admin/auth/session-change";
 
 import { useState } from "react";
 import { ArrowRight, KeyRound } from "lucide-react";
@@ -15,6 +16,7 @@ async function signIn(password: string): Promise<void> {
   });
   const data = (await response.json()) as { error?: string };
   if (!response.ok) throw new Error(data.error || "");
+  sessionChanged(true);
 }
 
 export default function SignInPanel({

@@ -1,6 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { sessionChanged } from "@/features/admin/auth/session-change"
 import { useEffect, useRef, useState } from "react"
 import { useAdmin } from "../../../features/admin/AdminProvider"
 import { reconcile } from "../../../features/realtime/reconcile"
@@ -19,9 +20,12 @@ export default function SessionSync({ realtime, orders, hideRefresh }: { realtim
     const view = reconcile(
       async () => {
         const response = await fetch("/api/me", { cache: "no-store", signal: AbortSignal.timeout(5000) })
-        if (!response.ok) return Number(response.headers.get("Retry-After")) * 1000 || 5000
-        if (!(await response.json()).user) {
-          if (!disposed) await reload()
+        if (!response.ok && response.status !== 401) return Number(response.headers.get("Retry-After")) * 1000 || 5000
+        if (response.status === 401 || (await response.json()).user?.name !== user?.name) {
+          if (!disposed) {
+            sessionChanged()
+            await reload()
+          }
           return 0
         }
         if (disposed || document.hidden) return 0

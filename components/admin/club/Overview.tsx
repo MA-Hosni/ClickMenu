@@ -1,5 +1,7 @@
 "use client"
-import { useEffect, useState } from "react"
+import { useCallback, useState, useSyncExternalStore } from "react"
+import { civilDay, periods, reportQuery } from "@/features/admin/club/overview-read"
+import type { useAdminReads } from "../layout/AdminReads"
 import {
   CalendarDays,
   ChevronDown,
@@ -73,117 +75,47 @@ function Metric({
   )
 }
 
-const periods = ["today", "yesterday", "week", "month", "current", "lastMonth", "all", "custom"] as const
 const origins = ["stamp", "birthday", "manual", "campaign", "points"] as const
 const kinds = ["percent", "fixed", "dish", "category", "choice"] as const
 const storage = "club-report-period"
 type Props = {
   open: (section: "settings" | "loyalty" | "campaigns" | "rewards") => void
   language: Language
-  expire: (value: boolean) => void
+  reports: ReturnType<typeof useAdminReads>["reports"]
 }
 function saved() {
   try {
     const value = sessionStorage.getItem(storage)
-    if (value && value.length < 140) return value
+    if (value && value.length < 140) return reportQuery(value)
   } catch {}
   return "period=month"
 }
 
-export default function Overview({ language, expire, open }: Props) {
+export default function Overview({ language, reports, open }: Props) {
   const t = reporting(language)
   const [query, setQuery] = useState(saved)
   const params = new URLSearchParams(query)
   const [period, select] = useState(params.get("period") || "month")
   const [from, start] = useState(params.get("from") || "")
   const [to, end] = useState(params.get("to") || "")
-  const [version, refresh] = useState(0)
-  const [response, receive] = useState<{
-    query: string
-    version: number
-    report?: Report
-    retry?: number
-  }>()
-  const [limitedVersion, cool] = useState<number>()
-  const cooling = limitedVersion === version
-  const ready = response?.query === query && response.version === version
-  const data = ready ? response.report : undefined
+  const subscribe = useCallback((notify: () => void) => reports.subscribe(query, notify), [reports, query])
+  const snapshot = useSyncExternalStore(subscribe, () => reports.get(query), () => undefined)
+  const data = snapshot?.data
+  const cooling = !!snapshot?.retry
   const page = Number(params.get("page") || 0)
   const custom = period === "custom"
   const invalid =
     custom &&
-    (from < "1000-01-01" ||
-      to < "1000-01-01" ||
-      from.length !== 10 ||
-      to.length !== 10 ||
-      from > to ||
-      !!(response?.report && to > response.report.today))
+    (!civilDay(from) || !civilDay(to) || from > to || !!(data && to > data.today))
   const pending =
     custom && (params.get("period") !== period || from !== params.get("from") || to !== params.get("to"))
   function apply(value: string) {
-    setQuery(value)
-    refresh((i) => i + 1)
+    const next = reportQuery(value)
+    setQuery(next)
     try {
-      sessionStorage.setItem(storage, value.split("&page=")[0])
+      sessionStorage.setItem(storage, next.split("&page=")[0])
     } catch {}
   }
-  useEffect(() => {
-    const c = new AbortController()
-    const started = performance.now()
-    let timer: ReturnType<typeof setTimeout>
-    let cooldown: ReturnType<typeof setTimeout>
-    let limited = false
-    let midnight: ReturnType<typeof setTimeout>
-    const update = () => {
-      if (!document.hidden && !limited) refresh((i) => i + 1)
-    }
-    document.addEventListener("visibilitychange", update)
-    window.addEventListener("pageshow", update)
-    const debounce = setTimeout(
-      () =>
-        void fetch("/api/admin/club/analytics?" + query, {
-          headers: { "X-ClickMenu-Report": "1" },
-          signal: AbortSignal.any([c.signal, AbortSignal.timeout(18000)]),
-          cache: "no-store",
-        })
-          .then(async (r) => {
-            if (c.signal.aborted) return
-            if (r.status === 401) return expire(true)
-            if (r.status === 429) {
-              const retry = Math.max(1, Number(r.headers.get("Retry-After")) || 1)
-              limited = true
-              cool(version)
-              receive({ query, version, retry })
-              cooldown = setTimeout(() => cool(undefined), retry * 1000)
-              return
-            }
-            if (!r.ok) throw Error()
-            const { data, expiresAt }: { data: Report; expiresAt: number } = await r.json()
-            if (c.signal.aborted) return
-            const left = expiresAt - Date.now()
-            if (left <= 0) return expire(true)
-            receive({ query, version, report: data })
-            timer = setTimeout(() => expire(true), Math.min(2147483647, left))
-            midnight = setTimeout(
-              update,
-              Math.max(1000, data.midnight - data.at - (performance.now() - started) + 250)
-            )
-          })
-          .catch(() => {
-            if (!c.signal.aborted) receive({ query, version })
-          }),
-      150
-    )
-    return () => {
-      clearTimeout(debounce)
-      clearTimeout(cooldown)
-      c.abort()
-      clearTimeout(timer)
-      clearTimeout(midnight)
-      document.removeEventListener("visibilitychange", update)
-      window.removeEventListener("pageshow", update)
-    }
-  }, [expire, query, version])
   return (
     <div className={s.report}>
       <div className={s.controls}>
@@ -241,8 +173,8 @@ export default function Overview({ language, expire, open }: Props) {
           </>
         )}
         <Button
-          disabled={invalid || cooling || !ready}
-          onClick={() => apply(custom ? "period=custom&from=" + from + "&to=" + to : query)}
+          disabled={invalid || cooling}
+          onClick={() => pending ? apply("period=custom&from=" + from + "&to=" + to) : reports.refresh(query)}
         >
           {!pending && <RefreshCw size={16} aria-hidden />}
           {t(pending ? "apply" : "retry")}
@@ -254,22 +186,21 @@ export default function Overview({ language, expire, open }: Props) {
         </p>
       )}
       {pending && !invalid && <p role="status">{t("pendingDates")}</p>}
-      {!ready ? (
-        <div role="status">
-          {t("loading")}
-          <div aria-hidden className={s.skeleton} />
-        </div>
-      ) : !data ? (
+      {snapshot?.failed && !pending && (
         <p role="alert">
-          {response.retry ? (
-            <>
-              {t("limited")} <bdi>{response.retry} s</bdi>
-            </>
-          ) : (
-            t("error")
-          )}
+          {data && t("outdated")}{" "}
+          {snapshot.retry ? (
+            <>{t("limited")} <bdi>{snapshot.retry} s</bdi></>
+          ) : !data && t("error")}
         </p>
-      ) : (
+      )}
+      <div className={s.feedback}>
+      {data && snapshot?.pending && !pending && (
+        <span role="status" className={s.refreshing}>{t("refreshing")}</span>
+      )}
+      </div>
+      <div aria-busy={!!snapshot?.pending && !pending}>
+      {pending ? null : data ? (
         <Results
           open={open}
           key={query}
@@ -278,10 +209,21 @@ export default function Overview({ language, expire, open }: Props) {
           page={page}
           change={(n) => apply(query.split("&page=")[0] + "&page=" + n)}
         />
+      ) : !snapshot?.failed && (
+        <div role="status">
+          {t("loading")}
+          <div aria-hidden className={s.head}>
+            {metricPlaceholders}
+          </div>
+          <div aria-hidden className={s.skeleton} />
+        </div>
       )}
+      </div>
     </div>
   )
 }
+
+const metricPlaceholders = [0, 1, 2, 3].map((key) => <div key={key} className={s.placeholder} />)
 
 function Results({
   open,
@@ -383,7 +325,7 @@ function Results({
     )
   }
   return (
-    <section data-report="" aria-live="polite">
+    <section data-report="">
       <div className={s.meta}>
         <bdi>
           {span(d.from, d.to)} · {d.zone}

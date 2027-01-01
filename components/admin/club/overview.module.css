@@ -13,8 +13,9 @@
   gap: 0.65rem;
   align-items: end;
 }
-.controls {
-  margin: 0 0 1rem;
+.feedback {
+  min-height: 1rem;
+  line-height: 1rem;
 }
 .controls label {
   flex: 0 1 12rem;
@@ -176,8 +177,21 @@
   gap: 0.4rem;
 }
 
+.placeholder {
+  min-height: 9rem;
+}
+.refreshing {
+  display: block;
+  color: var(--admin-muted);
+  font-size: .8125rem;
+  animation: reveal 0s .25s backwards;
+}
+@keyframes reveal {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
 .skeleton {
-  height: 10rem;
+  height: 20rem;
   border-radius: 0.875rem;
   margin-block: 1rem;
   background: var(--admin-skeleton);

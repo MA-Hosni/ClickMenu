@@ -1,5 +1,7 @@
 "use client";
 
+import { sessionChanged } from "@/features/admin/auth/session-change";
+
 import { Button } from "@/components/ui/button";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -98,7 +100,10 @@ export default function DineInOrdersPanel() {
     try {
       const response = await fetch("/api/admin/dine-in/orders/summary", { cache: "no-store", signal: AbortSignal.timeout(8000) });
       if (!response.ok) {
-        if (requestId === summaryRequest.current) setSummaryError(true);
+        if (requestId === summaryRequest.current) {
+          if (response.status === 401) sessionChanged();
+          setSummaryError(true);
+        }
         const delay = Number(response.headers.get("Retry-After")) * 1000 || 5000;
         summaryRetryAt.current = Date.now() + delay;
         return delay;

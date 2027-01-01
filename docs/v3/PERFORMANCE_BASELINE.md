@@ -188,3 +188,44 @@ An isolated Next build --profile wrapped ClubAdmin and Results with React Profil
 One ClubAdmin mount, 81 updates, median update 0.3 ms, maximum 5.2. Overview entered 11 times and exited ten times. Results mounted 15 times and exited 14 times. Median Results mount 2.6, maximum 4.9. The final subtree was still mounted at sampling. No basis for blaming React CPU for a 175 ms gap. The measured replacement and 150 ms scheduling delay are more significant.
 
 Separate ordinary production run, 50 directory/Overview round trips, two 61-second budget pauses. CDP forced collection at checkpoints. Heap bytes 5,976,800 → 7,961,656 → 8,093,532 → 8,196,992 → 8,323,252 → 8,393,480. Nodes 1898 → 1902 and listeners 376 → 389 by cycle ten, then both stable. Cumulative layout count 430, task duration 2.60 seconds by cycle 50. Further retained-object analysis is needed. These measurements do not establish a memory leak.
+
+## PERF-01B1 results
+
+Start at 95295e6337bed6940967f26ca41a76f3f7372abc after #118. Same Windows host, local production Next builds, Chrome desktop, HTTPS fixture and disposable PostgreSQL 17. No video for timing batches. Some runs overlapped other isolated local checks. These are local interaction measurements, without a hosted latency claim.
+
+| Observation | Main | B1 | n per build |
+|---|---:|---:|---:|
+| Fresh return median / p95, ms | 189.0 / 194.9 | 14.1 / 21.6 | 100 |
+| Median old DOM removal / new DOM ready, ms | 1.30 / 176.95 | 4.15 / 4.15 | 100 |
+| Median gap, ms | 175.7 | 0 | 100 |
+| Analytics requests / database calls on returns | 100 / 1700 | 0 / 0 | 100 |
+| Same totals including setup and period choices | 125 / 2125 | 20 / 340 | 5 batches |
+| Cold document to report check, ms | 469.3 | 269.35 | 8 |
+| Unvisited date choice, ms | 194.0 | 45.5 | 24 |
+| Revisited date choice median / p75, ms | 193.4 / 194.6 | 10.95 / 11.2 | 32 |
+| Campaign page return, ms | 196.85 | 13.75 | 8 |
+
+Five unchanged PERF-01A batches of 20 returns, each with one initial month, Today, Yesterday, Week, Month then directory cycles including profile and reopen. Each batch now has four misses and 21 hits. 92.5% shorter median, 13.4 times as fast. No observed DOM gap on any B1 return. The first removal happens slightly later because the new content is ready in the same observer turn. The harness measures control event to visible target plus two animation frames. It cannot prove physical display latency. Each completed analytics request still incurs 17 instrumented calls. Other Club requests stayed at 120, session checks were 45 vs 41 over the full batches. No credit taken for timing-dependent differences elsewhere.
+
+Eight separate runs per version used the same secondary navigation order and controlled delays. On main a disposable copy of the journey expected the old skeleton and request behavior. No application instrumentation in ordinary timing builds beyond the corrected server probe. The cold proxy includes Playwright readiness checks. Delays are injected before forwarding the request, with the browser age advanced 31 seconds per case. The two columns for each build separate visible frame time from runner time through response and readiness.
+
+| Added delay, ms | Main visible / complete | B1 visible / complete | n each |
+|---|---:|---:|---:|
+| 100 | 303 / 340 | 17 / 175 | 8 |
+| 300 | 505 / 538 | 17 / 379 | 8 |
+| 1000 | 1209 / 1241 | 18 / 1085 | 8 |
+| 3000 | 3205 / 3288 | 16 / 3070 | 8 |
+
+All 32 stale B1 returns kept content, max 27 ms to display, with one request each. Six simultaneous refresh events produced one request per run. The same report node survived 503 and keyboard recovery. A separate filmed run with a 1500 ms delay on a fresh return took 1704.7 vs 20.1 ms. Rapid cached week → month → today took 214 vs 48 ms in runner time. Explicit refresh with 1000 ms delay took 1212 vs 1052 ms and only B1 retained the report halfway through. These last three are single demonstrations.
+
+### Rendering and retention
+
+Temporary React Profiler around ClubAdmin with mount effects on Overview and Results in separate production profiling builds, one ten-cycle run each. Commits 82 → 75, summed actual duration 81.3 → 103.6 ms. No demonstrated CPU saving. Both versions mounted Overview 11 times and Results 15 times including period changes. B1 removes the wait on return without retaining hidden sections. Median cumulative non-input layout shift through the extended navigation segment fell from 0.177 to 0.045. No long tasks observed there.
+
+After forced collection, median B1 heap at 0/10/20 cycles was 5.98/8.20/8.33 MB against 5.98/7.96/8.09 MB. This includes application and browser work. B1 DOM nodes held at 1904 and listeners at 395 from 10 to 20, against 1902 and 389. The new listeners and retained records have a cost. A deterministic pinned reader plus 300 additional keys retained 12, evicted 289 and dropped to zero at expiry. A separate 100-cycle subscription test checks a stable owner plus one transient reader, then zero callback activity after teardown. These checks do not establish long-session heap stability.
+
+Reproduce with `npm run perf:baseline -- --probe --iterations=1 --cycles=20` five times on each clean production build. B1 adds `npm run perf:baseline -- --probe --overview --video --engines` and a separate `npm run perf:baseline -- --probe --overview --boundaries`. Drop video and engines for secondary timing. Use the [lifecycle guide](PERF-01B1.md) for the owner walkthrough.
+
+## PERF-01B1 Stage 3
+
+The [three-way comparison](PERF-01B1-STAGE3.md) starts at 974f5fc. Its control includes the corrected rollover behavior. The pre-B1 comparison above concerns a different navigation boundary. The synthetic multi-route fixture omits campaign rows on all three builds. The secondary date and pagination suite seeds nine campaigns.

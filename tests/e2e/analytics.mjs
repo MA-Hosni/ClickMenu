@@ -332,8 +332,7 @@ export async function explore({ browser, staff, pool, base, id }) {
   await expect(report).toBeVisible()
   p.off("request", count)
   assert.equal(reads, 1)
-  // Queue a refresh just before a pending request delivers its 429. React
-  // cleans up the old effect (including its timer) after both updates.
+  // A restore signal racing a 429 must not bypass the coordinated cooldown.
   await p.evaluate(() => {
     const original = window.fetch
     window.fetch = async (...args) => {
@@ -343,6 +342,11 @@ export async function explore({ browser, staff, pool, base, id }) {
       return new Response(null, { status: 429, headers: { "Retry-After": "1" } })
     }
   })
+  await p.getByRole("button", { name: "Refresh", exact: true }).click()
+  await expect(p.getByText(/Report busy/)).toBeVisible()
+  await expect(report).toBeVisible()
+  await expect(filter).toBeDisabled()
+  await expect(filter).toBeEnabled()
   const replaced = p.waitForResponse((r) => r.url().includes("/analytics?") && r.ok())
   await p.getByRole("button", { name: "Refresh", exact: true }).click()
   await replaced

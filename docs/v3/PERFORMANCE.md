@@ -120,3 +120,11 @@ Paths below omit /api. Full route contracts live in [API reference](../API_REFER
 | Service | GET health/live, health/db, maintenance/communications | operational checks and protected maintenance. Keep out of browser caches |
 
 The product uses a persistent admin layout. Switching routes changes children, and switching Club sections changes local conditional trees even without a route request. The menu and categories share implementation, not necessarily component instance lifetime. History retains data in the hook but Summary.tsx:89 may still take a loading branch. Repeated fetches, remounts and visible gaps require separate evidence.
+
+## PERF-01B1 | Overview delivery
+
+[Measured results](PERFORMANCE_BASELINE.md#perf-01b1-results) distinguish useful frames from network completion. [Ownership and manual acceptance](PERF-01B1.md) cover the first production consumer. Earlier investigation remains historical.
+
+## PERF-01B1 Stage 3
+
+Use the [Stage 3 protocol](PERF-01B1-STAGE3.md) to separate sidebar routing, matching report restoration and authoritative completion. Retain the initial load and count analytics and unrelated calls separately. Performance figures remain local.
