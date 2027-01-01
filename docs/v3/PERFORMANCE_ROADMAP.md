@@ -56,7 +56,31 @@ Both libraries add client code and provider integration. Quantify incremental ro
 
 ## C. Checkout and PostgreSQL
 
-Compare query spans at equal fixture size and simulated delay. Test consolidation of independent reads only after proving lock order, isolation and error precedence. Examine grouping dependent evidence inserts into one SQL statement with explicit ordering and returned-row assertions. Preserve server validation, rate-limit charging, ownership, frozen prices, membership and reward protection, idempotency, recovery, all financial evidence, outbox durability and commit before success. Avoid parallel commands on one transactional connection. Measure SQL plans before proposing indexes. Compare cold and reused connections separately. Local pg and Neon have different transports. db/index.ts and db/transaction.ts own distinct pools. The transaction pool has local max 5 versus Neon max 2. Additional serverless instances multiply possible connections. Do not assume more clients improve throughput.
+Compare query spans at equal fixture size and simulated delay. Test consolidation of independent reads only after proving lock order, isolation and error precedence. Examine grouping dependent evidence inserts into one SQL statement with explicit ordering and returned-row assertions. Preserve server validation, rate-limit charging, ownership, frozen prices, membership and reward protection, idempotency, recovery, all financial evidence, outbox durability and commit before success. Avoid parallel commands on one transactional connection. Measure SQL plans before proposing indexes. Compare cold and reused connections separately.
+
+### Database transport by runtime
+
+~~~mermaid
+flowchart LR
+  R[One Node runtime] --> D{DATABASE_DRIVER}
+  D -->|postgres| P[DATABASE_URL]
+  D -->|neon or unset| N[DATABASE_URL_POOLED]
+  P --> L[Ordinary pg pool max 5]
+  P --> T[Transaction pg pool max 5]
+  L --> DB[(PostgreSQL)]
+  T --> DB
+  N --> H[Ordinary Neon HTTP requests]
+  N --> W[Neon transaction Pool max 2 via WebSocket]
+  H --> E[Provider endpoint]
+  W --> E
+  E --> B[(Provider backend)]
+~~~
+
+[Driver selection](../../db/driver-config.ts) rejects a pooled URL in postgres mode. Only that mode uses two distinct pg pools for these paths. [Ordinary access](../../db/index.ts) and [transactions](../../db/transaction.ts) each reuse their own runtime-global pool, with a 5 s connection timeout, 10 s idle timeout and exit allowed on idle. Explicit close clears the holder. The transaction runner is reset on close.
+
+In default Neon mode the [ordinary Drizzle adapter](../../db/database-clients.ts) uses neon() over HTTP. There is no ordinary application PostgreSQL pool checkout. The dedicated Neon transaction pool is created lazily with max 2, 5 s idle timeout, 300 s maximum lifetime and exit allowed on idle. A transaction checks out a client for BEGIN, work, COMMIT or rollback and release. Separate serverless instances can create separate pools. Provider-side pooling, backend limits and actual connection counts cannot be inferred from these settings.
+
+For C measure ordinary HTTP request latency separately from transaction checkout and sequential command latency. A driver call can include queueing and protocol work. Its count cannot establish physical round trips or SQL executor cost. Injected local pg delay tests sensitivity only. It does not model Neon HTTP, WebSocket setup, TLS, connection establishment, serverless startup or provider pooling. Measure before changing limits.
 
 On the browser keep the table lock, pending-operation persistence and receipt validation. Measure cart handoff and quantity reconciliation before moving work. Only presentation-independent work such as optional telemetry could follow authoritative success. Prove exact replay after dropped acknowledgements, two-tab ownership, stale catalog refusal, successor isolation, reward reservation and zero tender before timing comparisons.
 
