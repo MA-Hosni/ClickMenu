@@ -55,7 +55,25 @@ test("Rate limiting prevents duplicate reads even with explicit refresh", async 
     return { ok: false, retry: 30 }
   }
   await read.get("a", load)
+  read.invalidate()
   await read.get("a", load, true)
   assert.equal(calls, 1)
+  read.clear()
+})
+
+test("An empty slot rejects a late completion even when transport ignores abort", async () => {
+  const read = createRead(15000)
+  const old = Promise.withResolvers()
+  const fresh = Promise.withResolvers()
+  const first = read.get("session", () => old.promise)
+  assert.equal(read.peek("session"), undefined)
+  read.invalidate()
+  const next = read.get("session", () => fresh.promise)
+  old.resolve({ ok: true, data: "before" })
+  assert.equal(await first, undefined)
+  assert.equal(read.get("session", assert.fail), next)
+  fresh.resolve({ ok: true, data: "after" })
+  await next
+  assert.equal(read.peek("session").data, "after")
   read.clear()
 })

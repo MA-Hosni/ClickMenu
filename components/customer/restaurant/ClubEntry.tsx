@@ -17,6 +17,16 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
   const reads=useMemberReads()
   const [signedIn, setSignedIn] = useState(false)
   useEffect(() => {
+    // Mark a real Menu destination for a later multi-entry Back or Forward
+    // when the Navigation API is unavailable. Preserve the router state.
+    if (!("navigation" in window && window.navigation) &&
+        !Number.isSafeInteger(history.state?.memberPosition)) {
+      history.replaceState(
+        { ...history.state, memberPosition: history.length - 1 },
+        "",
+        location.href
+      )
+    }
     // Retain only the status, never display or persist the profile here.
     let version = 0
     let alarm: number | undefined
@@ -93,7 +103,7 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
     }
     if (channel) channel.onmessage = ({ data }) => {
       if (typeof data?.profile === "string") {
-        reads.invalidateProfile(data.profile)
+        reads.invalidateProfile(data.profile, data.revision)
         return
       }
       reads.clear()
@@ -102,6 +112,7 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
         hide()
       } else if (data === "refresh") void refresh()
     }
+    reads.profileChanged.add(refresh)
     window.addEventListener("storage", storage)
     window.addEventListener("pagehide", hide)
     window.addEventListener("pageshow", resume)
@@ -111,6 +122,7 @@ export function ClubEntry({ language, table }: { language: Language; table: bool
       pause()
       clearTimeout(alarm)
       channel?.close()
+      reads.profileChanged.delete(refresh)
       window.removeEventListener("storage", storage)
       window.removeEventListener("pagehide", hide)
       window.removeEventListener("pageshow", resume)

@@ -26,6 +26,11 @@ function createMemberReads() {
   const identity = createRead<ClubResponses["session"]>(15000)
   const history = createRead<Account>(30000)
   const wallet = createRead<Award[]>(10000)
+  // A public generation tag identifies the last verified reader even after
+  // hiding drops its data. It never authorizes a request or supplies a view.
+  let owner: string | undefined
+  let latestRevision = 0
+  let pendingChanges: Map<string, number> | undefined
   const clear = () => {
     identity.clear()
     history.clear()
@@ -36,10 +41,30 @@ function createMemberReads() {
     identity.get(
       "session",
       async (signal, started) => {
-        const response = await request("session", undefined, signal)
+        // An initial read can have no known owner yet. If its own generation
+        // changed while in flight, re-read inside the same shared promise.
+        const changes = new Map<string, number>()
+        pendingChanges = changes
+        let response = await request("session", undefined, signal)
+        let changed: string | undefined
+        let revision = 0
+        while (
+          !signal.aborted &&
+          response.ok &&
+          response.data.member &&
+          changes.has(response.data.generation)
+        ) {
+          changed = response.data.generation
+          revision = changes.get(response.data.generation)!
+          changes.clear()
+          response = await request("session", undefined, signal)
+        }
+        if (pendingChanges === changes) pendingChanges = undefined
         if (signal.aborted || !response.ok) return response
         const data = response.data
         if (!data.member) {
+          owner = undefined
+          latestRevision = 0
           history.clear()
           wallet.clear()
           return { ...response, until: started + 15000 }
@@ -49,8 +74,9 @@ function createMemberReads() {
           wallet.clear()
           return { ok: false, status: 401 }
         }
-        const previous = identity.peek("session")?.data
-        if (previous?.member && previous.generation !== data.generation) {
+        if (owner !== data.generation) {
+          owner = data.generation
+          latestRevision = changed === owner ? revision : 0
           history.clear()
           wallet.clear()
         }
@@ -62,11 +88,26 @@ function createMemberReads() {
       force
     )
   const profileChanged = new Set<(generation: string) => void>()
-  function invalidateProfile(generation: string) {
-    const current = identity.peek("session")?.data
-    if (!current?.member || current.generation !== generation) return
-    identity.clear()
-    history.clear()
+  function invalidateProfile(generation: string, revision: number) {
+    if (
+      !/^[\w-]{43}$/.test(generation) ||
+      !Number.isSafeInteger(revision) ||
+      revision < 1
+    )
+      return
+    if (generation !== owner) {
+      // Only the session response can identify a previously unknown reader.
+      pendingChanges?.set(
+        generation,
+        Math.max(revision, pendingChanges.get(generation) ?? 0)
+      )
+      return
+    }
+    if (revision <= latestRevision) return
+    latestRevision = revision
+    identity.invalidate()
+    // Purchases do not render contact data. Editing always forces a read
+    // and checks its revision in case it shared a pending purchases call.
     profileChanged.forEach((notify) => notify(generation))
   }
   async function saveProfile(
@@ -88,10 +129,13 @@ function createMemberReads() {
         result = check
     }
     if (result.ok) {
-      invalidateProfile(change.generation)
+      invalidateProfile(change.generation, result.data.revision)
       try {
         const channel = new BroadcastChannel("cm-club")
-        channel.postMessage({ profile: change.generation })
+        channel.postMessage({
+          profile: change.generation,
+          revision: result.data.revision,
+        })
         channel.close()
       } catch {
         /* Visibility restoration also checks the session. */
@@ -101,6 +145,14 @@ function createMemberReads() {
   }
   return {
     identity,
+    forget() {
+      owner = undefined
+      latestRevision = 0
+      clear()
+    },
+    staleContact(generation: string, revision: number) {
+      return owner === generation && revision < latestRevision
+    },
     history,
     wallet,
     session,

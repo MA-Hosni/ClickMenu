@@ -29,14 +29,17 @@ export function createRead<T>(fresh: number, now = Date.now) {
   let pending: Promise<Result<T> | undefined> | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let retryAt = 0
-  function clear() {
+  function invalidate() {
     controller?.abort()
     controller = undefined
     pending = undefined
-    key = undefined
     saved = undefined
-    retryAt = 0
     clearTimeout(timer)
+  }
+  function clear() {
+    invalidate()
+    key = undefined
+    retryAt = 0
   }
   function peek(id: string) {
     if (id === key && saved && now() < saved.until!) return saved
@@ -89,5 +92,5 @@ export function createRead<T>(fresh: number, now = Date.now) {
       })
     return pending
   }
-  return { get, peek, clear }
+  return { get, peek, clear, invalidate }
 }

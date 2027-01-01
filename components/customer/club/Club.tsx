@@ -265,7 +265,7 @@ export default function Club({
   }, [])
   const conceal = useCallback(() => {
     invalidate()
-    reads.clear()
+    reads.forget()
     retryTarget.current = null
     setSession(undefined)
     setFailure("uncertain")
@@ -376,7 +376,7 @@ export default function Club({
       setMode(location.hash === "#join" ? "register" : location.hash === "#login" ? "login" : null)
     }
     function profileChanged(generation: string) {
-      if (expected.current !== generation || document.hidden || pending.current.has(generation)) return
+      if ((expected.current && expected.current !== generation) || document.hidden || pending.current.has(generation)) return
       void refresh()
     }
     reads.profileChanged.add(profileChanged)
@@ -392,7 +392,7 @@ export default function Club({
       channel.current = new BroadcastChannel("cm-club")
       channel.current.onmessage = ({ data }) => {
         if (data === "refresh") sync()
-        else if (typeof data?.profile === "string") reads.invalidateProfile(data.profile)
+        else if (typeof data?.profile === "string") reads.invalidateProfile(data.profile, data.revision)
         else if (typeof data?.logout === "string" && generationPattern.test(data.logout)) {
           pending.current.set(data.logout, data.expiresAt || Infinity)
           conceal()
