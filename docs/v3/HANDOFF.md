@@ -1,3 +1,9 @@
+## PERF-01B2A | Stage 1 customer directory
+
+[Decision, measurements and acceptance](PERF-01B2A.md) follow merged #120 and #121 at 3999d8f. Runtime fec6157 restores up to four authenticated pages, with 15-second freshness and 60-second maximum retention. Across 110 matched returns median time fell from 30.65 to 8.85 ms and matching POSTs from 110 to zero. Correction timing varied in automation. The follow-up frame median was stable. See the evidence limits before interpreting the results.
+
+Local checkout 553/553 and workflows 93/93 at 5c5b943. Isolated browser probes through 55a8267 and 831/831 units. Offline review archive on the owner's Desktop. Linux interactive CLI and physical-device acceptance remain open. Publish perf/01b2a-admin-customer-directory as a draft, inspect GitHub once and stop. Only on explicit Stage 2 continuation verify the matching head, Actions jobs, Vercel outcome and reviewer findings, then address owner acceptance. No merge or PERF-01B2B/C.
+
 ## UX-04 Stage 4 | Draft #120
 
 [Corrective record](UX-04.md#ux-04-stage-4) follows f493b43. Runtime 03ba1b3 owns Club messages across Tracking and retains history state on Forget. Regression tests through 209ded4. Local gates include 836 units, uninterrupted 553 checkout cases and 93 workflows. The Stage 4 archive is on the owner’s Desktop. Stop after one immediate GitHub snapshot. On explicit continuation check the matching draft head, completed Actions, Vercel and reviewer findings before owner acceptance. Physical-device testing remains open. No merge or PERF-01B2A.

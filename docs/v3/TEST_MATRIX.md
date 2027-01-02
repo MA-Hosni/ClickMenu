@@ -1,5 +1,9 @@
 # Acceptance and regression matrix
 
+## PERF-01B2A | Persistent customer directory
+
+Follow the [production comparison](PERF-01B2A.md#reproduction). Run the [directory](../../tests/analytics/directory.test.mjs) and [coordinator](../../tests/analytics/club-reads.test.mjs) tests for projection, identity, A → B → A, denial, late results, mutation, cooldown, absolute expiry, inactive cleanup and midnight. Keep the Overview suite intact. Run Club administration for profile editing, native and fallback traversal, keyboard return, dirty state, gift replay and recovery. Use the production review on Chrome, Firefox and WebKit for filters, sort, cursor return, slow and failed refresh, correction, gift, language changes and cross-tab logout. The separate memory probe must reuse the last four pages, read the fifth again and clear rows over persisted transitions. Compare real visible rows, request and database counts, independently of timing objectives.
+
 ## UX-04 Stage 4
 
 See the [cross-route and Forget record](UX-04.md#ux-04-stage-4). The automatic member visit exercises the completed and pending read paths with real peer writes and sign-out without storage. Check the exact Tracking entry, query, state keys, position, proof removal, two cancellations, confirmed departure and clean Forward in default and controlled fallback paths. Keep the six previous corrective gates, complete checkout and three-engine workflows.

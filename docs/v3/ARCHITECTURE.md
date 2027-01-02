@@ -276,7 +276,7 @@ The [staff report](REPORTING.md) reads commercial facts in one PostgreSQL statem
 
 The Club POST read runs both staff authorization checks inside one READ COMMITTED transaction. After BEGIN, readClub authorizes staff before protected queries. It checks again after the queries and takes expiresAt from that second check. The transaction helper commits after the callback returns. Only then does the route serialize the private, no-store response. There is no post-commit authorization check. Shared credential and session row locks order conflicting writes until transaction completion. Expiration or revocation can still occur between the final check and display. The directory returns at most 20 identities and a scoped continuation. Its toolbar stays mounted across reads with empty rows while the request is pending. Typing edits the workspace draft without sending a request. Submission applies the trimmed search. Sorting, filters, paging and retry reuse the applied query without replacing an unsent draft. Reselecting Customers from the directory explicitly clears both. Returning from a profile restores the applied query. The workspace aborts the previous read synchronously and checks ownership after decoding. A session failure removes the protected view.
 
-Browser history contains public sections and a position. The mounted workspace maps positions to profile queries in memory and retains the last directory query, previous cursors, focus target and scroll offset. Back and Forward re-read the selected record. Reload starts at the public section. Staff commands retain the existing dirty check, revision preconditions, confirmation, receipt and exact-key replay. Pending or uncertain writes block traversal. Birthday correction, override, gift and replacement stay in their existing mutation paths.
+Browser history contains public sections and a position. The mounted workspace maps positions to profile queries in memory and owns the profile return focus target and scroll offset. The authenticated directory owner retains bounded submitted navigation. Back and Forward re-read the selected profile. Reload starts at the public section. Staff commands retain the existing dirty check, revision preconditions, confirmation, receipt and exact-key replay. Pending or uncertain writes block traversal. Birthday correction, override, gift and replacement stay in their existing mutation paths.
 
 ## UX-03C2 | Birthdays and manual gifts
 
@@ -311,6 +311,10 @@ For a repeated skip to the current target, focus and scroll directly. Firefox ca
 ## PERF-01B1 Stage 3
 
 [Persistent Overview ownership](PERF-01B1-STAGE3.md) belongs to AdminReadBoundary in the authenticated branch of AdminPageContent. Club consumes its handle. Overview subscribes to the committed key and unsubscribes on exit. Sidebar navigation retains eligible snapshots. Hiding the document purges them. Sign-out, session replacement, confirmed expiry or boundary disposal terminates ownership. AdminProvider continues to own session and catalog editing. The isolated Query v5 pilot added no shipped dependency. This decision applies only to reporting.
+
+## PERF-01B2A | Directory
+
+[Customer directory policy](PERF-01B2A.md) uses another instance of the coordinator inside AdminReadBoundary. It owns four projected pages, fresh for 15 seconds and eligible for at most 60 seconds, with earlier session and restaurant-day deadlines. A new predicate selects a different POST body. Only the committed key has a view subscription. Draft search text, private profile reads and commercial writes remain separate. Hiding the document clears private reads and restoration data. Relevant staff acknowledgements purge directory pages and cursor ancestry.
 
 ## UX-04 | Customer membership
 
