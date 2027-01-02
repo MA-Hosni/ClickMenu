@@ -275,3 +275,43 @@ Unforced page heap in MB was 21.12 → 19.18 and 24.62 → 19.72 on Stage 1, 21.
 Gzip bytes using the Stage 1 entry-chunk union remained 244002 for Menu and QR checkout, 205865 for customer Club, and 182092 for Tracking. Administration increased by 67 shared bytes. Club Customers and Overview total 345985 (+160 vs Stage 1), Tables 271907 (+337), Menu 255612, Orders 257863 and History 252347. No dependency, lockfile, commercial logic, CI, realtime or customer runtime changes.
 
 The final three-engine checkout workflow command passed 93/93 in 9.7 minutes at the same application revision. For manual acceptance follow the original five steps, additionally opening Filters under throttling with a selected level. Verify Apply waits and the selected level survives. Use the corrective archive for the financial barriers. No live settlement or database reset is necessary.
+
+## Stage 3 corrective review
+
+Starting revision 86dc1cd on [draft #122](https://github.com/MA-Hosni/ClickMenu/pull/122). All six review items were Minor, Quick win. A and D concerned stability and availability. B, C, E and F concerned functional correctness. B and C also affect private staff data.
+
+| Finding | Reproduction on 86dc1cd | Correction |
+|---|---|---|
+| A | Reset was enabled while the linked bill read was held. | One operation number owns both phases. Only its own cleanup releases sending and busy. |
+| B | A same-name session notification stopped reads but left the old panel open. Reopening could never resume the stopped owner. | Offer the same explicit Reload as Club. Bootstrap a new layout through the server session check. |
+| C | A member lookup 401 left Cash on screen. | Render the expired state at the bill boundary. Remove the bill, member details and confirmation together. Ordinary lookup failures leave retry available. |
+| D | In an isolated probe the original wait never reached cleanup until the signal was manually released. | Register interception first, bound the wait and release gates on failure. Roll back or discard the connection. A separate connection proves NOWAIT access. |
+| E | Isolated dispatch selected the benchmark for an empty value. | Validate one known mode before creating the workspace. Corrective runs seed 350 members and skip the scaling loop. |
+| F | Injected errors escaped all four early returns in isolated dispatch. | Observe browser-context web errors before opening pages. Check before close and through completion, preserve primary failures and write corrective success only afterward. |
+
+### Ownership and privacy
+
+| Transition | Current owner and allowed presentation | Recovery |
+|---|---|---|
+| Lookup | Form request and reviewed bill must match. No exclusive sending guard. | Validation, missing member, timeout or network failure permits retry. |
+| Link and follow-up | One exclusive sender. Reset, payment and background reads wait. | On failure request fresh review. A late handler cannot unlock another operation. |
+| Background or reset | Only the current version updates the bill. Reset owns its own busy state. | Recheck bill changes before payment. |
+| Submission or dismissal | Submission owns sending through outcome. Dismissal retires panel updates only. | Preserve encrypted evidence until a matching outcome. No automatic replay. |
+| Denial or session change | Both private read owners stop. No bill controls. A matching in-flight close can still report generic completion without customer data. | Keep durable evidence across uncertainty. Ignore obsolete results after replacement. |
+| Failed sign-out, peer login or logout | Owner labels cannot distinguish sessions. Keep the stopped lifetime ineligible. | Explicit Reload respects unload guards and verifies the cookie. Valid sessions get fresh reads. Missing or unverifiable sessions return to sign-in. |
+
+The explicit action avoids automatic reload loops and preserves the catalog draft warning. A silent revocation still requires an authoritative signal. The session fixture exposes a second login form with one mocked anonymous bootstrap, then performs a real sign-in against disposable PostgreSQL. It also holds verification and covers sign-out aborted before processing and lost after processing.
+
+### Functional verification
+
+Runtime b4a3cab, runner fe34a40 and navigation synchronization cf4ae2b. Clean installs, dependency tree, unchanged lockfile, both audits, TypeScript, lint, 841/841 units, production build with private-map check, health, smoke and ingress passed. The three-engine workflow command passed 132/132. The first checkout run (563/566) exposed lost “Unable to verify” feedback on changed scope. A focused paid reproduction failed. Restoring that warning with the new reload instruction passed all three unchanged paid, zero and unpaid checks. A fresh uninterrupted checkout run then passed 566/566 in 20.2 minutes.
+
+WebKit initially clicked the outgoing document on reload. The scenario now waits for DOMContentLoaded. A separate WebKit filter timeout did not recur in isolation or the subsequent full set of ten focused WebKit scenarios. Chrome covered all 28 corrective scenarios and Firefox covered ten. Injecting an uncaught exception in a second page failed the shared guard on all three engines. Fresh contexts then passed. Missing history timed out under a real PostgreSQL row lock, followed by a successful independent NOWAIT query.
+
+PostgreSQL 17 tracking (34), transactions (5), dine-in (37) and catalog (10) passed. The isolated schema run used 354 CRM identities and omitted query-plan measurement. The separate campaign integration requires at least 10,000 recipients and rejected the compact fixture. The affected functional subset passed separately, including admin credentials, Club, membership races, reward compatibility, reset, exact replay, reversal and compensation. The original schema and campaign tests are unchanged. Linux interactive CLI unavailable on Windows.
+
+All eight [financial fixtures](#financial-and-verification-gates) reconciled again. The paid cursor case produced one command, receipt, payment, earning, stamp and points credit. Both locked zero-close paths produced one receipt and no payments or credits. All 16 visit and Club runs passed, including accounting, unpaid, Arabic commercial, native and fallback profile history, workspace and campaign analytics.
+
+### Acceptance boundary
+
+Both earlier Desktop ZIPs are preserved byte-for-byte. Their benchmark tables belong to the measured revisions. Under the [owner workflow](PERFORMANCE_ROADMAP.md#verification-policy-for-every-performance-milestone), expensive performance work is deferred until reviewer iterations finish and the owner authorizes final pre-merge acceptance. No new archive, deployment, physical device or hosted performance claim.

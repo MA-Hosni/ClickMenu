@@ -314,6 +314,8 @@ For a repeated skip to the current target, focus and scroll directly. Firefox ca
 
 ## PERF-01B2A | Directory
 
+[Stage 3](PERF-01B2A.md#stage-3-corrective-review) keeps a member link and its authoritative follow-up review under one operation number. Reset, submit and background reads cannot interrupt it. Only the matching owner releases the sending guard. When the layout expires, Tables replaces the bill, dialog and member lookup with an explicit Reload action. Reload goes through the existing session bootstrap and unload guards. An already dispatched, verified close may report generic completion without exposing a receipt identifier. No private snapshots cross generations.
+
 [Stage 2 corrections](PERF-01B2A.md#stage-2-corrective-review) separate session authority, read invalidation, bill presentation and encrypted recovery. Settlement access is bound to the authenticated layout instance. Review, association, reset, precheck, submission and history denial stop both private domains before any panel guard. A confirmed or uncertain close invalidates Overview and purges the directory. Independent confirmation after uncertainty repeats that step because another read can precede commit. A dismissed panel cannot update local state. A valid in-flight receipt may still settle the original attempt after an unrelated lookup denial. It cannot reactivate reads or cross a session replacement.
 
 The filter sheet owns the draft level until Apply. Committed predicates and unfinished search edits survive cursor invalidation. The directory detaches mounted paginated subscriptions synchronously before purging. React can then subscribe to the first page without racing a queued reload of the old cursor.

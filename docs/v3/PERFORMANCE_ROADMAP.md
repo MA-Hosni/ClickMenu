@@ -1,5 +1,11 @@
 # Performance experiments after PERF-01A
 
+## Verification policy for every performance milestone
+
+During implementation and reviewer corrections, run affected functional, financial, authorization and browser checks. Include deterministic assertions for request counts, expiry, cancellation, invalidation, bounds and session isolation. Publish to the existing draft, inspect remote status once and stop.
+
+Reserve timing comparisons, large synthetic cohorts, heap and bundle campaigns, sustained load, benchmark recordings and evidence dashboards for **final pre-merge acceptance**. Start only after reviewer iterations finish and the owner explicitly authorizes that stage. Keep earlier measurements attached to their original revisions. This policy governs the experiments below.
+
 These proposals require separate approval. Keep the requested B → C → D → E order. B can address a deterministic report wait without changing commercial logic. C should establish commit boundaries and latency sensitivity before D changes how staff learn about a commit. E must compare all three changes together.
 
 ## B. Keep the staff workspace useful

@@ -1,3 +1,9 @@
+## PERF-01B2A | Stage 3 on draft #122
+
+[Stage 3 evidence](PERF-01B2A.md#stage-3-corrective-review) follows 86dc1cd. Runtime b4a3cab keeps settlement operations exclusive and gives stopped sessions an explicit authenticated reload. Runner fe34a40 and cf4ae2b cover bounded cleanup, mode validation, page errors and document replacement. Fresh units 841/841, uninterrupted checkout 566/566 and cross-engine workflows 132/132. Compact PostgreSQL verification excludes the 10,000-person campaign suite. Both prior archives are unchanged.
+
+On explicit continuation check the matching draft head, Quality, PostgreSQL integration, Vercel decision and CodeRabbit. Resolve confirmed in-scope issues under the two-stage policy. For all performance milestones [reserve benchmarking](PERFORMANCE_ROADMAP.md#verification-policy-for-every-performance-milestone) until review iterations finish and the owner explicitly authorizes final pre-merge acceptance. No merge, automatic merge, PERF-01B2S or PERF-01B2B.
+
 ## PERF-01B2A | Stage 2 corrections on draft #122
 
 [Corrective evidence and settlement lifecycle](PERF-01B2A.md#stage-2-corrective-review) follow db13f6d. All five CodeRabbit issues reproduced. Runtime 6d752d5 separates authenticated data invalidation from payment acknowledgement and panel state, preserves membership drafts and retires mounted cursors. Tests through 832a622. The uninterrupted checkout run passed 553/553, workflows 93/93 and units 832/832. Matched warm median 7.70 ms, p95 11.70 ms and zero matching directory requests across 110 returns. Occasional long profile frames on both builds and the Linux CLI limitation remain documented.
