@@ -53,6 +53,7 @@ export async function corrective(p, pool, scenario, shot, base, password) {
 
 async function exercise(p, pool, scenario, shot, base, password, gateForRoute) {
   const button = (name) => p.getByRole("button", { name, exact: true }).first()
+  const reload = () => Promise.all([p.waitForEvent("domcontentloaded"), button("Reload").click()])
   const rows = p.locator("[data-customer]")
   const search = p.locator("[name=q]")
   const reads = []
@@ -127,7 +128,7 @@ async function exercise(p, pool, scenario, shot, base, password, gateForRoute) {
       )
       if (i) await submit(text)
       else await button("Customers").click()
-      await bounded(p, arrived.promise, "filter options")
+      await bounded(p, arrived.promise, "filter options " + locale)
 
       await p.locator("header select").first().selectOption(locale)
       const start = performance.now()
@@ -265,7 +266,7 @@ async function exercise(p, pool, scenario, shot, base, password, gateForRoute) {
     await expect(button("Reload")).toBeVisible()
     await expect(button("Card")).toHaveCount(0)
     await p.route("**/api/me", r => r.abort(), { times: 1 })
-    await button("Reload").click()
+    await reload()
     await expect(p.locator("input[type=password]")).toBeVisible()
     await expect(p.locator("[data-service-table]")).toHaveCount(0)
     await p.reload()
@@ -287,7 +288,7 @@ async function exercise(p, pool, scenario, shot, base, password, gateForRoute) {
     await p.keyboard.press("Escape")
     await toggle()
     await expect(bill).toHaveCount(0)
-    await button("Reload").click()
+    await reload()
     await toggle()
     await expect(bill).toBeVisible()
 
@@ -316,7 +317,7 @@ async function exercise(p, pool, scenario, shot, base, password, gateForRoute) {
       await verify.promise
       await r.continue()
     }, { times: 1 })
-    await button("Reload").click()
+    await reload()
     await bounded(p, requested.promise, "session verification")
     await expect(bill).toHaveCount(0)
     verify.resolve()
@@ -332,7 +333,7 @@ async function exercise(p, pool, scenario, shot, base, password, gateForRoute) {
     await expect(button("Reload")).toBeVisible()
     await expect(p.locator("[data-report]")).toHaveCount(0)
     await peer.close()
-    await button("Reload").click()
+    await reload()
     await expect(p.locator("input[type=password]")).toBeVisible()
     assert.equal(posts, 0)
     return { posts, recovered: true }
@@ -427,7 +428,7 @@ async function exercise(p, pool, scenario, shot, base, password, gateForRoute) {
           ),
           true
         )
-      await button("Reload").click()
+      await reload()
       await expect(p.locator("[name=brand]")).toBeVisible()
       await button("Customers").click()
       await expect(rows).toHaveCount(20)
