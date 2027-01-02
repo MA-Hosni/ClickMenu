@@ -3,6 +3,7 @@
 import { rewards } from "../../../features/storefront/i18n/rewards";
 import { useAdminReads } from "../layout/AdminReads";
 import { useSettlementAccess } from "./useSettlementAccess";
+import { onSessionChange } from "@/features/admin/auth/session-change";
 import { VisitMember } from "./VisitMember";
 import { visitMemberCopy } from "../../../features/admin/i18n/visit-member";
 import Link from "next/link";
@@ -264,7 +265,7 @@ export default function Settlement({
     setRetry(null);
     setReceipt(visit);
     setMessage(null);
-    void refresh();
+    if (directory.active()) void refresh();
   }
 
   async function send(attempt?: SettlementAttempt) {
@@ -277,6 +278,8 @@ export default function Settlement({
     setConfirmation(undefined);
     let record = retry;
     let dispatched = false;
+    let replaced = false;
+    const remove = onSessionChange(() => { replaced = true; });
     try {
       if (attempt) record = await vault.save(attempt);
       else {
@@ -297,7 +300,7 @@ export default function Settlement({
       // A remount may already have recovered this attempt. Never overwrite a
       // later record or substitute the table's current bill for the old one.
       if (version !== sequence.current) return;
-      if (vault.read() !== record) throw new Error();
+      if (replaced || vault.read() !== record) throw new Error();
       dispatched = true;
       const response = await request("/api/admin/settlement", {
         method: "POST",
@@ -311,11 +314,11 @@ export default function Settlement({
       });
       if (!response.ok && response.status !== 409) throw new Error();
       if (response.ok && (await response.json()).resourceId !== JSON.parse(frozen.body).visitId) throw new Error();
-      if (!directory.active()) return;
+      if (replaced) return;
       if (response.ok) reconcile();
       // A dismissed panel cannot display the outcome. Leave its exact attempt
       // for the next authorized panel to reconcile or retry with the same key.
-      if (version !== sequence.current) return;
+      if (version !== sequence.current || vault.read() !== record) return;
       vault.clear(record);
       setPrior(undefined);
       if (response.ok) {
@@ -329,11 +332,11 @@ export default function Settlement({
       // The shared read lifetime outlives a dismissed sheet. Only the
       // originating sheet may change local state or retire the saved attempt.
       if (dispatched) reconcile();
-      if (version !== sequence.current) return;
+      if (replaced || version !== sequence.current) return;
       const resolved = dispatched && record && attempt &&
         await verifiedZeroClose(attempt, tableId, undefined, request);
       if (resolved && vault.read() === record) reconcile();
-      if (version !== sequence.current) return;
+      if (replaced || version !== sequence.current) return;
       if (!directory.active()) {
         setPrior(undefined);
         setRetry(null);
@@ -350,6 +353,7 @@ export default function Settlement({
       setMessage(record ? "uncertain" : "failed");
       setRetry(record);
     } finally {
+      remove();
       sending.current = false;
       if (version === sequence.current) {
         setReview(undefined);

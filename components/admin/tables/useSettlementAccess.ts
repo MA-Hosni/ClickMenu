@@ -8,7 +8,10 @@ export function useSettlementAccess() {
   return useCallback(async (url: string, init: RequestInit, scope?: string) => {
     if (!directory.active()) throw Error("Settlement session ended")
     const response = await fetch(url, { ...init, redirect: "manual" })
-    if (!directory.active()) throw Error("Settlement session changed")
+    // A lookup denial ends private reads but cannot undo a payment already
+    // dispatched. Only its original sender may consume a matching receipt.
+    const receipt = url === "/api/admin/settlement" && init.method === "POST" && response.ok
+    if (!directory.active() && !receipt) throw Error("Settlement session changed")
     const changed = response.headers.get("X-Settlement-Scope")
     if (response.status === 401 || response.status === 403 || response.redirected ||
         response.type === "opaqueredirect" || (scope && changed && scope !== changed)) {
