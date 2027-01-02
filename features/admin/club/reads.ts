@@ -239,6 +239,7 @@ export function createClubReads<T>(
       schedule()
     },
     stop,
+    active: () => !stopped && Date.now() < session,
     size: () => entries.size,
     refresh: (key: string) => load(key, "manual"),
     recheck: () => listeners.forEach((_, key) => load(key)),
