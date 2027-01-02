@@ -227,10 +227,22 @@ async function exercise(p, pool, scenario, shot, base, password, gateForRoute) {
   await expect(rows.first()).toContainText("Boundary 21")
   await p.selectOption("[name=sort]", "spend")
   await expect(rows.first().locator("bdi")).toHaveText("Boundary 1")
+  const profileReads = []
   if (scenario === "cursor") {
+    p.on("request", request => {
+      if (!request.url().endsWith("/api/admin/club")) return
+      const body = request.postDataJSON()
+      if (body.action === "read" && body.member === "page9") profileReads.push(body.section)
+    })
     await button("Next").click()
     await expect(rows).toHaveCount(1)
     await expect(rows.first()).toContainText("Boundary 9")
+    await rows.first().click()
+    await expect(p.locator("[data-profile]")).toHaveText("Boundary 9")
+    await button("Visits").click()
+    await expect(p.getByText("No results",{exact:true})).toBeVisible()
+    await button("Back to customers").click()
+    await expect(rows).toHaveCount(1)
   }
   if (scenario === "overview" || scenario === "session" || scenario.startsWith("deny-")) {
     await button("Overview").click()
@@ -578,6 +590,13 @@ async function exercise(p, pool, scenario, shot, base, password, gateForRoute) {
   await expect(search).toHaveValue("unfinished")
   await shot("reconciled")
   const ms = performance.now() - start
+  if (scenario === "cursor") {
+    await rows.first().click()
+    await expect(p.locator("[data-profile]")).toHaveText("Boundary 9")
+    await button("Visits").click()
+    await expect(p.getByText("#"+id.slice(0,8),{exact:true})).toBeVisible()
+    assert.deepEqual(profileReads,["summary","visits","summary","visits"])
+  }
   if (zero) {
     await nav("tables")
     await toggle()
