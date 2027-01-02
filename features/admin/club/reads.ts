@@ -23,7 +23,8 @@ const empty = Object.freeze({})
 
 export function createClubReads<T>(
   read: (key: string, signal: AbortSignal) => Promise<Result<T>>,
-  expired: () => void
+  expired: () => void,
+  policy = { fresh: FRESH, retain: RETAIN, limit: LIMIT }
 ) {
   const entries = new Map<string, Entry<T>>()
   const listeners = new Map<string, Set<() => void>>()
@@ -111,7 +112,7 @@ export function createClubReads<T>(
   }
   function trim() {
     for (const [k, e] of entries) {
-      if (entries.size <= LIMIT) break
+      if (entries.size <= policy.limit) break
       if (!listeners.has(k)) {
         cancel(e)
         entries.delete(k)
@@ -183,8 +184,8 @@ export function createClubReads<T>(
         midnight = Math.min(midnight, result.rollover)
         clearTimeout(e.timeout)
         e.controller = undefined
-        e.fresh = received + FRESH
-        e.discard = received + RETAIN
+        e.fresh = received + policy.fresh
+        e.discard = received + policy.retain
         e.snapshot = { data: result.data }
         notify(key)
         schedule()
@@ -232,6 +233,11 @@ export function createClubReads<T>(
     get,
     subscribe,
     invalidate,
+    purge() {
+      clear()
+      invalidate()
+      schedule()
+    },
     stop,
     size: () => entries.size,
     refresh: (key: string) => load(key, "manual"),

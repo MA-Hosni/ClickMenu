@@ -8,7 +8,7 @@ const { reportQuery, readOverview } = createRequire(import.meta.url)(
 )
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 const noop = () => {}
-function setup(t) {
+function setup(t, policy) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1000 })
   const requests = []
   let expired = 0
@@ -23,7 +23,7 @@ function setup(t) {
       })
       return task.promise
     },
-    () => expired++
+    () => expired++, policy
   )
   t.after(() => store.stop())
   return { store, requests, expired: () => expired, advance: (ms) => t.mock.timers.tick(ms) }
@@ -570,4 +570,52 @@ test("midnight away from Club evicts the inactive day without a replacement unti
   s.subscribe("period=today", noop)
   assert.equal(r.length, 2)
   assert.equal(s.get("period=today").data, undefined)
+})
+
+test("directory discards at 60s without restarting a stale read, then purges on mutation", async t => {
+  const { store, requests, advance } = setup(t, { fresh: 15000, retain: 60000, limit: 4 })
+  const leave = store.subscribe("a", noop)
+  requests[0].ok("old")
+  await tick()
+  leave()
+  advance(14999)
+  store.subscribe("a", noop)
+  assert.equal(requests.length, 1)
+  advance(1)
+  store.recheck()
+  assert.equal(requests.length, 2)
+  requests[1].resolve({retry:1})
+  await tick()
+  advance(44999)
+  store.recheck()
+  assert.equal(store.get("a").data,"old")
+  advance(1)
+  assert.equal(store.get("a").data,undefined)
+  assert.equal(requests.length,3)
+  assert.equal(requests[2].signal.aborted,false)
+  store.purge()
+  requests[2].ok("late")
+  await tick()
+  assert.equal(requests.length,4)
+  assert.equal(store.get("a").data,undefined)
+  requests[3].ok("confirmed")
+  await tick()
+  assert.equal(store.get("a").data,"confirmed")
+})
+
+test("300 directory identities retain four pages and release inactive subscriptions",async t=>{
+  const {store, requests}=setup(t,{fresh:15000,retain:60000,limit:4})
+  for(let i=0;i<300;i++){
+    const leave=store.subscribe(String(i),noop)
+    requests.at(-1).ok(i)
+    await tick()
+    leave()
+    await tick()
+    assert.ok(store.size()<=4)
+  }
+  assert.equal(store.size(),4)
+  store.purge()
+  await tick()
+  assert.equal(requests.length,300)
+  assert.equal(store.size(),0)
 })
