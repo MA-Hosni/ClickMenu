@@ -154,3 +154,124 @@ Browser journeys passed for administration, Club, member workspace, profile corr
 The legacy workspace test reproduced the same timeout on the base and candidate. An invalid custom range intentionally hides Overview results, including the invitation. The test now proves this and selects the committed month before clicking the QR action. The navigation regression uses a controlled stale clock to preserve its one-read expectation. The fixture starts a new document after external insertion and before a decoded-response race so a legitimate cache hit cannot bypass the test.
 
 PERF-01B2B and PERF-01B2C remain open, including separate evaluation of profile, history and configuration ownership. Realtime changes, broader operational loading, hosted latency, physical device acceptance and deployment remain outside this change. Playwright simulated persisted transitions do not prove native back-forward cache admission on every platform. Local results do not establish production capacity.
+
+## Stage 2 corrective review
+
+Reviewed the open draft at `db13f6d023e7f1339b572633eac7da1b5ba33a02` against `3999d8f`. Both jobs of [run 53251528320](https://github.com/MA-Hosni/ClickMenu/actions/runs/53251528320) passed. The previous Vercel comment reported an ignored build. This section supersedes the affected lifecycle statements above and preserves the original observations.
+
+### Findings and reproduction
+
+All five Minor findings were confirmed against Stage 1 using isolated builds. The first two were inline quick wins. Three appeared only in the review body with a low-value classification.
+
+| Finding | Before | Corrected behavior |
+|---|---|---|
+| [A · Functional correctness](https://github.com/MA-Hosni/ClickMenu/pull/122#discussion_r5120821713) | The selector mounted against an empty list. When options arrived its uncontrolled value stayed on All. | Each opening initializes a controlled sheet draft. A disabled placeholder represents an unavailable selection. Apply, including implicit submit, waits for valid options. Known archived levels remain labeled and selectable. Deliberate clear and cancellation are independent. Other date, number, month and sort inputs do not rely on asynchronous options. |
+| [B · Security and privacy, CWE-613](https://github.com/MA-Hosni/ClickMenu/pull/122#discussion_r5120821716) | A rejected review allowed navigation into Club. Denials in other paths were local, swallowed by recovery or hidden behind sequence checks. | One settlement transport checks the captured layout lifetime and handles denial before component guards. Seven paths were exercised at both status codes. A delayed denial after dismissal also cancels a decoded background refresh. |
+| C · Data integrity and integration | Under a real visit row lock, both confirmation paths failed the second-read assertion. The retained page showed the pre-commit visit count. | Reconcile after independent verification in both paths. A zero closure changes visits even without payment. The commercial verifier retains all original identity, amount and outcome tests. |
+| D · Functional correctness | The active subscription sent its old cursor even after the owner cleared selection. The unit probe observed two calls instead of one before first-page subscription. | Detach the paginated subscriber before purge queues work. Reset only page, cursor and ancestry in the mounted query. Keep submitted predicates, sort and unsent text. A paid member moves from row 21 to row one with a single replacement request. |
+| E · Functional correctness | After dismissal and a lost committed response the next directory request never arrived. | Record dispatch separately from local sequence. Invalidate before the panel guard when a write may have committed. Suppress obsolete feedback and retain the encrypted attempt for authorized recovery. |
+
+The additional lookup and ownership-reset paths share the same access boundary. The settlement GET requires secure transport and staff authentication. POST also enforces same origin and checks a supplied settlement scope. A 401 indicates missing or invalid authority, including a mismatched POST scope. A 403 can be an origin or transport refusal. It blocks protected reuse conservatively, without asserting that a server session was revoked. Manual redirects, changed table scope and credential replacement are also fenced. A 409 bill conflict keeps the authenticated generation. No new broadcast payload or persistent data was introduced.
+
+The original Overview contract left settlements for later reconciliation. A separate Stage 1 probe verified a local paid close followed by a fresh Overview hit with no new analytics read. Local settlement reconciliation now invalidates reports through their existing stale mechanism. Remote changes still rely on existing freshness and session signals.
+
+The initial implementation at `483f68a` failed checkout case 100. The independent membership group reproduced 29/30 at the missing “Session closed” assertion. A late lookup denial ended private reads and also rejected an already-dispatched successful payment response. Revision `6d752d5d70277c8b79b664f04f8190aef0705e50` allows the matching receipt on the original mounted panel, guarded by the saved record and replacement signal. It does not resume private reads. The same membership suite then passed 30/30. No checkout assertions, timeouts or fixture counts changed.
+
+### Settlement lifecycle matrix
+
+The authenticated layout owns both read domains. The panel sequence controls only its own UI. The encrypted attempt belongs to one session and table. Only the matching record can be removed. A purge cancels pending directory work, drops cursors and reloads the active first page once or defers until return. Overview invalidation marks the existing report stale for reconciliation.
+
+| Transition | Possible close | Directory and Overview | Panel and financial evidence |
+|---|---|---|---|
+| Review, member lookup or link, ownership reset | No settlement | Keep both unless access is denied | Current panel only. Link or reset requires bill review. |
+| Precheck or submission pending | Earlier attempt possible | Keep until outcome | Save encrypted attempt before sending. Never automatically resubmit. |
+| Successful matching acknowledgement | Yes | Purge directory and invalidate reports | Current panel clears matching attempt. Dismissed panel leaves it for recovery. |
+| Lost acknowledgement or timeout after dispatch | Unknown | Purge and invalidate even after dismissal | Keep attempt. A current panel may independently check zero closure. |
+| Verified zero closure on read or during recovery | Yes | Purge and invalidate again because a replacement read may precede commit | Require matching table, visit and zero history. Retire only matching evidence. |
+| Definitive conflict (409) | Rejected command | No session expiry or successful-close signal | Current panel reports changed bill. Preserve existing conflict handling. |
+| 401, 403, changed scope or authentication redirect | Earlier attempt possible | End this authenticated read lifetime, stop both domains | Block use of stale financial scope. Keep encrypted evidence. |
+| Panel dismissal or table change | Unchanged | Still handle authoritative responses in this lifetime | Suppress obsolete panel updates. |
+| Session replacement | Unchanged | Old owner cannot affect replacement | No evidence transfer between scopes. |
+| Successor visit or unrelated history | Unproven | No confirmation by inference | Never attribute the old closure to a new party. |
+
+### Transaction and privacy evidence
+
+The [corrective fixture](../../tests/e2e/directory-corrective.mjs) uses a synthetic 10,000-member database, a 21-person search and the served-visit accounting fixture. With descending spend the last member on page two moves to first after a 23,200 millime card payment. While the acknowledgement is held, the panel closes and the directory mounts. Releasing it causes one replacement read without cursor, page or duplicate command. The separate pending-page case holds decoded JSON and checks cancellation before releasing it.
+
+For zero recovery, an independent PostgreSQL connection locks the visit. The browser sends the real command. Once pg_blocking_pids identifies a waiter, a controlled transport shim rejects the client promise with TimeoutError while the transaction remains alive. A replacement read shows zero visits and an independent query confirms no committed row. Release the lock and confirm the real response. In one run a reopened panel uses history. In the other the catch-path history request is released after dismissal. Both paths failed the second-read assertion on Stage 1. Both now show one visit and two required directory reads across the barrier. Each produced one command receipt, a released assignment, one closed visit, zero tender, no payments, zero loyalty earnings, stamps or points credits. The paid case produced one payment, receipt, earning, stamp and points credit. Neither path consumed an award.
+
+Chrome exercised 25 corrective scenarios. Denials covered both 401 and 403 for seven paths. The injected denials test browser handling. They do not simulate actual server credential revocation. The independent review journey signs out in a second tab, holds a decoded response and signs in again. Firefox and WebKit repeated cold filters, mounted cursor reset, late denial, 403 review, locked recovery, dismissed loss, transport faults and directory review. The filter journey includes a failed query, leaving and returning, options held across unrelated edits, explicit clear, keyboard cancellation and reopening, French and Arabic mobile widths and an injected archived label. Server queries reject unknown levels. Unavailable options cannot silently submit All.
+
+The browser probes include a session-replacement signal while a real paid response is held. The obsolete operation cannot display a receipt or remove durable evidence. Hidden and persisted lifecycle tests use controlled browser events. An operating system can suspend timers and browser back-forward cache admission is platform-dependent. A browser cannot discover an otherwise silent external change or remote revocation before its next authoritative signal.
+
+### Financial and verification gates
+
+Fresh visit and History reconciliation against the corrected runtime used integer millimes. Each fixture ran against its own disposable PostgreSQL database.
+
+| Fixture | Gross | Discount | Tender |
+|---|---:|---:|---:|
+| Guest | 23200 | 0 | 23200 |
+| Automatic member | 23200 | 0 | 23200 |
+| Cashier association | 23200 | 0 | 23200 |
+| Birthday dish | 23200 | 6800 | 16400 |
+| Cashier percentage | 23200 | 3480 | 19720 |
+| Round-two tea | 23200 | 4200 | 19000 |
+| Oversized voucher | 23200 | 23200 | 0 |
+| Explicit no benefit | 23200 | 0 | 23200 |
+
+Guest, automatic, cashier, lookup race, accounting, unpaid and Arabic commercial journeys passed. Benefit checks exercised receipt replay, refusal of changed payloads and redemption counts. Accounting and schema coverage included assignment release, successor isolation, zero payment, original and reversed revenue, loyalty and points compensation, frozen terms, stamp progression, reward restoration and automatic issuance uniqueness. The server financial paths and schema are unchanged.
+
+At `6d752d5` the uninterrupted checkout command passed 553/553 in 21.3 minutes. The initial 552/553 run and subsequent independent failure are separate evidence. No passing retries were combined. The final source adds only tests and documentation after that application revision.
+
+Clean worktree `ec52639` passed installation, dependency tree, TypeScript, lint, 832/832 units, 55/55 focused read and zero-close tests, production build and private maps, 1 health, 5 smoke, 2 ingress, 34 tracking, 5 transaction, 37 dine-in, 10 catalog and 14 image assertions. Both npm audits reported zero vulnerabilities. The install repeated the existing ESLint deprecation and ignored esbuild install-script warnings. Schema, CRM, staff and membership authentication, reporting, campaigns, rewards and reconciliation passed on PostgreSQL 17. Linux interactive CLI checks were skipped on Windows. Migration generation found no drift. All 11 SQL files and 11 snapshots have matching committed SHA-256 values against Stage 1. SQL files retained LF bytes.
+
+Club, administration, native and fallback profile history, profile editing, member workspace and campaign analytics passed on the corrected application. One earlier campaign run at `483f68a` missed the empty-period “Unavailable” message after returning from History. A Stage 1 comparison showed the restored controls before the report. It passed, as did the corrected application with the original fixture. The exact failing HTTP outcome was not captured. To avoid overlapping reads against the single report slot, `832a622` now requires the restored 8.200 TND before applying the empty range. The stronger campaign fixture, lint and 832 units passed again.
+
+### Matched performance comparison
+
+The corrected production application is `6d752d5`. Both Stage 1 and the candidate used matching production builds on the original machine with Node 26.13.1, Chrome 159.0.8154.113, disposable PostgreSQL 17, synthetic 0 / 100 / 1,000 / 10,000 cohorts and local HTTPS. Heavy suites finished before timing. For each build two independent 55-return series ran in B C C B order using the original frame boundary and eleven destinations. Main numbers below are retained historical evidence. The original Stage 1 delivery is above. The middle column below is fresh.
+
+| Measure | Main | Stage 1 rerun | Stage 2 |
+|---|---:|---:|---:|
+| Warm rows and controls median / p95 / max ms | 30.65 / 39.1 / 140.2 | 7.8 / 11.7 / 139.2 | 7.7 / 11.7 / 140.8 |
+| Warm median by run ms | 32.7 / 29.5 | 8.7 / 7.7 | 8.2 / 7.2 |
+| Direct / after sidebar median ms | 31 / 30.35 | 9.2 / 7.1 | 9.4 / 6.75 |
+| Cold rows / controls median ms (6) | 28.1 / 28.1 | 35.4 / 7.05 | 25.85 / 6.8 |
+| Warm POSTs / associated driver calls | 110 / 1101 | 0 / 0 | 0 / 0 |
+| Warm skeletons / gaps / browser errors | 110 / 110 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| React root commits over 55 returns | 496 | 441 | 439 |
+| Overview median ms (8) | 10.8 | 10.25 | 11.75 |
+| Initial analytics reads per run | 1 | 1 | 1 |
+
+Each new run showed just four listing queries including the empty installation. The six nonempty cold POSTs per build had median server / listing times of 24.47 / 4.24 and 16.47 / 2.20 ms. Mixed sizes and small samples preclude a SQL speedup claim.
+
+The highest warm observations were profile returns. A separate C B B C diagnostic alternated 20 Overview and 20 profile returns per run. Across 40 profile returns per build, medians were 8.55 and 8.40 ms, p95 9.7 and 12.5 ms, maxima 141.4 and 139.4 ms, with no gaps or directory requests. The isolated long frames occurred on both builds. Their exact cause is unknown. Across 40 warm Overview returns per build, medians were 9.55 and 8.60 ms, p95 12.7 and 12.0 ms. The small initial increase did not persist. One initial report read occurred per run.
+
+| Automated interaction ms | Main | Stage 1 rerun | Stage 2 |
+|---|---:|---:|---:|
+| First search | 46.1 | 42.37 | 44.22 |
+| Repeat | 30.9 | 7.66 | 7.04 |
+| Different | 46.2 | 38.83 | 39.10 |
+| Combined filters | 349.8 | 337.67 | 314.66 |
+| Sort | 108.6 | 111.48 | 105.95 |
+| Next | 326.7 | 348.67 | 350.16 |
+| Previous | 122.7 | 22.94 | 25.37 |
+| Correction | 50.4 | 70.08 | 70.39 |
+| Gift | 46.3 | 46.68 | 46.62 |
+
+Repeat and Previous cost zero matching reads on both reruns. All other actions in the table made one directory read. Single observations include automation. Chrome cold filter opening through the disabled-select assertion took 24.43, 32.92 and 54.55 ms in English, French and Arabic in the functional run. The original select failed the preservation check.
+
+| Added delay ms | Main visible ms | Stage 1 restored / completed ms | Stage 2 restored / completed ms |
+|---:|---:|---:|---:|
+| 100 | 142.1 | 21.78 / 157.27 | 17.33 / 157.02 |
+| 300 | 344.6 | 17.00 / 344.68 | 17.12 / 336.87 |
+| 1000 | 1050.5 | 20.48 / 1051.31 | 17.28 / 1052.87 |
+| 3000 | 3046.7 | 17.35 / 3051.01 | 17.14 / 3046.74 |
+
+Each stale refresh issued one request. The correction diagnostic followed the Stage 1 click-to-visible-row method in C B B C order with ten alternating birthdates per run. All 20 returns per build made one read each. Playwright medians were 91.64 and 84.41 ms, while browser frame medians were 36.35 and 33.25 ms (p95 40.1 and 40.3). Resource start medians were 2.7 and 2.6 ms and durations 26.05 and 24.30 ms. Historical frame medians were 31.95 and 31.85 ms. Automation variance remains. No reproducible visible-row slowdown was established.
+
+Unforced page heap in MB was 21.12 → 19.18 and 24.62 → 19.72 on Stage 1, 21.50 → 26.23 and 21.02 → 20.55 on Stage 2. In a separate controlled GC run, page heap was 6.59 MB initially, 7.56 / 7.98 / 8.05 after 100 / 200 / 300 distinct searches, 7.82 after loss. Four keys reused, fifth fetched. The active subscription was retired synchronously at invalidation and a pending page was aborted. Inactive pages do not trigger a replacement. These are behavioral bounds and whole-page samples, not a heap attribution or global timer census.
+
+Gzip bytes using the Stage 1 entry-chunk union remained 244002 for Menu and QR checkout, 205865 for customer Club, and 182092 for Tracking. Administration increased by 67 shared bytes. Club Customers and Overview total 345985 (+160 vs Stage 1), Tables 271907 (+337), Menu 255612, Orders 257863 and History 252347. No dependency, lockfile, commercial logic, CI, realtime or customer runtime changes.
+
+The final three-engine checkout workflow command passed 93/93 in 9.7 minutes at the same application revision. For manual acceptance follow the original five steps, additionally opening Filters under throttling with a selected level. Verify Apply waits and the selected level survives. Use the corrective archive for the financial barriers. No live settlement or database reset is necessary.

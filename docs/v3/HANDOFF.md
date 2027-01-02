@@ -1,3 +1,9 @@
+## PERF-01B2A | Stage 2 corrections on draft #122
+
+[Corrective evidence and settlement lifecycle](PERF-01B2A.md#stage-2-corrective-review) follow db13f6d. All five CodeRabbit issues reproduced. Runtime 6d752d5 separates authenticated data invalidation from payment acknowledgement and panel state, preserves membership drafts and retires mounted cursors. Tests through 832a622. The uninterrupted checkout run passed 553/553, workflows 93/93 and units 832/832. Matched warm median 7.70 ms, p95 11.70 ms and zero matching directory requests across 110 returns. Occasional long profile frames on both builds and the Linux CLI limitation remain documented.
+
+The Stage 2 corrective ZIP is separate from the original Desktop archive. After updating the existing draft, inspect GitHub once and stop. On explicit continuation verify the matching PR head, Actions jobs, Vercel build decision and CodeRabbit activity. Then reconcile any findings and owner acceptance. No merge, automatic merge or PERF-01B2B.
+
 ## PERF-01B2A | Stage 1 customer directory
 
 [Decision, measurements and acceptance](PERF-01B2A.md) follow merged #120 and #121 at 3999d8f. Runtime fec6157 restores up to four authenticated pages, with 15-second freshness and 60-second maximum retention. Across 110 matched returns median time fell from 30.65 to 8.85 ms and matching POSTs from 110 to zero. Correction timing varied in automation. The follow-up frame median was stable. See the evidence limits before interpreting the results.

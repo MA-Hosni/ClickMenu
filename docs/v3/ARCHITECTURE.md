@@ -314,6 +314,10 @@ For a repeated skip to the current target, focus and scroll directly. Firefox ca
 
 ## PERF-01B2A | Directory
 
+[Stage 2 corrections](PERF-01B2A.md#stage-2-corrective-review) separate session authority, read invalidation, bill presentation and encrypted recovery. Settlement access is bound to the authenticated layout instance. Review, association, reset, precheck, submission and history denial stop both private domains before any panel guard. A confirmed or uncertain close invalidates Overview and purges the directory. Independent confirmation after uncertainty repeats that step because another read can precede commit. A dismissed panel cannot update local state. A valid in-flight receipt may still settle the original attempt after an unrelated lookup denial. It cannot reactivate reads or cross a session replacement.
+
+The filter sheet owns the draft level until Apply. Committed predicates and unfinished search edits survive cursor invalidation. The directory detaches mounted paginated subscriptions synchronously before purging. React can then subscribe to the first page without racing a queued reload of the old cursor.
+
 [Customer directory policy](PERF-01B2A.md) uses another instance of the coordinator inside AdminReadBoundary. It owns four projected pages, fresh for 15 seconds and eligible for at most 60 seconds, with earlier session and restaurant-day deadlines. A new predicate selects a different POST body. Only the committed key has a view subscription. Draft search text, private profile reads and commercial writes remain separate. Hiding the document clears private reads and restoration data. Relevant staff acknowledgements purge directory pages and cursor ancestry.
 
 ## UX-04 | Customer membership
