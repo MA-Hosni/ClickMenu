@@ -9,13 +9,13 @@ import c from "./customers/customers.module.css"
 import { type View, values } from "./view"
 import s from "./workspace.module.css"
 
-export function useDisplay(data: { config: {zone: string}; tiers: Pick<View["data"]["tiers"][number], "rank" | "presentation">[] }) {
+export function useDisplay(data?: { config: {zone: string}; tiers: Pick<View["data"]["tiers"][number], "rank" | "presentation">[] }) {
   const { uiLanguage: l, saved } = useAdmin()
   const w = dictionary(l),
     t = club[l]
   const money = (n: string | number | null) =>
     n === null ? "—" : formatTndPrice(Number(n), l)
-  const date = (n: string | null, zone = data.config.zone) =>
+  const date = (n: string | null, zone = data?.config.zone) =>
     n
       ? new Date(Number(n)).toLocaleString(l, {
           timeZone: zone,
@@ -24,7 +24,7 @@ export function useDisplay(data: { config: {zone: string}; tiers: Pick<View["dat
         })
       : "—"
   const tier = (i: number) =>
-    data.tiers.find((x) => x.rank === i)?.presentation?.names[l] ??
+    data?.tiers.find((x) => x.rank === i)?.presentation?.names[l] ??
     [t.member, t.silver, t.gold][i]
   return { l, w, money, date, tier, saved }
 }

@@ -13,6 +13,7 @@ import { metals } from "@/features/admin/club/terms"
 import { customerText } from "@/features/admin/i18n/customers"
 import { useDisplay } from "../Customers"
 import { values, type View } from "../view"
+import { PendingValue } from "../../layout/PendingValue"
 import s from "./customers.module.css"
 
 const filters = [
@@ -292,35 +293,8 @@ export function Directory({
           </Button>
         </div>
       )}
-      {waiting ? (
-        failed ? null : (
-          <div role="status">
-            <span className="sr-only">{w("loading")}</span>
-            <div aria-hidden className="motion-safe:animate-pulse">
-              {Array.from({ length: 8 }, (_, i) => (
-                <div
-                  key={i}
-                  className="grid grid-cols-[auto_1fr] items-center gap-4 border-b border-admin-line py-5 sm:grid-cols-[auto_2fr_1fr_1fr_1fr_1fr]"
-                >
-                  <span className="size-10 rounded-full bg-muted" />
-                  <div>
-                    <div className="h-3 w-1/2 rounded bg-muted" />
-                    <div className="mt-2 h-2 w-3/4 rounded bg-muted" />
-                  </div>
-                  {Array.from({ length: 4 }, (_, j) => (
-                    <span
-                      key={j}
-                      className="h-3 rounded bg-muted max-sm:hidden"
-                    />
-                  ))}
-                </div>
-              ))}
-              <div className="ms-auto mt-4 h-9 w-40 rounded bg-muted" />
-            </div>
-          </div>
-        )
-      ) : data.people.length ? (
-        <table className={s.table}>
+      {waiting && !failed && <span role="status" className="sr-only">{w("loading")}</span>}
+      <table className={s.table} aria-busy={(waiting && !failed) || refreshing}>
           <thead>
             <tr>
               {[
@@ -337,6 +311,17 @@ export function Directory({
             </tr>
           </thead>
           <tbody>
+            {waiting && !failed && Array.from({ length: 8 }, (_, i) => (
+              <tr key={i} aria-hidden="true">
+                <td>
+                  <div className="flex items-center gap-3 py-1">
+                    <span className="size-10 shrink-0 rounded-full bg-muted" />
+                    <div className="min-w-0"><PendingValue /><br /><PendingValue width="w-32" /></div>
+                  </div>
+                </td>
+                {Array.from({ length: 4 }, (_, j) => <td key={j}><PendingValue width="w-14" /></td>)}
+              </tr>
+            ))}
             {data.people.map((p) => {
               const v = data.tiers.find((x) => x.rank === p.rank)
               return (
@@ -404,7 +389,8 @@ export function Directory({
             })}
           </tbody>
         </table>
-      ) : hasPage ? null : (
+      {waiting && !failed && <div aria-hidden className="ms-auto mt-4 h-9 w-40 rounded bg-muted" />}
+      {!waiting && !data.people.length && !hasPage && (
         <div role="status" className={s.empty}>
           <Users size={28} />
           <p>

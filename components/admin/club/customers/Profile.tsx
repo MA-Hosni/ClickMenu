@@ -18,22 +18,24 @@ import type { Word } from "@/features/admin/i18n/administration"
 import { useDisplay } from "../Customers"
 import type { View } from "../view"
 import { initials } from "./Directory"
+import { PendingValue } from "../../layout/PendingValue"
 import s from "./customers.module.css"
 
 export function Profile({
+  loading,
   data,
   query,
   go,
   back,
   returnToRewards,
-}: View & { back: () => void; returnToRewards: () => void }) {
+}: Pick<View, "query" | "go"> & { loading: boolean; data?: View["data"]; back: () => void; returnToRewards: () => void }) {
   const { w, l, tier, date, money, saved } = useDisplay(data),
     t = customerText(l)
-  const p = data.people[0],
-    d = data.detail,
-    member = p.id
+  const p = data?.people[0],
+    d = data?.detail,
+    member = p?.id
   const [feedback, setFeedback] = useState("")
-  const open = (section: Word) => go({ section, member })
+  const open = (section: Word) => member && go({ section, member })
   const copy = (label: string, value: string) => (
     <Button
       className={s.copy}
@@ -53,19 +55,19 @@ export function Profile({
       <Copy size={14} />
     </Button>
   )
-  const level = data.tiers.find((x) => x.rank === p.rank)
-  const next = data.tiers.find((x) => !x.archived && x.rank > p.rank)
+  const level = p && data?.tiers.find((x) => x.rank === p.rank)
+  const next = p && data?.tiers.find((x) => !x.archived && x.rank > p.rank)
   const { points, finances, card } = d ?? {}
   const pct = (bps: number) => formatPercent(bps, l)
-  const discount = p.effective ?? level?.bps
+  const discount = p?.effective ?? level?.bps
   const amount = (kind:string, value:string | number | null) => kind === "fixed" ? money(value) : kind === "percent" ? pct(Number(value)) : ""
-  const metrics = (entries: [string, string | number][]) => (
+  const metrics = (entries: [string, string | number | undefined][]) => (
     <dl className={s.metrics}>
       {entries.map(([title, value]) => (
         <div key={title}>
           <dt>{title}</dt>
           <dd>
-            <bdi>{value}</bdi>
+            <bdi>{value ?? <PendingValue />}</bdi>
           </dd>
         </div>
       ))}
@@ -80,14 +82,14 @@ export function Profile({
       <div className={s.profile}>
         <div className={s.identity}>
           <span className={s.avatar} aria-hidden>
-            {initials(p.full_name)}
+            {p && initials(p.full_name)}
           </span>
           <div>
-            <h2 tabIndex={-1} data-profile="">
-              <bdi>{p.full_name}</bdi>
+            <h2 tabIndex={-1} data-profile={p ? "" : undefined}>
+              <bdi>{p?.full_name ?? <PendingValue width="w-40" />}</bdi>
             </h2>
             <span>
-              <bdi>{tier(p.rank)}</bdi> · {copy(w("code"), p.code)}
+              <bdi>{p && tier(p.rank)}</bdi>{p ? <> · {copy(w("code"), p.code)}</> : <PendingValue />}
             </span>
           </div>
         </div>
@@ -95,6 +97,7 @@ export function Profile({
           <Button
             variant="outline"
             aria-pressed={query.section === "birthday"}
+            disabled={!p}
             onClick={() => open("birthday")}
           >
             <Cake />
@@ -102,6 +105,7 @@ export function Profile({
           </Button>
           <Button
             aria-pressed={query.section === "gift"}
+            disabled={!p}
             onClick={() => open("gift")}
           >
             <Gift />
@@ -112,22 +116,24 @@ export function Profile({
       <div role="status" className={s.feedback}>
         {feedback}
       </div>
-      <nav className={s.tabs} aria-label={p.full_name}>
+      <nav className={s.tabs} aria-label={p?.full_name ?? w("customers")}>
         {(["summary", "visits", "history", "mail"] as const).map((k) => (
           <Button
             key={k}
             variant="unstyled"
             aria-current={query.section === k ? "page" : undefined}
+            disabled={!p}
             onClick={() => open(k)}
           >
             {w(k)}
           </Button>
         ))}
       </nav>
-      {query.section === "summary" && d && (
-        <div className={s.layout}>
+      {query.section === "summary" && (
+        <div className={s.layout} aria-busy={loading}>
           <div className={s.main}>
             <div className={s.member}>
+              {p && data ? <>
               <div className={s.card}>
                 <Card
                   name={data.config.brand || saved.settings.name}
@@ -195,14 +201,15 @@ export function Profile({
                   <small>{t("top")}</small>
                 )}
               </div>
+              </> : <div className="aspect-[1.6] w-full rounded-xl bg-admin-skeleton" />}
             </div>
             {metrics([
-              [w("spend"), money(p.spend)],
-              [w("visits"), p.visits.toLocaleString(l)],
-              [w("average"), money(p.average)],
+              [w("spend"), p && money(p.spend)],
+              [w("visits"), p?.visits.toLocaleString(l)],
+              [w("average"), p && money(p.average)],
               [
                 w("latest"),
-                p.latest
+                !p || !data ? undefined : p.latest
                   ? new Date(Number(p.latest)).toLocaleDateString(l, {
                       timeZone: data.config.zone,
                       dateStyle: "medium",
@@ -230,6 +237,7 @@ export function Profile({
                   <Star />
                   {w("points")}
                 </h3>
+                {!data && <PendingValue />}
                 {points && (
                   <>
                     <strong>{Number(points.balance).toLocaleString(l)}</strong>
@@ -280,7 +288,7 @@ export function Profile({
                   <Stamp />
                   {w("stamp")}
                 </h3>
-                {card ? (
+                {!data ? <PendingValue /> : card ? (
                   <>
                     <strong>
                       {card.credits} / {card.goal}
@@ -321,7 +329,8 @@ export function Profile({
                 <Ticket />
                 {w("available")}
               </h3>
-              {data.grants.slice(0, 4).map((g) => (
+              {!data && <PendingValue />}
+              {data?.grants.slice(0, 4).map((g) => (
                 <div className={s.reward} key={g.id}>
                   <strong>{g.labels?.[l] || w(g.kind as Word)}{" "}{amount(g.kind,g.value)}</strong>
                   <small>
@@ -330,8 +339,8 @@ export function Profile({
                   </small>
                 </div>
               ))}
-              {!data.grants.length && <p>{t("noRewards")}</p>}
-              <Button variant="link" aria-label={w("all")+" · "+w("history")} onClick={() => open("history")}>
+              {data && !data.grants.length && <p>{t("noRewards")}</p>}
+              <Button disabled={!p} variant="link" aria-label={w("all")+" · "+w("history")} onClick={() => open("history")}>
                 {w("history")}
                 <ChevronRight />
               </Button>
@@ -340,41 +349,41 @@ export function Profile({
               <h3>{t("contact")}</h3>
               <dl className={s.contact}>
                 {[
-                  [t("phone"), copy(t("phone"), p.phone)],
-                  [t("email"), copy(t("email"), p.email)],
+                  [t("phone"), p && copy(t("phone"), p.phone)],
+                  [t("email"), p && copy(t("email"), p.email)],
                   [
                     w("birthday"),
-                    <bdi key="b">
+                    p && <bdi key="b">
                       {new Date(p.birthday).toLocaleDateString(l, {
                         dateStyle: "long",
                         timeZone: "UTC",
                       })}
                     </bdi>,
                   ],
-                  [w("register"), date(p.created_at)],
+                  [w("register"), p && date(p.created_at)],
                   [
                     w("language"),
-                    new Intl.DisplayNames(l, { type: "language" }).of(
+                    p && new Intl.DisplayNames(l, { type: "language" }).of(
                       p.language
                     ),
                   ],
                 ].map(([key, value]) => (
                   <div key={String(key)}>
                     <dt>{key}</dt>
-                    <dd>{value}</dd>
+                    <dd>{p ? value : <PendingValue />}</dd>
                   </div>
                 ))}
               </dl>
             </section>
             <section>
               <h3>{w("frequent")}</h3>
-              {d.frequent.map((f, i) => (
+              {d?.frequent.map((f, i) => (
                 <div className={s.dish} key={i}>
                   <bdi>{f.name}</bdi>
                   <bdi>× {f.n}</bdi>
                 </div>
               ))}
-              {!d.frequent.length && <p>{w("empty")}</p>}
+              {d && !d.frequent.length && <p>{w("empty")}</p>}
             </section>
           </aside>
         </div>
