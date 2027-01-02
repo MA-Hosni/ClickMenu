@@ -1,3 +1,5 @@
+import { useState } from "react"
+import { PendingValue } from "../layout/PendingValue"
 import { formatPercent } from "@/features/storefront/i18n/benefits"
 import { Button } from "@/components/ui/button"
 import { useAdmin } from "@/features/admin/AdminProvider"
@@ -28,9 +30,12 @@ export function useDisplay(data?: { config: {zone: string}; tiers: Pick<View["da
     [t.member, t.silver, t.gold][i]
   return { l, w, money, date, tier, saved }
 }
-export function History({ data, query, go, save }: View) {
+export function History({ data, query, go, save, loading }: Omit<View, "data"> & {data?: View["data"]; loading: boolean}) {
   const { l, w, date, money } = useDisplay(data)
   const t = customerText(l)
+  // Keep only user-entered values when hard expiry removes the authorized rows.
+  // Workspace keys this component by the exact query and guards navigation.
+  const [drafts, setDrafts] = useState<Record<string, { reward: string; reason: string }>>({})
   return (
     <>
       <div className={c.history}>
@@ -68,8 +73,9 @@ export function History({ data, query, go, save }: View) {
           </select>
         </label>
       </div>
-      {!Number(query.page) && !data.grants.length && <p>{w("empty")}</p>}
-      {data.grants.slice(0, 20).map((g) => (
+      {loading && <HistoryLoading />}
+      {data && !Number(query.page) && !data.grants.length && <p>{w("empty")}</p>}
+      {data && data.grants.slice(0, 20).map((g) => (
         <article className={c.grant} key={g.id}>
           <div>
             <strong>{g.labels?.[l] ?? w(g.kind as Word)}</strong>
@@ -136,11 +142,16 @@ export function History({ data, query, go, save }: View) {
           </small>
           {g.replaced && <strong>{w("replaced")}</strong>}
           {query.member && g.replaceable && !g.replaced && (
-            <details>
+            <details open={drafts[g.id] ? true : undefined}>
               <summary>{w("replace")}</summary>
               <p>{w("replacement")}</p>
               <form
                 data-edit=""
+                onChange={event => {
+                  const form = new FormData(event.currentTarget)
+                  const draft = { reward: String(form.get("reward") ?? ""), reason: String(form.get("reason") ?? "") }
+                  setDrafts(current => ({...current, [g.id]: draft}))
+                }}
                 className={s.grid}
                 onSubmit={(e) => {
                   const b = values(e)
@@ -160,7 +171,7 @@ export function History({ data, query, go, save }: View) {
               >
                 <label>
                   {w("reward")}
-                  <select name="reward" required defaultValue="">
+                  <select name="reward" required defaultValue={drafts[g.id]?.reward ?? ""}>
                     <option value="">{w("choose")}</option>
                     {data.offers
                       .filter((o) => o.enabled && o.latest && !o.retired)
@@ -178,7 +189,7 @@ export function History({ data, query, go, save }: View) {
                 </label>
                 <label>
                   {w("reason")}
-                  <input required maxLength={500} name="reason" />
+                  <input required maxLength={500} name="reason" defaultValue={drafts[g.id]?.reason} />
                 </label>
                 <Button type="submit">{w("replace")}</Button>
               </form>
@@ -187,5 +198,18 @@ export function History({ data, query, go, save }: View) {
         </article>
       ))}
     </>
+  )
+}
+
+export function HistoryLoading() {
+  return (
+    <div className={c.list} aria-busy="true">
+      {[0,1,2].map(row => (
+        <div key={row} className={c.entry}>
+          <PendingValue width="w-40" />
+          <PendingValue />
+        </div>
+      ))}
+    </div>
   )
 }

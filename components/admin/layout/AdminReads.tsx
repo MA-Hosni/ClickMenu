@@ -11,34 +11,40 @@ import {
 } from "react"
 import { onSessionChange } from "@/features/admin/auth/session-change"
 import { createClubReads } from "@/features/admin/club/reads"
+import { createProfiles } from "@/features/admin/club/profile-read"
 import { createDirectory } from "@/features/admin/club/directory-read"
 import { readOverview } from "@/features/admin/club/overview-read"
 
 function useSessionReads() {
   const [expired, expire] = useState(false)
   const [reads] = useState(() => createClubReads(readOverview, () => expire(true)))
+  const [profiles] = useState(() => createProfiles(() => expire(true)))
   const [directory] = useState(() => createDirectory(() => expire(true)))
   const mounted = useRef(false)
   useLayoutEffect(() => {
     mounted.current = true
     if (expired) {
+      profiles.stop()
       directory.stop()
       reads.stop()
       return
     }
     function lose() {
+      profiles.stop()
       directory.stop()
       reads.stop()
       expire(true)
     }
     const remove = onSessionChange(lose)
     function pause() {
+      profiles.pause()
       directory.pause()
       reads.pause()
     }
     function visible() {
       if (document.hidden) pause()
       else {
+        profiles.resume()
         directory.resume()
         reads.resume()
       }
@@ -49,6 +55,7 @@ function useSessionReads() {
     }
     function recheck() {
       if (!document.hidden) {
+        profiles.recheck()
         directory.recheck()
         reads.recheck()
       }
@@ -70,15 +77,16 @@ function useSessionReads() {
       // Strict Mode reattaches synchronously. Only dispose a real unmount.
       queueMicrotask(() => {
         if (!mounted.current) {
+          profiles.stop()
           directory.stop()
           reads.stop()
         }
       })
     }
-  }, [directory, reads, expire, expired])
+  }, [profiles, directory, reads, expire, expired])
   return useMemo(
-    () => ({ reports: reads, directory, expired, expire }),
-    [directory, reads, expired]
+    () => ({ reports: reads, profiles, directory, expired, expire }),
+    [profiles, directory, reads, expired]
   )
 }
 

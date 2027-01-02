@@ -1,5 +1,6 @@
 "use client"
 import { Award, Gift, LayoutDashboard, Megaphone, Settings2, Users } from "lucide-react"
+import { profileKey } from "@/features/admin/club/profile-read"
 import { directoryKey } from "@/features/admin/club/directory-read"
 import { useCallback, useSyncExternalStore, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -23,7 +24,7 @@ import { Correction } from "./occasions/Correction"
 import Overview from "./Overview"
 import { useAdminReads } from "../layout/AdminReads"
 import { Editors } from "./Editors"
-import { History } from "./Customers"
+import { History, HistoryLoading } from "./Customers"
 import { Directory } from "./customers/Directory"
 import { Profile } from "./customers/Profile"
 import s from "./workspace.module.css"
@@ -78,7 +79,7 @@ function ClubAdmin() {
   const router = useRouter()
   const { uiLanguage, t, saved, reload, dirty: catalogDirty } = useAdmin()
   const w = useMemo(() => dictionary(uiLanguage), [uiLanguage])
-  const { reports, directory, expired, expire } = useAdminReads()
+  const { reports, directory, profiles: activity, expired, expire } = useAdminReads()
   const profiles = useRef(new Map<number, Query>())
   const returnAward = useRef<string | undefined>(undefined)
   const returnTo = useRef<{id:string;scroll:number} | undefined>(undefined)
@@ -99,7 +100,14 @@ function ClubAdmin() {
   }, [key, directory, paged])
   const snapshot = useSyncExternalStore(subscribe,()=>key ? directory.get(key) : undefined,()=>undefined)
   const directoryData = snapshot?.data
-  const [data, setData] = useState<ClubData>()
+  const [editor, setData] = useState<ClubData>()
+  const pageKey = expired ? "" : profileKey(query)
+  const subscribePage = useCallback((notify:()=>void) =>
+    pageKey ? activity.subscribe(pageKey, notify) : () => {}, [activity,pageKey])
+  const pageRead = useSyncExternalStore(subscribePage, () => pageKey ? activity.get(pageKey) : undefined, () => undefined)
+  const identity = useSyncExternalStore(subscribePage, () =>
+    pageKey && query.member ? activity.identity(query.member) : undefined, () => undefined)
+  const data = pageKey ? pageRead?.data : editor
   useEffect(() => directory.onReset(() => {
     setSearchDraft("")
     returnTo.current = undefined
@@ -219,7 +227,7 @@ function ClubAdmin() {
     }
   }, [])
   useEffect(() => {
-    if (query.section === "overview" || query.section === "customers") return
+    if (expired || pageKey || query.section === "overview" || query.section === "customers") return
     const controller = new AbortController()
     request.current=controller
     let timer: ReturnType<typeof setTimeout>
@@ -253,7 +261,7 @@ function ClubAdmin() {
       controller.abort()
       clearTimeout(timer)
     }
-  }, [query, expire])
+  }, [query, expire, expired, pageKey])
   useEffect(()=>{
     if(!data && !directoryData) return
     if(query.member){
@@ -357,6 +365,13 @@ function ClubAdmin() {
       (!consequential && !["birthday","override","correct","gift"].includes(String(input.action)) && input.action !== "tiers" && input.action !== "stamps" && input.action !== "points" && input.action !== "reward" && !window.confirm([summary, w("confirm")].filter(Boolean).join("\n")))
     )
       return
+    // Replacement is the only command on a cached tab. Recheck after the
+    // blocking confirmation and require a new deliberate submit on refresh.
+    if (pageKey && (!activity.fresh(pageKey) || activity.get(pageKey).data !== data)) {
+      activity.refresh(pageKey)
+      setMessage("stale")
+      return
+    }
     const body = JSON.stringify({
       ...input,
       member: query.member,
@@ -438,11 +453,19 @@ function ClubAdmin() {
       if (!r.ok) {
         if (r.status >= 500 || r.status === 408 || (unconfirmed && r.status === 429)) throw Error()
         setUnconfirmed(undefined)
-        if (r.status === 409) setMessage("stale")
+        if (r.status === 409) {
+          if (query.member) {
+            activity.invalidate(query.member)
+            directory.invalidate()
+            reports.invalidate()
+          }
+          setMessage("stale")
+        }
         else if (r.status === 413) setMessage("oversized")
         else setMessage(r.status === 400 ? "invalid" : "error")
         return
       }
+      activity.invalidate(query.member)
       directory.invalidate()
       reports.invalidate()
       if(creating && JSON.parse(command.body).action==="reward"){
@@ -463,10 +486,12 @@ function ClubAdmin() {
         const result=await r.json()
         if(result.resourceId!==query.member||!/^\d+$/.test(result.revision))throw Error()
         go({...query,receipt:result.revision},true)
-      }else go(action==="correct"?{section:"birthday",member:query.member}:query,true)
+      }else go(action==="correct"?{section:"birthday",member:query.member}:action==="replace"?{...query,page:undefined}:query,true)
       if(area==="rewards"||area==="loyalty")document.getElementById("admin-content")?.scrollIntoView({block:"start"})
       setMessage("saved")
     } catch {
+      activity.invalidate(query.member)
+      reports.invalidate()
       directory.invalidate()
       // The transaction may have committed. Only replay its original bytes and key.
       setUnconfirmed(command)
@@ -563,7 +588,7 @@ function ClubAdmin() {
           <Overview language={uiLanguage} reports={reports} open={(section) => go({ section })} />
         ) : area === "campaigns" && data ? (
           <Campaigns
-            invalidateReports={()=>{ reports.invalidate(); directory.invalidate() }}
+            invalidateReports={()=>{ reports.invalidate(); directory.invalidate(); activity.invalidate() }}
             data={data}
             view={{...view,data}}
             pendingRef={pending}
@@ -592,6 +617,11 @@ function ClubAdmin() {
                     <Button
                       variant="unstyled"
                       onClick={() => {
+                        if (pageKey && message === "stale") {
+                          activity.refresh(pageKey)
+                          setMessage(undefined)
+                          return
+                        }
                         if (go(query) && message === "stale" && !catalogDirty) void reload()
                       }}
                     >
@@ -601,7 +631,10 @@ function ClubAdmin() {
                 )}
               </div>
             )}
-            {!data && !customers && !message && (
+            {pageRead?.failed && <div role="alert" className={s.notice}>
+              {w("error")} <Button disabled={!!pageRead.retry} onClick={()=>activity.refresh(pageKey)}>{w("retry")}</Button>
+            </div>}
+            {!data && !customers && !message && !pageRead?.failed && (
               <p role="status" className={query.member ? "sr-only" : undefined}>{w("loading")}</p>
             )}
             {(data || customers || query.member) && (
@@ -622,14 +655,18 @@ function ClubAdmin() {
                 {customers && <Directory text={searchDraft} setText={setSearchDraft}
                   failed={!!snapshot?.failed} cooling={!!snapshot?.retry} retry={()=>directory.refresh(key)}
                   refreshing={!!directoryData&&!!snapshot?.pending} data={directoryData} query={query} go={go} />}
-                {query.member && <Profile key={query.member} loading={!data && !message} back={()=>go(directory.current())} returnToRewards={() => {
+                {query.member && <Profile key={query.member} identity={identity} loading={!data && !message && !pageRead?.failed} back={()=>go(directory.current())} returnToRewards={() => {
                   const { view, index } = position.current
                   window.history.go(view - 1 - index)
                 }} data={data} {...view} />}
+                {query.member && query.section === "history" &&
+                  <History key={pageKey} data={data} loading={!data && !pageRead?.failed} {...view} />}
+                {pageKey && !data && !pageRead?.failed && (query.section === "mail" || query.section === "visits") &&
+                  <section><h3>{w(query.section)}</h3><HistoryLoading /></section>}
                 {query.section === "birthday" && query.correcting === true ? (
                   <Correction key={"correct-" + query.member} view={data ? { ...view, data } : undefined} />
                 ) : data && <>
-                {query.section === "history" && (query.member ? <History data={data} {...view} /> : <Issuance data={data} {...view} />)}
+                {query.section === "history" && !query.member && <Issuance data={data} {...view} />}
                 <Editors data={data} {...view} />
                 </>}
                 {list && (page > 0 || list.length > 20 || next) && (
