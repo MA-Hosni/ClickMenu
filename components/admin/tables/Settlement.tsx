@@ -35,7 +35,7 @@ export default function Settlement({
 }) {
   const { operationalReads, t, uiLanguage } = useAdmin();
   const copy = t.settlement;
-  const { directory, reports } = useAdminReads();
+  const { directory, reports, expired } = useAdminReads();
   const request = useSettlementAccess();
   const reconcile = useCallback(() => {
     if (!directory.active()) return;
@@ -69,7 +69,8 @@ export default function Settlement({
   const [busy, setBusy] = useState(false);
   const recovery = useRef<ReturnType<typeof settlementRecovery> | null>(null);
   const [retry, setRetry] = useState<string | null>(null);
-  const sending = useRef(false);
+  const sending = useRef<number | null>(null);
+  const [confirmedAfterDenial, setConfirmedAfterDenial] = useState(false);
   const sequence = useRef(0);
   const displayed = useRef<Review | null>(null);
   const resumePage = useRef(0);
@@ -85,11 +86,11 @@ export default function Settlement({
   );
 
   const read = useCallback(
-    async (page = 0, background = false) => {
-      if (sending.current) return 0;
+    async (page = 0, background = false, owner?: number) => {
+      if (!directory.active() || (sending.current !== null && sending.current !== owner)) return 0;
       if (background && blocked.current) return 0;
       resumePage.current = 0;
-      const version = ++sequence.current;
+      const version = owner ?? ++sequence.current;
       try {
         const response = await fetchReview(page);
         if (version !== sequence.current) return 0;
@@ -230,7 +231,7 @@ export default function Settlement({
   async function linkMember(body: string) {
     if (!review || sending.current || blocked.current || recovery.current?.read()) return;
     const version = ++sequence.current;
-    sending.current = true;
+    sending.current = version;
     setBusy(true);
     try {
       const response = await request("/api/admin/settlement/member", {
@@ -247,13 +248,12 @@ export default function Settlement({
       if (result.resourceId !== review.visitId) return stopReview("changed");
       displayed.current = { ...review, expectedRevision: result.revision,
         billRevision: String(Number(review.billRevision) + 1) };
-      sending.current = false;
-      setBusy(false);
-      await read(review.page);
+      // Keep the link's exclusive ownership through the authoritative bill read.
+      await read(review.page, false, version);
     } catch {
       if (version === sequence.current) stopReview("linkUnknown");
     } finally {
-      sending.current = false;
+      if (sending.current === version) sending.current = null;
       if (version === sequence.current) setBusy(false);
     }
   }
@@ -271,9 +271,9 @@ export default function Settlement({
   async function send(attempt?: SettlementAttempt) {
     const vault = recovery.current;
     if (sending.current || !vault) return;
-    sending.current = true;
-    blocked.current = true;
     const version = ++sequence.current;
+    sending.current = version;
+    blocked.current = true;
     setBusy(true);
     setConfirmation(undefined);
     let record = retry;
@@ -322,6 +322,7 @@ export default function Settlement({
       vault.clear(record);
       setPrior(undefined);
       if (response.ok) {
+        if (!directory.active()) setConfirmedAfterDenial(true);
         showClosure(JSON.parse(frozen.body).visitId);
       } else {
         setRetry(null);
@@ -354,7 +355,7 @@ export default function Settlement({
       setRetry(record);
     } finally {
       remove();
-      sending.current = false;
+      if (sending.current === version) sending.current = null;
       if (version === sequence.current) {
         setReview(undefined);
         displayed.current = null;
@@ -394,8 +395,8 @@ export default function Settlement({
 
   async function reset(attempt?: SettlementAttempt) {
     if (sending.current || !review || blocked.current) return;
-    sending.current = true;
     const version = ++sequence.current;
+    sending.current = version;
     setBusy(true);
     setResetMessage(undefined);
     setConfirmation(undefined);
@@ -447,10 +448,20 @@ export default function Settlement({
     } catch {
       if (version === sequence.current) setResetMessage("failed");
     } finally {
-      sending.current = false;
+      if (sending.current === version) sending.current = null;
       if (version === sequence.current) setBusy(false);
     }
   }
+
+  // A stopped layout never resumes. Like Club, bootstrap a new authenticated
+  // layout on explicit reload, retaining beforeunload and encrypted attempts.
+  if (expired) return (
+    <div className="grid gap-3 p-5">
+      {confirmedAfterDenial && <p role="status">{copy.closed}</p>}
+      <p role="status" className="rounded-md bg-admin-error-bg p-3 text-admin-error">{copy.accessChanged}</p>
+      <Button className="min-h-11" onClick={() => window.location.reload()}>{copy.reload}</Button>
+    </div>
+  );
 
   const confirmedAmount = confirmation?.outcome === "unpaid" ? review?.outstanding : benefit?.net ?? review?.outstanding;
   const action =
