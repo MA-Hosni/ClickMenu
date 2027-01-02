@@ -1,6 +1,7 @@
 "use client"
 import { Award, Gift, LayoutDashboard, Megaphone, Settings2, Users } from "lucide-react"
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+import { directoryKey } from "@/features/admin/club/directory-read"
+import { useCallback, useSyncExternalStore, useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { validateProgram } from "@/features/loyalty/program"
 import { useAdmin } from "@/features/admin/AdminProvider"
@@ -76,15 +77,28 @@ function ClubAdmin() {
   const router = useRouter()
   const { uiLanguage, t, saved, reload, dirty: catalogDirty } = useAdmin()
   const w = useMemo(() => dictionary(uiLanguage), [uiLanguage])
-  const [searchDraft, setSearchDraft] = useState("")
-  const directory = useRef<Query>({ section: "customers" })
+  const { reports, directory, expired, expire } = useAdminReads()
   const profiles = useRef(new Map<number, Query>())
   const returnAward = useRef<string | undefined>(undefined)
-  const [returnTo,setReturnTo] = useState<{id:string;scroll:number}>()
+  const returnTo = useRef<{id:string;scroll:number} | undefined>(undefined)
   const request = useRef<AbortController|null>(null)
-  const [query, setQuery] = useState<Query>(() => ({ section: currentSection(),program:programKey() }))
+  const [query, setQuery] = useState<Query>(() => {
+    const section = currentSection()
+    return section === "customers" ? directory.current() : { section, program: programKey() }
+  })
+  const [searchDraft, setSearchDraft] = useState(query.q ?? "")
+  const customers = query.section === "customers"
+  const key = customers && !expired ? directoryKey(query) : ""
+  const subscribe = useCallback((notify:()=>void) => key ? directory.subscribe(key,notify) : () => {},[key,directory])
+  const snapshot = useSyncExternalStore(subscribe,()=>key ? directory.get(key) : undefined,()=>undefined)
+  const directoryData = snapshot?.data
   const [data, setData] = useState<ClubData>()
-  const [toolbar, setToolbar] = useState<ClubData>()
+  useEffect(() => directory.onReset(() => {
+    setSearchDraft("")
+    returnTo.current = undefined
+    profiles.current.clear()
+    setQuery(previous => previous.section === "customers" ? {section:"customers"} : previous)
+  }), [directory])
   const [message, setMessage] = useState<Word>()
   const [busy, setBusy] = useState(false)
   const dirty = useRef(new Set<HTMLFormElement>())
@@ -97,7 +111,6 @@ function ClubAdmin() {
   useEffect(() => () => refreshController.current?.abort(), [])
   const pending = useRef(false)
   const unresolvedRef = useRef(false)
-  const { reports, expired, expire } = useAdminReads()
   const area = query.member ? "customers" : query.section === "history" ? "rewards" : query.section
   const [creating,setCreating]=useState(false)
   const [changed,setChanged]=useState(false)
@@ -128,8 +141,8 @@ function ClubAdmin() {
       position.current = { index, view: index, href: location.href }
     }
     if(q.member) {
-      if(query.section==="customers") setReturnTo({id:q.member,scroll:window.scrollY})
-    } else if(!query.member || target!=="customers") setReturnTo(undefined)
+      if(query.section==="customers") returnTo.current = {id:q.member,scroll:window.scrollY}
+    } else if(!query.member || target!=="customers") returnTo.current = undefined
     request.current?.abort()
     setReview(undefined)
     setDiscard(undefined)
@@ -138,17 +151,19 @@ function ClubAdmin() {
     setCreating(false)
     dirty.current.clear()
     setUnconfirmed(undefined)
-    if(q.section!=="customers") setToolbar(undefined)
     setData(undefined)
     setMessage(undefined)
     if (q.section === "customers") {
       // Returning from a profile restores the submitted search, never a pending edit.
       if (query.section !== "customers") setSearchDraft(q.q ?? "")
-      directory.current = q
+      if (q !== directory.current()) directory.apply({...q,section:"customers"})
     } else setSearchDraft("")
     returnAward.current = q.section === "history" && q.member === query.member ? query.redemption : undefined
     const nextQuery = restoring ? q : { ...q }
-    if (q.member && !restoring) profiles.current.set(position.current.view, nextQuery)
+    if (q.member && !restoring) {
+      profiles.current.set(position.current.view, nextQuery)
+      if (profiles.current.size > 64) profiles.current.delete(profiles.current.keys().next().value!)
+    }
     setQuery(nextQuery)
     return true
   }
@@ -168,7 +183,7 @@ function ClubAdmin() {
       return
     }
     const view = history.state?.clubView ?? destination
-    const next = section==="customers" ? profiles.current.get(view)??directory.current : {section,program:programKey()}
+    const next = section==="customers" ? profiles.current.get(view)??directory.current() : {section,program:programKey()}
     if ((section !== selected || (section==="customers" && view!==previous.view) || (section==="loyalty"&&programKey()!==(query.program??"stamps"))) && !go(next, false, true)) {
       // popstate already moved the browser. Undo that traversal without truncating Forward.
       const delta = previous.index - (destination ?? previous.index)
@@ -197,7 +212,7 @@ function ClubAdmin() {
     }
   }, [])
   useEffect(() => {
-    if (query.section === "overview") return
+    if (query.section === "overview" || query.section === "customers") return
     const controller = new AbortController()
     request.current=controller
     let timer: ReturnType<typeof setTimeout>
@@ -210,7 +225,7 @@ function ClubAdmin() {
     })
       .then(async (r) => {
         if(controller.signal.aborted) return
-        if (r.status === 401) {
+        if (r.status === 401 || r.status === 403) {
           expire(true)
           return
         }
@@ -221,7 +236,6 @@ function ClubAdmin() {
           expire(true)
           return
         }
-        if(query.section==="customers") setToolbar({...value,people:[],next:null})
         setData(value)
         timer = setTimeout(() => expire(true), Math.max(0, value.expiresAt - Date.now()))
       })
@@ -234,7 +248,7 @@ function ClubAdmin() {
     }
   }, [query, expire])
   useEffect(()=>{
-    if(!data) return
+    if(!data && !directoryData) return
     if(query.member){
       const target = query.redemption
         ? document.querySelector<HTMLElement>("[data-matched-visit]")
@@ -249,12 +263,16 @@ function ClubAdmin() {
       const heading=document.querySelector<HTMLElement>("[data-profile]")
       heading?.focus({preventScroll:true})
       heading?.closest("fieldset")?.scrollIntoView({block:"start",behavior:"instant"})
-    }else if(query.section==="customers"&&returnTo){
-      document.querySelector<HTMLElement>("[data-restore]")?.focus({preventScroll:true})
-      window.scrollTo({top:returnTo.scroll,behavior:"instant"})
+    } else if (directoryData && returnTo.current) {
+      const { id, scroll } = returnTo.current
+      returnTo.current = undefined
+      const index = directoryData.people.findIndex(person => person.id === id)
+      const target = document.querySelectorAll<HTMLElement>("[data-customer]")[index] ?? document.querySelector<HTMLElement>("[name=q]")
+      target?.focus({preventScroll:true})
+      window.scrollTo({top:scroll,behavior:"instant"})
       document.activeElement?.closest("tr")?.scrollIntoView({block:"nearest",behavior:"instant"})
     }
-  },[data,query,returnTo])
+  },[data,directoryData,query])
   useEffect(() => {
     function leave(e: BeforeUnloadEvent) {
       if (pending.current || unresolvedRef.current || unconfirmed || changed || dirty.current.size) {
@@ -358,7 +376,7 @@ function ClubAdmin() {
         body:JSON.stringify({action:"read",section:"loyalty"}), signal
       })
       signal.throwIfAborted()
-      if(response.status===401) return expire(true)
+      if(response.status===401||response.status===403) return expire(true)
       if(!response.ok) throw Error()
       const fresh: ClubData = await response.json()
       signal.throwIfAborted()
@@ -405,7 +423,7 @@ function ClubAdmin() {
         signal: AbortSignal.timeout(20000),
         body: command.body,
       })
-      if (r.status === 401) {
+      if (r.status === 401 || r.status === 403) {
         expire(true)
         return
       }
@@ -417,6 +435,7 @@ function ClubAdmin() {
         else setMessage(r.status === 400 ? "invalid" : "error")
         return
       }
+      directory.invalidate()
       reports.invalidate()
       if(creating && JSON.parse(command.body).action==="reward"){
         const receipt = await r.json()
@@ -440,6 +459,7 @@ function ClubAdmin() {
       if(area==="rewards"||area==="loyalty")document.getElementById("admin-content")?.scrollIntoView({block:"start"})
       setMessage("saved")
     } catch {
+      directory.invalidate()
       // The transaction may have committed. Only replay its original bytes and key.
       setUnconfirmed(command)
       setMessage("error")
@@ -457,11 +477,12 @@ function ClubAdmin() {
   function navigate(n: number) {
     if (query.section !== "customers") return go({ ...query, page: String(page + n) })
     const previous = query.previous ?? []
+    if(n < 0 && !previous.length) return go({...query,page:undefined,cursor:undefined,previous:undefined})
     return go({
       ...query,
       page: String(page + n),
-      cursor: n === 1 ? (data?.next ?? undefined) : previous.at(-1),
-      previous: n === 1 ? [...previous, query.cursor] : previous.slice(0, -1),
+      cursor: n === 1 ? (directoryData?.next ?? undefined) : previous.at(-1),
+      previous: n === 1 ? [...previous, query.cursor].slice(-32) : previous.slice(0, -1),
     })
   }
   function switchEditor(leave:()=>void) {
@@ -479,9 +500,9 @@ function ClubAdmin() {
         : query.section === "history"
           ? data?.grants
           : query.section === "customers"
-            ? data?.people
+            ? directoryData?.people
             : undefined
-  const directoryData = query.section === "customers" ? data ?? toolbar : undefined
+  const next = customers ? directoryData?.next : data?.next
   return (
     <section className="w-full min-w-0">
       {discard && <Dialog open onOpenChange={open=>{if(!open)setDiscard(undefined)}}>
@@ -520,7 +541,7 @@ function ClubAdmin() {
                 aria-current={selected === k ? "page" : undefined}
                 onClick={() => {
                   const reset = k === "customers" && query.section === "customers"
-                  if (go(k === "customers" && query.member ? directory.current : { section: k }) && reset)
+                  if (go(k === "customers" && !reset ? directory.current() : { section: k }) && reset)
                     setSearchDraft("")
                 }}
               >
@@ -530,12 +551,12 @@ function ClubAdmin() {
             )
           })}
         </nav>
-        {query.member&&!data&&<Button variant="outline" onClick={()=>go(directory.current)}>{w("customers")}</Button>}
+        {query.member&&!data&&<Button variant="outline" onClick={()=>go(directory.current())}>{w("customers")}</Button>}
         {area === "overview" ? (
           <Overview language={uiLanguage} reports={reports} open={(section) => go({ section })} />
         ) : area === "campaigns" && data ? (
           <Campaigns
-            invalidateReports={reports.invalidate}
+            invalidateReports={()=>{ reports.invalidate(); directory.invalidate() }}
             data={data}
             view={{...view,data}}
             pendingRef={pending}
@@ -573,8 +594,8 @@ function ClubAdmin() {
                 )}
               </div>
             )}
-            {!data && !directoryData && !message && <><p role="status">{w("loading")}</p>{area==="customers"&&<div className="mt-4 h-64 rounded-xl bg-muted motion-safe:animate-pulse" />}</>}
-            {(data || directoryData) && (
+            {!data && !customers && !message && <><p role="status">{w("loading")}</p>{area==="customers"&&<div className="mt-4 h-64 rounded-xl bg-muted motion-safe:animate-pulse" />}</>}
+            {(data || customers) && (
               <fieldset
                 className="scroll-mt-24"
                 disabled={busy || !!unconfirmed}
@@ -589,15 +610,18 @@ function ClubAdmin() {
                   if (form && form.dataset.edit!=="program") dirty.current.add(form)
                 }}
               >
-                {directoryData && <Directory text={searchDraft} setText={setSearchDraft} waiting={!data} failed={!!message} restore={returnTo?.id} data={directoryData} {...view} />}
+                {customers && <Directory text={searchDraft} setText={setSearchDraft}
+                  failed={!!snapshot?.failed} cooling={!!snapshot?.retry} retry={()=>directory.refresh(key)}
+                  refreshing={!!directoryData&&!!snapshot?.pending} data={directoryData} query={query} go={go} />}
                 {data && <>
-                {query.member && <Profile back={()=>go(directory.current)} returnToRewards={() => {
+                {query.member && <Profile back={()=>go(directory.current())} returnToRewards={() => {
                   const { view, index } = position.current
                   window.history.go(view - 1 - index)
                 }} data={data} {...view} />}
                 {query.section === "history" && (query.member ? <History data={data} {...view} /> : <Issuance data={data} {...view} />)}
                 <Editors data={data} {...view} />
-                {list && (page > 0 || list.length > 20 || data.next) && (
+                </>}
+                {list && (page > 0 || list.length > 20 || next) && (
                   <div className={s.actions}>
                     {list.length > 0 ? (
                       <span dir="ltr" role="status">{page * 20 + 1}–{page * 20 + Math.min(list.length,20)}</span>
@@ -608,7 +632,7 @@ function ClubAdmin() {
                       <Button
                         key={n}
                         variant="outline"
-                        disabled={n < 0 ? !page : !list.length || (list.length <= 20 && !data.next)}
+                        disabled={n < 0 ? !page : !list.length || (list.length <= 20 && !next)}
                         onClick={() => navigate(n)}
                       >
                         {w(n < 0 ? "previous" : "next")}
@@ -616,7 +640,6 @@ function ClubAdmin() {
                     ))}
                   </div>
                 )}
-                </>}
               </fieldset>
             )}
           </>

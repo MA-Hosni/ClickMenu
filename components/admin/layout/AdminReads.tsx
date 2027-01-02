@@ -11,36 +11,47 @@ import {
 } from "react"
 import { onSessionChange } from "@/features/admin/auth/session-change"
 import { createClubReads } from "@/features/admin/club/reads"
+import { createDirectory } from "@/features/admin/club/directory-read"
 import { readOverview } from "@/features/admin/club/overview-read"
 
 function useSessionReads() {
   const [expired, expire] = useState(false)
   const [reads] = useState(() => createClubReads(readOverview, () => expire(true)))
+  const [directory] = useState(() => createDirectory(() => expire(true)))
   const mounted = useRef(false)
   useLayoutEffect(() => {
     mounted.current = true
     if (expired) {
+      directory.stop()
       reads.stop()
       return
     }
     function lose() {
+      directory.stop()
       reads.stop()
       expire(true)
     }
     const remove = onSessionChange(lose)
     function pause() {
+      directory.pause()
       reads.pause()
     }
     function visible() {
       if (document.hidden) pause()
-      else reads.resume()
+      else {
+        directory.resume()
+        reads.resume()
+      }
     }
     function restore(e: PageTransitionEvent) {
       if (e.persisted) pause()
       visible()
     }
     function recheck() {
-      if (!document.hidden) reads.recheck()
+      if (!document.hidden) {
+        directory.recheck()
+        reads.recheck()
+      }
     }
     visible()
     window.addEventListener("pagehide", pause)
@@ -58,11 +69,17 @@ function useSessionReads() {
       mounted.current = false
       // Strict Mode reattaches synchronously. Only dispose a real unmount.
       queueMicrotask(() => {
-        if (!mounted.current) reads.stop()
+        if (!mounted.current) {
+          directory.stop()
+          reads.stop()
+        }
       })
     }
-  }, [reads, expire, expired])
-  return useMemo(() => ({ reports: reads, expired, expire }), [reads, expired])
+  }, [directory, reads, expire, expired])
+  return useMemo(
+    () => ({ reports: reads, directory, expired, expire }),
+    [directory, reads, expired]
+  )
 }
 
 const AdminReads = createContext<ReturnType<typeof useSessionReads> | null>(null)

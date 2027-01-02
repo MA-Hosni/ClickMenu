@@ -1,6 +1,7 @@
 "use client";
 
 import { rewards } from "../../../features/storefront/i18n/rewards";
+import { useAdminReads } from "../layout/AdminReads";
 import { VisitMember } from "./VisitMember";
 import { visitMemberCopy } from "../../../features/admin/i18n/visit-member";
 import Link from "next/link";
@@ -32,6 +33,7 @@ export default function Settlement({
 }) {
   const { operationalReads, t, uiLanguage } = useAdmin();
   const copy = t.settlement;
+  const { directory, expire } = useAdminReads();
   const c = t.service;
   const cancel = useRef<HTMLButtonElement>(null);
   const [confirmation, setConfirmation] = useState<Confirmation>();
@@ -287,6 +289,7 @@ export default function Settlement({
         signal: AbortSignal.timeout(10000),
       });
       if (response.status === 401 || response.status === 403) {
+        expire(true);
         setPrior(undefined);
         setRetry(null);
         setMessage("failed");
@@ -294,6 +297,7 @@ export default function Settlement({
       }
       if (!response.ok && response.status !== 409) throw new Error();
       if (response.ok && (await response.json()).resourceId !== JSON.parse(frozen.body).visitId) throw new Error();
+      if (response.ok) directory.invalidate();
       // A dismissed panel cannot display the outcome. Leave its exact attempt
       // for the next authorized panel to reconcile or retry with the same key.
       if (version !== sequence.current) return;
@@ -308,6 +312,7 @@ export default function Settlement({
       }
     } catch {
       if (version !== sequence.current) return;
+      directory.invalidate();
       if (record && attempt && await verifiedZeroClose(attempt, tableId)) {
         if (version !== sequence.current) return;
         vault.clear(record);

@@ -9,7 +9,7 @@ import c from "./customers/customers.module.css"
 import { type View, values } from "./view"
 import s from "./workspace.module.css"
 
-export function useDisplay(data: View["data"]) {
+export function useDisplay(data: { config: {zone: string}; tiers: Pick<View["data"]["tiers"][number], "rank" | "presentation">[] }) {
   const { uiLanguage: l, saved } = useAdmin()
   const w = dictionary(l),
     t = club[l]
