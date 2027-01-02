@@ -6,7 +6,7 @@ const TIMEOUT = 18_000
 const ROLLOVER_DELAYS = [500, 1000]
 
 type Result<T> =
-  | { data: T; until: number; rollover: number }
+  | { data: T; until: number; rollover: number; deadline?: number }
   | { denied: true }
   | { forbidden: true }
   | { retry: number }
@@ -30,7 +30,6 @@ export function createClubReads<T>(
     retain: number
     limit: number
     evict?: (keys: string[], active: Set<string>) => Set<string>
-    deadline?: (data: T) => number
     conflicts?: (previous: T, next: T) => boolean
   } = { fresh: FRESH, retain: RETAIN, limit: LIMIT }
 ) {
@@ -204,7 +203,7 @@ export function createClubReads<T>(
         const received = Date.now()
         session = Math.min(session, result.until)
         if (received >= session) return end()
-        const deadline = policy.deadline?.(result.data) ?? Infinity
+        const deadline = result.deadline ?? Infinity
         if (Math.min(result.rollover, deadline) <= received) return recover()
         midnight = Math.min(midnight, result.rollover)
         clearTimeout(e.timeout)

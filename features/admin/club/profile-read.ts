@@ -145,7 +145,13 @@ export async function readProfile(body: string, signal: AbortSignal) {
     section !== "history"
   )
     data.offers = []
-  return { data, until: expiresAt, rollover: start + day }
+  // Summary contains daily loyalty terms. History uses absolute grant
+  // boundaries and must not clear unrelated pages at restaurant midnight.
+  const deadline = Math.min(
+    section === "summary" ? start + day : Infinity,
+    detail.rewardBoundary == null ? Infinity : Number(detail.rewardBoundary)
+  )
+  return { data, until: expiresAt, rollover: Infinity, deadline }
 }
 
 export function createProfiles(expire: () => void) {
@@ -161,10 +167,6 @@ export function createProfiles(expire: () => void) {
           old.people[0].rank !== next.people[0].rank ||
           old.people[0].spend !== next.people[0].spend ||
           old.people[0].visits !== next.people[0].visits)),
-    deadline: (data) =>
-      data.detail?.rewardBoundary
-        ? Number(data.detail.rewardBoundary)
-        : Infinity,
   })
   const belongs = (member: string) => (key: string) =>
     JSON.parse(key).member === member
