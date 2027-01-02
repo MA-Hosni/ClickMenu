@@ -140,6 +140,13 @@ export async function directoryRun(browser, base, pool, password) {
     } else await measure("scale")
     console.log("scale", n)
   }
+  const scenario = process.argv.find(arg => arg.startsWith("--corrective="))?.slice(13)
+  if (scenario) {
+    const { corrective } = await import("./directory-corrective.mjs")
+    await corrective(p, pool, scenario, shot, output)
+    await context.close()
+    return
+  }
   if (process.argv.includes("--directory-faults")) {
     const { directoryFaults } = await import("./directory-faults.mjs")
     await directoryFaults(p)

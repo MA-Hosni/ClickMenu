@@ -13,6 +13,22 @@ export async function publishStamps(pool,goal) {
   await pool.query("UPDATE club_settings SET policy=$1,revision=revision+1",[id])
 }
 
+export async function servedVisit(pool,label,gross,member,id=randomUUID()) {
+  const db = async (sql,id) => pool.query(sql,[id])
+  await pool.query("INSERT INTO restaurant_tables(id,label,qr_token_hash,created_at,updated_at) VALUES ($1,$2,repeat(md5($1),2),1,1)",[id,label])
+  await pool.query("INSERT INTO table_visits(id,created_at,last_activity_at) VALUES ($1,$2,$2)",[id,Date.now()])
+  await db("INSERT INTO visit_tables(id,created_at,visit_id,table_id,generation,assigned_at) VALUES ($1,1,$1,$1,1,1)",id)
+  await db("INSERT INTO visit_participants(id,created_at,visit_id,assignment_id,guest_number) VALUES ($1,1,$1,$1,1)",id)
+  await pool.query(`INSERT INTO dine_in_orders(id,visit_id,assignment_id,participant_id,origin,status,tracking_token_hash,idempotency_key_hash,request_hash,
+    table_id,table_label_snapshot,subtotal_millimes,total_millimes,created_at,updated_at)
+    VALUES ($1,$1,$1,$1,'guest','completed',repeat(md5($1),2),repeat(md5($1),2),repeat('d',64),$1,$2,$3,$3,$4,$4)`,[id,label,gross,Date.now()])
+  await pool.query(`WITH item AS (INSERT INTO dine_in_order_items(id,order_id,visit_id,line_number,product_name_snapshot,quantity,unit_price_millimes,line_subtotal_millimes,option_snapshots)
+    VALUES ($1,$1,$1,1,'Garden lunch',1,$2,$2,'[]') RETURNING id)
+    INSERT INTO order_item_fulfillments(id,created_at,line_id,quantity,state,changed_at) SELECT id,1,id,1,'served',1 FROM item`,[id,gross])
+  await pool.query("INSERT INTO visit_members(visit_id,member_id,source,linked_at,order_id) VALUES ($1,$2,'automatic',1,$1)",[id,member])
+  return id
+}
+
 async function portalMatrix(page,pool,shot,go,baseURL) {
   const name = "Sam Olive ".repeat(10).trim()
   await pool.query("UPDATE members SET full_name=$1 WHERE id='fixture'",[name])
@@ -99,18 +115,7 @@ export async function accounting({staff,customer,pool,shot,go,click,baseURL,step
   const db = async (sql,id) => (await pool.query(sql,[id])).rows
   async function open(label,gross) {
     step(label)
-    const id = randomUUID()
-    await pool.query("INSERT INTO restaurant_tables(id,label,qr_token_hash,created_at,updated_at) VALUES ($1,$2,repeat(md5($1),2),1,1)",[id,label])
-    await pool.query("INSERT INTO table_visits(id,created_at,last_activity_at) VALUES ($1,$2,$2)",[id,Date.now()])
-    await db("INSERT INTO visit_tables(id,created_at,visit_id,table_id,generation,assigned_at) VALUES ($1,1,$1,$1,1,1)",id)
-    await db("INSERT INTO visit_participants(id,created_at,visit_id,assignment_id,guest_number) VALUES ($1,1,$1,$1,1)",id)
-    await pool.query(`INSERT INTO dine_in_orders(id,visit_id,assignment_id,participant_id,origin,status,tracking_token_hash,idempotency_key_hash,request_hash,
-      table_id,table_label_snapshot,subtotal_millimes,total_millimes,created_at,updated_at)
-      VALUES ($1,$1,$1,$1,'guest','completed',repeat(md5($1),2),repeat(md5($1),2),repeat('d',64),$1,$2,$3,$3,$4,$4)`,[id,label,gross,Date.now()])
-    await pool.query(`WITH item AS (INSERT INTO dine_in_order_items(id,order_id,visit_id,line_number,product_name_snapshot,quantity,unit_price_millimes,line_subtotal_millimes,option_snapshots)
-      VALUES ($1,$1,$1,1,'Garden lunch',1,$2,$2,'[]') RETURNING id)
-      INSERT INTO order_item_fulfillments(id,created_at,line_id,quantity,state,changed_at) SELECT id,1,id,1,'served',1 FROM item`,[id,gross])
-    await db("INSERT INTO visit_members(visit_id,member_id,source,linked_at,order_id) VALUES ($1,'fixture','automatic',1,$1)",id)
+    const id = await servedVisit(pool,label,gross,"fixture")
     await go(staff,"/admin/tables")
     await staff.locator("[data-service-table]").filter({hasText:label}).press("Enter")
     await expect(sheet).toContainText("Garden lunch")
