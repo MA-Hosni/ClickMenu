@@ -24,16 +24,19 @@ import s from "./customers.module.css"
 export function Profile({
   loading,
   data,
+  identity = data,
   query,
   go,
   back,
   returnToRewards,
-}: Pick<View, "query" | "go"> & { loading: boolean; data?: View["data"]; back: () => void; returnToRewards: () => void }) {
+}: Pick<View, "query" | "go"> & { loading: boolean; identity?: View["data"]; data?: View["data"]; back: () => void; returnToRewards: () => void }) {
   const { w, l, tier, date, money, saved } = useDisplay(data),
     t = customerText(l)
+  const header = identity?.people[0]
+  const designation = useDisplay(identity).tier
   const p = data?.people[0],
     d = data?.detail,
-    member = p?.id
+    member = header?.id
   const [feedback, setFeedback] = useState("")
   const open = (section: Word) => member && go({ section, member })
   const copy = (label: string, value: string) => (
@@ -82,14 +85,14 @@ export function Profile({
       <div className={s.profile}>
         <div className={s.identity}>
           <span className={s.avatar} aria-hidden>
-            {p && initials(p.full_name)}
+            {header && initials(header.full_name)}
           </span>
           <div>
-            <h2 tabIndex={-1} data-profile={p ? "" : undefined}>
-              <bdi>{p?.full_name ?? <PendingValue width="w-40" />}</bdi>
+            <h2 tabIndex={-1} data-profile={header ? "" : undefined}>
+              <bdi>{header?.full_name ?? <PendingValue width="w-40" />}</bdi>
             </h2>
             <span>
-              <bdi>{p && tier(p.rank)}</bdi>{p ? <> · {copy(w("code"), p.code)}</> : <PendingValue />}
+              <bdi>{header && designation(header.rank)}</bdi>{header ? <> · {copy(w("code"), header.code)}</> : <PendingValue />}
             </span>
           </div>
         </div>
@@ -97,7 +100,7 @@ export function Profile({
           <Button
             variant="outline"
             aria-pressed={query.section === "birthday"}
-            disabled={!p}
+            disabled={!header}
             onClick={() => open("birthday")}
           >
             <Cake />
@@ -105,7 +108,7 @@ export function Profile({
           </Button>
           <Button
             aria-pressed={query.section === "gift"}
-            disabled={!p}
+            disabled={!header}
             onClick={() => open("gift")}
           >
             <Gift />
@@ -116,13 +119,13 @@ export function Profile({
       <div role="status" className={s.feedback}>
         {feedback}
       </div>
-      <nav className={s.tabs} aria-label={p?.full_name ?? w("customers")}>
+      <nav className={s.tabs} aria-label={header?.full_name ?? w("customers")}>
         {(["summary", "visits", "history", "mail"] as const).map((k) => (
           <Button
             key={k}
             variant="unstyled"
             aria-current={query.section === k ? "page" : undefined}
-            disabled={!p}
+            disabled={!header}
             onClick={() => open(k)}
           >
             {w(k)}

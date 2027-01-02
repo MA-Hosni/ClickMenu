@@ -1,3 +1,9 @@
+## PERF-01B2B | Stage 1
+
+The owner accepted B2S and merged #123 at 8ce1fdd. Branch perf/01b2b-persistent-customer-profiles adds the read owner in 4a16184, presentation and invalidation in 4a461a5, browser regressions in a324728 and restaurant-day isolation in 53c0f65. See [profile policies, evidence and limitations](PERF-01B2B.md). The Desktop review archive is separate. The profile fixture also waits for the Tables landing read before navigation to avoid a WebKit cancellation race. Three engines passed both profile and B2S continuity journeys. The delayed payment case replaced cached empty Visits, and the lost gift reply produced one grant.
+
+After draft publication inspect GitHub once and stop. On explicit continuation verify the exact draft head, Quality, PostgreSQL integration, Vercel decision and CodeRabbit findings. Reproduce confirmed issues and publish corrections to the same draft. Only the owner merges. Benchmarking awaits separate final acceptance approval. Do not start B2C1.
+
 ## PERF-01B2S | Stage 1
 
 The owner accepted PERF-01B2A and merged #122 at 31fa7cc. The merge tree matches faac4a8. Branch perf/01b2s-persistent-ui-structure has functional tests 70d42dd, report structure 327e371 and customer presentation e57e286. See the [audit and evidence](PERF-01B2S.md) for local reproduction, the WebKit landing-page race and the Desktop review archive. No new private cache. The existing owner and command protections remain in force.

@@ -35,13 +35,14 @@ export default function Settlement({
 }) {
   const { operationalReads, t, uiLanguage } = useAdmin();
   const copy = t.settlement;
-  const { directory, reports, expired } = useAdminReads();
+  const { directory, reports, profiles, expired } = useAdminReads();
   const request = useSettlementAccess();
   const reconcile = useCallback(() => {
     if (!directory.active()) return;
+    profiles.invalidate();
     directory.invalidate();
     reports.invalidate();
-  }, [directory, reports]);
+  }, [directory, profiles, reports]);
   const c = t.service;
   const cancel = useRef<HTMLButtonElement>(null);
   const [confirmation, setConfirmation] = useState<Confirmation>();

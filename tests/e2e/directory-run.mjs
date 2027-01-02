@@ -3,7 +3,7 @@ import { expect } from "@playwright/test"
 import assert from "node:assert/strict"
 import { writeFile } from "node:fs/promises"
 
-const correctiveScenario = /^(continuity|filter|cursor|pending|lost|overview|recover|recover-lock|recover-catch|missing-history|session|session-loss|late-denial|replacement|conflict|deny-(review|lookup|link|reset|precheck|submit|history)(401|403))$/
+const correctiveScenario = /^(profiles|continuity|filter|cursor|pending|lost|overview|recover|recover-lock|recover-catch|missing-history|session|session-loss|late-denial|replacement|conflict|deny-(review|lookup|link|reset|precheck|submit|history)(401|403))$/
 
 export function directoryMode(args) {
   const flags = ["--directory", "--capacity", "--baseline", "--render-count", "--record"]
@@ -92,13 +92,18 @@ async function exercise(browser, context, base, pool, password, mode, errors, ou
   await p.locator("input[type=password]").fill(password)
   await btn("Sign in").click()
   await expect(p.locator("#admin-nav")).toBeVisible()
-  if (mode === "continuity") await expect(p.locator("[data-service-table]").first()).toBeVisible()
+  if (mode === "continuity" || mode === "profiles") await expect(p.locator("[data-service-table]").first()).toBeVisible()
   await p.goto(base + "/admin/club")
   await expect(p.locator("[name=brand]")).toBeVisible()
   console.log("authorized")
   const samples = [],
     overview = []
   let total = 0
+  if (mode === "profiles") {
+    await seed(26)
+    const { profiles } = await import("./profiles.mjs")
+    return profiles(p, shot, base, pool, password)
+  }
   if (mode === "continuity") {
     await seed(26)
     const { continuity } = await import("./directory-continuity.mjs")

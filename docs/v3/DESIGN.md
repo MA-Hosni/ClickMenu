@@ -1,5 +1,9 @@
 # ClickMenu Club | Customer experience and visual acceptance
 
+## Customer navigation in Club administration
+
+[Profile continuity](PERF-01B2B.md) keeps the matching authorized name, initials, membership copy action and tabs available during history loading. Pending rows replace only missing results. The reward filter remains usable. Confirmed empty results and read failures have different presentations. Incompatible or expired identity returns to the existing structural placeholders.
+
 ## Loading and recovery
 
 Follow [PERF-01B2S](PERF-01B2S.md). Keep real labels, headers, field geometry, charts and unaffected controls available. Replace only unknown values, announce the operation once, and expose local retry. Check focus, narrow RTL, enlarged text, both themes and reduced motion. Clear unauthorized or mismatched values immediately.
