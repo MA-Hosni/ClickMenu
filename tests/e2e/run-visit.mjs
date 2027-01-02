@@ -16,6 +16,11 @@ import "../support/register-types.mjs"
 import { createTestCatalog } from "../support/catalog-fixture.mjs"
 import { visit } from "./visit.mjs"
 
+const directoryArgs = process.argv.slice(2)
+const directory = directoryArgs.includes("--directory")
+const selection = directory || directoryArgs.some(a => /^-+corrective|^--(?:review-directory|directory-)/.test(a))
+  ? (await import("./directory-run.mjs")).directoryMode(directoryArgs)
+  : undefined
 const root = fileURLToPath(new URL("../../", import.meta.url))
 const require = createRequire(import.meta.url)
 const { hashTableToken } = require("../../features/tables/table-operations.ts")
@@ -349,7 +354,7 @@ try {
     const { configure } = await import("../perf/baseline.mjs")
     profile = await configure(root)
   }
-  if (process.argv.includes("--directory")) {
+  if (directory) {
     assert.ok(capacity && !perf && process.env.DIRECTORY_OUTPUT)
     profile = { probe: true, dir: process.env.DIRECTORY_OUTPUT }
     await writeFile(path.join(profile.dir, "delay"), "0")
@@ -403,15 +408,15 @@ try {
       throw error
     }
   } else {
-    const engine = process.argv.includes("--directory") && process.env.DIRECTORY_ENGINE
+    const engine = directory && process.env.DIRECTORY_ENGINE
     browser = engine === "firefox" || engine === "webkit"
       ? await (await import("@playwright/test"))[engine].launch()
       : await chromium.launch({ channel: "chrome" })
     signal.throwIfAborted()
-    if (process.argv.includes("--directory")) {
+    if (directory) {
       assert.ok(capacity)
       const { directoryRun } = await import("./directory-run.mjs")
-      await directoryRun(browser, baseURL, pool, password)
+      await directoryRun(browser, baseURL, pool, password, selection)
     } else if (perf) {
       stage = "performance baseline"
       await profile.run({ browser, baseURL, pool, password, signal, hashTableToken, realtime })
@@ -470,7 +475,7 @@ try {
 } catch (error) {
   console.error(
     "Visit failed during",
-    stage, error instanceof LifecycleError ? error.message : "",
+    stage, error instanceof LifecycleError || /^(Timed out waiting for|Page closed waiting for|Unexpected directory page error)/.test(error.message) ? error.message : "",
     signal.aborted && signal.reason?.name === "AbortError"
       ? "Interrupted"
       : error.name === "TimeoutError"

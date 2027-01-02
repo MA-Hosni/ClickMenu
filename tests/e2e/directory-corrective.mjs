@@ -1,10 +1,57 @@
 import assert from "node:assert/strict"
 import { expect } from "@playwright/test"
-import { writeFile } from "node:fs/promises"
 import { holdDecoded } from "./customer-reads.mjs"
 import { servedVisit } from "./accounting.mjs"
 
-export async function corrective(p, pool, scenario, shot, output) {
+export async function bounded(page, promise, condition, timeout = 8000) {
+  const failure = Promise.withResolvers()
+  const closed = () => failure.reject(Error("Page closed waiting for " + condition))
+  const timer = setTimeout(() => failure.reject(Error("Timed out waiting for " + condition)), timeout)
+  page.once("close", closed)
+  try {
+    if (page.isClosed()) closed()
+    return await Promise.race([promise, failure.promise])
+  } finally {
+    clearTimeout(timer)
+    page.off("close", closed)
+  }
+}
+
+async function lockedVisit(pool, id, run) {
+  const blocker = await pool.connect()
+  try {
+    await blocker.query("BEGIN")
+    await blocker.query("SELECT id FROM table_visits WHERE id=$1 FOR UPDATE", [id])
+    await run(blocker)
+    await blocker.query("COMMIT")
+  } catch (error) {
+    // Await rollback before the next independent connection probes the row.
+    try {
+      await blocker.query("ROLLBACK")
+      blocker.release()
+    } catch {
+      blocker.release(true)
+    }
+    throw error
+  }
+  blocker.release()
+}
+
+export async function corrective(p, pool, scenario, shot, base, password) {
+  const releases = []
+  function gate() {
+    const deferred = Promise.withResolvers()
+    releases.push(deferred.resolve)
+    return deferred
+  }
+  try {
+    return await exercise(p, pool, scenario, shot, base, password, gate)
+  } finally {
+    for (const release of releases) release()
+  }
+}
+
+async function exercise(p, pool, scenario, shot, base, password, gateForRoute) {
   const button = (name) => p.getByRole("button", { name, exact: true }).first()
   const rows = p.locator("[data-customer]")
   const search = p.locator("[name=q]")
@@ -33,14 +80,6 @@ export async function corrective(p, pool, scenario, shot, output) {
     await search.fill(text)
     await search.press("Enter")
   }
-  const record = async (metrics) => {
-    console.log("PASS", scenario, metrics)
-    await writeFile(output + "/scenario.json", JSON.stringify({ scenario, ...metrics }))
-  }
-  assert.match(
-    scenario,
-    /^(filter|cursor|pending|lost|overview|recover|recover-lock|recover-catch|late-denial|replacement|conflict|deny-(review|lookup|link|reset|precheck|submit|history)(401|403))$/
-  )
   if (scenario === "filter") {
     const open = p
       .locator("button[aria-haspopup=dialog]")
@@ -70,7 +109,7 @@ export async function corrective(p, pool, scenario, shot, output) {
         await button("Settings").click()
         await expect(p.locator("[name=brand]")).toBeVisible()
       }
-      const gate = Promise.withResolvers()
+      const gate = gateForRoute()
       const arrived = Promise.withResolvers()
       await p.route(
         "**/api/admin/club",
@@ -88,7 +127,7 @@ export async function corrective(p, pool, scenario, shot, output) {
       )
       if (i) await submit(text)
       else await button("Customers").click()
-      await arrived.promise
+      await bounded(p, arrived.promise, "filter options")
 
       await p.locator("header select").first().selectOption(locale)
       const start = performance.now()
@@ -124,7 +163,7 @@ export async function corrective(p, pool, scenario, shot, output) {
     await expect(rows).toHaveCount(20)
     await open.press("Enter")
     await expect(level).toHaveValue("")
-    return record({ durations })
+    return { durations }
   }
   await pool.query("update members set full_name='Boundary '||substr(id,5) where substr(id,5)::int<=21")
   const zero = scenario.startsWith("recover") || scenario.includes("history")
@@ -135,6 +174,26 @@ export async function corrective(p, pool, scenario, shot, output) {
     zero ? "page1" : "page9",
     "00000000-0000-4000-8000-000000000009"
   )
+  if (scenario === "missing-history") {
+    const missing = gateForRoute()
+    await p.route(endpoint + "?visitId=*", route => {
+      missing.resolve()
+      return route.continue()
+    })
+    // Reserve a different connection so NOWAIT cannot use the original locker.
+    const probe = await pool.connect()
+    try {
+      await assert.rejects(lockedVisit(pool, id, async () => {
+        await p.evaluate(() => fetch("/api/me").then(r => r.status))
+        await bounded(p, missing.promise, "recovery history request", 150)
+      }), /Timed out waiting for recovery history request/)
+      const check = await probe.query("select id from table_visits where id=$1 for update nowait", [id])
+      assert.equal(check.rowCount, 1)
+    } finally {
+      probe.release()
+    }
+    return { released: true }
+  }
   const verifyClose = async () => {
     assert.equal(posts, 1)
     const check = await pool.query(
@@ -172,7 +231,7 @@ export async function corrective(p, pool, scenario, shot, output) {
     await expect(rows).toHaveCount(1)
     await expect(rows.first()).toContainText("Boundary 9")
   }
-  if (scenario === "overview" || scenario.startsWith("deny-")) {
+  if (scenario === "overview" || scenario === "session" || scenario.startsWith("deny-")) {
     await button("Overview").click()
     await expect(p.locator("[data-report] dd").first()).toBeVisible()
     await button("Customers").click()
@@ -189,16 +248,105 @@ export async function corrective(p, pool, scenario, shot, output) {
     await button(zero ? "Close zero balance" : "Card").click()
     await p.locator('[data-slot="dialog-content"]').getByRole("button").last().click()
   }
+  if (scenario === "session-loss") {
+    // Sign-out reaches PostgreSQL, but the client loses the response.
+    const processed = gateForRoute()
+    await p.route("**/api/auth/signout", async route => {
+      const response = await route.fetch()
+      processed.resolve(response.ok())
+      await route.abort()
+    })
+    await button("Account").click()
+    await button("Sign out").click()
+    assert.equal(await bounded(p, processed.promise, "sign-out processing"), true)
+    await expect(p.getByRole("alert").first()).toBeVisible()
+    await p.keyboard.press("Escape")
+    await toggle()
+    await expect(button("Reload")).toBeVisible()
+    await expect(button("Card")).toHaveCount(0)
+    await p.route("**/api/me", r => r.abort(), { times: 1 })
+    await button("Reload").click()
+    await expect(p.locator("input[type=password]")).toBeVisible()
+    await expect(p.locator("[data-service-table]")).toHaveCount(0)
+    await p.reload()
+    await expect(p.locator("input[type=password]")).toBeVisible()
+    assert.equal(posts, 0)
+    return { posts }
+  }
+  if (scenario === "session") {
+    const bill = p.getByText("Garden lunch").first()
+    const account = (page, name) => page.getByRole("button", { name, exact: true }).first()
+    const signOut = async page => {
+      await account(page, "Account").click()
+      await account(page, "Sign out").click()
+    }
+    // A failed request invalidates this generation even if the cookie survives.
+    await p.route("**/api/auth/signout", r => r.abort(), { times: 1 })
+    await signOut(p)
+    await expect(p.getByRole("alert").first()).toBeVisible()
+    await p.keyboard.press("Escape")
+    await toggle()
+    await expect(bill).toHaveCount(0)
+    await button("Reload").click()
+    await toggle()
+    await expect(bill).toBeVisible()
+
+    // Show a real login form in a second tab without first logging out this tab.
+    const peer = await p.context().newPage()
+    await peer.route("**/api/me", r => r.fulfill({ json: { user: null } }), { times: 1 })
+    await peer.goto(base + "/admin/login")
+    await peer.locator("input[type=password]").fill(password)
+    await account(peer, "Sign in").click()
+    await expect(peer.locator("#admin-nav")).toBeVisible()
+    await expect(button("Reload")).toBeVisible()
+    await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })))
+    await expect(bill).toHaveCount(0)
+    await expect(button("Card")).toHaveCount(0)
+    await dismiss()
+    await nav("club")
+    await expect(button("Reload")).toBeVisible()
+    await expect(rows).toHaveCount(0)
+    await expect(p.locator("[data-report]")).toHaveCount(0)
+    await nav("tables")
+    await toggle()
+    const verify = gateForRoute()
+    const requested = gateForRoute()
+    await p.route("**/api/me", async r => {
+      requested.resolve()
+      await verify.promise
+      await r.continue()
+    }, { times: 1 })
+    await button("Reload").click()
+    await bounded(p, requested.promise, "session verification")
+    await expect(bill).toHaveCount(0)
+    verify.resolve()
+    await toggle()
+    await expect(bill).toBeVisible()
+    await dismiss()
+    await club()
+    await expect(rows).toHaveCount(20)
+    assert.equal(reads.length, before + 1)
+    await button("Overview").click()
+    await expect(p.locator("[data-report] dd").first()).toBeVisible()
+    await signOut(peer)
+    await expect(button("Reload")).toBeVisible()
+    await expect(p.locator("[data-report]")).toHaveCount(0)
+    await peer.close()
+    await button("Reload").click()
+    await expect(p.locator("input[type=password]")).toBeVisible()
+    assert.equal(posts, 0)
+    return { posts, recovered: true }
+  }
   if (scenario === "late-denial") {
     const held = Promise.withResolvers(),
-      release = Promise.withResolvers()
+      release = gateForRoute()
     await p.route(review, async (r) => {
       held.resolve()
       await release.promise
       await r.fulfill({ status: 401, json: {} })
     })
     await toggle()
-    await held.promise
+    await bounded(p, held.promise, "delayed denial")
     await dismiss()
     const pending = await holdDecoded(p)
     await p.clock.setFixedTime(new Date(await p.evaluate(() => Date.now() + 16000)))
@@ -207,12 +355,12 @@ export async function corrective(p, pool, scenario, shot, output) {
     await expect(rows).toHaveCount(20)
     release.resolve()
     await expect(button("Reload")).toBeVisible()
-    await pending.finish()
+    await bounded(p, pending.finish(), "decoded directory cancellation")
     await expect(rows).toHaveCount(0)
     await p.goBack()
     await p.goForward()
     await expect(rows).toHaveCount(0)
-    return record({ posts })
+    return { posts }
   }
   if (scenario.startsWith("deny-") || scenario === "conflict") {
     const path = scenario.slice(5, -3)
@@ -240,7 +388,10 @@ export async function corrective(p, pool, scenario, shot, output) {
       { review, precheck: review, lookup: member, link: member, history, reset }[path] ?? endpoint
     await p.route(target, denied)
     if (path === "link") await p.route(member, (r) => r.fulfill({ json: preview }), { times: 1 })
-    const arrival = p.waitForResponse((r) => r.status() === code && r.url().includes("/api/admin/"))
+    const arrival = gateForRoute()
+    p.on("response", r => {
+      if (r.status() === code && r.url().includes("/api/admin/")) arrival.resolve()
+    })
     if (path === "review") await toggle()
     else if (path === "precheck") await button("Retry confirmation").click()
     else if (path === "reset") {
@@ -255,7 +406,7 @@ export async function corrective(p, pool, scenario, shot, output) {
       if (path === "history") await p.route(endpoint, (r) => r.abort("failed"))
       await confirm()
     }
-    await arrival
+    await bounded(p, arrival.promise, "settlement rejection")
     await dismiss()
     if (code === 409) {
       await club()
@@ -282,17 +433,16 @@ export async function corrective(p, pool, scenario, shot, output) {
       await expect(rows).toHaveCount(20)
       assert.equal(reads.length, before + 1)
     }
-    return record({ posts })
+    return { posts }
   }
   await toggle()
   await expect(p.getByText("Garden lunch").first()).toBeVisible()
   if (scenario === "recover-lock" || scenario === "recover-catch") {
     // Keep the real server transaction alive while the browser observes a timeout.
-    const blocker = await pool.connect()
     const history = endpoint + "?visitId=*"
     const caught = scenario === "recover-catch"
     const historyStarted = Promise.withResolvers(),
-      releaseHistory = Promise.withResolvers()
+      releaseHistory = gateForRoute()
     if (caught)
       await p.route(
         history,
@@ -315,9 +465,7 @@ export async function corrective(p, pool, scenario, shot, output) {
     })
     const visits = () => rows.first().locator("xpath=ancestor::tr").locator("td").nth(3)
     const start = performance.now()
-    try {
-      await blocker.query("BEGIN")
-      await blocker.query("SELECT id FROM table_visits WHERE id=$1 FOR UPDATE", [id])
+    await lockedVisit(pool, id, async blocker => {
       await confirm()
       await expect
         .poll(
@@ -330,7 +478,7 @@ export async function corrective(p, pool, scenario, shot, output) {
         )
         .toBeGreaterThan(0)
       await p.evaluate(() => window.loseConfirmation())
-      if (caught) await historyStarted.promise
+      if (caught) await bounded(p, historyStarted.promise, "recovery history request")
       else await expect(button("Retry confirmation")).toBeVisible()
       await dismiss()
       await club()
@@ -342,11 +490,8 @@ export async function corrective(p, pool, scenario, shot, output) {
         0
       )
       await shot("before-commit")
-    } finally {
-      await blocker.query("COMMIT")
-      blocker.release()
-    }
-    assert.equal(await p.evaluate(() => window.confirmationStatus), 200)
+    })
+    assert.equal(await bounded(p, p.evaluate(() => window.confirmationStatus), "committed settlement"), 200)
     const committed = performance.now()
     releaseHistory.resolve()
     if (!caught) {
@@ -362,16 +507,16 @@ export async function corrective(p, pool, scenario, shot, output) {
     await expect(visits()).toContainText("1")
     const ms = performance.now() - committed
     await shot("after-commit")
-    return record({
+    return {
       posts,
       reads: reads.length - before,
       ms,
       total: performance.now() - start,
       ...(await verifyClose()),
-    })
+    }
   }
   const held = Promise.withResolvers(),
-    release = Promise.withResolvers()
+    release = gateForRoute()
   const done = Promise.withResolvers()
   await p.route(endpoint, async (route) => {
     const response = await route.fetch()
@@ -383,11 +528,11 @@ export async function corrective(p, pool, scenario, shot, output) {
     done.resolve()
   })
   await confirm()
-  assert.equal(await held.promise, 200)
+  assert.equal(await bounded(p, held.promise, "settlement response"), 200)
   if (scenario === "replacement") {
     await p.evaluate(() => window.dispatchEvent(new Event("clickmenu:admin-session-change")))
     release.resolve()
-    await done.promise
+    await bounded(p, done.promise, "settlement delivery")
     await expect(p.locator("section[aria-busy=true]")).toHaveCount(0)
     await expect(p.getByText("Session closed", { exact: true })).toHaveCount(0)
     assert.equal(
@@ -400,7 +545,7 @@ export async function corrective(p, pool, scenario, shot, output) {
     await nav("club")
     await expect(button("Reload")).toBeVisible()
     await expect(rows).toHaveCount(0)
-    return record({ posts, ...(await verifyClose()) })
+    return { posts, ...(await verifyClose()) }
   }
   if (zero) {
     await p.route(endpoint + "?visitId=*", (r) => r.fulfill({ status: 503, json: {} }), { times: 1 })
@@ -421,9 +566,9 @@ export async function corrective(p, pool, scenario, shot, output) {
   await shot("pending")
   const start = performance.now()
   release.resolve()
-  await done.promise
+  await bounded(p, done.promise, "settlement delivery")
   await expect.poll(() => reads.length).toBe(prior + Number(!zero))
-  await pending?.finish()
+  if (pending) await bounded(p, pending.finish(), "decoded cursor cancellation")
   assert.equal(reads.at(-1).cursor, undefined)
   assert.equal(reads.at(-1).page, undefined)
   assert.equal(reads.at(-1).sort, "spend")
@@ -448,5 +593,5 @@ export async function corrective(p, pool, scenario, shot, output) {
     await expect(p.locator("[data-report] dd").first()).toBeVisible()
     await expect.poll(() => reports).toBe(initial + 1)
   }
-  return record({ posts, reads: reads.length - before, ms, ...(await verifyClose()) })
+  return { posts, reads: reads.length - before, ms, ...(await verifyClose()) }
 }

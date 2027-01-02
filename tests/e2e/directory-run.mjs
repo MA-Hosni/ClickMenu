@@ -3,7 +3,46 @@ import { expect } from "@playwright/test"
 import assert from "node:assert/strict"
 import { writeFile } from "node:fs/promises"
 
-export async function directoryRun(browser, base, pool, password) {
+const correctiveScenario = /^(filter|cursor|pending|lost|overview|recover|recover-lock|recover-catch|missing-history|session|session-loss|late-denial|replacement|conflict|deny-(review|lookup|link|reset|precheck|submit|history)(401|403))$/
+
+export function directoryMode(args) {
+  const flags = ["--directory", "--capacity", "--baseline", "--render-count", "--record"]
+  const options = args.filter(a => !flags.includes(a))
+  if (new Set(args).size === args.length && args.includes("--directory") && options.length <= 1) {
+    if (!options.length) return "benchmark"
+    const [option] = options
+    if (["--review-directory", "--directory-faults", "--directory-memory"].includes(option)) return option
+    if (option.startsWith("--corrective=") && correctiveScenario.test(option.slice(13)) &&
+        !args.includes("--baseline") && !args.includes("--render-count")) return option.slice(13)
+  }
+  throw Error("Invalid directory mode. Specify --directory and one known --corrective=<scenario> or delegated mode.")
+}
+
+export async function checkedDirectory(context, mode, run) {
+  let errors = 0
+  const count = () => { errors++ }
+  const check = () => assert.equal(errors, 0, "Unexpected directory page error")
+  context.on("weberror", count)
+  let completed = false
+  try {
+    const result = await run(mode, () => errors)
+    check()
+    completed = true
+    return result
+  } finally {
+    try {
+      await context.close()
+      if (completed) check()
+    } catch (error) {
+      if (completed) throw error
+      console.error("Directory context cleanup also failed")
+    } finally {
+      context.off("weberror", count)
+    }
+  }
+}
+
+export async function directoryRun(browser, base, pool, password, mode) {
   const output = process.env.DIRECTORY_OUTPUT
   const video = process.argv.includes("--record")
   const context = await browser.newContext({
@@ -11,6 +50,15 @@ export async function directoryRun(browser, base, pool, password) {
     viewport: { width: 1440, height: 960 },
     ...(video && { recordVideo: { dir: output, size: { width: 1440, height: 960 } } }),
   })
+  const metrics = await checkedDirectory(context, mode, (selected, errors) =>
+    exercise(browser, context, base, pool, password, selected, errors, output, video))
+  if (metrics) {
+    await writeFile(output + "/scenario.json", JSON.stringify({ scenario: mode, ...metrics }))
+    console.log("PASS", mode, metrics)
+  }
+}
+
+async function exercise(browser, context, base, pool, password, mode, errors, output, video) {
   const p = await context.newPage()
   const client = browser.browserType().name() === "chromium" ? await context.newCDPSession(p) : null
   const heap = async () => (client ? (await client.send("Runtime.getHeapUsage")).usedSize : null)
@@ -35,9 +83,7 @@ export async function directoryRun(browser, base, pool, password) {
     })
   }
   let reads = 0,
-    errors = 0,
     reports = 0
-  p.on("pageerror", () => errors++)
   p.on("request", (r) => {
     if (r.url().endsWith("/api/admin/club") && r.postDataJSON()?.section === "customers") reads++
     if (r.url().includes("/api/admin/club/analytics?")) reports++
@@ -118,6 +164,16 @@ export async function directoryRun(browser, base, pool, password) {
   await btn("Customers").click()
   await expect(p.getByText(/Members will appear/).first()).toBeVisible()
   await shot("empty")
+  if (correctiveScenario.test(mode)) {
+    // Functional fixtures need three search prefixes and two pages, not scale runs.
+    await seed(350)
+    await p.goto(base + "/admin/club")
+    await expect(p.locator("[name=brand]")).toBeVisible()
+    await btn("Customers").click()
+    await expect(rows).toHaveCount(20)
+    const { corrective } = await import("./directory-corrective.mjs")
+    return corrective(p, pool, mode, shot, base, password)
+  }
   for (const n of [100, 1000, 10000]) {
     await seed(n)
     await p.goto(base + "/admin/club")
@@ -132,37 +188,27 @@ export async function directoryRun(browser, base, pool, password) {
         },
         { times: 1 }
       )
-      const pending = measure("scale")
-      await p.locator(".motion-safe\\:animate-pulse").first().waitFor()
-      await shot("loading")
-      gate.resolve()
-      await pending
+      await Promise.all([
+        measure("scale"),
+        p.locator(".motion-safe\\:animate-pulse").first().waitFor()
+          .then(() => shot("loading")).finally(gate.resolve),
+      ])
     } else await measure("scale")
     console.log("scale", n)
   }
-  const scenario = process.argv.find(arg => arg.startsWith("--corrective="))?.slice(13)
-  if (scenario) {
-    const { corrective } = await import("./directory-corrective.mjs")
-    await corrective(p, pool, scenario, shot, output)
-    await context.close()
-    return
-  }
-  if (process.argv.includes("--directory-faults")) {
+  if (mode === "--directory-faults") {
     const { directoryFaults } = await import("./directory-faults.mjs")
     await directoryFaults(p)
-    await context.close()
     return
   }
-  if (process.argv.includes("--directory-memory")) {
+  if (mode === "--directory-memory") {
     const { directoryMemory } = await import("./directory-memory.mjs")
     await directoryMemory(p, pool, client, output)
-    await context.close()
     return
   }
-  if (process.argv.includes("--review-directory")) {
+  if (mode === "--review-directory") {
     const { reviewDirectory } = await import("./directory-review.mjs")
     await reviewDirectory(p, base, password, shot, output, process.argv.includes("--baseline"))
-    await context.close()
     return
   }
   const initial = await heap()
@@ -234,7 +280,7 @@ export async function directoryRun(browser, base, pool, password) {
     samples,
     initial,
     final: await heap(),
-    errors,
+    errors: errors(),
     reports,
     version: browser.version(),
   }
@@ -244,10 +290,8 @@ export async function directoryRun(browser, base, pool, password) {
       samples.filter((s) => s.name !== "scale").reduce((a, s) => a + s.reads, 0),
       0
     )
-  assert.equal(errors, 0)
   if (!process.argv.includes("--baseline")) {
     assert.ok(samples.filter((s) => s.name !== "scale").every((s) => !s.loading && !s.gaps))
     assert.equal(reports, 1)
   }
-  await context.close()
 }
