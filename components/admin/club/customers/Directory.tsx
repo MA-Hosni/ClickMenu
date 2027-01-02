@@ -64,6 +64,8 @@ export function Directory({
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const val = (key: string) => String(query[key] ?? "")
+  const [draftLevel, setDraftLevel] = useState("")
+  const missingLevel = !!draftLevel && !data.tiers.some(v => v.level === draftLevel)
   const active = filters.filter((k) => query[k] !== false && val(k) !== "")
   const apply = (patch: Record<string, unknown>) =>
     go({
@@ -143,7 +145,10 @@ export function Directory({
           ref={trigger}
           aria-expanded={open}
           aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setDraftLevel(val("level"))
+            setOpen(true)
+          }}
         >
           <SlidersHorizontal />
           {w("filter")}
@@ -176,6 +181,7 @@ export function Directory({
           <form
             onSubmit={(e) => {
               const form = values(e)
+              if (waiting || missingLevel) return
               setOpen(false)
               apply({ ...form, available: !!form.available })
             }}
@@ -185,9 +191,11 @@ export function Directory({
               <select
                 name="level"
                 disabled={waiting}
-                defaultValue={val("level")}
+                value={draftLevel}
+                onChange={e => setDraftLevel(e.target.value)}
               >
                 <option value="">{w("all")}</option>
+                {missingLevel && <option value={draftLevel} disabled>{t("membership")}</option>}
                 {data.tiers.map((v) => (
                   <option value={v.level} key={v.level}>
                     {tier(v.rank)}
@@ -237,7 +245,7 @@ export function Directory({
               {w("available")}
             </label>
             <footer>
-              <Button type="submit">{t("apply")}</Button>
+              <Button type="submit" disabled={waiting || missingLevel}>{t("apply")}</Button>
               <Button
                 variant="outline"
                 type="button"
