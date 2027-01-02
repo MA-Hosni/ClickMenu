@@ -2504,6 +2504,100 @@ for (const scenario of [
   });
 }
 
+for (const outcome of ["ok", "failure", "denied", "dismiss", "dismiss-link"]) {
+  test("@workflow post-link review " + outcome, async ({ isolated }) => {
+    const { page, button, bill, toggle } = await memberPanel(isolated);
+    let links = 0, resets = 0, reviews = 0;
+    const member = { initials: "A…", suffix: "123", match: "opaque" };
+    let held;
+    await page.route("**/api/admin/ownership/reset?*", route => {
+      resets++;
+      return route.fulfill({ status: 404, json: {} });
+    });
+    await page.route("**/api/admin/settlement/member", route => {
+      if (!route.request().postDataJSON().confirmed) return route.fulfill({ json: member });
+      links++;
+      Object.assign(bill, { membership: member, expectedRevision: "4", billRevision: "5" });
+      if (outcome === "dismiss-link") { held = route; return; }
+      return route.fulfill({ json: { resourceId: bill.visitId, revision: "4" } });
+    });
+    const fresh = { headers: recoveryHeaders(1), json: bill };
+    await page.route("**/api/admin/settlement?*", route => {
+      if (++reviews === 1 && outcome !== "dismiss-link") { held = route; return; }
+      return route.fulfill(fresh);
+    });
+    await button("Find member").click();
+    await page.locator("summary").filter({ hasText: "Reset ordering device" }).click();
+    await button("Link member").evaluate(el => { el.click(); el.click(); });
+    await expect.poll(() => Boolean(held)).toBe(true);
+    await expect(button("Reset ordering device")).toBeDisabled({ timeout: 1500 });
+    await button("Reset ordering device").evaluate(el => el.click());
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    if (outcome.startsWith("dismiss")) {
+      await page.keyboard.press("Escape");
+      await expect(page.locator('[data-slot="sheet-content"]')).toHaveCount(0);
+      await toggle();
+      await expect(button("Cash")).toBeEnabled();
+    }
+    await held.fulfill(outcome === "dismiss-link" ? { json: { resourceId: bill.visitId, revision: "4" } }
+      : outcome === "failure" || outcome === "denied" ? { status: outcome === "failure" ? 503 : 401, json: {} } : fresh);
+    if (outcome === "failure") await button("Review bill").click();
+    if (outcome === "denied") {
+      await expect(button("Reload")).toBeVisible();
+      await expect(button("Cash")).toHaveCount(0);
+    } else {
+      await expect(button("Cash")).toBeEnabled();
+      await expect(page.locator("[data-visit-member]")).toContainText("123");
+    }
+    assert.equal(links, 1);
+    assert.equal(resets, 0);
+    isolated.assertIsolated();
+  });
+}
+
+for (const status of [401, 403, 400, 404, 503, "offline", "timeout", "same-name"]) {
+  test("@workflow settlement access " + status, async ({ isolated }) => {
+    const { page, button, panel, toggle } = await memberPanel(isolated);
+    if (status === "same-name") {
+      const other = await isolated.context.newPage();
+      await other.route("**/staff/tables", r => r.fulfill({ contentType: "text/html", body: "<main></main>" }));
+      await other.goto("/staff/tables");
+      await other.evaluate(() => {
+        const channel = new BroadcastChannel("clickmenu:admin-session-change");
+        channel.postMessage(null);
+        channel.postMessage(null);
+        channel.close();
+      });
+      await other.close();
+    } else {
+      if (status === "timeout") await page.evaluate(() => {
+        const send = window.fetch;
+        window.fetch = (url, init) => url === "/api/admin/settlement/member"
+          ? Promise.reject(new DOMException("Timeout", "TimeoutError")) : send(url, init);
+      });
+      else await page.route("**/api/admin/settlement/member", route =>
+        status === "offline" ? route.abort() : route.fulfill({ status, json: {} }));
+      await button("Find member").click();
+    }
+    if ([401, 403, "same-name"].includes(status)) {
+      await expect(button("Cash")).toHaveCount(0, { timeout: 1800 });
+      await expect(panel).toHaveCount(0);
+      await expect(button("Reload")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await toggle();
+      const verified = page.waitForResponse("**/api/me");
+      await button("Reload").click();
+      await verified;
+      await toggle();
+      await expect(button("Cash")).toBeEnabled();
+    } else {
+      await expect(button("Find member")).toBeEnabled();
+      await expect(button("Cash")).toBeEnabled();
+    }
+    isolated.assertIsolated();
+  });
+}
+
 for (const scenario of ["linked", "guest", "other", "missing", "unavailable"]) {
   test("M03 recovery disabled reconciliation " + scenario, async ({ isolated }) => {
     const { page, button, bill, panel, toggle } = await memberPanel(isolated);

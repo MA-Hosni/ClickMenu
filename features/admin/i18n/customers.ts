@@ -1,4 +1,8 @@
 const labels = {
+  updating: ["Updating customers…", "Actualisation des clients…", "جارٍ تحديث العملاء…"],
+  failed: ["Couldn’t load customers.", "Chargement des clients impossible.", "تعذّر تحميل العملاء."],
+  outdated: ["Couldn’t update these results.", "Actualisation des résultats impossible.", "تعذّر تحديث هذه النتائج."],
+  cooldown: ["Please wait before retrying.", "Patientez avant de réessayer.", "يرجى الانتظار قبل إعادة المحاولة."],
   viewVisit: ["View visit", "Voir la visite", "عرض الزيارة"],
   returnRewards: ["Back to reward history", "Retour aux récompenses", "العودة إلى سجل المكافآت"],
   missingVisit: ["Visit details unavailable", "Détails de la visite indisponibles", "تفاصيل الزيارة غير متاحة"],

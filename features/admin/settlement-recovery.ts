@@ -1,11 +1,12 @@
 // Resolve only an independently confirmed zero close. Never infer payment
 // from an empty table, a different party or a failed history request.
-export async function verifiedZeroClose(attempt: SettlementAttempt, tableId: string, currentVisit?: string) {
+export async function verifiedZeroClose(attempt: SettlementAttempt, tableId: string, currentVisit?: string,
+  request: (url: string, init: RequestInit) => Promise<Response> = fetch) {
   const saved = JSON.parse(attempt.body);
   if (saved.outcome !== "zero" || saved.amount !== 0 || saved.tableId !== tableId ||
       !saved.visitId || saved.visitId === currentVisit) return false;
   try {
-    const response = await fetch("/api/admin/settlement?visitId=" + encodeURIComponent(saved.visitId), {
+    const response = await request("/api/admin/settlement?visitId=" + encodeURIComponent(saved.visitId), {
       cache: "no-store", signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return false;

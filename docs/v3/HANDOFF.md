@@ -1,3 +1,21 @@
+## PERF-01B2A | Stage 3 on draft #122
+
+[Stage 3 evidence](PERF-01B2A.md#stage-3-corrective-review) follows 86dc1cd. Runtime b4a3cab keeps settlement operations exclusive and gives stopped sessions an explicit authenticated reload. Runner fe34a40 and cf4ae2b cover bounded cleanup, mode validation, page errors and document replacement. Fresh units 841/841, uninterrupted checkout 566/566 and cross-engine workflows 132/132. Compact PostgreSQL verification excludes the 10,000-person campaign suite. Both prior archives are unchanged.
+
+On explicit continuation check the matching draft head, Quality, PostgreSQL integration, Vercel decision and CodeRabbit. Resolve confirmed in-scope issues under the two-stage policy. For all performance milestones [reserve benchmarking](PERFORMANCE_ROADMAP.md#verification-policy-for-every-performance-milestone) until review iterations finish and the owner explicitly authorizes final pre-merge acceptance. No merge, automatic merge, PERF-01B2S or PERF-01B2B.
+
+## PERF-01B2A | Stage 2 corrections on draft #122
+
+[Corrective evidence and settlement lifecycle](PERF-01B2A.md#stage-2-corrective-review) follow db13f6d. All five CodeRabbit issues reproduced. Runtime 6d752d5 separates authenticated data invalidation from payment acknowledgement and panel state, preserves membership drafts and retires mounted cursors. Tests through 832a622. The uninterrupted checkout run passed 553/553, workflows 93/93 and units 832/832. Matched warm median 7.70 ms, p95 11.70 ms and zero matching directory requests across 110 returns. Occasional long profile frames on both builds and the Linux CLI limitation remain documented.
+
+The Stage 2 corrective ZIP is separate from the original Desktop archive. After updating the existing draft, inspect GitHub once and stop. On explicit continuation verify the matching PR head, Actions jobs, Vercel build decision and CodeRabbit activity. Then reconcile any findings and owner acceptance. No merge, automatic merge or PERF-01B2B.
+
+## PERF-01B2A | Stage 1 customer directory
+
+[Decision, measurements and acceptance](PERF-01B2A.md) follow merged #120 and #121 at 3999d8f. Runtime fec6157 restores up to four authenticated pages, with 15-second freshness and 60-second maximum retention. Across 110 matched returns median time fell from 30.65 to 8.85 ms and matching POSTs from 110 to zero. Correction timing varied in automation. The follow-up frame median was stable. See the evidence limits before interpreting the results.
+
+Local checkout 553/553 and workflows 93/93 at 5c5b943. Isolated browser probes through 55a8267 and 831/831 units. Offline review archive on the owner's Desktop. Linux interactive CLI and physical-device acceptance remain open. Publish perf/01b2a-admin-customer-directory as a draft, inspect GitHub once and stop. Only on explicit Stage 2 continuation verify the matching head, Actions jobs, Vercel outcome and reviewer findings, then address owner acceptance. No merge or PERF-01B2B/C.
+
 ## UX-04 Stage 4 | Draft #120
 
 [Corrective record](UX-04.md#ux-04-stage-4) follows f493b43. Runtime 03ba1b3 owns Club messages across Tracking and retains history state on Forget. Regression tests through 209ded4. Local gates include 836 units, uninterrupted 553 checkout cases and 93 workflows. The Stage 4 archive is on the owner’s Desktop. Stop after one immediate GitHub snapshot. On explicit continuation check the matching draft head, completed Actions, Vercel and reviewer findings before owner acceptance. Physical-device testing remains open. No merge or PERF-01B2A.

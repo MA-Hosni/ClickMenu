@@ -16,6 +16,11 @@ import "../support/register-types.mjs"
 import { createTestCatalog } from "../support/catalog-fixture.mjs"
 import { visit } from "./visit.mjs"
 
+const directoryArgs = process.argv.slice(2)
+const directory = directoryArgs.includes("--directory")
+const selection = directory || directoryArgs.some(a => /^-+corrective|^--(?:review-directory|directory-)/.test(a))
+  ? (await import("./directory-run.mjs")).directoryMode(directoryArgs)
+  : undefined
 const root = fileURLToPath(new URL("../../", import.meta.url))
 const require = createRequire(import.meta.url)
 const { hashTableToken } = require("../../features/tables/table-operations.ts")
@@ -349,6 +354,11 @@ try {
     const { configure } = await import("../perf/baseline.mjs")
     profile = await configure(root)
   }
+  if (directory) {
+    assert.ok(capacity && !perf && process.env.DIRECTORY_OUTPUT)
+    profile = { probe: true, dir: process.env.DIRECTORY_OUTPUT }
+    await writeFile(path.join(profile.dir, "delay"), "0")
+  }
   const url = await seed()
   if (process.argv.includes("--club")) {
     assert.ok(!capacity)
@@ -398,9 +408,16 @@ try {
       throw error
     }
   } else {
-    browser = await chromium.launch({ channel: "chrome" })
+    const engine = directory && process.env.DIRECTORY_ENGINE
+    browser = engine === "firefox" || engine === "webkit"
+      ? await (await import("@playwright/test"))[engine].launch()
+      : await chromium.launch({ channel: "chrome" })
     signal.throwIfAborted()
-    if (perf) {
+    if (directory) {
+      assert.ok(capacity)
+      const { directoryRun } = await import("./directory-run.mjs")
+      await directoryRun(browser, baseURL, pool, password, selection)
+    } else if (perf) {
       stage = "performance baseline"
       await profile.run({ browser, baseURL, pool, password, signal, hashTableToken, realtime })
     } else if (commercialMode) {
@@ -458,13 +475,13 @@ try {
 } catch (error) {
   console.error(
     "Visit failed during",
-    stage, error instanceof LifecycleError ? error.message : "",
+    stage, error instanceof LifecycleError || /^(Timed out waiting for|Page closed waiting for|Unexpected directory page error)/.test(error.message) ? error.message : "",
     signal.aborted && signal.reason?.name === "AbortError"
       ? "Interrupted"
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:customer-directory|reward-review|designer|diagnostics|operations|restaurant-load|rehearsal|analytics|campaigns|realtime|club(?:-admin|-workspace|-landing|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:directory-corrective|directory-faults|directory-memory|directory-review|directory-run|customer-directory|reward-review|designer|diagnostics|operations|restaurant-load|rehearsal|analytics|campaigns|realtime|club(?:-admin|-workspace|-landing|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

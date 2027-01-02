@@ -1,5 +1,6 @@
 import { parseMajorUnits } from "@/lib/money"
-import { useRef, useState } from "react"
+import type { DirectoryData } from "@/features/admin/club/directory-read"
+import { useEffect, useRef, useState } from "react"
 import { ChevronRight, Search, SlidersHorizontal, Users, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,21 +24,48 @@ const filters = [
   "stamps",
   "available",
 ] as const
+function Updating({ label }: { label: string }) {
+  const [visible, show] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => show(true), 300)
+    return () => clearTimeout(timer)
+  }, [])
+  return visible ? <small role="status">{label}</small> : null
+}
+
 export function Directory({
-  data,
+  data: confirmed,
   query,
   go,
   text,
   setText,
-  restore,
-  waiting,
   failed,
-}: { text: string; setText: (text: string) => void; restore?: string; waiting: boolean; failed: boolean } & View) {
+  refreshing,
+  cooling,
+  retry,
+}: {
+  text: string
+  setText: (text: string) => void
+  failed: boolean
+  data?: DirectoryData
+  refreshing: boolean
+  cooling: boolean
+  retry: () => void
+} & Pick<View, "query" | "go">) {
+  const waiting = !confirmed
+  const data = confirmed ?? {
+    config: { zone: "UTC", total: "" },
+    people: [],
+    tiers: [],
+    next: null,
+  }
   const { w, l, tier, money } = useDisplay(data),
     t = customerText(l)
   const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const val = (key: string) => String(query[key] ?? "")
+  const [draftLevel, setDraftLevel] = useState("")
+  const missingLevel = !!draftLevel && !data.tiers.some(v => v.level === draftLevel)
   const active = filters.filter((k) => query[k] !== false && val(k) !== "")
   const apply = (patch: Record<string, unknown>) =>
     go({
@@ -54,7 +82,7 @@ export function Directory({
     )
   const level = data.tiers.find((v) => v.level === query.level)
   const names = {
-    level: level ? tier(level.rank) : "",
+    level: level ? tier(level.rank) : t("membership"),
     joined: w("joined") + " " + val("joined"),
     last: w("last") + " " + val("last"),
     month: w("month") + " · " + month(Number(query.month || 1)),
@@ -67,7 +95,8 @@ export function Directory({
     <div className={s.directory}>
       <div className={s.heading}>
         <h2>{w("customers")}</h2>
-        <span>{Number(data.config.total).toLocaleString(l)}</span>
+        {!waiting && <span>{Number(data.config.total).toLocaleString(l)}</span>}
+        {refreshing && <Updating label={t("updating")} />}
       </div>
       <span role="status" className="sr-only">
         {!waiting && data.people.length > 0 && !hasPage && !data.next
@@ -116,7 +145,10 @@ export function Directory({
           ref={trigger}
           aria-expanded={open}
           aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
+          onClick={() => {
+            setDraftLevel(val("level"))
+            setOpen(true)
+          }}
         >
           <SlidersHorizontal />
           {w("filter")}
@@ -149,14 +181,21 @@ export function Directory({
           <form
             onSubmit={(e) => {
               const form = values(e)
+              if (waiting || missingLevel) return
               setOpen(false)
               apply({ ...form, available: !!form.available })
             }}
           >
             <label>
               {t("membership")}
-              <select name="level" defaultValue={val("level")}>
+              <select
+                name="level"
+                disabled={waiting}
+                value={draftLevel}
+                onChange={e => setDraftLevel(e.target.value)}
+              >
                 <option value="">{w("all")}</option>
+                {missingLevel && <option value={draftLevel} disabled>{t("membership")}</option>}
                 {data.tiers.map((v) => (
                   <option value={v.level} key={v.level}>
                     {tier(v.rank)}
@@ -206,7 +245,7 @@ export function Directory({
               {w("available")}
             </label>
             <footer>
-              <Button type="submit">{t("apply")}</Button>
+              <Button type="submit" disabled={waiting || missingLevel}>{t("apply")}</Button>
               <Button
                 variant="outline"
                 type="button"
@@ -245,11 +284,41 @@ export function Directory({
           </Button>
         </div>
       )}
-      {waiting ? failed ? null : (
-        <div role="status">
-          {w("loading")}
-          <div className="mt-4 h-64 rounded-xl bg-muted motion-safe:animate-pulse" />
+      {failed && (
+        <div role="status" className="flex flex-wrap items-center gap-3">
+          {t(cooling ? "cooldown" : waiting ? "failed" : "outdated")}
+          <Button variant="outline" disabled={cooling} onClick={retry}>
+            {w("retry")}
+          </Button>
         </div>
+      )}
+      {waiting ? (
+        failed ? null : (
+          <div role="status">
+            <span className="sr-only">{w("loading")}</span>
+            <div aria-hidden className="motion-safe:animate-pulse">
+              {Array.from({ length: 8 }, (_, i) => (
+                <div
+                  key={i}
+                  className="grid grid-cols-[auto_1fr] items-center gap-4 border-b border-admin-line py-5 sm:grid-cols-[auto_2fr_1fr_1fr_1fr_1fr]"
+                >
+                  <span className="size-10 rounded-full bg-muted" />
+                  <div>
+                    <div className="h-3 w-1/2 rounded bg-muted" />
+                    <div className="mt-2 h-2 w-3/4 rounded bg-muted" />
+                  </div>
+                  {Array.from({ length: 4 }, (_, j) => (
+                    <span
+                      key={j}
+                      className="h-3 rounded bg-muted max-sm:hidden"
+                    />
+                  ))}
+                </div>
+              ))}
+              <div className="ms-auto mt-4 h-9 w-40 rounded bg-muted" />
+            </div>
+          </div>
+        )
       ) : data.people.length ? (
         <table className={s.table}>
           <thead>
@@ -277,7 +346,6 @@ export function Directory({
                       variant="unstyled"
                       type="button"
                       data-customer=""
-                      data-restore={restore === p.id || undefined}
                       onClick={() => go({ section: "summary", member: p.id })}
                     >
                       <span className={s.avatar} aria-hidden>
@@ -336,8 +404,8 @@ export function Directory({
             })}
           </tbody>
         </table>
-      ) : (
-        hasPage ? null : <div role="status" className={s.empty}>
+      ) : hasPage ? null : (
+        <div role="status" className={s.empty}>
           <Users size={28} />
           <p>
             {!Number(data.config.total)
@@ -352,15 +420,15 @@ export function Directory({
               !Number(data.config.total)
                 ? go({ section: "settings" })
                 : query.q
-                    ? (setText(""), apply({ q: "" }))
-                    : reset()
+                  ? (setText(""), apply({ q: "" }))
+                  : reset()
             }
           >
             {!Number(data.config.total)
               ? w("settings")
               : query.q
-                  ? t("clearSearch")
-                  : w("clear")}
+                ? t("clearSearch")
+                : w("clear")}
           </Button>
         </div>
       )}

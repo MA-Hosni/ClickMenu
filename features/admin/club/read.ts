@@ -331,7 +331,10 @@ export function readClub(cookie: string | null, b: Input) {
       zone: string
       total: string
       today: string
+      directoryDayMs: string
     }>(sql`select a.revision::text,a.brand,p.goal,p.reward,p.minimum,p.daily,coalesce(s.timezone,'Africa/Tunis') zone,
+ (extract(epoch from ((((statement_timestamp() at time zone coalesce(s.timezone,'Africa/Tunis'))::date+1)::timestamp
+ at time zone coalesce(s.timezone,'Africa/Tunis'))-statement_timestamp()))*1000)::bigint::text "directoryDayMs",
  (clock_timestamp() at time zone coalesce(s.timezone,'Africa/Tunis'))::date::text today,(select count(*) from members) total from club_settings a join loyalty_policies p on p.id=a.policy left join restaurant_settings s on s.id=1 where a.id=1 for share of a`)
     // Lock before reading the override so that it agrees with the member revision.
     if (who) await tx.execute(sql`select id from members where id=${who} for share`)

@@ -1,6 +1,9 @@
 "use client";
 
 import { rewards } from "../../../features/storefront/i18n/rewards";
+import { useAdminReads } from "../layout/AdminReads";
+import { useSettlementAccess } from "./useSettlementAccess";
+import { onSessionChange } from "@/features/admin/auth/session-change";
 import { VisitMember } from "./VisitMember";
 import { visitMemberCopy } from "../../../features/admin/i18n/visit-member";
 import Link from "next/link";
@@ -32,6 +35,13 @@ export default function Settlement({
 }) {
   const { operationalReads, t, uiLanguage } = useAdmin();
   const copy = t.settlement;
+  const { directory, reports, expired } = useAdminReads();
+  const request = useSettlementAccess();
+  const reconcile = useCallback(() => {
+    if (!directory.active()) return;
+    directory.invalidate();
+    reports.invalidate();
+  }, [directory, reports]);
   const c = t.service;
   const cancel = useRef<HTMLButtonElement>(null);
   const [confirmation, setConfirmation] = useState<Confirmation>();
@@ -59,7 +69,8 @@ export default function Settlement({
   const [busy, setBusy] = useState(false);
   const recovery = useRef<ReturnType<typeof settlementRecovery> | null>(null);
   const [retry, setRetry] = useState<string | null>(null);
-  const sending = useRef(false);
+  const sending = useRef<number | null>(null);
+  const [confirmedAfterDenial, setConfirmedAfterDenial] = useState(false);
   const sequence = useRef(0);
   const displayed = useRef<Review | null>(null);
   const resumePage = useRef(0);
@@ -67,26 +78,24 @@ export default function Settlement({
 
   const fetchReview = useCallback(
     (page: number) =>
-      fetch(`/api/admin/settlement?tableId=${tableId}&page=${page}`, {
+      request(`/api/admin/settlement?tableId=${tableId}&page=${page}`, {
         cache: "no-store",
         signal: AbortSignal.timeout(8000),
-      }),
-    [tableId],
+      }, recovery.current?.scope),
+    [tableId, request],
   );
 
   const read = useCallback(
-    async (page = 0, background = false) => {
-      if (sending.current) return 0;
+    async (page = 0, background = false, owner?: number) => {
+      if (!directory.active() || (sending.current !== null && sending.current !== owner)) return 0;
       if (background && blocked.current) return 0;
       resumePage.current = 0;
-      const version = ++sequence.current;
+      const version = owner ?? ++sequence.current;
       try {
         const response = await fetchReview(page);
         if (version !== sequence.current) return 0;
         const scope = response.headers.get("X-Settlement-Scope");
-        const changedScope = recovery.current && scope && recovery.current.scope !== scope;
-        if (response.status === 401 || response.status === 403 || changedScope || response.redirected ||
-            (response.ok && (!scope || !response.headers.get("X-Settlement-Key")))) {
+        if (response.ok && (!scope || !response.headers.get("X-Settlement-Key"))) {
           recovery.current = null;
           recoveredReceipt.current = "";
           setReceipt("");
@@ -103,6 +112,7 @@ export default function Settlement({
           return Number(response.headers.get("Retry-After")) * 1000 || 5000;
         }
         const next: Review | null = await response.json();
+        if (!directory.active()) throw new Error("Settlement session ended");
         if (version !== sequence.current) return 0;
         // An older reader can omit membership even after a committed link.
         if (next && next.membership !== null && next.membership !== false &&
@@ -121,7 +131,9 @@ export default function Settlement({
         if (pending) {
           const saved = await vault.open(pending);
           if (version !== sequence.current) return 0;
-          const resolved = await verifiedZeroClose(saved, tableId, next?.visitId);
+          const resolved = await verifiedZeroClose(saved, tableId, next?.visitId, request);
+          if (!directory.active()) throw new Error("Settlement session ended");
+          if (resolved && vault.read() === pending) reconcile();
           if (version !== sequence.current) return 0;
           if (vault.read() !== pending) return 5000;
           if (resolved) {
@@ -176,6 +188,13 @@ export default function Settlement({
       } catch {
         if (version === sequence.current) {
           setConfirmation(undefined);
+          if (!directory.active()) {
+            recovery.current = null;
+            recoveredReceipt.current = "";
+            displayed.current = null;
+            setReceipt("");
+            setReason("");
+          }
           setPrior(undefined);
           setRetry(null);
           setReview(undefined);
@@ -184,7 +203,7 @@ export default function Settlement({
         return 5000;
       }
     },
-    [fetchReview, tableId],
+    [fetchReview, tableId, request, reconcile, directory],
   );
 
   useEffect(() => {
@@ -201,6 +220,7 @@ export default function Settlement({
 
   function stopReview(reason: "changed" | "linkUnknown") {
     sequence.current++;
+    setBusy(false);
     blocked.current = true;
     displayed.current = null;
     setReview(undefined);
@@ -211,11 +231,11 @@ export default function Settlement({
   async function linkMember(body: string) {
     if (!review || sending.current || blocked.current || recovery.current?.read()) return;
     const version = ++sequence.current;
-    sending.current = true;
+    sending.current = version;
     setBusy(true);
     try {
-      const response = await fetch("/api/admin/settlement/member", {
-        method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+      const response = await request("/api/admin/settlement/member", {
+        method: "POST", signal: AbortSignal.timeout(10000),
         headers: { "Content-Type": "application/json", "Idempotency-Key": createDineInIdempotencyKey() },
         body,
       });
@@ -223,17 +243,18 @@ export default function Settlement({
       if (!response.ok) return stopReview(response.status === 409 ? "changed" : "linkUnknown");
       // A receipt alone cannot identify today's occupant. Read the same visit again.
       const result = await response.json();
+      if (!directory.active()) throw new Error("Settlement session ended");
       if (version !== sequence.current) return;
       if (result.resourceId !== review.visitId) return stopReview("changed");
       displayed.current = { ...review, expectedRevision: result.revision,
         billRevision: String(Number(review.billRevision) + 1) };
-      sending.current = false;
-      await read(review.page);
+      // Keep the link's exclusive ownership through the authoritative bill read.
+      await read(review.page, false, version);
     } catch {
       if (version === sequence.current) stopReview("linkUnknown");
     } finally {
-      sending.current = false;
-      setBusy(false);
+      if (sending.current === version) sending.current = null;
+      if (version === sequence.current) setBusy(false);
     }
   }
 
@@ -244,24 +265,28 @@ export default function Settlement({
     setRetry(null);
     setReceipt(visit);
     setMessage(null);
-    void refresh();
+    if (directory.active()) void refresh();
   }
 
   async function send(attempt?: SettlementAttempt) {
     const vault = recovery.current;
     if (sending.current || !vault) return;
-    sending.current = true;
-    blocked.current = true;
     const version = ++sequence.current;
+    sending.current = version;
+    blocked.current = true;
     setBusy(true);
     setConfirmation(undefined);
     let record = retry;
+    let dispatched = false;
+    let replaced = false;
+    const remove = onSessionChange(() => { replaced = true; });
     try {
       if (attempt) record = await vault.save(attempt);
       else {
         // A different login may have replaced the cookie since the panel opened.
         // Check the current session before decrypting any saved financial data.
         const access = await fetchReview(0);
+        if (version !== sequence.current) return;
         if (!access.ok || access.headers.get("X-Settlement-Scope") !== vault.scope) {
           setPrior(undefined);
           setRetry(null);
@@ -275,8 +300,9 @@ export default function Settlement({
       // A remount may already have recovered this attempt. Never overwrite a
       // later record or substitute the table's current bill for the old one.
       if (version !== sequence.current) return;
-      if (vault.read() !== record) throw new Error();
-      const response = await fetch("/api/admin/settlement", {
+      if (replaced || vault.read() !== record) throw new Error();
+      dispatched = true;
+      const response = await request("/api/admin/settlement", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -286,20 +312,17 @@ export default function Settlement({
         body: frozen.body,
         signal: AbortSignal.timeout(10000),
       });
-      if (response.status === 401 || response.status === 403) {
-        setPrior(undefined);
-        setRetry(null);
-        setMessage("failed");
-        return;
-      }
       if (!response.ok && response.status !== 409) throw new Error();
       if (response.ok && (await response.json()).resourceId !== JSON.parse(frozen.body).visitId) throw new Error();
+      if (replaced) return;
+      if (response.ok) reconcile();
       // A dismissed panel cannot display the outcome. Leave its exact attempt
       // for the next authorized panel to reconcile or retry with the same key.
-      if (version !== sequence.current) return;
+      if (version !== sequence.current || vault.read() !== record) return;
       vault.clear(record);
       setPrior(undefined);
       if (response.ok) {
+        if (!directory.active()) setConfirmedAfterDenial(true);
         showClosure(JSON.parse(frozen.body).visitId);
       } else {
         setRetry(null);
@@ -307,9 +330,21 @@ export default function Settlement({
         blocked.current = true;
       }
     } catch {
-      if (version !== sequence.current) return;
-      if (record && attempt && await verifiedZeroClose(attempt, tableId)) {
-        if (version !== sequence.current) return;
+      // The shared read lifetime outlives a dismissed sheet. Only the
+      // originating sheet may change local state or retire the saved attempt.
+      if (dispatched) reconcile();
+      if (replaced || version !== sequence.current) return;
+      const resolved = dispatched && record && attempt &&
+        await verifiedZeroClose(attempt, tableId, undefined, request);
+      if (resolved && vault.read() === record) reconcile();
+      if (replaced || version !== sequence.current) return;
+      if (!directory.active()) {
+        setPrior(undefined);
+        setRetry(null);
+        setMessage("failed");
+        return;
+      }
+      if (resolved && record && attempt) {
         vault.clear(record);
         showClosure(JSON.parse(attempt.body).visitId);
         return;
@@ -319,11 +354,14 @@ export default function Settlement({
       setMessage(record ? "uncertain" : "failed");
       setRetry(record);
     } finally {
-      setReview(undefined);
-      displayed.current = null;
-      setReason("");
-      sending.current = false;
-      setBusy(false);
+      remove();
+      if (sending.current === version) sending.current = null;
+      if (version === sequence.current) {
+        setReview(undefined);
+        displayed.current = null;
+        setReason("");
+        setBusy(false);
+      }
     }
   }
 
@@ -357,14 +395,14 @@ export default function Settlement({
 
   async function reset(attempt?: SettlementAttempt) {
     if (sending.current || !review || blocked.current) return;
-    sending.current = true;
     const version = ++sequence.current;
+    sending.current = version;
     setBusy(true);
     setResetMessage(undefined);
     setConfirmation(undefined);
     const url = "/api/admin/ownership/reset";
     try {
-      const response = await fetch(
+      const response = await request(
         attempt ? url : url + "?tableId=" + tableId,
         attempt
           ? {
@@ -376,6 +414,7 @@ export default function Settlement({
           : { cache: "no-store", signal: AbortSignal.timeout(8000) },
       );
       const context = await response.json();
+      if (!directory.active()) throw new Error("Settlement session ended");
       if (version !== sequence.current) return;
       if (!attempt && response.status === 404) return setResetMessage("unowned");
       if (!response.ok && response.status !== 409) throw new Error();
@@ -407,12 +446,22 @@ export default function Settlement({
       setReview(undefined);
       setReason("");
     } catch {
-      setResetMessage("failed");
+      if (version === sequence.current) setResetMessage("failed");
     } finally {
-      sending.current = false;
-      setBusy(false);
+      if (sending.current === version) sending.current = null;
+      if (version === sequence.current) setBusy(false);
     }
   }
+
+  // A stopped layout never resumes. Like Club, bootstrap a new authenticated
+  // layout on explicit reload, retaining beforeunload and encrypted attempts.
+  if (expired) return (
+    <div className="grid gap-3 p-5">
+      {confirmedAfterDenial && <p role="status">{copy.closed}</p>}
+      <p role="status" className="rounded-md bg-admin-error-bg p-3 text-admin-error">{copy.accessChanged}</p>
+      <Button className="min-h-11" onClick={() => window.location.reload()}>{copy.reload}</Button>
+    </div>
+  );
 
   const confirmedAmount = confirmation?.outcome === "unpaid" ? review?.outstanding : benefit?.net ?? review?.outstanding;
   const action =

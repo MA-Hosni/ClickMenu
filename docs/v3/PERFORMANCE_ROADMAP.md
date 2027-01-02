@@ -1,5 +1,11 @@
 # Performance experiments after PERF-01A
 
+## Verification policy for every performance milestone
+
+During implementation and reviewer corrections, run affected functional, financial, authorization and browser checks. Include deterministic assertions for request counts, expiry, cancellation, invalidation, bounds and session isolation. Publish to the existing draft, inspect remote status once and stop.
+
+Reserve timing comparisons, large synthetic cohorts, heap and bundle campaigns, sustained load, benchmark recordings and evidence dashboards for **final pre-merge acceptance**. Start only after reviewer iterations finish and the owner explicitly authorizes that stage. Keep earlier measurements attached to their original revisions. This policy governs the experiments below.
+
 These proposals require separate approval. Keep the requested B → C → D → E order. B can address a deterministic report wait without changing commercial logic. C should establish commit boundaries and latency sensitivity before D changes how staff learn about a commit. E must compare all three changes together.
 
 ## B. Keep the staff workspace useful
@@ -110,7 +116,7 @@ Hosted work needs separate authorization and an isolated target. Measure regiona
 
 ## PERF-01B1 | Delivery boundary
 
-Only [Overview](PERF-01B1.md) uses the authenticated store. PERF-01B2 requires owner authorization. Measure directory and profile navigation separately before considering reuse. Preserve edited customer state and give each read an explicit invalidation policy. The other proposals remain open.
+[Overview](PERF-01B1.md) and the [PERF-01B2A directory](PERF-01B2A.md) have independent authenticated owners. In two matched local runs warm directory median fell from 30.65 to 8.85 ms and p95 from 39.1 to 11.5 ms. The candidate made zero matching directory reads on 110 eligible returns. Owner acceptance remains open. PERF-01B2B and PERF-01B2C require separate authorization. Profile and activity reads and Club configuration remain outside this delivery.
 
 ## PERF-01B1 Stage 3
 

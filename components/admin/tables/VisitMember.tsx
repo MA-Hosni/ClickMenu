@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
+import { useSettlementAccess } from "./useSettlementAccess"
 import { visitMemberCopy } from "../../../features/admin/i18n/visit-member"
 import { useAdmin } from "../../../features/admin/AdminProvider"
 import type { reviewSettlement } from "../../../features/orders/settlement"
@@ -30,6 +31,7 @@ export function VisitMember({
   stale(): void
 }) {
   const { uiLanguage } = useAdmin()
+  const requestAccess = useSettlementAccess()
   const t = visitMemberCopy[uiLanguage]
   const [code, setCode] = useState<string>()
   const [preview, setPreview] = useState<Identity & { match: string }>()
@@ -71,15 +73,14 @@ export function VisitMember({
     const current = () => request.current === id && ownsReview()
     setState("loading")
     try {
-      const response = await fetch("/api/admin/settlement/member", {
+      const response = await requestAccess("/api/admin/settlement/member", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(8000),
-        redirect: "error",
       })
       if (!current()) return
-      if ([401, 403, 409].includes(response.status)) return stale()
+      if (response.status === 409) return stale()
       if (!response.ok)
         return setState(
           [400, 404].includes(response.status) ? "invalid" : "failed"
