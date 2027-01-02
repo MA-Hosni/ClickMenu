@@ -3,7 +3,7 @@ import { expect } from "@playwright/test"
 import assert from "node:assert/strict"
 import { writeFile } from "node:fs/promises"
 
-const correctiveScenario = /^(filter|cursor|pending|lost|overview|recover|recover-lock|recover-catch|missing-history|session|session-loss|late-denial|replacement|conflict|deny-(review|lookup|link|reset|precheck|submit|history)(401|403))$/
+const correctiveScenario = /^(continuity|filter|cursor|pending|lost|overview|recover|recover-lock|recover-catch|missing-history|session|session-loss|late-denial|replacement|conflict|deny-(review|lookup|link|reset|precheck|submit|history)(401|403))$/
 
 export function directoryMode(args) {
   const flags = ["--directory", "--capacity", "--baseline", "--render-count", "--record"]
@@ -92,12 +92,18 @@ async function exercise(browser, context, base, pool, password, mode, errors, ou
   await p.locator("input[type=password]").fill(password)
   await btn("Sign in").click()
   await expect(p.locator("#admin-nav")).toBeVisible()
+  if (mode === "continuity") await expect(p.locator("[data-service-table]").first()).toBeVisible()
   await p.goto(base + "/admin/club")
   await expect(p.locator("[name=brand]")).toBeVisible()
   console.log("authorized")
   const samples = [],
     overview = []
   let total = 0
+  if (mode === "continuity") {
+    await seed(26)
+    const { continuity } = await import("./directory-continuity.mjs")
+    return continuity(p, shot, base, password)
+  }
   async function seed(n) {
     await pool.query(
       `insert into members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)

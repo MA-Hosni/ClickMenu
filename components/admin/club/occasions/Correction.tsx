@@ -1,40 +1,68 @@
+import type { Word } from "@/features/admin/i18n/administration"
+import { customerText } from "@/features/admin/i18n/customers"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { correctionValid } from "@/features/admin/club/birthday-window"
 import { occasionText } from "@/features/admin/i18n/occasions"
 import { useDisplay } from "../Customers"
 import type { View } from "../view"
+import { PendingValue } from "../../layout/PendingValue"
 import { Review } from "./Review"
 import { local } from "./Calendar"
 import s from "./occasions.module.css"
-export function Correction({ view, issued }: { view: View; issued: string }) {
-  const { data } = view,
-    { l, w } = useDisplay(data),
-    t = occasionText(l),
-    old = data.people[0].birthday
-  const [birthday, set] = useState(old),
-    [reason, explain] = useState("")
-  const valid = correctionValid(birthday, reason, old, data.config.today)
+export function annualSummary(view: View, w: ReturnType<typeof useDisplay>["w"], l: ReturnType<typeof useDisplay>["l"]) {
+  const detail = view.data.detail
+  const issued =
+    detail?.annual
+      .map((a) =>
+        [
+          a.year,
+          w("granted"),
+          a.labels?.[l] || w(a.kind as Word),
+          a.state === "available"
+            ? customerText(l)("available")
+            : w(a.state as Word),
+        ].join(" · ")
+      )
+      .join(" / ") ?? ""
+  return issued
+}
+
+export function Correction({ view }: { view?: View }) {
+  const data = view?.data
+  const { l, w } = useDisplay(data)
+  const t = occasionText(l)
+  const old = data?.people[0].birthday
+  const [draft, set] = useState<string>()
+  const [reason, explain] = useState("")
+  // A confirmed discard can re-read the same member without leaving this form.
+  if (!view && (draft !== undefined || reason)) {
+    set(undefined)
+    explain("")
+  }
+  const birthday = draft ?? old ?? ""
+  const valid = !!(data && old && correctionValid(birthday, reason, old, data.config.today))
   return (
     <div className={s.panel}>
       <h3>
-        {w("correct")} · <bdi>{data.people[0].full_name}</bdi>
+        {w("correct")} · <bdi>{data?.people[0].full_name ?? <PendingValue />}</bdi>
       </h3>
       <p>
-        {t("before")} · <bdi>{local(old, l)}</bdi>
+        {t("before")} · <bdi>{old ? local(old, l) : <PendingValue />}</bdi>
       </p>
       <label>
         {w("birthday")}
         <input
           type="date"
           name="birthday"
-          required
-          max={data.config.today}
+          disabled={!view}
+          required={!!view}
+          max={data?.config.today}
           value={birthday}
           aria-describedby="correction-help"
           onChange={(e) => {
             set(e.target.value)
-            view.setChanged(e.target.value !== old || !!reason)
+            view?.setChanged(e.target.value !== old || !!reason)
           }}
         />
       </label>
@@ -42,20 +70,23 @@ export function Correction({ view, issued }: { view: View; issued: string }) {
         {w("reason")}
         <input
           name="reason"
+          placeholder={view ? undefined : "…"}
           dir="auto"
           maxLength={500}
-          required
+          disabled={!view}
+          required={!!view}
           value={reason}
           aria-describedby="correction-help"
           onChange={(e) => {
             explain(e.target.value)
-            view.setChanged(birthday !== old || !!e.target.value)
+            view?.setChanged(birthday !== old || !!e.target.value)
           }}
         />
       </label>
       <p id="correction-help">{t("reason")}</p>
       <p>{t("immediate")}</p>
       <div className={s.line}>
+        {view && old ? <>
         <Review
           view={view}
           disabled={!valid}
@@ -71,7 +102,7 @@ export function Correction({ view, issued }: { view: View; issued: string }) {
           <p>
             {w("reason")} · <bdi>{reason}</bdi>
           </p>
-          <p>{issued}</p>
+          <p>{annualSummary(view, w, l)}</p>
           <p>{t("immediate")}</p>
           <p>{t("future")}</p>
         </Review>
@@ -83,6 +114,7 @@ export function Correction({ view, issued }: { view: View; issued: string }) {
         >
           {t("cancel")}
         </Button>
+        </> : <Button disabled>{w("correct")}</Button>}
       </div>
     </div>
   )

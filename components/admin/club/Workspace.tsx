@@ -19,6 +19,7 @@ import { rewardText } from "@/features/admin/i18n/reward-library"
 import { Issuance } from "./rewards/History"
 import ClubSettings from "./ClubSettings"
 import Campaigns from "./Campaigns"
+import { Correction } from "./occasions/Correction"
 import Overview from "./Overview"
 import { useAdminReads } from "../layout/AdminReads"
 import { Editors } from "./Editors"
@@ -267,6 +268,7 @@ function ClubAdmin() {
         return
       }
       const heading=document.querySelector<HTMLElement>("[data-profile]")
+      if (heading?.closest("fieldset")?.contains(document.activeElement)) return
       heading?.focus({preventScroll:true})
       heading?.closest("fieldset")?.scrollIntoView({block:"start",behavior:"instant"})
     } else if (directoryData && returnTo.current) {
@@ -557,7 +559,6 @@ function ClubAdmin() {
             )
           })}
         </nav>
-        {query.member&&!data&&<Button variant="outline" onClick={()=>go(directory.current())}>{w("customers")}</Button>}
         {area === "overview" ? (
           <Overview language={uiLanguage} reports={reports} open={(section) => go({ section })} />
         ) : area === "campaigns" && data ? (
@@ -600,8 +601,10 @@ function ClubAdmin() {
                 )}
               </div>
             )}
-            {!data && !customers && !message && <><p role="status">{w("loading")}</p>{area==="customers"&&<div className="mt-4 h-64 rounded-xl bg-muted motion-safe:animate-pulse" />}</>}
-            {(data || customers) && (
+            {!data && !customers && !message && (
+              <p role="status" className={query.member ? "sr-only" : undefined}>{w("loading")}</p>
+            )}
+            {(data || customers || query.member) && (
               <fieldset
                 className="scroll-mt-24"
                 disabled={busy || !!unconfirmed}
@@ -619,11 +622,13 @@ function ClubAdmin() {
                 {customers && <Directory text={searchDraft} setText={setSearchDraft}
                   failed={!!snapshot?.failed} cooling={!!snapshot?.retry} retry={()=>directory.refresh(key)}
                   refreshing={!!directoryData&&!!snapshot?.pending} data={directoryData} query={query} go={go} />}
-                {data && <>
-                {query.member && <Profile back={()=>go(directory.current())} returnToRewards={() => {
+                {query.member && <Profile key={query.member} loading={!data && !message} back={()=>go(directory.current())} returnToRewards={() => {
                   const { view, index } = position.current
                   window.history.go(view - 1 - index)
                 }} data={data} {...view} />}
+                {query.section === "birthday" && query.correcting === true ? (
+                  <Correction key={"correct-" + query.member} view={data ? { ...view, data } : undefined} />
+                ) : data && <>
                 {query.section === "history" && (query.member ? <History data={data} {...view} /> : <Issuance data={data} {...view} />)}
                 <Editors data={data} {...view} />
                 </>}

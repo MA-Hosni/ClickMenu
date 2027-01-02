@@ -1,6 +1,10 @@
 # V3 architecture and code audit
 
-See [PERF-01A](PERFORMANCE.md) for the current checkout, administration and synchronization paths. The [proposed lifecycle](PERFORMANCE_ROADMAP.md) has not been implemented.
+## Persistent rendering
+
+Use the [PERF-01B2S contract](PERF-01B2S.md) for new screens. Separate the authenticated layout, stable section controls, eligible values and command readiness. Treat DOM lifetime and read ownership independently. Require deliberate identity resets for incompatible drafts and authorization changes.
+
+See [PERF-01A](PERFORMANCE.md) for the current checkout, administration and synchronization paths. The [performance roadmap](PERFORMANCE_ROADMAP.md) separates implemented references from proposed migrations.
 
 ## UX-03B3 | Membership publication
 

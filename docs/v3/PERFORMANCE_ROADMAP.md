@@ -1,5 +1,9 @@
 # Performance experiments after PERF-01A
 
+## PERF-01B2S | Rendering before additional read ownership
+
+Apply the [persistent structure standard and migration inventory](PERF-01B2S.md) to subsequent work. B2S covers presentation in the admin shell, Club, Overview, directory and profile. B2B retains profile and activity ownership. B2C covers configuration and campaigns. B3 covers operations. Follow C, D and E separately. Functional continuity checks belong in Stage 1 and review corrections. Keep costly performance runs for explicit owner acceptance.
+
 ## Verification policy for every performance milestone
 
 During implementation and reviewer corrections, run affected functional, financial, authorization and browser checks. Include deterministic assertions for request counts, expiry, cancellation, invalidation, bounds and session isolation. Publish to the existing draft, inspect remote status once and stop.

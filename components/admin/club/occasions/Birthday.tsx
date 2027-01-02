@@ -15,7 +15,7 @@ import { useDisplay } from "../Customers"
 import { Benefit, RewardChoice } from "./RewardChoice"
 import { Calendar, local } from "./Calendar"
 import { Review } from "./Review"
-import { Correction, Corrections } from "./Correction"
+import { annualSummary, Corrections } from "./Correction"
 import s from "./occasions.module.css"
 
 type Policy = View["data"]["policies"][number]
@@ -73,19 +73,7 @@ export function Birthday({ view }: { view: View }) {
     day <= range.last &&
     config.today >= range.first &&
     config.today <= range.last
-  const issued =
-    detail?.annual
-      .map((a) =>
-        [
-          a.year,
-          w("granted"),
-          a.labels?.[l] || w(a.kind as Word),
-          a.state === "available"
-            ? customerText(l)("available")
-            : w(a.state as Word),
-        ].join(" · ")
-      )
-      .join(" / ") ?? ""
+  const issued = annualSummary(view, w, l)
   function change(patch: Partial<WindowDraft>) {
     update({ ...draft, ...patch })
     view.setChanged(true)
@@ -146,7 +134,6 @@ export function Birthday({ view }: { view: View }) {
   const calendar = offer && (
     <Calendar day={day} range={range} l={l} personal={personal} />
   )
-  if (query.correcting) return <Correction view={view} issued={issued} />
   if (!editing)
     return (
       <section className={s.banner}>

@@ -1,5 +1,9 @@
 # Acceptance and regression matrix
 
+## PERF-01B2S | Rendering continuity
+
+Run the [functional journey](PERF-01B2S.md#functional-evidence-and-reproduction) in three engines. For new screens, hold reads at the relevant boundary, assert live node identity and focus, verify empty versus unresolved states, retry, hard expiry, incompatible query and identity replacement, drafts, authorization loss and obsolete completion. Keep page errors fatal across the whole context. Reserve benchmarks for authorized final acceptance.
+
 ## PERF-01B2A | Persistent customer directory
 
 Stage 3 adds [runner regressions](../../tests/analytics/directory-runner.test.mjs) and checkout workflows for post-link exclusion and stopped sessions. Run the Stage 2 corrective cases below plus `session`, `session-loss` and `missing-history` with `npm run test:e2e:visit -- --capacity --directory --corrective=NAME` in an isolated production build with a fresh external DIRECTORY_OUTPUT. This selects the compact fixture. Check sign-in with the same owner name, both sign-out failure outcomes, denial while a bill is visible, authoritative reload and a second connection acquiring the locked row after an expected timeout. Verify unexpected page errors fail every delegated mode using test doubles. Follow the [verification policy](PERFORMANCE_ROADMAP.md#verification-policy-for-every-performance-milestone) before running any performance comparisons below.

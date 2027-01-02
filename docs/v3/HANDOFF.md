@@ -1,3 +1,9 @@
+## PERF-01B2S | Stage 1
+
+The owner accepted PERF-01B2A and merged #122 at 31fa7cc. The merge tree matches faac4a8. Branch perf/01b2s-persistent-ui-structure has functional tests 70d42dd, report structure 327e371 and customer presentation e57e286. See the [audit and evidence](PERF-01B2S.md) for local reproduction, the WebKit landing-page race and the Desktop review archive. No new private cache. The existing owner and command protections remain in force.
+
+After publishing the new draft against main, inspect once and stop. On explicit owner continuation check the matching head, Quality, PostgreSQL integration, Vercel decision and CodeRabbit. Reproduce findings before correcting this branch. Only the owner merges. No benchmarking until review finishes and the owner explicitly authorizes final acceptance. Do not start B2B.
+
 ## PERF-01B2A | Stage 3 on draft #122
 
 [Stage 3 evidence](PERF-01B2A.md#stage-3-corrective-review) follows 86dc1cd. Runtime b4a3cab keeps settlement operations exclusive and gives stopped sessions an explicit authenticated reload. Runner fe34a40 and cf4ae2b cover bounded cleanup, mode validation, page errors and document replacement. Fresh units 841/841, uninterrupted checkout 566/566 and cross-engine workflows 132/132. Compact PostgreSQL verification excludes the 10,000-person campaign suite. Both prior archives are unchanged.
