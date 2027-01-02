@@ -135,6 +135,7 @@ export async function profiles(p, shot, base, pool, password) {
   }
   for (const section of ["tables", "orders", "menu", "history", "restaurant"]) {
     await nav(section)
+    if (section === "tables") await expect(p.locator("[data-service-table]").first()).toBeVisible()
     await nav("club")
     await expect(p.locator("[name=brand]")).toBeVisible()
     await click("Customers")

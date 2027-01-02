@@ -92,7 +92,7 @@ async function exercise(browser, context, base, pool, password, mode, errors, ou
   await p.locator("input[type=password]").fill(password)
   await btn("Sign in").click()
   await expect(p.locator("#admin-nav")).toBeVisible()
-  if (mode === "continuity") await expect(p.locator("[data-service-table]").first()).toBeVisible()
+  if (mode === "continuity" || mode === "profiles") await expect(p.locator("[data-service-table]").first()).toBeVisible()
   await p.goto(base + "/admin/club")
   await expect(p.locator("[name=brand]")).toBeVisible()
   console.log("authorized")

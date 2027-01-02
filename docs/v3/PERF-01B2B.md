@@ -50,6 +50,8 @@ The paid cursor case reread Summary and Visits after delayed confirmation and ve
 
 The final runtime adjustment at 53c0f65 scopes the restaurant midnight deadline to Summary. A controlled Auckland rollover reproduced the loss of cached email, then passed with email retained. The tests also cover a reply crossing midnight and a hidden page restored on the next restaurant day. The earlier screenshots and B2S evidence remain tied to a324728.
 
+On the final WebKit rerun the context-wide error guard caught a Tables overview fetch interrupted before the journey even entered Club. The new scenario now follows B2S and waits for the actual service table at sign-in and when revisiting Tables. Error enforcement remains active through context close.
+
 The first build lacked database configuration and used the CI loopback settings on retry. The health guard rejected untracked source, then passed in a clean committed worktree. The accounting scenario requires automatic association, so cashier ran separately. A broad checkout pattern matched the suite filename and was stopped before running a narrower selection.
 
 ## Deferred acceptance
