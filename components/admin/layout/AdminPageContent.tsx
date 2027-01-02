@@ -1,4 +1,5 @@
 "use client";
+import { PendingValue } from "./PendingValue";
 
 import { AdminReadBoundary } from "./AdminReads";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,7 @@ export default function AdminPageContent({
       )}
       {loading || !user ? (
         <>
-          <div role="status">
+          <div role="status" aria-busy={loading}>
             <p className="text-[0.8125rem] text-admin-muted">{t.opening}</p>
             {[1, 2, 3, 4].map((number) => (
               <div
@@ -94,8 +95,8 @@ export default function AdminPageContent({
                 key={number}
               >
                 <span className="w-15 h-15 bg-admin-skeleton rounded-[6px]" />
-                <div className="w-45 h-3.5 bg-admin-skeleton" />
-                <span className="w-15 h-3.5 bg-admin-skeleton ms-auto" />
+                <PendingValue width="w-45" />
+                <PendingValue width="w-15 ms-auto" />
               </div>
             ))}
           </div>

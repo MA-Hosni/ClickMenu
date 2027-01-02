@@ -177,7 +177,7 @@
   gap: 0.4rem;
 }
 
-.placeholder {
+.head > div {
   min-height: 9rem;
 }
 .refreshing {
@@ -186,15 +186,15 @@
   font-size: .8125rem;
   animation: reveal 0s .25s backwards;
 }
+@media (prefers-reduced-motion: reduce) {
+  .refreshing { animation: none; }
+}
 @keyframes reveal {
   from { visibility: hidden; }
   to { visibility: visible; }
 }
-.skeleton {
-  height: 20rem;
-  border-radius: 0.875rem;
-  margin-block: 1rem;
-  background: var(--admin-skeleton);
+.chart {
+  min-block-size: 26rem;
 }
 .head,
 .costs {

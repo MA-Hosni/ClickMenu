@@ -20,6 +20,7 @@ import { formatTndPrice } from "@/lib/money"
 import type { Report } from "@/features/admin/operations/analytics"
 import { reporting, type Label } from "@/features/admin/i18n/analytics"
 import { Button } from "@/components/ui/button"
+import { PendingValue } from "../layout/PendingValue"
 import s from "./overview.module.css"
 
 const metricIcons: Partial<Record<Label, typeof Wallet>> = {
@@ -37,7 +38,9 @@ function Metric({
   hint,
   change,
   previous,
-}: Amount & {
+}: {
+  label: string
+  value?: string
   icon?: typeof Wallet
   hint?: string
   change?: Amount
@@ -50,7 +53,7 @@ function Metric({
         {Icon && <Icon aria-hidden />}
       </dt>
       <dd>
-        <bdi dir="ltr">{value}</bdi>
+        <bdi dir="ltr">{value ?? <PendingValue />}</bdi>
       </dd>
       {hint && (
         <dd>
@@ -195,45 +198,36 @@ export default function Overview({ language, reports, open }: Props) {
         </p>
       )}
       <div className={s.feedback}>
+      {!data && !pending && !snapshot?.failed && <span role="status" className={s.refreshing}>{t("loading")}</span>}
       {data && snapshot?.pending && !pending && (
         <span role="status" className={s.refreshing}>{t("refreshing")}</span>
       )}
       </div>
-      <div aria-busy={!!snapshot?.pending && !pending}>
-      {pending ? null : data ? (
+      <div aria-busy={!pending && (!!snapshot?.pending || !snapshot)}>
         <Results
           open={open}
-          key={query}
-          data={data}
+          query={query}
+          data={pending ? undefined : data}
           language={language}
           page={page}
           change={(n) => apply(query.split("&page=")[0] + "&page=" + n)}
         />
-      ) : !snapshot?.failed && (
-        <div role="status">
-          {t("loading")}
-          <div aria-hidden className={s.head}>
-            {metricPlaceholders}
-          </div>
-          <div aria-hidden className={s.skeleton} />
-        </div>
-      )}
       </div>
     </div>
   )
 }
 
-const metricPlaceholders = [0, 1, 2, 3].map((key) => <div key={key} className={s.placeholder} />)
-
 function Results({
   open,
+  query,
   data: d,
   language: l,
   page,
   change,
 }: {
   open: Props["open"]
-  data: Report
+  query: string
+  data?: Report
   language: Language
   page: number
   change: (n: number) => void
@@ -252,32 +246,41 @@ function Results({
     a === null ? t("all") : a === b ? date(b) : date(a) + " – " + date(b)
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" })
   const bucket = (first: string) => {
+    if (!d) return ""
     const { end } = interval(first, d.step, d.to)
     return first === end ? date(first) : dates.formatRange(new Date(first), new Date(end))
   }
-  const m = d.money,
-    p = d.people,
-    a = d.stamps
+  const m = d?.money, p = d?.people, a = d?.stamps
+  const empty = p?.registered === 0
+  const total = d?.awards.find((v) => !v.kind && !v.origin)
   const [expanded, expand] = useState(false)
-  const empty = p.registered === 0
-  const total = d.awards.find((v) => !v.kind && !v.origin)
-  const [metric, pick] = useState<"revenue" | "joined">(
-    m.linked === 0 && p.joined > 0 ? "joined" : "revenue"
-  )
+  const [selected, pick] = useState<"revenue" | "joined">()
   const [showTip, setTip] = useState(false)
-  const [index, inspect] = useState(d.series.length - 1)
-  const point = d.series[Math.min(index, d.series.length - 1)]
-  const peak = Math.max(0, ...d.series.map((x) => x[metric]))
+  const [position, inspect] = useState<number>()
+  // Reset period-specific interactions without replacing the dashboard DOM.
+  const [previousQuery, remember] = useState(query)
+  if (previousQuery !== query) {
+    remember(query)
+    expand(false)
+    pick(undefined)
+    inspect(undefined)
+    setTip(false)
+  }
+  const metric = selected ?? (m?.linked === 0 && p && p.joined > 0 ? "joined" : "revenue")
+  const series = d?.series ?? []
+  const index = Math.min(position ?? series.length - 1, series.length - 1)
+  const point = series[index]
+  const peak = Math.max(0, ...series.map((x) => x[metric]))
   const value = metric === "revenue" ? cash : num
-  const row = (key: Label, v: string | number) => (
+  const row = (key: Label, v?: string | number) => (
     <div key={key}>
       <dt>{t(key)}</dt>
       <dd>
-        <bdi>{typeof v === "number" ? num(v) : v}</bdi>
+        <bdi>{v === undefined ? <PendingValue width="w-14" /> : typeof v === "number" ? num(v) : v}</bdi>
       </dd>
     </div>
   )
-  const figure = (key: Label, value: string, prior?: string, delta?: string, hint?: Label) => (
+  const figure = (key: Label, value?: string, prior?: string, delta?: string, hint?: Label) => (
     <Metric
       key={key}
       label={t(key)}
@@ -303,7 +306,7 @@ function Results({
     )
   }
   const awards = (key: Label) => {
-    const group = d.awards.find(
+    const group = d?.awards.find(
       (v) => v.origin === key || v.kind === key || (key === "total" && !v.kind && !v.origin)
     )
     return (
@@ -325,8 +328,9 @@ function Results({
     )
   }
   return (
-    <section data-report="">
+    <section data-report={d ? "" : undefined}>
       <div className={s.meta}>
+        {d ? <>
         <bdi>
           {span(d.from, d.to)} · {d.zone}
         </bdi>
@@ -340,9 +344,10 @@ function Results({
             })}
           </bdi>
         </span>
+        </> : <span><PendingValue width="w-48" /></span>}
       </div>
-      {d.to < d.today && <small className={s.scope}>{t("scope")}</small>}
-      {empty ? (
+      {d && d.to < d.today && <small className={s.scope}>{t("scope")}</small>}
+      {empty && m ? (
         <>
           <section className={s.welcome}>
             <h2>{t("welcome")}</h2>
@@ -374,22 +379,23 @@ function Results({
           </Button>
         </>
       ) : (
-        p.never === p.registered && <p className={s.scope}>{t("noPayments")}</p>
+        p && p.never === p.registered && <p className={s.scope}>{t("noPayments")}</p>
       )}
       <div id="report-details" hidden={empty && !expanded}>
         <dl className={s.head}>
-          {compared("linked", m.linked, m.previous, cash)}
-          {compared("joined", p.joined, p.previous, num)}
-          {figure("payers", num(p.payers), undefined, undefined, "payerHint")}
+          {m ? compared("linked", m.linked, m.previous, cash) : figure("linked")}
+          {p ? compared("joined", p.joined, p.previous, num) : figure("joined")}
+          {figure("payers", p && num(p.payers), undefined, undefined, "payerHint")}
           {figure(
             "average",
-            m.average === null ? t("unavailable") : cash(m.average),
+            m && (m.average === null ? t("unavailable") : cash(m.average)),
             undefined,
             undefined,
             "billHint"
           )}
         </dl>
-        {d.previousTo && (
+        {!d && <small><PendingValue width="w-48" /></small>}
+        {d?.previousTo && (
           <small>
             {t("previous")} · <bdi>{span(d.previousFrom, d.previousTo)}</bdi>
           </small>
@@ -428,7 +434,7 @@ function Results({
                 </Button>
               ))}
             </div>
-            {peak === 0 ? (
+            {!d ? <div className={s.plot} aria-hidden="true"><PendingValue width="w-32" /></div> : peak === 0 ? (
               <p>{t("empty")}</p>
             ) : (
               <>
@@ -507,7 +513,7 @@ function Results({
                   </tr>
                 </thead>
                 <tbody>
-                  {d.series.map((b) => (
+                  {series.map((b) => (
                     <tr key={b.day}>
                       <th scope="row">
                         <bdi>{bucket(b.day)}</bdi>
@@ -526,19 +532,19 @@ function Results({
             <h2>{t("people")}</h2>
             <small>{t("periodActivity")}</small>
             <dl className={s.rows}>
-              {row("payers", p.payers)}
-              {row("repeat", p.repeat)}
-              {row("paid", m.paid)}
-              {row("frequency", m.frequency === null ? t("unavailable") : num(m.frequency / 100))}
+              {row("payers", p?.payers)}
+              {row("repeat", p?.repeat)}
+              {row("paid", m?.paid)}
+              {row("frequency", !m ? undefined : m.frequency === null ? t("unavailable") : num(m.frequency / 100))}
             </dl>
             <h3>{t("now")}</h3>
             <small>{t("activityHelp")}</small>
             <dl className={s.rows}>
-              {row("registered", p.registered)}
-              {row("active", p.active)}
-              {row("inactive", p.inactive)}
-              {row("lapsed", p.inactive - p.never)}
-              {row("never", p.never)}
+              {row("registered", p?.registered)}
+              {row("active", p?.active)}
+              {row("inactive", p?.inactive)}
+              {row("lapsed", p && p.inactive - p.never)}
+              {row("never", p?.never)}
             </dl>
           </section>
         </div>
@@ -563,8 +569,8 @@ function Results({
                   "qualifying",
                   "lifetime",
                 ] as const
-              ).map((k) => row(k, cash(m[k])))}
-              {(["free", "zero", "unpaid", "rejected", "reversals"] as const).map((k) => row(k, m[k]))}
+              ).map((k) => row(k, m && cash(m[k])))}
+              {(["free", "zero", "unpaid", "rejected", "reversals"] as const).map((k) => row(k, m?.[k]))}
             </dl>
             <Link href="/admin/history">{t("history")} ↗</Link>
           </section>
@@ -572,8 +578,9 @@ function Results({
             <h2 id="report-tiers" tabIndex={-1}>
               {t("tiers")}
             </h2>
-            {!d.tiers.length && <p>{t("empty")}</p>}
-            {d.tiers.map((r) => {
+            {!d && <PendingValue />}
+            {d && !d.tiers.length && <p>{t("empty")}</p>}
+            {d && p && d.tiers.map((r) => {
               const rank = t("rank") + " " + num(r.rank)
               const name = r.names?.[l]?.trim()
               return (
@@ -598,9 +605,9 @@ function Results({
             })}
             <h2>{t("stamps")}</h2>
             <dl className={s.rows}>
-              {row("goal", a.goal ?? t("off"))}
+              {row("goal", a && (a.goal ?? t("off")))}
               {(["earned", "removed", "effective", "cycles", "deficits"] as const).map((k) =>
-                row(k, a[k])
+                row(k, a?.[k])
               )}
             </dl>
           </section>
@@ -609,9 +616,9 @@ function Results({
           <h2>{t("discount")}</h2>
           <small>{t("discountsHelp")}</small>
           <dl className={s.costs}>
-            {figure("tier", cash(m.tier))}
-            {origins.map((o) => figure(o, cash(d.awards.find((r) => r.origin === o)?.cost ?? 0)))}
-            {figure("total", cash(m.discount))}
+            {figure("tier", m && cash(m.tier))}
+            {origins.map((o) => figure(o, d && cash(d.awards.find((r) => r.origin === o)?.cost ?? 0)))}
+            {figure("total", m && cash(m.discount))}
           </dl>
         </section>
         <h2 id="report-rewards" tabIndex={-1}>
@@ -624,7 +631,7 @@ function Results({
               <dl key={key}>
                 {figure(
                   key,
-                  key === "rate"
+                  !d ? undefined : key === "rate"
                     ? pct(total?.rate ?? null)
                     : key === "cost"
                       ? cash(total?.cost ?? 0)
@@ -634,7 +641,7 @@ function Results({
             )
           })}
         </div>
-        {!total?.issued && (
+        {d && !total?.issued && (
           <p>
             {t("noIssues")}{" "}
             <Button variant="outline" onClick={() => open("rewards")}>
@@ -646,19 +653,20 @@ function Results({
         <div className={s.split}>
           <section>
             <h3>{t("origin")}</h3>
-            {origins.map(awards)}
-            {awards("total")}
+            {d ? origins.map(awards) : <PendingValue />}
+            {d && awards("total")}
           </section>
           <section>
             <h3>{t("kind")}</h3>
-            {kinds.map(awards)}
+            {d ? kinds.map(awards) : <PendingValue />}
           </section>
         </div>
         <h2 id="report-campaigns" tabIndex={-1}>
           {t("campaigns")}
         </h2>
         <small>{t("attribution")}</small>
-        {!d.campaigns.length && (
+        {!d && <PendingValue />}
+        {d && !d.campaigns.length && (
           <p className={s.scope}>
             {t("noCampaign")}{" "}
             <Button variant="outline" onClick={() => open("campaigns")}>
@@ -666,8 +674,8 @@ function Results({
             </Button>
           </p>
         )}
-        {d.campaigns.map((c, i) => (
-          <details className={s.campaign} key={i}>
+        {d?.campaigns.map((c, i) => (
+          <details className={s.campaign} key={JSON.stringify([query, c.name, c.publishedOn, i])}>
             <summary>
               <span>
                 <bdi>{c.name}</bdi>
@@ -722,7 +730,7 @@ function Results({
           </details>
         ))}
         {page > 0 && <Button onClick={() => change(page - 1)}>{t("back")}</Button>}
-        {(d.campaigns[0]?.total ?? 0) > (page + 1) * 8 && (
+        {(d?.campaigns[0]?.total ?? 0) > (page + 1) * 8 && (
           <Button onClick={() => change(page + 1)}>{t("next")}</Button>
         )}
       </div>
