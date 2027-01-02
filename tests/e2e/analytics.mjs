@@ -255,6 +255,9 @@ export async function explore({ browser, staff, pool, base, id }) {
   await p.goto(base + "/admin/club")
   await p.getByRole("button", { name: "Overview", exact: true }).click()
   await expect(filter).toHaveValue("custom")
+  // The restored controls can precede the report. Verify the pinned amount
+  // before submitting another range against the single report slot.
+  await expect(report).toContainText("8.200 TND")
   await filter.selectOption("custom")
   for (const locator of await p.locator("input[type=date]").all()) await locator.fill("1900-01-01")
   await p.getByRole("button", { name: "Apply", exact: true }).click()
