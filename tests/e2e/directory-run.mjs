@@ -140,6 +140,12 @@ export async function directoryRun(browser, base, pool, password) {
     } else await measure("scale")
     console.log("scale", n)
   }
+  if (process.argv.includes("--directory-faults")) {
+    const { directoryFaults } = await import("./directory-faults.mjs")
+    await directoryFaults(p)
+    await context.close()
+    return
+  }
   if (process.argv.includes("--directory-memory")) {
     const { directoryMemory } = await import("./directory-memory.mjs")
     await directoryMemory(p, pool, client, output)
