@@ -283,7 +283,13 @@ async function profile(tx: Tx, who: string, offset: number, section: string, tod
         ).rows
       : []
   const summary=section==="summary"?await customerSummary(tx,who):null
-  return { ...summary,birthday, annual, corrections, card, frequent, mail, visits }
+  // Empty or filtered pages may change even when the grant isn't on this page.
+  const rewardBoundary = section === "history" || section === "summary"
+    ? (await tx.execute<{ boundary: string | null }>(sql`select least(
+        min(starts) filter(where starts > ${now}), min(expires_at) filter(where expires_at > ${now}),
+        min(h.lease_end) filter(where h.visit_id is null and h.lease_end > ${now})
+      )::text boundary from issued_rewards a left join reward_holds h on h.award=a.id where a.member_id=${who}`)).rows[0].boundary : null
+  return { ...summary,rewardBoundary,birthday, annual, corrections, card, frequent, mail, visits }
 }
 // Call only after locking the member. Revision orders receipts even when clocks tie.
 // Include consumed and expired gifts, independently of history filters and pagination.

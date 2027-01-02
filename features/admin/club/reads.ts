@@ -13,6 +13,7 @@ type Result<T> =
 type Snapshot<T> = Readonly<{ data?: T; pending?: boolean; failed?: boolean; retry?: number }>
 type Entry<T> = {
   snapshot: Snapshot<T>
+  published?: number
   fresh: number
   discard: number
   recovery?: { at: number; attempts: number }
@@ -24,10 +25,18 @@ const empty = Object.freeze({})
 export function createClubReads<T>(
   read: (key: string, signal: AbortSignal) => Promise<Result<T>>,
   expired: () => void,
-  policy = { fresh: FRESH, retain: RETAIN, limit: LIMIT }
+  policy: {
+    fresh: number | ((key: string) => number)
+    retain: number
+    limit: number
+    evict?: (keys: string[], active: Set<string>) => Set<string>
+    deadline?: (data: T) => number
+    conflicts?: (previous: T, next: T) => boolean
+  } = { fresh: FRESH, retain: RETAIN, limit: LIMIT }
 ) {
   const entries = new Map<string, Entry<T>>()
   const listeners = new Map<string, Set<() => void>>()
+  let publication = 0
   let paused = false,
     stopped = false
   let session = Infinity,
@@ -42,7 +51,9 @@ export function createClubReads<T>(
     return entry.snapshot
   }
   function notify(key: string) {
-    listeners.get(key)?.forEach((fn) => fn())
+    // Profile consumers also select identity from sibling pages.
+    if (policy.conflicts) listeners.forEach((set) => set.forEach((fn) => fn()))
+    else listeners.get(key)?.forEach((fn) => fn())
   }
   function cancel(e: Entry<T>) {
     const current = e.controller
@@ -60,6 +71,7 @@ export function createClubReads<T>(
   function stop() {
     stopped = true
     clear()
+    listeners.clear()
   }
   function end() {
     if (stopped) return
@@ -101,9 +113,11 @@ export function createClubReads<T>(
       if (!listeners.has(k)) {
         cancel(e)
         entries.delete(k)
+        notify(k)
         continue
       }
       e.discard = Infinity
+      e.fresh = 0
       e.snapshot = { ...e.snapshot, data: undefined }
       notify(k)
       if (!e.snapshot.failed) load(k)
@@ -111,6 +125,16 @@ export function createClubReads<T>(
     schedule()
   }
   function trim() {
+    const remove = policy.evict?.([...entries.keys()], new Set(listeners.keys()))
+    if (remove) {
+      for (const k of remove) {
+        const e = entries.get(k)
+        if (e && !listeners.has(k)) {
+          cancel(e)
+          entries.delete(k)
+        }
+      }
+    }
     for (const [k, e] of entries) {
       if (entries.size <= policy.limit) break
       if (!listeners.has(k)) {
@@ -180,12 +204,24 @@ export function createClubReads<T>(
         const received = Date.now()
         session = Math.min(session, result.until)
         if (received >= session) return end()
-        if (result.rollover <= received) return recover()
+        const deadline = policy.deadline?.(result.data) ?? Infinity
+        if (Math.min(result.rollover, deadline) <= received) return recover()
         midnight = Math.min(midnight, result.rollover)
         clearTimeout(e.timeout)
         e.controller = undefined
-        e.fresh = received + policy.fresh
-        e.discard = received + policy.retain
+        if (policy.conflicts) {
+          for (const [otherKey, other] of entries) {
+            const previous = other.snapshot.data
+            if (other !== e && previous && policy.conflicts(previous, result.data)) {
+              cancel(other)
+              entries.delete(otherKey)
+              queueMicrotask(() => load(otherKey))
+            }
+          }
+        }
+        e.published = ++publication
+        e.fresh = received + (typeof policy.fresh === "function" ? policy.fresh(key) : policy.fresh)
+        e.discard = Math.min(received + policy.retain, deadline)
         e.snapshot = { data: result.data }
         notify(key)
         schedule()
@@ -193,6 +229,7 @@ export function createClubReads<T>(
       .catch(() => failure())
   }
   function subscribe(key: string, listener: () => void) {
+    if (stopped) return () => {}
     const set = listeners.get(key) ?? new Set()
     const notifyOne = () => listener()
     set.add(notifyOne)
@@ -233,9 +270,36 @@ export function createClubReads<T>(
     get,
     subscribe,
     invalidate,
-    purge() {
-      clear()
-      invalidate()
+    fresh(key: string) {
+      return !!get(key).data && Date.now() < (entries.get(key)?.fresh ?? 0)
+    },
+    latest(matches: (key: string) => boolean) {
+      let latest: T | undefined
+      let order = 0
+      for (const [key, entry] of entries) {
+        if (entry.published && entry.published > order && matches(key)) {
+          const data = get(key).data
+          if (data !== undefined) {
+            latest = data
+            order = entry.published
+          }
+        }
+      }
+      return latest
+    },
+    purge(matches?: (key: string) => boolean) {
+      if (!matches) {
+        clear()
+        invalidate()
+      } else {
+        for (const [key, entry] of entries) {
+          if (!matches(key)) continue
+          cancel(entry)
+          entries.delete(key)
+          notify(key)
+          queueMicrotask(() => load(key))
+        }
+      }
       schedule()
     },
     stop,
