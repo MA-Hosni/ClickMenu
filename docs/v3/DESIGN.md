@@ -1,5 +1,9 @@
 # ClickMenu Club | Customer experience and visual acceptance
 
+## Loading and recovery
+
+Follow [PERF-01B2S](PERF-01B2S.md). Keep real labels, headers, field geometry, charts and unaffected controls available. Replace only unknown values, announce the operation once, and expose local retry. Check focus, narrow RTL, enlarged text, both themes and reduced motion. Clear unauthorized or mismatched values immediately.
+
 ## UX-03D | Cross-workspace decisions
 
 See the [audit and interaction inventory](UX-03D.md). Keep service status and navigation in predictable positions. Prefer logical margins, visible accepted and outstanding labels, isolated numbers and a contrasting destructive foreground. Local menu removal names the draft target and starts on Cancel. QR feedback belongs to a particular destination and attempt. Clearing search preserves other filters. Preserve the approved Club, card and email treatments.
