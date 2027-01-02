@@ -94,7 +94,11 @@ export async function profileHistory(page, base, name, fallback, capture = async
   await traverse(-1, 1)
   assert.deepEqual(requests, [])
   await leave()
+  // Force a stale return so this recovery case still requires one authorized read.
+  await page.clock.setFixedTime(new Date(Date.now()+16000))
+  const refreshed = page.waitForResponse(r=>r.url().endsWith("/api/admin/club")&&r.request().postDataJSON().section==="customers")
   await dialog.getByRole("button", { name: "Discard changes" }).click()
+  await refreshed
   await expect(row).toBeFocused()
   await expect(search).toHaveValue(name)
   assert.equal(await position(), start)

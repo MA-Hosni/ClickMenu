@@ -281,6 +281,8 @@ export async function administration(browser, base, pool, password, cookie) {
   await shot("02-directory")
   await pool.query(`insert into members(id,created_at,email,email_key,full_name,phone,birthday,language,code,updated_at)
     select 'page'||i,1,'page+'||i||'@test','page+'||i||'@test','Amal '||i,'123456','2000-02-29','ar','ZZZZZZ'||translate(lpad(i::text,2,'0'),'01','AB'),1 from generate_series(1,24)i`)
+  // A fixture insert has no application invalidation signal. Start a new document.
+  await p.reload()
   await click("Customers")
   await click("Next")
   await expect(btn("Previous")).toBeEnabled()

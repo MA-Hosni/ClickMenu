@@ -20,6 +20,9 @@ export async function workspace(browser, base, pool, password) {
   await p.locator("input[type=date]").first().fill("0999-01-01")
   await expect(main.getByRole("alert")).toBeVisible()
   await expect(p.getByRole("button", { name: "Apply" })).toBeDisabled()
+  // An unapplied range hides the confirmed report, including its invitation.
+  await expect(main.locator("[data-report]")).toHaveCount(0)
+  await p.locator('label select:has(option[value="custom"])').selectOption("month")
   await p.getByRole("button", { name: "Get membership QR code" }).click()
   await expect(p.locator("[name=brand]")).toBeVisible()
   assert.equal(new URL(p.url()).searchParams.get("source"), "review")

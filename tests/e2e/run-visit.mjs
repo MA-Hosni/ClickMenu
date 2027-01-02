@@ -349,6 +349,11 @@ try {
     const { configure } = await import("../perf/baseline.mjs")
     profile = await configure(root)
   }
+  if (process.argv.includes("--directory")) {
+    assert.ok(capacity && !perf && process.env.DIRECTORY_OUTPUT)
+    profile = { probe: true, dir: process.env.DIRECTORY_OUTPUT }
+    await writeFile(path.join(profile.dir, "delay"), "0")
+  }
   const url = await seed()
   if (process.argv.includes("--club")) {
     assert.ok(!capacity)
@@ -398,9 +403,16 @@ try {
       throw error
     }
   } else {
-    browser = await chromium.launch({ channel: "chrome" })
+    const engine = process.argv.includes("--directory") && process.env.DIRECTORY_ENGINE
+    browser = engine === "firefox" || engine === "webkit"
+      ? await (await import("@playwright/test"))[engine].launch()
+      : await chromium.launch({ channel: "chrome" })
     signal.throwIfAborted()
-    if (perf) {
+    if (process.argv.includes("--directory")) {
+      assert.ok(capacity)
+      const { directoryRun } = await import("./directory-run.mjs")
+      await directoryRun(browser, baseURL, pool, password)
+    } else if (perf) {
       stage = "performance baseline"
       await profile.run({ browser, baseURL, pool, password, signal, hashTableToken, realtime })
     } else if (commercialMode) {
@@ -464,7 +476,7 @@ try {
       : error.name === "TimeoutError"
         ? "Timeout"
         : "Failed",
-    error.stack?.match(/(?:customer-directory|reward-review|designer|diagnostics|operations|restaurant-load|rehearsal|analytics|campaigns|realtime|club(?:-admin|-workspace|-landing|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
+    error.stack?.match(/(?:directory-review|directory-run|customer-directory|reward-review|designer|diagnostics|operations|restaurant-load|rehearsal|analytics|campaigns|realtime|club(?:-admin|-workspace|-landing|-ui|-races|-presentation|-logout|-qr)?|(?:run-)?visit|visit-member|rewards|accounting)\.mjs:\d+/)?.[0] ?? ""
   )
   process.exitCode = 1
 } finally {

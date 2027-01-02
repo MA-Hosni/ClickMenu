@@ -16,6 +16,9 @@ export async function customerDirectory(p) {
   await button("Customers").click()
   await expect(rows).toHaveCount(20)
   await expect(query).toHaveValue("")
+  // Exercise the decoded-response race with a genuinely cold identity.
+  await p.reload()
+  await expect(rows).toHaveCount(20)
   const draft = await holdDecoded(p)
   await search("club@example.org")
   await draft.started()
