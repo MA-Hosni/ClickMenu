@@ -1,5 +1,9 @@
 # Performance experiments after PERF-01A
 
+## PERF-01B2B | Stage 1 functional checks
+
+The owner accepted B2S. [Customer profile and activity reuse](PERF-01B2B.md) now has request-count and continuity evidence. Comparative timing, resource and scale measurements remain deferred under the policy below. Configuration and campaign read caching require separate approval.
+
 ## PERF-01B2S | Rendering before additional read ownership
 
 Apply the [persistent structure standard and migration inventory](PERF-01B2S.md) to subsequent work. B2S covers presentation in the admin shell, Club, Overview, directory and profile. B2B retains profile and activity ownership. B2C covers configuration and campaigns. B3 covers operations. Follow C, D and E separately. Functional continuity checks belong in Stage 1 and review corrections. Keep costly performance runs for explicit owner acceptance.

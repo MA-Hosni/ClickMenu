@@ -1,5 +1,9 @@
 # V3 architecture and code audit
 
+## Authenticated customer activity
+
+The [profile owner](PERF-01B2B.md) shares the authenticated layout lifetime with Overview and the directory. It selects the latest compatible header independently of the exact page, retires pending publications on invalidation and retains at most five customers. Editors require their own reads. Settlement reconciliation also clears activity snapshots.
+
 ## Persistent rendering
 
 Use the [PERF-01B2S contract](PERF-01B2S.md) for new screens. Separate the authenticated layout, stable section controls, eligible values and command readiness. Treat DOM lifetime and read ownership independently. Require deliberate identity resets for incompatible drafts and authorization changes.

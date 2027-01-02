@@ -1,5 +1,9 @@
 # Acceptance and regression matrix
 
+## PERF-01B2B | Functional acceptance
+
+Run the [profile and activity cases](PERF-01B2B.md#reproduction-and-checks) and B2S continuity in Chromium, Firefox and WebKit. Require zero fresh reads on the second circuit, one coordinated stale read, exact empty and filtered pages, six-customer eviction, stable header identity during reordered reads, one gift on replay, and no recovery of decoded data after peer logout. Run the cursor scenario to verify payment invalidates a previously empty Visits page. Performance acceptance is separate.
+
 ## PERF-01B2S | Rendering continuity
 
 Run the [functional journey](PERF-01B2S.md#functional-evidence-and-reproduction) in three engines. For new screens, hold reads at the relevant boundary, assert live node identity and focus, verify empty versus unresolved states, retry, hard expiry, incompatible query and identity replacement, drafts, authorization loss and obsolete completion. Keep page errors fatal across the whole context. Reserve benchmarks for authorized final acceptance.
