@@ -108,7 +108,7 @@ function controlled(t) {
   const calls = []
   t.mock.method(globalThis, "fetch", (_, init) => {
     const task = Promise.withResolvers()
-    calls.push({ ...task, signal: init.signal })
+    calls.push({ ...task, signal: init.signal, query: JSON.parse(init.body) })
     return task.promise
   })
   let lost = 0
@@ -190,4 +190,35 @@ test("failed refresh cannot extend private data lifetime or retry without bound"
   calls[2].resolve(response())
   await flush()
   assert.ok(get("A").data)
+})
+test("invalidate detaches the mounted cursor before any queued reload, even after selection expiry", async t => {
+  const { store, calls, advance } = controlled(t)
+  const query = { section:"customers", sort:"spend", q:"Boundary", month:"2" }
+  const page = { ...query, page:"1", cursor:{id:"x", value:"1", scope:"s"}, previous:[undefined] }
+  store.apply(page)
+  advance(60001)
+  let resets = 0
+  const key = directoryKey(page)
+  const leave = store.subscribe(key, () => {}, () => resets++)
+  store.invalidate()
+  store.invalidate()
+  await flush()
+  assert.equal(calls.length, 1)
+  assert.equal(resets, 1)
+  assert.ok(calls[0].signal.aborted)
+  leave()
+  const first = directoryKey(query)
+  store.subscribe(first, () => {})
+  calls[0].resolve(response())
+  await flush()
+  assert.equal(store.get(key).data, undefined)
+  assert.deepEqual(calls[1].query, {action:"read", ...query})
+  store.invalidate()
+  store.invalidate()
+  await flush()
+  assert.equal(calls.length, 3)
+  store.stop()
+  store.invalidate()
+  await flush()
+  assert.equal(calls.length, 3)
 })

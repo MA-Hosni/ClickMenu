@@ -111,6 +111,7 @@ export type DirectoryData = Extract<
 
 export function createDirectory(expire: () => void) {
   const resets = new Set<() => void>()
+  const cursors = new Set<() => void>()
   const pages = createClubReads(
     readDirectory,
     () => {
@@ -142,6 +143,20 @@ export function createDirectory(expire: () => void) {
   }
   return {
     ...pages,
+    subscribe(key: string, notify: () => void, restart?: () => void) {
+      const leave = pages.subscribe(key, notify)
+      if (!restart) return leave
+      // Detach synchronously. React may commit the first page after purge's microtask.
+      function detach() {
+        if (cursors.delete(rewind)) leave()
+      }
+      const rewind = () => {
+        detach()
+        restart()
+      }
+      cursors.add(rewind)
+      return detach
+    },
     current,
     apply,
     onReset(fn: () => void) {
@@ -152,6 +167,7 @@ export function createDirectory(expire: () => void) {
     },
     invalidate() {
       selection = { ...current(), page: undefined, cursor: undefined, previous: undefined }
+      cursors.forEach(rewind => rewind())
       pages.purge()
     },
     pause() {

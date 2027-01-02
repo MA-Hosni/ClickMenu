@@ -89,7 +89,13 @@ function ClubAdmin() {
   const [searchDraft, setSearchDraft] = useState(query.q ?? "")
   const customers = query.section === "customers"
   const key = customers && !expired ? directoryKey(query) : ""
-  const subscribe = useCallback((notify:()=>void) => key ? directory.subscribe(key,notify) : () => {},[key,directory])
+  const paged = !!query.cursor || Number(query.page) > 0
+  const subscribe = useCallback((notify:()=>void) => {
+    if (!key) return () => {}
+    const restart = () => setQuery(q => q.section === "customers"
+      ? { ...q, page: undefined, cursor: undefined, previous: undefined } : q)
+    return directory.subscribe(key, notify, paged ? restart : undefined)
+  }, [key, directory, paged])
   const snapshot = useSyncExternalStore(subscribe,()=>key ? directory.get(key) : undefined,()=>undefined)
   const directoryData = snapshot?.data
   const [data, setData] = useState<ClubData>()
